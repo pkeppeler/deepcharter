@@ -53,9 +53,6 @@ public final class HushRenderer {
     /** Blocks one repeat of the texture covers. */
     private static final double TILE = 16;
 
-    // test-seam: the concept stills of #920 pick one of three looks; the fight's state replaces it once one is chosen
-    public static int look;
-
     /** Blocks a ripple's crest runs across the skin each tick. */
     private static final double RIPPLE_SPEED = 1.0;
     /** Blocks either side of a crest past which it is too faint to work out. */
@@ -65,8 +62,6 @@ public final class HushRenderer {
     private static final double GLOW_PER_BLOCK = 0.03;
 
     private static final double LOWERED_GLOW = 0.55;
-
-    private static final String[] LOOKS = {"caul", "shroud", "drum"};
 
     /** Blocks over and under its mean height that the resting skin and its crests stay within. */
     private static final double SKIN_UP = 20;
@@ -106,7 +101,7 @@ public final class HushRenderer {
 
     private static Identifier texture(String suffix) {
         return Identifier.fromNamespaceAndPath(
-                DeepCharter.MOD_ID, "textures/entity/hush_" + LOOKS[look] + suffix + ".png");
+                DeepCharter.MOD_ID, "textures/entity/hush" + suffix + ".png");
     }
 
     private static void submit(LevelRenderContext context) {

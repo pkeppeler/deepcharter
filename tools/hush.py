@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Writes the Hush's skin (#920): the membrane's texture and the glowmask of its veins, 16 blocks a side and tiling, in
-each of the looks of the concept stills.
+"""Writes the Hush's skin (#920), a caul: the membrane's texture and the glowmask of its veins, 16 blocks a side and
+tiling.
 
 Usage:
   tools/py tools/hush.py           write the files into src/main/resources
@@ -75,9 +75,9 @@ def level(share):
     return round(255 * clamp(stable(share)))
 
 
-def textures(name):
-    """The skin and the glowmask of a look, as PNG bytes."""
-    texel = LOOKS[name]()
+def textures():
+    """The skin and the glowmask, as PNG bytes."""
+    texel = caul()
     skin, glow = bytearray(), bytearray()
     for y in range(N):
         for x in range(N):
@@ -113,48 +113,8 @@ def caul():
     return texel
 
 
-def shroud():
-    fold, fold2 = lattice(7, 21), lattice(17, 22)
-    fine, pores = lattice(80, 23), points(18, 24)
-
-    def texel(u, v):
-        a, b = warped(u, v, 0.22)
-        r = 1 - abs(2 * value(fold, a, b) - 1)
-        s = 1 - abs(2 * value(fold2, a, b) - 1)
-        ridge = clamp(0.7 * r ** 3 + 0.4 * s ** 3)
-        p = worley(pores, u, v)[0]
-        color = mix((0.44, 0.42, 0.40), (0.93, 0.90, 0.84), clamp(0.35 + 0.65 * ridge - 0.15 * value(fine, u, v)))
-        color = mix(color, (0.25, 0.24, 0.25), clamp(1 - p / 0.16) * 0.7)
-        return (*color, 1.0), (0.62, 0.9, 1.0, clamp(1 - p / 0.13))
-    return texel
-
-
-def drum():
-    strands = [(lattice(5, 31 + k), k) for k in range(4)]
-    holes, fine = lattice(9, 41), lattice(48, 42)
-
-    def texel(u, v):
-        a, b = warped(u, v, 0.10)
-        fibre = 0.0
-        for grid, k in strands:
-            du, dv = ((3, 1), (-1, 3), (2, -3), (3, 4))[k]
-            t = (a * du + b * dv) * 3 + 0.8 * value(grid, u, v)
-            fibre = max(fibre, clamp(1 - abs((t % 1) - 0.5) / 0.055))
-        h = 0.75 * value(holes, a, b) + 0.25 * value(fine, u, v)
-        film = clamp((h - 0.40) / 0.10)
-        color = mix((0.50, 0.51, 0.52), (0.92, 0.91, 0.87), max(fibre, 0.35 * h))
-        return (*color, max(fibre, 0.55 * film)), (0.62, 0.9, 1.0, fibre)
-    return texel
-
-
-LOOKS = {"caul": caul, "shroud": shroud, "drum": drum}
-
-
 def build():
-    files = {}
-    for name in LOOKS:
-        files[OUT / f"hush_{name}.png"], files[OUT / f"hush_{name}_glowmask.png"] = textures(name)
-    return files
+    return dict(zip((OUT / "hush.png", OUT / "hush_glowmask.png"), textures(), strict=True))
 
 
 def main(argv=None):
