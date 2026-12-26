@@ -43,7 +43,7 @@ public final class Notes {
 
     /**
      * The Notes past {@link #SHIPPED} that have text: the Quiet's two, which the Badger's shrine holds (#2164), and the
-     * Drowned Road's two, at the head of Convoy Nine (#2550). The Notes between are not placed anywhere yet, so they do
+     * Drowned Road's one, at the head of Convoy Nine (#2550). The Notes between are not placed anywhere yet, so they do
      * not ship.
      */
     private static final List<Integer> LATER = List.of(14, 15, 16);

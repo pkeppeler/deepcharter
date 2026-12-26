@@ -7,7 +7,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.DrownedPodBlock;
@@ -30,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -48,7 +48,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -139,7 +138,7 @@ public class ConvoyNineTest {
 
     /**
      * The sample world's convoy as it generates: eleven drowned pods in the Drowned Road, each whole, on rock and in
-     * water; the head's clearing with room for a Hauler and the two Notes; and one Lymphium node on the Basin's floor
+     * water; the head's clearing with room for a Hauler and its Note; and one Lymphium node on the Basin's floor
      * straight under it, with water round it.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
@@ -264,7 +263,6 @@ public class ConvoyNineTest {
         return node.getY();
     }
 
-    private static final AtomicInteger CHARTERS = new AtomicInteger();
     /** Ticks in which the head is looked at four times ({@link WreckTuning#convoyTicks}), so one that is due is set. */
     private static final int LOOKS = 80;
 
@@ -833,14 +831,6 @@ public class ConvoyNineTest {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = MockPlayers.join(helper, name);
         mock.player().setGameMode(GameType.CREATIVE);
-        if (Charters.found(server, mock.player().getUUID(), "Convoy " + CHARTERS.incrementAndGet())
-                .isPresent()) {
-            throw failure(helper, "founding a charter should succeed");
-        }
-        return new Crew(
-                mock,
-                Charters.charterOfOrThrow(server, mock.player().getUUID())
-                        .orElseThrow()
-                        .id());
+        return new Crew(mock, TestCharters.found(helper, server, mock.player()));
     }
 }

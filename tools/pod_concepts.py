@@ -1730,6 +1730,36 @@ BADGER_RIG = Rig(-48, axis_y=22, back_z=-10, yoke_x=18)
 BADGER_SCALES = {"tricone": (1.5, 1.6), "stacked": (1.5, 1.6), "fluted": (1.4, 1.4), "cluster": (1.5, 1.5)}
 
 
+def wide_tub(body, half, front, back, sill):
+    """The open tub of a cab for three: the dash, the rim down each side, the back and the trim across the front."""
+    body.box(-half, CAB_FLOOR, front + 3, half, sill, front + 5, "paint")
+    body.box(-half, 16, front, half, sill, front + 3, "paint")
+    for x0, x1 in ((-half, -half + 1), (half - 1, half)):
+        body.box(x0, CAB_FLOOR, front + 5, x1, sill, back - 6, "paint")
+    body.box(-half, CAB_FLOOR, back - 6, half, sill, back - 3, "paint")
+    body.box(-half, 16, back - 3, half, sill, back, "paint")
+    body.box(-half - 0.5, 14, front - 0.5, half + 0.5, 15, front + 5.5, "trim")
+
+
+def wide_windscreen(canopy, half, front, sill, deck):
+    """The windscreen across three seats, a pillar between each two."""
+    canopy.box(-half + 2, sill, front - 1, half - 2, deck - 1, front, "pane")
+    canopy.box(-half + 2, deck - 1, front - 1.5, half - 2, deck, front + 0.5, "brass")
+    canopy.box(-half + 2, sill - 1, front - 1.5, half - 2, sill, front + 0.5, "brass")
+    for x in (-8.5, 7.5):
+        canopy.box(x, sill, front - 1.5, x + 1, deck - 1, front - 0.5, "brass")
+
+
+def arm_lamps(m, half, front):
+    """A cab for three's brow lamps."""
+    lamps = m.bone("lamps", "body")
+    for sx in (-1, 1):
+        # An arm bolted to the cab's front corner, and a post on its end that carries the lamp, outboard of the cone.
+        lamps.box(min(sx * half, sx * 29), 27, front + 1, max(sx * half, sx * 29), 29, front + 3, "frame")
+        lamps.box(sx * 28 - 1, 29, front + 1, sx * 28 + 1, 35, front + 3, "frame")
+        caged_lamp(lamps, sx * 28, 38.5, front)
+
+
 def badger_body(m):
     """The Badger's hull: a bevelled lower hull to the cab's floor, the tub's dash, rim and back to the sill, one glazed cab across three
     seats with a pillar between each two and two side windows a side, a deck and a roof with a hatch over each seat, the prow ahead of the
@@ -1739,14 +1769,7 @@ def badger_body(m):
     front, back = 0, 25
     body = m.bone("body")
     bevelled_box(body, -half, 9, front, half, 16, back, 3, core_top=CAB_FLOOR)
-    # The dash, the rim down each side and the back of the tub.
-    body.box(-half, CAB_FLOOR, front + 3, half, sill, front + 5, "paint")
-    body.box(-half, 16, front, half, sill, front + 3, "paint")
-    for x0, x1 in ((-half, -half + 1), (half - 1, half)):
-        body.box(x0, CAB_FLOOR, front + 5, x1, sill, back - 6, "paint")
-    body.box(-half, CAB_FLOOR, back - 6, half, sill, back - 3, "paint")
-    body.box(-half, 16, back - 3, half, sill, back, "paint")
-    body.box(-half - 0.5, 14, front - 0.5, half + 0.5, 15, front + 5.5, "trim")
+    wide_tub(body, half, front, back, sill)
     for x0, x1 in ((-half - 0.5, -half + 0.5), (half - 0.5, half + 0.5)):
         body.box(x0, 14, front + 5.5, x1, 15, back - 5.5, "trim")
     body.box(-half - 0.5, 14, back - 5.5, half + 0.5, 15, back + 0.5, "trim")
@@ -1758,12 +1781,8 @@ def badger_body(m):
     bevelled_box(body, -half + 4, deck + 1, front + 3, half - 4, deck + 6, back - 3, 2)
     body.box(-half + 2, 8, front + 2, half - 2, 9, back - 2, "iron")
     canopy = m.bone("canopy", "body")
-    # The windscreen across the three seats, a pillar between each two; two windows a side, a pillar between them.
-    canopy.box(-half + 2, sill, front - 1, half - 2, deck - 1, front, "pane")
-    canopy.box(-half + 2, deck - 1, front - 1.5, half - 2, deck, front + 0.5, "brass")
-    canopy.box(-half + 2, sill - 1, front - 1.5, half - 2, sill, front + 0.5, "brass")
-    for x in (-8.5, 7.5):
-        canopy.box(x, sill, front - 1.5, x + 1, deck - 1, front - 0.5, "brass")
+    wide_windscreen(canopy, half, front, sill, deck)
+    # Two windows a side, a pillar between them.
     for sx in (-1, 1):
         x0, x1 = (half, half + 1) if sx > 0 else (-half - 1, -half)
         for z0, z1 in ((front + 4, front + 11), (front + 15, back - 3)):
@@ -1785,12 +1804,7 @@ def badger_body(m):
     bevelled_box(prow, -20, 9, -7, 20, 18, front + 1, 2)
     prow.box(-20.5, 17, -7.5, 20.5, 18, -5.5, "hazard")
     prow.box(-14, 10, -7.5, 14, 14, -6.5, "grille")
-    lamps = m.bone("lamps", "body")
-    for sx in (-1, 1):
-        # An arm bolted to the cab's front corner, and a post on its end that carries the lamp, outboard of the cone.
-        lamps.box(min(sx * half, sx * 29), 27, front + 1, max(sx * half, sx * 29), 29, front + 3, "frame")
-        lamps.box(sx * 28 - 1, 29, front + 1, sx * 28 + 1, 35, front + 3, "frame")
-        caged_lamp(lamps, sx * 28, 38.5, front)
+    arm_lamps(m, half, front)
     for side, x0, x1 in (("l", half, half + 4), ("r", -half - 4, -half)):
         tank = m.bone(f"tank_{side}", "body")
         tank.box(x0, 11, front + 6, x1, 16, back - 5, "tank")
@@ -1857,14 +1871,7 @@ def hauler_cab(m):
     half, sill, deck, front, back = HAULER_HALF, HAULER_SILL, HAULER_DECK, HAULER_FRONT, 19
     body = m.bone("body")
     bevelled_box(body, -half, 9, front, half, 16, back, 3, core_top=CAB_FLOOR)
-    # The dash, the rim down each side and the back of the tub.
-    body.box(-half, CAB_FLOOR, front + 3, half, sill, front + 5, "paint")
-    body.box(-half, 16, front, half, sill, front + 3, "paint")
-    for x0, x1 in ((-half, -half + 1), (half - 1, half)):
-        body.box(x0, CAB_FLOOR, front + 5, x1, sill, back - 6, "paint")
-    body.box(-half, CAB_FLOOR, back - 6, half, sill, back - 3, "paint")
-    body.box(-half, 16, back - 3, half, sill, back, "paint")
-    body.box(-half - 0.5, 14, front - 0.5, half + 0.5, 15, front + 5.5, "trim")
+    wide_tub(body, half, front, back, sill)
     for x0, x1 in ((-half - 0.5, -half + 0.5), (half - 0.5, half + 0.5)):
         body.box(x0, 14, front + 5.5, x1, 15, back - 1.5, "trim")
     # The back wall, a seat back for each seat, and the deck that the hold rests on.
@@ -1874,12 +1881,8 @@ def hauler_cab(m):
     body.box(-half - 1, deck, front - 1, half + 1, deck + 1, back - 2, "trim")
     body.box(-half + 2, 8, front + 2, half - 2, 9, 31, "iron")
     canopy = m.bone("canopy", "body")
-    # The windscreen across the three seats, a pillar between each two; one long window a side.
-    canopy.box(-half + 2, sill, front - 1, half - 2, deck - 1, front, "pane")
-    canopy.box(-half + 2, deck - 1, front - 1.5, half - 2, deck, front + 0.5, "brass")
-    canopy.box(-half + 2, sill - 1, front - 1.5, half - 2, sill, front + 0.5, "brass")
-    for x in (-8.5, 7.5):
-        canopy.box(x, sill, front - 1.5, x + 1, deck - 1, front - 0.5, "brass")
+    wide_windscreen(canopy, half, front, sill, deck)
+    # One long window a side.
     for sx in (-1, 1):
         x0, x1 = (half, half + 1) if sx > 0 else (-half - 1, -half)
         canopy.box(x0, sill, front + 4, x1, deck - 1, back - 4, "pane")
@@ -1920,12 +1923,7 @@ def hauler_body(m):
     hauler_cab(m)
     hauler_hold(m)
     half, front = HAULER_HALF, HAULER_FRONT
-    lamps = m.bone("lamps", "body")
-    for sx in (-1, 1):
-        # An arm bolted to the cab's front corner, and a post on its end that carries the lamp, outboard of the cone.
-        lamps.box(min(sx * half, sx * 29), 27, front + 1, max(sx * half, sx * 29), 29, front + 3, "frame")
-        lamps.box(sx * 28 - 1, 29, front + 1, sx * 28 + 1, 35, front + 3, "frame")
-        caged_lamp(lamps, sx * 28, 38.5, front)
+    arm_lamps(m, half, front)
     exhaust = m.bone("exhaust", "body")
     for x in (-24, 20):
         exhaust.box(x, 50, 22, x + 4, 57, 26, "exhaust")
