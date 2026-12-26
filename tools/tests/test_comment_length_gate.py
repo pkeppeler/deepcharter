@@ -1,4 +1,4 @@
-"""Tests tools/comment_length_gate.py (#1222) on temporary git repos: only an added comment line over 120 columns fails."""
+"""Tests tools/comment_length_gate.py (#1222, #1341) on temporary git repos: only an added comment line over 120 columns fails."""
 import contextlib
 import io
 import os
@@ -149,7 +149,7 @@ class CommentLengthGateTest(unittest.TestCase):
         with contextlib.redirect_stderr(err):
             self.assertEqual(self.in_repo(gate.main, ["--base", "main"]), 1)
         self.assertIn("Fixture.java:5: comment line is", err.getvalue())
-        self.assertIn("1 added comment line(s) over 120", err.getvalue())
+        self.assertIn("1 added comment line(s) over 120. Rewrap each", err.getvalue())
 
     def test_main_returns_0_when_clean(self):
         self.commit(BASE.replace("int shortened;", "int shortened;\n    int added;"))
@@ -273,6 +273,100 @@ class CommentLengthGateTest(unittest.TestCase):
         self.git("branch", "-f", "main", "topic")
         self.commit(with_block.replace("* two", f"* {LONG}"))
         self.assertEqual(len(self.violations()), 1)
+
+
+# The lengths of the comment lines #1330 added to these two files, which nothing flagged (#1341).
+YAML_1330 = "    # " + "word " * 29
+WEIGHTS_1330 = ("# " + "word " * 57, "# " + "word " * 32)
+SHA = "a" * 40
+
+
+class OtherKindsTest(unittest.TestCase):
+    """#1341: what counts as a comment outside Java, one failing and one passing fixture per kind."""
+
+    setUp = CommentLengthGateTest.setUp
+    git = CommentLengthGateTest.git
+    write = CommentLengthGateTest.write
+    in_repo = CommentLengthGateTest.in_repo
+
+    def found(self, relative, text):
+        """The line numbers the gate fails when `text` is a new file at `relative`."""
+        self.write(text, relative)
+        try:
+            return [int(f.split(":")[1]) for f in self.in_repo(gate.violations, "main", None)]
+        finally:
+            (self.repo / relative).unlink()
+
+    def check(self, relative, cases):
+        for name, (text, lines) in cases.items():
+            with self.subTest(f"{relative}: {name}"):
+                self.assertEqual(self.found(relative, text), lines)
+
+    def test_the_1330_lines_fail(self):
+        self.assertEqual([len(YAML_1330), *map(len, WEIGHTS_1330)], [151, 287, 162])
+        workflow = f"jobs:\n  shard:\n{YAML_1330}\n    runs-on: ubuntu-latest\n"
+        self.assertEqual(self.found(".github/workflows/client-tests.yml", workflow), [3])
+        weights = "\n".join(("# Weights.", *WEIGHTS_1330, "BeamsClientTest 17", ""))
+        self.assertEqual(self.found("gradle/client-test-weights.txt", weights), [2, 3])
+
+    def test_yaml(self):
+        self.check(".github/workflows/x.yml", {
+            "full line": (f"a: 1\n# {LONG}\n", [2]),
+            "trailing": (f"a: 1  # {LONG}\n", [1]),
+            "apostrophe in a plain scalar": (f"name: the PR's head  # {LONG}\n", [1]),
+            "after a quoted value": (f"- 'a'  # {LONG}\n", [1]),
+            "shell comment in run": (f"  - run: |\n      # {LONG}\n      true\n", [2]),
+            "trailing in run": (f"    run: |\n      echo it\\'s  # {LONG}\n", [2]),
+            "after a heredoc": (f"run: |\n  cat <<'EOF'\n  EOF\n  # {LONG}\n", [4]),
+            "after a block scalar": (f"run: |\n  echo \"\n# {LONG}\n", [3]),
+            "double-quoted": (f'a: "x # {LONG}"\n', []),
+            "quoted over two lines": (f'a: "x\n  # {LONG}"\n', []),
+            "flow list": (f"a: ['x', ' # {LONG}']\n", []),
+            "string in run": (f"run: |\n  echo 'x # {LONG}'\n", []),
+            "string over lines in run": (f"run: |\n  echo \"\n  # {LONG}\"\n", []),
+            "heredoc in run": (f"run: |\n  cat <<EOF\n  # {LONG}\n  EOF\n", []),
+            "a # inside a word": (f"run: |\n  echo ${{#a}} $# x#{LONG}\n", []),
+            "a value block": (f"path: |\n  # {LONG}\nif: >-\n  # {LONG}\n", []),
+            "colour and issue number": (f"a: x#1341 {LONG}\n", []),
+        })
+        self.check(".github/actions/y/action.yml", {"full line": (f"# {LONG}\n", [1])})
+
+    def test_a_pinned_uses_line_cannot_trip_on_a_renovate_bump(self):
+        action = "owner/" + "a" * 100
+        self.check(".github/workflows/x.yml", {
+            "version comment": (f"    - uses: {action}@{SHA} # v7.0.1\n", []),
+            "long version comment": (f"    - uses: {action}@{SHA} # v7.0.1-{'rc' * 40}\n", []),
+            "prose after a pin": (f"    - uses: a/b@{SHA} # v7 {LONG}\n", [1]),
+        })
+
+    def test_gradle_kotlin(self):
+        url = "https://example.invalid/x"
+        self.check("build.gradle.kts", {
+            "line comment": (f"// {LONG}\n", [1]),
+            "trailing": (f"val a = 1 // {LONG}\n", [1]),
+            "nested block": (f"/* a /* b */\n{LONG}\n*/\n", [2]),
+            "after a template": (f'val a = "${{f("}}")}}" // {LONG}\n', [1]),
+            "url in a string": (f'val a = uri("{url}") ; val b = "{LONG}"\n', []),
+            "string in a template": (f'val a = "${{x.joinToString("//")}} {LONG}"\n', []),
+            "raw string": (f'val a = """\n// {LONG}\n"""\n', []),
+        })
+        self.check("gradle/x.gradle.kts", {"line comment": (f"\t// {LONG}\n", [1])})
+
+    def test_data_files(self):
+        for directory in ("gradle", "tools", "tools/tests", "balance", "src/gametest/resources"):
+            self.check(f"{directory}/x.txt", {"header": (f"# {LONG}\n", [1])})
+        self.check("gradle/x.txt", {
+            "indented": (f"a 1\n  # {LONG}\n", [2]),
+            "a # in a data line": (f"A 1  #1341 {LONG}\nB #ff0000 {LONG}\n", []),
+            "one token": (f"# https://example.invalid/{'a' * 120}\n", []),
+            "generated by": (f"# Weights.\n# Generated by tools/x.py, never by hand. {LONG}\nA 1\n", []),
+            "generated colon": (f"# {LONG} Generated: tools/balance.sh\n", []),
+            "generated below the header": (f"# {LONG}\nA 1\n# Generated by tools/x.py\n", [1]),
+        })
+
+    def test_other_paths_are_not_read(self):
+        for relative in ("docs/x.txt", "tooling/x/build.gradle.kts", "tools/x.py"):
+            self.check(relative, {"long": (f"# {LONG}\n// {LONG}\n", [])})
 
 
 if __name__ == "__main__":
