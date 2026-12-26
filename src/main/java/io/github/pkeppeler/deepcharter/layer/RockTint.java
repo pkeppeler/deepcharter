@@ -54,8 +54,8 @@ public final class RockTint {
     /** The Spore Fields: a sickly spore-teal cast. */
     static final int SPORE_FIELDS = 0x70C8A8;
     /**
-     * The Quiet: drained of colour, a grey with a cold violet edge, as it reads by a lamp. The lamp is warm, so the tint
-     * itself is a good deal bluer than the rock looks (#2511).
+     * The Quiet: drained of colour, a grey with a cold violet edge, as it reads by a lamp. The lamp is warm, so the
+     * tint itself is a good deal bluer than the rock looks (#2511).
      */
     static final int QUIET = 0x767CC0;
     /** The Seep's siltstone: a wet mud grey-brown, where the water first comes through; the siltstone's home colour. */

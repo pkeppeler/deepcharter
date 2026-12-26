@@ -173,8 +173,8 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
 
     /**
      * A shaft's columns and the generated lining beside them have one colour in every zone: none of their own in the
-     * Garden, green over red and blue in the Spore Fields, and in the Quiet a violet cast over the basalt, blue over red
-     * and red over green (#2511).
+     * Garden, green over red and blue in the Spore Fields, and in the Quiet a violet cast over the basalt, blue over
+     * red and red over green (#2511).
      */
     private static void rockHasItsZonesColour(
             ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
