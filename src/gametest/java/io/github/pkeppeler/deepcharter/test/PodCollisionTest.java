@@ -181,8 +181,8 @@ public class PodCollisionTest {
                 throw e;
             }
         });
-        // Not a sequence: a test that succeeds drops this timer, as meant. A tick past DROP_TICKS, since a tick's timers
-        // run before its sequences and the poll has that many ticks.
+        // Not a sequence: a passing test drops this timer, as meant. A tick past DROP_TICKS, since a tick's timers run
+        // before its sequences and the poll has that many ticks.
         helper.runAfterDelay(DROP_TICKS + 1, () -> {
             if (!passed[0]) {
                 throw failure(helper, "%s ticks after the pods spawned: %s", DROP_TICKS, last[0]);
