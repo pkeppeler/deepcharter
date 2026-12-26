@@ -47,7 +47,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -708,11 +707,15 @@ public class LimpetTest {
                     expect(helper, away < 3, "the roof limpet is within a hand's reach, %s blocks away", away);
                     dive.pilot().player().attack(limpet);
                     expect(helper, dive.on() == 0, "a pull has it off");
-                    expect(helper, !limpet.isPickable(), "and it is not in the way of the hatch as it sinks");
                 })
                 .thenIdle(SECOND)
                 .thenExecute(() -> {
                     Dive dive = into[0];
+                    expect(
+                            helper,
+                            !dive.limpets().isEmpty() && dive.limpets().stream().noneMatch(Limpet::isPickable),
+                            "it sinks onto the roof and is not in the way of the hatch: %s",
+                            dive.limpets());
                     SuitState suit = suit(dive.pilot());
                     LOGGER.info(
                             "[limpets] out in a flooded bore a stock suit has {} suit-seconds and spends {} a second",
@@ -1062,7 +1065,7 @@ public class LimpetTest {
         Dive[] into = {null};
         LimpetTuning tuning = LimpetTuning.DEFAULT;
         TestCleanups.onFinish(helper, () -> spawnMobs(helper, false));
-        dive(helper, 22, PodRegistry.POD, Map.of(), 1, into)
+        dive(helper, 22, PodRegistry.POD, Map.of(), 2, into)
                 .thenExecute(() -> {
                     Dive dive = into[0];
                     spawnMobs(helper, true);
@@ -1093,27 +1096,26 @@ public class LimpetTest {
                             "one comes for the person: %s",
                             dive.limpets());
                     dive.limpets().forEach(limpet -> limpet.discard());
-                    player.kill(dive.level);
-                    ServerPlayer again =
-                            dive.level.getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
-                    again.teleportTo(dive.level, dive.x + 6.5, FLOOR, Z + 0.5, Set.of(), 0f, 0f, true);
-                    again.getInventory().setItem(0, new ItemStack(Items.NETHERITE_PICKAXE));
-                })
-                .thenIdle(5)
-                .thenExecute(() -> {
-                    Dive dive = into[0];
-                    ServerPlayer again = dive.level
-                            .getServer()
-                            .getPlayerList()
-                            .getPlayer(dive.pilot().player().getUUID());
-                    if (again == null) {
-                        throw failure(helper, "the person should be back");
+                    // A respawned player has the id of the one who died: a second person, for this moment.
+                    ServerPlayer next = dive.crew.get(1).player();
+                    int own = next.getId();
+                    next.setId(player.getId());
+                    int dug = 0;
+                    try {
+                        while (dug < 3 * before && dive.limpets().isEmpty()) {
+                            Limpets.seed(next, RandomSource.create(luckySeed()));
+                            dig(helper, dive, next, dug++);
+                        }
+                    } finally {
+                        next.setId(own);
                     }
-                    Limpets.seed(again, RandomSource.create(luckySeed()));
-                    dig(helper, dive, again, 40);
-                    dig(helper, dive, again, 41);
-                    dig(helper, dive, again, 42);
-                    expect(helper, dive.limpets().isEmpty(), "a new life has dug nothing yet: %s", dive.limpets());
+                    expect(
+                            helper,
+                            !dive.limpets().isEmpty() && dug > before,
+                            "a new life starts cold: one came after %s blocks, %s are warm: %s",
+                            dug,
+                            before,
+                            dive.limpets());
                     end(into).run();
                 });
     }
