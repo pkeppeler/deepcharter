@@ -88,6 +88,13 @@ deepcharter.pod.no_brake  188 | 118
 deepcharter.pod.screen.refusal.gone
 deepcharter.pod.screen.refusal.hold_over  28 | 70 | 43
 deepcharter.pod.screen.refusal.not_yours
+deepcharter.pod.seat.at_launcher  @key.keyboard.right.control
+deepcharter.pod.seat.back_at_controls
+deepcharter.pod.seat.full
+deepcharter.pod.seat.not_at_rest
+deepcharter.pod.seat.taken
+deepcharter.pod.seat.theirs  WWWWWWWWWWWWWWWW
+deepcharter.pod.seat.yours
 deepcharter.pod.tug.no_drill
 deepcharter.pod.sonar.cooling_down
 deepcharter.pod.sonar.low_power
@@ -162,6 +169,13 @@ message.deepcharter.repair.charge_set_hand_floor  6 blocks | 3
 message.deepcharter.repair.charge_set_hand_wall  6 blocks | 3
 message.deepcharter.repair.charge_set_sideways  3 | 3
 message.deepcharter.repair.hull_full
+message.deepcharter.repair.launch_fired  2
+message.deepcharter.repair.launch_in_the_way
+message.deepcharter.repair.launch_no_target  48
+message.deepcharter.repair.launch_get_clear  2
+message.deepcharter.repair.launch_roof
+message.deepcharter.repair.launch_too_close
+message.deepcharter.repair.spent.*  @message.deepcharter.repair.struck.lampless_figure
 message.deepcharter.repair.not_piloting
 message.deepcharter.repair.not_your_pod
 message.deepcharter.repair.scrape_done  11
@@ -270,8 +284,7 @@ deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
 deepcharter.hangar.restored  100
 deepcharter.hangar.restored_with  2,500 | 1 | @item.deepcharter.einsteinium
-deepcharter.hangar.scrapped
-deepcharter.hangar.scrapped_bare
+deepcharter.hangar.scrapped  PROSPECTOR-0042
 deepcharter.hangar.write_off_armed  30
 deepcharter.hangar.written_off  2,000
 message.deepcharter.repair.bad_amount

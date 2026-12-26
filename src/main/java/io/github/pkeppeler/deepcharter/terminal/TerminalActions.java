@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.terminal;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -18,6 +19,8 @@ public final class TerminalActions {
 
     private static final Map<Identifier, BiFunction<ServerPlayer, Component, Component>> PAGE_LINES = new HashMap<>();
 
+    private static final Set<Identifier> UNANSWERED = new HashSet<>();
+
     private TerminalActions() {}
 
     /**
@@ -32,6 +35,19 @@ public final class TerminalActions {
             BiFunction<ServerPlayer, Component, Component> pageLine) {
         register(type, action, handler);
         PAGE_LINES.put(action, pageLine);
+    }
+
+    /**
+     * As {@link #register}, for an action its sender waits for no answer to: one sent as a screen is left, where a view
+     * sent back would open the screen again (#2499). It changes nothing anyone's screen shows.
+     */
+    public static void registerUnanswered(TerminalType type, Identifier action, TerminalAction handler) {
+        register(type, action, handler);
+        UNANSWERED.add(action);
+    }
+
+    static boolean answers(Identifier action) {
+        return !UNANSWERED.contains(action);
     }
 
     static boolean refreshes(Identifier action) {

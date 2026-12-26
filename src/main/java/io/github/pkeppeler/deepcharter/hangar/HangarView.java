@@ -1,12 +1,16 @@
 package io.github.pkeppeler.deepcharter.hangar;
 
+import com.mojang.datafixers.util.Either;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -22,6 +26,7 @@ import net.minecraft.network.codec.StreamCodec;
  * @param restore  the wreck by the console that Restore would take
  * @param paint    what the paint shop offers the pod the console serves (#1601): a price, or why it takes none
  * @param job      where the viewer's charter stands with the first tow (#2204)
+ * @param scrap    the wreck a scrap would take, or why none (#2499)
  */
 public record HangarView(
         MoleState mole,
@@ -30,7 +35,8 @@ public record HangarView(
         Optional<Asked> asked,
         Optional<Restore> restore,
         PaintOffer paint,
-        Job job)
+        Job job,
+        Scrapping scrap)
         implements TerminalFeature {
     /** How long a first press on Write Off stays armed for the second, in ticks: thirty seconds. */
     public static final int ARM_WINDOW_TICKS = 600;
@@ -43,7 +49,21 @@ public record HangarView(
      * the server's first view arrives.
      */
     public static HangarView noMole(PaintOffer paint) {
-        return new HangarView(MoleState.NONE, 0, List.of(), Optional.empty(), Optional.empty(), paint, Job.NONE);
+        return new HangarView(
+                MoleState.NONE, 0, List.of(), Optional.empty(), Optional.empty(), paint, Job.NONE, Scrapping.NOTHING);
+    }
+
+    /** This view with no first press on it, for a question that has just been left. */
+    public HangarView unasked() {
+        return new HangarView(
+                mole,
+                lastMole,
+                lost,
+                Optional.empty(),
+                restore,
+                paint,
+                job,
+                new Scrapping(scrap.wreck(), Optional.empty()));
     }
 
     private static final StreamCodec<ByteBuf, Chassis> CHASSIS =
@@ -139,6 +159,78 @@ public record HangarView(
         }
     }
 
+    /**
+     * What the console says of a scrap.
+     *
+     * @param wreck why nothing can be scrapped, or the wreck that would be
+     * @param asked the viewer's first press for that wreck, while the second may come
+     */
+    public record Scrapping(Either<Component, Scrap> wreck, Optional<Asked> asked) {
+        /** For a viewer the console knows nothing of. */
+        public static final Scrapping NOTHING = new Scrapping(
+                Either.left(Component.translatable("deepcharter.hangar.refusal.no_wreck")), Optional.empty());
+
+        static final StreamCodec<ByteBuf, Scrapping> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.either(ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC, Scrap.STREAM_CODEC),
+                Scrapping::wreck,
+                ByteBufCodecs.optional(Asked.STREAM_CODEC),
+                Scrapping::asked,
+                Scrapping::new);
+
+        public Scrapping {
+            if (asked.isPresent()
+                    && wreck.right()
+                            .filter(scrap -> scrap.pod().equals(asked.get().pod()))
+                            .isEmpty()) {
+                throw new IllegalArgumentException(
+                        "a scrap is asked for " + asked.get().pod() + ", not " + wreck);
+            }
+        }
+    }
+
+    /**
+     * The wreck a scrap would take.
+     *
+     * @param restore       what restoring it instead would be
+     * @param parts         the fitted parts, which drop at it
+     * @param place         whose Mole place it holds
+     * @param nextMoleDepth the depth that prices that pilot's next Mole after the scrap
+     * @param crewPack      the wreck holds the pack of another than the viewer, which goes back to its owner
+     */
+    public record Scrap(UUID pod, Restore restore, List<Part> parts, Place place, int nextMoleDepth, boolean crewPack) {
+        static final StreamCodec<ByteBuf, Scrap> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC,
+                Scrap::pod,
+                Restore.STREAM_CODEC,
+                Scrap::restore,
+                Part.STREAM_CODEC.apply(ByteBufCodecs.list()),
+                Scrap::parts,
+                ByteBufCodecs.idMapper(ordinal -> Place.values()[ordinal], Place::ordinal),
+                Scrap::place,
+                ByteBufCodecs.VAR_INT,
+                Scrap::nextMoleDepth,
+                ByteBufCodecs.BOOL,
+                Scrap::crewPack,
+                Scrap::new);
+
+        public Scrap {
+            parts = List.copyOf(parts);
+        }
+    }
+
+    /** A fitted part, as the scrap question names it. */
+    public record Part(ComponentTrack track, int tier) {
+        static final StreamCodec<ByteBuf, Part> STREAM_CODEC = StreamCodec.composite(
+                ComponentTrack.STREAM_CODEC, Part::track, ByteBufCodecs.VAR_INT, Part::tier, Part::new);
+    }
+
+    /** Whose Mole place a wreck holds. */
+    public enum Place {
+        NONE,
+        YOURS,
+        MEMBERS
+    }
+
     /** What a pick at the paint shop would do to the served pod, so the screen shows a price only where one applies. */
     public enum PaintOffer {
         /** No pod of the charter is parked at the console. */
@@ -216,6 +308,8 @@ public record HangarView(
             HangarView::paint,
             Job.STREAM_CODEC,
             HangarView::job,
+            Scrapping.STREAM_CODEC,
+            HangarView::scrap,
             HangarView::new);
 
     public HangarView {

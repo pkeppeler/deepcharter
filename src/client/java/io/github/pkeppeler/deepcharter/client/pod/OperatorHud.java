@@ -2,11 +2,21 @@ package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.ConsumableItem;
+import io.github.pkeppeler.deepcharter.repair.LauncherTuning;
+import io.github.pkeppeler.deepcharter.repair.LooseCharges;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -14,22 +24,30 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
- * The operator's panel (#2164), at the left of the screen, drawn only for the player in a Badger's operator seat: until
- * the operator's arm and charge launcher are issued (#923), it says they are not yet and what the seat will work, so
- * the seat never reads as a dead one. It stands where the navigator's sonar scope does, a seat the same rider cannot
- * hold at once, and wears the scope's look ({@link SonarLook}): its frame and face, its title colour for the title and
- * its hint colour for the lines, so a seat with nothing to work does not read as an alert. It is as wide as its
- * widest line, at most twice the scope's side.
+ * The operator's panel (#2164, #923), at the left of the screen, and the mark where a charge would land, both drawn
+ * only for the player in a Badger's operator seat. The panel says which charge the launcher holds and how many are left
+ * in the pack, whether it is ready, reloading or would refuse the shot and why ({@link ChargeLauncher#aim}, the sum the
+ * server makes), and what to press or where to aim instead. The mark stands at the landing place, since the chase view
+ * has no crosshair and a charge falls as it flies. The panel stands where the navigator's sonar scope does, a seat the
+ * same rider cannot hold at once, and wears the scope's look ({@link SonarLook}). It is as wide as the widest line it
+ * can show, so it never changes size as the aim moves.
  */
 public final class OperatorHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "operator");
-    /** GUI pixels between the frame and the text inside it, and between the status and the lines under it. */
+    /** GUI pixels between the frame and the text inside it. */
     private static final int PAD = 2;
 
     private static final int TITLE_GAP = 10;
+    /** The mark: four strokes this long, this far out from the middle. */
+    private static final int STROKE = 4;
+
+    private static final int STROKE_GAP = 2;
+    /** The widest pack count the panel keeps room for: every slot of the pack full. */
+    private static final int MOST_LEFT = 999;
 
     private OperatorHud() {}
 
@@ -44,16 +62,6 @@ public final class OperatorHud {
         return Component.translatable("hud.deepcharter.operator.title");
     }
 
-    /** The status: the arm and the launcher are not issued yet. */
-    public static Component status() {
-        return Component.translatable("hud.deepcharter.operator.status");
-    }
-
-    /** What the seat will work once they are. */
-    public static Component about() {
-        return Component.translatable("hud.deepcharter.operator.about");
-    }
-
     /** Whether the local player sits in a pod's operator seat, the only seat this panel is drawn for. */
     public static boolean shown(Minecraft client) {
         LocalPlayer player = client.player;
@@ -61,27 +69,158 @@ public final class OperatorHud {
     }
 
     /**
-     * Where everything sits on a GUI {@code guiHeight} high: the panel's box, the title over it, and the wrapped lines
-     * inside, the status's first. Drawing and keeping clear both start here.
+     * What the launcher would do now.
+     *
+     * @param charge    the explosive the use button fires, empty when it fires none
+     * @param thrown    whether what the hand holds instead is thrown by hand, which no launcher takes
+     * @param left      how many of the charge are in the whole pack
+     * @param reloading whether the wait after the last shot still runs
+     * @param aim       where it would go, empty when nothing is loaded
      */
-    public record Layout(
+    public record Reading(
+            Optional<Consumable> charge,
+            boolean thrown,
             int left,
-            int top,
-            int width,
-            int height,
-            List<FormattedCharSequence> statusLines,
-            List<FormattedCharSequence> aboutLines,
-            int lineHeight) {
+            boolean reloading,
+            Optional<ChargeLauncher.Aim> aim) {
+        static Reading of(PodEntity pod, LocalPlayer player) {
+            // The use button takes the main hand first, and a book or a flare in it would answer: the off hand's
+            // charge counts only while the main hand is empty.
+            ItemStack main = player.getMainHandItem();
+            ItemStack held = main.isEmpty() ? player.getOffhandItem() : main;
+            if (!(held.getItem() instanceof ConsumableItem item)) {
+                return new Reading(Optional.empty(), false, 0, false, Optional.empty());
+            }
+            if (!LooseCharges.isLoose(item.consumable())) {
+                boolean thrown = item.consumable().use() == Consumable.Use.THROWN;
+                return new Reading(Optional.empty(), thrown, 0, false, Optional.empty());
+            }
+            return new Reading(
+                    Optional.of(item.consumable()),
+                    false,
+                    player.getInventory().countItem(item),
+                    player.getCooldowns().isOnCooldown(held),
+                    Optional.of(ChargeLauncher.aim(pod, player, item.consumable())));
+        }
+
+        /** Whether a press would be refused for where it aims. */
+        boolean refused() {
+            return aim.flatMap(ChargeLauncher.Aim::refusal).isPresent();
+        }
+
+        /**
+         * The panel's three lines: what is loaded, whether it fires and why not, and what to do; empty ones draw
+         * nothing.
+         */
+        List<Component> lines(PodEntity pod, LocalPlayer player) {
+            if (thrown) {
+                return List.of(line("thrown"), line("thrown_takes"), line("thrown_takes_too"));
+            }
+            if (charge.isEmpty() || aim.isEmpty()) {
+                return List.of(
+                        line("empty"),
+                        line("empty_fix"),
+                        PodSeats.offer(pod, player).moves()
+                                ? Component.translatable("hud.deepcharter.operator.seat", INVENTORY)
+                                : Component.empty());
+            }
+            Component next = aim.get()
+                    .refusal()
+                    .map(refusal -> line(refusal.key() + CURE))
+                    .orElseGet(() -> reloading ? Component.empty() : Component.translatable(FIRE, USE));
+            return List.of(loaded(charge.get(), left), status(pod, aim.get()), next);
+        }
+
+        private Component status(PodEntity pod, ChargeLauncher.Aim aimed) {
+            if (aimed.refusal().isPresent()) {
+                return why(aimed.refusal().get());
+            }
+            if (reloading) {
+                return line("reloading");
+            }
+            long metres = Math.round(aimed.at().distanceTo(pod.position()));
+            return Component.translatable(aimed.strikes() ? STRIKES : LANDS, metres);
+        }
+    }
+
+    /** What a refusal's cure adds to its key. */
+    private static final String CURE = "_fix";
+
+    private static final String LANDS = "hud.deepcharter.operator.lands";
+    private static final String STRIKES = "hud.deepcharter.operator.strikes";
+    private static final String FIRE = "hud.deepcharter.operator.fire";
+    private static final Component USE = Component.keybind("key.use");
+    private static final Component INVENTORY = Component.keybind("key.inventory");
+
+    /** The panel's word for a refusal: out of range names the range. */
+    private static Component why(ChargeLauncher.Refusal refusal) {
+        return Component.translatable(
+                "hud.deepcharter.operator." + refusal.key(), Math.round(LauncherTuning.DEFAULT.reachBlocks()));
+    }
+
+    private static Component line(String key) {
+        return Component.translatable("hud.deepcharter.operator." + key);
+    }
+
+    private static Component loaded(Consumable charge, int left) {
+        return Component.translatable(
+                "hud.deepcharter.operator.loaded." + charge.itemId().getPath(), left);
+    }
+
+    /** The reading of the last tick, for whom and which tick: a flight is worked out once a tick, not once a frame. */
+    private record Kept(int player, int tick, Reading reading) {}
+
+    private static @Nullable Kept kept;
+
+    /** What the launcher of the local player's pod would do now, or empty in any other seat. */
+    public static Optional<Reading> reading(Minecraft client) {
+        LocalPlayer player = client.player;
+        if (!shown(client) || player == null || !(player.getVehicle() instanceof PodEntity pod)) {
+            kept = null;
+            return Optional.empty();
+        }
+        Kept last = kept;
+        if (last == null || last.player() != player.getId() || last.tick() != player.tickCount) {
+            last = new Kept(player.getId(), player.tickCount, Reading.of(pod, player));
+            kept = last;
+        }
+        return Optional.of(last.reading());
+    }
+
+    /** Every line the panel can show, each with its widest figure: its width is the widest of them. */
+    private static List<Component> everyLine() {
+        List<Component> lines = new ArrayList<>(List.of(
+                line("empty"),
+                line("empty_fix"),
+                line("thrown"),
+                line("thrown_takes"),
+                line("thrown_takes_too"),
+                Component.translatable("hud.deepcharter.operator.seat", INVENTORY),
+                line("reloading"),
+                Component.translatable(LANDS, MOST_LEFT),
+                Component.translatable(STRIKES, MOST_LEFT),
+                Component.translatable(FIRE, USE)));
+        for (ChargeLauncher.Refusal refusal : ChargeLauncher.Refusal.values()) {
+            lines.add(why(refusal));
+            lines.add(line(refusal.key() + CURE));
+        }
+        for (Consumable charge : Consumable.values()) {
+            if (LooseCharges.isLoose(charge)) {
+                lines.add(loaded(charge, MOST_LEFT));
+            }
+        }
+        return lines;
+    }
+
+    /** Where the panel sits on a GUI {@code guiHeight} high. Drawing and keeping clear both start here. */
+    public record Layout(int left, int top, int width, int height) {
+        /** Lines in the panel. */
+        private static final int LINES = 3;
+
         public static Layout of(Font font, SonarLook look, int guiHeight) {
-            // As wide as its widest line, and never wider than twice the scope's side: a seat with nothing to work
-            // takes as little of the screen as its words do.
-            int widest = Math.max(font.width(OperatorHud.status()), font.width(OperatorHud.about()));
-            int width = Math.min(widest + 2 * PAD, 2 * look.scopePixels() - 1);
-            List<FormattedCharSequence> status = font.split(OperatorHud.status(), width - 2 * PAD);
-            List<FormattedCharSequence> about = font.split(OperatorHud.about(), width - 2 * PAD);
-            int lines = status.size() + about.size();
-            int height = 2 * PAD + lines * font.lineHeight + PAD;
-            return new Layout(look.margin(), (guiHeight - height) / 2, width, height, status, about, font.lineHeight);
+            int widest = everyLine().stream().mapToInt(font::width).max().orElse(0);
+            int height = 2 * PAD + LINES * font.lineHeight;
+            return new Layout(look.margin(), (guiHeight - height) / 2, widest + 2 * PAD, height);
         }
 
         /** The box of everything the panel draws: its frame, and the title over it. */
@@ -94,26 +233,54 @@ public final class OperatorHud {
 
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
-        if (!shown(client)) {
+        Optional<Reading> read = reading(client);
+        if (read.isEmpty() || client.player == null || !(client.player.getVehicle() instanceof PodEntity pod)) {
             return;
         }
+        Reading reading = read.get();
         SonarLook look = SonarLook.current();
         Font font = client.font;
+        int refused = CrtTuning.current().refusalColor();
+        reading.aim().ifPresent(aim -> mark(graphics, client, aim, reading.refused() ? refused : look.chargeColor()));
         Layout layout = Layout.of(font, look, graphics.guiHeight());
         int left = layout.left();
         int top = layout.top();
         graphics.fill(left - 1, top - 1, left + layout.width() + 1, top + layout.height() + 1, look.frameColor());
         graphics.fill(left, top, left + layout.width(), top + layout.height(), look.backgroundColor());
         graphics.text(font, title(), left, top - TITLE_GAP, look.titleColor());
-        int y = top + PAD;
-        for (FormattedCharSequence line : layout.statusLines()) {
-            graphics.text(font, line, left + PAD, y, look.hintColor());
-            y += layout.lineHeight();
+        List<Component> lines = reading.lines(pod, client.player);
+        int status = reading.refused() ? refused : reading.reloading() ? look.hintColor() : look.titleColor();
+        int[] colours = {look.titleColor(), reading.charge().isPresent() ? status : look.hintColor(), look.hintColor()};
+        for (int i = 0; i < lines.size(); i++) {
+            graphics.text(font, lines.get(i), left + PAD, top + PAD + i * font.lineHeight, colours[i]);
         }
-        y += PAD;
-        for (FormattedCharSequence line : layout.aboutLines()) {
-            graphics.text(font, line, left + PAD, y, look.hintColor());
-            y += layout.lineHeight();
+    }
+
+    /** Four strokes round the landing place, framed so they show on any rock; nothing while it is out of view. */
+    private static void mark(GuiGraphicsExtractor graphics, Minecraft client, ChargeLauncher.Aim aim, int colour) {
+        // The camera, not the eye: the chase view's stands blocks behind it, where a near mark lies elsewhere.
+        Camera camera = client.gameRenderer.mainCamera();
+        SonarMarkView.Spot spot = SonarMarkView.project(
+                camera.position(),
+                camera.yRot(),
+                camera.xRot(),
+                aim.at(),
+                client.options.fov().get(),
+                graphics.guiWidth(),
+                graphics.guiHeight(),
+                0);
+        if (!spot.onScreen()) {
+            return;
+        }
+        int frame = SonarLook.current().frameColor();
+        int far = STROKE_GAP + STROKE;
+        for (int side : new int[] {-1, 1}) {
+            int low = side < 0 ? -far : STROKE_GAP + 1;
+            int high = side < 0 ? -STROKE_GAP : far + 1;
+            graphics.fill(spot.x() + low - 1, spot.y() - 1, spot.x() + high + 1, spot.y() + 2, frame);
+            graphics.fill(spot.x() - 1, spot.y() + low - 1, spot.x() + 2, spot.y() + high + 1, frame);
+            graphics.fill(spot.x() + low, spot.y(), spot.x() + high, spot.y() + 1, colour);
+            graphics.fill(spot.x(), spot.y() + low, spot.x() + 1, spot.y() + high, colour);
         }
     }
 

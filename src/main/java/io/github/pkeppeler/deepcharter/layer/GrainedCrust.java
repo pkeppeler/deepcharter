@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
@@ -142,7 +143,7 @@ public final class GrainedCrust {
         if (level instanceof ServerLevel server) {
             squeezeSound(server, pod, SoundSource.NEUTRAL);
         }
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+        if (PodSeats.onWatch(pod) instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable("deepcharter.layer.grain_squeeze_pod"));
         }
     }
