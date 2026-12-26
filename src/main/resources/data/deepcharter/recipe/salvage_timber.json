@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [
+    "deepcharter:timber_beam"
+  ],
+  "result": {
+    "id": "deepcharter:salvage_timber",
+    "count": 4
+  }
+}
