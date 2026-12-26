@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.creature.undertow.UndertowScope;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
@@ -10,7 +11,9 @@ import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Does;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Signs;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -33,6 +36,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ParticleStatus;
@@ -101,9 +105,31 @@ public class UndertowClientTest implements FabricClientGameTest {
                 context,
                 "the coils' line, and only that",
                 client -> lines(client).equals(List.of("crushes")));
+        // Behind rock the silt still says where it lies.
+        show(two, new Signs(Does.SHELTERED, new Vec3(0.09, 0, 0), 0, 0));
+        int sheltered = streaks(context);
+        ClientChecks.require(
+                sheltered >= LEAST_STREAKS_IN_A_DRAW,
+                "the silt should go by a pod behind rock, " + sheltered + " particles are up");
+        limpetsHoldStill(context, two);
         show(two, Signs.NONE);
         ClientWait.until(
                 context, "no line once it is over", client -> lines(client).isEmpty());
+    }
+
+    /** While it is awake the gauges give neither a limpet's count nor a cure: nothing counts. */
+    private static void limpetsHoldStill(ClientGameTestContext context, TwoPlayerServer two) {
+        two.server().runOnServer(server -> {
+            PodEntity pod = TestEntities.vehicle(real(server, two), PodEntity.class);
+            PodLimpets.settle(pod, HullSpot.BACK);
+            pod.setAttached(UndertowSigns.NEAR, Versioned.of(true));
+        });
+        ClientWait.until(context, "the limpets' one line", client -> {
+            PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+            return UndertowSigns.isNear(pod)
+                    && PodStatusHud.limpetLines(pod)
+                            .equals(List.of(Component.translatable("hud.deepcharter.pod.limpets_still", 1)));
+        });
     }
 
     private static void theNavigatorSeesItsBody(ClientGameTestContext context, TwoPlayerServer two, Vec3 place) {
@@ -128,6 +154,13 @@ public class UndertowClientTest implements FabricClientGameTest {
                 client -> !UndertowSigns.picture(TestEntities.vehicle(ClientSession.player(client), PodEntity.class))
                         .body()
                         .isEmpty());
+        ClientChecks.require(
+                context.computeOnClient(client -> {
+                    PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+                    Vec3 on = UndertowSigns.picture(pod).body().getFirst().at();
+                    return UndertowScope.isOnBody(pod, on) && !UndertowScope.isOnBody(pod, on.add(0, 40, 0));
+                }),
+                "a mark on its body is named for it, and one elsewhere is not");
         int after = outline(context, "undertow-scope-pinged");
         ClientChecks.require(after >= LEAST_OUTLINE, "the ping should draw its outline, " + after + " pixels are");
     }

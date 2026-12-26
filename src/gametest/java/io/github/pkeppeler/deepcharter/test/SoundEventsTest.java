@@ -73,6 +73,7 @@ public class SoundEventsTest {
             "creature.undertow_stir",
             "creature.undertow_draw",
             "creature.undertow_coil",
+            "creature.undertow_crush",
             "creature.undertow_cut",
             "creature.undertow_hurt",
             "creature.undertow_throw",

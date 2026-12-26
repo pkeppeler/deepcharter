@@ -702,6 +702,14 @@ def _bulk(count, start, end, wobble):
     return [math.sin(p + 0.9 * math.sin(0.5 * p) + wobble * math.sin(0.13 * p)) for p in dsp.phase_of(dsp.ramp(count, start, end))]
 
 
+def _throat(rng, count, start, end):
+    """The part of its groan that a small speaker plays: the fold of the same tone six times as high, rough and breathy."""
+    tone = [math.tanh(2 * v) for v in _bulk(count, 6 * start, 6 * end, 0.6)]
+    rough = [0.7 + 0.3 * v for v in dsp.sine(count, 11.0)]
+    breath = dsp.scale(dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 8 * start, 8 * end), 2.5), 1.2)
+    return dsp.filt(dsp.times(dsp.plus(tone, breath), rough), "lp", 900, 0.7)
+
+
 def _rush(rng, count, start, end, q=0.9):
     """Water on the move: noise whose band goes from `start` to `end` Hz, uneven as a stream is."""
     swept = dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, start, end), q)
@@ -716,6 +724,7 @@ def undertow_stir():
     for at, start, end, level in ((0.0, 41, 58, 1.0), (2.1, 55, 36, 0.8)):
         count = dsp.seconds(2.6)
         _place(out, at, dsp.times(_bulk(count, start, end, 0.6), dsp.swell(count, 1.3)), level)
+        _place(out, at, dsp.times(_throat(rng, count, start, end), dsp.swell(count, 1.6)), 0.42 * level)
     for at, level in ((1.7, 0.3), (2.0, 0.22), (2.5, 0.28), (3.4, 0.16), (3.8, 0.1)):
         _place(out, at, _thump(rng, dsp.seconds(0.4), 88, 0.07), level)
     return _world(out, 1.8, 0.5)
@@ -740,11 +749,23 @@ def undertow_coil():
     for at, freq in ((0.0, 74), (0.42, 66), (0.8, 58)):
         _place(out, at, _thump(rng, dsp.seconds(0.6), freq, 0.13), 1.0)
         slide = dsp.seconds(0.4)
-        _place(out, at, dsp.times(_rush(rng, slide, 420, 240, 1.4), dsp.swell(slide, 1.2)), 0.5)
+        _place(out, at, dsp.times(_rush(rng, slide, 420, 240, 1.4), dsp.swell(slide, 1.2)), 1.3)
     plates = dsp.seconds(1.2)
     strain = dsp.times(dsp.filt(dsp.noise(rng, plates), "bp", dsp.ramp(plates, 310, 245), 14), [0.2 + 0.8 * abs(v) ** 4 for v in dsp.sine(plates, 4.5)])
-    _place(out, 0.95, dsp.times(strain, dsp.swell(plates, 1.0)), 1.4)
+    _place(out, 0.95, dsp.times(strain, dsp.swell(plates, 1.0)), 2.6)
     return _world(out, 0.5, 0.25)
+
+
+def undertow_crush():
+    """The coils take a bite of the hull (#922): a short groan of bent plate, and a rivet that gives."""
+    rng = random.Random(9228)
+    out = [0.0] * dsp.seconds(0.75)
+    bend = dsp.seconds(0.5)
+    plate = dsp.filt(dsp.noise(rng, bend), "bp", dsp.ramp(bend, 380, 265), 9)
+    _place(out, 0.0, dsp.times(plate, dsp.swell(bend, 1.1)), 1.5)
+    _place(out, 0.0, dsp.times([math.sin(p) for p in dsp.phase_of(dsp.ramp(bend, 118, 84))], dsp.swell(bend, 1.2)), 0.5)
+    _place(out, 0.3, _thump(rng, dsp.seconds(0.2), 160, 0.04), 0.6)
+    return _world(out, 0.2, 0.2, 0.5)
 
 
 def undertow_cut():
@@ -766,8 +787,11 @@ def undertow_hurt():
     count = dsp.seconds(2.8)
     shudder = [0.7 + 0.3 * v for v in dsp.sine(count, 8.0)]
     bellow = dsp.times(dsp.times(_bulk(count, 58, 128, 1.1), shudder), [min(1.0, i / (RATE * 0.12)) * math.exp(-i / (RATE * 1.0)) for i in range(count)])
+    rng = random.Random(9227)
     out = [0.0] * dsp.seconds(3.0)
     _place(out, 0.0, bellow, 1.0)
+    cry = dsp.times(_throat(rng, count, 50, 88), [min(1.0, i / (RATE * 0.12)) * math.exp(-i / (RATE * 0.8)) for i in range(count)])
+    _place(out, 0.0, cry, 0.5)
     _place(out, 0.05, dsp.scale(dsp.filt(bellow, "hp", 180, 0.7), 0.8), 0.7)
     return _world(out, 1.5, 0.45)
 
@@ -797,7 +821,8 @@ def undertow_sink():
     """It goes down into the deep water (#922): the groan of its waking, falling until there is only the water."""
     rng = random.Random(9226)
     count = dsp.seconds(6.0)
-    falling = dsp.times(_bulk(count, 66, 28, 0.6), [min(1.0, i / (RATE * 0.5)) * math.pow(1 - i / count, 1.6) for i in range(count)])
+    dying = [min(1.0, i / (RATE * 0.5)) * math.pow(1 - i / count, 1.6) for i in range(count)]
+    falling = dsp.times(dsp.plus(_bulk(count, 66, 28, 0.6), dsp.scale(_throat(rng, count, 60, 36), 0.45)), dying)
     water = dsp.times(_rush(rng, count, 420, 110), dsp.swell(count, 1.4))
     return _world(dsp.plus(falling, dsp.scale(water, 0.45)), 2.0, 0.5)
 
@@ -1852,6 +1877,7 @@ RECIPES = {
     "creature/undertow_stir": undertow_stir,
     "creature/undertow_draw": undertow_draw,
     "creature/undertow_coil": undertow_coil,
+    "creature/undertow_crush": undertow_crush,
     "creature/undertow_cut": undertow_cut,
     "creature/undertow_hurt": undertow_hurt,
     "creature/undertow_throw": undertow_throw,
@@ -1927,6 +1953,7 @@ MONO = frozenset(
         "creature/undertow_stir",
         "creature/undertow_draw",
         "creature/undertow_coil",
+        "creature/undertow_crush",
         "creature/undertow_cut",
         "creature/undertow_hurt",
         "creature/undertow_throw",

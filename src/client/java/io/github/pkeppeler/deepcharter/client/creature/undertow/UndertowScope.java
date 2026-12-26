@@ -30,8 +30,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class UndertowScope {
     private static final int BEAT_TICKS = 20;
-    /** Pixels from the mouth to its brackets, and how long an arm of one is. */
-    private static final int BRACKET = 4;
+    /** Pixels from the mouth to its brackets, clear of the frame of a mark on it, and how long an arm of one is. */
+    private static final int BRACKET = 6;
 
     private static final int ARM = 3;
 
@@ -87,6 +87,12 @@ public final class UndertowScope {
                         look.mouthColor());
             }
         });
+    }
+
+    /** Whether {@code at} lies on the body as the last ping of {@code pod} showed it: a mark there is a mark of it. */
+    public static boolean isOnBody(PodEntity pod, Vec3 at) {
+        return UndertowSigns.picture(pod).body().stream()
+                .anyMatch(part -> part.at().distanceTo(at) <= part.girth() + 1);
     }
 
     private static Vec3 onScope(PodEntity pod, Vec3 at, int radius) {

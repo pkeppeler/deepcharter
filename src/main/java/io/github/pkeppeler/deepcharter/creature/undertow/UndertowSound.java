@@ -32,6 +32,11 @@ final class UndertowSound {
         level.playSound(null, at.x, at.y, at.z, DeepSound.CREATURE_UNDERTOW_COIL.event(), SoundSource.HOSTILE, 1f, 1f);
     }
 
+    /** Its coils take a bite of a hull. */
+    static void crush(ServerLevel level, Vec3 at) {
+        level.playSound(null, at.x, at.y, at.z, DeepSound.CREATURE_UNDERTOW_CRUSH.event(), SoundSource.HOSTILE, 1f, 1f);
+    }
+
     /** A coil parts. */
     static void cut(ServerLevel level, Vec3 at) {
         level.playSound(null, at.x, at.y, at.z, DeepSound.CREATURE_UNDERTOW_CUT.event(), SoundSource.HOSTILE, 1f, 1f);

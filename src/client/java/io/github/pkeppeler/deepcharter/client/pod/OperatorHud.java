@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
 import io.github.pkeppeler.deepcharter.pod.ArmPayload;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
@@ -150,7 +151,7 @@ public final class OperatorHud {
                 int coils = Undertow.coils(pod);
                 Component what = coils > 0
                         ? Component.translatable(COILS, coils)
-                        : state.nextCrack().isPresent()
+                        : state.nextCrack().isPresent() && !UndertowSigns.isNear(pod)
                                 ? Component.translatable(
                                         LIMPETS_NEXT, on, state.nextCrack().getAsInt())
                                 : Component.translatable(LIMPETS, on);

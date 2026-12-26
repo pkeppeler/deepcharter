@@ -140,8 +140,12 @@
     "pcm_sha256": "772bbb2aeb4186e50a1162f4a56fd788cd6e32c625e7b922e5a4dc9db4fb6e11"
   },
   "creature/undertow_coil": {
-    "ogg_sha256": "8b596c57d3a24fedae18f2cccbc1087730b83ac2516e7fa1dabb9092ce97b346",
-    "pcm_sha256": "e66d1d0262cc0255547c6939cf5c7b7bcea89f70ea164ab28e3c588fda84215a"
+    "ogg_sha256": "89433914ed1961a96fbe331992568786220fac3ab498e8616e4eede240bb7832",
+    "pcm_sha256": "7e6dd48d322c30e6a8e7c1492b222560b4f7f4cb8a2bfb2c1584ab6d01147380"
+  },
+  "creature/undertow_crush": {
+    "ogg_sha256": "758ce08c8d65c62dfa3f6c0ff591de91adb62eef6594d22b66b21895c9746588",
+    "pcm_sha256": "af9a8dd8a90b3d07f354fe0673a72628273bf27daee32335eaf6b3250ce2dd0d"
   },
   "creature/undertow_cut": {
     "ogg_sha256": "74e4ea721e2ea5731a433a2b330e082350b1aa517c227d91f2b0df89f55db8fb",
@@ -152,16 +156,16 @@
     "pcm_sha256": "5bdae30265b3d8c0280b54b34cd69b0e6469e2ae6db5c2d8ba3131a1aafd326e"
   },
   "creature/undertow_hurt": {
-    "ogg_sha256": "ff519b03a04a9661a113d983484bdb373270bd5b5224093c9e02f562f00746a7",
-    "pcm_sha256": "90b49c9c1946901623f6e3a272574d6c9377072770acd92376ad6fa24b6ed3e2"
+    "ogg_sha256": "4979256e2e8b1e50f299e44a0a5367612b8986a6acb500884471b7214e1eda70",
+    "pcm_sha256": "82aa162cf7bbc9b73884fb0112848cee16e2c5f3e77c2570271951365e762578"
   },
   "creature/undertow_sink": {
-    "ogg_sha256": "b90286d8f7f037d4c2991f606573fdc5f003faeeffde57156daf1f45b7bff04d",
-    "pcm_sha256": "3b85679cc23d5e5816ec42a78a0fed03e5a51e9a97183da573286a10499eae5e"
+    "ogg_sha256": "02fdffaa02f5f9ff1668e853805abb8e34794163ebfa8135935f9c26f22d66d7",
+    "pcm_sha256": "61019221a7b5ae8395b31faba20c41d15be0d1d1f4cd07f53b748648534f78ef"
   },
   "creature/undertow_stir": {
-    "ogg_sha256": "dc2ae80508bc23b56f65c7bb7bef8ec0c95a7ffe597d20b6a2335ae45ef1f701",
-    "pcm_sha256": "3553ed7f99b18f79b62119dae28e7cb7c553f4f2435116fc1b1c514fb64b7a3f"
+    "ogg_sha256": "d9a7238a0eec0d1f3f494fe25680e4ac8aa03ef373d25c76e33a233e58bcaa5c",
+    "pcm_sha256": "289107bf485b3113d164a6b685b7bc235d659ef664c37eefd6f494989e0886f7"
   },
   "creature/undertow_throw": {
     "ogg_sha256": "f902707e5ae2dfac7031519f199136997741794626169a7f3b0b3ffeee8445ad",

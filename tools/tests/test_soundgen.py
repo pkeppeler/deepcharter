@@ -1054,6 +1054,48 @@ class PadCountTest(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class UndertowTest(unittest.TestCase):
+    """#922: its warnings are heard through the drill from where it makes them, and by one who plays on a laptop's speakers."""
+
+    # The file's volume is in sounds.json; a call volume over 1 is only heard farther off.
+    VOLUMES = {
+        name: float(volume)
+        for name, volume in re.findall(r"float (\w+) = ([\d.]+)f;", (MAIN / "creature/undertow/UndertowSound.java").read_text())
+    }
+    # Blocks from the pod at which it circles and lies: UndertowTuning's Body.circle.
+    AWAY = 20
+    LAPTOP = "highpass=f=150,"
+
+    def loudest(self, event, filters=""):
+        [level] = SurfaceWindTest.as_played(event, filters=filters)
+        return level.loudest
+
+    def far(self, event, volume, blocks, filters=""):
+        reach = OwnCuesTest.fade_blocks(event, volume)
+        return self.loudest(event, filters) + 20 * math.log10(1 - blocks / reach)
+
+    def test_a_small_speaker_plays_most_of_each(self):
+        for part in ("stir", "draw", "coil", "crush", "cut", "hurt", "throw", "wall", "sink"):
+            event = f"creature.undertow_{part}"
+            with self.subTest(event=event):
+                self.assertGreater(self.loudest(event, self.LAPTOP), self.loudest(event) - 9)
+
+    def test_its_warnings_carry_from_where_it_lies_to_the_pod(self):
+        drill = max(self.loudest(loop) for loop in OwnCuesTest.DRILLS)
+        drone = self.loudest("ambient.layer_2_loop")  # The Basin's own.
+        for event, volume in (("creature.undertow_stir", "LAIR"), ("creature.undertow_draw", "SHAPE")):
+            with self.subTest(event=event):
+                there = self.far(event, self.VOLUMES[volume], self.AWAY)
+                self.assertGreater(there, drill - 1)
+                self.assertGreater(there, drone + 6)
+
+    def test_its_crush_is_heard_through_the_drill_that_cuts_it_and_under_the_hull_alarm(self):
+        crush = self.loudest("creature.undertow_crush")
+        self.assertGreater(crush, max(self.loudest(loop) for loop in OwnCuesTest.DRILLS))
+        self.assertLess(crush, OwnCuesTest.loudest(OwnCuesTest.HULL_ALARM) - 1)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
 class LayerDroneTest(unittest.TestCase):
     """#2304: with every slider at 100% each layer's drone sits under the pod's loops and over the surface wind, and ducked under a voice or a
     terminal's hum it sits under those too. Levels are measured as SurfaceWindTest measures them."""

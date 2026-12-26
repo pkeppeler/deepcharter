@@ -33,7 +33,10 @@ public final class UndertowSigns {
         DRIFTS,
         /** Its draw carries them toward it. */
         PULLS,
-        /** It draws, and rock, or the drill's bite, keeps the water off them. */
+        /**
+         * It draws or throws, and rock, or the drill's bite, keeps the water off them. The flow is what goes by: the
+         * silt still shows where it lies.
+         */
         SHELTERED,
         /** It holds the pod in its coils. */
         COILS,
@@ -57,7 +60,6 @@ public final class UndertowSigns {
      */
     public record Signs(Does does, Vec3 flow, int coils, int seconds) {
         public static final Signs NONE = new Signs(Does.NOTHING, Vec3.ZERO, 0, 0);
-        static final Signs SHELTERED = new Signs(Does.SHELTERED, Vec3.ZERO, 0, 0);
         private static final StreamCodec<ByteBuf, Signs> STREAM = StreamCodec.composite(
                 Does.STREAM,
                 Signs::does,
@@ -125,6 +127,12 @@ public final class UndertowSigns {
             builder -> builder.initializer(() -> Versioned.of(Picture.NONE))
                     .syncWith(Versioned.streamCodec(VERSION, Picture.STREAM), AttachmentSyncPredicate.all()));
 
+    /** Whether it is awake in the waters a pod is in, whatever it does: other creatures hold still then. */
+    public static final AttachmentType<Versioned<Boolean>> NEAR = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "undertow_near"),
+            builder -> builder.initializer(() -> Versioned.of(false))
+                    .syncWith(Versioned.streamCodec(VERSION, ByteBufCodecs.BOOL), AttachmentSyncPredicate.all()));
+
     private UndertowSigns() {}
 
     /** Loads the class, so that the attachments are registered at start-up. */
@@ -138,6 +146,18 @@ public final class UndertowSigns {
     /** What the last pings of {@code pod} showed of it. Either side. */
     public static Picture picture(AttachmentTarget pod) {
         return Versioned.readable(pod, PICTURE).orElse(Picture.NONE);
+    }
+
+    /** Whether it is awake in the waters that {@code pod} is in. Either side. */
+    public static boolean isNear(AttachmentTarget pod) {
+        return Versioned.readable(pod, NEAR).orElse(false);
+    }
+
+    /** Server only. */
+    static void setNear(Entity pod, boolean near) {
+        if (isNear(pod) != near) {
+            pod.setAttached(NEAR, Versioned.of(near));
+        }
     }
 
     /** Server only. Writes nothing that is there already, so nothing is sent for a pod nothing happens to. */

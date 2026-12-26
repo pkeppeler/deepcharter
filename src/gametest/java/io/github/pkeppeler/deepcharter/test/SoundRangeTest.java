@@ -193,7 +193,7 @@ public class SoundRangeTest {
         // lies, some 20 blocks from the pod it draws, to the crewmate's pod beyond.
         FADES.put(DeepSound.CREATURE_UNDERTOW_STIR, 80f);
         FADES.put(DeepSound.CREATURE_UNDERTOW_SINK, 80f);
-        FADES.put(DeepSound.CREATURE_UNDERTOW_DRAW, 38.4f);
+        FADES.put(DeepSound.CREATURE_UNDERTOW_DRAW, 48f);
         FADES.put(DeepSound.CREATURE_UNDERTOW_HURT, 48f);
         FADES.put(DeepSound.CREATURE_UNDERTOW_THROW, 48f);
         // As the bell it was: a thrower 40 blocks off, as far as it draws a creature, hears it plainly.

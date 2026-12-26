@@ -1,11 +1,13 @@
 package io.github.pkeppeler.deepcharter.creature.undertow;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Does;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Signs;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
@@ -31,6 +33,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -74,6 +77,9 @@ final class UndertowFight {
     private static final Vec3 NOWHERE = new Vec3(0, Double.NEGATIVE_INFINITY, 0);
     /** Blocks it lifts a pod it takes, off the ground: a crewmate alone at the launcher is back at the controls. */
     private static final double LIFT = 0.25;
+    /** The mark of the chat line that says, the first time a player meets it, what it is and what to do. */
+    static final Identifier FIRST_MARK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_undertow");
+
     /** A share this near the whole counts as the whole: it is a sum of shares. */
     private static final float WHOLE = 0.999f;
 
@@ -106,6 +112,9 @@ final class UndertowFight {
     private Vec3 mouth = Vec3.ZERO;
 
     private @Nullable Held held;
+    /** The pods that were told it is awake round them. */
+    private Set<Entity> near = Set.of();
+
     private @Nullable Vec3 lure;
     /** Blocks each pod has been thrown in this throw, until it strikes rock. */
     private final Map<UUID, Double> thrown = new HashMap<>();
@@ -188,7 +197,7 @@ final class UndertowFight {
     boolean tick(ServerLevel level) {
         List<ServerPlayer> crew = crew(level);
         if (crew.isEmpty()) {
-            showNothingBut(Set.of());
+            vanish();
             held = null;
             return ++empty < UndertowTuning.DEFAULT.sleepTicks();
         }
@@ -198,9 +207,13 @@ final class UndertowFight {
             begin(Phase.STIRS);
         }
         List<PodEntity> pods = pods(crew);
+        if (phase == Phase.STIRS || phase == Phase.DRAWS) {
+            teach(level, crew);
+        }
         if (since == 0) {
             tellOf(crew, pods);
         }
+        showNear(crew);
         Map<Entity, Signs> signs = new HashMap<>();
         boolean goesOn = act(level, crew, pods, signs);
         signs.forEach(UndertowSigns::show);
@@ -228,8 +241,8 @@ final class UndertowFight {
                 if (phase == Phase.CIRCLES && (since - tuning.circleTicks()) % UNSEEN_TICKS == UNSEEN_TICKS / 6) {
                     crew.stream()
                             .filter(player -> player.getVehicle() instanceof PodEntity pod && pods.contains(pod))
-                            .forEach(player -> player.sendOverlayMessage(
-                                    Component.translatable("creature.deepcharter.undertow_circles")));
+                            // action-bar: creature.deepcharter.undertow_circles
+                            .forEach(player -> tell(player, line("circles")));
                 }
             }
             case DRAWS -> draw(level, crew, pods, signs);
@@ -380,7 +393,7 @@ final class UndertowFight {
                 continue;
             }
             if (pod.drilling() || !isOpen(blocks, mouth, pod.getBoundingBox().getCenter())) {
-                signs.put(pod, Signs.SHELTERED);
+                signs.put(pod, flowing(pod, Does.SHELTERED, toMouth(pod).scale(tuning.pull()), 0));
                 continue;
             }
             idle = 0;
@@ -523,6 +536,7 @@ final class UndertowFight {
         int crushing = grip.ticks() - tuning.graceTicks();
         signs.put(pod, new Signs(Does.COILS, Vec3.ZERO, coils, seconds(-crushing)));
         if (crushing >= 0 && crushing % tuning.crushTicks() == 0) {
+            UndertowSound.crush(level, pod.position());
             HullLosses.take(pod, HullCause.UNDERTOW, pod.maxHull() * tuning.hullShare());
         }
     }
@@ -566,9 +580,7 @@ final class UndertowFight {
         }
         if (!still) {
             if (phase == Phase.CIRCLES) {
-                for (ServerPlayer player : crew(level)) {
-                    player.sendOverlayMessage(Component.translatable("creature.deepcharter.undertow_swims"));
-                }
+                crew(level).forEach(player -> tell(player, line("swims")));
             }
             return true;
         }
@@ -599,7 +611,8 @@ final class UndertowFight {
                 continue;
             }
             if (pod.drilling() || !isOpen(blocks, mouth, pod.getBoundingBox().getCenter())) {
-                signs.put(pod, Signs.SHELTERED);
+                Vec3 by = across(pod.position().subtract(mouth)).scale(throwing ? tuning.speed() : tuning.speed() / 4);
+                signs.put(pod, flowing(pod, Does.SHELTERED, by, 0));
             } else if (!throwing) {
                 Vec3 out = across(pod.position().subtract(mouth)).scale(tuning.speed() / 4);
                 signs.put(pod, flowing(pod, Does.GATHERS, out, seconds(tuning.warnTicks() - since)));
@@ -627,7 +640,11 @@ final class UndertowFight {
         if (share > 0) {
             UndertowSound.wall(level, pod.position());
             HullLosses.take(pod, HullCause.UNDERTOW, pod.maxHull() * share);
-            tellBlind(pod, Component.translatable("creature.deepcharter.undertow_wall"));
+            for (Entity rider : pod.getPassengers()) {
+                if (rider instanceof ServerPlayer player) {
+                    tell(player, line("wall"));
+                }
+            }
         }
     }
 
@@ -672,9 +689,7 @@ final class UndertowFight {
                     .map(charter -> left.getOrDefault(charter.id(), 0))
                     .orElse(0);
             // A crew that is done with it fights on for the others: it is told what is left for them.
-            // action-bar: creature.deepcharter.undertow_struck creature.deepcharter.undertow_cut_free
-            player.sendOverlayMessage(
-                    Component.translatable("creature.deepcharter." + line, theirs > 0 ? theirs : most));
+            tell(player, Component.translatable("creature.deepcharter." + line, theirs > 0 ? theirs : most));
         }
     }
 
@@ -764,12 +779,46 @@ final class UndertowFight {
         return Component.translatable("creature.deepcharter.undertow_" + name);
     }
 
-    private static void tellBlind(PodEntity pod, Component line) {
-        for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player && !readsGauges(pod, player)) {
-                // action-bar: creature.deepcharter.undertow_wall
-                player.sendOverlayMessage(line);
+    /**
+     * Tells {@code player} something in passing: on the action bar, but in the chat for one who reads the pod's gauges,
+     * since the bar would lie across the plate with their warnings.
+     */
+    static void tell(ServerPlayer player, Component line) {
+        if (player.getVehicle() instanceof PodEntity pod && readsGauges(pod, player)) {
+            player.sendSystemMessage(line);
+        } else {
+            // action-bar: creature.deepcharter.undertow_struck creature.deepcharter.undertow_cut_free
+            // action-bar: creature.deepcharter.undertow_circles creature.deepcharter.undertow_swims
+            // action-bar: creature.deepcharter.undertow_wall creature.deepcharter.undertow_guards
+            player.sendOverlayMessage(line);
+        }
+    }
+
+    /**
+     * Whoever meets it for the first time is told once what it is and what to do, whoever woke it and however long ago:
+     * a late joiner, a second crew, one that is back after a restart. The others hear how far down it is.
+     */
+    private void teach(ServerLevel level, List<ServerPlayer> crew) {
+        int whole = UndertowTuning.DEFAULT.will().whole(podsThere(crew));
+        for (ServerPlayer player : crew) {
+            boolean stirs = phase == Phase.STIRS && since == 0;
+            boolean lesson = ReadMarks.isReadable(player) && !ReadMarks.isRead(player, FIRST_MARK);
+            if (!lesson && !stirs) {
+                continue;
             }
+            float driven = Charters.readableCharterOf(level.getServer(), player.getUUID())
+                    .map(charter ->
+                            UndertowData.of(level.getServer(), charter.id()).driven())
+                    .orElse(strangers);
+            if (driven >= 1) {
+                continue;
+            }
+            if (lesson) {
+                ReadMarks.mark(player, FIRST_MARK);
+            }
+            player.sendSystemMessage(Component.translatable(
+                    lesson ? "creature.deepcharter.undertow_wakes" : "creature.deepcharter.undertow_back",
+                    blowsLeft(driven, whole)));
         }
     }
 
@@ -780,9 +829,23 @@ final class UndertowFight {
         signed.retainAll(now);
     }
 
+    /** Every pod in its waters with someone aboard knows that it is awake, a dry one too. */
+    private void showNear(List<ServerPlayer> crew) {
+        Set<Entity> now = new HashSet<>();
+        for (ServerPlayer player : crew) {
+            if (player.getVehicle() instanceof PodEntity pod) {
+                now.add(pod);
+            }
+        }
+        near.stream().filter(pod -> !now.contains(pod)).forEach(pod -> UndertowSigns.setNear(pod, false));
+        now.forEach(pod -> UndertowSigns.setNear(pod, true));
+        near = now;
+    }
+
     /** The fight is over or its lair is left: nobody carries a sign of it. */
     void vanish() {
         showNothingBut(Set.of());
+        showNear(List.of());
     }
 
     private static int seconds(int ticks) {

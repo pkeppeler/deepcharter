@@ -8,9 +8,12 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
+import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
@@ -113,9 +116,6 @@ public final class Undertow {
         UndertowFight fight = new UndertowFight(level, at.immutable(), Zones.span(band.get(), ZONE));
         AWAKE.computeIfAbsent(level.dimension(), key -> new ArrayList<>()).add(fight);
         UndertowSound.stir(level, Vec3.atCenterOf(at));
-        for (ServerPlayer player : fight.crew(level)) {
-            player.sendSystemMessage(Component.translatable("creature.deepcharter.undertow_wakes"));
-        }
         return true;
     }
 
@@ -169,7 +169,11 @@ public final class Undertow {
             return false;
         }
         wake(level, at);
-        taker.sendOverlayMessage(Component.translatable("creature.deepcharter.undertow_guards"));
+        int pressure = DepthRatings.forLayer(LAYER).orElseThrow().of(RatingAxis.PRESSURE);
+        UndertowFight.tell(
+                taker,
+                Component.translatable(
+                        "creature.deepcharter.undertow_guards", PodWaterTuning.DEFAULT.tierSealing(pressure)));
         return true;
     }
 

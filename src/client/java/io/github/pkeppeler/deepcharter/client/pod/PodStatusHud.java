@@ -259,6 +259,10 @@ public final class PodStatusHud {
         if (on == 0) {
             return List.of();
         }
+        if (UndertowSigns.isNear(pod)) {
+            // They count nothing while it is awake (#922), so there is no count and no cure to show.
+            return List.of(Component.translatable("hud.deepcharter.pod.limpets_still", on));
+        }
         OptionalInt crack = state.nextCrack();
         int eaten = PodLimpetTuning.DEFAULT.pressSeconds() - state.leaked();
         boolean leaks = PodLimpets.leaks(pod);
@@ -610,6 +614,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.lining_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.hard_landing", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.drifter_alarm", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_still", Kind.INFO),
             Map.entry("hud.deepcharter.pod.undertow_stirs", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.undertow_drifts", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.undertow_pulls", Kind.ALERT),

@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
@@ -27,6 +28,9 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.UndertowPool;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -56,8 +60,8 @@ import org.slf4j.LoggerFactory;
 public class UndertowTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(UndertowTest.class);
     private static final UndertowTuning TUNING = UndertowTuning.DEFAULT;
-    /** The most ticks a test takes in its hall: three times from the waking to the end of a first draw. */
-    private static final int LONGEST = 2000;
+    /** The most ticks a test takes in its hall: some draws from the waking on, or one and the wait for it to sleep. */
+    private static final int LONGEST = 3000;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + UndertowPool.MOST_TURNS * LONGEST;
 
@@ -189,6 +193,7 @@ public class UndertowTest {
         MockPlayer[] crew = {null, null};
         PodEntity[] pod = {null, null};
         Vec3[] still = {null, null};
+        boolean[] went = {false};
         UndertowPool.start(
                 helper,
                 1,
@@ -213,7 +218,14 @@ public class UndertowTest {
                             "a pod with rock round it stays, it went to %s",
                             pod[0].position());
                     expect(helper, does(pod[0]) != Does.PULLS, "nothing pulls a pod with rock round it");
+                    if (does(pod[0]) == Does.SHELTERED && pool.mouth().isPresent()) {
+                        Vec3 flow = UndertowSigns.of(pod[0]).flow();
+                        Vec3 way = pool.mouth().orElseThrow().subtract(pod[0].position());
+                        expect(helper, flow.dot(way) > 0, "behind rock the silt still goes to it, it goes %s", flow);
+                        went[0] = true;
+                    }
                     if (does(pod[1]) == Does.PULLS && pod[1].position().distanceTo(still[1]) > 3) {
+                        expect(helper, went[0], "the pod behind rock saw the silt go by");
                         pool.succeed();
                     }
                     expect(helper, pool.ticks() < LONGEST, "the pod in the open should be drawn in");
@@ -475,6 +487,105 @@ public class UndertowTest {
                 });
     }
 
+    /**
+     * Whoever meets it is told once what it is and what to do, one who comes after the waking too. A pilot who reads
+     * the gauges is told in the chat: the action bar would lie across the plate with the warnings.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void eachPlayerIsTaughtOnceAndNoLineLiesOverTheGauges(GameTestHelper helper) {
+        MockPlayer[] crew = {null, null};
+        PodEntity[] pod = {null};
+        int[] at = {-1, -1};
+        UndertowPool.start(
+                helper,
+                18,
+                pool -> {
+                    crew[0] = pool.person("UndertowPupil", 0, 0);
+                    CharterId charter = pool.found(crew[0]);
+                    pod[0] = pool.pod(PodRegistry.PROSPECTOR, 0.5, 0.5, crew[0]);
+                    pool.sealed(pod[0], charter);
+                    PodComponents.install(
+                            pod[0], ComponentItems.mint(pool.level().getServer(), ComponentTrack.CONSOLE, 3, charter));
+                    pool.wake();
+                },
+                pool -> {
+                    expect(helper, pool.ticks() < LONGEST, "it should be over by now");
+                    if (at[0] < 0 && does(pod[0]) == Does.PULLS) {
+                        at[0] = pool.ticks();
+                        crew[1] = pool.person("UndertowLate", 4, 4);
+                    }
+                    if (at[0] >= 0 && pool.ticks() == at[0] + 5) {
+                        expect(helper, timesTold(crew[1], "undertow_wakes") == 1, "a late joiner is told what it is");
+                        crew[1].leave();
+                    }
+                    if (does(pod[0]) == Does.COILS) {
+                        crew[0].setInput(Inputs.SPRINT);
+                    }
+                    if (at[1] < 0 && told(crew[0], "undertow_cut_free")) {
+                        at[1] = pool.ticks();
+                        crew[0].releaseInput();
+                        Undertow.sleep(pool.level(), pod[0].position());
+                        pool.wake();
+                    }
+                    if (at[1] >= 0 && pool.ticks() == at[1] + 5) {
+                        expect(helper, timesTold(crew[0], "undertow_wakes") == 1, "the lesson is given once");
+                        expect(helper, timesTold(crew[0], "undertow_back") == 1, "then how far down it is");
+                        List<String> over = crew[0].actionBarMessages().stream()
+                                .map(Component::getContents)
+                                .filter(TranslatableContents.class::isInstance)
+                                .map(line -> ((TranslatableContents) line).getKey())
+                                .filter(key -> key.contains("undertow"))
+                                .toList();
+                        expect(helper, over.isEmpty(), "none of its lines lies over the gauges, got %s", over);
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /** A pod it sank is no trap: it rests once nobody is there, and a tug then brings the wreck away untouched. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aTugBringsAWreckOutOfItsWatersWhileItRests(GameTestHelper helper) {
+        MockPlayer[] crew = {null, null};
+        PodEntity[] pod = {null, null};
+        Vec3[] from = {null};
+        boolean[] lost = {false};
+        int[] at = {-1};
+        UndertowPool.start(
+                helper,
+                19,
+                pool -> {
+                    crew[0] = pool.person("UndertowLost", 0, 0);
+                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, crew[0]);
+                    pool.wake();
+                },
+                pool -> {
+                    expect(helper, pool.ticks() < LONGEST, "the wreck should be out by now");
+                    if (does(pod[0]) == Does.COILS && !Wrecks.isWreck(pod[0])) {
+                        pod[0].setHull(1);
+                    }
+                    if (!lost[0] && Wrecks.isWreck(pod[0])) {
+                        lost[0] = true;
+                        crew[0].leave();
+                    }
+                    if (lost[0] && at[0] < 0 && pool.body().isEmpty()) {
+                        at[0] = pool.ticks();
+                        from[0] = pod[0].position();
+                        crew[1] = pool.person("UndertowTug", 0, 5);
+                        pod[1] = pool.pod(
+                                PodRegistry.TUG, from[0].x - pool.floor().getX(), 5.5, crew[1]);
+                        PodTowing.attach(pod[1], pod[0]);
+                        crew[1].setInput(Inputs.JUMP);
+                    }
+                    if (at[0] >= 0) {
+                        expect(helper, pool.body().isEmpty(), "it rests while the tug is at work");
+                        expect(helper, PodTowing.isTowed(pod[0]), "the wreck is on the cable");
+                        if (pod[0].position().distanceTo(from[0]) > 2) {
+                            pool.succeed();
+                        }
+                    }
+                });
+    }
+
     /** A pilot who logs off in its coils loses nothing of what is done: who comes back is warned before it acts. */
     @GameTest(maxTicks = MAX_TICKS)
     public void whoComesBackIsWarnedAgainAndItIsAsFarDownAsItWas(GameTestHelper helper) {
@@ -690,6 +801,7 @@ public class UndertowTest {
                     expect(helper, pool.ticks() < LONGEST, "the pod should be coiled by now");
                     int counted = PodLimpets.of(pod[0]).grips().getFirst().held();
                     expect(helper, counted <= 1, "a limpet waits while it is awake, it is %s s on", counted);
+                    expect(helper, pool.ticks() < 5 || UndertowSigns.isNear(pod[0]), "and the panels know it");
                     if (coiledAt[0] < 0 && does(pod[0]) == Does.COILS) {
                         coiledAt[0] = pool.ticks();
                         HullArm.press(pod[0]);
@@ -701,6 +813,8 @@ public class UndertowTest {
                                 "the arm takes one coil, %s are left",
                                 Undertow.coils(pod[0]));
                         expect(helper, PodLimpets.of(pod[0]).grips().size() == 1, "and leaves the limpet");
+                        Undertow.sleep(pool.level(), pod[0].position());
+                        expect(helper, !UndertowSigns.isNear(pod[0]), "once it sleeps the limpets count again");
                         pool.succeed();
                     }
                 });

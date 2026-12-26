@@ -80,10 +80,11 @@ public enum DeepSound {
     CREATURE_TALLY_BREAK("creature.tally_break"),
     CREATURE_TALLY_TAKE("creature.tally_take"),
     CREATURE_RETAINED_DREAD("creature.retained_dread"),
-    /** The Undertow (#922): it wakes, draws, coils, loses a coil, is hurt, throws the water, and goes down. */
+    /** The Undertow (#922): it wakes, draws, coils, crushes, loses a coil, is hurt, throws the water, and goes down. */
     CREATURE_UNDERTOW_STIR("creature.undertow_stir"),
     CREATURE_UNDERTOW_DRAW("creature.undertow_draw"),
     CREATURE_UNDERTOW_COIL("creature.undertow_coil"),
+    CREATURE_UNDERTOW_CRUSH("creature.undertow_crush"),
     CREATURE_UNDERTOW_CUT("creature.undertow_cut"),
     CREATURE_UNDERTOW_HURT("creature.undertow_hurt"),
     CREATURE_UNDERTOW_THROW("creature.undertow_throw"),
