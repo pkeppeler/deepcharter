@@ -1603,7 +1603,8 @@ public class TowJobTest {
         PodEntity next =
                 moved(helper, tugOf(helper, before, hauler), site.level(), Vec3.atBottomCenterOf(site.floor()));
         hauler.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 0)), 0, 0);
-        PodEntity back = wreckOf(helper, idOf(helper, hauler));
+        // The new tug lies in the shaft too, so the wreck put back there is looked up by its id.
+        PodEntity back = TestEntities.require(site.level(), wreck.getUUID(), PodEntity.class);
         data(helper)
                 .put(new TowJobData.Job(
                         idOf(helper, hauler),
