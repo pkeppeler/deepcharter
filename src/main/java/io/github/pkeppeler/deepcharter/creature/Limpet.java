@@ -366,9 +366,18 @@ public final class Limpet extends PathfinderMob {
         setDeltaMovement(Vec3.ZERO);
     }
 
-    /** Plays {@code sound} where it is. Server only. */
-    void cry(DeepSound sound, float pitch) {
-        level().playSound(null, getX(), getY(), getZ(), sound.event(), SoundSource.HOSTILE, 1f, pitch);
+    /** Plays {@code sound} where {@code limpet} is. Server only. */
+    static void cry(Limpet limpet, DeepSound sound, float pitch) {
+        limpet.level()
+                .playSound(
+                        null,
+                        limpet.getX(),
+                        limpet.getY(),
+                        limpet.getZ(),
+                        sound.event(),
+                        SoundSource.HOSTILE,
+                        1f,
+                        pitch);
     }
 
     private void shut(ServerLevel level) {
@@ -408,7 +417,7 @@ public final class Limpet extends PathfinderMob {
         if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_FALL)) {
             return false;
         }
-        cry(DeepSound.CREATURE_LIMPET_PRY, 1.2f);
+        cry(this, DeepSound.CREATURE_LIMPET_PRY, 1.2f);
         shut(level);
         return true;
     }

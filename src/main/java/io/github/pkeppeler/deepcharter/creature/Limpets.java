@@ -374,7 +374,7 @@ public final class Limpets {
             case ServerPlayer person -> SuitLimpet.pull(person, hand);
             case null, default -> false;
         };
-        limpet.cry(off ? DeepSound.CREATURE_LIMPET_PRY : DeepSound.CREATURE_LIMPET_KNOCK, off ? 1f : 1.3f);
+        Limpet.cry(limpet, off ? DeepSound.CREATURE_LIMPET_PRY : DeepSound.CREATURE_LIMPET_KNOCK, off ? 1f : 1.3f);
         // Whoever had it off a hull or a crewmate is told; one off their own suit is told by the suit.
         if (off && holder != hand) {
             hand.sendOverlayMessage(Component.translatable("creature.deepcharter.limpet_pried"));
