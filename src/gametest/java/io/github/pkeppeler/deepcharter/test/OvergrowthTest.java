@@ -113,16 +113,16 @@ public class OvergrowthTest {
                 }
                 // A fill takes fewer passes than the bore has cells, so no pass number repeats.
                 fillInward(
-                        helper, level, x, start + TUNING.delayTicks() + (long) fill * BORE_CELLS * TUNING.passTicks());
+                        helper,
+                        level,
+                        x,
+                        fill,
+                        start + TUNING.delayTicks() + (long) fill * BORE_CELLS * TUNING.passTicks());
             }
         });
     }
 
-    /**
-     * Grows the freshly cut bore over, one pass at a time from {@code now}, and checks after each pass that it grew
-     * from the walls inward, no more than the pass's share, and that it closed in time.
-     */
-    private static void fillInward(GameTestHelper helper, ServerLevel level, int x, long now) {
+    private static void fillInward(GameTestHelper helper, ServerLevel level, int x, int fill, long now) {
         LevelChunk chunk = chunkOf(level, x);
         int passes = 0;
         while (grown(level, x) < BORE_CELLS && passes < BORE_CELLS) {
@@ -133,18 +133,21 @@ public class OvergrowthTest {
             if (passes == 1 && filled != TUNING.cellsPerPass()) {
                 throw failure(
                         helper,
-                        "the first pass after the delay should fill %d cells, it filled %d",
+                        "fill %d: the first pass after the delay should fill %d cells, it filled %d",
+                        fill,
                         TUNING.cellsPerPass(),
                         filled);
             }
             if (filled > TUNING.cellsPerPass()) {
-                throw failure(helper, "a pass filled %d cells, more than %d", filled, TUNING.cellsPerPass());
+                throw failure(
+                        helper, "fill %d: a pass filled %d cells, more than %d", fill, filled, TUNING.cellsPerPass());
             }
             BlockPos loose = unanchored(level, x);
             if (loose != null) {
                 throw failure(
                         helper,
-                        "the cell at y %d grew with no chain of growth to a wall cell (it grows inward)",
+                        "fill %d: the cell at y %d grew with no chain of growth to a wall cell (it grows inward)",
+                        fill,
                         loose.getY());
             }
         }
@@ -152,7 +155,8 @@ public class OvergrowthTest {
         if (grown(level, x) != BORE_CELLS || passes < fewest || passes > fewest + SLACK_PASSES) {
             throw failure(
                     helper,
-                    "the bore of %d cells should close in %d to %d passes, it was %d cells grown after %d",
+                    "fill %d: the bore of %d cells should close in %d to %d passes, it was %d cells grown after %d",
+                    fill,
                     BORE_CELLS,
                     fewest,
                     fewest + SLACK_PASSES,
