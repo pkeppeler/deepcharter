@@ -386,7 +386,7 @@ public class LimpetClientTest implements FabricClientGameTest {
             PodEntity pod =
                     (PodEntity) Objects.requireNonNull(LimpetScene.level(server).getEntity(podId));
             // With no radiator, so that room is all it lacks.
-            PodComponents.dropParts(pod);
+            pod.removeAttached(PodComponents.STATE);
             PodFuel.fillTank(pod);
         });
         awaitFix(context, podId, "limpets_fix_room");
