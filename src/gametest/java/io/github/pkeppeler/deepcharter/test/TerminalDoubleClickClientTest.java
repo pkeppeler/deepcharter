@@ -7,8 +7,11 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout.Rect;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
@@ -33,8 +36,10 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -66,6 +71,7 @@ import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
@@ -84,6 +90,8 @@ import net.minecraft.world.item.ItemStack;
  * waits for ticks cannot keep to with the real mouse: a tick, and so the answer, may come between two of its clicks.
  *
  * <p>#2596: a double click on a button that opens a page or turns a sheet presses nothing on what it opens.
+ *
+ * <p>#2613: the same for a click that leaves the spec sheet, on its CLOSE switch, off its card or on its Recipes link.
  */
 public class TerminalDoubleClickClientTest implements FabricClientGameTest {
     /** Long enough for every press sent to have been answered. */
@@ -120,6 +128,8 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             aDoubleClickOnWithdrawOreTakesNoneAtTheNarrowestGui(context, server, at);
             aDoubleClickOnAPagerTurnsTwoPages(context);
             aDoubleClickIntoAndOutOfTheRecipeConsolePressesOnce(context, server, at);
+            aDoubleClickThatClosesTheSpecSheetBuysNothing(context, server, at);
+            aDoubleClickOnTheSheetsRecipesLinkStaysOnTheConsole(context, singleplayer);
             context.setScreen(() -> null);
         }
     }
@@ -482,6 +492,152 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
                 server.computeOnServer(TerminalDoubleClickClientTest::account) == funds,
                 "a double click that leaves the console should buy nothing");
         server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
+    }
+
+    /**
+     * The sheet opened with its key over the fuel pump: CLOSE lies over a ware, and so does the space off the card. A
+     * single click leaves the sheet, a later one on the same spot buys, and the second click of a double click does
+     * neither that nor close a sheet that was waiting.
+     */
+    private static void aDoubleClickThatClosesTheSpecSheetBuysNothing(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        UUID pod = server.computeOnServer(world -> {
+            PodEntity made = parked(world, PodRegistry.POD);
+            made.setFuel(0f);
+            return made.getUUID();
+        });
+        RefusalScene.open(context, server, at, TerminalTypes.FUEL_PUMP, FuelPumpScreen.class);
+        Spot can = spot(context, "CAN ");
+
+        Spot close = closeOverAButton(context, can);
+        // Off the card: the right end of the last button of the row is past the sheet's console at this size.
+        Spot off = rightEnd(context, "TANK ");
+
+        for (Spot spot : List.of(close, off)) {
+            String where = spot == close ? "on CLOSE" : "off the card";
+            waitPastADoubleClick(context);
+            openSheet(context, can);
+            Bought before = bought(server, pod);
+            realDoubleClick(context, spot);
+            require(
+                    context.computeOnClient(client -> client.gui.screen() instanceof FuelPumpScreen),
+                    "a click " + where + " should leave the sheet for the pump");
+            require(
+                    bought(server, pod).equals(before),
+                    "a double click " + where + " should buy nothing: " + before + " became " + bought(server, pod));
+
+            openSheet(context, can);
+            realClick(context, spot);
+            require(
+                    context.computeOnClient(client -> client.gui.screen() instanceof FuelPumpScreen),
+                    "one click " + where + " should leave the sheet at once");
+            waitPastADoubleClick(context);
+            realClick(context, spot);
+            context.waitTicks(ANSWERED_TICKS);
+            require(!bought(server, pod).equals(before), "a later click " + where + " should buy, as before");
+        }
+
+        // A sheet that was waiting opens as this one closes.
+        waitPastADoubleClick(context);
+        context.setScreen(() -> new SpecSheetScreen(ComponentItems.item(ComponentTrack.DRILL)));
+        Spot switchSpot = context.computeOnClient(client -> {
+            Rect rect = Objects.requireNonNull(sheet(client).closeSwitch(), "the sheet is open");
+            return new Spot(rect.x() + rect.width() / 2.0, rect.y() + rect.height() / 2.0);
+        });
+        ClientCursor.moveTo(context, switchSpot.x(), switchSpot.y());
+        context.runOnClient(client -> {
+            long window = client.getWindow().handle();
+            MouseButtonInfo left = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
+            double x = client.mouseHandler.xpos();
+            double y = client.mouseHandler.ypos();
+            client.mouseHandler.onButton(window, left, InputConstants.PRESS);
+            client.mouseHandler.onButton(window, left, InputConstants.RELEASE);
+            client.gui.setScreen(new SpecSheetScreen(ComponentItems.item(ComponentTrack.DRILL)));
+            client.mouseHandler.onMove(window, x, y, 0, 0);
+            client.mouseHandler.onButton(window, left, InputConstants.PRESS);
+            client.mouseHandler.onButton(window, left, InputConstants.RELEASE);
+        });
+        require(
+                context.computeOnClient(client -> client.gui.screen() instanceof SpecSheetScreen),
+                "a double click on CLOSE should leave the next sheet open");
+        context.setScreen(() -> null);
+        server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
+    }
+
+    /** What the pump sells, as the server has it. */
+    private record Bought(long account, float litres, int cans) {}
+
+    private static Bought bought(TestServerContext server, UUID pod) {
+        return server.computeOnServer(world -> new Bought(
+                account(world),
+                FuelPump.litres(RefusalScene.pod(world, pod)),
+                RefusalScene.player(world)
+                        .getInventory()
+                        .countItem(RepairRegistry.item(Consumable.RESERVE_FUEL_TANK))));
+    }
+
+    /** The console the link opens is narrower than the sheet: the link's left end is off it, which leaves it. */
+    private static void aDoubleClickOnTheSheetsRecipesLinkStaysOnTheConsole(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        context.setScreen(() -> null);
+        ItemStack held = new ItemStack(TerminalParts.PUMP_MOTOR);
+        ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(held));
+        Rect slot = CatalogueScene.slotCell(
+                context, chest, s -> s.hasItem() && s.getItem().is(held.getItem()));
+        Spot motor = new Spot(slot.x() + slot.width() / 2.0, slot.y() + slot.height() / 2.0);
+
+        openSheet(context, motor);
+        Spot link = context.computeOnClient(client -> {
+            Rect rect = Objects.requireNonNull(sheet(client).recipesLink(), "the sheet is open");
+            return new Spot(rect.x() + 2, rect.y() + rect.height() / 2.0);
+        });
+        realDoubleClick(context, link);
+        require(
+                context.computeOnClient(client -> client.gui.screen() instanceof RecipeConsoleScreen),
+                "a double click on the Recipes link should open the console and leave it open");
+
+        waitPastADoubleClick(context);
+        realClick(context, link);
+        require(
+                context.computeOnClient(client -> client.gui.screen() == chest),
+                "a later click off the console should leave it, as before");
+        context.setScreen(() -> null);
+    }
+
+    /** Presses the spec sheet key with the cursor on {@code item}. */
+    private static void openSheet(ClientGameTestContext context, Spot item) {
+        ClientCursor.moveTo(context, item.x(), item.y());
+        context.getInput().pressKey(CatalogueKeys.SPEC_SHEET);
+        ClientWait.screen(context, SpecSheetScreen.class);
+    }
+
+    private static void closeSheet(ClientGameTestContext context) {
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitTicks(1);
+    }
+
+    private static SpecSheetScreen sheet(Minecraft client) {
+        return (SpecSheetScreen) RefusalScene.screen(client);
+    }
+
+    /** A spot of the sheet's CLOSE switch over a live button of the page under it. The sheet is left closed. */
+    private static Spot closeOverAButton(ClientGameTestContext context, Spot item) {
+        List<ScreenRectangle> live =
+                context.computeOnClient(client -> ClientChecks.buttons(RefusalScene.screen(client)).stream()
+                        .filter(button -> button.active)
+                        .map(Button::getRectangle)
+                        .toList());
+        openSheet(context, item);
+        ScreenRectangle close = context.computeOnClient(client -> {
+            Rect rect = Objects.requireNonNull(sheet(client).closeSwitch(), "the sheet is open");
+            return new ScreenRectangle(rect.x(), rect.y(), rect.width(), rect.height());
+        });
+        closeSheet(context);
+        ScreenRectangle both = live.stream()
+                .flatMap(button -> Optional.ofNullable(button.intersection(close)).stream())
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no live button of the pump lies under CLOSE " + close));
+        return new Spot(both.left() + both.width() / 2.0, both.top() + both.height() / 2.0);
     }
 
     private static Spot rightEnd(ClientGameTestContext context, String label) {

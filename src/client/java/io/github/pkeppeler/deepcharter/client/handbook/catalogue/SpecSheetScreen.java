@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetView.Placed;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.DoubleClickHold;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
@@ -16,6 +17,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -26,7 +28,8 @@ import org.jspecify.annotations.Nullable;
  * the screen over it has closed), and where the spec sheet key opens one over a screen with no catalogue (a chest, the
  * pod screen, a terminal), which comes back when it closes. Any key, the close switch and a click off the console close
  * it, so the next sheet waiting ({@link SpecSheetOpener}) can follow; the Recipes link closes it and shows the item's
- * recipes in the catalogue, over the inventory.
+ * recipes in the catalogue, over the inventory. A click that leaves the sheet holds its spot (ADR 0292, #2613), so
+ * the second click of a double click presses nothing on the terminal page or recipe console it lands on.
  */
 public final class SpecSheetScreen extends Screen {
     private final @Nullable Screen parent;
@@ -77,6 +80,13 @@ public final class SpecSheetScreen extends Screen {
         return now == null ? null : now.layout().recipes();
     }
 
+    /** The close switch; null before the screen has opened. */
+    // test-seam: the client test clicks the switch
+    public @Nullable Rect closeSwitch() {
+        Placed now = placed;
+        return now == null ? null : now.layout().close();
+    }
+
     /**
      * Whether the Recipes link does anything: a recipe can make the item, and the window has room for the recipe
      * console or the catalogue it opens.
@@ -108,6 +118,11 @@ public final class SpecSheetScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        long millis = Util.getMillis();
+        // A sheet that was waiting opens as this one closes, and the second click must not put it away unread.
+        if (DoubleClickHold.holds(event.x(), event.y(), millis)) {
+            return true;
+        }
         Placed now = Objects.requireNonNull(placed, "<built by init() when the screen opens>");
         switch (SpecSheetView.clickAt(now.layout(), event.x(), event.y())) {
             case RECIPES -> {
@@ -116,6 +131,7 @@ public final class SpecSheetScreen extends Screen {
                 if (!recipesLinkActive()) {
                     return true;
                 }
+                DoubleClickHold.holdSpot(event.x(), event.y(), millis);
                 if (recipesOnAConsole()) {
                     Minecraft.getInstance()
                             .gui
@@ -125,7 +141,10 @@ public final class SpecSheetScreen extends Screen {
                     CatalogueScreens.open(sheet.item());
                 }
             }
-            case CLOSE -> onClose();
+            case CLOSE -> {
+                DoubleClickHold.holdSpot(event.x(), event.y(), millis);
+                onClose();
+            }
             case NONE -> {}
         }
         return true;
