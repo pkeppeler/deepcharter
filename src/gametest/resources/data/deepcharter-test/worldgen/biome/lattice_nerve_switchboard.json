@@ -1,11 +1,11 @@
 {
   "attributes": {
     "minecraft:audio/ambient_sounds": {
-      "loop": "deepcharter:ambient.layer_2_loop",
+      "loop": "deepcharter:ambient.layer_5_loop",
       "additions": [
         {
-          "sound": "deepcharter:ambient.layer_2_knock",
-          "tick_chance": 0.0004
+          "sound": "deepcharter:ambient.layer_5_chime",
+          "tick_chance": 0.0008
         }
       ]
     },

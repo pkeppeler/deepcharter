@@ -100,8 +100,8 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 | 3 | the Quiet | Mendelevium | 5,000 | 5 | built |
 | 4 | Black Water | Nobelium | 8,000 | 5 | built |
 | 4 | the Basin | Lawrencium | 12,500 | 6 | built |
-| 5 | Singing Halls | Emerald | 20,000 | 6 | with layer 5 |
-| 5 | the Switchboard | Ruby | 32,000 | 7 | with layer 5 |
+| 5 | Singing Halls | Emerald | 20,000 | 6 | built |
+| 5 | the Switchboard | Ruby | 32,000 | 7 | built |
 | 6 | the Arteries | Rutherfordium | 50,000 | 8 | with layer 6 |
 | 6 | Checkpoint | Dubnium | 80,000 | 9 | with layer 6 |
 | 7 | the Watching Wall | Seaborgium | 125,000 | 10 | with layer 7 |
@@ -3641,6 +3641,40 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 **Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and one creature, the [limpets](#limpets-and-the-operators-arm-921-a): they key, as the Undertow (#922) will, on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
 
 **Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
+
+## The Lattice (#2563, A)
+
+**Problem.** SPEC section 3 makes layer 5 crystal and geode, and LORE section 11 names its zones: the Geode Fields, the Singing Halls and the Switchboard. After four layers of dark rock and water it has to feel like another place, and each zone stranger than the one above. The band only builds the place: its creatures ([#928](https://github.com/pkeppeler/deepcharter/issues/928)), its boss ([#929](https://github.com/pkeppeler/deepcharter/issues/929)) and its notes come later.
+
+**The band.** Y -1280 to -1025 (256 blocks), under the Basin, in three zones. The rock is hornfels (`deepcharter:hornfels`), baked stone, tinted per zone (`RockTint`). Its top rows interbed with layer 4's siltstone. Unbuilt depth is Y -2032 to -1281. Its last three rows are the last crust, which no drill opens.
+
+**The breach under water (A).** The Basin's water stays over the hole ([ADR 0286](../adr/0286-no-fluid-crosses-the-top-of-layer-4s-floor-crust.md)). A pod drills out of the bottom of a flooded hall and drops into dry rock with the water hanging over it. The way back is the same hole, and nothing has to be sealed.
+
+**The shape (A), zone by zone** ([ADR 0287](../adr/0287-the-lattices-crystal-is-placed-by-features-in-a-decoration-step-of-its-own.md)):
+
+- **The Geode Fields:** solid rock that hides closed geodes, 11 to 20 blocks from the middle to the shell. A pale shell of chalcedony, a lining of lit crystal, and open space inside. Faults, narrow cracks open from under the roof down into the halls, run through the zone and break some geodes open, so a crew that finds one sees the light in the wall. The rest show nothing from outside: the scanner's caves or luck finds one.
+- **The Singing Halls:** halls about 70 blocks high with few pillars, crystal spires up to 30 long hanging from the roof and standing on the floor. One clearing of 32 by 32 blocks to every 96 by 96 has no spires, for #929's arena.
+- **The Switchboard:** wells that open in the halls' floor and run down to the last crust, joined by two galleries, at Y -1223 and Y -1251. Threads of crystal hang the length of each well, and pulses of light run down them. The threads that start in the hall above show a crew where the way down is.
+
+**No trap.** From every place a Prospector fits in the sample (52,369 of them) there is a way to the halls that never needs to break Densestone and climbs only through open space (`LatticeTest`). The Geode Fields are the one zone of the deep that is mostly rock, so they hold 6% Densestone where the ladder would say 18%: at 18% nearly every slab a Badger bores would need its rock bite, at about 7 hull a slab over 84 rows. The faults are the other way down.
+
+**Ore and hazards.** The original's rows carried down (ADR 0015) and ADR 0143's neighbour rule. Emerald ($20,000, mass 6) starts in the Singing Halls and Ruby ($32,000, mass 7) in the Switchboard, where the window drops Cicatrium.
+
+| Zone | Sale ores | Company Rock | Lava | Gas |
+|---|---|---|---|---|
+| the Geode Fields | Einsteinium to Lawrencium, Cicatrium | 6% | 8.5% | 9.5% |
+| the Singing Halls | Einsteinium to Emerald (0.026%), Cicatrium | 19% | 9% | 10% |
+| the Switchboard | Einsteinium to Ruby (0.012%) | 20% | 9.5% | 10.5% |
+
+Lava, gas and Company Rock are kept one block off open space, so the faces of a hall are crystal, rock and ore.
+
+**Ratings.** Heat 1, pressure 4, flooding 2, quake 3: the layer is dry and cold, so only pressure and quake step up. A stock suit lasts 60 s on foot, the floor `SuitPacingTest` holds every built row to. The Company's blocks and slag brick go up to pressure 4 and quake 3, so the kit and its fix still hold every built layer.
+
+**An older world.** Chunks that exist keep plain shale in these rows. The Lattice is in new ground, sideways from the old shaft ([ADR 0285](../adr/0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).
+
+**Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is what the Listeners (#928) and the Great Listener (#929) spawn by. Crystal, clusters and threads are blocks of their own, so a sonar burst or a damped head can ask what it hit.
+
+**Tuning knobs.** The layer 5 subtree of `campaign.json` and the `lattice_*` noises; `geodes.json`, `crystal_spires.json`, `crystal_threads.json`; `fill_<zone>.json`; `line_lattice.json`; each zone biome's fog and light; `LayerTuning`'s crystal, cluster and thread light; `RockTint`'s layer 5 colours; `RatingTuning`'s layer 5 row.
 
 ## Suit timer and habitable outposts (#993, A)
 

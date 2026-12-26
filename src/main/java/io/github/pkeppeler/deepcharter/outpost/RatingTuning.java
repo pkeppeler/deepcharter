@@ -18,9 +18,9 @@ public record RatingTuning(List<Ratings> layers, int maxLevel) {
      * Layer 4 (#2162) is flooded and deeper, so flooding and pressure step up to 2 and 3: the pod's seals (#2163)
      * hold it from a tier 3 hull. The Company's blocks and slag brick are rated pressure 3, so the kit and its fix
      * hold layer 4; of the rock, only basalt and layer 4's own siltstone do, and green shale stops at 2.
-     * Layer 5 (#2563) is dry and deeper, so it asks no more flooding, and one more of the other three: a cab under
-     * water there would need a tier 5 hull. The Company's blocks and slag brick go up with it, so the kit and its fix
-     * still hold every built layer.
+     * Layer 5 (#2563) is dry crystal, cold and deeper: pressure and quake step up to 4 and 3, heat and flooding stay.
+     * That leaves a stock suit the 60 s dry that every row has to. The Company's blocks and slag brick go up with it,
+     * so the kit and its fix still hold every built layer.
      */
     public static final RatingTuning DEFAULT = new RatingTuning(
             List.of(
@@ -28,7 +28,7 @@ public record RatingTuning(List<Ratings> layers, int maxLevel) {
                     Ratings.NONE,
                     new Ratings(1, 2, 1, 2),
                     new Ratings(1, 3, 2, 2),
-                    new Ratings(2, 4, 2, 3)),
+                    new Ratings(1, 4, 2, 3)),
             5);
 
     public RatingTuning {

@@ -1,12 +1,16 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.layer.BreachWater;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.pod.ChargeSite;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
@@ -17,10 +21,12 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -237,5 +243,125 @@ public class BreachWaterTest {
                     })
                     .thenSucceed();
         });
+    }
+
+    /**
+     * Charges at an open breach leave it dry: one that blows the pool's bed off the crust round the hole, one in the
+     * hole and one beside it. No charge opens the crust itself (#1110).
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void chargesAtTheBreachLeaveItDry(GameTestHelper helper) {
+        int x = 33160;
+        Pool pool = new Pool(helper.getLevel(), x, LayerBlocks.BREACH_CRUST);
+        FarChunks.awaitAllEntityTicking(helper, pool.level(), pool.chunks(), () -> {
+            pool.build();
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    new BlockPos(x - 1, CRUST - THROUGH, Z - 1), new BlockPos(x + 1, POOL - 1, Z + 1))) {
+                pool.level().destroyBlock(pos, false);
+            }
+            helper.startSequence()
+                    .thenExecute(() -> blast(helper, pool, new BlockPos(x, POOL - 1, Z)))
+                    .thenExecuteFor(WATCH, () -> pool.check(helper))
+                    .thenExecute(() -> blast(helper, pool, new BlockPos(x, CRUST - CHARGE, Z)))
+                    .thenExecuteFor(WATCH, () -> pool.check(helper))
+                    .thenExecute(() -> blast(helper, pool, new BlockPos(x + 4, CRUST - 1, Z)))
+                    .thenExecuteFor(WATCH, () -> pool.check(helper))
+                    .thenSucceed();
+        });
+    }
+
+    /** Blocks each way a charge of the test clears. */
+    private static final int CHARGE = 3;
+
+    /** Sets a charge off at {@code middle} and expects the rock beside the hole there to be gone, and the crust not. */
+    private static void blast(GameTestHelper helper, Pool pool, BlockPos middle) {
+        PodCharge.Fuse fuse = PodCharge.fuse(
+                PodCharge.Kind.CUBE, ChargeSite.cube(middle, CHARGE), 0, RepairTuning.DEFAULT, Optional.empty());
+        PodCharge.burn(pool.level(), fuse, (pod, damage) -> 0f);
+        for (int dy = -CHARGE; dy <= CHARGE; dy++) {
+            BlockPos pos = middle.offset(CHARGE, dy, CHARGE);
+            boolean crust = pos.getY() >= CRUST && pos.getY() < BreachWater.LOWEST_WET;
+            expect(
+                    helper,
+                    pool.level().getBlockState(pos).isSolidRender() == crust,
+                    "after the charge %s holds %s",
+                    pos.toShortString(),
+                    pool.level().getBlockState(pos));
+        }
+    }
+
+    /**
+     * The Basin as it generates, opened under its water from the bed to well under the crust: it keeps every source it
+     * had, and nothing is wet under the plane.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void theBasinAsItGeneratesKeepsItsWater(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<BlockPos> chunks = new ArrayList<>();
+        for (int dx = 8; dx < BASIN_SIDE; dx += 16) {
+            for (int dz = 8; dz < BASIN_SIDE; dz += 16) {
+                chunks.add(new BlockPos(BASIN_X + dx, POOL, Z + dz));
+            }
+        }
+        FarChunks.awaitAllEntityTicking(helper, level, chunks, () -> {
+            BlockPos bed = lowestWater(helper, level);
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(bed.offset(-1, 0, -1).atY(CRUST - THROUGH), bed.offset(1, -1, 1))) {
+                level.destroyBlock(pos, false);
+            }
+            List<BlockPos> before = basin(level);
+            helper.startSequence()
+                    .thenIdle(WATCH)
+                    .thenExecute(() -> {
+                        for (BlockPos pos : before) {
+                            expect(
+                                    helper,
+                                    level.getBlockState(pos).getFluidState().isSource(),
+                                    "the Basin lost its water at %s",
+                                    pos.toShortString());
+                        }
+                        for (BlockPos pos : BlockPos.betweenClosed(
+                                bed.offset(-4, 0, -4).atY(CRUST - THROUGH),
+                                bed.offset(4, 0, 4).atY(BreachWater.LOWEST_WET - 1))) {
+                            expect(
+                                    helper,
+                                    !level.getBlockState(pos).getFluidState().is(FluidTags.WATER),
+                                    "water came down through the breach to %s",
+                                    pos.toShortString());
+                        }
+                    })
+                    .thenSucceed();
+        });
+    }
+
+    private static final int BASIN_X = 33216;
+    private static final int BASIN_SIDE = 48;
+
+    /** The lowest water of the sampled Basin with room round it for a hole. */
+    private static BlockPos lowestWater(GameTestHelper helper, ServerLevel level) {
+        for (int y = BreachWater.LOWEST_WET; y <= POOL + 32; y++) {
+            for (int dx = 8; dx < BASIN_SIDE - 8; dx++) {
+                for (int dz = 8; dz < BASIN_SIDE - 8; dz++) {
+                    BlockPos pos = new BlockPos(BASIN_X + dx, y, Z + dz);
+                    if (level.getBlockState(pos).getFluidState().is(FluidTags.WATER)) {
+                        return pos;
+                    }
+                }
+            }
+        }
+        throw failure(helper, "the Basin holds no water near its floor");
+    }
+
+    private static List<BlockPos> basin(ServerLevel level) {
+        List<BlockPos> sources = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(
+                new BlockPos(BASIN_X, BreachWater.LOWEST_WET, Z),
+                new BlockPos(BASIN_X + BASIN_SIDE - 1, POOL + 40, Z + BASIN_SIDE - 1))) {
+            if (level.getBlockState(pos).getFluidState().isSource()
+                    && level.getBlockState(pos).getFluidState().is(FluidTags.WATER)) {
+                sources.add(pos.immutable());
+            }
+        }
+        return sources;
     }
 }

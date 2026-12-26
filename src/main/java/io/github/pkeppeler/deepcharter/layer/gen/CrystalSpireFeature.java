@@ -15,11 +15,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.RandomSupport;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
 /**
@@ -39,6 +41,11 @@ import net.minecraft.world.level.levelgen.feature.Feature;
  */
 public record CrystalSpireFeature(int layer, int zone, int hanging, int standing, int minLength, int maxLength)
         implements Feature {
+    /** Chunks a side of a cell that holds one clearing. */
+    private static final int CLEARINGS = 6;
+
+    private static final long CLEARING_SALT = 0x4C41545449434CL;
+
     /** Columns a spire's middle keeps from its chunk's sides. */
     private static final int INSET = 3;
 
@@ -92,6 +99,9 @@ public record CrystalSpireFeature(int layer, int zone, int hanging, int standing
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         Band band = LayerChain.layerBand(generator, level, layer, "A crystal spire");
         ChunkAccess chunk = level.getChunk(origin);
+        if (clearing(level.getSeed(), chunk.getPos())) {
+            return false;
+        }
         Zones.Span rows = Zones.span(band, zone);
         int low = Math.max(rows.low(), chunk.getMinY());
         int high = Math.min(rows.high(), chunk.getMinY() + chunk.getHeight() - 1);
@@ -100,6 +110,21 @@ public record CrystalSpireFeature(int layer, int zone, int hanging, int standing
             placed |= grow(chunk, low, high, i < hanging ? -1 : 1, random);
         }
         return placed;
+    }
+
+    /**
+     * Whether {@code chunk} lies in one of the clearings, two chunks a side and one to every {@value #CLEARINGS} chunks
+     * each way, where no spire grows: open floor for whatever needs the room (#929).
+     */
+    public static boolean clearing(long seed, ChunkPos chunk) {
+        long mixed = RandomSupport.mixStafford13(seed
+                ^ ChunkPos.pack(Math.floorDiv(chunk.x(), CLEARINGS), Math.floorDiv(chunk.z(), CLEARINGS))
+                ^ CLEARING_SALT);
+        int atX = (int) Math.floorMod(mixed, CLEARINGS - 1L);
+        int atZ = (int) Math.floorMod(mixed >> 20, CLEARINGS - 1L);
+        int x = Math.floorMod(chunk.x(), CLEARINGS) - atX;
+        int z = Math.floorMod(chunk.z(), CLEARINGS) - atZ;
+        return (x == 0 || x == 1) && (z == 0 || z == 1);
     }
 
     /** One spire, up from the floor for {@code way} 1 and down from the roof for -1; true when it found one. */

@@ -41,6 +41,8 @@ public class SoundEventsTest {
             "ambient.layer_2_loop",
             "ambient.layer_2_creak",
             "ambient.layer_2_knock",
+            "ambient.layer_5_loop",
+            "ambient.layer_5_chime",
             "hymn.colony",
             "hymn.layer_1",
             "hymn.layer_2",

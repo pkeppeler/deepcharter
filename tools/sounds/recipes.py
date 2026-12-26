@@ -131,6 +131,32 @@ def layer_2_loop():
     return _loop(length, voice)
 
 
+def layer_5_loop():
+    """The Lattice: a hollow low fifth, and over it five notes of glass that swell and fade each in its own time, so the chord never
+    stands still. Partials of struck glass, not of a string: no two are a whole ratio apart."""
+    length = 24.0
+    glass = ((6336, 1, 0.0), (9384, 2, 2.1), (12744, 1, 4.0), (16152, 3, 1.2), (21528, 2, 5.3))
+
+    def voice(count, side):
+        rng = random.Random(2563 + side)
+        air = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", 210, 4), [0.6 + 0.4 * v for v in cycles(count, length, 1, 2.0 * side)])
+        notes = []
+        for rank, (tone, swells, at) in enumerate(glass):
+            swell = [math.pow(0.5 + 0.5 * v, 2) for v in cycles(count, length, swells, at + 0.8 * side)]
+            pair = dsp.plus(cycles(count, length, tone, 0.7 * side), cycles(count, length, tone + 5, 1.3 * side))
+            notes.append(dsp.scale(dsp.times(pair, swell), 0.11 / math.pow(rank + 1, 0.7)))
+        return dsp.plus(
+            dsp.scale(cycles(count, length, 1056, 0.6 * side), 0.35),
+            dsp.scale(cycles(count, length, 1585, 1.9 * side), 0.3),
+            dsp.scale(cycles(count, length, 3168, 0.6 * side), 0.2),
+            dsp.scale(cycles(count, length, 3171, 2.2 * side), 0.2),
+            dsp.scale(air, 3.0),
+            *notes,
+        )
+
+    return _loop(length, voice)
+
+
 def _creak(seed, length, freqs, rates, q, mono=False):
     """A creak: sparse stick-slip pulses, rung by a narrow band that slides, swelling and fading. A `mono` one is also played at a place
     (MONO below)."""
@@ -157,6 +183,21 @@ def layer_1_creak():
 
 def layer_2_creak():
     return _creak(2494, 4.5, (210, 110), (26, 9), 14)
+
+
+def layer_5_chime():
+    """One far crystal answering another: two notes of glass, the second lower, each a struck tone that rings long in a hall."""
+    count = dsp.seconds(6.0)
+    out = [0.0] * count
+    for at, freq, strength in ((0.0, 987.0, 0.7), (1.3, 739.0, 1.0)):
+        start = dsp.seconds(at)
+        span = count - start
+        for ratio, weight, tau in ((1.0, 1.0, 1.6), (2.32, 0.3, 0.7), (0.5, 0.35, 2.0)):
+            tone = dsp.times(dsp.sine(span, freq * ratio), dsp.decay(span, tau))
+            for i, v in enumerate(tone):
+                out[start + i] += v * weight * strength * min(1.0, i / dsp.seconds(0.03))
+    far = dsp.filt(out, "lp", 1900, 0.7)
+    return dsp.normalize(dsp.widen(dsp.reverb(dsp.fade(far, 0.0, 1.0), 4.0, 0.55), 19), 0.6)
 
 
 def _thump(rng, count, freq, tau):
@@ -1704,6 +1745,8 @@ RECIPES = {
     "ambient/layer_2_loop": layer_2_loop,
     "ambient/layer_2_creak": layer_2_creak,
     "ambient/layer_2_knock": layer_2_knock,
+    "ambient/layer_5_loop": layer_5_loop,
+    "ambient/layer_5_chime": layer_5_chime,
     "hymn/colony": hymn_colony,
     "hymn/layer_1": hymn_layer_1,
     "hymn/layer_2": hymn_layer_2,

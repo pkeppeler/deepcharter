@@ -31,7 +31,7 @@
   "hazards": [
     {
       "block": "deepcharter:company_rock",
-      "chance": 0.18
+      "chance": 0.06
     },
     {
       "block": "minecraft:lava",
