@@ -227,17 +227,19 @@ def form_textures(layer: int) -> dict[str, dict]:
     return out
 
 
-# The variants that have a cross-joint, and the texture row of its crack.
-CRACK_ROWS = {1: 3, 2: 11, 3: 7, 5: 14}
+# The variants that have a cross-joint, and the texture row of its crack. Two of them: with more, the cracks of columns side by
+# side line up across a wall and look ruled.
+CRACK_ROWS = {1: 3, 3: 11}
 
 
-def cracked(side: art.Grid, row: int, seed: int) -> art.Grid:
-    """A column's side with a cross-joint drawn on it as a crack: a broken line a shade darker than the grain, which wanders up and down.
-    Only the texture shows the joint: the column itself is one piece (shapes.prism)."""
+def cracked(side: art.Grid, row: int) -> art.Grid:
+    """A column's side with a cross-joint drawn on it as a crack: one joined line, a shade darker than the grain and fading at its ends,
+    that steps a texel down half way. It lies where every side of the column shows at least four of its texels, so none is left as a lone
+    square. Only the texture shows the joint: the column itself is one piece (shapes.prism)."""
     out = [list(at) for at in side]
-    for x in range(art.SIZE):
-        if art.hashf(seed, x // 2, 1) < 0.7:
-            out[row + int(art.hashf(seed, x // 3, 2) * 3) - 1][x] = SHADES[3][0 if art.hashf(seed, x, 3) < 0.3 else 1]
+    for x in range(5, 11):
+        out[row + (x > 7)][x] = SHADES[3][2]
+    out[row + 1][7] = SHADES[3][2]
     return out
 
 
@@ -248,7 +250,7 @@ def column_grids() -> dict[str, art.Grid]:
     columns = {name.replace(rock, COLUMNS): grid for name, grid in rock_grids(3).items() if name.startswith(rock)}
     # The rows are far apart, so the cracks of columns side by side do not line up into one stripe along a wall.
     for i, row in CRACK_ROWS.items():
-        columns[f"{COLUMNS}_{i}"] = cracked(columns[f"{COLUMNS}_{i}"], row, CORE_SEED + i)
+        columns[f"{COLUMNS}_{i}"] = cracked(columns[f"{COLUMNS}_{i}"], row)
     grey = art.ramp(CLAIM_GREY, 6)
     core = {f"{CORE}_{i}": art.core(grey, CORE_SEED + i) for i in range(ROCK_VARIANTS[1])}
     ends = {f"{CORE}_end_{j}": art.core(grey, CORE_SEED + ROCK_VARIANTS[1] + j) for j in range(END_VARIANTS)}
