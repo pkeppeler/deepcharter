@@ -99,15 +99,14 @@ public final class HangarScrapScreen extends HangarAskScreen {
 
     /** What restoring the wreck costs: a find of a bigger chassis takes its ore too, and no debt. */
     private static Component instead(HangarView.Restore restore) {
-        String money = Money.format(restore.dollars());
         if (restore.own() || restore.chassis().equals(Chassis.MOLE)) {
-            return Component.translatable(KEY + "restore", money);
+            return Component.translatable(KEY + "restore", Money.format(restore.dollars()));
         }
         HangarTuning.Catalyst catalyst =
                 HangarTuning.DEFAULT.restoreCost(restore.chassis()).catalyst().orElseThrow();
         return Component.translatable(
                 KEY + "restore_catalyst",
-                money,
+                Money.format(restore.dollars()),
                 catalyst.count(),
                 OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT));
     }
@@ -118,10 +117,11 @@ public final class HangarScrapScreen extends HangarAskScreen {
         if (!chassis.equals(Chassis.MOLE)) {
             return Component.translatable(KEY + "gone", kind(chassis));
         }
-        String next = Money.format(HangarPrices.newMole(scrap.nextMoleDepth()));
         return switch (scrap.place()) {
-            case YOURS -> Component.translatable(KEY + "next_yours", next);
-            case MEMBERS -> Component.translatable(KEY + "next_members", next);
+            case YOURS ->
+                Component.translatable(KEY + "next_yours", Money.format(HangarPrices.newMole(scrap.nextMoleDepth())));
+            case MEMBERS ->
+                Component.translatable(KEY + "next_members", Money.format(HangarPrices.newMole(scrap.nextMoleDepth())));
             case NONE -> Component.translatable(KEY + "no_place");
         };
     }

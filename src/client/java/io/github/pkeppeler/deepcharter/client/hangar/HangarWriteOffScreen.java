@@ -97,13 +97,15 @@ public final class HangarWriteOffScreen extends HangarAskScreen {
                     .getString();
             x += TURN_WIDTH + GAP;
         }
-        String price = Money.format(HangarPrices.writeOff(pod.depth()));
         addAsk(
                 pod.pod(),
                 x,
                 closeY,
-                Component.translatable("screen.deepcharter.hangar.write_off_for", price),
-                Component.translatable("screen.deepcharter.hangar.write_off_confirm", price),
+                Component.translatable(
+                        "screen.deepcharter.hangar.write_off_for", Money.format(HangarPrices.writeOff(pod.depth()))),
+                Component.translatable(
+                        "screen.deepcharter.hangar.write_off_confirm",
+                        Money.format(HangarPrices.writeOff(pod.depth()))),
                 HangarTerminal.WRITE_OFF,
                 HangarTerminal.CONFIRM_WRITE_OFF);
         return lines;

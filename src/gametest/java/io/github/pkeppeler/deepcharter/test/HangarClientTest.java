@@ -430,7 +430,8 @@ public class HangarClientTest implements FabricClientGameTest {
         String restore = "$" + Money.format(HangarPrices.restoringOwn(HangarViews.DEEP));
         String next = "$" + Money.format(HangarPrices.newMole(HangarViews.DEEP));
         String found = "$" + Money.format(HangarPrices.restoring(Chassis.PROSPECTOR));
-        String all = "PARTS THAT DROP AT THE WRECK: " + ComponentTrack.values().length;
+        // Every part is named where there is room, and counted where there is not: either way it says they drop.
+        String all = "AT THE WRECK";
         record Shown(HangarView.Scrap wreck, List<String> says) {}
         List<Shown> shown = List.of(
                 new Shown(
@@ -535,6 +536,8 @@ public class HangarClientTest implements FabricClientGameTest {
                 client -> button(question, "CONFIRM: SCRAP " + serial).isPresent(),
                 client -> said(question));
         requireStands(server, wreck, "the question's first press took the wreck apart");
+        // tick-wait: the server ignores a second press this soon after the first, as a double click
+        context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
         press(context, question, "CONFIRM: SCRAP " + serial);
         ClientWait.until(
                 context,
