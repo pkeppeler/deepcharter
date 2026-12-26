@@ -30,7 +30,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -134,13 +133,7 @@ public class WreckLocatorHomeScenario extends EvidenceScenario {
                                 PodEntity.class, player.getBoundingBox().inflate(32), pod -> !Wrecks.isWreck(pod))
                         .forEach(PodEntity::discard);
                 player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1200, 0, false, false));
-                BlockPos console = Hangar.consolePos(server).orElseThrow();
-                PodEntity parked = player.level()
-                        .getEntitiesOfClass(
-                                PodEntity.class,
-                                new AABB(console).inflate(16),
-                                pod -> pod.getUUID().equals(parkedId[0]))
-                        .getFirst();
+                PodEntity parked = TestEntities.require(server.overworld(), parkedId[0], PodEntity.class);
                 Vec3 eye = parked.position().add(5, 2, 0);
                 player.teleportTo(server.overworld(), eye.x, eye.y - 1.6, eye.z, Set.of(), 90f, 15f, true);
                 player.getAbilities().flying = true;
