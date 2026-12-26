@@ -79,6 +79,11 @@ public final class HangarTerminal {
     public static final Identifier SCRAP_WRECK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_wreck");
     /** The second press of a scrap. */
     public static final Identifier CONFIRM_SCRAP = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "confirm_scrap");
+    /** Takes back a scrap's first press, sent when its question is left (#2499). */
+    public static final Identifier CANCEL_SCRAP = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "cancel_scrap");
+    /** Takes back a write-off's first press, sent when its question is left. */
+    public static final Identifier CANCEL_WRITE_OFF =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "cancel_write_off");
     /** The pod a press of a scrap or a write-off is for. */
     public static final String POD_KEY = "pod";
 
@@ -113,6 +118,10 @@ public final class HangarTerminal {
                 TYPE, WRITE_OFF, context -> WriteOff.press(context, false), (player, refusal) -> refusal);
         TerminalActions.registerRefreshing(
                 TYPE, CONFIRM_WRITE_OFF, context -> WriteOff.press(context, true), (player, refusal) -> refusal);
+        TerminalActions.registerRefreshing(
+                TYPE, CANCEL_SCRAP, context -> Scrap.cancel(context.player()), (player, refusal) -> refusal);
+        TerminalActions.registerRefreshing(
+                TYPE, CANCEL_WRITE_OFF, context -> WriteOff.cancel(context.player()), (player, refusal) -> refusal);
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);

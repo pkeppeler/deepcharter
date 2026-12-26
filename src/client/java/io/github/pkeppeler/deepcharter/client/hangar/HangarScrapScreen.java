@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /**
  * Where the hangar console asks before it scraps a wreck (#2499): the pod it would take apart, what drops at it, where
@@ -22,6 +24,9 @@ import net.minecraft.network.chat.Component;
  */
 public final class HangarScrapScreen extends HangarAskScreen {
     private static final String KEY = "screen.deepcharter.hangar.scrap.";
+
+    /** How many of the question's first lines say that the pod is gone for good. */
+    private int warned;
 
     public HangarScrapScreen(TerminalView view) {
         super(Component.translatable(KEY + "title"), view);
@@ -34,12 +39,31 @@ public final class HangarScrapScreen extends HangarAskScreen {
     }
 
     @Override
+    Identifier cancel() {
+        return HangarTerminal.CANCEL_SCRAP;
+    }
+
+    @Override
     Component back() {
-        return Component.translatable(KEY + "cancel");
+        return Component.translatable(scrapped() ? "screen.deepcharter.hangar.paint.back" : KEY + "cancel");
+    }
+
+    @Override
+    int warnedLines() {
+        return warned;
+    }
+
+    /**
+     * Whether a scrap has just happened here: the console's good news says so. A question is opened without the
+     * console's earlier lines, so the news is this screen's own.
+     */
+    private boolean scrapped() {
+        return view.notices().stream().anyMatch(TerminalNotices::isGood);
     }
 
     @Override
     List<String> body(int x, int closeY) {
+        warned = 0;
         return hangar().scrap().wreck().map(this::why, scrap -> {
             String serial = scrap.restore()
                     .serial()
@@ -56,19 +80,32 @@ public final class HangarScrapScreen extends HangarAskScreen {
         });
     }
 
-    /** Why nothing can be scrapped, unless the console's answer above says so already. */
+    /**
+     * Why nothing can be scrapped, unless the console's answer above says so already, or says that a wreck has just
+     * been.
+     */
     private List<String> why(Component reason) {
         String text = reason.getString();
-        boolean said = view.notices().stream().anyMatch(line -> line.getString().equals(text));
+        boolean said = scrapped()
+                || view.notices().stream().anyMatch(line -> line.getString().equals(text));
         return said ? List.of() : wrap(Component.literal(text.toUpperCase(Locale.ROOT)));
     }
 
-    /** The parts are named one by one where there is room, and counted where there is not. */
+    /**
+     * What is lost comes first, then what comes back, then the other way out. The parts are named one by one where
+     * there is room, and counted where there is not; the blank line goes last.
+     */
     private List<String> question(HangarView.Scrap scrap, String serial, int bottom) {
-        List<String> before = wrap(Component.translatable(KEY + "terms", serial));
-        List<String> after = new ArrayList<>(wrap(Component.translatable(KEY + "hold")));
-        after.addAll(wrap(instead(scrap.restore())));
-        after.addAll(wrap(fate(scrap)));
+        Chassis chassis = scrap.restore().chassis();
+        List<String> loss = new ArrayList<>();
+        if (chassis.equals(Chassis.MOLE)) {
+            loss.addAll(wrap(Component.translatable(KEY + "terms", serial)));
+            loss.addAll(wrap(nextMole(scrap)));
+        } else {
+            loss.addAll(wrap(Component.translatable(KEY + "gone", serial, kind(chassis))));
+            warned = loss.size();
+            loss.addAll(wrap(Component.translatable(KEY + "terms_gone")));
+        }
         String names = scrap.parts().stream()
                 .map(part -> Component.translatable(
                                 KEY + "part",
@@ -77,24 +114,38 @@ public final class HangarScrapScreen extends HangarAskScreen {
                                 part.tier())
                         .getString())
                 .collect(Collectors.joining(", "));
-        Component drops = scrap.parts().isEmpty()
-                ? Component.translatable(KEY + "drops_none")
-                : Component.translatable(KEY + "drops", names);
-        List<String> named = joined(before, wrap(drops), after);
-        return named.size() <= (bottom - top()) / lineHeight() || scrap.parts().isEmpty()
+        List<String> named = wrap(
+                scrap.parts().isEmpty()
+                        ? Component.translatable(KEY + "drops_none")
+                        : Component.translatable(KEY + "drops", names));
+        List<String> counted = scrap.parts().isEmpty()
                 ? named
-                : joined(
-                        before,
-                        wrap(Component.translatable(
-                                KEY + "drops_count", scrap.parts().size())),
-                        after);
+                : wrap(Component.translatable(KEY + "drops_count", scrap.parts().size()));
+        List<String> carried = wrap(Component.translatable(KEY + "hold"));
+        List<String> restore = wrap(instead(scrap.restore()));
+        int room = (bottom - top()) / lineHeight();
+        for (List<String> drops : List.of(named, counted)) {
+            List<String> all = joined(List.of(loss, drops, carried, List.of(""), restore));
+            if (all.size() <= room) {
+                return all;
+            }
+        }
+        return joined(List.of(loss, counted, carried, restore));
     }
 
-    private static List<String> joined(List<String> before, List<String> drops, List<String> after) {
-        List<String> all = new ArrayList<>(before);
-        all.addAll(drops);
-        all.addAll(after);
-        return all;
+    private static List<String> joined(List<List<String>> parts) {
+        return parts.stream().flatMap(List::stream).toList();
+    }
+
+    /** What the next Mole of the pilot whose place the wreck holds costs after the scrap. */
+    private static Component nextMole(HangarView.Scrap scrap) {
+        return switch (scrap.place()) {
+            case YOURS ->
+                Component.translatable(KEY + "next_yours", Money.format(HangarPrices.newMole(scrap.nextMoleDepth())));
+            case MEMBERS ->
+                Component.translatable(KEY + "next_members", Money.format(HangarPrices.newMole(scrap.nextMoleDepth())));
+            case NONE -> Component.translatable(KEY + "no_place");
+        };
     }
 
     /** What restoring the wreck costs: a find of a bigger chassis takes its ore too, and no debt. */
@@ -109,20 +160,5 @@ public final class HangarScrapScreen extends HangarAskScreen {
                 Money.format(restore.dollars()),
                 catalyst.count(),
                 OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT));
-    }
-
-    /** What the scrap ends: for a Mole, what the next costs; for any other, that the hangar sells none. */
-    private static Component fate(HangarView.Scrap scrap) {
-        Chassis chassis = scrap.restore().chassis();
-        if (!chassis.equals(Chassis.MOLE)) {
-            return Component.translatable(KEY + "gone", kind(chassis));
-        }
-        return switch (scrap.place()) {
-            case YOURS ->
-                Component.translatable(KEY + "next_yours", Money.format(HangarPrices.newMole(scrap.nextMoleDepth())));
-            case MEMBERS ->
-                Component.translatable(KEY + "next_members", Money.format(HangarPrices.newMole(scrap.nextMoleDepth())));
-            case NONE -> Component.translatable(KEY + "no_place");
-        };
     }
 }

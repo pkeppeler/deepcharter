@@ -275,6 +275,12 @@ public final class WriteOff {
         });
     }
 
+    /** Takes back the first press of {@code player}: their next is a first press again. */
+    static Optional<Component> cancel(ServerPlayer player) {
+        ARMED.forget(player.getUUID());
+        return Optional.empty();
+    }
+
     /** Takes {@link #say}'s line off the page of {@code player}. */
     static void unsay(ServerPlayer player) {
         DONE.remove(player.getUUID());

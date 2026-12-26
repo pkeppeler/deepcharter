@@ -55,6 +55,8 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
     private Optional<UUID> asking = Optional.empty();
 
     private boolean confirmLocked;
+    /** True when the server may hold a first press from this screen. */
+    private boolean mayBeArmed;
     /** Where the line that says how long the second press may still come stands, over the buttons. */
     private int withinY;
 
@@ -70,12 +72,16 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
     /** The first press on this screen's question that the server holds. */
     abstract Optional<HangarView.Asked> asked(HangarView hangar);
 
+    /** The press that takes this question's first press back. */
+    abstract Identifier cancel();
+
     /** Takes a newer view: a subclass calls this at the end of its constructor. */
     void take(TerminalView newer) {
         view = newer;
         askedUntilMillis = asked(hangar())
                 .map(press -> System.currentTimeMillis() + press.ticksLeft() * (long) MILLIS_PER_TICK)
                 .orElse(0L);
+        mayBeArmed |= askedUntilMillis != 0;
     }
 
     /** The label of the button that leaves. */
@@ -86,6 +92,11 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
      * the row is free from.
      */
     abstract List<String> body(int x, int closeY);
+
+    /** How many of the first lines of {@link #body} are a warning, drawn as one. */
+    int warnedLines() {
+        return 0;
+    }
 
     /** What stands at the right of the header. */
     String headerRight() {
@@ -115,7 +126,19 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(new HangarScreen(view));
+        TerminalView left =
+                new TerminalView(view.pos(), view.type(), Optional.of(hangar().unasked()), view.notices(), view.pods());
+        minecraft.gui.setScreen(new HangarScreen(left));
+    }
+
+    /** However the question is left, nothing stays asked: the next one starts at the first press. */
+    @Override
+    public void removed() {
+        super.removed();
+        if (mayBeArmed && ClientPlayNetworking.canSend(TerminalActionPayload.TYPE)) {
+            mayBeArmed = false;
+            ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), cancel(), new CompoundTag()));
+        }
     }
 
     HangarView hangar() {
@@ -144,13 +167,11 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
         asking = Optional.of(pod);
         boolean confirms = asks(pod);
         confirmLocked = confirms && locked();
-        CrtButton button = new CrtButton(
-                x,
-                y,
-                contentRight(MARGIN) - x,
-                BUTTON_HEIGHT,
-                confirms ? confirm : ask,
-                pressed -> send(confirms ? second : first, pod));
+        CrtButton button =
+                new CrtButton(x, y, contentRight(MARGIN) - x, BUTTON_HEIGHT, confirms ? confirm : ask, pressed -> {
+                    mayBeArmed = true;
+                    send(confirms ? second : first, pod);
+                });
         button.active = !confirmLocked;
         keep(Kept.ASK, button);
     }
@@ -240,8 +261,9 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
                 tuning.phosphorColor());
         TerminalNoticeLine.draw(graphics, font, view, left, contentTop(MARGIN), contentWidth(MARGIN));
         int y = top();
-        for (String line : lines) {
-            CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
+        for (int i = 0; i < lines.size(); i++) {
+            int colour = i < warnedLines() ? tuning.refusalColor() : tuning.phosphorColor();
+            CrtDraw.glowText(graphics, font, lines.get(i), left, y, colour);
             y += lineHeight();
         }
         if (asking.filter(this::asks).isPresent()) {

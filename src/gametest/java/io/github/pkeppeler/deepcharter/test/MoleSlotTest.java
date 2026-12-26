@@ -459,6 +459,89 @@ public class MoleSlotTest {
                 }));
     }
 
+    /**
+     * #2499: a question that is left takes its first press back, a restore does too, and the confirming press takes the
+     * pod it names, whichever wreck the console would offer by itself.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aScrapTakesTheNamedWreckAndNothingThatWasTakenBack(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Two Wrecks");
+                    BlockPos console = console(helper, owner);
+                    PodEntity mine = take(helper, before, owner, console, "the Mole");
+                    wreckAt(helper, mine, 5.5, 5.5);
+                    PodEntity spare =
+                            pod(helper, Optional.of(charterOf(helper, owner).id()), true);
+                    spare.setPos(helper.absoluteVec(new Vec3(2.5, 2, 5.5)));
+                    UUID player = owner.player().getUUID();
+                    expect(
+                            helper,
+                            scrapping(helper, owner, console)
+                                    .wreck()
+                                    .right()
+                                    .filter(offer -> offer.pod().equals(mine.getUUID()))
+                                    .isPresent(),
+                            "the console should offer the player's own Mole first");
+
+                    ask(helper, owner, console, mine);
+                    expectDone(
+                            helper, act(owner.player(), console, HangarTerminal.CANCEL_SCRAP), "leaving the question");
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, mine.getUUID()),
+                            "confirming a scrap that was taken back");
+                    expect(helper, !mine.isRemoved(), "a scrap that was taken back takes nothing");
+
+                    ask(helper, owner, console, mine);
+                    Wrecks.restore(mine, mine.maxHull());
+                    mine.damageHull(mine.maxHull());
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, mine.getUUID()),
+                            "confirming a scrap asked before a restore");
+                    told.add(new Told(owner, "scrap_not_asked", "a restore takes the ask back"));
+                    expect(helper, !mine.isRemoved(), "a restore in between takes the ask back");
+
+                    ask(helper, owner, console, spare);
+                    expectDone(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, spare.getUUID()),
+                            "confirming the other wreck");
+                    expect(
+                            helper,
+                            spare.isRemoved() && !mine.isRemoved(),
+                            "the named wreck is scrapped and the offered one stands");
+
+                    expectDone(
+                            helper,
+                            press(helper, owner, console, HangarTerminal.WRITE_OFF),
+                            "the write-off's first press");
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.CANCEL_WRITE_OFF),
+                            "leaving the write-off");
+                    WriteOff.ageArming(player, HangarView.CONFIRM_DELAY_TICKS);
+                    expectDone(
+                            helper,
+                            press(helper, owner, console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            "a confirm with nothing asked, which only asks");
+                    expect(helper, !mine.isRemoved(), "a write-off that was taken back takes nothing");
+                    mine.discard();
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    /** The first press on {@code wreck}, old enough to be confirmed. */
+    private static void ask(GameTestHelper helper, MockPlayer mock, BlockPos console, PodEntity wreck) {
+        expectDone(helper, press(mock, console, HangarTerminal.SCRAP_WRECK, wreck.getUUID()), "the asking press");
+        Scrap.ageArming(mock.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+    }
+
     /** #2499: between the ask and the answer the wreck may be restored or towed off: nothing is scrapped. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aWreckThatChangedSinceItWasAskedAboutIsNotScrapped(GameTestHelper helper) {
@@ -551,7 +634,7 @@ public class MoleSlotTest {
                                             console)
                                     .stream()
                                     .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                            && contents.getKey().equals("deepcharter.hangar.scrapped")),
+                                            && contents.getKey().equals("screen.deepcharter.hangar.scrap.done")),
                             "the console's page should say what was scrapped");
                     expect(
                             helper,

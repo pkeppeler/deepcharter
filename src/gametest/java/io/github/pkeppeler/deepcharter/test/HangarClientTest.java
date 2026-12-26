@@ -401,6 +401,22 @@ public class HangarClientTest implements FabricClientGameTest {
         HangarScreen hangar = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
         press(context, hangar, "WRITE OFF: $");
         ClientWait.screen(context, HangarWriteOffScreen.class);
+        HangarWriteOffScreen first =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
+        press(context, first, "WRITE OFF: $");
+        awaitButton(context, first, "CONFIRM: $");
+        context.clickScreenButton("BACK");
+        ClientWait.screen(context, HangarScreen.class);
+        HangarScreen left = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+        press(context, left, "WRITE OFF: $");
+        ClientWait.screen(context, HangarWriteOffScreen.class);
+        List<String> labels = context.computeOnClient(
+                client -> ClientChecks.buttons(Objects.requireNonNull(client.gui.screen())).stream()
+                        .map(button -> button.getMessage().getString())
+                        .toList());
+        ClientChecks.require(
+                labels.stream().noneMatch(label -> label.startsWith("CONFIRM")),
+                "BACK after the first write-off press should leave nothing asked, the buttons are " + labels);
         HangarWriteOffScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
         press(context, screen, "WRITE OFF: $");
@@ -432,23 +448,24 @@ public class HangarClientTest implements FabricClientGameTest {
         String found = "$" + Money.format(HangarPrices.restoring(Chassis.PROSPECTOR));
         // Every part is named where there is room, and counted where there is not: either way it says they drop.
         String all = "AT THE WRECK";
+        String gone = "WILL BE GONE FOR GOOD: THE HANGAR SELLS NO ";
         record Shown(HangarView.Scrap wreck, List<String> says) {}
         List<Shown> shown = List.of(
                 new Shown(
                         HangarViews.scrap(Chassis.MOLE, true, drill, HangarView.Place.YOURS),
-                        List.of("MOLE-0001", "DRILL 2", "YOUR PACK", restore, "YOUR NEXT MOLE THEN COSTS " + next)),
+                        List.of("MOLE-0001", "DRILL TIER 2", "YOUR PACK", restore, "YOUR NEXT MOLE COSTS " + next)),
                 new Shown(
                         HangarViews.scrap(Chassis.MOLE, true, List.of(), HangarView.Place.MEMBERS),
-                        List.of("NOTHING DROPS", "YOUR PACK", restore, "PILOT'S NEXT MOLE THEN COSTS " + next)),
+                        List.of("NOTHING DROPS", "YOUR PACK", restore, "PILOT'S NEXT MOLE COSTS " + next)),
                 new Shown(
                         HangarViews.scrap(Chassis.PROSPECTOR, true, HangarViews.allParts(), HangarView.Place.NONE),
-                        List.of("PROSPECTOR-0001", "YOUR PACK", restore, "NO PROSPECTOR", "GONE FOR GOOD")),
+                        List.of("PROSPECTOR-0001 " + gone + "PROSPECTOR", "YOUR PACK", restore)),
                 new Shown(
                         HangarViews.scrap(Chassis.PROSPECTOR, false, drill, HangarView.Place.NONE),
-                        List.of("DRILL 2", found, "EINSTEINIUM", "GONE FOR GOOD")),
+                        List.of("DRILL TIER 2", found, "EINSTEINIUM", gone)),
                 new Shown(
                         HangarViews.scrap(Chassis.BADGER, true, HangarViews.allParts(), HangarView.Place.NONE),
-                        List.of("BADGER-0001", all, restore, "NO BADGER", "GONE FOR GOOD")));
+                        List.of("BADGER-0001 " + gone + "BADGER", all, restore)));
         Component answer = Component.translatable("deepcharter.hangar.refusal.scrap_not_asked");
         for (int[] size : new int[][] {{854, 480}, {427, 240}, {320, 240}}) {
             for (Shown one : shown) {
@@ -467,6 +484,15 @@ public class HangarClientTest implements FabricClientGameTest {
                         if (ticks > 0) {
                             parts.add("PRESS CONFIRM WITHIN ");
                         }
+                        // The loss is the first thing read; a Mole, which can be bought again, is never said to be
+                        // gone.
+                        boolean mole = one.wreck().restore().chassis().equals(Chassis.MOLE);
+                        String words = context.computeOnClient(client -> said(screen));
+                        ClientChecks.require(
+                                mole
+                                        ? !words.contains("GONE FOR GOOD")
+                                        : words.indexOf("GONE FOR GOOD") < words.indexOf("PAYS NO MONEY"),
+                                "the loss of " + one.wreck().restore() + " reads: " + words);
                         ClientChecks.requireNone(
                                 "the scrap of " + one.wreck().restore() + " at " + size[0] + " by " + size[1]
                                         + ", asked " + (ticks > 0) + ", with " + notices,
@@ -536,18 +562,62 @@ public class HangarClientTest implements FabricClientGameTest {
                 client -> button(question, "CONFIRM: SCRAP " + serial).isPresent(),
                 client -> said(question));
         requireStands(server, wreck, "the question's first press took the wreck apart");
+        context.clickScreenButton("CANCEL");
+        ClientWait.screen(context, HangarScreen.class);
+        openScrap(context);
+        requireUnasked(context, "SCRAP " + serial, "CANCEL after the first press");
+        HangarScrapScreen again =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
+        press(context, again, "SCRAP " + serial);
+        awaitButton(context, again, "CONFIRM: SCRAP " + serial);
+        RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
+        ClientWait.screen(context, HangarScreen.class);
+        openScrap(context);
+        requireUnasked(context, "SCRAP " + serial, "Escape after the first press");
+        HangarScrapScreen last =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
+        press(context, last, "SCRAP " + serial);
         // tick-wait: the server ignores a second press this soon after the first, as a double click
         context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
-        press(context, question, "CONFIRM: SCRAP " + serial);
+        press(context, last, "CONFIRM: SCRAP " + serial);
         ClientWait.until(
                 context,
                 "the screen to say what was scrapped",
-                client -> said(question).contains("Wreck scrapped"),
-                client -> said(question));
+                client -> said(last).contains(serial + " scrapped"),
+                client -> said(last));
+        ClientChecks.require(
+                context.computeOnClient(client -> button(last, "BACK").isPresent()
+                        && button(last, "CANCEL").isEmpty()
+                        && !said(last).contains("WRITE YOURS OFF")),
+                "after a scrap there is nothing to cancel or to write off: "
+                        + context.computeOnClient(client -> said(last)));
         ClientChecks.require(
                 server.computeOnServer(world -> Hangar.podOf(world, wreck).isEmpty()),
                 "the confirmed scrap should have taken the wreck");
+        context.clickScreenButton("BACK");
+        ClientWait.screen(context, HangarScreen.class);
+        openScrap(context);
+        ClientChecks.require(
+                context.computeOnClient(client ->
+                        !said(Objects.requireNonNull(client.gui.screen())).contains(serial + " scrapped")),
+                "a question just opened should not carry the last scrap's line");
         context.setScreen(() -> null);
+    }
+
+    private static void awaitButton(ClientGameTestContext context, Screen screen, String label) {
+        ClientWait.until(
+                context, "the button " + label, client -> button(screen, label).isPresent(), client -> said(screen));
+    }
+
+    /** A question just opened offers the first press, whatever was asked before it was left. */
+    private static void requireUnasked(ClientGameTestContext context, String first, String after) {
+        List<String> labels = context.computeOnClient(
+                client -> ClientChecks.buttons(Objects.requireNonNull(client.gui.screen())).stream()
+                        .map(button -> button.getMessage().getString())
+                        .toList());
+        ClientChecks.require(
+                labels.contains(first) && labels.stream().noneMatch(label -> label.startsWith("CONFIRM")),
+                after + " should leave nothing asked, the buttons are " + labels);
     }
 
     private static void openScrap(ClientGameTestContext context) {

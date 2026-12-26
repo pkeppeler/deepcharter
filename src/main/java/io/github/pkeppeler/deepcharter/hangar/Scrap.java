@@ -44,6 +44,12 @@ public final class Scrap {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ASKED.clear());
     }
 
+    /** Takes back the first press of {@code player}: their next is a first press again. */
+    static Optional<Component> cancel(ServerPlayer player) {
+        ASKED.forget(player.getUUID());
+        return Optional.empty();
+    }
+
     /** Forgets a first press for {@code pod}. */
     static void disarm(UUID pod) {
         ASKED.disarm(pod);
@@ -210,6 +216,7 @@ public final class Scrap {
     private static void take(
             MinecraftServer server, HangarData data, Charter charter, ServerPlayer player, PodEntity wreck) {
         Optional<HangarData.Slot> place = data.slotHolding(wreck.getUUID());
+        String serial = PodComponents.registration(wreck).orElseThrow().serial();
         // A void part drops too, but the line promises only what this charter can fit.
         boolean dropped = PodComponents.dropParts(wreck).stream()
                 .anyMatch(label -> label.charter().equals(charter.id()));
@@ -226,11 +233,11 @@ public final class Scrap {
         data.release(wreck.getUUID());
         Pods.remove(wreck, PodReason.SCRAPPED);
         Records.salvaged(server, charter.id());
-        String line = dropped ? "deepcharter.hangar.scrapped" : "deepcharter.hangar.scrapped_bare";
-        // action-bar: deepcharter.hangar.scrapped deepcharter.hangar.scrapped_bare
-        player.sendOverlayMessage(Component.translatable(line));
-        // The console stays open over the action bar, so its page says it too.
-        WriteOff.say(server, player, Component.translatable(line));
+        // action-bar: deepcharter.hangar.scrapped
+        player.sendOverlayMessage(Component.translatable("deepcharter.hangar.scrapped", serial));
+        // The console stays open over the action bar, and its page has room to say where all of it went.
+        String page = dropped ? "screen.deepcharter.hangar.scrap.done" : "screen.deepcharter.hangar.scrap.done_bare";
+        WriteOff.say(server, player, Component.translatable(page, serial));
         SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
     }
 }

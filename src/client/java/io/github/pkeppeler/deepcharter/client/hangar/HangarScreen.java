@@ -239,7 +239,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         scrapWidth,
                         BUTTON_HEIGHT,
                         scrap,
-                        button -> minecraft.gui.setScreen(new HangarScrapScreen(view)))
+                        button -> minecraft.gui.setScreen(new HangarScrapScreen(asking())))
                 // Scrap pays nothing and costs nothing, so it is no ware; the row still says what it does.
                 .about(Component.translatable("screen.deepcharter.hangar.about.scrap_wreck")));
         addRenderableWidget(new CrtButton(
@@ -248,8 +248,16 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         BUTTON_WIDTH - scrapWidth - GAP,
                         BUTTON_HEIGHT,
                         off,
-                        button -> minecraft.gui.setScreen(new HangarWriteOffScreen(view)))
+                        button -> minecraft.gui.setScreen(new HangarWriteOffScreen(asking())))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF))));
+    }
+
+    /**
+     * The view a question opens with: without the console's lines, so that what an earlier scrap or write-off did does
+     * not stand over the next one.
+     */
+    private TerminalView asking() {
+        return new TerminalView(view.pos(), view.type(), view.feature(), List.of(), view.pods());
     }
 
     /** Keeps the keys on the button with the same label, which vanilla drops on a rebuild. */

@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 
 /**
  * Where the hangar console gives up a lost pod (#2419): one at a time, with the depth it was lost at, the debt that
@@ -47,6 +48,11 @@ public final class HangarWriteOffScreen extends HangarAskScreen {
     @Override
     Optional<HangarView.Asked> asked(HangarView hangar) {
         return hangar.asked();
+    }
+
+    @Override
+    Identifier cancel() {
+        return HangarTerminal.CANCEL_WRITE_OFF;
     }
 
     @Override

@@ -53,6 +53,19 @@ public record HangarView(
                 MoleState.NONE, 0, List.of(), Optional.empty(), Optional.empty(), paint, Job.NONE, Scrapping.NOTHING);
     }
 
+    /** This view with no first press on it, for a question that has just been left. */
+    public HangarView unasked() {
+        return new HangarView(
+                mole,
+                lastMole,
+                lost,
+                Optional.empty(),
+                restore,
+                paint,
+                job,
+                new Scrapping(scrap.wreck(), Optional.empty()));
+    }
+
     private static final StreamCodec<ByteBuf, Chassis> CHASSIS =
             ByteBufCodecs.idMapper(Chassis.all()::get, Chassis.all()::indexOf);
 
