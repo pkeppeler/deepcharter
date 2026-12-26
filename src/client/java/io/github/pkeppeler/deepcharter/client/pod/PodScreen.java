@@ -189,7 +189,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             place(part, View.PARTS, wide.get(part.index));
         }
         place(menu.fuelSlot(), View.PARTS, new Spot(PodMenu.FUEL_X, PodMenu.PARTS_Y));
-        for (int i = 0; i < PodLining.rackSlots(); i++) {
+        for (int i = 0; i < PodLining.MOST_RACK_SLOTS; i++) {
             place(menu.rackSlot(i), View.PARTS, new Spot(PodMenu.FUEL_X + i * SLOT, NARROW_RACK_Y));
         }
         for (int i = 0; i < PodMenu.HOLD_WINDOW; i++) {
@@ -369,7 +369,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         // A stock pod with no hopper and no brick has no rack line: brick is the Brickworks' business (#2206). The
         // line is last, over the rack's slot.
         if (menu.rackShown()) {
-            lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
+            lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), menu.rackSize()));
         }
         return lines.stream()
                 .map(line -> line.getString().toUpperCase(Locale.ROOT))
@@ -381,8 +381,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         // Over the rack's slot in either layout: four lines end where its frame starts.
         int y = topPos + (narrow ? NARROW_RACK_Y - 1 - 4 * LINE : READOUTS_Y);
         int readoutX = leftPos + (narrow ? PodMenu.FUEL_X : READOUT_X);
-        for (String line : drawn(View.PARTS) ? readouts() : List.<String>of()) {
-            CrtDraw.glowText(graphics, font, line, readoutX, y, tuning.phosphorColor());
+        List<String> lines = drawn(View.PARTS) ? readouts() : List.of();
+        for (int i = 0; i < lines.size(); i++) {
+            // The rack's line is the last: one that holds more than it takes is in the refusals' colour.
+            boolean over = i == lines.size() - 1 && menu.rackOver();
+            int colour = over ? tuning.refusalColor() : tuning.phosphorColor();
+            CrtDraw.glowText(graphics, font, lines.get(i), readoutX, y, colour);
             y += LINE;
         }
         // Narrow: the page is said by the page buttons, so the count fits between a long serial and the hold's edge.

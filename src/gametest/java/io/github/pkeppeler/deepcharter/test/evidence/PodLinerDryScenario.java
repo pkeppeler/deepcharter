@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
-import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -49,7 +48,7 @@ public class PodLinerDryScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 6;
     private static final int MAX_TICKS = 6000;
     /** A full rack. */
-    private static final int BRICKS = PodLiningTuning.DEFAULT.brickCapacity();
+    private static final int BRICKS = PodLining.rackSize(0);
 
     private static final float LOOK_DOWN = 75f;
     /** The pod and the pilot face north, so that the third person camera stands south of them, in the gallery. */

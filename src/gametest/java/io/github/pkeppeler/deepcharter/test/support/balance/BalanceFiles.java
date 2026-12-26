@@ -40,9 +40,14 @@ public final class BalanceFiles {
                 .toList();
     }
 
+    /** True when {@code tools/balance.sh} asks for {@code name} to be written and not compared. */
+    public static boolean writes(String name) {
+        return List.of(System.getProperty(WRITE, "").split(",")).contains(name);
+    }
+
     /** Why {@code lines} are not what the committed file says, line by line; empty when they are, or were written. */
     public static Optional<String> check(String name, List<String> lines) {
-        if (List.of(System.getProperty(WRITE, "").split(",")).contains(name)) {
+        if (writes(name)) {
             write(name, lines);
             return Optional.empty();
         }

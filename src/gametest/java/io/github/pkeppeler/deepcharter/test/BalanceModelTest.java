@@ -184,8 +184,9 @@ public class BalanceModelTest {
      * Two marks of one session. The first is no proof: {@link Assumption#AIM_SECONDS} was chosen to land near it, and
      * it is here so that the model does not drift away from it. The second was not fitted. Nobody wrote down how many
      * shared the account, so what was played has to lie between a crew of four's time and one player's. The prices are
-     * that day's for the parts and layer 1's ores, and there is no tow job, which came later. Fuel, repairs, charges,
-     * finds and message bonuses are read as they are now.
+     * that day's for the parts and layer 1's ores, and there is no tow job, which came later. Where the ore
+     * lies is today's, and it has moved since (#2418). Fuel, repairs, charges, finds and message bonuses are read as
+     * they are now.
      */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {
@@ -365,6 +366,37 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /**
+     * Deeper pays better (#2418), each step broken on purpose. With Silverium and Goldium worth no more than Ironium
+     * layer 1's lower zones lose what they have more of. With Silverium at ten times its price the Deep Claim, which
+     * has the most, passes layer 2.
+     */
+    @GameTest
+    public void aZoneThatPaysLessThanTheOneAboveIsNamed(GameTestHelper helper) {
+        expectNone(helper, WhatIf.AS_IT_IS, "deeper");
+        WhatIf plain = WhatIf.AS_IT_IS.withPrices(Prices.AS_THEY_ARE
+                .with(OreType.SILVERIUM.sale(), OreType.IRONIUM.value())
+                .with(OreType.GOLDIUM.sale(), OreType.IRONIUM.value()));
+        WhatIf dear = WhatIf.AS_IT_IS.withPrices(
+                Prices.AS_THEY_ARE.with(OreType.SILVERIUM.sale(), 10 * OreType.SILVERIUM.value()));
+        expectMiss(helper, plain, "deeper stone_benches", "going deeper has to pay better");
+        expectMiss(helper, plain, "deeper deep_claim", "going deeper has to pay better");
+        expectMiss(helper, dear, "deeper upper_levels", "going deeper has to pay better");
+        helper.succeed();
+    }
+
+    /** A step that is too small to feel is a miss, below zero too, and so is one that only the best parts lose by. */
+    @GameTest
+    public void aStepThatNobodyFeelsOrTheBestPartsLoseByIsAMiss(GameTestHelper helper) {
+        expect(helper, Questions.turnsRound(100, 102, 200, 250), "2%% more for the pod on its way is a step");
+        expect(helper, !Questions.turnsRound(100, 104, 200, 250), "4%% more is flat");
+        expect(helper, Questions.turnsRound(-57, -60, 200, 250), "a loss that grows is a step");
+        expect(helper, !Questions.turnsRound(-57, 10, 200, 250), "a loss that turns to pay is flat");
+        expect(helper, Questions.turnsRound(100, 120, 250, 249), "a step that the best parts lose by passes");
+        expect(helper, Questions.turnsRound(100, 120, 250, 250), "a step that gives the best parts nothing passes");
+        helper.succeed();
+    }
+
     /** Payoff broken on purpose: with no danger, what only guards against it does nothing. */
     @GameTest
     public void anUpgradeThatDoesNothingIsNamed(GameTestHelper helper) {
@@ -422,6 +454,26 @@ public class BalanceModelTest {
                 regretted.isEmpty(),
                 "the model buys what no player would. Say in Buy.java when it is wanted:\n%s",
                 String.join("\n", regretted));
+        helper.succeed();
+    }
+
+    /** #2311: a tier of the rack is worth its price for the bricks in it, and not for making the pod heavy. */
+    @GameTest
+    public void aLargerRackPaysWithItsBricksAndNotWithTheirWeight(GameTestHelper helper) {
+        Questions questions = new Questions(WhatIf.AS_IT_IS);
+        for (int tier = 1; tier <= ComponentTrack.BRICK_RACK.maxTier(); tier++) {
+            double survive = questions.rackBricksSurvive(tier);
+            LOGGER.info(
+                    "with a rack of tier {} a hull lasts through {}% more harm than on a pod as heavy with the tier below",
+                    tier, survive * 100);
+            expect(
+                    helper,
+                    !Questions.isMiss(survive, 0.05),
+                    "with a rack of tier %s a hull lasts through %.1f%% more harm than on a pod as heavy with the tier"
+                            + " below: 5%% at least",
+                    tier,
+                    survive * 100);
+        }
         helper.succeed();
     }
 

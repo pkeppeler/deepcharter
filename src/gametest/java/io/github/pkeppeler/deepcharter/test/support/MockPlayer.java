@@ -471,6 +471,16 @@ public final class MockPlayer {
         }
         skippedTicks = 0;
         connection.tick();
+        readSent();
+    }
+
+    /**
+     * Reads what the server has written to this player so far, without ticking the connection: for a test that runs
+     * server steps itself and has to know which of them sent a packet.
+     */
+    public void readSent() {
+        // A send within a server tick is written and not yet flushed.
+        channel.flushOutbound();
         Object outbound;
         while ((outbound = channel.readOutbound()) != null) {
             try {
@@ -562,7 +572,7 @@ public final class MockPlayer {
                                     new ChunkPos(packet.x(), packet.z()),
                                     packet.lightData());
                 }
-                // connection.tick() above may have disconnected the player, which nulls its listener
+                // connection.tick() may have disconnected the player, which nulls its listener
                 if (outbound instanceof ClientboundChunkBatchFinishedPacket && player.connection != null) {
                     player.connection.handleChunkBatchReceived(new ServerboundChunkBatchReceivedPacket(10f));
                 }

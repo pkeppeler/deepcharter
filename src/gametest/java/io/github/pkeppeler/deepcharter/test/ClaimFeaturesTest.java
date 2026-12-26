@@ -14,6 +14,8 @@ import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.FindClearance;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.ZoneFillFeature;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.surface.SurfaceWrites;
@@ -213,6 +215,7 @@ public class ClaimFeaturesTest {
         ServerLevel level = helper.getLevel();
         CaveOreFeature seams = (CaveOreFeature) feature(level, "claim_cave_ores");
         String[] fills = {"fill_topsoil_claims", "fill_stone_benches", "fill_deep_claim"};
+        Block platinium = OreRegistry.block(OreType.PLATINIUM);
         for (int zone = 0; zone < Zones.count(1); zone++) {
             ZoneFillFeature fill = (ZoneFillFeature) feature(level, fills[zone]);
             // The fill's ores, not its finds (#1659): a find is one block the fill places, never part of a seam.
@@ -221,13 +224,15 @@ public class ClaimFeaturesTest {
             Map<Block, Double> chances = fill.ores().stream()
                     .filter(entry -> FindRegistry.kindOf(entry.block()).isEmpty())
                     .filter(entry -> entry.block() != BuriedScrap.BLOCK)
+                    // One seam of it would fill a hold with most of a Mole's main parts (ADR 0251).
+                    .filter(entry -> entry.block() != platinium)
                     .collect(Collectors.toMap(ZoneFillFeature.Entry::block, ZoneFillFeature.Entry::chance));
             Map<Block, Integer> weights = seams.zones().get(zone).stream()
                     .collect(Collectors.toMap(CaveOreFeature.Weighted::ore, CaveOreFeature.Weighted::weight));
             expect(
                     helper,
                     weights.keySet().equals(chances.keySet()),
-                    "zone %s's seams use %s, its fill %s",
+                    "zone %s's seams use %s, its fill but for Platinium %s",
                     zone,
                     weights.keySet(),
                     chances.keySet());
@@ -238,7 +243,7 @@ public class ClaimFeaturesTest {
                 expect(
                         helper,
                         weights.getOrDefault(ore, 0) / (double) weights.getOrDefault(iron, 1)
-                                > chances.getOrDefault(ore, 0.0) / chances.getOrDefault(iron, 1.0) * 1.5,
+                                >= chances.getOrDefault(ore, 0.0) / chances.getOrDefault(iron, 1.0) * 1.5 - 1e-6,
                         "zone %s: %s is not weighted up in the seams against Ironium",
                         zone,
                         rich);

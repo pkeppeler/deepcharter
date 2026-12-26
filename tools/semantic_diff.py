@@ -39,7 +39,7 @@ MARKER = re.compile(
     r"[a-z][\w]*-ok\b"
     r"|\b(?:seats-pod|input-literal|tick-wait|sync-load|world-clock|world-data|room-carver|hud-toggle|entity-query|pod-door"
     r"|test-seam|const-param|enum-default|fixed-pos|level-height)\b"
-    r"|//\s*(?:money|action-bar|cap-shared|lang-fit):"
+    r"|//\s*(?:money|action-bar|cap-shared|lang-fit|sound-events|sound-at-ears|sound-vanilla):"
     r"|fall(?:s|ing)?[ -]?through|@deprecated|nopmd|nosonar|noinspection|spotless:|@formatter|checkstyle|language=",
     re.IGNORECASE,
 )

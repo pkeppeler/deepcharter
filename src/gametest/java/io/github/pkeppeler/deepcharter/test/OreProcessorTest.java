@@ -19,7 +19,6 @@ import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
-import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
@@ -35,10 +34,12 @@ import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -824,12 +825,30 @@ public class OreProcessorTest {
         expectFuse(
                 helper,
                 "Full bay",
+                0,
                 64,
                 0,
+                24,
                 24,
                 8,
                 "fusing a full bay into an empty rack",
                 "a full bay makes 32 bricks, 24 for the rack and 8 for the pack");
+    }
+
+    /** #2311: a larger rack takes all 32 bricks of a full hopper on top of what it holds. */
+    @GameTest
+    public void aLargerRackTakesAFullHoppersBricksAndKeepsThePackFree(GameTestHelper helper) {
+        expectFuse(
+                helper,
+                "Big rack",
+                1,
+                64,
+                10,
+                42,
+                48,
+                0,
+                "fusing a full bay into a larger rack",
+                "a rack of 48 with 10 bricks takes all 32");
     }
 
     /** A save from before #442 can hold more bricks than the rack now takes: fusing leaves the rack as it is, sends every brick to the pack and loses none. */
@@ -838,21 +857,101 @@ public class OreProcessorTest {
         expectFuse(
                 helper,
                 "Old save",
+                0,
                 20,
                 30,
                 30,
+                24,
                 10,
                 "fusing into a rack over its capacity",
                 "the rack of 30 keeps its 30 and the 10 new bricks go to the pack");
+    }
+
+    /** #2311: a larger rack parked beside a stock one: each fills to its own size and the title row adds both up. */
+    @GameTest
+    public void aLargerRackBesideAStockOneEachFillToTheirOwnSize(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withProcessorOnline(server, () -> {
+            MockPlayer mock = player(helper, "Two racks", true);
+            ServerPlayer player = mock.player();
+            BlockPos processor = processorFor(helper, mock);
+            PodEntity larger = podAt(helper, beside(processor, 4));
+            PodEntity stock = podAt(helper, beside(processor, -4));
+            try {
+                ScannerPods.fit(server, player, larger, ComponentTrack.BRICK_RACK, 1);
+                withSpoil(larger, 64, 20);
+                withSpoil(stock, 64, 20);
+                expectDone(
+                        helper,
+                        Terminals.act(player, processor, OreProcessor.FUSE_SPOIL, new CompoundTag()),
+                        "fusing for two pods");
+                ProcessorView.Bricks shown = OreProcessor.view(
+                                server, player, Charters.readableCharterOf(server, player.getUUID()), processor)
+                        .bricks()
+                        .orElseThrow();
+                if (PodLining.of(larger).bricks() != 48
+                        || PodLining.of(stock).bricks() != 24
+                        || !shown.equals(new ProcessorView.Bricks(72, 72, Optional.empty(), 32))) {
+                    throw failure(
+                            helper,
+                            "racks of 48 and 24 fill and 32 bricks go to the pack: %s and %s, the screen shows %s",
+                            PodLining.of(larger).bricks(),
+                            PodLining.of(stock).bricks(),
+                            shown);
+                }
+            } finally {
+                larger.discard();
+                stock.discard();
+            }
+        });
+        helper.succeed();
+    }
+
+    /** #2311: 48 bricks in a stock rack beside an empty larger one: the row says that one is over its size. */
+    @GameTest
+    public void aRackOverItsSizeIsMarkedBesideAnotherOne(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withProcessorOnline(server, () -> {
+            MockPlayer mock = player(helper, "Room beside", true);
+            ServerPlayer player = mock.player();
+            BlockPos processor = processorFor(helper, mock);
+            PodEntity larger = podAt(helper, beside(processor, 4));
+            PodEntity over = podAt(helper, beside(processor, -4));
+            try {
+                ScannerPods.fit(server, player, larger, ComponentTrack.BRICK_RACK, 1);
+                PodComponents.register(
+                        over,
+                        Charters.charterOfOrThrow(server, player.getUUID())
+                                .orElseThrow()
+                                .id());
+                withSpoil(over, 0, 48);
+                String serial = PodComponents.registration(over).orElseThrow().serial();
+                ProcessorView.Bricks shown = OreProcessor.view(
+                                server, player, Charters.readableCharterOf(server, player.getUUID()), processor)
+                        .bricks()
+                        .orElseThrow();
+                if (!shown.equals(
+                        new ProcessorView.Bricks(48, 72, Optional.of(new ProcessorView.OverRack(serial, 48, 24)), 0))) {
+                    throw failure(
+                            helper, "48 bricks and racks of 24 and 48, one of them over, the screen shows %s", shown);
+                }
+            } finally {
+                larger.discard();
+                over.discard();
+            }
+        });
+        helper.succeed();
     }
 
     /** Fuses all of a pod's spoil and expects the rack and the pack to hold the given bricks and no spoil to remain. */
     private static void expectFuse(
             GameTestHelper helper,
             String player,
+            int tier,
             int spoil,
             int rack,
             int expectedRack,
+            int expectedSize,
             int expectedCarried,
             String what,
             String message) {
@@ -862,6 +961,9 @@ public class OreProcessorTest {
             ServerPlayer serverPlayer = mock.player();
             BlockPos processor = processorFor(helper, mock);
             PodEntity pod = podAt(helper, beside(processor, 4));
+            if (tier > 0) {
+                ScannerPods.fit(server, serverPlayer, pod, ComponentTrack.BRICK_RACK, tier);
+            }
             withSpoil(pod, spoil, rack);
             try {
                 expectDone(
@@ -889,7 +991,12 @@ public class OreProcessorTest {
                         .bricks()
                         .orElseThrow();
                 ProcessorView.Bricks expected = new ProcessorView.Bricks(
-                        expectedRack, PodLiningTuning.DEFAULT.brickCapacity(), expectedCarried);
+                        expectedRack,
+                        expectedSize,
+                        expectedRack > expectedSize
+                                ? Optional.of(new ProcessorView.OverRack("", expectedRack, expectedSize))
+                                : Optional.empty(),
+                        expectedCarried);
                 if (!shown.equals(expected)) {
                     throw failure(
                             helper, "%s: the screen should show %s after the fuse, shows %s", what, expected, shown);

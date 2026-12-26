@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: tools/balance.sh            rewrite balance/snapshot.txt and the later starts' start_stages.json from the game's
 #                                    own values (about a minute)
-#        tools/balance.sh --survey   measure the ore on cave walls again first, on real terrain, then the snapshot
+#        tools/balance.sh --survey   measure the ore on cave walls again first, on 25 patches of real terrain (a test
+#                                    walks only the first 5), then the snapshot
 #
 # The progression model (docs/design/balance.md, ADR 0222). Run it after a change that means to move the balance, read
 # `git diff balance/`, commit it, and give the PR a `Balance change: <what and why>` line.

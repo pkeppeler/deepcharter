@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
-import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,8 +13,8 @@ public final class LiningStocks {
 
     public static PodLining.State state(int spoil, int bricks, int used, boolean working, boolean dry) {
         return new PodLining.State(
-                stacks(Items.STONE, spoil),
-                stacks(SlagBrick.item(), bricks),
+                stone(spoil),
+                PodLining.State.EMPTY.racking(bricks).rack(),
                 used,
                 working,
                 dry,
@@ -26,19 +25,13 @@ public final class LiningStocks {
     /** {@code state} with {@code spoil} stone in the hopper in place of what was there. */
     public static PodLining.State withSpoil(PodLining.State state, int spoil) {
         return new PodLining.State(
-                stacks(Items.STONE, spoil),
-                state.rack(),
-                state.used(),
-                state.working(),
-                state.dry(),
-                state.whole(),
-                state.part());
+                stone(spoil), state.rack(), state.used(), state.working(), state.dry(), state.whole(), state.part());
     }
 
-    private static List<ItemStack> stacks(Item item, int count) {
+    private static List<ItemStack> stone(int count) {
         List<ItemStack> stacks = new ArrayList<>();
         for (int left = count; left > 0; left -= Item.DEFAULT_MAX_STACK_SIZE) {
-            stacks.add(new ItemStack(item, Math.min(left, Item.DEFAULT_MAX_STACK_SIZE)));
+            stacks.add(new ItemStack(Items.STONE, Math.min(left, Item.DEFAULT_MAX_STACK_SIZE)));
         }
         return stacks;
     }

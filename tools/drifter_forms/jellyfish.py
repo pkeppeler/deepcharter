@@ -296,10 +296,6 @@ def squeeze(u):
     return kit.smooth(u / 0.26) if u < 0.26 else 1 - kit.smooth((u - 0.26) / 0.74)
 
 
-def turns(u):
-    return u / (2 * math.pi)
-
-
 def trailing():
     """The bones that trail the bell: (name, heading, how many joints down it is)."""
     for i in range(ARMS):
@@ -317,7 +313,7 @@ def animations(period, draw, rise, trail, sway):
     steps = 16
 
     def beat(values, lag=0.0):
-        return kit.loop(period, lambda a: values(squeeze(turns(a) - lag)), steps=steps)
+        return kit.loop(period, lambda a: values(squeeze(kit.turns(a) - lag)), steps=steps)
 
     bones = {
         "body": {"position": beat(lambda c: (0, rise * (c - 0.45), 0), 0.14)},
@@ -333,7 +329,7 @@ def animations(period, draw, rise, trail, sway):
     for name, heading, k in trailing():
 
         def swing(a, heading=heading, k=k):
-            stroke = -trail * (0.5 + 0.3 * k) * (squeeze(turns(a) - 0.12 - 0.08 * k) - 0.4)
+            stroke = -trail * (0.5 + 0.3 * k) * (squeeze(kit.turns(a) - 0.12 - 0.08 * k) - 0.4)
             lean = kit.outward(heading, stroke)
             wide = sway * (0.4 + 0.35 * k)
             phase = a - 2 * math.pi * 0.08 * k + math.radians(heading)
