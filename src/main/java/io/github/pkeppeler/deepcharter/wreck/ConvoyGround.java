@@ -77,9 +77,10 @@ final class ConvoyGround {
     }
 
     /**
-     * Makes a box of still water in what worldgen leaves in the layer, ores, gas and company rock included, with a
-     * floor under it. A block that a player set stays. Lava and gas in the shell are sealed first, and lava in the box
-     * turns to rock before any water comes near it: the two make obsidian, which would stay in the way.
+     * Makes a box of still water in what worldgen leaves in the layer, ores, gas and Densestone included, with a floor
+     * under it. It goes by the kind of block, not by who set it; any other block stays. Lava and gas in the shell are
+     * sealed first, and lava in the box turns to rock before any water comes near it: the two make obsidian, which
+     * would stay in the way.
      */
     static void open(ServerLevel level, BlockPos from, BlockPos to) {
         AABB box = AABB.encapsulatingFullBlocks(from, to);
