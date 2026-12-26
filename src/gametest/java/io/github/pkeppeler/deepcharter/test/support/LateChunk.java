@@ -3,6 +3,9 @@ package io.github.pkeppeler.deepcharter.test.support;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
+import java.util.ArrayList;
+import java.util.List;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerChunkCache;
@@ -16,7 +19,38 @@ import net.minecraft.world.level.ChunkPos;
  * the caller's step runs.
  */
 public final class LateChunk {
+    private static final List<Runnable> AT_TICK_START = new ArrayList<>();
+
+    static {
+        ServerTickEvents.START_SERVER_TICK.register(server -> {
+            List<Runnable> due = List.copyOf(AT_TICK_START);
+            AT_TICK_START.clear();
+            due.forEach(Runnable::run);
+        });
+    }
+
     private LateChunk() {}
+
+    /**
+     * As {@link #ask}, at the start of the next server tick, so the chunk is still on its way when the levels tick in
+     * it. The chunk must be {@link #isGone}.
+     */
+    public static void askAtTickStart(GameTestHelper helper, ServerLevel level, int chunkX, int chunkZ) {
+        if (!isGone(level, chunkX, chunkZ)) {
+            throw failure(helper, "chunk %d, %d is still in memory, so it would not come late", chunkX, chunkZ);
+        }
+        AT_TICK_START.add(TestSites.attributed(() -> ask(helper, level, chunkX, chunkZ)));
+    }
+
+    /**
+     * Asks for a chunk alone, and returns whether it is there: {@link FarChunks#force} would bring the chunks beside it
+     * too. The ticket lapses, so call it each tick until the chunk is there and use it in that tick.
+     */
+    public static boolean loadAlone(ServerLevel level, int chunkX, int chunkZ) {
+        ServerChunkCache cache = level.getChunkSource();
+        var _ = cache.addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, new ChunkPos(chunkX, chunkZ), 0);
+        return cache.getChunkNow(chunkX, chunkZ) != null;
+    }
 
     /**
      * Asks for the chunk, holds it until {@code helper}'s test finishes, and returns with it still on its way. Fails

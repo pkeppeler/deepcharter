@@ -98,6 +98,7 @@ final class TestSiteTable {
         claim("BoltDriverTest", 1, 3261, 3314, 7396, 7404);
         claim("BoltDriverTest", 1, 4605, 4632, 7396, 7404);
         claim("BoltDriverTest", 1, 4797, 4818, 7396, 7404);
+        claim("BoltDriverTest", 1, 4861, 4882, 7396, 7404);
         row("BoltDriverTest", 1, 4349, 4370, 32, 4, 7396, 7404);
 
         claim("BreachCrossingTest", 1, 1199, 1201, 1199, 1201);
@@ -857,6 +858,7 @@ final class TestSiteTable {
         exempt("HangarPodReachTest", spawn);
         claim("HangarHatchTest", 0, 170000, 170031, 170000, 170015);
         claim("CrashedLanderTest", 0, 172019, 172133, 171000, 171128);
+        claim("LateStalkTest", 0, 401600, 401631, 401600, 401615);
         claim("LoadedBlocksTest", 1, 400000, 400015, 400000, 400015);
         exempt("HaulRoadLampReachTest", spawn);
         exempt("HaulRoadSalvageTest", "sets a pad in campaign_sample's yard and restores it within the one tick");

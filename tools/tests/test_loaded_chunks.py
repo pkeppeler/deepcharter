@@ -17,7 +17,7 @@ HOME = "scanner/LoadedBlocks.java"
 # built, which loads the hall's chunks on purpose.
 EXEMPT = "ore/FindClearance.java"
 # A capital before `.isLoaded` is a class of ours (`LoadedBlocks.isLoaded(level, pos)`), not a level.
-ASKS = re.compile(r"(?:\.|::)\s*(?:hasChunk|hasChunkAt|hasChunksAt)\b|(?:\b[a-z]\w*|\))\s*\.\s*isLoaded\s*\(|\b\w*Level::isLoaded\b")
+ASKS = re.compile(r"(?:\.|::)\s*(?:hasChunk|hasChunkAt|hasChunksAt)\b|(?:\b[a-z]\w*|\))\s*\.\s*isLoaded\s*\(|\b(?:[a-z]\w*|\w*Level)::isLoaded\b")
 MARKER = re.compile(r"//\s*loaded-ok:\s*\S+\s+\S")
 
 
@@ -33,9 +33,9 @@ class LoadedChunksTest(unittest.TestCase):
         self.assertEqual([], found, "ask LoadedBlocks.isLoaded(level, ...) instead: vanilla says yes before the chunk is there to read")
 
     def test_what_is_seen(self):
-        for bad in ("if (level.isLoaded(pos)) {", "level\n    .isLoaded(pos)", "pod.level().isLoaded(pos)", "source.hasChunk(x, z)", "level::hasChunkAt", "ServerLevel::isLoaded"):
+        for bad in ("if (level.isLoaded(pos)) {", "level\n    .isLoaded(pos)", "pod.level().isLoaded(pos)", "source.hasChunk(x, z)", "level::hasChunkAt", "ServerLevel::isLoaded", "positions.allMatch(level::isLoaded)"):
             self.assertEqual(1, len(asks(bad)), bad)
-        for good in ("LoadedBlocks.isLoaded(level, pos)", "// level.isLoaded(pos)", "level.isLoaded(pos) // loaded-ok: a client level", "// loaded-ok: a client level\nlevel.isLoaded(pos)"):
+        for good in ("LoadedBlocks.isLoaded(level, pos)", "LoadedBlocks::isLoaded", "// level.isLoaded(pos)", "level.isLoaded(pos) // loaded-ok: a client level", "// loaded-ok: a client level\nlevel.isLoaded(pos)"):
             self.assertEqual([], asks(good), good)
 
 

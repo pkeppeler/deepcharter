@@ -143,7 +143,9 @@ public final class OutpostSettling {
         int rolled = 0;
         if (playerNear(level, outpost, tuning)) {
             settled = surveyed.withSettledTo(Math.max(surveyed.settledTo(), nowWindow));
-        } else if (surveyed.settledTo() < nowWindow) {
+        } else if (surveyed.settledTo() < nowWindow
+                // A first survey that was cut short has nothing to roll from: its windows wait for the next sweep.
+                && (surveyed.survey().isPresent() || !cutShort.get())) {
             long to = Math.min(nowWindow, surveyed.settledTo() + tuning.maxWindowsPerSweep());
             Pending visits = surveyed.survey()
                     .map(draws -> VisitRoll.roll(
@@ -264,10 +266,13 @@ public final class OutpostSettling {
         return new Terrain(level, chunk -> {
             int chunkX = ChunkPos.getX(chunk);
             int chunkZ = ChunkPos.getZ(chunk);
+            if (LoadedBlocks.isLoaded(level, chunkX, chunkZ)) {
+                return true;
+            }
             if (LoadedBlocks.isOnItsWay(level, chunkX, chunkZ)) {
                 cutShort.set(true);
             }
-            return LoadedBlocks.isLoaded(level, chunkX, chunkZ);
+            return false;
         });
     }
 

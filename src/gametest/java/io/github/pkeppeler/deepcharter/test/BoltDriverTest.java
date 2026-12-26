@@ -88,6 +88,8 @@ public class BoltDriverTest {
     private static final int SPARE_SLOT = 40;
     /** The corridor whose ground comes late. */
     private static final int LATE_SLOT = 50;
+    /** The corridor whose ground goes and comes back while its roof creaks. */
+    private static final int LATE_FALL_SLOT = 52;
 
     private static final float EAST = -90f;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 1200;
@@ -1267,6 +1269,45 @@ public class BoltDriverTest {
                     by[0].await(helper, level, fell, () -> "the roof over the shaken place never fell");
                     // await-ok: a throw in thenWaitUntil only asks again on the next tick
                     expect(helper, fell, "the roof over the shaken place still stands");
+                })
+                .thenSucceed();
+    }
+
+    /** #2584: the ground can also go and be asked for again while the roof creaks, as when its people leave and return. */
+    @GameTest(maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 1200)
+    public void aFallThatIsDueWhileItsGroundIsOnItsWayComesOnceItIsThere(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        BlockPos feet = BoltRoom.at(LATE_FALL_SLOT, 7);
+        BlockPos roof = feet.above(2);
+        int chunkX = feet.getX() >> 4;
+        int chunkZ = feet.getZ() >> 4;
+        boolean[] ticking = {false};
+        long[] fallsAt = {0};
+        FarChunks.Deadline[] by = {null};
+        FarChunks.awaitEntityTicking(helper, level, feet, () -> ticking[0] = true);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, ticking[0], "the corridor's chunk does not tick yet"))
+                .thenExecute(() -> {
+                    cut(level, LENGTH, LATE_FALL_SLOT);
+                    CaveIns.shake(level, feet);
+                    fallsAt[0] = level.getGameTime() + CAVE_IN.warnTicks();
+                    FarChunks.release(helper, level, chunkX, chunkZ);
+                    by[0] = FarChunks.deadline();
+                })
+                .thenWaitUntil(() -> {
+                    boolean next = level.getGameTime() == fallsAt[0] - 1;
+                    // Its sleep also gives the save of the chunk the time to end inside the warning.
+                    by[0].await(helper, level, next, () -> "the fall never came near");
+                    // await-ok: a throw in thenWaitUntil only asks again on the next tick
+                    expect(helper, next, "the fall is not due on the next tick");
+                })
+                .thenExecute(() -> LateChunk.askAtTickStart(helper, level, chunkX, chunkZ))
+                .thenWaitUntil(() -> {
+                    boolean fell = level.getChunkSource().getChunkNow(chunkX, chunkZ) != null
+                            && !level.getBlockState(roof).is(Blocks.STONE);
+                    by[0].await(helper, level, fell, () -> "the roof that was due to fall never fell");
+                    // await-ok: a throw in thenWaitUntil only asks again on the next tick
+                    expect(helper, fell, "the roof that was due to fall still stands");
                 })
                 .thenSucceed();
     }
