@@ -40,7 +40,7 @@ public class MineTimberScenario extends EvidenceScenario {
     private static final int LAMP = 12;
     private static final int LIT = 6;
     private static final int SETTLE_TICKS = 40;
-    private static final BlockPos ROOM = new BlockPos(3000, LAYER_ROOM_Y, 3000);
+    private static final BlockPos ROOM = new BlockPos(2600, LAYER_ROOM_Y, 2600);
 
     /** What stood where the Company's timber stands. */
     private static final Map<Block, Block> OAK = Map.of(

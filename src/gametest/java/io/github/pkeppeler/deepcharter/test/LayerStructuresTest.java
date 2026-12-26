@@ -19,9 +19,13 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.outpost.BurstBreaks;
+import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
+import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.sound.ambience.AmbienceRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.test.support.Failures;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -60,6 +64,7 @@ import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -100,7 +105,10 @@ public class LayerStructuresTest {
     private static final int DISK_CELL = 6;
     private static final int CASING_CELL = 7;
     private static final int SEAM_CELL = 8;
-    /** A cell of its own for the Kells' shaft, which no other test draws. */
+    /** How far the gas of a burst reaches: the widest drifter's. */
+    private static final double BURST_RADIUS = 5.5;
+
+    /** A cell of its own for the Kells' shaft, which only its own tests read. */
     private static final int KELLS_CELL = 9;
     /** The rail line is 65 blocks long and 5 wide (ADR 0025). */
     private static final int RAILS_HALF_U = 32;
@@ -1506,6 +1514,48 @@ public class LayerStructuresTest {
     private static BlockPos conduit(GameTestHelper helper) {
         return Colony.anchor(server(helper), ColonyAnchor.CONDUIT)
                 .orElseThrow(() -> failure(helper, "the colony was not built"));
+    }
+
+    /**
+     * #2443: a drifter can float up out of layer 3 through the Kells' shaft, whose sets are the boards players build
+     * with, so the set {@link BurstBreaks#EATS} names them. A burst there breaks nothing all the same: layers 1 and 2,
+     * where every timbered structure stands, ask no rating of a block, and what a depth holds no burst eats.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aBurstInTheKellsShaftLeavesItsTimberSets(GameTestHelper helper) {
+        Arrays.stream(StructureKind.values())
+                .forEach(kind -> Failures.expect(
+                        helper,
+                        DepthRatings.forLayer(kind.layer()).equals(Optional.of(Ratings.NONE)),
+                        "%s stands in layer %s, where a burst eats salvage timber",
+                        kind,
+                        kind.layer()));
+        ServerLevel level = TestLayers.level(helper, StructureKind.KELLS_SHAFT.layer());
+        LayerChain.Band band = TestLayers.band(level, StructureKind.KELLS_SHAFT.layer());
+        StructureSite shaft = StructureSite.in(
+                level.getSeed(),
+                StructureKind.KELLS_SHAFT,
+                band.minY(),
+                band.height(),
+                KELLS_CELL,
+                KELLS_CELL,
+                conduit(helper));
+        BoundingBox box = shaft.bounds();
+        FarChunks.whenBlocksLoaded(
+                helper, FarChunks.overBlocks(level, box.minX(), box.minZ(), box.maxX(), box.maxZ()), () -> {
+                    int row = 1;
+                    while (!level.getBlockState(at(shaft, -2, row, -1)).is(BurstBreaks.EATS)
+                            || !level.getBlockState(at(shaft, -1, row, -1)).isAir()) {
+                        row++;
+                        if (row >= shaft.height()) {
+                            throw failure(helper, "no set of the shaft at %s has a board to test", shaft.origin());
+                        }
+                    }
+                    Vec3 centre = Vec3.atCenterOf(at(shaft, -1, row, -1));
+                    List<BlockPos> eaten = BurstBreaks.apply(level, centre, BURST_RADIUS, 100);
+                    Failures.expect(helper, eaten.isEmpty(), "a burst in the shaft broke its timber at %s", eaten);
+                    helper.succeed();
+                });
     }
 
     /** The world position of a block given in the structure's own axes (see {@code StructurePlan}). */
