@@ -173,8 +173,8 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
 
     /**
      * A shaft's columns and the generated lining beside them have one colour in every zone: none of their own in the
-     * Garden, green over red and blue in the Spore Fields, and red over blue in the Quiet, whose grey is warmer than
-     * the basalt.
+     * Garden, green over red and blue in the Spore Fields, and in the Quiet a violet cast over the basalt, blue over red
+     * and red over green (#2511).
      */
     private static void rockHasItsZonesColour(
             ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
@@ -217,7 +217,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                 boolean right = switch (zone) {
                     case ColumnarScene.GARDEN -> (colour & 0xFFFFFF) == 0xFFFFFF;
                     case ColumnarScene.SPORE_FIELDS -> green >= 0xF0 && red < green * 0.8 && blue < green * 0.8;
-                    default -> red >= 0xF0 && green < red && blue < green;
+                    default -> blue >= 0xF0 && red < blue && green < red - 0x10;
                 };
                 if (!right) {
                     faults.add("zone " + zone + "'s columns are tinted " + Integer.toHexString(colour));
