@@ -178,7 +178,8 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
                 client -> !known(client).recipesFor(timber).isEmpty());
         RecipeConsoleScreen taught = consoleOn(context, timber);
         requireSays(context, taught, from, "a crew that knows the recipe still reads where the timber lies");
-        require(shows(context, taught, beam), "over the beam it is cut from");
+        require(shows(context, taught, beam), "beside the beam it is cut from");
+        requireSays(context, taught, "1/1", "and how many of the one beam it takes the crew holds");
         context.setScreen(() -> null);
     }
 

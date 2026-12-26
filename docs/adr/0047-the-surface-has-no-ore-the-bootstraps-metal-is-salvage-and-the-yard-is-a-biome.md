@@ -53,4 +53,4 @@ A salvage crate drops **`deepcharter:salvage_timber`** (1 to 3) in place of oak 
 
 ## Amendment (2026-12-26, #2443)
 
-The mine's timbering and the Prospector wrecks' props are the same wood: `salvage_timber` for the boards, **`deepcharter:timber_beam`** for the log-like uprights and **`deepcharter:timber_post`** for the fence-like ones. A beam cuts into four salvage timber and is in `#minecraft:logs_that_burn`. Salvage timber makes posts, and vanilla's dark oak boat, which only oak from the mine made before. Both ids are permanent.
+The mine's timbering and the Prospector wrecks' props are the same wood: `salvage_timber` for the boards, **`deepcharter:timber_beam`** for the log-like uprights and **`deepcharter:timber_post`** for the fence-like ones. A beam cuts into four salvage timber and is in `#minecraft:logs_that_burn`. Salvage timber makes posts, and vanilla's dark oak boat, which only oak from the mine made before; its items are named Salvage Boat by default (`SalvageBoat`), so the name outlives placing and picking up. Both ids are permanent.

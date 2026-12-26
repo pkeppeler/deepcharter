@@ -27,7 +27,7 @@ public final class RecipeUnlocks {
         /** No recipe makes it; it is found at {@code places}, which is empty when the server named none. */
         record NotCrafted(List<Component> places) implements Unlock {}
 
-        /** A recipe makes it, but it is found first, at {@code places}: nothing names a way to what the recipe takes. */
+        /** A recipe makes it, but it is found first, at {@code places}: what the recipe takes has no named way. */
         record Found(List<Component> places) implements Unlock {}
 
         /** The server has not said: it knows no more yet, or the item is of an older world. */
@@ -93,7 +93,8 @@ public final class RecipeUnlocks {
 
     /**
      * Whether a search may name {@code item} while the charter knows no recipe of it (#2261): a recipe makes it, it is
-     * not {@link ObtainableItems#CATALOGUE_UNNAMED}, and it says where it is found or to carry more than items that are.
+     * not {@link ObtainableItems#CATALOGUE_UNNAMED}, and it says where it is
+     * found, or to carry more than items that are.
      */
     static boolean nameable(Item item) {
         List<Item> candidates = sent.unlockers().get(item);
