@@ -39,6 +39,7 @@
     "ClientGameTestImplMixin",
     "ClientLevelEntityStorageAccess",
     "ClientPacketListenerMixin",
+    "DrifterPuffsProbeMixin",
     "DrifterRendererMixin",
     "EntityRenderStateMixin",
     "GameRendererHandsMixin",

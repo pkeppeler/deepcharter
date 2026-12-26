@@ -4,250 +4,497 @@
 # gas and lava: pockets set off, and slabs that opened lava. bored: on the way down. taking: in the slabs bored for the ore on walls.
 # lava blocks: the lava in those slabs and round them. slabs taking: slabs drilled for the ore on walls.
 # falls: drops from a bore into a cave that hurt with no rotor on, and fallen: their blocks.
-topsoil_claims rows 5120
-topsoil_claims bored 2130
-topsoil_claims caves 86
-topsoil_claims flown 54073
-topsoil_claims gas bored 0
-topsoil_claims gas taking 0
-topsoil_claims lava bored 0
-topsoil_claims lava taking 0
-topsoil_claims lava blocks bored 0
-topsoil_claims lava blocks taking 0
-topsoil_claims slabs taking 33115
-topsoil_claims falls 86
-topsoil_claims fallen 2483
-topsoil_claims ore ironium 11111
-topsoil_claims ore bronzium 13413
-topsoil_claims ore silverium 2604
-topsoil_claims ore goldium 506
-stone_benches rows 5120
-stone_benches bored 4688
-stone_benches caves 24
-stone_benches flown 4649
-stone_benches gas bored 0
-stone_benches gas taking 0
-stone_benches lava bored 0
-stone_benches lava taking 0
-stone_benches lava blocks bored 0
-stone_benches lava blocks taking 0
-stone_benches slabs taking 3495
-stone_benches falls 20
-stone_benches fallen 358
-stone_benches ore ironium 1198
-stone_benches ore bronzium 1456
-stone_benches ore silverium 273
-stone_benches ore goldium 46
-deep_claim rows 4880
-deep_claim bored 4720
-deep_claim caves 13
-deep_claim flown 3202
-deep_claim gas bored 173
-deep_claim gas taking 56
-deep_claim lava bored 620
-deep_claim lava taking 204
-deep_claim lava blocks bored 889
-deep_claim lava blocks taking 206
-deep_claim slabs taking 3050
-deep_claim falls 9
-deep_claim fallen 114
-deep_claim ore ironium 904
-deep_claim ore bronzium 1253
-deep_claim ore silverium 231
-deep_claim ore goldium 87
-deep_claim ore platinium 8
-upper_levels rows 6800
-upper_levels bored 4354
-upper_levels caves 100
-upper_levels flown 56187
-upper_levels gas bored 251
-upper_levels gas taking 1473
-upper_levels lava bored 709
-upper_levels lava taking 4614
-upper_levels lava blocks bored 1110
-upper_levels lava blocks taking 4510
-upper_levels slabs taking 31945
-upper_levels falls 99
-upper_levels fallen 1886
-upper_levels ore ironium 7557
-upper_levels ore bronzium 8727
-upper_levels ore silverium 9198
-upper_levels ore goldium 2089
-upper_levels ore platinium 304
-shift_change rows 6800
-shift_change bored 6490
-shift_change caves 26
-shift_change flown 6824
-shift_change gas bored 515
-shift_change gas taking 325
-shift_change lava bored 1555
-shift_change lava taking 509
-shift_change lava blocks bored 2372
-shift_change lava blocks taking 520
-shift_change slabs taking 4450
-shift_change falls 21
-shift_change fallen 269
-shift_change ore ironium 1031
-shift_change ore bronzium 1248
-shift_change ore silverium 1233
-shift_change ore goldium 221
-shift_change ore platinium 27
-shift_change ore cicatrium 28
-shift_change ore cobaltium 31
-prospectors_run rows 6640
-prospectors_run bored 6792
-prospectors_run caves 9
-prospectors_run flown 1346
-prospectors_run gas bored 1008
-prospectors_run gas taking 118
-prospectors_run lava bored 3017
-prospectors_run lava taking 190
-prospectors_run lava blocks bored 5143
-prospectors_run lava blocks taking 206
-prospectors_run slabs taking 903
-prospectors_run falls 5
-prospectors_run fallen 28
-prospectors_run ore bronzium 267
-prospectors_run ore silverium 317
-prospectors_run ore goldium 116
-prospectors_run ore platinium 21
-prospectors_run ore cicatrium 16
-prospectors_run ore cobaltium 13
-garden rows 6800
-garden bored 1586
-garden caves 87
-garden flown 46540
-garden gas bored 385
-garden gas taking 5674
-garden lava bored 474
-garden lava taking 1707
-garden lava blocks bored 826
-garden lava blocks taking 2809
-garden slabs taking 23838
-garden falls 87
-garden fallen 7299
-garden ore bronzium 5836
-garden ore silverium 6343
-garden ore goldium 6220
-garden ore platinium 1106
-garden ore einsteinium 233
-garden ore cicatrium 405
-garden ore cobaltium 523
-spore_fields rows 6800
-spore_fields bored 1669
-spore_fields caves 69
-spore_fields flown 40795
-spore_fields gas bored 816
-spore_fields gas taking 7183
-spore_fields lava bored 538
-spore_fields lava taking 281
-spore_fields lava blocks bored 892
-spore_fields lava blocks taking 385
-spore_fields slabs taking 19488
-spore_fields falls 69
-spore_fields fallen 6724
-spore_fields ore silverium 6061
-spore_fields ore goldium 6107
-spore_fields ore platinium 1131
-spore_fields ore einsteinium 124
-spore_fields ore cicatrium 453
-spore_fields ore cobaltium 335
-spore_fields ore fermium 58
-quiet rows 6640
-quiet bored 2032
-quiet caves 73
-quiet flown 29771
-quiet gas bored 669
-quiet gas taking 2588
-quiet lava bored 969
-quiet lava taking 233
-quiet lava blocks bored 1842
-quiet lava blocks taking 247
-quiet slabs taking 10619
-quiet falls 73
-quiet fallen 4202
-quiet ore goldium 4474
-quiet ore platinium 1830
-quiet ore einsteinium 324
-quiet ore cicatrium 425
-quiet ore cobaltium 836
-quiet ore fermium 206
-quiet ore mendelevium 48
-seep rows 5120
-seep bored 1847
-seep caves 86
-seep flown 35491
-seep gas bored 1155
-seep gas taking 7184
-seep lava bored 1143
-seep lava taking 1886
-seep lava blocks bored 2881
-seep lava blocks taking 2643
-seep slabs taking 16259
-seep falls 0
-seep fallen 0
-seep ore goldium 4992
-seep ore platinium 4905
-seep ore einsteinium 867
-seep ore cicatrium 846
-seep ore cobaltium 2296
-seep ore fermium 511
-seep ore mendelevium 324
-drowned_road rows 5120
-drowned_road bored 1858
-drowned_road caves 78
-drowned_road flown 25885
-drowned_road gas bored 1202
-drowned_road gas taking 3841
-drowned_road lava bored 1114
-drowned_road lava taking 1065
-drowned_road lava blocks bored 2811
-drowned_road lava blocks taking 1452
-drowned_road slabs taking 9700
-drowned_road falls 0
-drowned_road fallen 0
-drowned_road ore platinium 3868
-drowned_road ore einsteinium 640
-drowned_road ore cicatrium 749
-drowned_road ore cobaltium 1624
-drowned_road ore fermium 370
-drowned_road ore mendelevium 222
-black_water rows 5120
-black_water bored 1189
-black_water caves 77
-black_water flown 29160
-black_water gas bored 753
-black_water gas taking 4516
-black_water lava bored 534
-black_water lava taking 1220
-black_water lava blocks bored 1333
-black_water lava blocks taking 1824
-black_water slabs taking 10504
-black_water falls 0
-black_water fallen 0
-black_water ore platinium 4466
-black_water ore einsteinium 696
-black_water ore cicatrium 705
-black_water ore cobaltium 2075
-black_water ore fermium 421
-black_water ore mendelevium 237
-black_water ore nobelium 73
-basin rows 4880
-basin bored 1454
-basin caves 72
-basin flown 23710
-basin gas bored 963
-basin gas taking 3622
-basin lava bored 659
-basin lava taking 492
-basin lava blocks bored 1763
-basin lava blocks taking 698
-basin slabs taking 7041
-basin falls 0
-basin fallen 0
-basin ore einsteinium 2398
-basin ore cicatrium 812
-basin ore fermium 1171
-basin ore mendelevium 581
-basin ore nobelium 276
-basin ore lawrencium 176
+again topsoil_claims rows 5120
+again topsoil_claims bored 2180
+again topsoil_claims caves 86
+again topsoil_claims flown 53437
+again topsoil_claims gas bored 0
+again topsoil_claims gas taking 0
+again topsoil_claims lava bored 0
+again topsoil_claims lava taking 0
+again topsoil_claims lava blocks bored 0
+again topsoil_claims lava blocks taking 0
+again topsoil_claims slabs taking 32942
+again topsoil_claims falls 86
+again topsoil_claims fallen 2419
+again topsoil_claims ore ironium 11904
+again topsoil_claims ore bronzium 13752
+again topsoil_claims ore silverium 1660
+again topsoil_claims ore goldium 155
+again stone_benches rows 5120
+again stone_benches bored 4536
+again stone_benches caves 24
+again stone_benches flown 5263
+again stone_benches gas bored 0
+again stone_benches gas taking 0
+again stone_benches lava bored 0
+again stone_benches lava taking 0
+again stone_benches lava blocks bored 0
+again stone_benches lava blocks taking 0
+again stone_benches slabs taking 3561
+again stone_benches falls 20
+again stone_benches fallen 358
+again stone_benches ore ironium 643
+again stone_benches ore bronzium 1248
+again stone_benches ore silverium 1005
+again stone_benches ore goldium 122
+again deep_claim rows 4880
+again deep_claim bored 4860
+again deep_claim caves 14
+again deep_claim flown 3105
+again deep_claim gas bored 184
+again deep_claim gas taking 74
+again deep_claim lava bored 643
+again deep_claim lava taking 173
+again deep_claim lava blocks bored 907
+again deep_claim lava blocks taking 191
+again deep_claim slabs taking 3380
+again deep_claim falls 9
+again deep_claim fallen 114
+again deep_claim ore ironium 215
+again deep_claim ore bronzium 525
+again deep_claim ore silverium 1578
+again deep_claim ore goldium 572
+again upper_levels rows 6800
+again upper_levels bored 4354
+again upper_levels caves 100
+again upper_levels flown 56187
+again upper_levels gas bored 251
+again upper_levels gas taking 1473
+again upper_levels lava bored 709
+again upper_levels lava taking 4614
+again upper_levels lava blocks bored 1110
+again upper_levels lava blocks taking 4510
+again upper_levels slabs taking 31945
+again upper_levels falls 99
+again upper_levels fallen 1886
+again upper_levels ore ironium 7557
+again upper_levels ore bronzium 8727
+again upper_levels ore silverium 9198
+again upper_levels ore goldium 2089
+again upper_levels ore platinium 304
+again shift_change rows 6800
+again shift_change bored 6490
+again shift_change caves 26
+again shift_change flown 6824
+again shift_change gas bored 515
+again shift_change gas taking 325
+again shift_change lava bored 1555
+again shift_change lava taking 509
+again shift_change lava blocks bored 2372
+again shift_change lava blocks taking 520
+again shift_change slabs taking 4450
+again shift_change falls 21
+again shift_change fallen 269
+again shift_change ore ironium 1031
+again shift_change ore bronzium 1248
+again shift_change ore silverium 1233
+again shift_change ore goldium 221
+again shift_change ore platinium 27
+again shift_change ore cicatrium 28
+again shift_change ore cobaltium 31
+again prospectors_run rows 6640
+again prospectors_run bored 6792
+again prospectors_run caves 9
+again prospectors_run flown 1346
+again prospectors_run gas bored 1008
+again prospectors_run gas taking 118
+again prospectors_run lava bored 3017
+again prospectors_run lava taking 190
+again prospectors_run lava blocks bored 5143
+again prospectors_run lava blocks taking 206
+again prospectors_run slabs taking 903
+again prospectors_run falls 5
+again prospectors_run fallen 28
+again prospectors_run ore bronzium 267
+again prospectors_run ore silverium 317
+again prospectors_run ore goldium 116
+again prospectors_run ore platinium 21
+again prospectors_run ore cicatrium 16
+again prospectors_run ore cobaltium 13
+again garden rows 6800
+again garden bored 1586
+again garden caves 87
+again garden flown 46540
+again garden gas bored 385
+again garden gas taking 5674
+again garden lava bored 474
+again garden lava taking 1707
+again garden lava blocks bored 826
+again garden lava blocks taking 2809
+again garden slabs taking 23838
+again garden falls 87
+again garden fallen 7299
+again garden ore bronzium 5836
+again garden ore silverium 6343
+again garden ore goldium 6220
+again garden ore platinium 1106
+again garden ore einsteinium 233
+again garden ore cicatrium 405
+again garden ore cobaltium 523
+again spore_fields rows 6800
+again spore_fields bored 1669
+again spore_fields caves 69
+again spore_fields flown 40795
+again spore_fields gas bored 816
+again spore_fields gas taking 7183
+again spore_fields lava bored 538
+again spore_fields lava taking 281
+again spore_fields lava blocks bored 892
+again spore_fields lava blocks taking 385
+again spore_fields slabs taking 19488
+again spore_fields falls 69
+again spore_fields fallen 6724
+again spore_fields ore silverium 6061
+again spore_fields ore goldium 6107
+again spore_fields ore platinium 1131
+again spore_fields ore einsteinium 124
+again spore_fields ore cicatrium 453
+again spore_fields ore cobaltium 335
+again spore_fields ore fermium 58
+again quiet rows 6640
+again quiet bored 2032
+again quiet caves 73
+again quiet flown 29771
+again quiet gas bored 669
+again quiet gas taking 2588
+again quiet lava bored 969
+again quiet lava taking 233
+again quiet lava blocks bored 1842
+again quiet lava blocks taking 247
+again quiet slabs taking 10619
+again quiet falls 73
+again quiet fallen 4202
+again quiet ore goldium 4474
+again quiet ore platinium 1830
+again quiet ore einsteinium 324
+again quiet ore cicatrium 425
+again quiet ore cobaltium 836
+again quiet ore fermium 206
+again quiet ore mendelevium 48
+again seep rows 5120
+again seep bored 1847
+again seep caves 86
+again seep flown 35491
+again seep gas bored 1155
+again seep gas taking 7184
+again seep lava bored 1143
+again seep lava taking 1886
+again seep lava blocks bored 2881
+again seep lava blocks taking 2643
+again seep slabs taking 16259
+again seep falls 0
+again seep fallen 0
+again seep ore goldium 4992
+again seep ore platinium 4905
+again seep ore einsteinium 867
+again seep ore cicatrium 846
+again seep ore cobaltium 2296
+again seep ore fermium 511
+again seep ore mendelevium 324
+again drowned_road rows 5120
+again drowned_road bored 1858
+again drowned_road caves 78
+again drowned_road flown 25885
+again drowned_road gas bored 1202
+again drowned_road gas taking 3841
+again drowned_road lava bored 1114
+again drowned_road lava taking 1065
+again drowned_road lava blocks bored 2811
+again drowned_road lava blocks taking 1452
+again drowned_road slabs taking 9700
+again drowned_road falls 0
+again drowned_road fallen 0
+again drowned_road ore platinium 3868
+again drowned_road ore einsteinium 640
+again drowned_road ore cicatrium 749
+again drowned_road ore cobaltium 1624
+again drowned_road ore fermium 370
+again drowned_road ore mendelevium 222
+again black_water rows 5120
+again black_water bored 1189
+again black_water caves 77
+again black_water flown 29160
+again black_water gas bored 753
+again black_water gas taking 4516
+again black_water lava bored 534
+again black_water lava taking 1220
+again black_water lava blocks bored 1333
+again black_water lava blocks taking 1824
+again black_water slabs taking 10504
+again black_water falls 0
+again black_water fallen 0
+again black_water ore platinium 4466
+again black_water ore einsteinium 696
+again black_water ore cicatrium 705
+again black_water ore cobaltium 2075
+again black_water ore fermium 421
+again black_water ore mendelevium 237
+again black_water ore nobelium 73
+again basin rows 4880
+again basin bored 1454
+again basin caves 72
+again basin flown 23710
+again basin gas bored 963
+again basin gas taking 3622
+again basin lava bored 659
+again basin lava taking 492
+again basin lava blocks bored 1763
+again basin lava blocks taking 698
+again basin slabs taking 7041
+again basin falls 0
+again basin fallen 0
+again basin ore einsteinium 2398
+again basin ore cicatrium 812
+again basin ore fermium 1171
+again basin ore mendelevium 581
+again basin ore nobelium 276
+again basin ore lawrencium 176
+once topsoil_claims rows 20480
+once topsoil_claims bored 8856
+once topsoil_claims caves 329
+once topsoil_claims flown 203612
+once topsoil_claims gas bored 0
+once topsoil_claims gas taking 0
+once topsoil_claims lava bored 0
+once topsoil_claims lava taking 0
+once topsoil_claims lava blocks bored 0
+once topsoil_claims lava blocks taking 0
+once topsoil_claims slabs taking 125709
+once topsoil_claims falls 328
+once topsoil_claims fallen 8105
+once topsoil_claims ore ironium 46954
+once topsoil_claims ore bronzium 54224
+once topsoil_claims ore silverium 7356
+once topsoil_claims ore goldium 617
+once stone_benches rows 20480
+once stone_benches bored 19794
+once stone_benches caves 54
+once stone_benches flown 14387
+once stone_benches gas bored 0
+once stone_benches gas taking 1
+once stone_benches lava bored 0
+once stone_benches lava taking 0
+once stone_benches lava blocks bored 0
+once stone_benches lava blocks taking 0
+once stone_benches slabs taking 10092
+once stone_benches falls 38
+once stone_benches fallen 742
+once stone_benches ore ironium 1687
+once stone_benches ore bronzium 3213
+once stone_benches ore silverium 2932
+once stone_benches ore goldium 574
+once deep_claim rows 19520
+once deep_claim bored 18777
+once deep_claim caves 70
+once deep_claim flown 14161
+once deep_claim gas bored 774
+once deep_claim gas taking 312
+once deep_claim lava bored 2365
+once deep_claim lava taking 692
+once deep_claim lava blocks bored 3365
+once deep_claim lava blocks taking 681
+once deep_claim slabs taking 12995
+once deep_claim falls 41
+once deep_claim fallen 554
+once deep_claim ore ironium 1054
+once deep_claim ore bronzium 2046
+once deep_claim ore silverium 6051
+once deep_claim ore goldium 2231
+once upper_levels rows 27200
+once upper_levels bored 14874
+once upper_levels caves 340
+once upper_levels flown 226612
+once upper_levels gas bored 869
+once upper_levels gas taking 5880
+once upper_levels lava bored 2484
+once upper_levels lava taking 16215
+once upper_levels lava blocks bored 3576
+once upper_levels lava blocks taking 15094
+once upper_levels slabs taking 129236
+once upper_levels falls 336
+once upper_levels fallen 8416
+once upper_levels ore ironium 29302
+once upper_levels ore bronzium 37137
+once upper_levels ore silverium 38132
+once upper_levels ore goldium 7206
+once upper_levels ore platinium 1327
+once shift_change rows 27200
+once shift_change bored 26631
+once shift_change caves 48
+once shift_change flown 8053
+once shift_change gas bored 2275
+once shift_change gas taking 342
+once shift_change lava bored 6605
+once shift_change lava taking 723
+once shift_change lava blocks bored 9945
+once shift_change lava blocks taking 688
+once shift_change slabs taking 5833
+once shift_change falls 28
+once shift_change fallen 462
+once shift_change ore ironium 1323
+once shift_change ore bronzium 1590
+once shift_change ore silverium 1490
+once shift_change ore goldium 323
+once shift_change ore platinium 39
+once shift_change ore cicatrium 30
+once shift_change ore cobaltium 12
+once prospectors_run rows 26560
+once prospectors_run bored 24915
+once prospectors_run caves 92
+once prospectors_run flown 35012
+once prospectors_run gas bored 3772
+once prospectors_run gas taking 1805
+once prospectors_run lava bored 10965
+once prospectors_run lava taking 3769
+once prospectors_run lava blocks bored 18920
+once prospectors_run lava blocks taking 4100
+once prospectors_run slabs taking 16971
+once prospectors_run falls 71
+once prospectors_run fallen 1298
+once prospectors_run ore bronzium 5496
+once prospectors_run ore silverium 5723
+once prospectors_run ore goldium 2179
+once prospectors_run ore platinium 295
+once prospectors_run ore einsteinium 38
+once prospectors_run ore cicatrium 275
+once prospectors_run ore cobaltium 95
+once garden rows 27200
+once garden bored 3744
+once garden caves 331
+once garden flown 136907
+once garden gas bored 983
+once garden gas taking 18426
+once garden lava bored 938
+once garden lava taking 6179
+once garden lava blocks bored 1763
+once garden lava blocks taking 10211
+once garden slabs taking 71556
+once garden falls 330
+once garden fallen 26597
+once garden ore bronzium 19053
+once garden ore silverium 19377
+once garden ore goldium 19432
+once garden ore platinium 3425
+once garden ore einsteinium 748
+once garden ore cicatrium 1173
+once garden ore cobaltium 1685
+once spore_fields rows 27200
+once spore_fields bored 5173
+once spore_fields caves 300
+once spore_fields flown 164062
+once spore_fields gas bored 2476
+once spore_fields gas taking 27110
+once spore_fields lava bored 1217
+once spore_fields lava taking 1240
+once spore_fields lava blocks bored 1967
+once spore_fields lava blocks taking 1270
+once spore_fields slabs taking 75678
+once spore_fields falls 300
+once spore_fields fallen 25042
+once spore_fields ore silverium 23381
+once spore_fields ore goldium 23191
+once spore_fields ore platinium 4421
+once spore_fields ore einsteinium 663
+once spore_fields ore cicatrium 1869
+once spore_fields ore cobaltium 1923
+once spore_fields ore fermium 337
+once quiet rows 26560
+once quiet bored 7442
+once quiet caves 318
+once quiet flown 106060
+once quiet gas bored 2665
+once quiet gas taking 7640
+once quiet lava bored 3599
+once quiet lava taking 1057
+once quiet lava blocks bored 7188
+once quiet lava blocks taking 1297
+once quiet slabs taking 36311
+once quiet falls 318
+once quiet fallen 18067
+once quiet ore goldium 13945
+once quiet ore platinium 6433
+once quiet ore einsteinium 1188
+once quiet ore cicatrium 1673
+once quiet ore cobaltium 3028
+once quiet ore fermium 665
+once quiet ore mendelevium 232
+once seep rows 20480
+once seep bored 8259
+once seep caves 334
+once seep flown 128431
+once seep gas bored 5271
+once seep gas taking 26557
+once seep lava bored 4933
+once seep lava taking 6183
+once seep lava blocks bored 12376
+once seep lava blocks taking 9541
+once seep slabs taking 58933
+once seep falls 0
+once seep fallen 0
+once seep ore goldium 18130
+once seep ore platinium 17548
+once seep ore einsteinium 3296
+once seep ore cicatrium 2533
+once seep ore cobaltium 8261
+once seep ore fermium 1914
+once seep ore mendelevium 866
+once drowned_road rows 20480
+once drowned_road bored 7801
+once drowned_road caves 305
+once drowned_road flown 115864
+once drowned_road gas bored 5049
+once drowned_road gas taking 18136
+once drowned_road lava bored 4551
+once drowned_road lava taking 4110
+once drowned_road lava blocks bored 11755
+once drowned_road lava blocks taking 5343
+once drowned_road slabs taking 44939
+once drowned_road falls 0
+once drowned_road fallen 0
+once drowned_road ore platinium 17284
+once drowned_road ore einsteinium 3313
+once drowned_road ore cicatrium 2848
+once drowned_road ore cobaltium 7926
+once drowned_road ore fermium 2069
+once drowned_road ore mendelevium 914
+once black_water rows 20480
+once black_water bored 4706
+once black_water caves 307
+once black_water flown 120786
+once black_water gas bored 3146
+once black_water gas taking 21585
+once black_water lava bored 1873
+once black_water lava taking 4415
+once black_water lava blocks bored 4952
+once black_water lava blocks taking 6381
+once black_water slabs taking 43092
+once black_water falls 0
+once black_water fallen 0
+once black_water ore platinium 17606
+once black_water ore einsteinium 3323
+once black_water ore cicatrium 3088
+once black_water ore cobaltium 7539
+once black_water ore fermium 1670
+once black_water ore mendelevium 847
+once black_water ore nobelium 458
+once basin rows 19520
+once basin bored 5638
+once basin caves 287
+once basin flown 117604
+once basin gas bored 3905
+once basin gas taking 18391
+once basin lava bored 2479
+once basin lava taking 2352
+once basin lava blocks bored 6462
+once basin lava blocks taking 3240
+once basin slabs taking 36851
+once basin falls 0
+once basin fallen 0
+once basin ore einsteinium 12386
+once basin ore cicatrium 3728
+once basin ore fermium 6431
+once basin ore mendelevium 2919
+once basin ore nobelium 1539
+once basin ore lawrencium 768
+once deep_claim ore platinium 4
