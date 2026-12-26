@@ -54,6 +54,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -408,6 +409,21 @@ public class MoleSlotTest {
                                     ComponentTrack.DRILL,
                                     2,
                                     charterOf(helper, owner).id()));
+                    PodComponents.install(
+                            mole,
+                            ComponentItems.mint(
+                                    server(helper),
+                                    ComponentTrack.BRICK_RACK,
+                                    1,
+                                    charterOf(helper, owner).id()));
+                    // More bricks than the stock rack holds: the rack part drops at the wreck before the load is taken.
+                    int bricks = PodLining.rackSize(1);
+                    PodLining.modify(mole, state -> LiningStocks.state(0, bricks, 0, false, false));
+                    Item brick = PodLining.readable(mole)
+                            .orElseThrow()
+                            .rack()
+                            .getFirst()
+                            .getItem();
                     wreckAt(helper, mole, 5.5, 5.5);
                     UUID player = owner.player().getUUID();
 
@@ -418,10 +434,13 @@ public class MoleSlotTest {
                     expect(
                             helper,
                             offer.pod().equals(mole.getUUID())
-                                    && offer.parts().equals(List.of(new HangarView.Part(ComponentTrack.DRILL, 2)))
+                                    && offer.parts()
+                                            .equals(List.of(
+                                                    new HangarView.Part(ComponentTrack.DRILL, 2),
+                                                    new HangarView.Part(ComponentTrack.BRICK_RACK, 1)))
                                     && offer.place() == HangarView.Place.YOURS
                                     && offer.restore().own(),
-                            "the offer should name the Mole, its drill and whose place it holds: %s",
+                            "the offer should name the Mole, its drill and rack, and whose place it holds: %s",
                             offer);
 
                     expectRefused(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "a bare press");
@@ -454,6 +473,12 @@ public class MoleSlotTest {
 
                     expectDone(helper, scrap(helper, owner, console), "asking and then confirming");
                     expect(helper, mole.isRemoved(), "the confirmed scrap takes the wreck");
+                    expect(
+                            helper,
+                            owner.player().getInventory().countItem(brick) == bricks,
+                            "all %s bricks of the larger rack should be in the pack, it holds %s",
+                            bricks,
+                            owner.player().getInventory().countItem(brick));
                     clearFloor(helper);
                     finish(helper, told);
                 }));
