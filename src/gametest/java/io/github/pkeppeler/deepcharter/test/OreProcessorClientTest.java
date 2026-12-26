@@ -765,12 +765,12 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         context.setScreen(() -> null);
     }
 
+    private record Scene(BlockPos processor, UUID pod) {}
+
     /**
      * The player founds a charter, carries two ores, and has a powered processor and a pod with two ores in its bay
      * beside them.
      */
-    private record Scene(BlockPos processor, UUID pod) {}
-
     private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), CHARTER).isEmpty(), "founding should succeed");

@@ -200,6 +200,17 @@ public class FoundingMoleHangarTest {
                 .toList();
     }
 
+    /** Runs {@code press}, which must put exactly one new pod in the bay, and returns that pod. */
+    static PodEntity theOneMadeBy(GameTestHelper helper, Set<UUID> before, String what, Runnable press) {
+        List<PodEntity> had = madeSince(helper, before);
+        press.run();
+        List<PodEntity> fresh = madeSince(helper, before).stream()
+                .filter(pod -> !had.contains(pod))
+                .toList();
+        expect(helper, fresh.size() == 1, "%s makes one new pod, got %s", what, fresh.size());
+        return fresh.getFirst();
+    }
+
     static MockPlayer member(GameTestHelper helper, String name) {
         MockPlayer mock = MockPlayers.join(helper, name);
         mock.player().setGameMode(GameType.SURVIVAL);

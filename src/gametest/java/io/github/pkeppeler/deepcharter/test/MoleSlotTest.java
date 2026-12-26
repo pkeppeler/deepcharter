@@ -18,6 +18,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.pod;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.theOneMadeBy;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
@@ -165,13 +166,11 @@ public class MoleSlotTest {
     /** Takes a Mole at the console, free or bought, which must work; returns it. */
     private static PodEntity take(
             GameTestHelper helper, Set<UUID> before, MockPlayer mock, BlockPos console, String what) {
-        List<PodEntity> had = madeSince(helper, before);
-        expectDone(helper, act(mock.player(), console, HangarTerminal.TAKE_MOLE), what);
-        List<PodEntity> fresh = madeSince(helper, before).stream()
-                .filter(pod -> !had.contains(pod))
-                .toList();
-        expect(helper, fresh.size() == 1, "%s makes one new pod, got %s", what, fresh.size());
-        return fresh.getFirst();
+        return theOneMadeBy(
+                helper,
+                before,
+                what,
+                () -> expectDone(helper, act(mock.player(), console, HangarTerminal.TAKE_MOLE), what));
     }
 
     /** Moves a Mole from the bay to the floor of the test, so the console at the test's floor has it in reach. */

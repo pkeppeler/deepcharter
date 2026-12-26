@@ -18,6 +18,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.recordedTug;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.theOneMadeBy;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.data;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.fileWriteOff;
@@ -112,13 +113,11 @@ public class MoleDebtTest {
     /** Stands {@code mock} in town and issues their free Mole, which must work; returns it. */
     private static PodEntity issue(GameTestHelper helper, Set<UUID> before, MockPlayer mock) {
         stand(helper, mock, hangarAnchor(helper));
-        List<PodEntity> had = madeSince(helper, before);
-        expect(helper, MoleIssue.issue(server(helper), mock.player()), "a Mole should be issued");
-        List<PodEntity> fresh = madeSince(helper, before).stream()
-                .filter(pod -> !had.contains(pod))
-                .toList();
-        expect(helper, fresh.size() == 1, "one new pod, got %s", fresh.size());
-        return fresh.getFirst();
+        return theOneMadeBy(
+                helper,
+                before,
+                "an issue",
+                () -> expect(helper, MoleIssue.issue(server(helper), mock.player()), "a Mole should be issued"));
     }
 
     @GameTest(maxTicks = MAX_TICKS)

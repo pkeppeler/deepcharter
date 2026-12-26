@@ -18,8 +18,9 @@ What it cannot see: a list from `getEntities` with a null or plain-`Entity` type
 output-list argument; an alias of a list, a stream kept in a local, or an assignment in an inner block used outside it;
 one that leaves a lambda's block, passes through a parameter, a field assigned in another method, a record, a `map` or a
 wrapper (`new ArrayList<>(...)`); a query in parentheses; a pick after `reversed()` or `subList()`, by `for` loop, by
-`get(n)` or `get(i)`, by method reference, `toArray`, `min` or `max`. A helper of another file is seen when called as
-`Class.name(...)` or by static import.
+`get(n)` or `get(i)`, by method reference, `toArray`, `min` or `max`; `removeFirst`, `reduce`, `mapMulti`, an iterator
+kept in a local, a ternary that yields the list, a helper called through `this.`. A helper of another file is seen when
+called as `Class.name(...)` or by static import.
 
 It is a test, not a Gradle gate, because it needs no compiler and no configuration time in the build jobs.
 """
