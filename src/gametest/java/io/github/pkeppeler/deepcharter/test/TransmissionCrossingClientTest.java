@@ -142,8 +142,7 @@ public class TransmissionCrossingClientTest extends TransmissionCases implements
                     client -> client.gui.screen() == null
                             && BreachEffects.fadeAlpha(0f) >= 1f
                             && TransmissionOverlay.headerShown().equals(FROM_PERSONNEL),
-                    client -> seen() + ", fade alpha " + BreachEffects.fadeAlpha(0f) + ", "
-                            + ClientWait.describe(client));
+                    TransmissionCases::onScreen);
             // Read before the shot: no client tick runs between this and the frame the shot draws, and ticks do run
             // before takeScreenshot returns (#2592).
             String atTheShot = context.computeOnClient(TransmissionCases::onScreen);

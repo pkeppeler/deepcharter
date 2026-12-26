@@ -24,7 +24,7 @@ abstract class TransmissionCases implements FabricClientGameTest {
                 + TransmissionOverlay.headerShown() + "'";
     }
 
-    /** What a picture taken now would be drawn from, for the failure message of a check on its pixels. */
+    /** What a picture taken now would be drawn from, for a failure message. */
     static String onScreen(Minecraft client) {
         Overlay loading = client.gui.overlay();
         return ClientWait.describe(client) + ", loading overlay "
