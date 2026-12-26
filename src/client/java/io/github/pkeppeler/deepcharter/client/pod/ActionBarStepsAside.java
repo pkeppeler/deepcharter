@@ -49,6 +49,7 @@ public final class ActionBarStepsAside {
     private record Placed(List<Component> rows, HudKeepClear.Rect box) {}
 
     static void init() {
+        // hud-top-ok: the line places itself clear of the rest, HudTop's margin strip included
         // keep-clear-ok: nothing asks where the line is; it places itself after the rest and is gone in three seconds
         HudElementRegistry.replaceElement(VanillaHudElements.OVERLAY_MESSAGE, ActionBarStepsAside::inPlace);
         // Chat is drawn after vanilla's line and can fill the whole column, so the moved line is drawn after chat.
