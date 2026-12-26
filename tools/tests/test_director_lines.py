@@ -12,6 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from java_scan import lang_values
+
 ROOT = Path(__file__).resolve().parents[2]
 LIST = Path("tools/director-lines.txt")
 LANG = Path("src/lang/en_us")
@@ -22,12 +24,7 @@ FORMAT_CODE = re.compile("§.")
 
 def naming_lines(root: Path) -> dict[str, str]:
     """Each lang key whose text names the Director, with that text."""
-    found = {}
-    for path in sorted((root / LANG).glob("*.json")):
-        for key, value in json.loads(path.read_text(encoding="utf-8")).items():
-            if DIRECTOR.search(FORMAT_CODE.sub(" ", value)):
-                found[key] = value
-    return found
+    return {key: value for key, value in lang_values(root).items() if DIRECTOR.search(FORMAT_CODE.sub(" ", value))}
 
 
 def problems(root: Path) -> list[str]:
