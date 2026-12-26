@@ -136,10 +136,14 @@ public class TerminalPodPickTest {
         return Terminals.act(scene.player(), terminal, PodPick.SELECT, args);
     }
 
-    private static Optional<TerminalRefusal> buyOne(Scene scene) {
+    private static CompoundTag litre() {
         CompoundTag args = new CompoundTag();
         args.putInt(FuelPump.LITRES_KEY, 1);
-        return Terminals.act(scene.player(), scene.pump(), FuelPump.BUY, args);
+        return args;
+    }
+
+    private static Optional<TerminalRefusal> buyOne(Scene scene) {
+        return Terminals.act(scene.player(), scene.pump(), FuelPump.BUY, litre());
     }
 
     private static void expectServed(GameTestHelper helper, Scene scene, PodEntity expected, String when) {
@@ -175,8 +179,6 @@ public class TerminalPodPickTest {
     private record OnPod(String name, TerminalType type, Identifier action, CompoundTag args) {}
 
     private static List<OnPod> actionsOnAPod() {
-        CompoundTag litre = new CompoundTag();
-        litre.putInt(FuelPump.LITRES_KEY, 1);
         CompoundTag hull = new CompoundTag();
         hull.putInt(RepairStation.HP_KEY, 10);
         CompoundTag part = new CompoundTag();
@@ -184,7 +186,7 @@ public class TerminalPodPickTest {
         part.putInt(UpgradeTerminal.TIER_KEY, 1);
         CompoundTag none = new CompoundTag();
         return List.of(
-                new OnPod("fuel", TerminalTypes.FUEL_PUMP, FuelPump.BUY, litre),
+                new OnPod("fuel", TerminalTypes.FUEL_PUMP, FuelPump.BUY, litre()),
                 new OnPod("fill up", TerminalTypes.FUEL_PUMP, FuelPump.FILL, none),
                 new OnPod("coolant", TerminalTypes.FUEL_PUMP, CoolantPump.LOAD, none),
                 new OnPod("repair", TerminalTypes.REPAIR_STATION, RepairStation.REPAIR, hull),
@@ -238,10 +240,8 @@ public class TerminalPodPickTest {
     public void aPressNamingAnotherPodOrNoneActsOnNothing(GameTestHelper helper) {
         Scene scene = scene(helper);
         run(helper, scene, s -> {
-            CompoundTag litre = new CompoundTag();
-            litre.putInt(FuelPump.LITRES_KEY, 1);
             for (Optional<UUID> shown : List.of(Optional.of(s.far().getUUID()), Optional.<UUID>empty())) {
-                Optional<TerminalRefusal> refused = Terminals.press(s.player(), s.pump(), shown, FuelPump.BUY, litre);
+                Optional<TerminalRefusal> refused = Terminals.press(s.player(), s.pump(), shown, FuelPump.BUY, litre());
                 expect(
                         helper,
                         refused.equals(Optional.of(TerminalRefusal.POD_CHANGED)),
@@ -253,7 +253,7 @@ public class TerminalPodPickTest {
             expectFuelled(helper, s.far(), false, "the farther pod");
             expectDone(
                     helper,
-                    Terminals.press(s.player(), s.pump(), Optional.of(s.near().getUUID()), FuelPump.BUY, litre),
+                    Terminals.press(s.player(), s.pump(), Optional.of(s.near().getUUID()), FuelPump.BUY, litre()),
                     "a press naming the served pod");
             expectFuelled(helper, s.near(), true, "the nearer pod, named and served,");
         });

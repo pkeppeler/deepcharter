@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -57,11 +58,16 @@ public abstract class TerminalViewScreen extends CrtScreen {
 
     private boolean closedByServer;
     /** The button of a {@link #press} just made, for the second click of a double click that lands on it. */
-    private Optional<AboutTip.Rect> spent = Optional.empty();
-    /** The button that waits for its answer, and what it sent. */
-    private Optional<Button> held = Optional.empty();
+    private Optional<ScreenRectangle> spent = Optional.empty();
+    /** The button of the latest {@link #press} sent, until it is released. */
+    private Optional<Held> held = Optional.empty();
 
-    private Optional<TerminalActionPayload> heldPress = Optional.empty();
+    /** A button that waits for its answer, and what it sent. */
+    private record Held(Button button, TerminalActionPayload press) {
+        boolean waits() {
+            return TerminalPresses.awaits(press);
+        }
+    }
 
     /** {@code margin} is the page's own, without the machine panel ({@link CrtScreen#contentLeft}). */
     protected TerminalViewScreen(Component title, TerminalView view, int margin) {
@@ -111,8 +117,7 @@ public abstract class TerminalViewScreen extends CrtScreen {
             return;
         }
         spend(button);
-        held = Optional.of(button);
-        heldPress = Optional.of(press);
+        held = Optional.of(new Held(button, press));
         button.active = false;
         TerminalScreens.press(press);
     }
@@ -122,17 +127,12 @@ public abstract class TerminalViewScreen extends CrtScreen {
      * what the button means, such as the first press of a confirm. {@link #press} does it itself.
      */
     protected final void spend(Button button) {
-        spent = Optional.of(new AboutTip.Rect(button.getX(), button.getY(), button.getWidth(), button.getHeight()));
+        spent = Optional.of(button.getRectangle());
     }
 
-    /** Sends a press that means the same each time it is made: goods sold by the piece, the pod switch. */
+    /** Sends a press that means the same each time it is made: goods sold by the piece, a cancel. */
     protected final void pressForEach(Identifier action, CompoundTag args) {
         TerminalScreens.press(new TerminalActionPayload(view.pos(), shownPod(), action, args));
-    }
-
-    /** Sends a press that no button of this page makes. */
-    protected final void pressOnLeaving(Identifier action) {
-        TerminalScreens.press(new TerminalActionPayload(view.pos(), shownPod(), action, new CompoundTag()));
     }
 
     /**
@@ -159,7 +159,7 @@ public abstract class TerminalViewScreen extends CrtScreen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (!doubleClick) {
             spent = Optional.empty();
-        } else if (spent.filter(button -> button.overlaps(new AboutTip.Rect((int) event.x(), (int) event.y(), 1, 1)))
+        } else if (spent.filter(button -> button.containsPoint((int) event.x(), (int) event.y()))
                 .isPresent()) {
             return true;
         }
@@ -169,10 +169,9 @@ public abstract class TerminalViewScreen extends CrtScreen {
     /** Shows {@code newer}, the server's answer. Only called after {@link #accepts} returned true. */
     public final void take(TerminalView newer) {
         // An answer to another press leaves the button held.
-        if (heldPress.filter(TerminalPresses::awaits).isEmpty()) {
-            held.ifPresent(button -> button.active = true);
+        if (held.filter(waiting -> !waiting.waits()).isPresent()) {
+            held.get().button().active = true;
             held = Optional.empty();
-            heldPress = Optional.empty();
         }
         refusal = newer.refusal();
         done = newer.said();
@@ -184,22 +183,20 @@ public abstract class TerminalViewScreen extends CrtScreen {
     @Override
     protected void rebuildWidgets() {
         super.rebuildWidgets();
-        if (heldPress.filter(TerminalPresses::awaits).isEmpty()) {
-            return;
-        }
-        held.ifPresent(old -> children().stream()
-                .filter(Button.class::isInstance)
-                .map(Button.class::cast)
-                .filter(button -> button.getX() == old.getX()
-                        && button.getY() == old.getY()
-                        && button.getMessage()
-                                .getString()
-                                .equals(old.getMessage().getString()))
-                .findFirst()
-                .ifPresent(built -> {
-                    built.active = false;
-                    held = Optional.of(built);
-                }));
+        held.filter(Held::waits)
+                .ifPresent(waiting -> children().stream()
+                        .filter(Button.class::isInstance)
+                        .map(Button.class::cast)
+                        .filter(button -> button.getX() == waiting.button().getX()
+                                && button.getY() == waiting.button().getY()
+                                && button.getMessage()
+                                        .getString()
+                                        .equals(waiting.button().getMessage().getString()))
+                        .findFirst()
+                        .ifPresent(built -> {
+                            built.active = false;
+                            held = Optional.of(new Held(built, waiting.press()));
+                        }));
     }
 
     /** Puts {@code newer} in {@link #view} and on the page. */

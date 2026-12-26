@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -103,27 +104,19 @@ public final class Terminals {
     // test-seam: a press on a page drawn this tick, which so shows the pod the action would act on
     public static Optional<TerminalRefusal> act(
             ServerPlayer player, BlockPos pos, Identifier action, CompoundTag args) {
-        return act(player, pos, Page.FRESH, action, args);
+        return act(player, pos, target -> true, action, args);
     }
 
     /** As {@link #act}, for a press on a page that showed the pod {@code shown}, or no pod. */
     // test-seam: as open
     public static Optional<TerminalRefusal> press(
             ServerPlayer player, BlockPos pos, Optional<UUID> shown, Identifier action, CompoundTag args) {
-        return act(player, pos, new Page(false, shown), action, args);
+        return act(player, pos, target -> shown.equals(Optional.of(target.getUUID())), action, args);
     }
 
-    /** The pod a press's page showed; {@code fresh} for a page taken to show whatever is there. */
-    private record Page(boolean fresh, Optional<UUID> pod) {
-        static final Page FRESH = new Page(true, Optional.empty());
-
-        boolean shows(Optional<PodEntity> target) {
-            return fresh || pod.equals(target.map(PodEntity::getUUID));
-        }
-    }
-
+    /** {@code showed} is true of the pod the press's page showed. */
     private static Optional<TerminalRefusal> act(
-            ServerPlayer player, BlockPos pos, Page page, Identifier action, CompoundTag args) {
+            ServerPlayer player, BlockPos pos, Predicate<PodEntity> showed, Identifier action, CompoundTag args) {
         return switch (access(player, pos)) {
             case Access.Denied denied -> {
                 if (ServerPlayNetworking.canSend(player, TerminalClosedPayload.TYPE)) {
@@ -135,7 +128,7 @@ public final class Terminals {
                 SAID.remove(player);
                 Optional<Refused> refused;
                 try {
-                    refused = run(player, granted, pos, page, action, args);
+                    refused = run(player, granted, pos, showed, action, args);
                 } catch (RuntimeException failed) {
                     SAID.remove(player);
                     // A page holds a button until its press is answered, so a press that failed is answered too.
@@ -340,7 +333,12 @@ public final class Terminals {
     }
 
     private static Optional<Refused> run(
-            ServerPlayer player, Access.Granted access, BlockPos pos, Page page, Identifier action, CompoundTag args) {
+            ServerPlayer player,
+            Access.Granted access,
+            BlockPos pos,
+            Predicate<PodEntity> showed,
+            Identifier action,
+            CompoundTag args) {
         MinecraftServer server = player.level().getServer();
         Optional<TerminalRefusal> down = down(server, access.type(), pos);
         if (down.isPresent()) {
@@ -357,17 +355,10 @@ public final class Terminals {
         if (registered.get().target().isPresent()) {
             Optional<PodEntity> pod = registered.get().target().get().apply(unaimed);
             // With no pod to act on, the action words its own refusal: another crew's pod parked here is no change.
-            if (pod.isPresent() && !page.shows(pod)) {
+            if (pod.isPresent() && !showed.test(pod.get())) {
                 return Optional.of(Refused.of(access.type(), TerminalRefusal.POD_CHANGED));
             }
-            TerminalAction.Context aimed = new TerminalAction.Context(
-                    server,
-                    player,
-                    access.charter(),
-                    access.type(),
-                    pos.immutable(),
-                    args,
-                    Optional.of(new TerminalAction.OnPod(pod)));
+            TerminalAction.Context aimed = unaimed.on(pod);
             refusal = PlayLog.acting(player, () -> handler.run(aimed));
         } else {
             refusal = PodPick.withoutPod(action, () -> PlayLog.acting(player, () -> handler.run(unaimed)));

@@ -49,6 +49,11 @@ public interface TerminalAction {
             this(server, player, charter, type, pos, args, Optional.empty());
         }
 
+        /** This context for an action on a pod, which works on {@code pod}. */
+        Context on(Optional<PodEntity> pod) {
+            return new Context(server, player, charter, type, pos, args, Optional.of(new OnPod(pod)));
+        }
+
         /**
          * The pod the action works on, the one the player's page showed; empty when there is none, which the action
          * words its own refusal for.

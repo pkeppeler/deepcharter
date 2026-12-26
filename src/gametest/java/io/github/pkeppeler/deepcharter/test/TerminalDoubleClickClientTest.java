@@ -46,6 +46,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
@@ -74,13 +75,8 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
 
             aDoubleClickOnATierBuysOne(context, server, at, pod);
             aDoubleClickAsksAboutAPartOfNoUseYetAndBuysNone(context, server, at);
-            UUID tanker = server.computeOnServer(world -> {
-                PodEntity made = TestEntities.create(PodRegistry.POD, world.overworld());
-                made.setPos(RefusalScene.player(world).position().add(0, 0, 4));
-                world.overworld().addFreshEntity(made);
-                PodComponents.register(made, RefusalScene.charter(world));
-                return made.getUUID();
-            });
+            UUID tanker = server.computeOnServer(
+                    world -> parked(world, PodRegistry.POD).getUUID());
             goodsSoldByThePieceAreSoldAtEachClick(context, server, at, tanker);
             server.runOnServer(world -> RefusalScene.pod(world, tanker).discard());
             aDoubleClickOnRestoreRestoresOne(context, server, at);
@@ -147,10 +143,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
     private static void aDoubleClickAsksAboutAPartOfNoUseYetAndBuysNone(
             ClientGameTestContext context, TestServerContext server, BlockPos at) {
         UUID pod = server.computeOnServer(world -> {
-            PodEntity made = TestEntities.create(PodRegistry.PROSPECTOR, world.overworld());
-            made.setPos(RefusalScene.player(world).position().add(0, 0, 4));
-            world.overworld().addFreshEntity(made);
-            PodComponents.register(made, RefusalScene.charter(world));
+            PodEntity made = parked(world, PodRegistry.PROSPECTOR);
             for (ComponentTrack track :
                     List.of(ComponentTrack.MAP_MEMORY, ComponentTrack.MAP_ABOVE, ComponentTrack.MAP_OUTLINES)) {
                 PodComponents.install(made, ComponentItems.mint(world, track, 1, RefusalScene.charter(world)));
@@ -179,10 +172,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
         long funds = server.computeOnServer(TerminalDoubleClickClientTest::account);
         Spot buy = spot(context, "TUG: ");
-        click(context, buy, false);
-        context.waitTicks(ANSWERED_TICKS);
-        click(context, buy, true);
-        context.waitTicks(ANSWERED_TICKS);
+        doubleClickAcrossTheAnswer(context, buy);
         long paid = funds - server.computeOnServer(TerminalDoubleClickClientTest::account);
         require(paid == HangarPrices.tug(), "a double click should buy one tug, it cost $" + paid);
     }
@@ -192,10 +182,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             ClientGameTestContext context, TestServerContext server, BlockPos at) {
         List<OreType> ores = List.of(OreType.IRONIUM, OreType.BRONZIUM);
         UUID pod = server.computeOnServer(world -> {
-            PodEntity made = TestEntities.create(PodRegistry.POD, world.overworld());
-            made.setPos(RefusalScene.player(world).position().add(0, 0, 4));
-            world.overworld().addFreshEntity(made);
-            PodComponents.register(made, RefusalScene.charter(world));
+            PodEntity made = parked(world, PodRegistry.POD);
             ores.forEach(ore -> made.cargo().tryAdd(made, HoldReason.MINED, OreRegistry.stack(ore)));
             RefusalScene.player(world).getInventory().clearContent();
             return made.getUUID();
@@ -203,10 +190,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         RefusalScene.open(context, server, at, TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
         RefusalScene.press(context, "WITHDRAW ORE");
         Spot all = spot(context, "TAKE ALL");
-        click(context, all, false);
-        context.waitTicks(ANSWERED_TICKS);
-        click(context, all, true);
-        context.waitTicks(ANSWERED_TICKS);
+        doubleClickAcrossTheAnswer(context, all);
         int left = server.computeOnServer(world -> ores.stream()
                 .mapToInt(ore -> RefusalScene.pod(world, pod).cargo().count(ore))
                 .sum());
@@ -230,10 +214,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         RefusalScene.open(context, server, at, TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
         RefusalScene.press(context, "WORK ORDERS");
         Spot row = spot(context, "DELIVER SILVERIUM");
-        click(context, row, false);
-        context.waitTicks(ANSWERED_TICKS);
-        click(context, row, true);
-        context.waitTicks(ANSWERED_TICKS);
+        doubleClickAcrossTheAnswer(context, row);
         int left = server.computeOnServer(
                 world -> RefusalScene.player(world).getInventory().countItem(OreRegistry.item(order.ore())));
         require(left == order.quantity(), "a double click on DELIVER should hand in one round, " + left + " ore left");
@@ -257,10 +238,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
         long funds = server.computeOnServer(TerminalDoubleClickClientTest::account);
         Spot free = spot(context, "TUG: FREE");
-        click(context, free, false);
-        context.waitTicks(ANSWERED_TICKS);
-        click(context, free, true);
-        context.waitTicks(ANSWERED_TICKS);
+        doubleClickAcrossTheAnswer(context, free);
         long paid = funds - server.computeOnServer(TerminalDoubleClickClientTest::account);
         require(paid == 0, "a double click on the free tug should buy nothing more, it cost $" + paid);
     }
@@ -269,6 +247,15 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         return Charters.findOrThrow(server, RefusalScene.charter(server))
                 .orElseThrow()
                 .account();
+    }
+
+    /** A new pod of the charter, parked beside the player. */
+    private static PodEntity parked(MinecraftServer server, EntityType<PodEntity> type) {
+        PodEntity pod = TestEntities.create(type, server.overworld());
+        pod.setPos(RefusalScene.player(server).position().add(0, 0, 4));
+        server.overworld().addFreshEntity(pod);
+        PodComponents.register(pod, RefusalScene.charter(server));
+        return pod;
     }
 
     /** A bare pod that takes tier 3, registered to the charter, where {@code old} stood. */
@@ -339,6 +326,14 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             require(press(at, false), "the first click should be taken");
             press(at, true);
         });
+    }
+
+    /** A double click whose second click comes after the first one's answer. */
+    private static void doubleClickAcrossTheAnswer(ClientGameTestContext context, Spot at) {
+        click(context, at, false);
+        context.waitTicks(ANSWERED_TICKS);
+        click(context, at, true);
+        context.waitTicks(ANSWERED_TICKS);
     }
 
     /** Two clicks of the real mouse, as a player makes them. */

@@ -132,7 +132,7 @@ abstract class HangarAskScreen extends TerminalViewScreen {
         super.removed();
         if (mayBeArmed && !closedByServer() && ClientPlayNetworking.canSend(TerminalActionPayload.TYPE)) {
             mayBeArmed = false;
-            pressOnLeaving(cancel());
+            pressForEach(cancel(), new CompoundTag());
         }
     }
 
@@ -162,12 +162,13 @@ abstract class HangarAskScreen extends TerminalViewScreen {
         asking = Optional.of(pod);
         boolean confirms = asks(pod);
         confirmLocked = confirms && locked();
+        Identifier action = confirms ? second : first;
         CrtButton button =
                 new CrtButton(x, y, contentRight(MARGIN) - x, BUTTON_HEIGHT, confirms ? confirm : ask, self -> {
                     mayBeArmed = true;
-                    press(self, confirms ? second : first, named(pod));
+                    press(self, action, named(pod));
                 });
-        button.active = !confirmLocked && !awaits(confirms ? second : first, named(pod));
+        button.active = !confirmLocked && !awaits(action, named(pod));
         keep(Kept.ASK, button);
     }
 
