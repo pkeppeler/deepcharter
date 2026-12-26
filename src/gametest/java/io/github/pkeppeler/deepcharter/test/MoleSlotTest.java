@@ -76,6 +76,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -623,6 +624,53 @@ public class MoleSlotTest {
     private static void ask(GameTestHelper helper, MockPlayer mock, BlockPos console, PodEntity wreck) {
         expectDone(helper, press(mock, console, HangarTerminal.SCRAP_WRECK, wreck.getUUID()), "the asking press");
         Scrap.ageArming(mock.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+    }
+
+    /** #2431: a player who leaves the level or the server leaves no first press that a later question would confirm. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aFirstPressIsForgottenWithThePlayerWhoLeaves(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Walks Off");
+                    BlockPos console = console(helper, owner);
+                    PodEntity mine = take(helper, before, owner, console, "the Mole");
+                    wreckAt(helper, mine, 5.5, 5.5);
+                    // Out of the console's level, and off the server, no page is left to take a first press back.
+                    askBoth(helper, owner, console, mine);
+                    ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL
+                            .invoker()
+                            .afterChangeLevel(owner.player(), helper.getLevel(), helper.getLevel());
+                    expectNothingAsked(helper, owner, console, "a change of level");
+                    askBoth(helper, owner, console, mine);
+                    owner.leave();
+                    expectNothingAsked(helper, owner, console, "leaving the server");
+                    mine.discard();
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    private static void askBoth(GameTestHelper helper, MockPlayer mock, BlockPos console, PodEntity wreck) {
+        ask(helper, mock, console, wreck);
+        expectDone(helper, press(helper, mock, console, HangarTerminal.WRITE_OFF), "the write-off's first press");
+        HangarView asked = viewOf(helper, mock, console);
+        expect(
+                helper,
+                asked.asked().isPresent() && asked.scrap().asked().isPresent(),
+                "both questions should be asked, got %s",
+                asked);
+    }
+
+    private static void expectNothingAsked(GameTestHelper helper, MockPlayer mock, BlockPos console, String after) {
+        HangarView left = viewOf(helper, mock, console);
+        expect(
+                helper,
+                left.asked().isEmpty() && left.scrap().asked().isEmpty(),
+                "%s should leave neither question asked, got %s",
+                after,
+                left);
     }
 
     /** #2499: between the ask and the answer the wreck may be restored or towed off: nothing is scrapped. */
