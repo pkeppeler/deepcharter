@@ -410,13 +410,7 @@ public class HangarClientTest implements FabricClientGameTest {
         HangarScreen left = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
         press(context, left, "WRITE OFF: $");
         ClientWait.screen(context, HangarWriteOffScreen.class);
-        List<String> labels = context.computeOnClient(
-                client -> ClientChecks.buttons(Objects.requireNonNull(client.gui.screen())).stream()
-                        .map(button -> button.getMessage().getString())
-                        .toList());
-        ClientChecks.require(
-                labels.stream().noneMatch(label -> label.startsWith("CONFIRM")),
-                "BACK after the first write-off press should leave nothing asked, the buttons are " + labels);
+        requireUnasked(context, "WRITE OFF: $", "BACK after the first write-off press");
         HangarWriteOffScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
         press(context, screen, "WRITE OFF: $");
@@ -551,39 +545,25 @@ public class HangarClientTest implements FabricClientGameTest {
         openScrap(context);
         RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
         ClientWait.screen(context, HangarScreen.class);
-        openScrap(context);
-        HangarScrapScreen question =
-                context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
+        HangarScrapScreen question = openScrap(context);
         press(context, question, "SCRAP " + serial);
-        ClientWait.until(
-                context,
-                "the confirm button",
-                client -> button(question, "CONFIRM: SCRAP " + serial).isPresent(),
-                client -> said(question));
+        awaitButton(context, question, "CONFIRM: SCRAP " + serial);
         requireStands(server, wreck, "the question's first press took the wreck apart");
         context.clickScreenButton("CANCEL");
         ClientWait.screen(context, HangarScreen.class);
-        openScrap(context);
+        HangarScrapScreen again = openScrap(context);
         requireUnasked(context, "SCRAP " + serial, "CANCEL after the first press");
-        HangarScrapScreen again =
-                context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
         press(context, again, "SCRAP " + serial);
         awaitButton(context, again, "CONFIRM: SCRAP " + serial);
         RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
         ClientWait.screen(context, HangarScreen.class);
-        openScrap(context);
+        HangarScrapScreen last = openScrap(context);
         requireUnasked(context, "SCRAP " + serial, "Escape after the first press");
-        HangarScrapScreen last =
-                context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
         press(context, last, "SCRAP " + serial);
         // tick-wait: the server ignores a second press this soon after the first, as a double click
         context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
         press(context, last, "CONFIRM: SCRAP " + serial);
-        ClientWait.until(
-                context,
-                "the screen to say what was scrapped",
-                client -> said(last).contains(serial + " scrapped"),
-                client -> said(last));
+        awaitSaid(context, last, serial + " scrapped");
         ClientChecks.require(
                 context.computeOnClient(client -> button(last, "BACK").isPresent()
                         && button(last, "CANCEL").isEmpty()
@@ -615,14 +595,16 @@ public class HangarClientTest implements FabricClientGameTest {
                         .map(button -> button.getMessage().getString())
                         .toList());
         ClientChecks.require(
-                labels.contains(first) && labels.stream().noneMatch(label -> label.startsWith("CONFIRM")),
+                labels.stream().anyMatch(label -> label.startsWith(first))
+                        && labels.stream().noneMatch(label -> label.startsWith("CONFIRM")),
                 after + " should leave nothing asked, the buttons are " + labels);
     }
 
-    private static void openScrap(ClientGameTestContext context) {
+    private static HangarScrapScreen openScrap(ClientGameTestContext context) {
         HangarScreen hangar = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
         press(context, hangar, "SCRAP WRECK");
         ClientWait.screen(context, HangarScrapScreen.class);
+        return context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
     }
 
     private static void requireStands(TestServerContext server, UUID wreck, String what) {
@@ -667,7 +649,7 @@ public class HangarClientTest implements FabricClientGameTest {
         context.clickScreenButton(whole);
     }
 
-    private static void awaitSaid(ClientGameTestContext context, HangarWriteOffScreen screen, String line) {
+    private static void awaitSaid(ClientGameTestContext context, Screen screen, String line) {
         ClientWait.until(
                 context,
                 "the screen to say '" + line + "'",

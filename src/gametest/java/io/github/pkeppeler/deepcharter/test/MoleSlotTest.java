@@ -198,12 +198,7 @@ public class MoleSlotTest {
     }
 
     private static HangarView.Scrapping scrapping(GameTestHelper helper, MockPlayer mock, BlockPos console) {
-        return HangarTerminal.view(
-                        server(helper),
-                        mock.player(),
-                        Charters.readableCharterOf(server(helper), mock.player().getUUID()),
-                        console)
-                .scrap();
+        return viewOf(helper, mock, console).scrap();
     }
 
     /** Presses Write Off twice, as the console asks: the first arms it, the second files it. */
@@ -579,13 +574,8 @@ public class MoleSlotTest {
                     BlockPos console = console(helper, owner);
                     PodEntity mole = take(helper, before, owner, console, "the Mole");
                     wreckAt(helper, mole, 5.5, 5.5);
-                    UUID player = owner.player().getUUID();
 
-                    expectDone(
-                            helper,
-                            press(owner, console, HangarTerminal.SCRAP_WRECK, mole.getUUID()),
-                            "the asking press");
-                    Scrap.ageArming(player, HangarView.CONFIRM_DELAY_TICKS);
+                    ask(helper, owner, console, mole);
                     Wrecks.restore(mole, mole.maxHull());
                     expectRefused(
                             helper,
@@ -595,9 +585,7 @@ public class MoleSlotTest {
                     expect(helper, !mole.isRemoved(), "a restored pod is not scrapped");
 
                     mole.damageHull(mole.maxHull());
-                    expectDone(
-                            helper, press(owner, console, HangarTerminal.SCRAP_WRECK, mole.getUUID()), "asking again");
-                    Scrap.ageArming(player, HangarView.CONFIRM_DELAY_TICKS);
+                    ask(helper, owner, console, mole);
                     Vec3 lay = mole.position();
                     mole.setPos(lay.add(0, HangarTuning.DEFAULT.wreckRadius() * 4, 0));
                     expectRefused(
