@@ -3,22 +3,12 @@
 Needs the repo's Gradle wrapper on JDK 25, so the name misses the test_*.py glob (see gate_checks.py).
 Usage: tools/py tools/tests/gate_checks.py campaign_environment
 """
+import functools
 import unittest
 
 import gate_batch
 from gate_batch import Case
 
-SERVER_TEST = """
-public class FixtureTest {
-    @GameTest
-    public void passes(GameTestHelper helper) {
-    }
-}
-"""
-CLIENT_SCENARIO = """
-public class FixtureScenario extends EvidenceScenario {
-}
-"""
 # The gate takes the allowed names from this file, so the fixture names four and the bad cases name a fifth.
 ENVIRONMENTS = """
 public final class CampaignEnvironments {
@@ -113,8 +103,7 @@ def violating(annotation: str) -> str:
 """
 
 
-def fixture(extra: dict[str, str]) -> dict[str, str]:
-    return {"FixtureTest.java": SERVER_TEST, "FixtureScenario.java": CLIENT_SCENARIO, **CLEAN, **extra}
+fixture = functools.partial(gate_batch.fixture, CLEAN)
 
 
 def without_environments(extra: dict[str, str]) -> dict[str, str]:

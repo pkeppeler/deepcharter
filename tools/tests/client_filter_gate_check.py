@@ -4,6 +4,7 @@ Its fixture trees go through the scan of generateGametestModJson in one Gradle r
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py client_filter
 """
+import functools
 import json
 import subprocess
 import sys
@@ -77,8 +78,7 @@ SHARDS = {
 CASES.update(SHARDS)
 
 
-def outcome(label: str) -> gate_batch.Result:
-    return gate_batch.result(f"{__name__}/{label}")
+outcome = functools.partial(gate_batch.outcome, __name__)
 
 
 class ClientFilterTest(unittest.TestCase):

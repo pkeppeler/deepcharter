@@ -5,18 +5,12 @@ Its fixture trees go through the scan of generateGametestModJson in one Gradle r
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py drawn_wait
 """
+import functools
 import unittest
 
 import gate_batch
 from gate_batch import Case
 
-SERVER_TEST = """
-public class FixtureTest {
-    @GameTest
-    public void passes(GameTestHelper helper) {
-    }
-}
-"""
 # Clean files: each must be left alone by the gate.
 CLEAN = {
     "DrawnClientTest.java": """
@@ -67,18 +61,11 @@ BAD = {
 }
 
 
-def violating(class_line: str, statement: str) -> str:
-    return f"""
-{class_line} {{
-    void wait(ClientGameTestContext context) {{
-        {statement}
-    }}
-}}
-"""
+violating = gate_batch.client_wait_source
 
 
 def fixture(extra: dict[str, str]) -> dict[str, str]:
-    return {"FixtureTest.java": SERVER_TEST, **CLEAN, **extra}
+    return {"FixtureTest.java": gate_batch.SERVER_TEST, **CLEAN, **extra}
 
 
 CASES = {
@@ -87,8 +74,7 @@ CASES = {
 }
 
 
-def outcome(label: str) -> gate_batch.Result:
-    return gate_batch.result(f"{__name__}/{label}")
+outcome = functools.partial(gate_batch.outcome, __name__)
 
 
 class DrawnWaitGateTest(unittest.TestCase):

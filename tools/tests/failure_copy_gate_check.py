@@ -4,22 +4,12 @@ Its fixture trees go through the scan of generateGametestModJson in one Gradle r
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py failure_copy
 """
+import functools
 import unittest
 
 import gate_batch
 from gate_batch import Case
 
-SERVER_TEST = """
-public class FixtureTest {
-    @GameTest
-    public void passes(GameTestHelper helper) {
-    }
-}
-"""
-CLIENT_SCENARIO = """
-public class FixtureScenario extends EvidenceScenario {
-}
-"""
 # Clean files: each must be left alone by the gate.
 CLEAN = {
     "support/Failures.java": """
@@ -84,8 +74,7 @@ public class CopiesTest {{
 """
 
 
-def fixture(extra: dict[str, str]) -> dict[str, str]:
-    return {"FixtureTest.java": SERVER_TEST, "FixtureScenario.java": CLIENT_SCENARIO, **CLEAN, **extra}
+fixture = functools.partial(gate_batch.fixture, CLEAN)
 
 
 CASES = {
