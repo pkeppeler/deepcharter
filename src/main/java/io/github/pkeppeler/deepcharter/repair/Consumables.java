@@ -28,7 +28,8 @@ import net.minecraft.world.phys.AABB;
  * so one used at nothing is refused with a line saying where to aim; from the seat of a flying pod they drop; and from
  * the operator's seat they are fired ({@link ChargeLauncher}, #923). The
  * thrown kit (#985) is the other way round: it is thrown on foot and refused from a seat, and {@link ThrownKit} does
- * it. The air canister (#1194) is neither: it tops up the suit, on foot or in a seat that does not refill it.
+ * it. The operator's seat is the exception for a flare and a decoy, which the launcher fires (#2469). The air canister
+ * (#1194) is neither: it tops up the suit, on foot or in a seat that does not refill it.
  */
 final class Consumables {
     private Consumables() {}
@@ -36,7 +37,10 @@ final class Consumables {
     /** Server only: applies the item for {@code player}. Empty when it worked (the caller uses it up), or the reason it did not. */
     static Optional<Component> use(ServerPlayer player, Consumable consumable) {
         return switch (consumable.use()) {
-            case THROWN -> ThrownKit.throwFrom(player, consumable, ThrownKitTuning.DEFAULT);
+            case THROWN ->
+                ChargeLauncher.fires(player, consumable)
+                        ? pilot(player, consumable)
+                        : ThrownKit.throwFrom(player, consumable, ThrownKitTuning.DEFAULT);
             case SUIT -> SuitReserve.topUp(player, SuitTuning.DEFAULT.canisterSeconds());
             case PILOT_SEAT -> pilot(player, consumable);
             case OWN -> throw new IllegalStateException(consumable + " handles its own use");
