@@ -93,6 +93,9 @@ public final class CreatureRegistry {
     /** A lit mote of the gas's edge. No biome scatters it, so whoever sees one is by a burst Drifter. */
     public static final SimpleParticleType SPORE_MOTE = particle("spore_mote");
 
+    /** A speck of what a spore sac breathes out (#1205): it harms nothing. Only the client makes one. */
+    public static final SimpleParticleType SPORE_PUFF = particle("spore_puff");
+
     private static SimpleParticleType particle(String name) {
         return Registry.register(
                 BuiltInRegistries.PARTICLE_TYPE,

@@ -186,8 +186,9 @@ public class BalanceModelTest {
      * Two marks of one session. The first is no proof: {@link Assumption#AIM_SECONDS} was chosen to land near it, and
      * it is here so that the model does not drift away from it. The second was not fitted. Nobody wrote down how many
      * shared the account, so what was played has to lie between a crew of four's time and one player's. The prices are
-     * that day's for the parts and layer 1's ores, and there is no tow job, which came later. Fuel, repairs, charges,
-     * finds and message bonuses are read as they are now.
+     * that day's for the parts and layer 1's ores, and there is no tow job, which came later. Where the ore
+     * lies is today's, and it has moved since (#2418). Fuel, repairs, charges, finds and message bonuses are read as
+     * they are now.
      */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {
@@ -406,6 +407,37 @@ public class BalanceModelTest {
         expectNone(helper, WhatIf.AS_IT_IS, "pace");
         expectMiss(helper, WhatIf.AS_IT_IS.withLayerOnePricesTimes(0.25), "pace layer 2, too soon", "too gentle");
         expectMiss(helper, WhatIf.AS_IT_IS.withLayerOnePricesTimes(4), "pace layer 2, too late", "too harsh");
+        helper.succeed();
+    }
+
+    /**
+     * Deeper pays better (#2418), each step broken on purpose. With Silverium and Goldium worth no more than Ironium
+     * layer 1's lower zones lose what they have more of. With Silverium at ten times its price the Deep Claim, which
+     * has the most, passes layer 2.
+     */
+    @GameTest
+    public void aZoneThatPaysLessThanTheOneAboveIsNamed(GameTestHelper helper) {
+        expectNone(helper, WhatIf.AS_IT_IS, "deeper");
+        WhatIf plain = WhatIf.AS_IT_IS.withPrices(Prices.AS_THEY_ARE
+                .with(OreType.SILVERIUM.sale(), OreType.IRONIUM.value())
+                .with(OreType.GOLDIUM.sale(), OreType.IRONIUM.value()));
+        WhatIf dear = WhatIf.AS_IT_IS.withPrices(
+                Prices.AS_THEY_ARE.with(OreType.SILVERIUM.sale(), 10 * OreType.SILVERIUM.value()));
+        expectMiss(helper, plain, "deeper stone_benches", "going deeper has to pay better");
+        expectMiss(helper, plain, "deeper deep_claim", "going deeper has to pay better");
+        expectMiss(helper, dear, "deeper upper_levels", "going deeper has to pay better");
+        helper.succeed();
+    }
+
+    /** A step that is too small to feel is a miss, below zero too, and so is one that only the best parts lose by. */
+    @GameTest
+    public void aStepThatNobodyFeelsOrTheBestPartsLoseByIsAMiss(GameTestHelper helper) {
+        expect(helper, Questions.turnsRound(100, 102, 200, 250), "2%% more for the pod on its way is a step");
+        expect(helper, !Questions.turnsRound(100, 104, 200, 250), "4%% more is flat");
+        expect(helper, Questions.turnsRound(-57, -60, 200, 250), "a loss that grows is a step");
+        expect(helper, !Questions.turnsRound(-57, 10, 200, 250), "a loss that turns to pay is flat");
+        expect(helper, Questions.turnsRound(100, 120, 250, 249), "a step that the best parts lose by passes");
+        expect(helper, Questions.turnsRound(100, 120, 250, 250), "a step that gives the best parts nothing passes");
         helper.succeed();
     }
 

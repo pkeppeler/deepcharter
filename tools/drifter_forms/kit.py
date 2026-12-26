@@ -4,7 +4,7 @@ noise, and the animation keyframes.
 
 Model space is Bedrock's: pixels, y up, 16 pixels to a block, the floor at y 0. A cube turns about its pivot, first
 about x, then y, then z (the matrix is Rz * Ry * Rx). The angles here are the maths of a right-handed frame with y
-up; `EMIT` maps them to the signs the model file wants. A flat plane is a cube with no thickness on one axis: a
+up; `TURN` maps them to the signs the files want. A flat plane is a cube with no thickness on one axis: a
 membrane, drawn from both sides, whose texture's alpha cuts its outline.
 
 A skin texel above the shader's alpha cut (about 25 of 255) writes depth, and the glow layer is tested against that
@@ -18,10 +18,8 @@ from dataclasses import dataclass, field
 import pngio
 from stable_floats import dumps, stable
 
-# The signs between this file's rotations and the numbers in the model file.
-EMIT = (-1, 1, 1)
-# The same for a bone's keyframes, seen in the engine (#1212): it mirrors the model's x, so it takes the file's x turn
-# negated and its z turn as this file's, negated.
+# The signs between this file's rotations and the numbers in the files, for a cube and for a bone's keyframes alike:
+# GeckoLib mirrors the model's x and turns by the file's (-x, -y, z) (`GeometryCube.bake`, `BoneSnapshot`).
 TURN = (-1, 1, -1)
 FACES = ("north", "south", "east", "west", "up", "down")
 PAD = 1
@@ -303,11 +301,11 @@ class Cube:
             return (ox + w * fu, oy + h, oz + d * (1 - fv)), (0, 1, 0)
         return (ox + w * fu, oy, oz + d * fv), (0, -1, 0)
 
-    def emit(self, drop):
+    def emit(self, drop, turn):
         body = {"origin": lowered(self.origin, drop), "size": list(self.size)}
         if self.rotation != (0.0, 0.0, 0.0):
             body["pivot"] = lowered(self.pivot, drop)
-            body["rotation"] = [round(self.rotation[i] * EMIT[i], 3) for i in range(3)]
+            body["rotation"] = [round(self.rotation[i] * turn[i], 3) for i in range(3)]
         body["uv"] = {
             face: {"uv": [self.uv[face][0], self.uv[face][1]], "uv_size": [self.uv[face][2], self.uv[face][3]]}
             for face in self.faces
@@ -333,10 +331,12 @@ class Canvas:
 
 
 class Model:
-    def __init__(self, ident, size, bounds, drop=0.0):
+    def __init__(self, ident, size, bounds, drop=0.0, turn=TURN):
         """`drop` is how far the whole model is written below where it is built, in pixels: the box a drifter is hit in
-        stands on y 0 and is its body, and what trails hangs below it."""
+        stands on y 0 and is its body, and what trails hangs below it. `turn` is the signs its cubes' turns are
+        written with."""
         self.drop = drop
+        self.turn = turn
         self.ident = ident
         self.size = size
         self.bounds = bounds
@@ -406,7 +406,7 @@ class Model:
                 body["parent"] = bone["parent"]
             body["pivot"] = lowered(bone["pivot"], self.drop)
             if bone["cubes"]:
-                body["cubes"] = [cube.emit(self.drop) for cube in bone["cubes"]]
+                body["cubes"] = [cube.emit(self.drop, self.turn) for cube in bone["cubes"]]
             bones.append(body)
         return {
             "format_version": "1.12.0",
@@ -437,8 +437,16 @@ def loop(period, values, phase=0.0, steps=8):
     return frames
 
 
-def animation(period, bones):
-    return {"loop": True, "animation_length": period, "bones": bones}
+def turns(a):
+    return a / (2 * math.pi)
+
+
+def animation(period, bones, puffs=()):
+    """A loop. At each moment of `puffs`, in seconds, the client lets a puff of spores out under it (`DrifterPuffs`)."""
+    held = {"loop": True, "animation_length": period, "bones": bones}
+    if puffs:
+        held["particle_effects"] = {f"{at:.2f}": {"effect": "puff"} for at in puffs}
+    return held
 
 
 def keys(length, values):
@@ -461,6 +469,11 @@ BURST_SECONDS = 0.5
 # The bone with nothing to draw whose scale is the form's light: how strong the glowmask is, how strong the flare on top
 # of it, and how solid the skin.
 GLOW = "glow"
+# Another, in a motion a form's state plays: its x scale is how much is left of the loop under it, for the bones that
+# the motion moves. A form that holds its breath leaves none. Without it the loop runs on under the motion.
+LOOPS = "loops"
+# The bone of what a form is once it is torn: the game draws it, and what hangs from it, only while the form bursts.
+TORN = "torn"
 # How many times over the glowmask is drawn on top of itself at the height of the flare: the masks are faint, and the
 # Hollows' haze eats most of what is drawn once.
 FLARE = 2.5
@@ -483,11 +496,11 @@ def fading(values, t):
     return values[-1][1]
 
 
-def burst(bones):
-    """One flash at the pop, then the light goes out before the skin does."""
+def burst(bones, solid_until=0.6):
+    """One flash at the pop, then the light goes out, and the skin from `solid_until` of the burst on."""
     light = ((0, 1), (0.6, 1), (1, 0))
     flare = ((0, 0), (0.1, FLARE), (0.4, 0.6 * FLARE), (0.8, 0), (1, 0))
-    skin = ((0, 1), (0.6, 1), (1, 0))
+    skin = ((0, 1), (solid_until, 1), (1, 0))
     return once(
         BURST_SECONDS,
         {**bones, GLOW: {"scale": keys(BURST_SECONDS, lambda t: tuple(fading(line, t) for line in (light, flare, skin)))}},
@@ -502,7 +515,7 @@ def flicker():
 
 
 def plain_swell(bone):
-    """A stand-in until a form has its own (#1205, #1206): it grows and flares."""
+    """A stand-in until a form has its own (#1206): it grows and flares."""
     return swell({bone: {"scale": keys(SWELL_SECONDS, lambda t: (1 + 0.32 * swelling(t),) * 3)}})
 
 

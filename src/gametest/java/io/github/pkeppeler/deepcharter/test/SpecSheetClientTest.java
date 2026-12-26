@@ -293,6 +293,10 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         require(
                 textsOf(item("part_hull")).containsAll(List.of("100 HP", "350 HP")),
                 "a stock hull is 100 HP and tier 2 is 300, it draws " + textsOf(item("part_hull")));
+        // The bay names its unit beside the count, and what it does to the ore's weight (#2439).
+        require(
+                textsOf(item("part_cargo_bay")).contains("20 SLOTS, WT 85%"),
+                "a big bay reads its slots and the ore's share, it draws " + textsOf(item("part_cargo_bay")));
         require(textsOf(item("part_radiator")).contains("HEAT 75%"), "the radiator's tier 2 lowers the heat to 75%");
         require(
                 textsOf(RepairRegistry.item(Consumable.BLASTING_CHARGE)).containsAll(List.of("$60", "4 SLABS", "3 S")),

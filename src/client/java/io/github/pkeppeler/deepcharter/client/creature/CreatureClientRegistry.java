@@ -14,5 +14,6 @@ public final class CreatureClientRegistry {
         EntityRendererRegistry.register(CreatureRegistry.TALLY, TallyRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.LIMPET, LimpetRenderer::new);
         SporeGasParticles.register();
+        DrifterPuffs.register();
     }
 }

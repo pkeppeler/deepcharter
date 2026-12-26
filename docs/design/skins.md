@@ -31,6 +31,7 @@ Paths are under `src/main/resources/` in the repo and under `assets/deepcharter/
 | Sun: a round disc with a narrow glow baked in (the horizon glow, `sunrise_sunset_color`, is off). The mod's file replaces vanilla's sun in every dimension, and a user's pack with the same path still overrides it | `assets/minecraft/textures/environment/celestial/sun.png` | F3+T |
 | Dust in the air: the particle the sky names in its `ambient_particles` track | `particles/dust_mote.json` and `textures/particle/dust_mote.png` | F3+T |
 | The motes at the edge of a Drifter's gas | `particles/spore_mote.json` and `textures/particle/spore_mote.png` | F3+T |
+| The breath of a spore sac: when it puffs is `particle_effects` in its animation file | `particles/spore_puff.json` and `textures/particle/spore_puff.png` | F3+T |
 | Dimension look (sky, fog, ambient light of a layer), biomes | `data/deepcharter/dimension_type/`, `data/deepcharter/worldgen/biome/` | world reopen, not F3+T |
 | Surface terrain: shape, craters, mesas, outcrops, biomes | `data/minecraft/dimension/overworld.json`, `data/deepcharter/worldgen/{density_function/surface,noise,noise_settings/surface,material_rule/surface,biome}` | new chunks (a world reopen); old chunks keep their blocks |
 | Surface blocks (regolith, packed regolith, ochre regolith, regolith rock, basalt outcrop) | `blockstates/<id>.json` (2 to 4 weighted variants), `models/block/<id>_<n>.json`, `textures/block/<id>_<n>.png` | F3+T |
