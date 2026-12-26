@@ -1,7 +1,5 @@
 package io.github.pkeppeler.deepcharter.ore;
 
-import io.github.pkeppeler.deepcharter.scanner.LateGround;
-import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -49,27 +47,17 @@ public final class FindClearance {
 
     /**
      * The same round a box cut into a live level (an outpost's hall): each find goes back to its rock through the
-     * level, so players see it. Only loaded chunks are read; the builder has loaded the ones its hall stands in. The
-     * finds in one beside them that is on its way go once it is there.
+     * level, so players see it. Only loaded chunks are read; the builder has loaded the ones its hall stands in.
      */
     public static void clear(ServerLevel level, BlockPos min, BlockPos max) {
-        BlockPos from = min.offset(-BLOCKS, -BLOCKS, -BLOCKS);
-        BlockPos to = max.offset(BLOCKS, BLOCKS, BLOCKS);
-        clearLoaded(level, from, to);
-        if (LoadedBlocks.isOnItsWay(level, from, to)) {
-            LateGround.whenHere(level, from, to, () -> clearLoaded(level, from, to));
-        }
-    }
-
-    private static void clearLoaded(ServerLevel level, BlockPos from, BlockPos to) {
-        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
-            if (!LoadedBlocks.isLoaded(level, pos)) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(min.offset(-BLOCKS, -BLOCKS, -BLOCKS), max.offset(BLOCKS, BLOCKS, BLOCKS))) {
+            if (!level.isLoaded(pos)) {
                 continue;
             }
             BlockState state = level.getBlockState(pos);
             if (state.is(FindRegistry.FINDS)) {
-                // Rock for rock changes no neighbour's shape, and telling one could load its chunk.
-                level.setBlock(pos, OreBlock.hostRock(state), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                level.setBlock(pos, OreBlock.hostRock(state), Block.UPDATE_CLIENTS);
             }
         }
     }
