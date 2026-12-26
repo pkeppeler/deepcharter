@@ -168,9 +168,9 @@ public class DrifterClientTest implements FabricClientGameTest {
     }
 
     /** The way the client draws {@code drifter} facing. */
-    private static float drawnYaw(Minecraft client, Drifter drifter) {
+    private static float drawnYaw(Minecraft client, Drifter drifter, float partialTick) {
         GeoRenderState state =
-                (GeoRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, 1f);
+                (GeoRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, partialTick);
         return Objects.requireNonNull(state.getGeckolibData(DataTickets.ENTITY_BODY_YAW), "every form has a yaw");
     }
 
@@ -190,20 +190,26 @@ public class DrifterClientTest implements FabricClientGameTest {
             return drifter.getUUID();
         });
         ClientWait.until(context, "the chain on the client", client -> clientDrifter(client, id) != null);
+        ClientWait.until(context, "the chain turning", client -> {
+            Drifter drifter = requireDrifter(client, id);
+            if (Math.abs(Mth.degreesDifference(drifter.yBodyRotO, drifter.yBodyRot)) < 1f) {
+                return false;
+            }
+            float start = drawnYaw(client, drifter, 0f);
+            require(
+                    Math.abs(Mth.degreesDifference(start, drifter.yBodyRotO)) < 0.01f,
+                    "a turning chain is drawn at " + start + " as a tick starts, not at " + drifter.yBodyRotO);
+            return true;
+        });
         ClientWait.until(
                 context,
                 "the chain drawn with its head to the noise",
-                client -> Math.abs(Mth.degreesDifference(180f, drawnYaw(client, requireDrifter(client, id)))) < TURNED);
+                client -> Math.abs(Mth.degreesDifference(180f, drawnYaw(client, requireDrifter(client, id), 1f)))
+                        < TURNED);
         require(context.computeOnClient(client -> ChainProbe.pops()).isEmpty(), "a link popped before the burst");
-        Vec3 box = server.computeOnServer(minecraftServer -> {
-            Drifter drifter = TestEntities.require(level(minecraftServer), id, Drifter.class);
-            drifter.hurtServer(
-                    level(minecraftServer),
-                    level(minecraftServer).damageSources().explosion(null, null),
-                    100f);
-            require(drifter.hasBurst(), "the chain did not burst when it was shot");
-            return drifter.position();
-        });
+        int before = server.computeOnServer(minecraftServer ->
+                TestEntities.require(level(minecraftServer), id).getId());
+        Vec3 box = shoot(server, id);
         DrifterNoise.stop();
         ClientWait.until(context, "the chain gone", client -> clientDrifter(client, id) == null);
         List<Vec3> pops = context.computeOnClient(client -> ChainProbe.pops());
@@ -212,8 +218,47 @@ public class DrifterClientTest implements FabricClientGameTest {
         require(
                 pops.stream().allMatch(at -> at.distanceTo(box) < SCATTER_BLOCKS),
                 "links popped away from the chain at " + box + ": " + pops);
+        popsAgainUnderAnOldId(context, server, before);
         // The next part must find no gas before the player.
         context.waitTicks(DrifterTuning.DEFAULT.cloud().ticks()); // tick-wait: the gas thins out
+    }
+
+    /** Pops the chain {@code id} as an explosion does, and says where it was. */
+    private static Vec3 shoot(TestServerContext server, UUID id) {
+        return server.computeOnServer(minecraftServer -> {
+            ServerLevel level = level(minecraftServer);
+            Drifter drifter = TestEntities.require(level, id, Drifter.class);
+            drifter.hurtServer(level, level.damageSources().explosion(null, null), 100f);
+            require(drifter.hasBurst(), "the chain did not burst when it was shot");
+            return drifter.position();
+        });
+    }
+
+    /** After a restart a new chain can have the number of one that burst: it lets out its puffs all the same. */
+    private static void popsAgainUnderAnOldId(ClientGameTestContext context, TestServerContext server, int number) {
+        int popped = context.computeOnClient(client -> ChainProbe.pops().size());
+        UUID id = server.computeOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, player.level());
+            drifter.setId(number);
+            drifter.setNoAi(true);
+            drifter.setVariant(DrifterVariant.CHAIN);
+            drifter.setPos(player.position().add(0, UP_BLOCKS, 2 * AHEAD_BLOCKS));
+            player.level().addFreshEntity(drifter);
+            return drifter.getUUID();
+        });
+        ClientWait.until(
+                context,
+                "the second chain on the client, under the number of the first",
+                client -> clientDrifter(client, id) != null
+                        && requireDrifter(client, id).getId() == number);
+        context.waitTicks(2); // tick-wait: it is drawn whole before it bursts
+        shoot(server, id);
+        ClientWait.until(context, "the second chain gone", client -> clientDrifter(client, id) == null);
+        int now = context.computeOnClient(client -> ChainProbe.pops().size());
+        require(
+                now == popped + LINKS,
+                "the second chain let out " + (now - popped) + " puffs for its " + LINKS + " links");
     }
 
     private static ServerLevel level(MinecraftServer server) {
@@ -374,7 +419,7 @@ public class DrifterClientTest implements FabricClientGameTest {
             int swell = drifter.swellTicks();
             require(swell >= last.get(), "the swell went from " + last.get() + " back to " + swell);
             last.set(swell);
-            float yaw = drawnYaw(client, drifter);
+            float yaw = drawnYaw(client, drifter, 1f);
             require(Math.abs(yaw) < MADE_FACING, "a spore sac drawn to a noise turned to " + yaw);
             DrifterRenderState state =
                     (DrifterRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, 1f);

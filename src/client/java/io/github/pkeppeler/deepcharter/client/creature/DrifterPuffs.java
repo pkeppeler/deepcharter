@@ -105,7 +105,9 @@ public final class DrifterPuffs {
         float now = pass.renderState().burst / SharedConstants.TICKS_PER_SECOND;
         Float before = own.getAnimatableData(LET_OUT);
         own.setAnimatableData(LET_OUT, now);
-        float from = Math.max(before == null ? 0f : before, now - (float) LATE);
+        // A burst further on than this one was another drifter's, which had the same id before a restart.
+        float since = before == null || before > now ? 0f : before;
+        float from = Math.max(since, now - (float) LATE);
         for (DrifterMotion.Puff puff : motion.puffs(from, now)) {
             // The model is drawn more than once a frame, for its skin and its light: one of them lets the puff out.
             AtomicBoolean out = new AtomicBoolean();

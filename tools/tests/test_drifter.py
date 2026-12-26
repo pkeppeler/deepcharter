@@ -459,7 +459,8 @@ class ChainMotion(unittest.TestCase):
 
     def test_a_bulge_of_light_runs_down_the_chain_from_the_head(self):
         swell = animation("chain", "swell")["bones"]
-        for part, (most, left) in (("link", chain.LINK), ("halo", chain.HALO)):
+        # How large a link and its halo are as the light passes, and what they keep.
+        for part, most, left in (("link", 1.28, 0.88), ("halo", 1.5, 1.0)):
             sizes = [{float(t): v[0] for t, v in swell[f"{part}_{i}"]["scale"].items()} for i in self.LINKS]
             crests = [max(held, key=held.get) for held in sizes]
             self.assertEqual(sorted(crests), crests, f"{part}: link after link")
@@ -468,6 +469,7 @@ class ChainMotion(unittest.TestCase):
             for i in self.LINKS:
                 self.assertGreater(max(sizes[i].values()), kit.lerp(1, most, 0.7), f"{part} {i} swells as it passes")
                 self.assertAlmostEqual(left, sizes[i][3.0], delta=0.01, msg=f"{part} {i} is a light of its own at the end")
+        self.assertAlmostEqual(1.2, swell["root"]["scale"]["3.000"][0], msg="while the whole chain grows by a fifth")
 
     def test_a_swollen_chain_reaches_no_further_than_a_third_past_its_rest(self):
         held = {name: bone for name, bone in bones("chain").items() if not name.startswith("halo_")}
@@ -511,8 +513,11 @@ class ChainMotion(unittest.TestCase):
         self.assertLessEqual(gone[-1], 0.45, "all within the ten ticks of the husk")
         swollen, late = self.joints(("swell", 3.0)), self.joints(("swell", 3.0), ("burst", 0.4))
         ways = [kit.sub(b, a) for a, b in zip(swollen, late)]
-        for a, b in zip(ways, ways[1:]):
-            self.assertGreater(math.dist(a, b), 0.8 * BLOCK, "no two neighbours fly the same way")
+        for i, way in enumerate(ways):
+            # Its own throw, and not those of the links before it as well: to one side and the other by turns.
+            aside = kit.unit(kit.cross(kit.sub(chain_centre(min(i + 1, 7)), chain_centre(min(i, 6))), (0.0, 1.0, 0.0)))
+            side = dot(way, aside) * (1 if i % 2 else -1)
+            self.assertTrue(0.4 * BLOCK < side < 2.0 * BLOCK, f"link {i} flies {side / BLOCK:.2f} blocks to its side")
         puffs = sorted((float(t), effect["locator"]) for t, effect in burst["particle_effects"].items())
         self.assertEqual([f"bulb_{i}" for i in self.LINKS], [bone for _, bone in puffs], "each lets out its puff")
         for (at, _), end in zip(puffs, gone):

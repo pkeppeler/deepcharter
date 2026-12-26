@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -217,6 +218,9 @@ final class DrifterLife {
             }
         });
         context.waitTicks(40); // tick-wait: the camera eases into the seat
+        LOGGER.info(
+                "[drifter-life] the pod's lamp is {}",
+                server.computeOnServer(s -> PodLights.isLit(pod)) ? "lit" : "dark");
         return pod;
     }
 
