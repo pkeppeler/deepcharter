@@ -71,6 +71,13 @@ public class XrayViewScenario extends EvidenceScenario {
     private static final int TURN_PIXELS = 10;
 
     private static final int ZOOM_STEPS = 6;
+
+    /** More steps of the wheel than there are to the farthest. */
+    private static final int WHOLE_WAY = 40;
+
+    /** Degrees from the first look past the steepest one, at which the view stops. */
+    private static final int STRAIGHT_DOWN = 90;
+
     private static final int GAS_POCKETS = 14;
     private static final int FUNDS = 60_000;
 
@@ -265,6 +272,12 @@ public class XrayViewScenario extends EvidenceScenario {
         look(context, map, new BlockPos(X, -XrayMine.DEPTH / 2, 100), 0);
         XrayMapScene.drawn(context, map);
         shot(context, "14-a-larger-mine-from-far-out");
+        context.runOnClient(client -> XrayMapScene.wheel(map, -WHOLE_WAY));
+        shot(context, "15-from-the-farthest");
+        context.getInput().resizeWindow(640, 480);
+        look(context, map, pod, 4);
+        context.runOnClient(client -> ExploredXrayProbe.tilt(map, STRAIGHT_DOWN));
+        shot(context, "16-almost-straight-down");
     }
 
     /** Puts {@code middle} in the middle, at a step of the flat views' zoom, and shows 3D again if it was shown. */

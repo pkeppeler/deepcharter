@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
@@ -255,6 +257,38 @@ public final class Questions {
         RealPods.Fit pod = Dives.bestPod(2).with(ComponentTrack.SPOIL_HOPPER, 1);
         return Effect.of(pod.with(track, 0), pod.with(track, pod.chassis().tierCap()), ground(2))
                 .haul();
+    }
+
+    /**
+     * What a rack of {@code tier} adds to the harm a pod takes, at its best in any layer, over a rack a tier smaller on
+     * a pod as heavy (#2311). A heavy pod turns home sooner and so meets less harm a dive: that is no doing of the
+     * bricks, and {@link Effect} counts it to the rack.
+     */
+    public double rackBricksSurvive(int tier) {
+        double best = 0;
+        float weight = (PodLining.rackSize(tier) - PodLining.rackSize(tier - 1)) * PodLiningTuning.DEFAULT.brickMass();
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
+            RealPods.Fit pod = Dives.bestPod(layer).with(ComponentTrack.SPOIL_HOPPER, 1);
+            if (tier > pod.chassis().tierCap()) {
+                continue;
+            }
+            for (ComponentTrack use : Buy.USE_BRICK) {
+                for (int useTier = 1;
+                        useTier <= Math.min(use.maxTier(), pod.chassis().tierCap());
+                        useTier++) {
+                    RealPods.Fit burns = pod.with(use, useTier);
+                    best = Math.max(
+                            best,
+                            Effect.of(
+                                            burns.with(ComponentTrack.BRICK_RACK, tier - 1)
+                                                    .laden(weight),
+                                            burns.with(ComponentTrack.BRICK_RACK, tier),
+                                            ground(layer))
+                                    .survive());
+                }
+            }
+        }
+        return best;
     }
 
     /** True for an upgrade whose most is under {@code least}, and for one that does nothing, whatever the range. */

@@ -215,6 +215,7 @@ final class LanderFall {
             hull = CrashSite.in(level).filter(site -> site.atTheLander(middle(fresh)));
         } else {
             SoundEvent breaks = level.getBlockState(first).getSoundType().getBreakSound();
+            // sound-vanilla: the block's own break sound
             level.playSound(null, first, breaks, SoundSource.BLOCKS, 1, 1);
         }
         Optional<BlockPos> light = hull.flatMap(site -> dropLamp(level, fresh, site.light()));

@@ -116,6 +116,7 @@ deepcharter:overgrowth
 deepcharter:packed_shale
 deepcharter:packed_shale_rubble
 deepcharter:part_brace
+deepcharter:part_brick_rack
 deepcharter:part_cargo_bay
 deepcharter:part_console
 deepcharter:part_coolant

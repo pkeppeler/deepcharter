@@ -27,6 +27,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -82,8 +83,18 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
                     () -> server.computeOnServer(running -> started(running).toString()));
             context.waitTicks(60); // tick-wait: two more looks for room, which must not repeat the line
             server.runOnServer(running -> {
+                List<Chassis> bigger = started(running).players().stream()
+                        .map(player -> LaterStartCases.chassisOf(running, player))
+                        .filter(chassis -> !chassis.equals(Chassis.MOLE))
+                        .toList();
+                require(bigger.size() == CREW, "this needs a bigger pod in every kit, and they have " + bigger);
                 require(started(running).unfitted().size() == CREW, "a bigger pod stands in a full hangar");
-                heard(operator, "The hangar has no room for your Prospector", 1);
+                String theirs = Component.translatable("deepcharter.chassis."
+                                + LaterStartCases.chassisOf(
+                                                running, operator.player().getUUID())
+                                        .id())
+                        .getString();
+                heard(operator, "The hangar has no room for your " + theirs, 1);
                 heard(operator, "Later start: something built is in the way", 1);
                 filled.forEach(pos -> running.overworld().removeBlock(pos, false));
             });

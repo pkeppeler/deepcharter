@@ -45,6 +45,11 @@ import org.jspecify.annotations.Nullable;
 public final class LightTowerBlockEntity extends BlockEntity {
     /** A lattice point with no glow. */
     private static final long NONE = Long.MIN_VALUE;
+    /**
+     * The low-fuel warning's volume. Over 1 it plays no louder: it is sent to 16 blocks times this and fades to nothing
+     * there, past the light's edge.
+     */
+    private static final float LOW_VOLUME = 3f;
     /** A game time never reached. */
     private static final long NEVER = Long.MIN_VALUE;
 
@@ -274,7 +279,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
             return;
         }
         warned = true;
-        level.playSound(null, lamp(), DeepSound.FUEL_LOW.event(), SoundSource.BLOCKS, 1f, 0.8f);
+        level.playSound(null, lamp(), DeepSound.LIGHT_LOW.event(), SoundSource.BLOCKS, LOW_VOLUME, 1f);
         tellNear(level, Component.translatable("message.deepcharter.light_tower.low", tuning.minutesOf(litres)));
     }
 
