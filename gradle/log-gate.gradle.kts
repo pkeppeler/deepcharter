@@ -17,6 +17,7 @@ object LogGate {
 		"Missing textures in model",
 		"Unresolved texture references in",
 		"Missing particle sprites",
+		"Missing model for variant",
 		"standing on air - force-sending blocks below",
 	)
 	private val HEADER = Regex("""^\[\d\d:\d\d:\d\d] \[""")

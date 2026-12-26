@@ -26,6 +26,7 @@ MISSING_PARTICLE = vanilla("Missing texture references in model deepcharter:bloc
 MISSING_FILE = vanilla("Missing textures in model minecraft:block/stone:") + "    minecraft:block/no_such_texture\n"
 UNRESOLVED = vanilla("Unresolved texture references in deepcharter:item/planted:") + "    #layer0 -> #nothing\n"
 NO_SPRITES = vanilla("Missing particle sprites: deepcharter:planted")
+NO_VARIANT = vanilla("Missing model for variant: 'Block{deepcharter:planted}[facing=north]'")
 FORCE_SEND = vanilla("Player Player0 standing on air - force-sending blocks below", "INFO")
 BATCH = "[10:00:00] [Server thread/INFO] (Minecraft) Running test environment 'minecraft:default' batch 3 (2 tests)...\n"
 
@@ -47,6 +48,7 @@ CASES = {
     "missing file": tree(QUIET + MISSING_FILE),
     "unresolved": tree(QUIET + UNRESOLVED),
     "particle sprites": tree(QUIET + NO_SPRITES),
+    "missing variant": tree(QUIET + NO_VARIANT),
     "force send": tree(started("OtherClientTest") + started("FlyClientTest") + FORCE_SEND),
     "server": tree(BATCH + FORCE_SEND, kind="server"),
     "quoted by a test": tree(QUIET + "[10:00:00] [Test thread/INFO] (FlyClientTest) Counting standing on air - force-sending blocks below\n"),
@@ -109,6 +111,7 @@ class LogGateTest(unittest.TestCase):
         self.assert_fails("missing file", "minecraft:block/no_such_texture", "before any test")
         self.assert_fails("unresolved", "Unresolved texture references in deepcharter:item/planted")
         self.assert_fails("particle sprites", "Missing particle sprites: deepcharter:planted")
+        self.assert_fails("missing variant", "Missing model for variant: 'Block{deepcharter:planted}[facing=north]'")
         self.assert_fails("force send", "force-sending blocks below", "during FlyClientTest")
         self.assert_fails("server", "batch 3")
 
