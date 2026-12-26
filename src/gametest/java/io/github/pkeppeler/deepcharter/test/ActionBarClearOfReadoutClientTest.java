@@ -214,9 +214,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
      * plate's rows and width change with the ore in the pack.
      */
     private static List<String> holdsItsPlace(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        context.getInput().resizeWindow(640, 480);
-        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
-        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        resize(context, 640, 480);
+        sendWidest(context);
         List<String> problems = new ArrayList<>();
         HudKeepClear.Rect first = context.computeOnClient(ActionBarClearOfReadoutClientTest::lineBox);
         for (int ore : new int[] {0, PACK_ORE}) {
@@ -233,7 +232,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                     "the loose ore's warning " + (ore > 0 ? "back" : "gone"),
                     client -> keys(client).contains("hud.deepcharter.pod.loose") == (ore > 0));
             // The same line sent again, as a repeated cue is, keeps it up without choosing anew.
-            context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+            sendWidest(context);
             HudKeepClear.Rect now = context.computeOnClient(ActionBarClearOfReadoutClientTest::lineBox);
             if (!now.equals(first)) {
                 problems.add("the line moved from " + first + " to " + now + " with " + ore + " ore in the pack");
@@ -247,7 +246,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             return step;
         });
         context.waitTicks(10); // tick-wait: the popup slides in
-        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        sendWidest(context);
         boolean apart =
                 context.computeOnClient(client -> popup.placement().stream().noneMatch(first::overlaps));
         HudKeepClear.Rect beside = context.computeOnClient(ActionBarClearOfReadoutClientTest::lineBox);
@@ -262,7 +261,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
 
     /** A moved line fades out as vanilla's does: its text and its backing together. */
     private static List<String> fades(ClientGameTestContext context) {
-        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        sendWidest(context);
         ClientWait.until(context, "the line near its end", client -> {
             int time = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessageTime();
             return time > 0 && time <= FADING_TICKS;
@@ -271,9 +270,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             String line = widest(client).getString();
             DrawnText.Frame drawn = frame(client);
             int back = HudLook.current().movedLineBackColor() & 0xFFFFFF;
-            boolean text = drawn.text().stream()
-                    .filter(row -> line.contains(row.text()) && row.text().contains(" "))
-                    .allMatch(row -> row.color() >>> 24 < 0xFF);
+            boolean text = rowsOf(line, drawn.text()).stream().allMatch(row -> row.color() >>> 24 < 0xFF);
             boolean backing = drawn.fills().stream()
                     .filter(fill -> (fill.color() & 0xFFFFFF) == back)
                     .allMatch(fill -> fill.color() >>> 24 < 0xFF);
@@ -285,8 +282,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
 
     /** The smallest GUI with a transmission and a step popup up: the line still finds a place off the readout. */
     private static List<String> crowded(ClientGameTestContext context) {
-        context.getInput().resizeWindow(640, 480);
-        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        resize(context, 640, 480);
         context.runOnClient(client -> {
             client.gui.hud.setOverlayMessage(Component.empty(), false);
             TransmissionOverlay.enqueue(new TransmissionPayload(
@@ -295,7 +291,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         });
         ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
         context.waitTicks(20); // tick-wait: the popup slides in
-        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        sendWidest(context);
         context.takeScreenshot("action-bar-transmission-and-popup-320");
         List<String> problems =
                 context.computeOnClient(client -> overHud(client, "with a transmission and a popup up,"));
@@ -308,8 +304,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
 
     /** An ordinary short line, then the pilot's seat left for the operator's, who reads the same plate. */
     private static List<String> operatorsSeat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        context.getInput().resizeWindow(854, 480);
-        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        resize(context, 854, 480);
         context.runOnClient(client -> client.gui.hud.setOverlayMessage(shortLine(), false));
         context.takeScreenshot("action-bar-short-line-427");
         ClientWait.until(context, "the pod at rest", client -> pod(client).onGround());
@@ -323,7 +318,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                 client -> PodSeat.find(pod(client), ClientSession.player(client))
                         .filter(seat -> seat == PodSeat.OPERATOR)
                         .isPresent());
-        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        sendWidest(context);
         context.takeScreenshot("action-bar-operator-427");
         return context.computeOnClient(client -> overHud(client, "in the operator's seat"));
     }
@@ -345,11 +340,17 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         return Component.translatable("creature.deepcharter.limpet_pried");
     }
 
+    /** The strings of {@code drawn} that are rows of {@code line}: a part of it of more than one word. */
+    private static List<DrawnText.Drawn> rowsOf(String line, List<DrawnText.Drawn> drawn) {
+        return drawn.stream()
+                .filter(text -> line.contains(text.text()) && text.text().contains(" "))
+                .toList();
+    }
+
     /** The box round what the HUD draws of the widest line. */
     private static HudKeepClear.Rect lineBox(Minecraft client) {
         String line = widest(client).getString();
-        List<HudKeepClear.Rect> rows = drawn(client).stream()
-                .filter(text -> line.contains(text.text()) && text.text().contains(" "))
+        List<HudKeepClear.Rect> rows = rowsOf(line, drawn(client)).stream()
                 .map(ActionBarClearOfReadoutClientTest::rect)
                 .toList();
         require(!rows.isEmpty(), "the line is drawn");
@@ -372,9 +373,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     private static List<String> atEachSize(ClientGameTestContext context, String readout) {
         List<String> problems = new ArrayList<>();
         for (int[] window : WINDOWS) {
-            context.getInput().resizeWindow(window[0], window[1]);
-            context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
-            context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+            resize(context, window[0], window[1]);
+            sendWidest(context);
             context.takeScreenshot("action-bar-" + readout + "-" + window[0] / 2);
             problems.addAll(context.computeOnClient(client -> problems(client, readout)));
             // A full page of the tallest chat leaves the line no place clear of it: its backing then hides the
@@ -399,6 +399,17 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             });
         }
         return problems;
+    }
+
+    /** Sizes the window, and waits for the GUI to take it. */
+    private static void resize(ClientGameTestContext context, int width, int height) {
+        context.getInput().resizeWindow(width, height);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+    }
+
+    /** Puts the widest line on the action bar now. */
+    private static void sendWidest(ClientGameTestContext context) {
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
     }
 
     /** The widest line the mod sends to the action bar, built as the game builds it. */
@@ -520,10 +531,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         // In the same call as the frame: the game sends lines of its own to the bar.
         client.gui.hud.setOverlayMessage(line, false);
         DrawnText.Frame frame = frame(client);
-        List<DrawnText.Drawn> bar = frame.text().stream()
-                .filter(text ->
-                        line.getString().contains(text.text()) && text.text().contains(" "))
-                .toList();
+        List<DrawnText.Drawn> bar = rowsOf(line.getString(), frame.text());
         String where = mode + " readout over full chat on " + width + " x " + height + ": ";
         if (bar.isEmpty()) {
             return List.of(where + "the line is not drawn");
