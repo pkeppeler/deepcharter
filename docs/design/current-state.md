@@ -512,7 +512,7 @@ Swap **(c)**.
 
 ### Contract Terminal screen
 
-Source `client/charter/terminal/ContractScreen.java`; the one terminal that is online from the start. A refused press is told under the header on every terminal's page, in the `refusalColor` of `theme/crt.json` (`client/terminal/TerminalViewScreen.java`).
+Source `client/charter/terminal/ContractScreen.java`; the one terminal that is online from the start. A refused press is told under the header on every terminal's page, in the `refusalColor` of `theme/crt.json` (`client/terminal/TerminalViewScreen.java`). A press that worked and shows nowhere else on its page (parts moved, a tug, a restore, salvage crates, the pump's reserve tank) is told in the same place, in the phosphor colour (#2534).
 
 ![screen-contract-terminal](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-contract-terminal.png?raw=true)
 

@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleSc
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -45,7 +46,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -402,7 +402,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
     private void buyFuse(Building building) {
         CompoundTag args = new CompoundTag();
         args.putString(FuseSale.BUILDING_KEY, building.id());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuseSale.BUY, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), FuseSale.BUY, args));
     }
 
     /**
@@ -745,7 +745,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
         CompoundTag args = new CompoundTag();
         args.putString(UpgradeTerminal.TRACK_KEY, track.id());
         args.putInt(UpgradeTerminal.TIER_KEY, tier);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), UpgradeTerminal.BUY, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), UpgradeTerminal.BUY, args));
     }
 
     @Override

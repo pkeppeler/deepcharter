@@ -862,6 +862,45 @@ public class WriteOffTest {
                 }));
     }
 
+    /** #2534: a press on a pod that is gone by then names it, since it can stand above another pod's terms. */
+    @GameTest(maxTicks = MAX_TICKS + TELL_TICKS)
+    public void aPressOnAPodThatIsGoneNamesIt(GameTestHelper helper) {
+        MockPlayer[] director = {null};
+        String[] serial = {""};
+        scene(
+                helper,
+                "Late Presser",
+                scene -> {
+                    director[0] = scene.director();
+                    PodEntity prospector = scene.pod(Chassis.PROSPECTOR, true);
+                    serial[0] =
+                            PodComponents.registration(prospector).orElseThrow().serial();
+                    scene.lose(prospector, 40);
+                    scene.view(scene.director());
+                    scene.giveUp(scene.director(), prospector.getUUID());
+                    expectRefused(
+                            helper,
+                            press(scene.director(), scene.console(), HangarTerminal.WRITE_OFF, prospector.getUUID()),
+                            "a press on the pod just given up");
+                },
+                () -> helper.runAfterDelay(TELL_TICKS - 1, () -> {
+                    List<Object> named = director[0].actionBarMessages().stream()
+                            .map(Component::getContents)
+                            .filter(TranslatableContents.class::isInstance)
+                            .map(TranslatableContents.class::cast)
+                            .filter(line -> line.getKey().equals("deepcharter.hangar.refusal.write_off_gone_named"))
+                            .map(line -> line.getArgs()[0])
+                            .toList();
+                    expect(
+                            helper,
+                            named.size() == 1 && named.getFirst().toString().contains(serial[0]),
+                            "the refusal names %s: %s",
+                            serial[0],
+                            director[0].actionBarMessages());
+                    helper.succeed();
+                }));
+    }
+
     /** A pod lost above ground is said to be that, and not lost 0 m down. */
     @GameTest(maxTicks = MAX_TICKS + TELL_TICKS)
     public void aPodLostAboveGroundIsNotSaidToLieZeroMetresDown(GameTestHelper helper) {
