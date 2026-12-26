@@ -163,6 +163,7 @@ public final class Hangar {
         MoleIssue.register();
         SpareFuel.register();
         WriteOff.register();
+        Scrap.register();
         RoadArrival.register();
     }
 

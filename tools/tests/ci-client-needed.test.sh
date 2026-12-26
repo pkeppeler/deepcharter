@@ -31,6 +31,8 @@ check "GL fetch change runs" true 0 tools/ci-gl-fetch.sh
 check "GL update sources change runs" true 0 tools/ci-gl-sources.sh
 check "shard weights change runs" true 0 gradle/client-test-weights.txt
 check "gametest scan change runs" true 0 gradle/gametest.gradle.kts
+check "run-log gate change runs" true 0 gradle/log-gate.gradle.kts
+check "run-log allow list change runs" true 0 gradle/log-gate-allow.txt
 check "other gradle file skips" false 0 gradle/libs.versions.toml .github/actions/merge-main/action.yml
 check "similar prefix skips" false 0 src/mainframe/x src/clients/y
 check "near-miss suite paths skip" false 0 .github/workflows/client-tests.yml.bak .github/actions/client-gametest-old/action.yml \

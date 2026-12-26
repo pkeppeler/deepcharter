@@ -4082,6 +4082,10 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 - A Mole removed any way but a wreck holds its place for good. Nothing removes one today.
 - Should the hangar show where a wrecked Mole went down? The charter is told in chat when it happens (#67).
 
+## A scrap asks first (#2499, A)
+
+SCRAP ends a pod for good, so it asks, as the write-off does: a screen with the pod's serial, what drops, where the hold goes, what restoring it costs instead, and then two presses inside thirty seconds. For a Mole it says what the next one costs; for a Prospector or a Badger, that it is gone for good. A wreck restored or towed off between the two presses is not scrapped.
+
 ## The parts a scrap drops fit by hand (#2482, A)
 
 **Problem.** A scrap dropped the wreck's parts, and nothing took them: only a unit fitted by hand, no terminal buys a part, and Move Parts works between two standing pods.
@@ -4728,7 +4732,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Night vision (A).** It helps you see built layers and does nothing for the dark. It lights rock and ore as far as the fog lets you see, and leaves every fog under the surface as it looks without it. The surface keeps vanilla's night vision. No layer looks different without it. The rule and the options weighed: [ADR 0248](../adr/0248-a-biome-says-how-much-of-night-visions-fog-lift-it-keeps.md).
 
-**Water (A).** The surface's water fog is Topsoil Claims' `#1d1700`; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four tints are in the Drowned Deep's table. Under water in a biome of ours, vanilla's mote takes the biome's tint (#2453).
+**Water (A).** The surface's water fog is Topsoil Claims'; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four tints are in the Drowned Deep's table. Under water in a biome of ours, vanilla's mote takes the biome's tint (#2453).
 
 | Where | Water tint |
 |---|---|

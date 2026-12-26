@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -155,11 +156,14 @@ public class HushScenario extends EvidenceScenario {
 
     /** The Badger's wreck on the shrine whose middle is {@code middle}. */
     static PodEntity wreck(ServerLevel level, Vec3 middle) {
-        return level.getEntitiesOfClass(
-                        PodEntity.class,
-                        AABB.ofSize(middle, 8, 8, 8),
-                        pod -> pod.chassis().equals(Chassis.BADGER))
-                .getFirst();
+        List<PodEntity> wrecks = level.getEntitiesOfClass(
+                PodEntity.class,
+                AABB.ofSize(middle, 8, 8, 8),
+                pod -> pod.chassis().equals(Chassis.BADGER));
+        if (wrecks.size() != 1) {
+            throw new AssertionError("one Badger wreck lies on the shrine, found " + wrecks);
+        }
+        return wrecks.getFirst();
     }
 
     static HushShape.Lobe lobe(PodEntity wreck) {
