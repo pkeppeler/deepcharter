@@ -233,10 +233,7 @@ public class WreckLocatorTest {
         int street = 13;
         boolean[] streetTicks = {false};
         FarChunks.awaitEntityTicking(
-                helper,
-                town,
-                FoundingMoleHangarTest.hangarAnchor(helper).east(street),
-                () -> streetTicks[0] = true);
+                helper, town, FoundingMoleHangarTest.hangarAnchor(helper).east(street), () -> streetTicks[0] = true);
         FoundingMoleHangarTest.inTheHangar(helper, () -> streetTicks[0], before -> {
             MinecraftServer server = helper.getLevel().getServer();
             BlockPos bay = FoundingMoleHangarTest.hangarAnchor(helper);
