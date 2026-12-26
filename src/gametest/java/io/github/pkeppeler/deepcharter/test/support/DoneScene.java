@@ -29,7 +29,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -73,16 +72,7 @@ public final class DoneScene {
         return server.computeOnServer(world -> {
             ServerPlayer player = RefusalScene.player(world);
             CharterId charter = RefusalScene.charter(world);
-            PodEntity mole = world
-                    .overworld()
-                    .getEntitiesOfClass(
-                            PodEntity.class,
-                            new AABB(console).inflate(32),
-                            pod -> PodComponents.ownerCharter(pod)
-                                    .filter(owner -> owner.id().equals(charter))
-                                    .isPresent())
-                    .stream()
-                    .findFirst()
+            PodEntity mole = Hangar.moleOf(world, player.getUUID())
                     .orElseThrow(() -> new AssertionError("founding issued no Mole"));
             PodEntity prospector = park(world, charter);
             PodComponents.install(mole, ComponentItems.mint(world, ComponentTrack.DRILL, 2, charter));
