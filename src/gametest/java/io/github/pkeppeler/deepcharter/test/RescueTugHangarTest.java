@@ -14,6 +14,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangar
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.recordedTug;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
@@ -121,12 +122,9 @@ public class RescueTugHangarTest {
                             act(buyer.player(), console, HangarTerminal.BUY_TUG),
                             "buying a tug a dollar short, on debt");
                     List<PodEntity> made = madeSince(helper, before);
-                    expect(
-                            helper,
-                            made.size() == 1 && made.getFirst().getType() == PodRegistry.TUG,
-                            "the purchase makes one tug in the bay, made %s",
-                            made);
+                    expect(helper, made.size() == 1, "the purchase makes one tug in the bay, made %s", made);
                     PodEntity tug = made.getFirst();
+                    expect(helper, tug.getType() == PodRegistry.TUG, "the purchase makes a tug, made %s", made);
                     expect(
                             helper,
                             PodComponents.registration(tug)
@@ -251,10 +249,7 @@ public class RescueTugHangarTest {
                         // One bought, then every place a Mole could stand in is taken by a tug that drove there, the
                         // bought one on the nearest.
                         expectDone(helper, act(owner.player(), console, HangarTerminal.BUY_TUG), "a tug");
-                        PodEntity bought = madeSince(helper, before).stream()
-                                .filter(pod -> pod.getType() == PodRegistry.TUG)
-                                .findFirst()
-                                .orElseThrow(() -> failure(helper, "no new tug"));
+                        PodEntity bought = recordedTug(helper, owner);
                         bought.setPos(bought.position().add(0, 30, 0));
                         bought.setPos(Hangar.freeSlot(level, anchor, Chassis.MOLE)
                                 .orElseThrow(() -> failure(helper, "no Mole place")));
@@ -382,20 +377,19 @@ public class RescueTugHangarTest {
                     BlockPos console = console(helper, owner);
                     deposit(helper, owner, 10 * HangarTuning.DEFAULT.tugPrice());
                     expectDone(helper, act(owner.player(), console, HangarTerminal.BUY_TUG), "a tug");
-                    PodEntity bought = madeSince(helper, before).stream()
-                            .filter(pod -> pod.getType() == PodRegistry.TUG)
-                            .findFirst()
-                            .orElseThrow(() -> failure(helper, "no new tug"));
+                    PodEntity bought = recordedTug(helper, owner);
                     expect(
                             helper,
                             bought.cargo().takeOne(bought, HoldReason.GEAR, PodRegistry.TOW_CABLE),
                             "its cable is taken");
                     // Every other place a pod could stand in, so that only the bought tug could make room.
                     Optional<Vec3> moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
+                    List<PodEntity> fillers = new ArrayList<>();
                     while (moleSlot.isPresent()) {
                         PodEntity mole = TestEntities.create(PodRegistry.POD, level);
                         mole.setPos(moleSlot.get());
                         level.addFreshEntity(mole);
+                        fillers.add(mole);
                         moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
                     }
                     long had = balance(helper, owner);
@@ -406,10 +400,8 @@ public class RescueTugHangarTest {
                     expect(helper, !bought.isRemoved() && balance(helper, owner) == had, "it stays, unpaid");
 
                     // The same tug alone on a Mole place, the rest taken: it makes way for a due Mole.
-                    PodEntity blocking = madeSince(helper, before).stream()
-                            .filter(pod -> pod.getType() == PodRegistry.POD)
-                            .findFirst()
-                            .orElseThrow(() -> failure(helper, "no Mole in the bay"));
+                    expect(helper, !fillers.isEmpty(), "no Mole in the bay");
+                    PodEntity blocking = fillers.getFirst();
                     Vec3 place = blocking.position();
                     blocking.discard();
                     bought.setPos(place);
@@ -552,14 +544,7 @@ public class RescueTugHangarTest {
                         BlockPos console = console(helper, pilot);
                         deposit(helper, pilot, HangarTuning.DEFAULT.tugPrice());
                         expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "buying a tug");
-                        UUID tugId = HangarData.readable(server)
-                                .flatMap(data -> data.tugOf(id))
-                                .orElseThrow(() -> failure(helper, "no tug on record"))
-                                .pod();
-                        PodEntity tug = madeSince(helper, before).stream()
-                                .filter(pod -> pod.getUUID().equals(tugId))
-                                .findFirst()
-                                .orElseThrow(() -> failure(helper, "the tug is not in the bay"));
+                        PodEntity tug = recordedTug(helper, pilot);
                         if (away) {
                             tug.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                         }
