@@ -1,9 +1,13 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -17,9 +21,11 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
+import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -27,6 +33,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * Evidence scenario "transmission-clear-of-cockpit" (#1476): a seated pilot's cockpit, with a scanner, and the
@@ -35,7 +42,8 @@ import net.minecraft.world.level.block.Blocks;
  * The GIF is the panel's first two seconds at GUI scale 2.
  *
  * <p>Stills for #1128, at 427 x 240 and 320 x 240: t15, the longest header, in the pilot's seat, then t01_road and
- * t17 on foot under water in the unbuilt depth, between the suit gauge and vanilla's hearts and food.
+ * t17 on foot under water in the unbuilt depth, between the suit gauge and vanilla's hearts and food. Then both of
+ * those in the client test's worst case.
  */
 public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
     private static final int X = 7600;
@@ -120,6 +128,16 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
                     PlacementStage.buildUnbuilt(server);
                 });
                 ClientWait.arrived(context, singleplayer.getServer());
+                // A wide room: with no block in reach, no block readout takes the room under the panel.
+                singleplayer.getServer().runOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                    BlockPos feet = player.blockPosition();
+                    RoomCarver.carve(
+                            player.level(),
+                            feet.offset(-8, 0, -8),
+                            feet.offset(8, 7, 8),
+                            Blocks.AIR.defaultBlockState());
+                });
                 // Under water: flooding drains only then, so the gauge is at its widest.
                 singleplayer.getServer().runOnServer(server -> {
                     ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -132,14 +150,54 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
                         client -> SuitGaugeHud.gauge(client)
                                 .filter(gauge -> gauge.axes().getString().contains("FLOOD"))
                                 .isPresent());
+                ClientWait.until(
+                        context,
+                        "no block in reach",
+                        client -> client.hitResult != null && client.hitResult.getType() == HitResult.Type.MISS);
+                context.waitTicks(5); // tick-wait: the readout of the block that was there goes
                 refill(singleplayer);
                 panelStills(context, "t01_road", "on-foot");
                 refill(singleplayer);
                 panelStills(context, "t17", "on-foot");
+                worstCaseStills(context, singleplayer);
             } finally {
                 EvidencePins.reset();
             }
         }
+    }
+
+    /**
+     * t01_road and t17 as the client test's worst case has them: the longest key names, the widest names and the
+     * joiner's line.
+     */
+    private void worstCaseStills(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        context.runOnClient(client -> {
+            bind(TransmissionDismissKeys.DISMISS, InputConstants.getKey("key.keyboard.right.control"));
+            bind(TransmissionLogKeys.OPEN, InputConstants.getKey("key.keyboard.keypad.enter"));
+        });
+        try {
+            for (String transmission : List.of("t01_road", "t17")) {
+                refill(singleplayer);
+                panelStills(
+                        context,
+                        new TransmissionPayload(
+                                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, transmission),
+                                "\uFF37".repeat(CharterTuning.DEFAULT.maxNameLength()),
+                                "W".repeat(16),
+                                99),
+                        "worst");
+            }
+        } finally {
+            context.runOnClient(client -> {
+                bind(TransmissionDismissKeys.DISMISS, TransmissionDismissKeys.DISMISS.getDefaultKey());
+                bind(TransmissionLogKeys.OPEN, TransmissionLogKeys.OPEN.getDefaultKey());
+            });
+        }
+    }
+
+    private static void bind(KeyMapping mapping, InputConstants.Key key) {
+        mapping.setKey(key);
+        KeyMapping.resetMapping();
     }
 
     private static void refill(TestSingleplayerContext singleplayer) {
@@ -153,12 +211,20 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
 
     /** {@code transmission} fully typed at GUI scale 2 in the default window and in one of 640 x 480 (320 x 240). */
     private void panelStills(ClientGameTestContext context, String transmission, String where) {
+        panelStills(
+                context,
+                new TransmissionPayload(
+                        Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, transmission), "Clear Crew", "Director"),
+                where);
+    }
+
+    private void panelStills(ClientGameTestContext context, TransmissionPayload payload, String where) {
+        String transmission = payload.transmission().getPath();
         context.runOnClient(client -> {
             client.gui.toastManager().clear();
             client.gui.hud.setOverlayMessage(Component.empty(), false);
             TransmissionOverlay.reset();
-            TransmissionOverlay.enqueue(new TransmissionPayload(
-                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, transmission), "Clear Crew", "Director"));
+            TransmissionOverlay.enqueue(payload);
         });
         ClientWait.until(context, transmission + " typed out", client -> TransmissionOverlay.typed());
         for (int[] window : new int[][] {{854, 480}, {640, 480}}) {

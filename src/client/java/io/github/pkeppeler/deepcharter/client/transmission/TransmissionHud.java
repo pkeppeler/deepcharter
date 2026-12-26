@@ -75,9 +75,7 @@ public final class TransmissionHud {
         if (!TransmissionOverlay.active()) {
             return Optional.empty();
         }
-        Panel panel = placed(client, guiWidth, guiHeight);
-        return Optional.of(
-                new HudKeepClear.Rect("transmission", panel.left(), panel.top(), panel.width(), panel.height()));
+        return Optional.of(placed(client, guiWidth, guiHeight).box());
     }
 
     /** The panel's place ({@link #place}) and the text in it. */
@@ -88,6 +86,10 @@ public final class TransmissionHud {
 
         int height() {
             return text.height();
+        }
+
+        HudKeepClear.Rect box() {
+            return new HudKeepClear.Rect("transmission", left, top, width(), height());
         }
     }
 
@@ -140,9 +142,9 @@ public final class TransmissionHud {
     };
 
     /**
-     * The panel on a GUI {@code guiWidth} x {@code guiHeight}. It stays where it is while the text is the same and its
-     * place still covers nothing, so a part that comes up elsewhere on the HUD (a toast, the block readout) neither
-     * moves nor rewraps it while it is read; it is placed again when the text changes or a part comes up under it.
+     * The panel on a GUI {@code guiWidth} x {@code guiHeight}. While the text is the same it stays where it is unless
+     * another place covers fewer parts, so a part that comes up elsewhere on the HUD (a toast, the block readout)
+     * neither moves nor rewraps it while it is read, also where it has to cover something.
      */
     private static Panel placed(Minecraft client, int guiWidth, int guiHeight) {
         List<HudKeepClear.Rect> avoid =
@@ -159,21 +161,47 @@ public final class TransmissionHud {
                 UiTheme.current());
         List<Integer> size = List.of(guiWidth, guiHeight);
         Held held = HELD.get(size);
-        if (held != null && held.asked().equals(asked)) {
-            if (held.avoid().equals(avoid)) {
-                return held.panel();
-            }
-            Panel panel = held.panel();
-            HudKeepClear.Rect at =
-                    new HudKeepClear.Rect("transmission", panel.left(), panel.top(), panel.width(), panel.height());
-            if (Arrays.equals(cost(at, List.of(grown(avoid))), new long[TIERS * 2])) {
-                HELD.put(size, new Held(asked, panel, avoid));
-                return panel;
+        boolean same = held != null && held.asked().equals(asked);
+        if (held != null && same && held.avoid().equals(avoid)) {
+            return held.panel();
+        }
+        List<List<HudKeepClear.Rect>> tiers = tiers(avoid, vital(client, guiWidth, guiHeight), vanilla);
+        Panel panel = held != null && same ? held.panel() : null;
+        if (panel == null || !Arrays.equals(cost(panel.box(), tiers), new long[TIERS * 2])) {
+            Panel fresh = place(client.font, guiWidth, guiHeight, avoid, tiers);
+            if (panel == null || coversFewer(fresh.box(), panel.box(), tiers)) {
+                panel = fresh;
             }
         }
-        Panel panel = place(client.font, guiWidth, guiHeight, avoid, vital(client, guiWidth, guiHeight), vanilla);
         HELD.put(size, new Held(asked, panel, avoid));
         return panel;
+    }
+
+    /**
+     * Whether {@code fresh} covers fewer parts than {@code held}, a tier at a time. Less of the same parts is no reason
+     * to move a text that is being read.
+     */
+    private static boolean coversFewer(
+            HudKeepClear.Rect fresh, HudKeepClear.Rect held, List<List<HudKeepClear.Rect>> tiers) {
+        long[] now = cost(fresh, tiers);
+        long[] before = cost(held, tiers);
+        for (int tier = 0; tier < TIERS; tier++) {
+            if (now[tier * 2] != before[tier * 2]) {
+                return now[tier * 2] < before[tier * 2];
+            }
+        }
+        return false;
+    }
+
+    /** {@code avoid} in the tiers the panel gives up in turn, last first, each rectangle grown by the gap. */
+    private static List<List<HudKeepClear.Rect>> tiers(
+            List<HudKeepClear.Rect> avoid, Set<HudKeepClear.Rect> vital, List<HudKeepClear.Rect> vanilla) {
+        List<HudKeepClear.Rect> overVital =
+                avoid.stream().filter(vital::contains).toList();
+        List<HudKeepClear.Rect> overRest = avoid.stream()
+                .filter(rect -> !vital.contains(rect) && !vanilla.contains(rect))
+                .toList();
+        return List.of(grown(overVital), grown(overRest), grown(vanilla));
     }
 
     /** What a player lives by, which is given up last: the cockpit's parts, or on foot the suit gauge. */
@@ -218,8 +246,7 @@ public final class TransmissionHud {
             int guiWidth,
             int guiHeight,
             List<HudKeepClear.Rect> avoid,
-            Set<HudKeepClear.Rect> vital,
-            List<HudKeepClear.Rect> vanilla) {
+            List<List<HudKeepClear.Rect>> tiers) {
         TransmissionLook look = TransmissionLook.current();
         int gap = look.clearGap();
         // A radio line is smaller and out of the way: a pilot goes on flying under it.
@@ -235,12 +262,6 @@ public final class TransmissionHud {
                 }
             }
         }
-        List<HudKeepClear.Rect> overVital =
-                grown(avoid.stream().filter(vital::contains).toList());
-        List<HudKeepClear.Rect> overRest = grown(avoid.stream()
-                .filter(rect -> !vital.contains(rect) && !vanilla.contains(rect))
-                .toList());
-        List<List<HudKeepClear.Rect>> tiers = List.of(overVital, overRest, grown(vanilla));
         Panel best = null;
         long[] bestCost = null;
         int bestOff = Integer.MAX_VALUE;
@@ -311,7 +332,7 @@ public final class TransmissionHud {
         int step = font.lineHeight + tuning.lineSpacing();
         int textWidth = width - 2 * padding;
         // The header may run into the right padding: it wraps only where it would reach the border.
-        List<String> header = wrap(font, TransmissionOverlay.headerFull(), width - padding - 2);
+        List<String> header = wrap(font, TransmissionOverlay.headerFull(), width - padding - 3);
         List<String> lines = wrap(font, TransmissionOverlay.bodyFull(), textWidth);
         List<String> footer = new ArrayList<>();
         int filed = TransmissionOverlay.filed();

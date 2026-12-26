@@ -92,8 +92,11 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
             Set.of("cockpit scanner window", "cockpit scanner bezel", "hotbar"),
             List.of(342, 256),
             Set.of("hotbar"));
+
+    private static final String ON_FOOT = "on foot";
+    private static final String IN_POD = "in a pod";
     /** A part that a body may cover on a GUI {@code guiWidth} wide, where its panel is taller than the room. */
-    private record Allowed(int guiWidth, String body, String part) {}
+    private record Allowed(String scene, int guiWidth, String body, String part) {}
 
     /**
      * Every {@link Allowed}, and nothing else: on 320 x 240 vanilla's status rows on foot (the gauge above them stays
@@ -102,22 +105,26 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
      * fails the test.
      */
     private static final Set<Allowed> NO_ROOM_FOR = Stream.of(
-                    allowed(320, "t01", "status rows"),
-                    allowed(320, "t01_lit", "status rows"),
-                    allowed(320, "t01_road", "status rows"),
-                    allowed(320, "t01_road_lit", "status rows"),
-                    allowed(320, "t08", "status rows"),
-                    allowed(320, "t09", "status rows", "hotbar"),
-                    allowed(320, "t11", "status rows", "hotbar"),
-                    allowed(320, "t15", "status rows"),
-                    allowed(320, "t17", "status rows", "hotbar", "cockpit scanner window", "cockpit scanner bezel"),
-                    allowed(320, "t18", "status rows", "hotbar"),
-                    allowed(427, "t17", "status rows"))
+                    allowed(ON_FOOT, 320, "t01", "status rows"),
+                    allowed(ON_FOOT, 320, "t01_lit", "status rows"),
+                    allowed(ON_FOOT, 320, "t01_road", "status rows"),
+                    allowed(ON_FOOT, 320, "t01_road_lit", "status rows"),
+                    allowed(ON_FOOT, 320, "t08", "status rows"),
+                    allowed(ON_FOOT, 320, "t09", "status rows"),
+                    allowed(ON_FOOT, 320, "t11", "status rows"),
+                    allowed(ON_FOOT, 320, "t15", "status rows"),
+                    allowed(ON_FOOT, 320, "t17", "status rows", "hotbar"),
+                    allowed(ON_FOOT, 320, "t18", "status rows"),
+                    allowed(IN_POD, 320, "t09", "hotbar"),
+                    allowed(IN_POD, 320, "t11", "hotbar"),
+                    allowed(IN_POD, 320, "t17", "hotbar", "cockpit scanner window", "cockpit scanner bezel"),
+                    allowed(IN_POD, 320, "t18", "hotbar"),
+                    allowed(ON_FOOT, 427, "t17", "status rows"))
             .flatMap(each -> each)
             .collect(Collectors.toUnmodifiableSet());
 
-    private static Stream<Allowed> allowed(int guiWidth, String body, String... parts) {
-        return Arrays.stream(parts).map(part -> new Allowed(guiWidth, body, part));
+    private static Stream<Allowed> allowed(String scene, int guiWidth, String body, String... parts) {
+        return Arrays.stream(parts).map(part -> new Allowed(scene, guiWidth, body, part));
     }
 
     /** Where the block readout shows on {@link #NARROWEST}: the name of a rock and why a hand cannot dig it. */
@@ -129,8 +136,6 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
     /** The GUIs every body is laid out on: the narrowest, and the default window's at GUI scale 2. */
     private static final int[][] BODY_GUIS = {NARROWEST, {427, 240}};
 
-    private static final String ON_FOOT = "on foot";
-    private static final String IN_POD = "in a pod";
     /** The longest a Minecraft player name can be, which the Director's is. */
     private static final int MAX_PLAYER_NAME = 16;
     /** A two-digit count of earlier transmissions, for the joiner's line under the text. */
@@ -141,6 +146,8 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
     private static final int GAP_ROOM = 8;
     /** The test's own part of the HUD, while it is up; a source the test registers adds it. */
     private static volatile HudKeepClear.@Nullable Rect extra;
+    /** A second part of the test's own, up beside {@link #extra}. */
+    private static volatile HudKeepClear.@Nullable Rect unrelated;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -149,6 +156,10 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
             HudKeepClear.Rect part = extra;
             if (part != null) {
                 into.add(part);
+            }
+            HudKeepClear.Rect other = unrelated;
+            if (other != null) {
+                into.add(other);
             }
         });
         try (var _ = QuietTransmissions.shown();
@@ -222,6 +233,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
             } finally {
                 context.runOnClient(client -> {
                     extra = null;
+                    unrelated = null;
                     client.options.guiScale().set(2);
                     TransmissionOverlay.reset();
                 });
@@ -265,6 +277,16 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
             require(
                     after.equals(moved),
                     "once the part under it is gone the panel stays at " + moved + " while it is clear, got " + after);
+            // Where it must cover something, a place as good as a new one is kept: here every place covers the same.
+            extra = new HudKeepClear.Rect("test part", 0, 0, width, height);
+            HudKeepClear.Rect covering = panel(client, width, height);
+            require(covering.equals(moved), "a panel that must cover a part stays at " + moved + ", got " + covering);
+            unrelated = corner;
+            HudKeepClear.Rect still = panel(client, width, height);
+            require(
+                    still.equals(moved),
+                    "and stays there when an unrelated part appears, at " + moved + ", got " + still);
+            unrelated = null;
         });
     }
 
@@ -357,7 +379,16 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                 if (panel.x() < 0 || panel.y() < 0 || panel.right() > size[0] || panel.bottom() > size[1]) {
                     problems.add(where + ": the panel " + panel + " leaves the screen");
                 }
-                for (HudKeepClear.Rect line : TransmissionHud.lineBoxes(client, size[0], size[1])) {
+                List<HudKeepClear.Rect> drawn = TransmissionHud.lineBoxes(client, size[0], size[1]);
+                for (int i = 0; i < drawn.size(); i++) {
+                    for (int j = i + 1; j < drawn.size(); j++) {
+                        if (drawn.get(i).overlaps(drawn.get(j))) {
+                            problems.add(where + ": the " + drawn.get(i).what() + " is drawn over the "
+                                    + drawn.get(j).what());
+                        }
+                    }
+                }
+                for (HudKeepClear.Rect line : drawn) {
                     // Inside the one-pixel border.
                     int past = Math.max(line.right() - (panel.right() - 1), line.bottom() - (panel.bottom() - 1));
                     if (past > 0) {
@@ -368,7 +399,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                     if (part.what().equals("transmission") || !panel.overlaps(part)) {
                         continue;
                     }
-                    Allowed found = new Allowed(size[0], body.name(), part.what());
+                    Allowed found = new Allowed(scene, size[0], body.name(), part.what());
                     if (NO_ROOM_FOR.contains(found)) {
                         used.add(found);
                     } else {
