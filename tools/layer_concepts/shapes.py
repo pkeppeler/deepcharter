@@ -87,7 +87,7 @@ def hex_boxes(y0: float, y1: float, shift: tuple[float, float], r: float, textur
     """A hexagonal prism of circumradius r between y0 and y1, the union of three rectangles,
     each r wide and r * sqrt(3) deep, turned 60 degrees apart (their corners are the hexagon's corners). Where the prism ends
     at a face of the block, the three overlapping caps are a hair apart in height so they do not fight. The flanks always run
-    from y0 to y1: flanks that stopped with their cap left a slit between two stacked blocks (#2510)."""
+    from y0 to y1: flanks that stop with their cap leave a slit between two stacked blocks."""
     depth = r * math.sqrt(3) / 2
     sx, sz = shift
     boxes = []
@@ -103,8 +103,8 @@ def hex_boxes(y0: float, y1: float, shift: tuple[float, float], r: float, textur
 
 def prism(variant: int, collar: bool = False) -> Model:
     """A basalt column: a hexagonal prism from end to end of the block, with a flat hexagonal cap at each end. The gaps between columns
-    are open joints. A cross-joint is drawn on the texture (make.CRACK_ROWS), not built: a second drum standing off the first left a ledge
-    that the backdrop showed through (#2510). The hexagon is never turned off the axes: two of its six
+    are open joints. A cross-joint is drawn on the texture (make.CRACK_ROWS), not built: a second drum standing off the first leaves a
+    ledge that the backdrop shows through. The hexagon is never turned off the axes: two of its six
     faces then face the axes, and those are the faces the game lights (a face turned off the axes takes the light of the block's own, solid,
     cell, which is none), so every column shows one lit face to the camera and dark flanks. The four turns of the blockstate show the lit faces
     to north and south, or to east and west."""

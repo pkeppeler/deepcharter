@@ -36,15 +36,15 @@ import org.slf4j.LoggerFactory;
  * notch between the outlines of the corner's column and the next arm's. The columns are one piece from end to end, and
  * the notch is between two of them, not at a joint.
  */
-public class ColumnarLedgesClientTest implements FabricClientGameTest {
-    private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarLedgesClientTest.class);
+public class ColumnarEdgesClientTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarEdgesClientTest.class);
     /** The least red of a pixel that counts as the lit backdrop's: low, or a dim corner of it reads as rock. */
     private static final int LIT = 20;
     /** Blocks from the rock's middle to its camera, level and then up or down. */
     private static final double AWAY = 1.4;
 
     private static final double RISE = 1.1;
-    /** Screen columns to each side that must be closed too: more than one drum of a column stands out past another. */
+    /** Screen columns to each side that must be closed too, so a step in the rock's outline is not taken for a hole. */
     private static final int BESIDE = 16;
 
     @Override
@@ -75,9 +75,9 @@ public class ColumnarLedgesClientTest implements FabricClientGameTest {
             Edge edge,
             Block rock,
             List<String> faults) {
-        BlockPos foot = ColumnarScene.ledgeFoot(corner);
-        server.runOnServer(minecraftServer -> ColumnarScene.ledgeRoom(
-                TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, foot, edge, rock));
+        BlockPos foot = ColumnarScene.edgeFoot(corner);
+        server.runOnServer(minecraftServer ->
+                ColumnarScene.edgeRoom(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, edge, rock));
         Vec3 joint = Vec3.atBottomCenterOf(foot.above(2).east(edge.east()));
         boolean laid = false;
         for (int turn : edge.turns()) {
@@ -91,7 +91,7 @@ public class ColumnarLedgesClientTest implements FabricClientGameTest {
                     laid = true;
                 }
                 String still =
-                        "columnar-ledges-" + edge.slug() + "-" + turn + (up == 0 ? "" : up > 0 ? "-above" : "-below");
+                        "columnar-edges-" + edge.slug() + "-" + turn + (up == 0 ? "" : up > 0 ? "-above" : "-below");
                 Backdrop backdrop = backdrop(context.takeScreenshot(still));
                 if (backdrop.atMiddle()) {
                     faults.add(still + " has no rock in the middle of it");

@@ -56,10 +56,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Staging for the look of layer 3's rock (#504), shared by {@code ColumnarSurfacesClientTest} and the {@code
- * columnar-surfaces}, {@code columnar-use} and {@code columnar-zones} scenarios: a room cut by a wall of that rock with
- * a bright backdrop behind it, where any gap in the wall shows, the camera that looks at it, and the faces a place is
- * drawn with.
+ * Staging for the look of layer 3's rock (#504), shared by {@code ColumnarSurfacesClientTest}, {@code
+ * ColumnarEdgesClientTest} and the {@code columnar-surfaces}, {@code columnar-use} and {@code columnar-zones}
+ * scenarios: a room cut by a wall of that rock with a bright backdrop behind it, where any gap in the wall shows, the
+ * camera that looks at it, and the faces a place is drawn with.
  */
 public final class ColumnarScene {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarScene.class);
@@ -166,9 +166,9 @@ public final class ColumnarScene {
 
     /**
      * Makes the whole room the lit backdrop, floor, roof and walls, with the {@code edge} of {@code rock} in it, its
-     * end block at {@code foot}, clear of the floor and the roof.
+     * end block at {@link #edgeFoot}, clear of the floor and the roof.
      */
-    public static void ledgeRoom(ServerLevel level, BlockPos corner, BlockPos foot, Edge edge, Block rock) {
+    public static void edgeRoom(ServerLevel level, BlockPos corner, Edge edge, Block rock) {
         fill(level, corner.offset(-1, -1, -1), corner.offset(WIDTH, HEIGHT, LENGTH), Blocks.CONCRETE.magenta());
         fill(level, corner, corner.offset(WIDTH - 1, HEIGHT - 1, LENGTH - 1), Blocks.AIR);
         // Lamps close together: a dim corner of the backdrop would read as something in front of it.
@@ -179,6 +179,7 @@ public final class ColumnarScene {
                 }
             }
         }
+        BlockPos foot = edgeFoot(corner);
         BlockPos top = foot.above(HEIGHT - 3);
         fill(level, foot, top, rock);
         if (edge != Edge.PILLAR) {
@@ -190,10 +191,10 @@ public final class ColumnarScene {
     }
 
     /**
-     * Where the lowest end block of a {@link #ledgeRoom} stands. The column a block shows goes by where it stands, and
-     * this one's had a cross-joint while the joint was built of two drums (#2510).
+     * Where the lowest end block of an {@link #edgeRoom} stands. The column a block shows goes by where it stands, and
+     * this one's has a cross-joint.
      */
-    public static BlockPos ledgeFoot(BlockPos corner) {
+    public static BlockPos edgeFoot(BlockPos corner) {
         return corner.offset(4, 1, 6);
     }
 
@@ -526,14 +527,11 @@ public final class ColumnarScene {
      */
     public static List<Vec3> flanks(Minecraft client, BlockAndTintGetter around, BlockPos pos) {
         List<Optional<Vec3>> starts = quads(client, around, pos, quad -> {
-            return isSlanted(quad) ? Optional.of(new Vec3(quad.x(0), quad.y(0), quad.z(0))) : Optional.empty();
+            Vector3fc normal = quad.faceNormal();
+            boolean slanted = Math.abs(normal.x()) > SLANTED && Math.abs(normal.z()) > SLANTED;
+            return slanted ? Optional.of(new Vec3(quad.x(0), quad.y(0), quad.z(0))) : Optional.empty();
         });
         return starts.stream().flatMap(Optional::stream).toList();
-    }
-
-    private static boolean isSlanted(QuadView quad) {
-        Vector3fc normal = quad.faceNormal();
-        return Math.abs(normal.x()) > SLANTED && Math.abs(normal.z()) > SLANTED;
     }
 
     /** One block of {@code rock} at {@code at} with {@code beside} at its {@code side}, and air round them. */
