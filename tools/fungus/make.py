@@ -47,9 +47,9 @@ GLOW = {
 }
 
 # The light a cap casts down its stem, as client/surface/CapLitModel draws it: the block light right under the gills, the rows it takes to
-# fade to nothing, and the colour it casts where it is whole: the palette's cold.4, the gills' own, made bluer against the warm colour the
-# game gives block light, or the stem reads green beside its gills.
-CAP_LIGHT = {"light": 13, "reach": 13, "cast": "#33b0ff"}
+# fade to nothing, and the colour it casts where it is whole: the hue of the gills (the palette's cold.4), bluer against the warm colour
+# the game gives block light, or the stem reads green beside its gills, and paler, or a lamp on the stem finds its top dark blue.
+CAP_LIGHT = {"light": 13, "reach": 13, "cast": "#66c4ff"}
 
 # A parasol's stem is a thick core with an arm on each side (#1218): each arm a rod ARM_OFFSET pixels from the core's middle, in
 # the cell beside it, so the stem is about two and a half cells across.

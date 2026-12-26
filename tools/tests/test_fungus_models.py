@@ -208,6 +208,9 @@ class FungusModelsTest(unittest.TestCase):
             self.assertEqual("deepcharter:cap_lit", variant["fabric:type"])
             self.assertTrue(8 <= variant["light"] < 15, variant["light"])
             self.assertTrue(8 <= variant["reach"] <= 16, variant["reach"])
+            red, green, blue = (int(variant["cast"][i:i + 2], 16) for i in (1, 3, 5))
+            self.assertTrue(blue > green > red, "the cast is not the gills' cold")
+            self.assertGreaterEqual(red, 90, "a stem in a bright lamp would be dark blue at its top")
         for name, body in make.all_models().items():
             if name.startswith("stem_") or name == "ring":
                 self.assertFalse(any(element.get("light_emission") for element in body["elements"]), name)

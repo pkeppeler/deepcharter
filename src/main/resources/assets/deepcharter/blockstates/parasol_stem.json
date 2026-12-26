@@ -7,7 +7,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -16,7 +16,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -25,7 +25,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -34,7 +34,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -43,7 +43,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -52,7 +52,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -61,7 +61,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -70,7 +70,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -79,7 +79,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -88,7 +88,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -97,7 +97,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -106,7 +106,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -115,7 +115,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=east,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -124,7 +124,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -134,7 +134,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -144,7 +144,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -154,7 +154,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -164,7 +164,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -174,7 +174,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -184,7 +184,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -194,7 +194,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -204,7 +204,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -214,7 +214,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -224,7 +224,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -234,7 +234,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -244,7 +244,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -254,7 +254,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=south,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -264,7 +264,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -274,7 +274,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -284,7 +284,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -294,7 +294,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -304,7 +304,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -314,7 +314,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -324,7 +324,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -334,7 +334,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -344,7 +344,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -354,7 +354,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -364,7 +364,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -374,7 +374,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -384,7 +384,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -394,7 +394,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=west,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -404,7 +404,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -414,7 +414,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -424,7 +424,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -434,7 +434,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -444,7 +444,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -454,7 +454,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -464,7 +464,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -474,7 +474,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -484,7 +484,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -494,7 +494,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -504,7 +504,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -514,7 +514,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -524,7 +524,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -534,7 +534,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=none,facing=north,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -544,7 +544,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -553,7 +553,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -562,7 +562,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -571,7 +571,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -580,7 +580,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -589,7 +589,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -598,7 +598,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -607,7 +607,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -616,7 +616,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -625,7 +625,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -634,7 +634,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -643,7 +643,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -652,7 +652,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -661,7 +661,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=east,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -670,7 +670,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -680,7 +680,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -690,7 +690,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -700,7 +700,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -710,7 +710,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -720,7 +720,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -730,7 +730,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -740,7 +740,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -750,7 +750,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -760,7 +760,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -770,7 +770,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -780,7 +780,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -790,7 +790,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -800,7 +800,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=south,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -810,7 +810,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -820,7 +820,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -830,7 +830,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -840,7 +840,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -850,7 +850,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -860,7 +860,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -870,7 +870,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -880,7 +880,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -890,7 +890,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -900,7 +900,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -910,7 +910,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -920,7 +920,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -930,7 +930,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -940,7 +940,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=west,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -950,7 +950,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -960,7 +960,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -970,7 +970,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -980,7 +980,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -990,7 +990,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1000,7 +1000,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1010,7 +1010,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1020,7 +1020,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1030,7 +1030,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1040,7 +1040,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1050,7 +1050,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1060,7 +1060,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1070,7 +1070,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1080,7 +1080,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=front,facing=north,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1090,7 +1090,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1099,7 +1099,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1108,7 +1108,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1117,7 +1117,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1126,7 +1126,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1135,7 +1135,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1144,7 +1144,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1153,7 +1153,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1162,7 +1162,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1171,7 +1171,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1180,7 +1180,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1189,7 +1189,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1198,7 +1198,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1207,7 +1207,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=east,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1216,7 +1216,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1226,7 +1226,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1236,7 +1236,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1246,7 +1246,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1256,7 +1256,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1266,7 +1266,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1276,7 +1276,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1286,7 +1286,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1296,7 +1296,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1306,7 +1306,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1316,7 +1316,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1326,7 +1326,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1336,7 +1336,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1346,7 +1346,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=south,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1356,7 +1356,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1366,7 +1366,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1376,7 +1376,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1386,7 +1386,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1396,7 +1396,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1406,7 +1406,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1416,7 +1416,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1426,7 +1426,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1436,7 +1436,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1446,7 +1446,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1456,7 +1456,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1466,7 +1466,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1476,7 +1476,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1486,7 +1486,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=west,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1496,7 +1496,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1506,7 +1506,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1516,7 +1516,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1526,7 +1526,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1536,7 +1536,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1546,7 +1546,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1556,7 +1556,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1566,7 +1566,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1576,7 +1576,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1586,7 +1586,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1596,7 +1596,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1606,7 +1606,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1616,7 +1616,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1626,7 +1626,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=back,facing=north,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1636,7 +1636,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1645,7 +1645,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1654,7 +1654,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1663,7 +1663,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1672,7 +1672,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1681,7 +1681,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1690,7 +1690,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1699,7 +1699,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1708,7 +1708,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1717,7 +1717,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1726,7 +1726,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1735,7 +1735,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1744,7 +1744,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1753,7 +1753,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=east,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1762,7 +1762,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1772,7 +1772,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1782,7 +1782,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1792,7 +1792,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1802,7 +1802,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1812,7 +1812,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1822,7 +1822,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1832,7 +1832,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1842,7 +1842,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1852,7 +1852,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1862,7 +1862,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1872,7 +1872,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1882,7 +1882,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1892,7 +1892,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=south,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1902,7 +1902,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1912,7 +1912,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1922,7 +1922,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1932,7 +1932,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1942,7 +1942,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1952,7 +1952,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1962,7 +1962,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1972,7 +1972,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1982,7 +1982,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -1992,7 +1992,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2002,7 +2002,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2012,7 +2012,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2022,7 +2022,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2032,7 +2032,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=west,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2042,7 +2042,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2052,7 +2052,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2062,7 +2062,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2072,7 +2072,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2082,7 +2082,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2092,7 +2092,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2102,7 +2102,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2112,7 +2112,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2122,7 +2122,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2132,7 +2132,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2142,7 +2142,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2152,7 +2152,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2162,7 +2162,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2172,7 +2172,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=left,facing=north,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2182,7 +2182,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2191,7 +2191,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2200,7 +2200,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2209,7 +2209,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2218,7 +2218,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2227,7 +2227,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2236,7 +2236,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2245,7 +2245,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2254,7 +2254,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2263,7 +2263,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2272,7 +2272,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2281,7 +2281,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2290,7 +2290,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2299,7 +2299,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=east,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2308,7 +2308,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2318,7 +2318,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2328,7 +2328,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2338,7 +2338,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2348,7 +2348,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2358,7 +2358,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2368,7 +2368,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2378,7 +2378,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2388,7 +2388,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2398,7 +2398,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2408,7 +2408,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2418,7 +2418,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2428,7 +2428,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2438,7 +2438,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=south,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2448,7 +2448,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2458,7 +2458,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2468,7 +2468,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2478,7 +2478,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2488,7 +2488,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2498,7 +2498,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2508,7 +2508,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2518,7 +2518,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2528,7 +2528,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2538,7 +2538,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2548,7 +2548,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2558,7 +2558,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2568,7 +2568,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2578,7 +2578,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=west,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2588,7 +2588,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=straight": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2598,7 +2598,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=fork": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2608,7 +2608,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s1_0lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2618,7 +2618,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s1_0hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2628,7 +2628,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s3_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2638,7 +2638,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s3_1lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2648,7 +2648,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s3_1hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2658,7 +2658,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s3_2": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2668,7 +2668,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s5_0": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2678,7 +2678,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s5_1": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2688,7 +2688,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s5_2lo": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2698,7 +2698,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s5_2hi": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2708,7 +2708,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s5_3": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2718,7 +2718,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     },
     "arm=right,facing=north,piece=s5_4": {
       "fabric:type": "deepcharter:cap_lit",
@@ -2728,7 +2728,7 @@
       },
       "light": 13,
       "reach": 13,
-      "cast": "#33b0ff"
+      "cast": "#66c4ff"
     }
   }
 }
