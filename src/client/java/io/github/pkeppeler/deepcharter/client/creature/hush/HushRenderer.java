@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.creature.hush;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.layer.BreachVoidCover;
 import io.github.pkeppeler.deepcharter.client.theme.HushLook;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
@@ -41,10 +42,13 @@ public final class HushRenderer {
 
     private static final int SIDE = 2 * REACH + 1;
     /**
-     * The order the skin is submitted in, its veins after it: past the cover of the void ({@code BreachVoidCover}),
-     * which lies far under it and would be painted over it, as the skin writes no depth.
+     * The orders the skin is submitted in, its veins one after it. It writes no depth, so what is nearer to the eye
+     * goes after it: seen from under it, the creatures, pods and beams of the cavern (order 0); seen from over it, none
+     * of them. The cover of the void ({@code BreachVoidCover}) goes before both, or it would be painted over the skin.
      */
-    static final int SKIN = 1;
+    private static final int FROM_UNDER = BreachVoidCover.ORDER + 1;
+
+    private static final int FROM_OVER = 1;
 
     /** Blocks one repeat of the texture covers. */
     private static final double TILE = 16;
@@ -78,10 +82,12 @@ public final class HushRenderer {
     private static final long[] OPEN_AT = new long[SIDE * SIDE];
     /** Ticks after which a corner is looked at again, for what has been dug or built there. */
     private static final int OPEN_TICKS = 40;
-    /** Blocks of air each way that make a place open, and of the eight ways how many: a bore or a tunnel has fewer. */
+    /** Blocks of air that make a way out of a place open. */
     private static final int OPEN_BLOCKS = 6;
+    /** The eight ways, each beside the next, and how many side by side a cavern's corner has: a tunnel has fewer. */
+    private static final int[][] WAYS = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
 
-    private static final int OPEN_WAYS = 3;
+    private static final int CORNER = 3;
     /** Blocks a lobe is drawn down by where it is shown whatever is round it: what may hold a person is always seen. */
     private static final double SHOWN = 0.5;
 
@@ -116,17 +122,23 @@ public final class HushRenderer {
                 LayerChain.layerAt(level, Mth.floor(camera.y)).orElseThrow());
         float partial = context.levelState().worldPartialTicks;
         RenderType skinType = RenderTypes.entityTranslucentEmissive(texture(""));
+        double over = rest + HushShape.sag(camera.x, camera.z);
+        for (HushShape.Lobe lobe : ClientHush.lobes(partial)) {
+            over = Math.min(
+                    over, rest + HushShape.sag(camera.x, camera.z) - HushShape.drawnDown(lobe, camera.x, camera.z));
+        }
+        int order = camera.y < over ? FROM_UNDER : FROM_OVER;
         if (isInView(context.levelState().cameraRenderState.cullFrustum, camera, rest, ClientHush.lobes(partial))) {
             List<Sheet> sheets = sheets(level, camera, rest, partial);
             RenderType glowType = RenderTypes.entityTranslucentEmissive(texture("_glowmask"));
             context.submitNodeCollector()
-                    .order(SKIN)
+                    .order(order)
                     .submitCustomGeometry(context.poseStack(), skinType, sheets.getFirst());
             context.submitNodeCollector()
-                    .order(SKIN + 1)
+                    .order(order + 1)
                     .submitCustomGeometry(context.poseStack(), glowType, sheets.getLast());
         }
-        HushTendons.submit(context, level, camera, rest, partial, skinType);
+        HushTendons.submit(context, level, camera, rest, partial, skinType, order);
     }
 
     /** Whether any of the sheet round {@code camera}, or of a lobe drawn down out of it, is in {@code view}. */
@@ -157,13 +169,21 @@ public final class HushRenderer {
 
     /** The skin round {@code camera} and its veins, worked out for this frame. */
     private static List<Sheet> sheets(ClientLevel level, Vec3 camera, double rest, float partial) {
-        List<HushShape.Lobe> lobes = ClientHush.lobes(partial);
+        return sheets(level, pos -> level.getBlockState(pos).isAir(), ClientHush.lobes(partial), camera, rest, partial);
+    }
+
+    private static List<Sheet> sheets(
+            ClientLevel level,
+            Predicate<BlockPos> air,
+            List<HushShape.Lobe> lobes,
+            Vec3 camera,
+            double rest,
+            float partial) {
         List<ClientHush.Ripple> ripples = ClientHush.ripples();
         int cx = (int) Math.round(camera.x / STEP);
         int cz = (int) Math.round(camera.z / STEP);
         long now = level.getGameTime();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        Predicate<BlockPos> air = pos -> level.getBlockState(pos).isAir();
         for (int i = 0; i < SIDE; i++) {
             for (int j = 0; j < SIDE; j++) {
                 int gx = cx + i - REACH;
@@ -192,6 +212,20 @@ public final class HushRenderer {
         }
     }
 
+    /** As the other, for blocks that are {@code air} or rock and the {@code lobes} given. */
+    // test-seam: HushClientTest sets the rock and the lobe, which its client has no Quiet for
+    public static void write(
+            ClientLevel level,
+            Predicate<BlockPos> air,
+            List<HushShape.Lobe> lobes,
+            Vec3 camera,
+            double rest,
+            VertexConsumer out) {
+        for (Sheet sheet : sheets(level, air, lobes, camera, rest, 1f)) {
+            sheet.render(new PoseStack().last(), out);
+        }
+    }
+
     /** How high the crests of {@code ripples} stand at (x, z), and how brightly: 0 where none passes. */
     private static double wave(List<ClientHush.Ripple> ripples, double x, double z, float partial) {
         double wave = 0;
@@ -213,7 +247,7 @@ public final class HushRenderer {
             Predicate<BlockPos> air, BlockPos.MutableBlockPos at, int gx, int gz, double rest, long now) {
         int slot = slot(gx, gz);
         long key = ChunkPos.pack(gx, gz);
-        // Looked at in turns, so that no frame looks at them all.
+        // Looked at again in turns, so that only the first frame of a place looks at them all.
         long due = OPEN_AT[slot] + OPEN_TICKS + slot % OPEN_TICKS;
         if (OPEN_KEY[slot] != key || now >= due || now < OPEN_AT[slot]) {
             OPEN_KEY[slot] = key;
@@ -224,27 +258,44 @@ public final class HushRenderer {
     }
 
     /**
-     * Whether the skin hangs at (x, y, z): in the open cavern, and not in a shaft, a tunnel or a small room that was
-     * dug through a column of rock at that height.
+     * Whether the skin hangs at (x, y, z): in the open cavern, and in a gap between two of its columns, but not in a
+     * shaft, a tunnel or a small room that was dug through rock at that height.
      */
     // test-seam: HushClientTest asks it of shafts and walls of its own
     public static boolean isOpen(Predicate<BlockPos> air, BlockPos.MutableBlockPos at, double x, double y, double z) {
-        int ways = 0;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if (dx == 0 && dz == 0) {
-                    continue;
-                }
-                int free = 0;
-                while (free <= OPEN_BLOCKS && air.test(at.set(x + dx * free, y, z + dz * free))) {
-                    free++;
-                }
-                if (free > OPEN_BLOCKS && ++ways >= OPEN_WAYS) {
-                    return true;
-                }
+        if (isCavern(air, at, x, y, z)) {
+            return true;
+        }
+        for (int[] way : WAYS) {
+            if (isFree(air, at, x, y, z, way)
+                    && isCavern(air, at, x + way[0] * OPEN_BLOCKS, y, z + way[1] * OPEN_BLOCKS)) {
+                return true;
             }
         }
         return false;
+    }
+
+    /** Whether a quarter of what is round (x, y, z) is open: three ways side by side. */
+    private static boolean isCavern(
+            Predicate<BlockPos> air, BlockPos.MutableBlockPos at, double x, double y, double z) {
+        int beside = 0;
+        for (int i = 0; i < WAYS.length + CORNER - 1; i++) {
+            beside = isFree(air, at, x, y, z, WAYS[i % WAYS.length]) ? beside + 1 : 0;
+            if (beside == CORNER) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isFree(
+            Predicate<BlockPos> air, BlockPos.MutableBlockPos at, double x, double y, double z, int[] way) {
+        for (int block = 0; block <= OPEN_BLOCKS; block++) {
+            if (!air.test(at.set(x + way[0] * block, y, z + way[1] * block))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static int slot(int gx, int gz) {

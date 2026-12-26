@@ -64,6 +64,7 @@ public class HushClientTest implements FabricClientGameTest {
             });
             context.runOnClient(client -> checkView(rest));
             checkOpen();
+            context.runOnClient(client -> checkRock(ClientLight.clientLevel(client), rest));
         }
     }
 
@@ -76,12 +77,35 @@ public class HushClientTest implements FabricClientGameTest {
         expectOpen("a Badger's shaft", pos -> within(pos.getX(), 2) && within(pos.getZ(), 2), 2.5, false);
         expectOpen("a tunnel", pos -> within(pos.getX(), 1), 0.5, false);
         expectOpen(
+                "a gap five wide between two columns",
+                pos -> within(pos.getX(), 2) || !within(pos.getX(), 9) || !within(pos.getZ(), 3),
+                0.5,
+                true);
+        expectOpen("a crossroads", pos -> within(pos.getX(), 1) || within(pos.getZ(), 1), 0.5, false);
+        expectOpen(
                 "a shaft in a column seven blocks wide",
                 pos -> !within(pos.getX(), 3)
                         || !within(pos.getZ(), 3)
                         || (within(pos.getX(), 1) && within(pos.getZ(), 1)),
                 0.5,
                 false);
+    }
+
+    /** In rock no part of the skin is drawn at rest, and a lobe that is down is. */
+    private static void checkRock(ClientLevel level, double rest) {
+        // Each at a place of its own: what a corner found is kept for a while.
+        int still = corners(level, List.of(), new Vec3(900, rest - 20, 0), rest);
+        int down = corners(level, List.of(new HushShape.Lobe(1800, 0, 20)), new Vec3(1800, rest - 20, 0), rest);
+        if (still != 0 || down == 0) {
+            throw new AssertionError("in rock the skin is drawn at " + still + " corners at rest and at " + down
+                    + " round a lobe that is down: none, and some");
+        }
+    }
+
+    private static int corners(ClientLevel level, List<HushShape.Lobe> lobes, Vec3 camera, double rest) {
+        AtomicInteger corners = new AtomicInteger();
+        HushRenderer.write(level, pos -> false, lobes, camera, rest, new Counter(corners));
+        return corners.get();
     }
 
     private static boolean within(int block, int blocks) {

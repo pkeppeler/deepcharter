@@ -100,6 +100,11 @@ public final class HushArena {
         List<GameTestInfo> queue = QUEUES.computeIfAbsent(hall, key -> new ArrayList<>());
         queue.removeIf(GameTestInfo::isDone);
         queue.add(self);
+        if (queue.size() > MOST_TURNS) {
+            throw new IllegalStateException("hall " + hall + " has " + queue.size() + " tests, at most " + MOST_TURNS
+                    + " fit in a test's maxTicks: give this one an index of a hall with fewer (index modulo " + HALLS
+                    + "), or raise HALLS and the claim in TestSiteTable");
+        }
         HushArena[] made = {null};
         boolean[] loaded = {false};
         long[] freeAt = {queue.size() > 1 ? Long.MAX_VALUE : 0};

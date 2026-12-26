@@ -59,8 +59,8 @@ public final class Hush {
     /** The game time of each person's last cut. */
     private static final Map<UUID, Long> LAST_CUT = new HashMap<>();
 
-    /** The pods being set down, each with the game time at which it is let fall whatever it does. */
-    private static final Map<UUID, Long> LET_DOWN = new HashMap<>();
+    /** The pods being set down, until they land, climb or unload. */
+    private static final Set<UUID> LET_DOWN = new HashSet<>();
 
     /** The pitch of a blow that parts no strand: it is over before the same person's next (test_hush.py). */
     private static final float BLOW_PITCH = 1.9f;
@@ -69,8 +69,6 @@ public final class Hush {
     private static final int BLOW_FLECKS = 10;
     /** Blocks a tick a pod is set down at, well under what lands hard. */
     private static final double DOWN_SPEED = 0.18;
-    /** The longest a pod is set down for: from the skin to the floor and more. */
-    private static final int DOWN_TICKS = 400;
 
     /** The game time at which each pilot was last told that no pod cuts the growth. */
     private static final Map<UUID, Long> LAST_TOLD = new HashMap<>();
@@ -89,26 +87,26 @@ public final class Hush {
      * pay for it with the fall. It sinks slowly until it lands or climbs.
      */
     static void letDown(PodEntity pod) {
-        LET_DOWN.put(pod.getUUID(), pod.level().getGameTime() + DOWN_TICKS);
+        LET_DOWN.add(pod.getUUID());
     }
 
     /**
-     * Whether {@code pod}, as it loads, hangs in the air of the Quiet without moving: as the Hush held it when its
-     * pilot logged off or the server stopped. The world has kept neither the hold nor that it was being set down.
+     * Whether {@code pod}, as it loads, hangs in the air of the Quiet or sinks no faster than one that is set down: as
+     * it was when its pilot logged off or the server stopped, in the hold or on the way down. The world has kept
+     * neither. {@link #sink} is the last thing a tick does to a pod's speed, so what is saved is never over its bound.
      */
     private static boolean hangs(PodEntity pod, ServerLevel level) {
         return !pod.onGround()
-                && Math.abs(pod.getDeltaMovement().y) < DOWN_SPEED
+                && Math.abs(pod.getDeltaMovement().y) <= DOWN_SPEED
                 && HushShape.inQuiet(level, pod.getBlockY());
     }
 
     private static void sink(PodEntity pod) {
-        Long until = LET_DOWN.get(pod.getUUID());
-        if (until == null) {
+        if (!LET_DOWN.contains(pod.getUUID())) {
             return;
         }
         Vec3 motion = pod.getDeltaMovement();
-        if (pod.onGround() || motion.y > 0 || pod.level().getGameTime() > until || Wrecks.isWreck(pod)) {
+        if (pod.onGround() || motion.y > 0 || Wrecks.isWreck(pod)) {
             LET_DOWN.remove(pod.getUUID());
         } else if (motion.y < -DOWN_SPEED) {
             pod.setDeltaMovement(motion.x, -DOWN_SPEED, motion.z);
@@ -133,6 +131,7 @@ public final class Hush {
             }
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            LET_DOWN.remove(entity.getUUID());
             HushFight fight = FIGHTS.remove(entity.getUUID());
             if (fight != null) {
                 fight.vanish(level);
@@ -197,6 +196,7 @@ public final class Hush {
         for (ServerPlayer player : level.players()) {
             if (player.getVehicle() instanceof PodEntity pod
                     && pod.getControllingPassenger() == player
+                    && !isHeld(player)
                     && (player.getLastClientInput().forward()
                             || player.getLastClientInput().sprint())
                     && pod.getBoundingBox().intersects(near)

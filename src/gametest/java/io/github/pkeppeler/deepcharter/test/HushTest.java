@@ -988,11 +988,14 @@ public class HushTest {
         int[] slips = {0};
         boolean[] was = {true};
         int[] heldFor = {0};
+        // Asked each tick: a fed person heals again.
+        boolean[] hurt = {false};
         whenHeld(helper, 23, "HushSlipper", (arena, walker, since) -> {
             boolean held = Hush.isHeld(walker.player());
             slips[0] += was[0] && !held ? 1 : 0;
             was[0] = held;
             arena.pace(walker.player(), 8, since % 26 < 20 ? 0 : 6);
+            hurt[0] |= walker.player().getHealth() < walker.player().getMaxHealth();
             heldFor[0] = held ? heldFor[0] + 1 : 0;
             if (heldFor[0] >= 3) {
                 expect(
@@ -1004,10 +1007,7 @@ public class HushTest {
             }
             if (since == 130) {
                 expect(helper, slips[0] >= 3, "it should have slipped off them %d times", slips[0]);
-                expect(
-                        helper,
-                        walker.player().getHealth() < walker.player().getMaxHealth(),
-                        "five holds of 20 ticks should have hurt");
+                expect(helper, hurt[0], "five holds of 20 ticks should have hurt");
                 arena.succeed();
             }
         });
@@ -1206,35 +1206,96 @@ public class HushTest {
                 });
     }
 
+    /** A pilot who is held as they push into the wreck reads how to get free, not to get out. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aHeldPilotIsNotToldToGetOut(GameTestHelper helper) {
+        MockPlayer[] pilot = {null};
+        PodEntity[] pod = {null};
+        int[] heldAt = {-1};
+        long[] toldBefore = {0};
+        HushArena.start(
+                helper,
+                9,
+                arena -> {
+                    pod[0] = arena.pod(PodRegistry.POD, 3, 0);
+                    pilot[0] = arena.person("HushPusher", 4, 4);
+                    expect(helper, pilot[0].player().startRiding(pod[0]), "the pilot boards");
+                    PodGrowth.set(arena.badger(), new PodGrowth.State(20, true));
+                },
+                arena -> {
+                    pilot[0].setInput(FORWARD);
+                    String line = Component.translatable("creature.deepcharter.hush_get_out")
+                            .getString();
+                    long told = pilot[0].actionBarMessages().stream()
+                            .filter(m -> m.getString().equals(line))
+                            .count();
+                    if (heldAt[0] < 0) {
+                        pod[0].setPos(arena.at(3, 0));
+                        if (Hush.isHeld(pod[0])) {
+                            heldAt[0] = arena.ticks();
+                        }
+                        expect(helper, arena.ticks() < DOWN_TICKS, "it should take the pod, it is at %s", arena.lobe());
+                    } else if (arena.ticks() - heldAt[0] == 3) {
+                        toldBefore[0] = told;
+                        expect(helper, told > 0, "before that they are told to get out");
+                    } else if (arena.ticks() - heldAt[0] == 220) {
+                        expect(helper, Hush.isHeld(pod[0]), "a pod that strains stays held");
+                        expect(helper, told == toldBefore[0], "the held are told to get out %s times", told);
+                        arena.succeed();
+                    }
+                });
+    }
+
     /**
      * A pod held in the air goes with its lone pilot as they log off, and comes back with them: it is set down then as
      * it would have been, for no hull.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aHeldPodWhosePilotLogsOffIsSetDownAsItComesBack(GameTestHelper helper) {
+        podLeavesAndComesBack(helper, 29, "HushLeaver", false);
+    }
+
+    /** So does one whose pilot logs off while it is being set down, at its full speed. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodThatIsBeingSetDownGoesOnSinkingAsItComesBack(GameTestHelper helper) {
+        podLeavesAndComesBack(helper, 30, "HushSinker", true);
+    }
+
+    /** The Hush takes a flying pod; its pilot logs off in the hold, or {@code sinking}, and it loads again. */
+    private static void podLeavesAndComesBack(GameTestHelper helper, int hall, String name, boolean sinking) {
         MockPlayer[] pilot = {null};
         PodEntity[] pod = {null};
         CompoundTag[] saved = {null};
+        float[] hull = {0};
+        int[] freedAt = {-1};
         int[] backAt = {-1};
         HushArena.start(
                 helper,
-                29,
+                hall,
                 arena -> {
                     pod[0] = arena.pod(PodRegistry.PROSPECTOR, 8, 0);
-                    pilot[0] = arena.person("HushLeaver", 8, 4);
+                    pilot[0] = arena.person(name, 8, 4);
                     expect(helper, pilot[0].player().startRiding(pod[0]), "the pilot boards");
                     arena.wake();
                 },
                 arena -> {
                     if (saved[0] == null) {
-                        pilot[0].setInput(JUMP);
-                        pod[0].setPos(arena.at(8, 0).add(0, FLYING_BLOCKS, 0));
-                        pod[0].setDeltaMovement(Vec3.ZERO);
-                        if (Hush.isHeld(pod[0])) {
+                        boolean held = Hush.isHeld(pod[0]);
+                        if (!held && freedAt[0] < 0) {
+                            pilot[0].setInput(JUMP);
+                            pod[0].setPos(arena.at(8, 0).add(0, FLYING_BLOCKS, 0));
+                            pod[0].setDeltaMovement(Vec3.ZERO);
+                        } else if (held && sinking) {
+                            pilot[0].releaseInput();
+                            freedAt[0] = arena.ticks();
+                        } else if (held || arena.ticks() - freedAt[0] == 20) {
+                            double speed = pod[0].getDeltaMovement().y;
+                            expect(helper, !sinking || speed < -0.17, "it sinks at its full speed, at %s", speed);
                             TagValueOutput output = TagValueOutput.createWithContext(
                                     ProblemReporter.DISCARDING, arena.level().registryAccess());
                             pod[0].saveWithoutId(output);
                             saved[0] = output.buildResult();
+                            hull[0] = pod[0].hull();
                             pilot[0].leave();
                             expect(helper, pod[0].isRemoved(), "the game takes the pod of a lone pilot along");
                         }
@@ -1253,14 +1314,12 @@ public class HushTest {
                         arena.level().addFreshEntity(back);
                         backAt[0] = arena.ticks();
                     } else if (pod[0].onGround()) {
-                        float hull = pod[0].hull();
+                        float left = pod[0].hull();
                         pod[0].discard();
-                        expect(
-                                helper,
-                                arena.ticks() - backAt[0] > 60,
-                                "it fell in %d ticks",
-                                arena.ticks() - backAt[0]);
-                        expect(helper, hull == pod[0].maxHull(), "the way down cost hull: %s", hull);
+                        int took = arena.ticks() - backAt[0];
+                        // Twenty ticks of the way down are behind the one that sank.
+                        expect(helper, took > 45, "it fell in %d ticks", took);
+                        expect(helper, left == hull[0], "the way down cost hull: %s of %s", left, hull[0]);
                         arena.succeed();
                     }
                     expect(helper, backAt[0] < 0 || arena.ticks() - backAt[0] < 400, "it should be down by now");

@@ -25,4 +25,5 @@ The Hush ([#920](https://github.com/pkeppeler/deepcharter/issues/920)) is a memb
 - The skin has no collision: a pod or a person passes through it where it rests, and only the tip holds.
 - A change to `HushShape` changes both sides at once. A client whose build has another shape would draw the skin elsewhere than the server has it, so both must run the same one.
 - Nothing hits it by an entity query. A charge reaches it through `PodCharge.BLASTED`, and a new weapon that should reach it needs its own call.
+- The client draws it only where the cavern is open, asked of the blocks round each corner. Known limit: a room dug or built at its height with six blocks of air and more round a corner of it shows a patch. No bore, tunnel or crossing of tunnels does.
 - A sonar ping gives no echo of it.

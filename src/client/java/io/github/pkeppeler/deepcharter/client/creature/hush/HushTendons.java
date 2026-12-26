@@ -38,13 +38,19 @@ final class HushTendons {
     private HushTendons() {}
 
     static void submit(
-            LevelRenderContext context, ClientLevel level, Vec3 camera, double rest, float partial, RenderType skin) {
+            LevelRenderContext context,
+            ClientLevel level,
+            Vec3 camera,
+            double rest,
+            float partial,
+            RenderType skin,
+            int order) {
         for (Entity entity : level.entitiesForRendering()) {
             if (entity instanceof PodEntity pod && PodGrowth.holds(pod)) {
                 int standing =
                         HushTuning.DEFAULT.growth().standing(PodGrowth.of(pod).cutsLeft());
                 context.submitNodeCollector()
-                        .order(HushRenderer.SKIN)
+                        .order(order)
                         .submitCustomGeometry(
                                 context.poseStack(),
                                 skin,
