@@ -75,10 +75,12 @@ public final class RefusalScene {
                 context,
                 "the button " + label,
                 client -> client.gui.screen() != null && button(client, label).isPresent(),
-                client -> ClientChecks.buttons(screen(client)).stream()
-                        .map(ClientChecks::labelOf)
-                        .toList()
-                        .toString());
+                client -> client.gui.screen() == null
+                        ? "no page open"
+                        : ClientChecks.buttons(screen(client)).stream()
+                                .map(ClientChecks::labelOf)
+                                .toList()
+                                .toString());
         context.clickScreenButton(context.computeOnClient(
                 client -> button(client, label).orElseThrow().getMessage().getString()));
     }
@@ -96,7 +98,7 @@ public final class RefusalScene {
                 context,
                 "the page saying '" + words + "' in the refusal's colour",
                 client -> client.gui.screen() != null && refusals(client).contains(words),
-                client -> "the page says " + drawn(client));
+                RefusalScene::said);
     }
 
     /** What the page draws in the refusal's colour, its rows joined, with the pointer where it is. */
@@ -106,6 +108,11 @@ public final class RefusalScene {
                 .filter(line -> line.color() == colour)
                 .map(DrawnText.Drawn::text)
                 .collect(Collectors.joining(" "));
+    }
+
+    /** What the page says, for a wait that failed; a page that has closed is what it reports. */
+    public static String said(Minecraft client) {
+        return client.gui.screen() == null ? "no page open" : "the page says " + drawn(client);
     }
 
     public static List<String> drawn(Minecraft client) {

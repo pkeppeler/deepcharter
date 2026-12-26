@@ -8,10 +8,10 @@ status: accepted
 
 ## Decision
 
-- **The view that answers a press carries the refusal** (`TerminalView.refusal`). `Terminals.act` fills it for every refusal that leaves the page something to show: the action's own handler, no power, a shut building, an unknown action. There is one `TerminalActions.register`, and an action asks for nothing. A check that belongs to every terminal returns its line from `Terminals.run` and needs no packet of its own.
+- **The view that answers a press carries the refusal** (`TerminalView.Answer.Refused`). `Terminals.act` fills it for every refusal that leaves the page something to show: the action's own handler, no power, a shut building, an unknown action. There is one `TerminalActions.register`, and an action asks for nothing. A check that belongs to every terminal returns its line from `Terminals.run` and needs no packet of its own.
 - **`TerminalViewScreen` is the base class of every page and draws the line itself**: in the refusal colour, on up to two rows right under the header, in place of the greeting. No button moves. What the greeting says that a press needs (a price, or what the charter owes) keeps the second row while the refusal takes one (`keptOfGreeting`). The line goes with the next answer that refuses nothing, or when the page turns. The write-off page has terms and no greeting, so its text starts lower while a refusal stands.
 - **A refusal that ends the page closes it** (`TerminalClosedPayload`): out of reach, no terminal, no charter, unreadable data. The line is on the action bar, which is then in view.
-- **The action bar still gets every line.** It is what a player reads who closed the page before the answer came. No answer to a press opens a page, a refused one or a done one: only the answer to an opening does (`TerminalView.opens`).
+- **The action bar still gets every line.** It is what a player reads who closed the page before the answer came. No answer to a press opens a page, a refused one or a done one: only the answer to an opening does (`TerminalView.Answer.Opened`).
 - **Rejected: a line among the view's notices.** Notices push the page down, and a page that is opened from another kept a refusal that was no longer true.
 - **Rejected: a packet of its own for the line.** The page has to show the state that refused the press too, and two packets can arrive with a frame between them.
 

@@ -129,7 +129,7 @@ public class RefusalOnScreenClientTest implements FabricClientGameTest {
                 client -> RefusalScene.refusals(client).contains("Your inventory is full")
                         && RefusalScene.drawn(client).stream().anyMatch(line -> line.endsWith("007"))
                         && RefusalScene.drawn(client).stream().anyMatch(line -> line.endsWith("A LITRE.")),
-                client -> "the page says " + RefusalScene.drawn(client));
+                RefusalScene::said);
         // tick-wait: a page that rebuilds late, on its own tick, would wipe it only after the first frame
         context.waitTicks(20);
         RefusalScene.awaitRefusal(context, "Your inventory is full");
@@ -238,7 +238,7 @@ public class RefusalOnScreenClientTest implements FabricClientGameTest {
                 "the page no longer saying '" + words + "'",
                 client -> client.gui.screen() != null
                         && !RefusalScene.refusals(client).contains(words),
-                client -> "the page says " + RefusalScene.drawn(client));
+                RefusalScene::said);
     }
 
     private static long account(MinecraftServer server) {
