@@ -47,3 +47,4 @@
 - **A screen that another opens over and returns to is reused:** whatever `removed()` releases, showing it again restores, with a test that returns to it and then sees something new arrive (`ExploredViewScreen`, #2289).
 - Vanilla container gestures loop over all `menu.slots` without asking `isActive`: a hidden slot refuses them itself.
 - **Screens:** a screen that hands control back to a container screen on a mouse press does it on the release instead, or the release reaches the container with the carried stack (`RecipeConsoleScreen`).
+- **`StringSplitter.splitLines` returns no lines for an empty string;** code that wraps lang text never assumes a first line.

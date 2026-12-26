@@ -513,9 +513,11 @@ public final class TransmissionHud {
         return last;
     }
 
+    /** The lines of {@code text}, and one empty line for an empty text, which the splitter gives none. */
     private static List<String> wrap(Font font, String text, int width) {
-        return font.getSplitter().splitLines(FormattedText.of(text), width, Style.EMPTY).stream()
+        List<String> lines = font.getSplitter().splitLines(FormattedText.of(text), width, Style.EMPTY).stream()
                 .map(FormattedText::getString)
                 .toList();
+        return lines.isEmpty() ? List.of("") : lines;
     }
 }

@@ -63,7 +63,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Client GameTest for #1476: the transmission panel, shown to a seated pilot, covers no part of the HUD that is drawn,
  * the cockpit's gauge titles first, on the GUI of every common window at every GUI scale
- * ({@link CockpitHudClientTest#WINDOWS}) but the two with no such room ({@link #NO_ROOM}). The account line and the
+ * ({@link CockpitHudClientTest#WINDOWS}) but the one with no such room ({@link #NO_ROOM}). The account line and the
  * held item's name step aside where the panel has no other room. Once placed, the panel holds its place while it is
  * clear. The founding's welcome, t01, is the panel a new pilot meets first, and the longest of the opening ones.
  *
@@ -82,16 +82,10 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
     /** The narrowest GUI the cockpit is drawn on, which no window in the list gives: 640 x 480 at GUI scale 2. */
     private static final int[] NARROWEST = {320, 240};
     /**
-     * What the panel may cover on the two GUIs with no room clear of the whole HUD, and nothing else anywhere. On 320
-     * x 240 t01 is taller than the room under the gauge titles beside the scanner's bezel, and narrowed to fit there it
-     * is taller than the screen: it covers the scanner and the hotbar's left slots and leaves every reading clear. On
-     * 342 x 256 (1024 x 768 at GUI scale 3) it fits beside the bezel only by reaching the hotbar.
+     * What the panel may cover where it has no room clear of the whole HUD, and nothing else anywhere. On 342 x 256
+     * (1024 x 768 at GUI scale 3) t01 fits beside the scanner's bezel only by reaching the hotbar.
      */
-    private static final Map<List<Integer>, Set<String>> NO_ROOM = Map.of(
-            List.of(NARROWEST[0], NARROWEST[1]),
-            Set.of("cockpit scanner window", "cockpit scanner bezel", "hotbar"),
-            List.of(342, 256),
-            Set.of("hotbar"));
+    private static final Map<List<Integer>, Set<String>> NO_ROOM = Map.of(List.of(342, 256), Set.of("hotbar"));
 
     private static final String ON_FOOT = "on foot";
     private static final String IN_POD = "in a pod";
@@ -341,6 +335,9 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                     TransmissionOverlay.tick();
                     List<HudKeepClear.Rect> parts = HudKeepClear.rects(client, NARROWEST[0], NARROWEST[1]);
                     HudKeepClear.Rect panel = panel(client, NARROWEST[0], NARROWEST[1]);
+                    require(
+                            parts.stream().anyMatch(part -> part.what().equals("suit gauge")),
+                            "the suit gauge is on screen under " + body.name());
                     parts.stream()
                             .filter(part -> part.what().equals("suit gauge") && panel.overlaps(part))
                             .forEach(part -> problems.add(

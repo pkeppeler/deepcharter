@@ -43,7 +43,8 @@ import net.minecraft.world.phys.HitResult;
  *
  * <p>Stills for #1128, at 427 x 240 and 320 x 240: t15, the longest header, in the pilot's seat, then t01_road and
  * t17 on foot under water in the unbuilt depth, between the suit gauge and vanilla's hearts and food. Then both of
- * those in the client test's worst case.
+ * those in the client test's worst case, and t01_road
+ * with the block readout up.
  */
 public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
     private static final int X = 7600;
@@ -160,6 +161,7 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
                 refill(singleplayer);
                 panelStills(context, "t17", "on-foot");
                 worstCaseStills(context, singleplayer);
+                readoutStills(context, singleplayer);
             } finally {
                 EvidencePins.reset();
             }
@@ -193,6 +195,23 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
                 bind(TransmissionLogKeys.OPEN, TransmissionLogKeys.OPEN.getDefaultKey());
             });
         }
+    }
+
+    /** t01_road with the block readout up, over a rock the hand cannot dig: what takes the room under the panel. */
+    private void readoutStills(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            BlockPos ahead = BlockPos.containing(
+                    player.getEyePosition().add(player.getLookAngle().scale(2)));
+            player.level().setBlock(ahead, Blocks.STONE.defaultBlockState(), 3);
+        });
+        ClientWait.until(
+                context,
+                "a block in reach",
+                client -> client.hitResult != null && client.hitResult.getType() == HitResult.Type.BLOCK);
+        context.waitTicks(5); // tick-wait: its readout comes up
+        refill(singleplayer);
+        panelStills(context, "t01_road", "readout");
     }
 
     private static void bind(KeyMapping mapping, InputConstants.Key key) {
