@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -68,6 +69,11 @@ public final class CatalystShop {
             return Optional.of(unpaid.get().message());
         }
         inventory.add(stack);
+        // Not stack.getItem(): add() empties the stack.
+        Terminals.say(
+                context.player(),
+                Terminals.packed(
+                        context.player(), OreRegistry.item(catalyst.get().ore())));
         return Optional.empty();
     }
 }
