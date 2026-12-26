@@ -19,8 +19,8 @@ import net.minecraft.util.Mth;
  * ripples that still cross the skin. The resting skin needs nothing from the server ({@link HushShape}).
  */
 public final class ClientHush {
-    /** Ticks a ripple crosses the skin for. */
-    static final int RIPPLE_TICKS = 40;
+    /** Ticks a ripple crosses the skin for; one stronger than 1 that much longer. */
+    private static final int RIPPLE_TICKS = 40;
     /** The most ripples kept: the oldest goes first. */
     private static final int MOST_RIPPLES = 16;
     /** Share of the way to the server's last state that a lobe goes each tick. */
@@ -35,12 +35,16 @@ public final class ClientHush {
         /** How strongly it shows: 1 is a crest some 1 block high. */
         final double strength;
 
+        /** How long it crosses the skin for: a loud noise is seen to run far. */
+        final double ticks;
+
         int age;
 
         Ripple(HushRipplePayload from) {
             x = from.x();
             z = from.z();
             strength = Math.min(MOST, FAINTEST + from.loud() / DOUBLED);
+            ticks = RIPPLE_TICKS * Math.max(1, strength);
         }
     }
 
@@ -99,7 +103,7 @@ public final class ClientHush {
         if (client.isPaused()) {
             return;
         }
-        RIPPLES.removeIf(ripple -> ++ripple.age >= RIPPLE_TICKS);
+        RIPPLES.removeIf(ripple -> ++ripple.age >= ripple.ticks);
         LOBES.values().removeIf(lobe -> {
             lobe.before = lobe.now;
             if (++lobe.silent > SILENT_TICKS) {

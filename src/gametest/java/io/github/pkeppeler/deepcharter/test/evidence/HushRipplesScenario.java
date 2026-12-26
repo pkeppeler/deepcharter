@@ -33,6 +33,9 @@ public class HushRipplesScenario extends EvidenceScenario {
     /** Ticks after a ripple starts at which its crest stands well out from its middle. */
     private static final int STILL_AFTER = 12;
 
+    /** As that for a noise that is over at once: its frames take ticks of their own. */
+    private static final int SOON_AFTER = 6;
+
     /** Ticks between two ripples of a noise that goes on ({@code HushEar}). */
     private static final int RIPPLE_EVERY = 20;
 
@@ -90,7 +93,7 @@ public class HushRipplesScenario extends EvidenceScenario {
                 dace.setSprinting(true);
                 pace(dace, tick, 0.28);
             });
-            noise(context, game, "A block broken by hand", "hush-ripples-3-a-block-broken", STILL_AFTER, tick -> {
+            noise(context, game, "A block broken by hand", "hush-ripples-3-a-block-broken", SOON_AFTER, tick -> {
                 if (tick % BREAK_EVERY == 0) {
                     // SHORTCUT: the block is set down for the hand to break, and breaks at once.
                     BlockPos block = BlockPos.containing(stage).offset(2, 0, 0);
@@ -98,7 +101,7 @@ public class HushRipplesScenario extends EvidenceScenario {
                     dace.gameMode.destroyBlock(block);
                 }
             });
-            noise(context, game, "A sonar ping", "hush-ripples-4-a-sonar-ping", STILL_AFTER, tick -> {
+            noise(context, game, "A sonar ping", "hush-ripples-4-a-sonar-ping", SOON_AFTER, tick -> {
                 if (tick == 0 && PodSonar.ping(pod[0]) != PodSonar.Result.PINGED) {
                     throw new AssertionError("the pod should ping");
                 }

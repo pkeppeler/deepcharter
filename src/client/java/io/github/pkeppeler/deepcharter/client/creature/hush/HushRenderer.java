@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -64,6 +65,21 @@ public final class HushRenderer {
 
     private static final double[] SAG = new double[SIDE * SIDE];
     private static final long[] SAG_KEY = new long[SIDE * SIDE];
+    /** Whether the skin hangs at each corner, the corner that says so, and the game time at which it was looked at. */
+    private static final boolean[] OPEN = new boolean[SIDE * SIDE];
+
+    private static final long[] OPEN_KEY = new long[SIDE * SIDE];
+    private static final long[] OPEN_AT = new long[SIDE * SIDE];
+    /** Ticks after which a corner is looked at again, for what has been dug or built there. */
+    private static final int OPEN_TICKS = 40;
+    /** Blocks of air each way that make a place open, and of the eight ways how many: a bore or a tunnel has fewer. */
+    private static final int OPEN_BLOCKS = 6;
+
+    private static final int OPEN_WAYS = 3;
+    /** Blocks a lobe is drawn down by where it is shown whatever is round it: what may hold a person is always seen. */
+    private static final double SHOWN = 0.5;
+
+    private static final boolean[] HANGS = new boolean[SIDE * SIDE];
     private static final float[] Y = new float[SIDE * SIDE];
     private static final float[] GLOW = new float[SIDE * SIDE];
 
@@ -71,6 +87,7 @@ public final class HushRenderer {
 
     public static void init() {
         Arrays.fill(SAG_KEY, Long.MIN_VALUE);
+        Arrays.fill(OPEN_KEY, Long.MIN_VALUE);
         LevelRenderEvents.COLLECT_SUBMITS.register(HushRenderer::submit);
         ClientHush.init();
     }
@@ -136,6 +153,9 @@ public final class HushRenderer {
         List<ClientHush.Ripple> ripples = ClientHush.ripples();
         int cx = (int) Math.round(camera.x / STEP);
         int cz = (int) Math.round(camera.z / STEP);
+        long now = level.getGameTime();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        Predicate<BlockPos> air = pos -> level.getBlockState(pos).isAir();
         for (int i = 0; i < SIDE; i++) {
             for (int j = 0; j < SIDE; j++) {
                 int gx = cx + i - REACH;
@@ -150,6 +170,7 @@ public final class HushRenderer {
                 double wave = wave(ripples, x, z, partial);
                 Y[i * SIDE + j] = (float) (rest + sag(gx, gz) - down - 0.9 * wave - camera.y);
                 GLOW[i * SIDE + j] = (float) (lit + wave);
+                HANGS[i * SIDE + j] = down > SHOWN || open(air, at, gx, gz, rest, now);
             }
         }
         return List.of(new Sheet(level, camera, cx, cz, false), new Sheet(level, camera, cx, cz, true));
@@ -170,7 +191,7 @@ public final class HushRenderer {
             double age = ripple.age + partial;
             double off = Math.hypot(x - ripple.x, z - ripple.z) - age * RIPPLE_SPEED;
             if (Math.abs(off) < CREST) {
-                double fade = Math.max(0, 1 - age / ClientHush.RIPPLE_TICKS);
+                double fade = Math.max(0, 1 - age / ripple.ticks);
                 wave += ripple.strength
                         * fade
                         * (Math.exp(-off * off / 5) + 0.5 * Math.exp(-(off + 5) * (off + 5) / 4));
@@ -179,8 +200,51 @@ public final class HushRenderer {
         return Math.min(ClientHush.MOST, wave);
     }
 
+    /** {@link #isOpen} at a corner of the resting skin, as it was found at most {@link #OPEN_TICKS} ago. */
+    private static boolean open(
+            Predicate<BlockPos> air, BlockPos.MutableBlockPos at, int gx, int gz, double rest, long now) {
+        int slot = slot(gx, gz);
+        long key = ChunkPos.pack(gx, gz);
+        // Looked at in turns, so that no frame looks at them all.
+        long due = OPEN_AT[slot] + OPEN_TICKS + slot % OPEN_TICKS;
+        if (OPEN_KEY[slot] != key || now >= due || now < OPEN_AT[slot]) {
+            OPEN_KEY[slot] = key;
+            OPEN_AT[slot] = now;
+            OPEN[slot] = isOpen(air, at, gx * STEP, rest + sag(gx, gz), gz * STEP);
+        }
+        return OPEN[slot];
+    }
+
+    /**
+     * Whether the skin hangs at (x, y, z): in the open cavern, and not in a shaft, a tunnel or a small room that was
+     * dug through a column of rock at that height.
+     */
+    // test-seam: HushClientTest asks it of shafts and walls of its own
+    public static boolean isOpen(Predicate<BlockPos> air, BlockPos.MutableBlockPos at, double x, double y, double z) {
+        int ways = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue;
+                }
+                int free = 0;
+                while (free <= OPEN_BLOCKS && air.test(at.set(x + dx * free, y, z + dz * free))) {
+                    free++;
+                }
+                if (free > OPEN_BLOCKS && ++ways >= OPEN_WAYS) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int slot(int gx, int gz) {
+        return Math.floorMod(gx, SIDE) * SIDE + Math.floorMod(gz, SIDE);
+    }
+
     private static double sag(int gx, int gz) {
-        int slot = Math.floorMod(gx, SIDE) * SIDE + Math.floorMod(gz, SIDE);
+        int slot = slot(gx, gz);
         long key = ChunkPos.pack(gx, gz);
         if (SAG_KEY[slot] != key) {
             SAG_KEY[slot] = key;
@@ -198,7 +262,9 @@ public final class HushRenderer {
                 for (int j = 1; j < SIDE - 2; j++) {
                     double ox = i - REACH;
                     double oz = j - REACH;
-                    if (ox * ox + oz * oz > (REACH - 1) * (REACH - 1)) {
+                    int at = i * SIDE + j;
+                    boolean hangs = HANGS[at] || HANGS[at + 1] || HANGS[at + SIDE] || HANGS[at + SIDE + 1];
+                    if (!hangs || ox * ox + oz * oz > (REACH - 1) * (REACH - 1)) {
                         continue;
                     }
                     corner(pose, vertices, under, i, j);

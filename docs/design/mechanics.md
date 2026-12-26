@@ -4279,9 +4279,9 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Problem.** The Badger lay in its shrine for whoever walked up with a tow line. CREATURES section 6 sets the Quiet's boss over it: a pale membrane across the cavern's roof that hears, lowers toward the loudest thing and crushes what it reaches. It is the first boss, so it also has to teach what a boss is here: driven off, never killed, and a gate on the ladder, not on the depth.
 
-**The skin.** It has no blocks and no entity. `HushShape` is a height over every column of the Quiet, the same numbers on the server, which decides what it touches, and on the client, which draws it: tendons on a jittered lattice, a sag between them, and a lobe drawn down out of it. It hangs a mean 48 rows over the zone's lowest row, about 29 over the shrine's floor, because the Quiet's fog closes at 48 blocks: a skin at the roof, 62 up, would never be seen. It is over the whole Quiet. A pod or a person passes through it where it rests.
+**The skin.** It has no blocks and no entity. `HushShape` is a height over every column of the Quiet, the same numbers on the server, which decides what it touches, and on the client, which draws it: tendons on a jittered lattice, a sag between them, and a lobe drawn down out of it. It hangs a mean 48 rows over the zone's lowest row, about 29 over the shrine's floor, because the Quiet's fog closes at 48 blocks: a skin at the roof, 62 up, would never be seen. It is over the whole Quiet. A pod or a person passes through it where it rests. It is drawn only where the cavern is open: about 4% of its height is basalt column, and a shaft or a small room dug in one shows none of it, but a lobe that comes down is always shown.
 
-**What it hears.** Every noise in the Quiet shows as a ripple across the skin over it, whether or not the Hush is awake, so a crew has seen what ripples before anything comes down.
+**What it hears.** Every noise in the Quiet shows as a ripple across the skin over it, seen and heard from the floor, stronger and longer the louder it is, whether or not the Hush is awake, so a crew has seen what ripples before anything comes down.
 
 | Noise | Loudness |
 |---|---|

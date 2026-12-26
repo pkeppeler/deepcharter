@@ -8,11 +8,13 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
@@ -61,6 +63,34 @@ public class HushClientTest implements FabricClientGameTest {
                 }
             });
             context.runOnClient(client -> checkView(rest));
+            checkOpen();
+        }
+    }
+
+    /** The skin hangs in a cavern up to its walls, and not in what a crew digs through rock at its height. */
+    private static void checkOpen() {
+        expectOpen("a cavern", pos -> true, 0.5, true);
+        expectOpen("a cavern, a block from its wall", pos -> pos.getX() < 2, 0.5, true);
+        expectOpen("solid rock", pos -> false, 0.5, false);
+        expectOpen("a pod's shaft", pos -> within(pos.getX(), 1) && within(pos.getZ(), 1), 0.5, false);
+        expectOpen("a Badger's shaft", pos -> within(pos.getX(), 2) && within(pos.getZ(), 2), 2.5, false);
+        expectOpen("a tunnel", pos -> within(pos.getX(), 1), 0.5, false);
+        expectOpen(
+                "a shaft in a column seven blocks wide",
+                pos -> !within(pos.getX(), 3)
+                        || !within(pos.getZ(), 3)
+                        || (within(pos.getX(), 1) && within(pos.getZ(), 1)),
+                0.5,
+                false);
+    }
+
+    private static boolean within(int block, int blocks) {
+        return Math.abs(block) <= blocks;
+    }
+
+    private static void expectOpen(String where, Predicate<BlockPos> air, double x, boolean open) {
+        if (HushRenderer.isOpen(air, new BlockPos.MutableBlockPos(), x, 0, 0.5) != open) {
+            throw new AssertionError("the skin hangs in " + where + ": " + !open);
         }
     }
 
