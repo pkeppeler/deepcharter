@@ -11,6 +11,7 @@ status: accepted
 - **A click that shows another page or sheet holds its button's place for 250 ms**, vanilla's double-click time: a click there does nothing, on the terminal page or the recipe console that it lands on (`DoubleClickHold`).
 - **A page gets this by leaving through `setScreen` or `turnPage`.** A button that pages a list and stays where it was calls `stepPage`, so a quick run of clicks on it all count.
 - **The recipe console is held too**, though it is no terminal page: the upgrade terminal opens it, and it leaves on a click on its title or off its casing, where BUY and CLOSE can lie under the pointer. It holds a small square round the click, having no button there.
+- **The spec sheet screen is held the same way** (#2613): it opens over the fuel pump, the shops and the recipe console, where CLOSE and the space off its card lie on buttons. CLOSE, a click off the card and the Recipes link hold a square round the click (`holdSpot`, shared with the console). Only a terminal page and the recipe console ask the hold, so the chest, the pod and the inventory under a sheet behave as before.
 - **Not chosen: CLOSE and BACK in different places.** It would move buttons on several pages, every new page would have to keep to it, and it does nothing for WITHDRAW ORE or the crew list.
 
 ## Consequences
