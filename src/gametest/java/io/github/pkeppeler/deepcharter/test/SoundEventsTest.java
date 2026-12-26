@@ -65,6 +65,14 @@ public class SoundEventsTest {
             "creature.tally_clamp",
             "creature.tally_break",
             "creature.tally_take",
+            "creature.undertow_stir",
+            "creature.undertow_draw",
+            "creature.undertow_coil",
+            "creature.undertow_cut",
+            "creature.undertow_hurt",
+            "creature.undertow_throw",
+            "creature.undertow_wall",
+            "creature.undertow_sink",
             "creature.retained_dread",
             "pod.engine_idle",
             "pod.engine_drive",
@@ -267,6 +275,7 @@ public class SoundEventsTest {
                 || path.equals("terminal.online")
                 || path.startsWith("town.")
                 || path.equals("creature.tally_take")
+                || path.startsWith("creature.undertow_")
                 || path.equals("creature.retained_dread")
                 || path.equals("fuel.return_chime")
                 || path.startsWith("pad.")

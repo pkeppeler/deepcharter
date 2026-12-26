@@ -125,6 +125,11 @@ public class SoundRangeTest {
 
         LOUDER.put(DeepSound.CREATURE_DRIFTER_HISS, 1.6f); // Drifter.HISS_VOLUME_DRAWN
         LOUDER.put(DeepSound.CREATURE_DRIFTER_BURST, 1.5f); // Drifter's burst
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_STIR, 5f); // UndertowSound.LAIR
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_SINK, 5f); // UndertowSound.LAIR
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_DRAW, 3f); // UndertowSound.SHAPE
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_HURT, 3f); // UndertowSound.SHAPE
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_THROW, 3f); // UndertowSound.SHAPE
         LOUDER.put(DeepSound.DRILL_PLASTIC, 4f); // PodCharge.BLAST_VOLUME: heard as far as a launcher fires
         LOUDER.put(DeepSound.TOOL_WINCH, 1.2f); // PodTether: a winch that hauls is loud
         LOUDER.put(DeepSound.TOOL_DECOY, 3f); // ThrownKitEntity.DECOY_VOLUME: a decoy draws from far off
@@ -183,6 +188,14 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_DRIFTER_BURST, 16.8f);
         FADES.put(DeepSound.TOOL_WINCH, 19.2f);
         FADES.put(DeepSound.STALK_COLLAPSE, 19.2f);
+        // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it lies,
+        // some
+        // 20 blocks from the pod it draws, to the crewmate's pod beyond.
+        FADES.put(DeepSound.CREATURE_UNDERTOW_STIR, 80f);
+        FADES.put(DeepSound.CREATURE_UNDERTOW_SINK, 80f);
+        FADES.put(DeepSound.CREATURE_UNDERTOW_DRAW, 38.4f);
+        FADES.put(DeepSound.CREATURE_UNDERTOW_HURT, 48f);
+        FADES.put(DeepSound.CREATURE_UNDERTOW_THROW, 48f);
         // As the bell it was: a thrower 40 blocks off, as far as it draws a creature, hears it plainly.
         FADES.put(DeepSound.TOOL_DECOY, 576f);
     }

@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -73,6 +74,24 @@ public final class UndertowScene {
         return level.getBlockState(at).is(Blocks.WATER);
     }
 
+    /** Founds the crew's charter with {@code director}, unless they have one. */
+    public static void found(MinecraftServer server, ServerPlayer director) {
+        if (Charters.charterOfOrThrow(server, director.getUUID()).isEmpty()) {
+            Charters.found(server, director.getUUID(), "Pell, Orrin and Dace");
+        }
+    }
+
+    /** Signs {@code hand} on to the charter of {@code director}, so that they may board its pod. */
+    public static void signOn(MinecraftServer server, ServerPlayer director, ServerPlayer hand) {
+        CharterId charter = Charters.charterOfOrThrow(server, director.getUUID())
+                .orElseThrow()
+                .id();
+        if (Charters.setOpen(server, director.getUUID(), true).isPresent()
+                || Charters.signOn(server, hand.getUUID(), charter).isPresent()) {
+            throw new AssertionError("the crewmate could not sign on");
+        }
+    }
+
     /** A crew's pod at {@code place}, with {@code parts} on it, {@code riders} aboard in that order. */
     // seats-pod: adds the pod and seats its riders
     public static PodEntity pod(
@@ -82,9 +101,7 @@ public final class UndertowScene {
             Map<ComponentTrack, Integer> parts,
             ServerPlayer... riders) {
         ServerPlayer first = riders[0];
-        if (Charters.charterOfOrThrow(level.getServer(), first.getUUID()).isEmpty()) {
-            Charters.found(level.getServer(), first.getUUID(), "Pell, Orrin and Dace");
-        }
+        found(level.getServer(), first);
         CharterId charter = Charters.charterOfOrThrow(level.getServer(), first.getUUID())
                 .orElseThrow()
                 .id();

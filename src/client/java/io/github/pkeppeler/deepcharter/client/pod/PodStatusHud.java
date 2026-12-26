@@ -283,35 +283,27 @@ public final class PodStatusHud {
     }
 
     /** What the Undertow (#922) does to the pod now, and what the one at the controls can do about it. */
-    public static List<Component> undertowLines(PodEntity pod) {
+    public static Optional<Component> undertowLine(PodEntity pod) {
         UndertowSigns.Signs signs = UndertowSigns.of(pod);
+        String line = "hud.deepcharter.pod.undertow_";
         return switch (signs.does()) {
-            case NOTHING -> List.of();
-            case STIRS -> List.of(Component.translatable("hud.deepcharter.pod.undertow_stirs", signs.seconds()));
-            case DRIFTS ->
-                List.of(
-                        Component.translatable("hud.deepcharter.pod.undertow_drifts", signs.seconds()),
-                        Component.translatable("hud.deepcharter.pod.undertow_pulls_fix"));
-            case PULLS ->
-                List.of(
-                        Component.translatable("hud.deepcharter.pod.undertow_pulls"),
-                        Component.translatable("hud.deepcharter.pod.undertow_pulls_fix"));
-            case SHELTERED -> List.of(Component.translatable("hud.deepcharter.pod.undertow_sheltered"));
-            case COILS ->
-                List.of(
+            case NOTHING -> Optional.empty();
+            case STIRS -> Optional.of(Component.translatable(line + "stirs", signs.seconds()));
+            case DRIFTS -> Optional.of(Component.translatable(line + "drifts", signs.seconds()));
+            case PULLS -> Optional.of(Component.translatable(line + "pulls"));
+            case SHELTERED -> Optional.of(Component.translatable(line + "sheltered"));
+            case COILS -> {
+                Component drill = Component.keybind("key.sprint");
+                if (!PodEvents.isPowered(pod)) {
+                    yield Optional.of(Component.translatable(line + "dry"));
+                }
+                yield Optional.of(
                         signs.seconds() > 0
-                                ? Component.translatable(
-                                        "hud.deepcharter.pod.undertow_coils", signs.coils(), signs.seconds())
-                                : Component.translatable("hud.deepcharter.pod.undertow_crushes", signs.coils()),
-                        PodEvents.isPowered(pod)
-                                ? Component.translatable(
-                                        "hud.deepcharter.pod.undertow_cut_fix", Component.keybind("key.sprint"))
-                                : Component.translatable("hud.deepcharter.pod.undertow_dry_fix"));
-            case GATHERS ->
-                List.of(
-                        Component.translatable("hud.deepcharter.pod.undertow_gathers", signs.seconds()),
-                        Component.translatable("hud.deepcharter.pod.undertow_gathers_fix"));
-            case THROWS -> List.of(Component.translatable("hud.deepcharter.pod.undertow_throws"));
+                                ? Component.translatable(line + "coils", signs.seconds(), drill)
+                                : Component.translatable(line + "crushes", signs.coils(), drill));
+            }
+            case GATHERS -> Optional.of(Component.translatable(line + "gathers", signs.seconds()));
+            case THROWS -> Optional.of(Component.translatable(line + "throws"));
         };
     }
 
@@ -539,14 +531,11 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.undertow_stirs", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.undertow_drifts", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.undertow_pulls", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.undertow_pulls_fix", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.undertow_sheltered", Kind.INFO),
             Map.entry("hud.deepcharter.pod.undertow_coils", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.undertow_crushes", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.undertow_cut_fix", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.undertow_dry_fix", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.undertow_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.undertow_gathers", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.undertow_gathers_fix", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.undertow_throws", Kind.ALERT));
 
     /** A line of the readout and the colour it is drawn in. */
@@ -578,7 +567,7 @@ public final class PodStatusHud {
         refuelLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
-        undertowLines(pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        undertowLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         airLine(player, pod).ifPresent(line -> readout.add(new Line(line, airColor(player, look))));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));

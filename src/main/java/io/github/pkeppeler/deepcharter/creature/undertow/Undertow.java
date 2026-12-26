@@ -109,7 +109,7 @@ public final class Undertow {
         }
         UndertowFight fight = new UndertowFight(level, at.immutable(), Zones.span(band.get(), ZONE));
         AWAKE.computeIfAbsent(level.dimension(), key -> new ArrayList<>()).add(fight);
-        UndertowSound.STIR.at(level, Vec3.atCenterOf(at));
+        UndertowSound.stir(level, Vec3.atCenterOf(at));
         for (ServerPlayer player : fight.crew(level)) {
             player.sendSystemMessage(Component.translatable("creature.deepcharter.undertow_wakes"));
         }

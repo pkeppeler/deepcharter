@@ -34,5 +34,8 @@
   "creature.deepcharter.undertow_wall": "The water throws the pod into the rock.",
   "creature.deepcharter.undertow_struck": "The charge hurts it. Blows left to drive it down: %s",
   "creature.deepcharter.undertow_cut_free": "Cut free, and it feels it. Blows left to drive it down: %s",
-  "creature.deepcharter.undertow_over": "The Undertow goes down into the deep water and does not come back up. What it lay round is yours to take."
+  "creature.deepcharter.undertow_over": "The Undertow goes down into the deep water and does not come back up. What it lay round is yours to take.",
+  "creature.deepcharter.undertow_pulls_pod": "The water pulls. Get behind rock, or sprint away.",
+  "creature.deepcharter.undertow_gathers": "It thrashes. Get rock at your back, or drill in.",
+  "creature.deepcharter.undertow_cut": "It coils round the pod. Hold %s to cut it."
 }

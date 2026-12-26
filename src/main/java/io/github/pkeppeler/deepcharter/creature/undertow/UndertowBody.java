@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.creature.undertow;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -20,6 +21,11 @@ final class UndertowBody {
     private static final double COIL_GAP = 1.5;
     /** Points of the body in one coil. */
     private static final int COIL_POINTS = 5;
+
+    /** How far it winds to each side of its circle, as a share of it, and how often in one round. */
+    private static final double WINDING = 0.13;
+
+    private static final int WINDINGS = 5;
 
     private final UndertowTuning.Body tuning = UndertowTuning.DEFAULT.body();
     private final int low;
@@ -48,14 +54,23 @@ final class UndertowBody {
         return List.copyOf(points);
     }
 
+    /** The points where it is thickest, without its head's tip and its tail: where it can have its mouth. */
+    List<Vec3> thick() {
+        return IntStream.range(0, points.size())
+                .filter(i -> tuning.girthAt(i) >= tuning.girth() * 0.6)
+                .mapToObj(points::get)
+                .toList();
+    }
+
     Vec3 centre() {
         return centre;
     }
 
     private Vec3 onCircle(double at) {
-        // It rises and falls as it goes, so that two pings do not find it on one row.
-        double y = centre.y + 3 * Math.sin(at * 2);
-        return new Vec3(centre.x + radius * Math.cos(at), Mth.clamp(y, low, high), centre.z + radius * Math.sin(at));
+        // It rises and falls as it goes, so that two pings do not find it on one row, and it winds.
+        double y = Mth.clamp(centre.y + 3 * Math.sin(at * 2), low, high);
+        double out = radius * (1 + WINDING * Math.sin(at * WINDINGS));
+        return new Vec3(centre.x + out * Math.cos(at), y, centre.z + out * Math.sin(at));
     }
 
     /** One tick of its circle round {@code crew}: out of a coil, or after a throw, it swims back out to it. */

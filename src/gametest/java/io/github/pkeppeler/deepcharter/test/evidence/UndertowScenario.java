@@ -67,7 +67,15 @@ public class UndertowScenario extends EvidenceScenario {
                         level,
                         PodRegistry.PROSPECTOR,
                         place,
-                        Map.of(ComponentTrack.HULL, 3, ComponentTrack.LIGHTS, 3, ComponentTrack.SCANNER, 3),
+                        Map.of(
+                                ComponentTrack.HULL,
+                                3,
+                                ComponentTrack.LIGHTS,
+                                3,
+                                ComponentTrack.SCANNER,
+                                3,
+                                ComponentTrack.CONSOLE,
+                                3),
                         player);
             });
             ClientWait.until(

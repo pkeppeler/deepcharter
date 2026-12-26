@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -273,7 +274,8 @@ final class UndertowFight {
         return DrawSources.noiseTarget(level, decoy, NOWHERE).equals(decoy);
     }
 
-    /** The circle is over: it lies round a decoy, or draws from where the most open water leads to a pod. */
+    /** The circle is over: it lies round a decoy, or draws from the nearest thick part of its body with
+     * open water to a pod. */
     private void lieStill(ServerLevel level, List<PodEntity> pods) {
         if (lure != null) {
             body.coil(
@@ -286,7 +288,7 @@ final class UndertowFight {
         double reach = UndertowTuning.DEFAULT.draw().reach();
         Vec3 best = null;
         double nearest = reach;
-        for (Vec3 point : body.points()) {
+        for (Vec3 point : body.thick()) {
             for (PodEntity pod : pods) {
                 Vec3 middle = pod.getBoundingBox().getCenter();
                 double away = point.distanceTo(middle);
@@ -302,7 +304,7 @@ final class UndertowFight {
             return;
         }
         mouth = best;
-        UndertowSound.DRAW.at(level, mouth);
+        UndertowSound.draw(level, mouth);
         begin(Phase.DRAWS);
     }
 
@@ -428,7 +430,7 @@ final class UndertowFight {
         begin(Phase.COILS);
         held = new Held(pod.getUUID(), at, UndertowTuning.DEFAULT.coil().coils(), 0, 0, 0);
         body.coil(pod.getBoundingBox(), held.coils());
-        UndertowSound.COIL.at(level, pod.position());
+        UndertowSound.coil(level, pod.position());
     }
 
     /** One tick of its hold: the pod is kept where it is, the drill key cuts, and after the grace it crushes. */
@@ -455,7 +457,7 @@ final class UndertowFight {
             cut = 0;
             coils--;
             PodFuel.drain(pod, tuning.cutLitres(), PodTuning.DEFAULT.fuel().urgentFuelPercent());
-            UndertowSound.CUT.at(level, pod.position());
+            UndertowSound.cut(level, pod.position());
         }
         held = new Held(grip.pod(), grip.at(), coils, cut, grip.ticks() + 1, numb);
         if (coils <= 0) {
@@ -510,7 +512,7 @@ final class UndertowFight {
         mouth = body.points().stream()
                 .min(Comparator.comparingDouble(point -> point.distanceToSqr(at)))
                 .orElseThrow();
-        UndertowSound.HURT.at(level, mouth);
+        UndertowSound.hurt(level, mouth);
         blow(level, crew(level), "undertow_struck");
         if (phase != Phase.SINKS) {
             begin(Phase.THRASHES);
@@ -526,7 +528,7 @@ final class UndertowFight {
         LoadedBlocks blocks = new LoadedBlocks(level);
         boolean throwing = since >= tuning.warnTicks();
         if (since == tuning.warnTicks()) {
-            UndertowSound.THROW.at(level, mouth);
+            UndertowSound.thrown(level, mouth);
         }
         for (PodEntity pod : pods) {
             if (!isInReach(pod)) {
@@ -559,7 +561,7 @@ final class UndertowFight {
 
     private static void strikeRock(ServerLevel level, PodEntity pod, float share) {
         if (share > 0) {
-            UndertowSound.WALL.at(level, pod.position());
+            UndertowSound.wall(level, pod.position());
             HullLosses.take(pod, HullCause.UNDERTOW, pod.maxHull() * share);
             tellBlind(pod, Component.translatable("creature.deepcharter.undertow_wall"));
         }
@@ -632,43 +634,71 @@ final class UndertowFight {
 
     private void finish(ServerLevel level, List<ServerPlayer> crew) {
         begin(Phase.SINKS);
-        UndertowSound.SINK.at(level, body.centre());
+        UndertowSound.sink(level, body.centre());
         for (ServerPlayer player : crew) {
             player.sendSystemMessage(Component.translatable("creature.deepcharter.undertow_over"));
         }
     }
 
-    /** A phase has begun: each person is told what they can do about it, those who read the pod's gauges by these. */
+    /**
+     * A phase has begun: each person is told what they can do about it, but for those who read it on the pod's gauges,
+     * over which the action bar would lie.
+     */
     private void tellOf(List<ServerPlayer> crew, List<PodEntity> pods) {
         for (ServerPlayer player : crew) {
             PodEntity pod = player.getVehicle() instanceof PodEntity ridden && pods.contains(ridden) ? ridden : null;
-            boolean reads = pod != null && PodSeat.showsPodStatus(pod, player);
-            String line = switch (phase) {
-                case STIRS -> reads ? null : "undertow_stirs";
-                case DRAWS -> pod == null ? "undertow_pulls" : reads ? null : seatLine(pod, player);
-                case COILS -> pod == null || reads ? null : coilLine(pod, player);
-                case THRASHES, CIRCLES, LURED, SINKS -> null;
-            };
-            if (line != null) {
-                // action-bar: creature.deepcharter.undertow_stirs creature.deepcharter.undertow_pulls
-                // action-bar: creature.deepcharter.undertow_ping creature.deepcharter.undertow_fire
-                // action-bar: creature.deepcharter.undertow_coils
-                player.sendOverlayMessage(Component.translatable("creature.deepcharter." + line));
+            if (pod == null || !readsGauges(pod, player)) {
+                Component line = pod == null ? footLine() : seatLine(pod, player);
+                if (line != null) {
+                    // action-bar: creature.deepcharter.undertow_stirs creature.deepcharter.undertow_pulls
+                    // action-bar: creature.deepcharter.undertow_ping creature.deepcharter.undertow_fire
+                    // action-bar: creature.deepcharter.undertow_pulls_pod creature.deepcharter.undertow_gathers
+                    // action-bar: creature.deepcharter.undertow_coils creature.deepcharter.undertow_cut
+                    player.sendOverlayMessage(line);
+                }
             }
         }
     }
 
-    private static String seatLine(PodEntity pod, ServerPlayer player) {
-        return PodSeat.isOperator(pod, player) ? "undertow_fire" : "undertow_ping";
+    /** Whether {@code player} sees the pod's gauges, and the deep has not begun to take the plate that warns. */
+    private static boolean readsGauges(PodEntity pod, ServerPlayer player) {
+        return PodSeat.showsPodStatus(pod, player) && SignalDecay.isPlateSound(pod);
     }
 
-    private @Nullable String coilLine(PodEntity pod, ServerPlayer player) {
-        return held != null && held.pod().equals(pod.getUUID()) ? "undertow_coils" : seatLine(pod, player);
+    private @Nullable Component footLine() {
+        return switch (phase) {
+            case STIRS -> line("stirs");
+            case DRAWS -> line("pulls");
+            case CIRCLES, COILS, LURED, THRASHES, SINKS -> null;
+        };
+    }
+
+    private @Nullable Component seatLine(PodEntity pod, ServerPlayer player) {
+        boolean flies = pod.getControllingPassenger() == player;
+        boolean coiled = held != null && held.pod().equals(pod.getUUID());
+        return switch (phase) {
+            case STIRS -> line("stirs");
+            case DRAWS, COILS -> {
+                if (coiled) {
+                    yield flies
+                            ? Component.translatable(
+                                    "creature.deepcharter.undertow_cut", Component.keybind("key.sprint"))
+                            : line("coils");
+                }
+                yield flies ? line("pulls_pod") : line(PodSeat.isOperator(pod, player) ? "fire" : "ping");
+            }
+            case THRASHES -> flies ? line("gathers") : null;
+            case CIRCLES, LURED, SINKS -> null;
+        };
+    }
+
+    private static Component line(String name) {
+        return Component.translatable("creature.deepcharter.undertow_" + name);
     }
 
     private static void tellBlind(PodEntity pod, Component line) {
         for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player && !PodSeat.showsPodStatus(pod, player)) {
+            if (rider instanceof ServerPlayer player && !readsGauges(pod, player)) {
                 // action-bar: creature.deepcharter.undertow_wall
                 player.sendOverlayMessage(line);
             }
