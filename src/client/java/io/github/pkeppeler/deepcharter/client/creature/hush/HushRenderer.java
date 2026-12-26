@@ -100,8 +100,7 @@ public final class HushRenderer {
     }
 
     private static Identifier texture(String suffix) {
-        return Identifier.fromNamespaceAndPath(
-                DeepCharter.MOD_ID, "textures/entity/hush" + suffix + ".png");
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "textures/entity/hush" + suffix + ".png");
     }
 
     private static void submit(LevelRenderContext context) {
