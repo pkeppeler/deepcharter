@@ -1,7 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.layer;
 
-import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
+import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.layer.HandRefusal;

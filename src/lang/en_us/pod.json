@@ -148,6 +148,7 @@
   "hud.deepcharter.pod.lining_lid": "LINING LID  %s BRICKS",
   "hud.deepcharter.pod.lining_ring": "LINING RING  %s BRICKS",
   "hud.deepcharter.pod.loose": "LOOSE",
+  "hud.deepcharter.pod.more": "+%s MORE",
   "hud.deepcharter.pod.overloaded": "OVERLOADED",
   "hud.deepcharter.pod.overloaded_falls": "OVERLOADED: FALLS LAND HARD",
   "hud.deepcharter.pod.seepage": "SEEPAGE %s",
