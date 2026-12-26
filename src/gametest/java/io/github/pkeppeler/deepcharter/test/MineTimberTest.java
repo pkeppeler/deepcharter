@@ -118,7 +118,7 @@ public class MineTimberTest {
         helper.succeed();
     }
 
-    /** What the mine's wood makes: boards of a beam, and charcoal. The boat and posts are {@code SalvageBootstrapTest}'s. */
+    /** A beam makes boards, or charcoal. The boat and the posts are {@code SalvageBootstrapTest}'s. */
     @GameTest
     public void aBeamIsBoardsOrCharcoal(GameTestHelper helper) {
         ItemStack beam = new ItemStack(SurfaceBlocks.TIMBER_BEAM);

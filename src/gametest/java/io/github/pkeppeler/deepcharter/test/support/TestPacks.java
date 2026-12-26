@@ -47,7 +47,7 @@ public final class TestPacks implements ModInitializer {
     /** The tow line as a braided steel cable (#508), the alternative to the mod's chain; it names the keys of {@code theme/tow.json} that change and redraws the texture. */
     public static final String TOW_CABLE_BRAID = "tow_cable_braid";
 
-    /** The mine's beam and post strapped with steel (#2443), a look of the pick round; the mod's own is the plain one. */
+    /** The mine's beam and post strapped with steel (#2443), a look of the pick round. */
     public static final String TIMBER_STRAPPED = "timber_strapped";
     /** The mine's beam and post as round, rough poles (#2443), the other look of the pick round. */
     public static final String TIMBER_ROUND = "timber_round";

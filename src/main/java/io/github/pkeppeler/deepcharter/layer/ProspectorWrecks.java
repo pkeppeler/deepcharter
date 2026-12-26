@@ -250,8 +250,8 @@ final class ProspectorWrecks {
 
     /**
      * The crew's camp on the pod's {@code -v} side: a prop under the cracked roof, a timber and a plank taken from the
-     * rail line's sets, with the foreman's notice (N11) on the plank, a lunch pail on the scorch of a fire long out, two
-     * bedrolls and the locker, a barrel that fills from its table when first opened, the same for the same site.
+     * rail line's sets, with the foreman's notice (N11) on the plank, a lunch pail on the scorch of a fire long out,
+     * two bedrolls and the locker, a barrel that fills from its table when first opened, the same for the same site.
      */
     private static void camp(StructurePlan p) {
         int top = Math.max(roofAt(p, PROP_U, PROP_V), EDGE_ROOF);

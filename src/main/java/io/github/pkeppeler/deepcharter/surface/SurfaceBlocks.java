@@ -78,7 +78,7 @@ public final class SurfaceBlocks {
                     .sound(SoundType.WOOD)
                     .noOcclusion()));
 
-    /** The Company's own dark wood in boards (#472): what a broken salvage crate gives, and the planks of the mine's timbering. */
+    /** The Company's own dark wood in boards (#472): a broken crate's, and the planks of the mine's timbering. */
     public static final Block SALVAGE_TIMBER = registerWoodBlock(
             id("salvage_timber"),
             key -> new Block(BlockBehaviour.Properties.of()
@@ -86,7 +86,7 @@ public final class SurfaceBlocks {
                     .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
                     .sound(SoundType.WOOD)));
 
-    /** The same wood as a squared baulk that lies or stands on its axis (#2443): the uprights of the mine's rail line. */
+    /** The same wood as a beam that lies or stands on its axis (#2443): the uprights of the mine's rail line. */
     public static final Block TIMBER_BEAM = registerWoodBlock(
             id("timber_beam"),
             key -> new RotatedPillarBlock(
@@ -98,7 +98,7 @@ public final class SurfaceBlocks {
                             .sound(SoundType.WOOD)
                             .noOcclusion()));
 
-    /** The same wood as a slim prop, a fence to everything that reads one (#2443): the uprights of the mine's galleries. */
+    /** The same wood as a slim prop, a fence to all that reads one (#2443): the uprights of its galleries. */
     public static final Block TIMBER_POST = registerWoodBlock(
             id("timber_post"),
             key -> new FenceBlock(BlockBehaviour.Properties.of()

@@ -107,8 +107,8 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, Li
     }
 
     /**
-     * Built from {@code index}: each obtainable made item's ingredients, less itself and what the world does not yield, the
-     * shallowest first ({@link ObtainableItems#catalogueDepth}), then those no recipe makes (they end a chain), then by
+     * Built from {@code index}: each obtainable made item's ingredients, less itself and what the world does not
+     * yield, the shallowest first ({@link ObtainableItems#catalogueDepth}), then those no recipe makes (they end a chain), then by
      * id, cut to {@link #MAX_UNLOCKERS}; and the first places of each
      * item in {@code places} that no recipe makes, cut to {@link #MAX_PLACES}, for the first
      * {@link #MAX_SOURCED_ITEMS} such items by id.
