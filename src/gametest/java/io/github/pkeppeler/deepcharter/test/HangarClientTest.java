@@ -484,8 +484,7 @@ public class HangarClientTest implements FabricClientGameTest {
                         if (ticks > 0) {
                             parts.add("PRESS CONFIRM WITHIN ");
                         }
-                        // The loss is the first thing read; a Mole, which can be bought again, is never said to be
-                        // gone.
+                        // The loss is read first. A Mole, which can be bought again, is never said to be gone.
                         boolean mole = one.wreck().restore().chassis().equals(Chassis.MOLE);
                         String words = context.computeOnClient(client -> said(screen));
                         ClientChecks.require(
