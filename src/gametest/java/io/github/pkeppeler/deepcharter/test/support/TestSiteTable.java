@@ -462,6 +462,8 @@ final class TestSiteTable {
 
         claim("OutpostRiskLineTest", UNBUILT, 6823, 6833, 7395, 7405);
 
+        claim("OutpostLateGroundTest", 1, 15344, 15391, 9584, 9615);
+
         claim("OutpostSettlingReloadTest", 1, 10353, 10383, 9585, 9615);
 
         claim("OutpostSettlingSweepTest", 1, 9691, 9709, 9491, 9509);
