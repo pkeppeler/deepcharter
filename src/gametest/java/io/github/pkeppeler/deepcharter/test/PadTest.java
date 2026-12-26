@@ -1018,6 +1018,20 @@ public class PadTest {
                     || !stage.player().getInventory().contains(stack -> stack.is(PadRegistry.PLATE_ITEM))) {
                 throw failure(helper, "a plate costs its price and lands in the pack, got %s", refused);
             }
+            String packed = Component.translatable(
+                            "message.deepcharter.terminal.packed",
+                            Component.translatable("block.deepcharter.pad_plate"),
+                            1)
+                    .getString();
+            stage.mock().readSent();
+            if (stage.mock().actionBarMessages().stream()
+                    .noneMatch(line -> line.getString().equals(packed))) {
+                throw failure(
+                        helper,
+                        "the desk should say '%s', got %s",
+                        packed,
+                        stage.mock().actionBarMessages());
+            }
             stage.player().getInventory().clearContent();
             setPlate(helper, stage);
             desk(helper, stage, Optional.of("all_plated"), "a plate in every hall");

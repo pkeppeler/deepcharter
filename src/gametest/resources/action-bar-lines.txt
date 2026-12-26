@@ -296,6 +296,7 @@ message.deepcharter.fuse.not_yet.*
 deepcharter.terminal.refusal.*
 message.deepcharter.terminal.in_reach  Upgrades, Repairs, Ore, Fuel
 message.deepcharter.terminal.in_reach.closer  Upgrades, Repairs, Ore | Fuel
+message.deepcharter.terminal.packed  @item.deepcharter.quantum_teleporter | 2304
 deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
@@ -343,6 +344,8 @@ message.deepcharter.suit.top_tier
 message.deepcharter.suit.tracks_unreadable
 message.deepcharter.suit.unknown_track
 message.deepcharter.fuel.bad_amount
+message.deepcharter.fuel.can_filled  10.0 | 10
+message.deepcharter.fuel.can_filled_short  10.0 | 10
 message.deepcharter.fuel.can_full
 message.deepcharter.fuel.can_poured  10.0 | 10.0
 message.deepcharter.fuel.can_poured_last  10.0
