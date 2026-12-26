@@ -1544,6 +1544,9 @@ public class TowJobTest {
         PodEntity tug = tugOf(helper, before, hauler);
         line(helper, hauler, "board", "the tug is in the bay");
         hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+        line(helper, hauler, "board", "in the bay with the cable in the pack");
+        hauler.player().getInventory().clearContent();
+        hauler.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
         line(helper, hauler, "board_cable", "in the bay with the cable in hand");
         hauler.player().getInventory().clearContent();
         expect(helper, hauler.player().startRiding(tug, true, false), "boarding");
