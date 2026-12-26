@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -38,6 +39,9 @@ import org.jspecify.annotations.Nullable;
  * player's favourites for both, so the two behave alike.
  */
 final class RecipeConsole {
+    /** The rows of the largest recipe grid, which the card keeps room for. */
+    private static final int GRID_ROWS = 3;
+
     /** An item under the mouse and the cell it is in. */
     record Hit(Item item, Rect cell) {}
 
@@ -159,9 +163,16 @@ final class RecipeConsole {
                         base.titleRight() - base.left());
     }
 
-    /** {@code base} moved down by each line the title takes beyond the first. */
+    /**
+     * {@code base} moved down by each line the title takes beyond the first, and by the lines that say where a known
+     * recipe's item is found when they do not fit under its result ({@link #foundTop}).
+     */
     Card card(Card base) {
-        int lines = titleLines(base).size();
+        int lines = Math.max(1, titleLines(base).size());
+        KnownRecipe recipe = state.shownRecipe(catalogue);
+        if (recipe != null && !state.materials() && !foundFitsTheGrid(base, recipe)) {
+            lines += sourceLines(base).size();
+        }
         return lines <= 1
                 ? base
                 : base.lowered(
@@ -285,6 +296,7 @@ final class RecipeConsole {
         } else if (state.materials()) {
             drawMaterials(graphics, card, look, materials(recipe));
         } else {
+            drawFound(graphics, card, recipe);
             dim(graphics, font, fit(font, recipe.station(), width), card.left(), card.stationY());
             drawRecipe(graphics, card, look, lookup, recipe, hit, crt);
         }
@@ -358,6 +370,7 @@ final class RecipeConsole {
                             .toUpperCase(Locale.ROOT);
                 case RecipeUnlocks.Unlock.CarryItself _ -> text("unlock.carry_itself");
                 case RecipeUnlocks.Unlock.NotCrafted _ -> text("none.crafted");
+                case RecipeUnlocks.Unlock.Found _ -> text("none.recipes");
                 case RecipeUnlocks.Unlock.Unsaid _ -> text("none.recipes");
             };
         }
@@ -365,11 +378,16 @@ final class RecipeConsole {
     }
 
     /**
-     * Where an item no recipe makes is found, under {@link #noRecipeLines}, as many lines as {@code card}'s width
-     * needs; none when the server named no place.
+     * Where the item looked up is found, as many lines as {@code card}'s width needs: under {@link #noRecipeLines}, or
+     * over the station of its recipe for an item found before it is made (#2443). None when the server named no place.
      */
     private List<String> sourceLines(Card card) {
-        if (!(unlock() instanceof RecipeUnlocks.Unlock.NotCrafted(List<Component> places)) || places.isEmpty()) {
+        CatalogueState.Lookup lookup = state.lookup();
+        if (lookup == null || lookup.mode() != CatalogueState.Mode.RECIPES) {
+            return List.of();
+        }
+        List<Component> places = RecipeUnlocks.places(lookup.item());
+        if (places.isEmpty()) {
             return List.of();
         }
         return TextWrap.lines(text -> termWidth(font, text), fromLine(places), card.right() - card.left());
@@ -417,7 +435,7 @@ final class RecipeConsole {
                 dim(graphics, font, lines.get(i), card.left(), y);
             }
         }
-        // Where to fetch an item no recipe makes is what to do next, so it glows under the dim NOT CRAFTED.
+        // Where to fetch the item is what to do next, so it glows under the dim line.
         List<String> sources = sourceLines(card);
         for (int i = 0; i < sources.size(); i++) {
             glow(graphics, font, sources.get(i), card.left(), card.stationY() + (lines.size() + i) * font.lineHeight);
@@ -426,6 +444,26 @@ final class RecipeConsole {
             Rect cell = unlocker.cell();
             CatalogueHardware.slot(graphics, cell, hit != null && hit.cell().equals(cell), crt);
             graphics.item(new ItemStack(unlocker.item()), cell.x() + look.iconInset(), cell.y() + look.iconInset());
+        }
+    }
+
+    /** Whether the lines that say where the shown item is found fit in the grid's last row, with none of it there. */
+    private boolean foundFitsTheGrid(Card card, KnownRecipe recipe) {
+        int room = card.needTop() - foundTop(card);
+        return recipe.rows() < GRID_ROWS && sourceLines(card).size() * font.lineHeight <= room;
+    }
+
+    /** The first row of the glass under the result's cell. */
+    private static int foundTop(Card card) {
+        return resultCell(card, CatalogueLook.current()).bottom();
+    }
+
+    /** Where the shown recipe's item is found: under its result, or over its station when the grid takes that room. */
+    private void drawFound(GuiGraphicsExtractor graphics, Card card, KnownRecipe recipe) {
+        List<String> found = sourceLines(card);
+        int top = foundFitsTheGrid(card, recipe) ? foundTop(card) : card.stationY() - found.size() * font.lineHeight;
+        for (int i = 0; i < found.size(); i++) {
+            dim(graphics, font, found.get(i), card.left(), top + i * font.lineHeight);
         }
     }
 
@@ -600,9 +638,9 @@ final class RecipeConsole {
         }
     }
 
-    /** How many of what {@code need} takes the player holds, by {@link #stock}, any of a tag counted. */
+    /** How many of what {@code need} takes the player holds, any of a tag counted, an older world's too. */
     private static int held(Map<Item, Integer> stock, KnownRecipe.Need need) {
-        return need.choices().stream()
+        return Stream.concat(need.choices().stream(), need.older().stream())
                 .map(ItemStack::getItem)
                 .distinct()
                 .mapToInt(item -> stock.getOrDefault(item, 0))

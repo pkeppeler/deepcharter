@@ -79,6 +79,7 @@ public class RecipeFillClientTest implements FabricClientGameTest {
             aPartialShapedRecipeIsGhostedWhereTheServerPlacesIt(context, singleplayer);
             aShiftPressFillsTheMost(context, singleplayer);
             aRefusedFillSaysSo(context, singleplayer);
+            oakOfAnOlderWorldFillsItsCells(context, singleplayer);
             context.setScreen(() -> null);
             singleplayer.getServer().runCommand("clear @p");
         }
@@ -214,6 +215,24 @@ public class RecipeFillClientTest implements FabricClientGameTest {
                 "the grid full of iron",
                 client -> grid(client).stream().allMatch(slot -> slot.getItem().is(Items.IRON_INGOT)));
         require(!context.computeOnClient(client -> panel.ghostShown()), "the fill leaves no ghost");
+    }
+
+    /** Three oak planks of an older world (#2443) fill three of the chest's eight cells, though no cell shows them. */
+    private static void oakOfAnOlderWorldFillsItsCells(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        CataloguePanel panel = FillScenes.tableHolding(context, singleplayer, 0);
+        giveItems(singleplayer, Items.OAK_PLANKS, 3);
+        ClientWait.until(
+                context,
+                "the oak planks and the chest's recipe, which they teach",
+                client ->
+                        count(ClientSession.player(client).getInventory().getNonEquipmentItems(), Items.OAK_PLANKS) == 3
+                                && FillScenes.crafting(panel, Items.CHEST) != null);
+        FillScenes.showCrafting(context, panel, Items.CHEST);
+        FillScenes.pressFill(context, panel);
+        ClientWait.until(context, "the chest's ghost over the grid", client -> panel.ghostShown());
+        Set<Integer> missing = context.computeOnClient(client -> panel.ghostMissing());
+        require(missing.size() == 5, "three of the chest's eight cells are met by oak, the marked ones are " + missing);
     }
 
     private static void aTableRecipeOnTheInventoryGridNeedsATable(
