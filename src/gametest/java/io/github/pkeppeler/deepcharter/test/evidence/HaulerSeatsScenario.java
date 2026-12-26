@@ -29,7 +29,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "hauler-seats" for #2550: what the pilot, the navigator and the operator of a Hauler see in first
  * person with the HUD on, while it drives and while it drills, so that a reviewer can tell whether the drill or the
- * frame hides what each has to see, and the same from a Badger, whose cab players know. Seats are boarding order: two crewmates board before or after the player.
+ * frame hides what each has to see, and the same from a Badger, whose cab players know. Seats are boarding order: two
+ * crewmates board before or after the player.
  */
 public class HaulerSeatsScenario extends EvidenceScenario {
     private static final List<String> SEATS = List.of("pilot", "navigator", "operator");

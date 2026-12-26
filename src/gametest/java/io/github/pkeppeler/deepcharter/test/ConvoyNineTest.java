@@ -546,8 +546,9 @@ public class ConvoyNineTest {
 
     /**
      * A head in rock of the road's own fill, as in a world from before the convoy, is opened for the Hauler, once
-     * nothing stands in the way. What a player built there stays, and whoever stands there reads what is wrong. One that is towed off and left holds the place for a while and then no longer, and the next beside it does
-     * not have its number.
+     * nothing stands in the way. What a player built there stays, and whoever stands there reads what is wrong. One
+     * that is towed off and left holds the place for a while and then no longer, and the next beside it does not have
+     * its number.
      */
     @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 10 * LOOKS)
     public void aHeadInRockIsOpenedAndAFindLeftElsewhereHoldsNobodyUp(GameTestHelper helper) {
