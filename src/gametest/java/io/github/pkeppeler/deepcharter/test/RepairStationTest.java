@@ -270,7 +270,12 @@ public class RepairStationTest {
             expectDone(helper, buy(station, Consumable.BOLT), "a pack of bolts");
             expectPacked(helper, station, "item.deepcharter.bolt", Consumable.BOLT.perPurchase());
             expectDone(helper, buy(station, Consumable.RESERVE_FUEL_TANK), "a tank at the pump");
-            expectPacked(helper, station, "item.deepcharter.reserve_fuel_tank", 1);
+            // A page closed at once says where the tank is used, which matters more there than the count.
+            station.pilot().readSent();
+            String bar = station.pilot().actionBarMessages().getLast().getString();
+            String where = Component.translatable("message.deepcharter.fuel.reserve_bought")
+                    .getString();
+            expect(helper, bar.equals(where), "the line should be '%s', was '%s'", where, bar);
             CompoundTag ore = new CompoundTag();
             ore.putString(CatalystShop.ORE_KEY, OreType.EINSTEINIUM.itemId().toString());
             expectDone(

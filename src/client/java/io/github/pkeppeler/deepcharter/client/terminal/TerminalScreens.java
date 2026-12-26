@@ -73,7 +73,8 @@ public final class TerminalScreens {
         // action-bar: deepcharter.hangar.moved deepcharter.hangar.moved.back deepcharter.hangar.moved.capped
         // action-bar: deepcharter.hangar.tug_bought deepcharter.hangar.tug_free deepcharter.hangar.restored
         // action-bar: deepcharter.hangar.restored_with deepcharter.market.pressed
-        // action-bar: message.deepcharter.terminal.packed
+        // action-bar: message.deepcharter.terminal.packed message.deepcharter.fuel.reserve_bought
+        // action-bar: message.deepcharter.fuel.can_filled message.deepcharter.fuel.can_filled_short
         view.said().ifPresent(said -> client.gui.hud.setOverlayMessage(said.bar(), false));
     }
 

@@ -164,7 +164,8 @@ public final class Terminals {
                         // action-bar: deepcharter.hangar.moved.capped deepcharter.hangar.tug_bought
                         // action-bar: deepcharter.hangar.tug_free deepcharter.hangar.restored
                         // action-bar: deepcharter.hangar.restored_with deepcharter.market.pressed
-                        // action-bar: message.deepcharter.terminal.packed
+                        // action-bar: message.deepcharter.terminal.packed message.deepcharter.fuel.reserve_bought
+                        // action-bar: message.deepcharter.fuel.can_filled message.deepcharter.fuel.can_filled_short
                         .ifPresent(lines -> player.sendOverlayMessage(lines.bar()));
                 sendView(player, pos, granted, view -> view.answering(said));
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);

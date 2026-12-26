@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -16,7 +17,9 @@ import net.minecraft.resources.Identifier;
 /**
  * #2587: a press that takes money answers on the page with what was bought, or its page shows the result. Every action
  * of every Deep Charter terminal is listed here as {@code <terminal>/<action>}, so a new one fails until it is. What
- * the lines say when pressed is checked where each is sold ({@code RepairStationTest}, {@code PadTest}).
+ * the lines say when pressed is checked where each is sold: {@code RepairStationTest}, {@code PadTest},
+ * {@code FuelCanTest}, and for the tug and the restore {@code DoneOnScreenClientTest} and
+ * {@code ProspectorChassisTest}.
  */
 public class TerminalPurchaseLineTest {
     private sealed interface Press {
@@ -26,8 +29,11 @@ public class TerminalPurchaseLineTest {
         /** Takes money and says no line, because {@code shown} already tells the player. */
         record Shows(String shown) implements Press {}
 
-        /** Takes no money. */
+        /** Takes no money, and is no ware. */
         record Free() implements Press {}
+
+        /** A ware that takes no money, {@code why}. */
+        record FreeWare(String why) implements Press {}
     }
 
     private static final Press PACKED = new Press.Says("message.deepcharter.terminal.packed");
@@ -51,7 +57,7 @@ public class TerminalPurchaseLineTest {
             Map.entry("contract_terminal/charter_share_outposts", FREE),
             Map.entry("fuel_pump/buy", PACKED),
             Map.entry("fuel_pump/buy_fuel", new Press.Shows("the tank's gauge fills")),
-            Map.entry("fuel_pump/fill_can", new Press.Shows("the can's button turns to CAN FULL")),
+            Map.entry("fuel_pump/fill_can", new Press.Says("message.deepcharter.fuel.can_filled")),
             Map.entry("fuel_pump/fill_fuel", new Press.Shows("the tank's gauge fills")),
             Map.entry("fuel_pump/load_coolant", new Press.Shows("the coolant line fills")),
             Map.entry("fuel_pump/pad_send", new Press.Shows("the trip moves the player")),
@@ -70,7 +76,7 @@ public class TerminalPurchaseLineTest {
             Map.entry("hangar_console/select_pod", FREE),
             Map.entry("hangar_console/take_mole", new Press.Shows("the Mole's status line changes")),
             Map.entry("hangar_console/take_tow_job", FREE),
-            Map.entry("hangar_console/write_off", FREE),
+            Map.entry("hangar_console/write_off", new Press.FreeWare("the first press only asks")),
             Map.entry("hoist_house/buy_pad_plate", PACKED),
             Map.entry("hoist_house/pad_send", new Press.Shows("the trip moves the player")),
             Map.entry("ore_processor/fuse_spoil", FREE),
@@ -83,9 +89,9 @@ public class TerminalPurchaseLineTest {
             Map.entry("repair_station/buy_catalyst", PACKED),
             Map.entry("repair_station/repair", new Press.Shows("the hull line rises")),
             Map.entry("repair_station/repair_total", new Press.Shows("the hull line rises")),
-            Map.entry("repair_station/scrape_flue", FREE),
+            Map.entry("repair_station/scrape_flue", new Press.FreeWare("the flue scrape costs nothing")),
             Map.entry("repair_station/select_pod", FREE),
-            Map.entry("repair_station/service_engine", new Press.Shows("the soot rows go")),
+            Map.entry("repair_station/service_engine", new Press.Shows("the soot rows drop or go")),
             Map.entry("upgrade_terminal/fuse_buy", new Press.Shows("the fuse's row says it is carried")),
             Map.entry("upgrade_terminal/select_pod", FREE),
             Map.entry("upgrade_terminal/upgrade_buy", new Press.Shows("the track shows the tier now fitted")));
@@ -105,6 +111,13 @@ public class TerminalPurchaseLineTest {
                         helper,
                         press != null,
                         "%s is not listed: if it takes money, list the line it says (Terminals.say) or what already shows the result",
+                        name);
+                expect(
+                        helper,
+                        !(press instanceof Press.Free)
+                                || TerminalWares.of(type).stream()
+                                        .noneMatch(ware -> ware.action().equals(action)),
+                        "%s is sold as a ware, so it is not listed as free: say what it says or shows",
                         name);
                 if (press instanceof Press.Says says) {
                     expect(

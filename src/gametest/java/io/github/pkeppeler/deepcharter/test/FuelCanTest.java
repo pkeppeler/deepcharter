@@ -249,6 +249,7 @@ public class FuelCanTest {
             ItemStack can = carried(helper, buyer);
             expect(helper, FuelCan.litres(can) == CAN, "to the brim, holds %s", FuelCan.litres(can));
             expect(helper, account(helper, charter) == 3, "for $10, left with %s", account(helper, charter));
+            expectTold(helper, buyer, "can_filled", "10.0");
 
             expect(helper, fill(buyer, pump).isPresent(), "a full can is refused");
             expect(helper, account(helper, charter) == 3, "and nothing is charged");
@@ -262,8 +263,26 @@ public class FuelCanTest {
             expect(helper, fill(buyer, pump).isEmpty(), "$3 buys what it can");
             expect(helper, FuelCan.litres(held(buyer)) == 3f, "3 L, holds %s", FuelCan.litres(held(buyer)));
             expect(helper, account(helper, charter) == 0, "for all $3");
+            expectTold(helper, buyer, "can_filled_short", "3.0");
             expect(helper, fill(buyer, pump).isPresent(), "an empty account buys nothing");
             expect(helper, FuelCan.litres(held(buyer)) == 3f, "and the can is as it was");
+        });
+        helper.succeed();
+    }
+
+    /** #2587: the button stays FILL CAN while another can has room, so a full fill says its line too. */
+    @GameTest
+    public void aFillWithASecondEmptyCanSaysWhatTheCanHolds(GameTestHelper helper) {
+        BlockPos pump = pump(helper);
+        MockPlayer buyer = atPump(helper, "can-two", pump);
+        CharterId charter = found(helper, buyer);
+        TestMoney.deposit(helper.getLevel().getServer(), charter, 100);
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> {
+            buyer.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
+            buyer.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
+            expect(helper, fill(buyer, pump).isEmpty(), "the first can is filled");
+            expect(helper, FuelCan.toFill(buyer.player()).isPresent(), "the second still has room");
+            expectTold(helper, buyer, "can_filled", "10.0");
         });
         helper.succeed();
     }
@@ -301,6 +320,19 @@ public class FuelCanTest {
                         && kept.raw().equals(raw),
                 "what the other version saved is still there");
         helper.succeed();
+    }
+
+    /** The last line {@code mock} was told: the can holds {@code litres}, said as {@code name} says it. */
+    private static void expectTold(GameTestHelper helper, MockPlayer mock, String name, String litres) {
+        mock.readSent();
+        List<Component> bar = mock.actionBarMessages();
+        String said = bar.isEmpty() ? "" : bar.getLast().getString();
+        String expected = Component.translatable(
+                        "message.deepcharter.fuel." + name,
+                        litres,
+                        FuelTuning.DEFAULT.can().shownLitres())
+                .getString();
+        expect(helper, said.equals(expected), "the line should be '%s', was '%s'", expected, said);
     }
 
     /** How many of {@code lines} are the fuel message {@code name}. */
