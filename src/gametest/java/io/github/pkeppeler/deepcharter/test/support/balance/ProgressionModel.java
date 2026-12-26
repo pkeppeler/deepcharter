@@ -391,6 +391,9 @@ public final class ProgressionModel {
         switch (goal) {
             case Buy.Part part -> {
                 pod.tiers.put(part.track(), part.tier() - 1);
+                if (part.waitsForItsEngine(pod.tiers)) {
+                    pod.tiers.put(ComponentTrack.ENGINE, part.tier());
+                }
                 // What it is of no use without is on the pod already.
                 if (Buy.USE_BRICK.contains(part.track())) {
                     pod.tiers.put(ComponentTrack.SPOIL_HOPPER, 1);
