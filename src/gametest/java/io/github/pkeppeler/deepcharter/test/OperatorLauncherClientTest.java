@@ -34,6 +34,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -81,11 +82,25 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
             theButtonSaysWhyItIsGreyInFlight(context, singleplayer);
             pressSeatButton(context, "TAKE LAUNCHER");
             awaitSeat(context, PodSeat.OPERATOR);
-            require(says(context, "NO CHARGE LOADED"), "the panel says nothing is loaded: " + panel(context));
+            require(says(context, "NOTHING LOADED"), "the panel says nothing is loaded: " + panel(context));
             aloneTheyHaveTheGaugesClearOfThePanel(context);
             theOffHandFiresNothingPastAFullMainHand(context, singleplayer);
             hold(context, singleplayer, Consumable.THROWN_CHARGE);
             require(says(context, "THROWN BY HAND ONLY"), "the panel says why not: " + panel(context));
+            aRoundSaysWhatItDoesAndLandsAtTheMark(
+                    context,
+                    singleplayer,
+                    Consumable.THROWN_FLARE,
+                    "1 FLARE: KEEPS OFF 10 M",
+                    "burns 90 s",
+                    "operator-launcher-flare");
+            aRoundSaysWhatItDoesAndLandsAtTheMark(
+                    context,
+                    singleplayer,
+                    Consumable.THROWN_DECOY,
+                    "1 DECOY: LURES 40 M",
+                    "rings 45 s",
+                    "operator-launcher-decoy");
 
             singleplayer
                     .getServer()
@@ -122,6 +137,63 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
         }
     }
 
+    /**
+     * A flare or a decoy loaded: the panel names it, what it does and for how long, on the narrowest GUI too, and the
+     * use button sends it to the mark.
+     */
+    private static void aRoundSaysWhatItDoesAndLandsAtTheMark(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            Consumable round,
+            String loaded,
+            String lasts,
+            String still) {
+        hold(context, singleplayer, round);
+        ClientWait.until(
+                context,
+                "the reload over",
+                client -> OperatorHud.reading(client)
+                        .filter(reading -> !reading.reloading())
+                        .isPresent());
+        aimAt(context, LauncherScene.floor(3, 16));
+        require(says(context, loaded), "the panel says what is loaded and what it does: " + panel(context));
+        require(says(context, "READY: LANDS AT"), "the panel says it is ready and where: " + panel(context));
+        require(says(context, lasts), "the panel says how long it lasts: " + panel(context));
+        context.takeScreenshot(still);
+        context.getInput().resizeWindow(640, 480);
+        try {
+            context.waitTicks(2); // tick-wait: the GUI takes the window's size on the next frame
+            require(says(context, lasts), "the panel holds at 320 x 240: " + panel(context));
+            context.takeScreenshot(still + "-320x240");
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(2); // tick-wait: the GUI takes the window's size on the next frame
+        }
+        Vec3 marked = context.computeOnClient(client ->
+                OperatorHud.reading(client).orElseThrow().aim().orElseThrow().at());
+        context.getInput().pressKey(options -> options.keyUse);
+        ClientWait.until(
+                context,
+                "the " + round + " gone from the hand",
+                client -> ClientSession.player(client).getMainHandItem().isEmpty());
+        ClientWait.until(context, "the " + round + " at the mark", client -> landedAt(client, round, marked));
+        context.takeScreenshot(still + "-landed");
+    }
+
+    /** Whether the client sees the {@code round} lying at {@code marked}: a flare stands there, a decoy lies there. */
+    private static boolean landedAt(Minecraft client, Consumable round, Vec3 marked) {
+        LocalPlayer player = ClientSession.player(client);
+        if (round == Consumable.THROWN_FLARE) {
+            return player.level().getBlockState(BlockPos.containing(marked)).is(RepairRegistry.FLARE_LIGHT);
+        }
+        return !player.level()
+                .getEntitiesOfClass(
+                        ThrownKitEntity.class,
+                        player.getBoundingBox().inflate(48),
+                        kit -> kit.position().distanceTo(marked) < 0.5)
+                .isEmpty();
+    }
+
     /** With a stick in the main hand the panel says nothing is loaded, and the off hand's dynamite is not fired. */
     private static void theOffHandFiresNothingPastAFullMainHand(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
@@ -137,7 +209,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                 client -> ClientSession.player(client).getMainHandItem().is(Items.STICK)
                         && ClientSession.player(client).getOffhandItem().getCount() == CHARGES);
         aimAt(context, LauncherScene.floor(3, 16));
-        require(says(context, "NO CHARGE LOADED"), "the stick is no charge: " + panel(context));
+        require(says(context, "NOTHING LOADED"), "the stick is no charge: " + panel(context));
         context.getInput().pressKey(options -> options.keyUse);
         context.waitTicks(SETTLE_TICKS); // tick-wait: a press that fires nothing changes nothing to wait on
         singleplayer.getServer().runOnServer(server -> {
@@ -263,6 +335,13 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
 
     /** Fires at the floor down the hall with the use button, and gives where the mark stood. */
     private static Vec3 fires(ClientGameTestContext context) {
+        // The last round's reload is the charge's too.
+        ClientWait.until(
+                context,
+                "the reload over",
+                client -> OperatorHud.reading(client)
+                        .filter(reading -> !reading.reloading())
+                        .isPresent());
         aimAt(context, LauncherScene.floor(3, 16));
         require(says(context, CHARGES + " DYNAMITE"), "the panel names the charge and how many: " + panel(context));
         require(says(context, "READY: LANDS AT"), "the panel says it is ready and where: " + panel(context));
