@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -254,6 +255,49 @@ public class RepairStationTest {
             throw helper.assertionException(
                     "%s: the pilot should hold %d, held %d", what, expected, count(player, consumable));
         }
+    }
+
+    /** #2587: each purchase says what was packed and how many the buyer now holds, to the buyer alone. */
+    @GameTest
+    public void eachPurchaseSaysWhatWasBoughtAndHowManyAreHeld(GameTestHelper helper) {
+        withStation(helper, station -> {
+            MockPlayer bystander = MockPlayers.join(helper, "Bystander");
+            fund(helper, station, 100_000);
+            expectDone(helper, buy(station, Consumable.HULL_NANOBOTS), "a patch");
+            expectPacked(helper, station, "item.deepcharter.hull_nanobots", 1);
+            expectDone(helper, buy(station, Consumable.HULL_NANOBOTS), "a second patch");
+            expectPacked(helper, station, "item.deepcharter.hull_nanobots", 2);
+            expectDone(helper, buy(station, Consumable.BOLT), "a pack of bolts");
+            expectPacked(helper, station, "item.deepcharter.bolt", Consumable.BOLT.perPurchase());
+            expectDone(helper, buy(station, Consumable.RESERVE_FUEL_TANK), "a tank at the pump");
+            expectPacked(helper, station, "item.deepcharter.reserve_fuel_tank", 1);
+            CompoundTag ore = new CompoundTag();
+            ore.putString(CatalystShop.ORE_KEY, OreType.EINSTEINIUM.itemId().toString());
+            expectDone(
+                    helper,
+                    Terminals.act(station.pilot().player(), station.pos(), CatalystShop.BUY_CATALYST, ore),
+                    "a catalyst");
+            expectPacked(helper, station, "item.deepcharter.einsteinium", 1);
+            bystander.readSent();
+            expect(
+                    helper,
+                    bystander.actionBarMessages().isEmpty(),
+                    "another player hears nothing of it, got %s",
+                    bystander.actionBarMessages());
+            helper.succeed();
+        });
+    }
+
+    /** The last line the pilot was told: {@code count} of the item of {@code itemKey} are held. */
+    private static void expectPacked(GameTestHelper helper, Station station, String itemKey, int count) {
+        station.pilot().readSent();
+        List<Component> bar = station.pilot().actionBarMessages();
+        expect(helper, !bar.isEmpty(), "the pilot was told nothing");
+        String said = bar.getLast().getString();
+        String expected = Component.translatable(
+                        "message.deepcharter.terminal.packed", Component.translatable(itemKey), count)
+                .getString();
+        expect(helper, said.equals(expected), "the line should be '%s', was '%s'", expected, said);
     }
 
     @GameTest

@@ -243,9 +243,13 @@ public final class RepairStation {
             return Optional.of(unpaid.get().message());
         }
         inventory.add(stack);
-        // Nothing on the pump's page shows the pack, where the station's and the store's shelves are one click away.
+        Component packed = Terminals.packed(player, RepairRegistry.item(item.get()));
         if (item.get() == Consumable.RESERVE_FUEL_TANK) {
-            Terminals.say(player, Component.translatable("message.deepcharter.fuel.reserve_bought"));
+            // The page also says where to use it; the action bar has no room for both.
+            Component page = Component.translatable("message.deepcharter.fuel.reserve_bought", packed);
+            Terminals.say(player, page, page, packed);
+        } else {
+            Terminals.say(player, packed);
         }
         RepairEvents.BOUGHT.invoker().onBought(context.server(), player, item.get());
         return Optional.empty();

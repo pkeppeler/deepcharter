@@ -296,6 +296,7 @@ message.deepcharter.fuse.not_yet.*
 deepcharter.terminal.refusal.*
 message.deepcharter.terminal.in_reach  Upgrades, Repairs, Ore, Fuel
 message.deepcharter.terminal.in_reach.closer  Upgrades, Repairs, Ore | Fuel
+message.deepcharter.terminal.packed  @item.deepcharter.hull_nanobots_mk3 | 2304
 deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
@@ -349,7 +350,6 @@ message.deepcharter.fuel.can_poured_last  10.0
 message.deepcharter.fuel.can_seated  Right Shift
 message.deepcharter.fuel.can_unreadable
 message.deepcharter.fuel.no_can
-message.deepcharter.fuel.reserve_bought
 message.deepcharter.fuel.cannot_pay  180
 message.deepcharter.fuel.coolant_full
 message.deepcharter.fuel.no_coolant_system
