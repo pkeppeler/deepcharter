@@ -467,22 +467,36 @@ public final class PodTowing {
         leaveRock(towed, toward);
     }
 
-    /** The pods on a cable from {@code tower} within its reach: what a tug docking brings home. Never throws. */
+    /** The pods on a cable from {@code tower} within its reach. Never throws. */
     public static List<PodEntity> towed(PodEntity tower) {
         return towedBy(tower, TowTuning.DEFAULT);
     }
 
     /**
-     * Server only: takes the cable off every pod {@code tower} tows, before the tower leaves the world for good (a tug
-     * that docks or is lost), so no wreck is left on a cable to a pod that is gone. Never throws: an unreadable cable
-     * is left as it is (logged once).
+     * Server only: every loaded pod on a cable from {@code tower}, in any level and however far behind, for a tower that
+     * leaves the world for good (#2578). A tow wedged in rock can fall out of the cable's reach, where {@link #towed}
+     * misses it. Loads no chunk, so a pod in an unloaded one is not found: a click with the cable frees it. Never throws.
+     */
+    public static List<PodEntity> onCable(PodEntity tower) {
+        requireServer(tower);
+        List<PodEntity> found = new ArrayList<>();
+        for (ServerLevel level : ((ServerLevel) tower.level()).getServer().getAllLevels()) {
+            // entity-query: every pod loaded now, on purpose: one that is not loaded is left as it is
+            found.addAll(level.getEntities(
+                    EntityTypeTest.forClass(PodEntity.class),
+                    other -> towerId(other).filter(tower.getUUID()::equals).isPresent()));
+        }
+        return found;
+    }
+
+    /**
+     * Server only: takes the cable off every pod of {@link #onCable}, before the tower leaves the world for good (a tug
+     * that docks or is lost), so no pod is left on a cable to one that is gone. Never throws: an unreadable cable is
+     * left as it is (logged once).
      */
     public static void releaseTowed(PodEntity tower) {
-        requireServer(tower);
-        for (PodEntity towed : towedBy(tower, TowTuning.DEFAULT)) {
-            if (Versioned.readable(towed, STATE).isPresent()) {
-                detach(towed);
-            }
+        for (PodEntity towed : onCable(tower)) {
+            detach(towed);
         }
     }
 

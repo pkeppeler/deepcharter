@@ -589,8 +589,9 @@ public final class Hangar {
      * player aboard was last told it is over the bay (#1941). Each player aboard is told, with a line and a chime, on
      * the tick it comes in or the tick they board it there; a tug in the bay with nobody aboard waits for a player.
      * Docking uses it up: its pilot steps out, what it carries drops in the bay, the pod it tows comes off the cable
-     * (a wreck stays in reach of the console, to restore or scrap; a working pod is {@link #setDown}), and the tug is
-     * gone at the end of the tick. A tug the player has not yet taken out of the bay stays. Never throws.
+     * and the tug is gone at the end of the tick. A working pod is {@link #setDown}, and so is a wreck that lags out of
+     * the cable's reach (#2578); a wreck within it stays where it is, in reach of the console, to restore or scrap. A
+     * tug the player has not yet taken out of the bay stays. Never throws.
      */
     private static void watchTug(PodEntity pod) {
         if (!pod.chassis().isTug()
@@ -635,8 +636,12 @@ public final class Hangar {
             return;
         }
         CAME_IN.remove(pod);
-        // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
-        List<PodEntity> brought = PodTowing.towed(pod);
+        // Every tow it can find, not only those within reach: one in another level comes off the cable and stays there.
+        List<PodEntity> brought = PodTowing.onCable(pod).stream()
+                .filter(towed -> towed.level() == level)
+                .toList();
+        // A wreck within reach is in the console's reach wherever the tug docks: see farthestDockedWreck.
+        List<PodEntity> near = PodTowing.towed(pod);
         boolean towing = !brought.isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());
         // Before it retires: retiring drops the hold in the bay.
@@ -644,11 +649,12 @@ public final class Hangar {
         pod.ejectPassengers();
         PodTug.retire(pod, PodReason.TAKEN_BACK);
         TowJob.tugDocked(server, brought);
-        // A wreck stays where it fell, in the console's reach.
-        List<PodEntity> working =
-                brought.stream().filter(towed -> !Wrecks.isWreck(towed)).toList();
-        for (PodEntity towed : working) {
-            tellTowedHome(server, towed, crew, setDown(level, anchor.get(), towed, pod));
+        for (PodEntity towed : brought) {
+            if (!Wrecks.isWreck(towed)) {
+                tellTowedHome(server, towed, crew, setDown(level, anchor.get(), towed, pod));
+            } else if (!near.contains(towed)) {
+                setDown(level, anchor.get(), towed, pod);
+            }
         }
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
@@ -925,7 +931,7 @@ public final class Hangar {
                 });
     }
 
-    /** Where a working pod that a docking tug brought home ends up. */
+    /** Where a pod that a docking tug brought home ends up. */
     private enum Landing {
         /** On a free place of the bay. */
         IN_BAY,
@@ -936,7 +942,7 @@ public final class Hangar {
     }
 
     /**
-     * Sets a working pod that {@code tug} brought home on a free place of the bay for its kind, or, with none, on the
+     * Sets a pod that {@code tug} brought home on a free place of the bay for its kind, or, with none, on the
      * ground before the bay: a tow trails far enough behind to be left outside, or inside a parked pod.
      */
     private static Landing setDown(ServerLevel level, BlockPos anchor, PodEntity towed, PodEntity tug) {
