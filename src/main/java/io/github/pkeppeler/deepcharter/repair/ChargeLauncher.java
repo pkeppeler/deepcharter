@@ -342,6 +342,7 @@ public final class ChargeLauncher {
         Vec3 from = muzzle(pod, operator);
         level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, item, from, launchSpeed(operator)));
         level.playSound(null, from.x, from.y, from.z, DeepSound.POD_LAUNCHER_FIRE.event(), SoundSource.PLAYERS, 1f, 1f);
+        DrawSources.BANG.invoker().onBang(level, from);
         // action-bar: message.deepcharter.repair.launch_fired message.deepcharter.repair.launch_flare_away
         // action-bar: message.deepcharter.repair.launch_decoy_away
         operator.sendOverlayMessage(away(item));

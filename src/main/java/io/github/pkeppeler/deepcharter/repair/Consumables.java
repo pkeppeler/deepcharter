@@ -157,6 +157,7 @@ final class Consumables {
         PodCharge.hurtCreatures(level, AABB.encapsulatingFullBlocks(low, high), RepairTuning.DEFAULT.chargeReach());
         // The blast shakes the roof over anyone on foot near the cube it cleared, from its edge (#987, #1458).
         CaveIns.blasted(level, AABB.encapsulatingFullBlocks(low, high), PodCharge.blasterOf(pod));
+        PodCharge.BLASTED.invoker().onBlasted(level, AABB.encapsulatingFullBlocks(low, high));
         return Optional.empty();
     }
 

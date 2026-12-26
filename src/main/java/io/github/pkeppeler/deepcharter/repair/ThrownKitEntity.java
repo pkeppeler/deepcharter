@@ -551,7 +551,8 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     /** The decoy rings out, then falls silent. */
     private void sound(ServerLevel level) {
         ThrownKitTuning.Decoy decoy = tuning.decoy();
-        if (ticksLanded >= decoy.noiseTicks()) {
+        // Its time is up, or something has silenced it: the Hush smothers what it lies on.
+        if (ticksLanded >= decoy.noiseTicks() || !DrawSources.isSounding(level, position())) {
             level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.2, getZ(), 4, 0.1, 0.1, 0.1, 0.01);
             discard();
             return;
