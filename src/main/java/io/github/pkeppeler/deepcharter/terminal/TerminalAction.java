@@ -18,6 +18,11 @@ public interface TerminalAction {
     /** Runs the action: empty when it was done, or the reason it was refused, which the player is shown. */
     Optional<Component> run(Context context);
 
+    /** What the page says for {@code refusal}, which {@link #run} returned: more than the action bar has room for. */
+    default Component pageLine(ServerPlayer player, Component refusal) {
+        return refusal;
+    }
+
     /**
      * Everything {@link #run} receives.
      *
