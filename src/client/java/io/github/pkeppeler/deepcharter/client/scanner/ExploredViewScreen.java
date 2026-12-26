@@ -64,6 +64,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The explored map (#2264): everything the player has explored in three linked views, one large and two small, on a
@@ -1244,16 +1245,18 @@ public final class ExploredViewScreen extends Screen {
             if (depth % step != 0) {
                 continue;
             }
-            List<ScreenPosition> next = Stream.of(seen.get(depth - step), seen.get(depth + step))
-                    .filter(Objects::nonNull)
-                    .toList();
-            boolean apart = !next.isEmpty()
-                    && next.stream().allMatch(other -> Math.hypot(on.x() - other.x(), on.y() - other.y()) >= RULER_GAP);
-            if (apart) {
+            ScreenPosition before = seen.get(depth - step);
+            ScreenPosition after = seen.get(depth + step);
+            if ((before != null || after != null) && isApart(on, before) && isApart(on, after)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether a depth at {@code other} leaves room for one at {@code on}: one that is not seen takes none. */
+    private static boolean isApart(ScreenPosition on, @Nullable ScreenPosition other) {
+        return other == null || Math.hypot(on.x() - other.x(), on.y() - other.y()) >= RULER_GAP;
     }
 
     /** Marks {@code row} on the post, and answers whether its depth had a place. */

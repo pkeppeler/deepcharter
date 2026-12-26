@@ -26,7 +26,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
@@ -98,9 +97,10 @@ public class XrayViewClientTest implements FabricClientGameTest {
     /** Degrees from a level view to one in which even the longest step has too little room from the farthest. */
     private static final int STEEP = 60;
 
-    /** GUI pixels from a name to the middle of the crewmate under it, and how far from the pod one is looked for. */
+    /** GUI pixels from a name to the middle of the crewmate under it. */
     private static final int MATE_UNDER = 8;
 
+    /** How far from the pod, in blocks, a place for the crewmate is looked for. */
     private static final int REACH = 24;
 
     private static final String REFUSED = "NO 3D ON THIS COMPUTER";
@@ -191,8 +191,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
 
     private static void aFindShowsFromAnyDistance(
             ClientGameTestContext context, ExploredViewScreen map, BlockPos find) {
-        int[] middle = context.computeOnClient(client -> map.middle());
-        zoom(context, map, middle, -30);
+        zoom(context, map, -30);
         // All the names crowd here, and the pod's has its place first.
         Collection<String> labels = context.computeOnClient(client -> map.labels());
         require(labels.stream().anyMatch(label -> label.matches("POD -?[0-9,]+ M")), "no pod's depth in " + labels);
@@ -208,16 +207,12 @@ public class XrayViewClientTest implements FabricClientGameTest {
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         BlockPos crosshair = context.computeOnClient(client -> map.crosshair());
         require(crosshair.equals(find), "a click on the find at " + find + " put the crosshair at " + crosshair);
-        zoom(context, map, middle, 30);
-        zoom(context, map, middle, -10);
+        zoom(context, map, 30);
+        zoom(context, map, -10);
     }
 
-    private static void zoom(ClientGameTestContext context, ExploredViewScreen map, int[] at, int steps) {
-        context.runOnClient(client -> {
-            for (int i = 0; i < Math.abs(steps); i++) {
-                map.mouseScrolled(at[0], at[1], 0, Integer.signum(steps));
-            }
-        });
+    private static void zoom(ClientGameTestContext context, ExploredViewScreen map, int steps) {
+        context.runOnClient(client -> XrayMapScene.wheel(map, steps));
         context.waitTicks(3);
     }
 
@@ -448,24 +443,19 @@ public class XrayViewClientTest implements FabricClientGameTest {
         ExploredViewScreen map = current(context);
         context.runOnClient(client -> {
             map.moveTo(ground);
-            int[] middle = map.middle();
-            for (int i = 0; i < WHOLE_WAY; i++) {
-                map.mouseScrolled(middle[0], middle[1], 0, -1);
-            }
-            ExploredXrayProbe.tilt(map, -ALL_DEGREES);
-            ExploredXrayProbe.tilt(map, ALL_DEGREES / 2);
+            XrayMapScene.wheel(map, -WHOLE_WAY);
+            lookLevel(map);
         });
         ClientWait.until(
                 context,
                 "the deep rock",
-                client -> depths(map).values().stream().anyMatch(depth -> metres(depth) >= LONGEST_STEP));
+                client -> XrayMapScene.depths(map).values().stream().anyMatch(depth -> metres(depth) >= LONGEST_STEP));
         context.runOnClient(client -> {
-            int[] middle = map.middle();
             ExploredXrayProbe.tilt(map, STEEP);
             int step = Math.abs(map.onScreen(ground.below(LONGEST_STEP)).top()
                     - map.onScreen(ground).top());
             require(step < DEPTHS_APART, "from the farthest the longest step should be too short, not " + step);
-            Collection<String> far = depths(map).values();
+            Collection<String> far = XrayMapScene.depths(map).values();
             require(!far.isEmpty(), "from the farthest the post has no depth");
             for (String depth : far) {
                 require(
@@ -476,7 +466,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
                 ExploredXrayProbe.tilt(map, -ALL_DEGREES);
                 Set<Integer> last = Set.of();
                 for (int tilt = 0; tilt < ALL_DEGREES; tilt++) {
-                    Map<ScreenRectangle, String> depths = depths(map);
+                    Map<ScreenRectangle, String> depths = XrayMapScene.depths(map);
                     String when = "at " + Arrays.toString(ExploredXrayProbe.look(map));
                     apart(depths, when);
                     Set<Integer> now = depths.values().stream()
@@ -496,20 +486,15 @@ public class XrayViewClientTest implements FabricClientGameTest {
                     last = now;
                     ExploredXrayProbe.tilt(map, 1);
                 }
-                for (int i = 0; i < STEPS_NEARER; i++) {
-                    map.mouseScrolled(middle[0], middle[1], 0, 1);
-                }
+                XrayMapScene.wheel(map, STEPS_NEARER);
             }
         });
     }
 
-    /** The depths on the post in a new frame, with where. Client thread. */
-    private static Map<ScreenRectangle, String> depths(ExploredViewScreen map) {
-        DrawnText.frame(map, -1, -1);
-        return map.placed().entrySet().stream()
-                .filter(label -> label.getValue().text().matches("-?[0-9,]+ M"))
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey, label -> label.getValue().text()));
+    /** Tilts to a level view: to the end of the tilt, and half the way back. Client thread. */
+    private static void lookLevel(ExploredViewScreen map) {
+        ExploredXrayProbe.tilt(map, -ALL_DEGREES);
+        ExploredXrayProbe.tilt(map, ALL_DEGREES / 2);
     }
 
     private static int metres(String depth) {
@@ -549,8 +534,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
             map.show3d(false);
             map.moveTo(pod);
             map.show3d(true);
-            ExploredXrayProbe.tilt(map, -ALL_DEGREES);
-            ExploredXrayProbe.tilt(map, ALL_DEGREES / 2);
+            lookLevel(map);
         });
         drawn(context, map);
         ScreenRectangle alone = podName(context, map);

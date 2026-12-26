@@ -71,6 +71,7 @@ public class XrayViewScenario extends EvidenceScenario {
     private static final int TURN_PIXELS = 10;
 
     private static final int ZOOM_STEPS = 6;
+
     /** More steps of the wheel than there are to the farthest. */
     private static final int WHOLE_WAY = 40;
 
@@ -271,12 +272,7 @@ public class XrayViewScenario extends EvidenceScenario {
         look(context, map, new BlockPos(X, -XrayMine.DEPTH / 2, 100), 0);
         XrayMapScene.drawn(context, map);
         shot(context, "14-a-larger-mine-from-far-out");
-        context.runOnClient(client -> {
-            int[] middle = map.middle();
-            for (int i = 0; i < WHOLE_WAY; i++) {
-                map.mouseScrolled(middle[0], middle[1], 0, -1);
-            }
-        });
+        context.runOnClient(client -> XrayMapScene.wheel(map, -WHOLE_WAY));
         shot(context, "15-from-the-farthest");
         context.getInput().resizeWindow(640, 480);
         look(context, map, pod, 4);

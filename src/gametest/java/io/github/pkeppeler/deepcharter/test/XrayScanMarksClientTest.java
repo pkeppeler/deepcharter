@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.test.support.XrayMapScene;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -185,21 +186,24 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
     private static void theMouseSetsTheCutToo(ClientGameTestContext context, ExploredViewScreen map) {
         int[] middle = context.computeOnClient(client -> map.middle());
         ClientCursor.moveTo(context, middle[0] + 40, middle[1] + 20);
-        for (String how : List.of("by a click", "by Shift and the wheel")) {
-            RealInput.key(context, InputConstants.KEY_C, 0);
-            BlockPos pod = context.computeOnClient(client -> map.crosshair());
-            if (how.equals("by a click")) {
-                RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
-            } else {
-                context.getInput().holdKey(InputConstants.KEY_LSHIFT);
-                RealInput.scroll(context, 1);
-                context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
-            }
-            BlockPos cut = context.computeOnClient(client -> map.crosshair());
-            require(!cut.equals(pod), "the cut should be set " + how);
-            XrayMapScene.show(context, map);
-            xKeepsTheCut(context, map, cut, how);
-        }
+        xKeepsTheCutOfTheMouse(
+                context, map, "by a click", () -> RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT));
+        xKeepsTheCutOfTheMouse(context, map, "by Shift and the wheel", () -> {
+            context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+            RealInput.scroll(context, 1);
+            context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
+        });
+    }
+
+    private static void xKeepsTheCutOfTheMouse(
+            ClientGameTestContext context, ExploredViewScreen map, String how, Runnable setTheCut) {
+        RealInput.key(context, InputConstants.KEY_C, 0);
+        BlockPos pod = context.computeOnClient(client -> map.crosshair());
+        setTheCut.run();
+        BlockPos cut = context.computeOnClient(client -> map.crosshair());
+        require(!cut.equals(pod), "the cut should be set " + how);
+        XrayMapScene.show(context, map);
+        xKeepsTheCut(context, map, cut, how);
     }
 
     /** Presses X in 3D with the cut at {@code cut}, which the player set {@code where}. */
@@ -304,10 +308,7 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         require(drawn.size() == 3, "a gap is three lines, and not " + drawn);
         // Looked up at from close under the pod, the floor lies behind the eye and the roof before it.
         context.runOnClient(client -> {
-            int[] middle = map.middle();
-            for (int i = 0; i < CLOSER; i++) {
-                map.mouseScrolled(middle[0], middle[1], 0, 1);
-            }
+            XrayMapScene.wheel(map, CLOSER);
             ExploredXrayProbe.tilt(map, -LOOK_UP);
             map.moveTo(pod);
             BlockPos floor = pod.below(ScanMarksScenario.FALL + 2);
@@ -315,41 +316,37 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
             List<ClientChecks.Box> close =
                     fillsNow(map, ScannerLook.current().cavity().edgeColor());
             require(close.size() == 2, "the floor is behind the eye, so the two edges alone show: " + close);
+            int[] middle = map.middle();
             for (ClientChecks.Box box : close) {
                 require(
                         box.x() >= middle[0] - GAP_REACH && box.right() <= middle[0] + GAP_REACH,
                         "a gap's edge lies far from its column at " + middle[0] + ": " + box);
             }
             ExploredXrayProbe.tilt(map, LOOK_UP);
-            // Shown anew it is as far off as the flat view was.
-            map.show3d(false);
-            map.show3d(true);
-            map.moveTo(pod);
+            showAnew(map, pod);
         });
     }
 
     /** Looked at from under the pod the post's far end is crowded, and what is left there is by the pod (#2507). */
     private static void theDepthsByThePodStay(ClientGameTestContext context, ExploredViewScreen map, BlockPos pod) {
         context.runOnClient(client -> {
-            int[] middle = map.middle();
-            for (int i = 0; i < CLOSER; i++) {
-                map.mouseScrolled(middle[0], middle[1], 0, 1);
-            }
+            XrayMapScene.wheel(map, CLOSER);
             int before = Math.round(ExploredXrayProbe.look(map)[1]);
             ExploredXrayProbe.tilt(map, FROM_BELOW - before);
-            DrawnText.frame(map, -1, -1);
-            List<String> depths = map.labels().stream()
-                    .filter(label -> label.matches("-?[0-9,]+ M"))
-                    .toList();
+            Collection<String> depths = XrayMapScene.depths(map).values();
             require(
                     depths.stream().anyMatch(BY_THE_POD::contains) && !depths.contains("0 M"),
                     "from under a pod at -219 M the post should count near it, and not " + depths);
             ExploredXrayProbe.tilt(map, before - FROM_BELOW);
-            // Shown anew it is as far off as the flat view was.
-            map.show3d(false);
-            map.show3d(true);
-            map.moveTo(pod);
+            showAnew(map, pod);
         });
+    }
+
+    /** Shows 3D anew, as far off as the flat view was, with the cut at {@code pod}. Client thread. */
+    private static void showAnew(ExploredViewScreen map, BlockPos pod) {
+        map.show3d(false);
+        map.show3d(true);
+        map.moveTo(pod);
     }
 
     private static void noVault(ClientGameTestContext context, ExploredViewScreen map, String where) {
