@@ -251,24 +251,24 @@ again basin ore mendelevium 581
 again basin ore nobelium 276
 again basin ore lawrencium 176
 again geode_fields rows 6800
-again geode_fields bored 5623
-again geode_fields caves 45
-again geode_fields flown 6854
-again geode_fields gas bored 1604
-again geode_fields gas taking 1
-again geode_fields lava bored 2435
-again geode_fields lava taking 40
-again geode_fields lava blocks bored 3986
-again geode_fields lava blocks taking 39
-again geode_fields slabs taking 2546
-again geode_fields falls 44
-again geode_fields fallen 2023
-again geode_fields ore einsteinium 921
-again geode_fields ore cicatrium 207
-again geode_fields ore fermium 463
-again geode_fields ore mendelevium 256
-again geode_fields ore nobelium 106
-again geode_fields ore lawrencium 51
+again geode_fields bored 5431
+again geode_fields caves 42
+again geode_fields flown 5755
+again geode_fields gas bored 1532
+again geode_fields gas taking 11
+again geode_fields lava bored 2296
+again geode_fields lava taking 70
+again geode_fields lava blocks bored 3779
+again geode_fields lava blocks taking 72
+again geode_fields slabs taking 2323
+again geode_fields falls 39
+again geode_fields fallen 2189
+again geode_fields ore einsteinium 829
+again geode_fields ore cicatrium 259
+again geode_fields ore fermium 338
+again geode_fields ore mendelevium 169
+again geode_fields ore nobelium 103
+again geode_fields ore lawrencium 74
 again singing_halls rows 6800
 again singing_halls bored 2103
 again singing_halls caves 99
@@ -557,24 +557,24 @@ once basin ore mendelevium 2919
 once basin ore nobelium 1539
 once basin ore lawrencium 768
 once geode_fields rows 27200
-once geode_fields bored 22208
-once geode_fields caves 141
-once geode_fields flown 24411
-once geode_fields gas bored 6767
-once geode_fields gas taking 41
-once geode_fields lava bored 10160
-once geode_fields lava taking 235
-once geode_fields lava blocks bored 16698
-once geode_fields lava blocks taking 240
-once geode_fields slabs taking 8306
-once geode_fields falls 125
-once geode_fields fallen 3884
-once geode_fields ore einsteinium 2886
-once geode_fields ore cicatrium 647
-once geode_fields ore fermium 1345
-once geode_fields ore mendelevium 704
-once geode_fields ore nobelium 497
-once geode_fields ore lawrencium 283
+once geode_fields bored 22869
+once geode_fields caves 148
+once geode_fields flown 20303
+once geode_fields gas bored 6776
+once geode_fields gas taking 46
+once geode_fields lava bored 9949
+once geode_fields lava taking 229
+once geode_fields lava blocks bored 16333
+once geode_fields lava blocks taking 228
+once geode_fields slabs taking 6893
+once geode_fields falls 129
+once geode_fields fallen 4290
+once geode_fields ore einsteinium 2428
+once geode_fields ore cicatrium 529
+once geode_fields ore fermium 1207
+once geode_fields ore mendelevium 690
+once geode_fields ore nobelium 300
+once geode_fields ore lawrencium 152
 once singing_halls rows 27200
 once singing_halls bored 9061
 once singing_halls caves 403
