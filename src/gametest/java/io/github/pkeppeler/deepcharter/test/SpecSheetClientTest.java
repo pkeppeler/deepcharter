@@ -180,8 +180,8 @@ public class SpecSheetClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Each thrown kit's own rows, the charge's CLEARS and FUSE (#1119), the flare's BURNS and KEEPS OFF and the decoy's
-     * RINGS and PULLS (#2130), are drawn whole at every size, the smallest GUI included: a row past the glass's bottom
+     * Each thrown kit's own rows, the charge's CLEARS and FUSE (#1119), the flare's BURNS and NO GRABS and the decoy's
+     * RINGS and LURES (#2130), are drawn whole at every size, the smallest GUI included: a row past the glass's bottom
      * is left out and a label or figure with no room is cut short, and either fails here by name. The figures are the
      * default tuning's, written out.
      */
@@ -197,7 +197,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                 List.of(
                         Component.translatable("deepcharter.spec.rating.burns"),
                         Component.translatable("deepcharter.spec.unit.seconds_from_landing", "90"),
-                        Component.translatable("deepcharter.spec.rating.keeps_off"),
+                        Component.translatable("deepcharter.spec.rating.no_grabs"),
                         Component.translatable("deepcharter.spec.unit.block_radius", "10")),
                 Consumable.THROWN_DECOY,
                 List.of(
