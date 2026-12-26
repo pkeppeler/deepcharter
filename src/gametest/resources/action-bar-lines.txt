@@ -191,6 +191,7 @@ message.deepcharter.repair.launch_in_the_way
 message.deepcharter.repair.launch_no_target  48
 message.deepcharter.repair.launch_no_floor  48
 message.deepcharter.repair.launch_no_footing
+message.deepcharter.repair.launch_unready
 message.deepcharter.repair.launch_flare_away
 message.deepcharter.repair.launch_decoy_away  45
 message.deepcharter.repair.launch_get_clear  2

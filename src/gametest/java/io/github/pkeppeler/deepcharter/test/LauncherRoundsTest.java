@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.ThrowRoom;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -38,6 +39,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Server GameTests for the flare and decoy rounds of the operator's launcher (#2469): each lands where {@link
@@ -45,6 +48,7 @@ import net.minecraft.world.phys.Vec3;
  * each family of creature reacts to it by its own rule. A shot that would be wasted is refused and kept.
  */
 public class LauncherRoundsTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(LauncherRoundsTest.class);
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 400;
     /** Room for a decoy's whole time, {@code ThrownKitTuning.Decoy.DEFAULT.noiseTicks}. */
     private static final int LONG_TICKS = MAX_TICKS + 1000;
@@ -481,6 +485,111 @@ public class LauncherRoundsTest {
                                 && kit.getZ() > ThrowRoom.Z + POD_Z + 7,
                         "it came down dry beyond the tank, at %s",
                         kit.position()));
+    }
+
+    /**
+     * A wall close before the pod turns a round back onto the pod's own place: it passes the pod and lies where the
+     * panel said, at each gap between the hull and the wall.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRoundTurnedBackByAWallBesideThePodLandsAtTheMark(GameTestHelper helper) {
+        double[] gaps = {0.3, 0.5, 0.9};
+        List<Consumable> rounds = List.of(Consumable.THROWN_FLARE, Consumable.THROWN_DECOY);
+        PodEntity[] pod = {null};
+        ChargeLauncher.Aim[] aim = {null};
+        boolean[] landed = {false};
+        ThrowRoom.start(
+                helper,
+                room(9),
+                room -> {
+                    pod[0] = operate(helper, room);
+                    for (int dx = -5; dx <= 5; dx++) {
+                        for (int dy = 0; dy <= 8; dy++) {
+                            set(room, dx, dy, POD_Z + 8, Blocks.STONE);
+                        }
+                    }
+                },
+                room -> {
+                    ServerPlayer operator = room.thrower().player();
+                    int turn = room.ticks() / LAND_BUDGET_TICKS;
+                    int tick = room.ticks() % LAND_BUDGET_TICKS;
+                    if (turn == gaps.length * rounds.size()) {
+                        pod[0].discard();
+                        helper.succeed();
+                        return;
+                    }
+                    double gap = gaps[turn / rounds.size()];
+                    Consumable round = rounds.get(turn % rounds.size());
+                    if (tick == 2) {
+                        double face = ThrowRoom.Z + POD_Z + 8 - gap;
+                        pod[0].setPos(pod[0].getX(), pod[0].getY(), face - pod[0].getBbWidth() / 2);
+                    } else if (tick == 5) {
+                        landed[0] = false;
+                        pitch(operator, 0f);
+                        aim[0] = ChargeLauncher.aim(pod[0], operator, round);
+                        expect(helper, aim[0].refusal().isEmpty(), "gap %s should be allowed: %s", gap, aim[0]);
+                        expect(helper, ChargeUse.use(operator, round).consumesAction(), "gap %s should fire", gap);
+                    } else if (tick > 5 && !landed[0]) {
+                        Vec3 at = round == Consumable.THROWN_FLARE
+                                ? Optional.ofNullable(room.flare())
+                                        .map(Vec3::atBottomCenterOf)
+                                        .orElse(null)
+                                : room.kitLanded() ? room.kits().getFirst().position() : null;
+                        if (at != null) {
+                            landed[0] = true;
+                            // A flare stands in the middle of its cell, so it is held to the mark across that cell.
+                            double off = at.distanceTo(aim[0].at());
+                            LOGGER.info(
+                                    "[rounds] gap {} {}: mark {} landing {}, {} apart",
+                                    gap,
+                                    round,
+                                    aim[0].at(),
+                                    at,
+                                    String.format("%.2f", off));
+                            expect(helper, off < 1, "gap %s %s landed %s from its mark", gap, round, off);
+                            if (round == Consumable.THROWN_FLARE) {
+                                room.level().removeBlock(Objects.requireNonNull(room.flare()), false);
+                            }
+                            room.kits().forEach(ThrownKitEntity::discard);
+                        }
+                    } else if (tick == LAND_BUDGET_TICKS - 1) {
+                        expect(helper, landed[0], "gap %s %s never landed", gap, round);
+                    }
+                });
+    }
+
+    /**
+     * A flare's warning is the creatures' own rule: a mark that says it covers the pod leaves the pod drawing nothing
+     * once it stands, and one that says the pod is outside leaves it drawing as before.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aFlaresWarningSaysWhetherThePodIsStillDark(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        // Blocks down the room from the pod that each flare is aimed to land.
+        int[] ahead = {7, 13};
+        ThrowRoom.start(helper, room(10), room -> pod[0] = operate(helper, room), room -> {
+            ServerPlayer operator = room.thrower().player();
+            int turn = room.ticks() / LAND_BUDGET_TICKS;
+            int tick = room.ticks() % LAND_BUDGET_TICKS;
+            if (turn == ahead.length) {
+                pod[0].discard();
+                helper.succeed();
+                return;
+            }
+            if (tick == 5) {
+                lookAt(operator, point(room, 0.5, 0, POD_Z + ahead[turn] + 0.5));
+                ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.THROWN_FLARE);
+                boolean covers = ChargeLauncher.coversPod(pod[0], aim);
+                expect(helper, covers == (turn == 0), "%s ahead: covers %s, %s", ahead[turn], covers, aim);
+                expect(helper, ChargeUse.use(operator, Consumable.THROWN_FLARE).consumesAction(), "it fires");
+            } else if (tick == LAND_BUDGET_TICKS - 5) {
+                BlockPos flare = room.flare();
+                expect(helper, flare != null, "the flare should stand");
+                expect(helper, Tally.draws(pod[0]) == (turn == 1), "the Tally should agree with the warning");
+                expect(helper, LamplessFigure.draws(pod[0]) == (turn == 1), "the Retained should agree with it");
+                room.level().removeBlock(Objects.requireNonNull(flare), false);
+            }
+        });
     }
 
     /** A flare aimed into water would go out: it is refused and kept, with why. A decoy rings under water. */

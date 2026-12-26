@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.repair;
 
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.pod.ChargeSite;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -68,6 +69,8 @@ public final class ChargeLauncher {
         IN_THE_WAY("launch_in_the_way"),
         /** Nothing for it to stick to in reach. */
         NO_TARGET("launch_no_target"),
+        /** The chunk it would land in ticks no entities yet. Only the server knows it. */
+        UNREADY("launch_unready"),
         /** A flare would land where it has no dry room to stand, and go out. */
         NO_FOOTING("launch_no_footing"),
         /** A flare or a decoy reaches no floor in reach. */
@@ -142,8 +145,6 @@ public final class ChargeLauncher {
         boolean wet = false;
         // Where it struck something on its way, or null.
         Vec3 strike = null;
-        // Whether a flare or a decoy has turned back off something: it may then fall on its own pod.
-        boolean turned = false;
         for (int tick = 0; tick < LOOK_AHEAD_TICKS; tick++) {
             speed = speed.add(0, -GRAVITY, 0).scale(wet ? tuning.waterKeeps() : AIR_KEEPS);
             Vec3 next = at.add(speed);
@@ -159,17 +160,15 @@ public final class ChargeLauncher {
             boolean lands = hit.getType() == HitResult.Type.BLOCK;
             Vec3 end = lands ? hit.getLocation() : next;
             // A charge that has struck something is followed to where it drops; a flare or a decoy turns back off
-            // everything in its way, its own pod too.
-            EntityHitResult struck = strike == null || !explosive
-                    ? struck(level, pod, operator, at, end, margin(tick + 1), turned)
-                    : null;
+            // everything in its way but its own pod.
+            EntityHitResult struck =
+                    strike == null || !explosive ? struck(level, pod, operator, at, end, margin(tick + 1)) : null;
             if (struck != null) {
                 if (explosive && !PodCharge.isCreature(struck.getEntity())) {
                     return new Aim(struck.getLocation(), false, Optional.of(Refusal.IN_THE_WAY));
                 }
                 // It turns back off the creature and drops: that is where it blasts, so the flight goes on from here.
                 strike = struck.getLocation();
-                turned |= !explosive;
                 at = strike;
                 wet = touchesWater(level, at);
                 speed = ThrownKitEntity.turnedBack(speed);
@@ -188,7 +187,6 @@ public final class ChargeLauncher {
                                     ? Optional.of(Refusal.NO_FOOTING)
                                     : Optional.empty());
                 }
-                turned = true;
                 // The flight reads the water where it struck, before it is put off the face.
                 wet = touchesWater(level, end);
                 at = ThrownKitEntity.offTheFace(end, hit.getDirection());
@@ -250,14 +248,14 @@ public final class ChargeLauncher {
      * Projectile.canHitEntity}), so a crewmate, an animal or another pod counts as a creature does.
      */
     private static @Nullable EntityHitResult struck(
-            Level level, PodEntity pod, Player operator, Vec3 at, Vec3 end, float margin, boolean ownPod) {
+            Level level, PodEntity pod, Player operator, Vec3 at, Vec3 end, float margin) {
         return ProjectileUtil.getEntityHitResult(
                 level,
                 operator,
                 at,
                 end,
                 new AABB(at, end).inflate(1),
-                entity -> entity.canBeHitByProjectile() && (ownPod || entity.getRootVehicle() != pod),
+                entity -> entity.canBeHitByProjectile() && entity.getRootVehicle() != pod,
                 margin);
     }
 
@@ -317,7 +315,18 @@ public final class ChargeLauncher {
         return aim.refusal()
                 .or(() -> level.isPositionEntityTicking(BlockPos.containing(aim.at()))
                         ? Optional.empty()
-                        : Optional.of(Refusal.NO_TARGET));
+                        : Optional.of(Refusal.UNREADY));
+    }
+
+    /**
+     * Whether a flare landing at {@code aim} lights the pod where it stands now, by the creatures' own rule
+     * ({@link DrawSources#flareReaches}): the Retained and the Tallies test the light at the pod. Both sides.
+     */
+    public static boolean coversPod(PodEntity pod, Aim aim) {
+        return ThrownKitEntity.flareSpot(pod.level(), BlockPos.containing(aim.at()))
+                .filter(spot -> DrawSources.flareReaches(
+                        spot, ThrownKitTuning.DEFAULT.flare().keepOffBlocks(), pod.position()))
+                .isPresent();
     }
 
     /**
@@ -328,11 +337,7 @@ public final class ChargeLauncher {
         ServerLevel level = operator.level();
         Optional<Refusal> refusal = refusal(level, aim(pod, operator, item));
         if (refusal.isPresent()) {
-            // A chunk that ticks no entities is NO_TARGET, which speaks of sticking.
-            Refusal why = refusal.get() == Refusal.NO_TARGET && !LooseCharges.isLoose(item)
-                    ? Refusal.NO_FLOOR
-                    : refusal.get();
-            return why.line(reachBlocks(pod, operator));
+            return refusal.get().line(reachBlocks(pod, operator));
         }
         Vec3 from = muzzle(pod, operator);
         level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, item, from, launchSpeed(operator)));

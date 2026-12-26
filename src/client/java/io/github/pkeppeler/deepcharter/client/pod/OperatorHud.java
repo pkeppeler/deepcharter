@@ -65,6 +65,8 @@ public final class OperatorHud {
 
     /** The widest pack count the panel keeps room for: every slot of the pack full. */
     private static final int MOST_LEFT = 999;
+    /** The widest distance it keeps room for: past the launcher's reach, from the pod's feet to the landing. */
+    private static final int MOST_METRES = 99;
 
     private OperatorHud() {}
 
@@ -183,7 +185,17 @@ public final class OperatorHud {
                 return line("reloading");
             }
             long metres = Math.round(aimed.at().distanceTo(pod.position()));
+            if (charge.equals(Optional.of(Consumable.THROWN_FLARE))) {
+                return Component.translatable(ChargeLauncher.coversPod(pod, aimed) ? COVERS : OUTSIDE, metres);
+            }
             return Component.translatable(aimed.strikes() ? STRIKES : LANDS, metres);
+        }
+
+        /** Whether a flare would fire and land where it leaves the pod in the dark: said, never refused. */
+        boolean leavesPodDark(PodEntity pod) {
+            return charge.equals(Optional.of(Consumable.THROWN_FLARE))
+                    && aim.filter(aimed -> aimed.refusal().isEmpty() && !ChargeLauncher.coversPod(pod, aimed))
+                            .isPresent();
         }
     }
 
@@ -192,6 +204,8 @@ public final class OperatorHud {
 
     private static final String LANDS = "hud.deepcharter.operator.lands";
     private static final String STRIKES = "hud.deepcharter.operator.strikes";
+    private static final String COVERS = "hud.deepcharter.operator.lands_covers";
+    private static final String OUTSIDE = "hud.deepcharter.operator.lands_outside";
     private static final String FIRE = "hud.deepcharter.operator.fire";
     private static final String FIRE_FLARE = "hud.deepcharter.operator.fire_flare";
     private static final String FIRE_DECOY = "hud.deepcharter.operator.fire_decoy";
@@ -277,8 +291,10 @@ public final class OperatorHud {
                 line("thrown_takes_too"),
                 Component.translatable("hud.deepcharter.operator.seat", INVENTORY),
                 line("reloading"),
-                Component.translatable(LANDS, MOST_LEFT),
-                Component.translatable(STRIKES, MOST_LEFT)));
+                Component.translatable(LANDS, MOST_METRES),
+                Component.translatable(STRIKES, MOST_METRES),
+                Component.translatable(COVERS, MOST_METRES),
+                Component.translatable(OUTSIDE, MOST_METRES)));
         lines.add(Component.translatable(LIMPETS, PodLimpetTuning.DEFAULT.most()));
         lines.add(Component.translatable(
                 LIMPETS_NEXT, PodLimpetTuning.DEFAULT.most(), PodLimpetTuning.DEFAULT.firstCrackSeconds()));
@@ -346,7 +362,11 @@ public final class OperatorHud {
         List<Component> lines = reading.lines(pod, client.player);
         int status = limpet.isPresent()
                 ? HullArm.swing(pod).isPresent() ? look.hintColor() : look.titleColor()
-                : reading.refused() ? refused : reading.reloading() ? look.hintColor() : look.titleColor();
+                : reading.refused()
+                        ? refused
+                        : reading.reloading()
+                                ? look.hintColor()
+                                : reading.leavesPodDark(pod) ? look.chargeColor() : look.titleColor();
         int[] colours = {
             look.titleColor(),
             limpet.isPresent() || reading.charge().isPresent() ? status : look.hintColor(),

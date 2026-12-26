@@ -704,7 +704,7 @@ public class ChargeLauncherTest {
         expect(
                 helper,
                 ChargeLauncher.refusal(helper.getLevel(), new ChargeLauncher.Aim(far, false, Optional.empty()))
-                        .equals(Optional.of(ChargeLauncher.Refusal.NO_TARGET)),
+                        .equals(Optional.of(ChargeLauncher.Refusal.UNREADY)),
                 "a shot at a place that does not is refused");
         helper.succeed();
     }

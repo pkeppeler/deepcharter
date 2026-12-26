@@ -3429,7 +3429,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 | Decoy | rings a tin gong every second for 45 s | a noise source: `DrawSources.noiseTarget` hands a creature within 40 blocks the decoy instead of the drill. Drifters (#918) steer at it, and it is on sale | $25 |
 | Charge | burns a 3 second fuse, then blasts | the pod's blasting charge, through `PodCharge.detonate`: the 3 x 3 column under it, 1 row deep (2 before [#1458](#explosive-tiers-1458-a), when it shared the seated charge's depth), clears Densestone and natural rock only where the column holds Densestone, spares what is built, bedrock and fluids, hurts a pod in reach by distance | $65 ($55 before #1458) |
 
-**Ladder.** By hand: the kit is the hand stage of the operator's flare rounds, decoy rounds and charge launcher (layer 4 and the Badger), which fire the same three from a seat at range. A crew with the operator throws less; a solo player on foot throws more.
+**Ladder.** By hand: the kit is the hand stage of the operator's charge launcher (the Badger), which fires the flare and the decoy from a seat at range (#2469); a thrown charge stays in the hand. A crew with the operator throws less; a solo player on foot throws more.
 
 **Counterplay and its limits.** A flare keeps a Retained off a dark pod or a person on foot, and frees no one already held: the cutter or a blow still ends a grip (CREATURES section 3). A charge hurts a person at the blast, but never kills: it leaves half a heart at worst, so the cost of a bad throw is health and a lesson, not a run. Who is hurt is a rule (below). A decoy does nothing to Moloch's things: they are drawn to the dark.
 
@@ -4344,6 +4344,10 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 | The Sleeper's: drifters | nothing | they head for it instead of the drill, within 40 blocks |
 
 **The aim.** The panel names what is loaded and what it does where it lands (KEEPS OFF 10 M, LURES 40 M), the distance to the landing with the turns counted, and how long it burns or rings. A shot that would be wasted is refused and keeps the round: no floor within the launcher's 48 blocks, or a flare with no dry footing. A decoy rings under water. There is no blast, so nothing is too close, and a flare at the pod's own feet is a fair shot.
+
+**Your own pod.** A fired flare or decoy never strikes the pod that fired it, so a round turned back by a wall beside the pod still lands on the mark. The Retained and the Tallies test the light at the pod, so the panel says whether a flare's landing COVERS POD or leaves the POD OUTSIDE its 10 blocks. That is a warning, never a refusal: a far flare can cover a friend on foot.
+
+**A chunk still loading** takes no shot; only the server knows it, and says so.
 
 **The reload** is the launcher's: one shot of anything holds up everything it takes for 1.5 s.
 

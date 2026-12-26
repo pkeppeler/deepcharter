@@ -167,6 +167,18 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         return fired() && super.isInWater() ? LauncherTuning.DEFAULT.waterKeeps() : super.getAirDrag();
     }
 
+    /**
+     * A fired flare or decoy never strikes the pod that fired it, nor anyone aboard: the landing mark leaves them out
+     * ({@link ChargeLauncher#aim}), and a round turned back by a wall beside the pod must land where the mark stood.
+     */
+    @Override
+    protected boolean canHitEntity(Entity entity) {
+        boolean ownPod = launcher != null
+                && !LooseCharges.isLoose(kind)
+                && entity.getRootVehicle().getUUID().equals(launcher);
+        return !ownPod && super.canHitEntity(entity);
+    }
+
     /** No current moves a fired round: the landing mark does not count one. */
     @Override
     public boolean isPushedByFluid() {

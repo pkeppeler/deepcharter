@@ -74,6 +74,7 @@
   "message.deepcharter.repair.no_room": "Your inventory is full: free a slot",
   "message.deepcharter.repair.not_your_pod": "Not your charter's pod",
   "message.deepcharter.repair.launch_fired": "Charge away: it blasts %s s after it lands",
+  "message.deepcharter.repair.launch_unready": "The ground there is still loading: try again",
   "message.deepcharter.repair.launch_decoy_away": "Decoy away: it rings %s s once it lands",
   "message.deepcharter.repair.launch_flare_away": "Flare away: it lights where it lands",
   "message.deepcharter.repair.launch_no_target": "Nothing to stick to within %s m: aim at nearer rock",

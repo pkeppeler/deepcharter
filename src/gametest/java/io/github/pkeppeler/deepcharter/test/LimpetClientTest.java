@@ -236,7 +236,7 @@ public class LimpetClientTest implements FabricClientGameTest {
         ClientWait.until(context, "both limpets on the client", client -> on(client) == 2);
         lookAtNext(context);
         List<String> panel = panel(context);
-        require(panel.stream().anyMatch(line -> line.contains("LIMPETS ON HULL: 2, CRACK ")), "how many: " + panel);
+        require(panel.stream().anyMatch(line -> line.contains("LIMPETS: 2, CRACK ")), "how many: " + panel);
         require(panel.stream().anyMatch(line -> line.contains("ARM READY: RIGHT SIDE")), "which one next: " + panel);
         require(panel.stream().anyMatch(line -> line.contains("PRY IT OFF")), "what to press: " + panel);
         require(markStrokes(context) >= 4, "the mark should stand on the limpet in view: " + markStrokes(context));

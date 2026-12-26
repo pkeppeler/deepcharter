@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodChase;
@@ -157,13 +158,24 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                         .isPresent());
         aimAt(context, LauncherScene.floor(3, 16));
         require(says(context, loaded), "the panel says what is loaded and what it does: " + panel(context));
-        require(says(context, "READY: LANDS AT"), "the panel says it is ready and where: " + panel(context));
+        require(
+                says(context, round == Consumable.THROWN_FLARE ? "M: POD OUTSIDE" : "READY: LANDS AT"),
+                "the panel says where, and whether a flare there lights the pod: " + panel(context));
         require(says(context, lasts), "the panel says how long it lasts: " + panel(context));
         context.takeScreenshot(still);
         context.getInput().resizeWindow(640, 480);
         try {
             context.waitTicks(2); // tick-wait: the GUI takes the window's size on the next frame
             require(says(context, lasts), "the panel holds at 320 x 240: " + panel(context));
+            context.runOnClient(client -> {
+                Window window = client.getWindow();
+                var box = OperatorHud.Layout.of(client.font, SonarLook.current(), window.getGuiScaledHeight())
+                        .box(client.font);
+                require(
+                        box.x() + box.width() <= window.getGuiScaledWidth() / 2,
+                        "the panel should keep left of the middle, its box is " + box + " of "
+                                + window.getGuiScaledWidth());
+            });
             context.takeScreenshot(still + "-320x240");
         } finally {
             context.getInput().resizeWindow(854, 480);

@@ -154,8 +154,13 @@ public final class DrawSources {
         LoadedBlocks blocks = new LoadedBlocks(level);
         return flares.stream()
                 .anyMatch(flare -> flare.until() > now
-                        && Vec3.atCenterOf(flare.pos()).distanceToSqr(at) <= flare.radius() * flare.radius()
+                        && flareReaches(flare.pos(), flare.radius(), at)
                         && blocks.getBlockState(flare.pos()).is(flare.block()));
+    }
+
+    /** Whether a flare that stands at {@code flare}, keeping the dark off within {@code radius} blocks, reaches {@code at}. */
+    public static boolean flareReaches(BlockPos flare, double radius, Vec3 at) {
+        return Vec3.atCenterOf(flare).distanceToSqr(at) <= radius * radius;
     }
 
     /** A decoy that sounds at {@code pos} until game time {@code untilTick}, pulling creatures within {@code pullBlocks} of it. */
