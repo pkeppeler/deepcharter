@@ -496,8 +496,8 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
 
     /**
      * The sheet opened with its key over the fuel pump: CLOSE lies over a ware, and so does the space off the card. A
-     * single click leaves the sheet, a later one on the same spot buys, and the second click of a double click does
-     * neither that nor close a sheet that was waiting.
+     * single click leaves the sheet, a later one on the same spot buys, and the second click of a double click buys
+     * nothing.
      */
     private static void aDoubleClickThatClosesTheSpecSheetBuysNothing(
             ClientGameTestContext context, TestServerContext server, BlockPos at) {
@@ -537,29 +537,6 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             require(!bought(server, pod).equals(before), "a later click " + where + " should buy, as before");
         }
 
-        // A sheet that was waiting opens as this one closes.
-        waitPastADoubleClick(context);
-        context.setScreen(() -> new SpecSheetScreen(ComponentItems.item(ComponentTrack.DRILL)));
-        Spot switchSpot = context.computeOnClient(client -> {
-            Rect rect = Objects.requireNonNull(sheet(client).closeSwitch(), "the sheet is open");
-            return new Spot(rect.x() + rect.width() / 2.0, rect.y() + rect.height() / 2.0);
-        });
-        ClientCursor.moveTo(context, switchSpot.x(), switchSpot.y());
-        context.runOnClient(client -> {
-            long window = client.getWindow().handle();
-            MouseButtonInfo left = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
-            double x = client.mouseHandler.xpos();
-            double y = client.mouseHandler.ypos();
-            client.mouseHandler.onButton(window, left, InputConstants.PRESS);
-            client.mouseHandler.onButton(window, left, InputConstants.RELEASE);
-            client.gui.setScreen(new SpecSheetScreen(ComponentItems.item(ComponentTrack.DRILL)));
-            client.mouseHandler.onMove(window, x, y, 0, 0);
-            client.mouseHandler.onButton(window, left, InputConstants.PRESS);
-            client.mouseHandler.onButton(window, left, InputConstants.RELEASE);
-        });
-        require(
-                context.computeOnClient(client -> client.gui.screen() instanceof SpecSheetScreen),
-                "a double click on CLOSE should leave the next sheet open");
         context.setScreen(() -> null);
         server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
     }

@@ -119,10 +119,6 @@ public final class SpecSheetScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         long millis = Util.getMillis();
-        // A sheet that was waiting opens as this one closes, and the second click must not put it away unread.
-        if (DoubleClickHold.holds(event.x(), event.y(), millis)) {
-            return true;
-        }
         Placed now = Objects.requireNonNull(placed, "<built by init() when the screen opens>");
         switch (SpecSheetView.clickAt(now.layout(), event.x(), event.y())) {
             case RECIPES -> {
