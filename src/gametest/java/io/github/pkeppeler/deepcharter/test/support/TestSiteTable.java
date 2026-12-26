@@ -763,6 +763,7 @@ final class TestSiteTable {
         claim("TowingTest", 1, 15149, 15269, 15007, 15019);
         row("TowingTest", 1, 15294, 15328, 128, 3, 15102, 15120);
         claim("TowingTest", 1, 15358, 15392, 15102, 15120);
+        claim("TowingTest", 1, 16099, 16165, 15007, 15019);
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowRescueHintTest", 2, 120000, 120335, 120000, 120015);

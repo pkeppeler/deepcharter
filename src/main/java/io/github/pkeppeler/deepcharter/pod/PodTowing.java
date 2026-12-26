@@ -392,7 +392,7 @@ public final class PodTowing {
         return towerId(pod).isPresent();
     }
 
-    /** Why {@code tower} cannot tow {@code towed} now, or empty. Never throws. */
+    /** Server only: why {@code tower} cannot tow {@code towed} now, or empty. Never throws on what is saved. */
     public static Optional<Refusal> refusal(PodEntity tower, PodEntity towed) {
         return refusal(tower, towed, TowTuning.DEFAULT);
     }
@@ -424,8 +424,7 @@ public final class PodTowing {
         if (!onCable(tower).isEmpty()) {
             return Optional.of(Refusal.ALREADY_TOWING);
         }
-        double reach = reach(tuning);
-        if (tower.level() != towed.level() || tower.distanceToSqr(towed) > reach * reach) {
+        if (!withinReach(tower, towed, tuning)) {
             return Optional.of(Refusal.TOO_FAR);
         }
         // A tug takes any pod at one load (#2276), so it must be no lift for one too heavy to move itself.
@@ -435,6 +434,19 @@ public final class PodTowing {
             return Optional.of(Refusal.TOO_HEAVY_FOR_TUG);
         }
         return Optional.empty();
+    }
+
+    /**
+     * Whether the two pods are near enough to be hooked. Cheap, so a caller that asks about many pods tests it before
+     * {@link #refusal}, which walks the loaded pods.
+     */
+    public static boolean withinReach(PodEntity tower, PodEntity towed) {
+        return withinReach(tower, towed, TowTuning.DEFAULT);
+    }
+
+    private static boolean withinReach(PodEntity tower, PodEntity towed, TowTuning tuning) {
+        double reach = reach(tuning);
+        return tower.level() == towed.level() && tower.distanceToSqr(towed) <= reach * reach;
     }
 
     /**

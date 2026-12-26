@@ -13,15 +13,21 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -29,7 +35,9 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -58,6 +66,9 @@ public class TugDockingTest {
 
     /** Ticks a stuck tow holds its tug in the test, longer than the whole wait. */
     private static final int HELD_TICKS = EMPTY_TICKS;
+
+    /** The stock ten seconds between two lines about a stuck tow: a copy, so a changed tuning fails the test. */
+    private static final int REPEAT = 200;
 
     private static final String TOW_STUCK = "deepcharter.hangar.tug_tow_stuck";
     private static final String OVER_BAY = "deepcharter.hangar.tug_over_bay";
@@ -200,12 +211,13 @@ public class TugDockingTest {
         ServerLevel level = server(helper).overworld();
         FarChunks.awaitAllEntityTicking(helper, level, List.of(anchor, anchor.offset(LAG, 0, 0)), () -> {
             Bay bay = launchedTug(helper, level, anchor);
-            PodEntity towed = towBehind(level, bay, false);
+            PodEntity towed = towBehind(helper, level, bay, false);
             towed.setPos(Vec3.atBottomCenterOf(anchor.offset(LAG, 0, 0)));
             PodEntity second = TestEntities.create(PodRegistry.POD, level);
             second.setPos(bay.slot().add(3, 0, 0));
             level.addFreshEntity(second);
             Optional<PodTowing.Refusal> refusal = PodTowing.refusal(bay.tug(), second);
+            Optional<PodTowing.Refusal> towTheTug = PodTowing.refusal(second, bay.tug());
             // A plain click still boards a tug that tows (#2204): the pilot has to get back in to fetch the tow.
             MockPlayer person = MockPlayers.join(
                     server(helper), "tug-stuck-boarder", level, bay.slot().add(0, 0, 2));
@@ -220,6 +232,11 @@ public class TugDockingTest {
                     refusal.equals(Optional.of(PodTowing.Refusal.ALREADY_TOWING)),
                     "the second hook was not refused as already towing: %s",
                     refusal);
+            expect(
+                    helper,
+                    towTheTug.equals(Optional.of(PodTowing.Refusal.TOWED_TOWS)),
+                    "a pod could tow the tug that has a tow: %s",
+                    towTheTug);
             expect(helper, click == InteractionResult.PASS, "the click on the towing tug did not pass: %s", click);
             helper.succeed();
         });
@@ -232,7 +249,7 @@ public class TugDockingTest {
         ServerLevel level = server(helper).overworld();
         FarChunks.awaitAllEntityTicking(helper, level, List.of(anchor, anchor.offset(LAG, 0, 0)), () -> {
             Bay bay = launchedTug(helper, level, anchor);
-            PodEntity towed = towBehind(level, bay, false);
+            PodEntity towed = towBehind(helper, level, bay, false);
             towed.setPos(Vec3.atBottomCenterOf(anchor.offset(LAG, 0, 0)));
             // All in this tick: the towed pod's own tick would pull it back onto its line.
             bay.tug().damageHull(bay.tug().maxHull());
@@ -254,7 +271,7 @@ public class TugDockingTest {
         ServerLevel level = server(helper).overworld();
         FarChunks.awaitEntityTicking(helper, level, anchor, () -> {
             Bay bay = launchedTug(helper, level, anchor);
-            PodEntity towed = towBehind(level, bay, false);
+            PodEntity towed = towBehind(helper, level, bay, false);
             bay.tug().discard();
             MockPlayer person = MockPlayers.join(
                     server(helper), "tug-orphan", level, towed.position().add(0, 0, 2));
@@ -268,6 +285,284 @@ public class TugDockingTest {
             expect(helper, result == InteractionResult.SUCCESS && free, "the click did not free it: %s", result);
             helper.succeed();
         });
+    }
+
+    /** A tug coming down with a stuck tow says nothing while it is in the air, and says it once it lands (#2578). */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aStuckTowIsNotSaidUntilTheTugHasLanded(GameTestHelper helper) {
+        int[] airborne = {0};
+        int[] landed = {0};
+        stuckTug(helper, "tug-landing", 1.5, (stuck, age) -> {
+            stuck.hold();
+            if (!stuck.bay().tug().onGround() && landed[0] == 0) {
+                airborne[0]++;
+                expect(helper, stuck.told() == 0, "a tug in the air was told its tow is stuck");
+                return false;
+            }
+            if (++landed[0] < 3) {
+                return false;
+            }
+            expect(helper, airborne[0] >= 2, "the tug was never in the air: %s ticks", airborne[0]);
+            expect(helper, stuck.told() == 1, "the landed tug said it %s times", stuck.told());
+            return true;
+        });
+    }
+
+    /**
+     * While the tug waits on the ground the line comes again every ten seconds, with one chime for the stay; a pilot
+     * who gets off and on again is told afresh (#2578).
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2 * REPEAT + RUN_TICKS)
+    public void aStuckTowIsSaidAgainEveryTenSecondsAndChimesOncePerStay(GameTestHelper helper) {
+        int off = REPEAT + 20;
+        stuckTug(helper, "tug-repeat", 0, (stuck, age) -> {
+            stuck.hold();
+            if (age == REPEAT - 10) {
+                stuck.expectTold(helper, 1, 1, "before ten seconds");
+            } else if (age == off) {
+                stuck.expectTold(helper, 2, 1, "after ten seconds");
+                stuck.pilot().player().stopRiding();
+            } else if (age == off + 5) {
+                expect(
+                        helper,
+                        stuck.pilot().player().startRiding(stuck.bay().tug(), true, false),
+                        "the pilot boards again");
+            } else if (age == off + 10) {
+                stuck.expectTold(helper, 3, 2, "after the pilot got off and on");
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /**
+     * A tow that falls out of reach during the dock's wait stops it: the pilot is told again each time it falls out,
+     * and once it is back the whole wait starts over (#2578).
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aTowThatFallsOutDuringTheWaitStartsItOver(GameTestHelper helper) {
+        int[] fell = {0};
+        long[] toldAt = {-1};
+        long[] overBayAt = {-1};
+        stuckTug(helper, "tug-falls-out", 0, (stuck, age) -> {
+            // Stuck for ten ticks, back in reach, out again half way through the wait, and back.
+            boolean out = age <= 10 || (toldAt[0] >= 0 && fell[0] < 10);
+            if (out) {
+                stuck.hold();
+                if (toldAt[0] >= 0) {
+                    fell[0]++;
+                }
+            }
+            long now = stuck.level().getGameTime();
+            if (age == 10) {
+                stuck.bring();
+                stuck.expectTold(helper, 1, 1, "on the first fall");
+            }
+            int overBay = lines(stuck.pilot(), OVER_BAY);
+            if (toldAt[0] < 0) {
+                if (overBay == 1 && now - overBayAt[0] >= SETTLE / 2) {
+                    toldAt[0] = now;
+                } else if (overBay == 1 && overBayAt[0] < 0) {
+                    overBayAt[0] = now;
+                }
+                return false;
+            }
+            if (fell[0] == 10 && out) {
+                stuck.expectTold(helper, 2, 2, "on the second fall");
+                stuck.bring();
+                overBayAt[0] = -1;
+                return false;
+            }
+            if (overBay < 2) {
+                expect(helper, !stuck.bay().tug().isRemoved(), "the tug docked on the wait it started before");
+                return false;
+            }
+            if (overBayAt[0] < 0) {
+                overBayAt[0] = now;
+            }
+            expectDockedOnTime(helper, stuck.bay().tug(), now, overBayAt[0]);
+            return stuck.bay().tug().isRemoved();
+        });
+    }
+
+    /** A tug that leaves the bay with its tow stuck and comes back is told again, with the chime (#2578). */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aSecondVisitWithAStuckTowIsToldAgain(GameTestHelper helper) {
+        stuckTug(helper, "tug-second-visit", 0, (stuck, age) -> {
+            stuck.hold();
+            PodEntity tug = stuck.bay().tug();
+            if (age == 5) {
+                stuck.expectTold(helper, 1, 1, "on the first visit");
+                tug.setPos(stuck.bay().slot().add(0, LIFT, 0));
+            } else if (age == 8) {
+                tug.setPos(stuck.bay().slot());
+            } else if (age == 30) {
+                stuck.expectTold(helper, 2, 2, "on the second visit");
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /** A tow in another level does not hold the tug: it docks on time and the tow comes off the cable (#2578). */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aTowInAnotherLevelDoesNotHoldTheTug(GameTestHelper helper) {
+        BlockPos anchor = anchor(helper);
+        ServerLevel level = server(helper).overworld();
+        ServerLevel below = TestLayers.level(helper, 1);
+        MockPlayer[] pilot = {null};
+        Bay[] bay = {null};
+        PodEntity[] tow = {null};
+        long[] toldAt = {-1};
+        boolean[] done = {false};
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(anchor), () -> {});
+        FarChunks.awaitAllEntityTicking(helper, below, List.of(anchor), () -> {
+            bay[0] = launchedTug(helper, level, anchor);
+            tow[0] = towBehind(helper, level, bay[0], false);
+            Entity moved = tow[0].teleport(
+                    new TeleportTransition(below, tow[0].position(), Vec3.ZERO, 0f, 0f, TeleportTransition.DO_NOTHING));
+            tow[0] = (PodEntity) Objects.requireNonNull(moved, "the tow did not cross");
+            TestCleanups.onFinish(helper, tow[0]::discard);
+            pilot[0] = MockPlayers.join(server(helper), "tug-other-level", level, bay[0].slot());
+            expect(helper, pilot[0].player().startRiding(bay[0].tug(), true, false), "the pilot boards the tug");
+        });
+        eachTick(helper, pilot, bay, () -> {
+            if (done[0]) {
+                return;
+            }
+            long now = level.getGameTime();
+            if (toldAt[0] < 0) {
+                if (overBayLines(pilot[0]) > 0) {
+                    toldAt[0] = now;
+                }
+                return;
+            }
+            expectDockedOnTime(helper, bay[0].tug(), now, toldAt[0]);
+            if (bay[0].tug().isRemoved()) {
+                done[0] = true;
+                expect(helper, lines(pilot[0], TOW_STUCK) == 0, "a tow in another level was said to be stuck");
+                expect(helper, !PodTowing.isTowed(tow[0]), "the tow in the other level is still on the cable");
+                expect(helper, tow[0].level() == below, "the tow was brought out of its level");
+                end(pilot, bay);
+                helper.succeed();
+            }
+        });
+    }
+
+    /** A pilot told the tug is over the bay who then gets off leaves it to dock, as before (#2578). */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aTugItsPilotLeftDuringTheWaitStillDocks(GameTestHelper helper) {
+        MockPlayer[] pilot = {null};
+        Bay[] bay = {null};
+        long[] toldAt = {-1};
+        setUp(helper, "tug-left", pilot, bay);
+        eachTick(helper, pilot, bay, () -> {
+            long now = bay[0].level().getGameTime();
+            if (toldAt[0] < 0) {
+                if (overBayLines(pilot[0]) > 0) {
+                    toldAt[0] = now;
+                    pilot[0].player().stopRiding();
+                }
+                return;
+            }
+            succeedWhenDocked(helper, pilot, bay, now, toldAt[0]);
+        });
+    }
+
+    /** A Mole whose own tow is stuck still has it: a click with the cable does not pick it (#2578). */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aCableClickOnAMoleWithAStuckTowDoesNotPickIt(GameTestHelper helper) {
+        BlockPos anchor = anchor(helper);
+        ServerLevel level = server(helper).overworld();
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(anchor, anchor.offset(LAG, 0, 0)), () -> {
+            Vec3 at = Vec3.atBottomCenterOf(anchor.offset(0, 0, 4));
+            PodEntity tower = TestEntities.create(PodRegistry.POD, level);
+            tower.setPos(at);
+            level.addFreshEntity(tower);
+            TestCleanups.onFinish(helper, tower::discard);
+            PodEntity towed = TestEntities.create(PodRegistry.POD, level);
+            towed.setPos(at.add(3, 0, 0));
+            level.addFreshEntity(towed);
+            TestCleanups.onFinish(helper, towed::discard);
+            PodTowing.attach(tower, towed);
+            towed.setPos(Vec3.atBottomCenterOf(anchor.offset(LAG, 0, 0)));
+            MockPlayer person = MockPlayers.join(server(helper), "tug-picker", level, at.add(0, 0, 2));
+            person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            InteractionResult click = UseEntity.on(person.player(), level, InteractionHand.MAIN_HAND, tower);
+            Optional<UUID> picked = PodTowing.pickedPodId(person.player());
+            person.leave();
+            expect(helper, click == InteractionResult.FAIL && picked.isEmpty(), "picked %s, %s", picked, click);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A tug on the bay's floor, or {@code lift} blocks over it, with its pilot aboard and its Mole stuck far down the
+     * street; {@code step} runs once a tick, given the tick's number from 1, until it returns true.
+     */
+    private static void stuckTug(GameTestHelper helper, String name, double lift, BiPredicate<Stuck, Integer> step) {
+        BlockPos anchor = anchor(helper);
+        ServerLevel level = server(helper).overworld();
+        Vec3 far = Vec3.atBottomCenterOf(anchor.offset(LAG, 0, 0));
+        Stuck[] stuck = {null};
+        MockPlayer[] pilot = {null};
+        Bay[] bay = {null};
+        int[] age = {0};
+        long[] lastTick = {-1};
+        boolean[] done = {false};
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(anchor, anchor.offset(LAG, 0, 0)), () -> {
+            bay[0] = launchedTug(helper, level, anchor);
+            PodEntity towed = towBehind(helper, level, bay[0], false);
+            towed.setPos(far);
+            bay[0].tug().setPos(bay[0].slot().add(0, lift, 0));
+            pilot[0] = MockPlayers.join(server(helper), name, level, bay[0].slot());
+            expect(helper, pilot[0].player().startRiding(bay[0].tug(), true, false), "the pilot boards the tug");
+            stuck[0] = new Stuck(level, bay[0], towed, pilot[0], far);
+        });
+        eachTick(helper, pilot, bay, () -> {
+            // Two of this tick's events may run this: each tick counts once.
+            if (done[0] || level.getGameTime() == lastTick[0]) {
+                return;
+            }
+            lastTick[0] = level.getGameTime();
+            if (step.test(Objects.requireNonNull(stuck[0], "built with the bay"), ++age[0])) {
+                done[0] = true;
+                end(pilot, bay);
+                helper.succeed();
+            }
+        });
+    }
+
+    /** A tug with a stuck tow, its pilot and where the tow lags. */
+    private record Stuck(ServerLevel level, Bay bay, PodEntity towed, MockPlayer pilot, Vec3 far) {
+        /** Holds the tow where it lags, as rock holds one that does not fit: its own tick pulls it in. */
+        void hold() {
+            towed.setPos(far);
+        }
+
+        /** Puts the tow back within reach. */
+        void bring() {
+            towed.setPos(bay.slot().add(3, 0, 0));
+        }
+
+        int told() {
+            return lines(pilot, TOW_STUCK);
+        }
+
+        void expectTold(GameTestHelper helper, int lines, int chimes, String when) {
+            long heard = pilot.soundsHeard().stream()
+                    .filter(DeepSound.UI_REFUSED.event().location()::equals)
+                    .count();
+            expect(
+                    helper,
+                    told() == lines && heard == chimes,
+                    "%s: told %s times with %s chimes, not %s with %s",
+                    when,
+                    told(),
+                    heard,
+                    lines,
+                    chimes);
+        }
     }
 
     /**
@@ -287,7 +582,7 @@ public class TugDockingTest {
         boolean[] done = {false};
         FarChunks.awaitAllEntityTicking(helper, level, List.of(anchor, anchor.offset(LAG, 0, 0)), () -> {
             bay[0] = launchedTug(helper, level, anchor);
-            tow[0] = towBehind(level, bay[0], wreck);
+            tow[0] = towBehind(helper, level, bay[0], wreck);
             tow[0].setPos(far);
             pilot[0] = MockPlayers.join(server(helper), name, level, bay[0].slot());
             expect(helper, pilot[0].player().startRiding(bay[0].tug(), true, false), "the pilot boards the tug");
@@ -334,8 +629,10 @@ public class TugDockingTest {
     }
 
     /** A Mole, or its wreck, on the cable of the bay's tug, a few blocks behind it. */
-    private static PodEntity towBehind(ServerLevel level, Bay bay, boolean wreck) {
+    private static PodEntity towBehind(GameTestHelper helper, ServerLevel level, Bay bay, boolean wreck) {
         PodEntity towed = TestEntities.create(PodRegistry.POD, level);
+        // A test that fails must not leave the tow down the street.
+        TestCleanups.onFinish(helper, towed::discard);
         towed.setPos(bay.slot().add(3, 0, 0));
         level.addFreshEntity(towed);
         if (wreck) {
