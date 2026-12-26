@@ -510,9 +510,9 @@ public class PadTest {
     }
 
     /**
-     * #2512: the count beeps from the pad in its own voice, one even beat a second, and the last one higher. The test
-     * runs the steps itself and reads after each, so a beat is placed by its step, not by when the mock next reads. That
-     * a step runs each server tick is {@link PadCountdown}'s handler; no case here holds it.
+     * #2512: the count beeps from the pad in its own voice, one even beat a second, and the last one higher. The
+     * test runs the steps itself and reads after each, so a beat is placed by its step, not when the mock next reads.
+     * That a step runs each server tick is {@link PadCountdown}'s handler; no case here holds it.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void theCountBeepsAtThePadWithAHigherLastBeat(GameTestHelper helper) {
