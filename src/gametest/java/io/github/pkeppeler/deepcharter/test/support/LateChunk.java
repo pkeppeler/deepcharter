@@ -60,14 +60,14 @@ public final class LateChunk {
         ServerChunkCache cache = level.getChunkSource();
         FarChunks.force(helper, level, chunkX, chunkZ);
         // Unlike a bare ticket, this one makes the chunk's holder at once, which is all hasChunk looks at.
-        var _ = cache.addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, new ChunkPos(chunkX, chunkZ), 0);
-        if (!cache.hasChunk(chunkX, chunkZ) || cache.getChunkNow(chunkX, chunkZ) != null) {
+        boolean there = loadAlone(level, chunkX, chunkZ);
+        if (there || !cache.hasChunk(chunkX, chunkZ)) {
             throw failure(
                     helper,
                     "chunk %d, %d should be asked for and not there yet, it is %s",
                     chunkX,
                     chunkZ,
-                    cache.hasChunk(chunkX, chunkZ) ? "there" : "not asked for");
+                    there ? "there" : "not asked for");
         }
     }
 

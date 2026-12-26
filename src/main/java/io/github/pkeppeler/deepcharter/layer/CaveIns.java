@@ -112,7 +112,7 @@ public final class CaveIns {
      */
     public static void shake(ServerLevel level, BlockPos feet) {
         BlockPos at = feet.immutable();
-        LateGround.whenHere(level, at.offset(-SPAN, 0, -SPAN), at.offset(SPAN, 0, SPAN), () -> start(level, at));
+        LateGround.whenHere(level, at, SPAN, () -> start(level, at));
     }
 
     private static void start(ServerLevel level, BlockPos feet) {
@@ -239,10 +239,7 @@ public final class CaveIns {
             while (each.hasNext()) {
                 Pending cave = each.next();
                 if (now >= cave.fallsAt()) {
-                    if (LoadedBlocks.isOnItsWay(
-                            level,
-                            cave.feet().offset(-SPAN, 0, -SPAN),
-                            cave.feet().offset(SPAN, 0, SPAN))) {
+                    if (LoadedBlocks.isOnItsWay(level, cave.feet(), SPAN)) {
                         // Read now, a roof that is not there yet would be no roof, and the cave-in lost.
                         continue;
                     }

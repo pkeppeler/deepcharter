@@ -110,11 +110,7 @@ final class StalkCollapse {
         // What hangs together reaches into the chunks beside at most. Read before they are there, a piece would be left
         // in the air, or fall though a trunk over the edge holds it.
         BlockPos at = pos.immutable();
-        LateGround.whenHere(
-                level,
-                at.offset(-SectionPos.SECTION_SIZE, 0, -SectionPos.SECTION_SIZE),
-                at.offset(SectionPos.SECTION_SIZE, 0, SectionPos.SECTION_SIZE),
-                () -> collapse(level, at, removed));
+        LateGround.whenHere(level, at, SectionPos.SECTION_SIZE, () -> collapse(level, at, removed));
     }
 
     private static void collapse(ServerLevel level, BlockPos pos, BlockState removed) {

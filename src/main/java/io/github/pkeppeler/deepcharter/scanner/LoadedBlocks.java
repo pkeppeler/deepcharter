@@ -59,9 +59,11 @@ public record LoadedBlocks(Level level) implements BlockGetter {
         return level.getChunkSource().hasChunk(chunkX, chunkZ) && !isLoaded(level, chunkX, chunkZ);
     }
 
-    /** True when any chunk over the block columns from {@code min} to {@code max} {@link #isOnItsWay}. */
-    public static boolean isOnItsWay(Level level, BlockPos min, BlockPos max) {
-        return ChunkPos.rangeClosed(ChunkPos.containing(min), ChunkPos.containing(max))
+    /** True when any chunk over the block columns within {@code reach} of {@code center}, flat, {@link #isOnItsWay}. */
+    public static boolean isOnItsWay(Level level, BlockPos center, int reach) {
+        return ChunkPos.rangeClosed(
+                        ChunkPos.containing(center.offset(-reach, 0, -reach)),
+                        ChunkPos.containing(center.offset(reach, 0, reach)))
                 .anyMatch(chunk -> isOnItsWay(level, chunk.x(), chunk.z()));
     }
 

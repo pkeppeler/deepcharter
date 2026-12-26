@@ -92,7 +92,7 @@ public final class BoltRoom {
 
     /** As {@link #corridor}, for a test that manages its own chunk loading: {@code ready} never arrives. */
     public static Corridor cut(ServerLevel level, int length, int k) {
-        int x = FIRST_X + STRIDE * k + 1;
+        int x = at(k, 0).getX();
         int bedStart = bedStart(x);
         int bedEnd = bedEnd(x, length);
         for (Map.Entry<Integer, int[]> other : BEDS.entrySet()) {

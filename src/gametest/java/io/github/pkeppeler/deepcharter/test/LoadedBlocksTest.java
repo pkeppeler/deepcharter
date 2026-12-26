@@ -42,14 +42,14 @@ public class LoadedBlocksTest {
         // Work done once waits for its ground and the server does not. Ground nobody asked for is not waited for.
         boolean[] readable = {false};
         int[] runs = {0};
-        LateGround.whenHere(level, rock, rock, () -> {
+        LateGround.whenHere(level, rock, 0, () -> {
             runs[0]++;
             readable[0] = LoadedBlocks.isLoaded(level, rock);
         });
         expect(helper, runs[0] == 0, "work round a chunk that is on its way ran at once");
         BlockPos nowhere = rock.offset(4096, 0, 0);
         boolean[] ran = {false};
-        LateGround.whenHere(level, nowhere, nowhere, () -> ran[0] = true);
+        LateGround.whenHere(level, nowhere, 0, () -> ran[0] = true);
         expect(helper, ran[0] && !LoadedBlocks.isLoaded(level, nowhere), "work round unasked ground runs at once");
 
         FarChunks.whenBlocksLoaded(helper, List.of(new FarChunks.At(level, LATE >> 4, LATE >> 4)), () -> {

@@ -14,9 +14,9 @@ import net.minecraft.server.level.ServerLevel;
  * a no. Server thread only; what still waits when the server stops is dropped.
  */
 public final class LateGround {
-    private record Waiting(ServerLevel level, BlockPos min, BlockPos max, Runnable work) {
+    private record Waiting(ServerLevel level, BlockPos center, int reach, Runnable work) {
         boolean isDue() {
-            return !LoadedBlocks.isOnItsWay(level, min, max);
+            return !LoadedBlocks.isOnItsWay(level, center, reach);
         }
     }
 
@@ -31,12 +31,12 @@ public final class LateGround {
     }
 
     /**
-     * Runs {@code work} now, or, while a chunk over the columns from {@code min} to {@code max} is on its way, at the
+     * Runs {@code work} now, or, while a chunk within {@code reach} of {@code center}, flat, is on its way, at the
      * end of the first tick when none is. A chunk nobody has asked for is not waited for, so {@code work} still asks
      * {@link LoadedBlocks} before it reads.
      */
-    public static void whenHere(ServerLevel level, BlockPos min, BlockPos max, Runnable work) {
-        Waiting waiting = new Waiting(level, min.immutable(), max.immutable(), work);
+    public static void whenHere(ServerLevel level, BlockPos center, int reach, Runnable work) {
+        Waiting waiting = new Waiting(level, center.immutable(), reach, work);
         if (waiting.isDue()) {
             work.run();
         } else {
