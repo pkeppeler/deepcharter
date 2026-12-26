@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -35,7 +36,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
@@ -753,7 +753,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
         CompoundTag args = new CompoundTag();
         args.putString(OreProcessor.ORE_KEY, ore.itemId().getPath());
         args.putInt(OreProcessor.COUNT_KEY, count);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), OreProcessor.WITHDRAW_ORE, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), OreProcessor.WITHDRAW_ORE, args));
     }
 
     /**
@@ -1068,13 +1068,13 @@ public final class OreProcessorScreen extends TerminalViewScreen {
     }
 
     private void sell(Identifier action) {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, new CompoundTag()));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), action, new CompoundTag()));
     }
 
     private void deliver(WorkOrder order) {
         CompoundTag args = new CompoundTag();
         args.putString(WorkOrders.ORDER_KEY, order.id().toString());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), WorkOrders.DELIVER, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), WorkOrders.DELIVER, args));
     }
 
     /**
@@ -1103,7 +1103,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
         List<String> lines = withdrawLines();
         int y = underHeader();
         // The heading stands in the greeting's place, so it gives way to a refusal as it does; so on the order sheet.
-        for (String line : refused() ? List.<String>of() : CrtText.wrap(font, lines.getFirst(), contentWidth(MARGIN))) {
+        for (String line : saying() ? List.<String>of() : CrtText.wrap(font, lines.getFirst(), contentWidth(MARGIN))) {
             CrtDraw.glowText(graphics, font, line, contentLeft(MARGIN), y, tuning.phosphorColor());
             y += font.lineHeight + tuning.lineSpacing();
         }
@@ -1158,7 +1158,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
         }
         if (showingOrders()) {
             List<String> lines = orderLines();
-            if (!lines.isEmpty() && !refused()) {
+            if (!lines.isEmpty() && !saying()) {
                 CrtDraw.glowText(
                         graphics, font, lines.getFirst(), contentLeft(MARGIN), underHeader(), tuning.phosphorColor());
             }

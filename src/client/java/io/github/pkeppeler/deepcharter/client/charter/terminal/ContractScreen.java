@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -30,7 +31,6 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -480,13 +480,13 @@ public final class ContractScreen extends TerminalViewScreen {
     private void send(Identifier action, String name) {
         CompoundTag args = new CompoundTag();
         args.putString(ContractActions.NAME_KEY, name);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), action, args));
     }
 
     private void sendRemoval(Identifier action, UUID member) {
         CompoundTag args = new CompoundTag();
         args.putString(ContractActions.ID_KEY, member.toString());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), action, args));
     }
 
     private Component status(ContractState shown) {
@@ -639,7 +639,7 @@ public final class ContractScreen extends TerminalViewScreen {
         }
         int textY = crewShown ? greetingY() : statusY();
         // The crew list's lines stand in the greeting's place, so they give way to a refusal as it does.
-        boolean givesWay = crewShown && refused();
+        boolean givesWay = crewShown && saying();
         if (!givesWay) {
             CrtDraw.glowText(
                     graphics, font, statusLine().getString(), contentLeft(MARGIN), textY, tuning.phosphorColor());

@@ -20,6 +20,7 @@ public final class MarketRegistry {
         guarded(OreProcessor.WITHDRAW_ORE, OreProcessor::withdrawOre);
         TerminalFeatures.register(TerminalTypes.ORE_PROCESSOR, ProcessorView.STREAM_CODEC, OreProcessor::view);
         WorkOrders.register();
+        OreProcessor.register();
         TerminalNotices.register(OreProcessor::notices);
     }
 

@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.ShownPod;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -43,7 +44,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
@@ -216,20 +216,20 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
     private void buy(int litres) {
         CompoundTag args = new CompoundTag();
         args.putInt(FuelPump.LITRES_KEY, litres);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelPump.BUY, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), FuelPump.BUY, args));
     }
 
     private void loadCoolant() {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), CoolantPump.LOAD, new CompoundTag()));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), CoolantPump.LOAD, new CompoundTag()));
     }
 
     private void fill() {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelPump.FILL, new CompoundTag()));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), FuelPump.FILL, new CompoundTag()));
     }
 
     private void can() {
         if (carriesCan()) {
-            ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelCan.FILL, new CompoundTag()));
+            TerminalScreens.press(new TerminalActionPayload(view.pos(), FuelCan.FILL, new CompoundTag()));
             return;
         }
         buyItem(Consumable.FUEL_CAN);
@@ -238,7 +238,7 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
     private void buyItem(Consumable item) {
         CompoundTag args = new CompoundTag();
         args.putString(RepairStation.ITEM_KEY, item.itemId().toString());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), RepairStation.BUY, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), RepairStation.BUY, args));
     }
 
     private boolean carriesCan() {
