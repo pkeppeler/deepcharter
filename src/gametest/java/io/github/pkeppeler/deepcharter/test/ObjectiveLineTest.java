@@ -1192,7 +1192,7 @@ public class ObjectiveLineTest {
         towed.setPos(Vec3.atBottomCenterOf(level));
         String when = "below, the tow at the same height";
         Optional<ObjectiveLine> line =
-                expect(helper, scene.server(), scene.player(), ObjectiveState.TOW_STUCK, "tow.stuck_back", when);
+                expect(helper, scene.server(), scene.player(), ObjectiveState.TOW_STUCK, "tow.stuck_away", when);
         expectTarget(helper, line, null, when);
         Object blocks = ((TranslatableContents) line.orElseThrow().text().getContents()).getArgs()[0];
         if (!blocks.equals(30L)) {
@@ -1209,8 +1209,10 @@ public class ObjectiveLineTest {
         var lang = HandbookChaptersOneToFiveTest.lang();
         String line = lang.get("deepcharter.objective.tow.stuck").getAsString();
         String bay = lang.get("deepcharter.hangar.tug_tow_stuck").getAsString();
-        String back = lang.get("deepcharter.objective.tow.stuck_back").getAsString();
-        if (!line.equals(bay.replace(" %s m back", "")) || !back.equals(bay)) {
+        // From the player, who may be on any side of it: "back" is true only of a tug that is home.
+        String away = lang.get("deepcharter.objective.tow.stuck_away").getAsString();
+        if (!line.equals(bay.replace(" %s m back", ""))
+                || !away.equals("Tow stuck %s m away: fly to it or %s it with a cable")) {
             throw helper.assertionException("the objective says '%s', the bay '%s'", line, bay);
         }
         helper.succeed();

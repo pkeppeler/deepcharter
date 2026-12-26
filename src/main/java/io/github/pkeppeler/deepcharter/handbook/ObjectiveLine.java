@@ -989,7 +989,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             }
             double blocks =
                     player.position().distanceTo(Vec3.atBottomCenterOf(tow.at().pos()));
-            return plain(key("tow.stuck_back", Math.round(blocks), use()));
+            return plain(key("tow.stuck_away", Math.round(blocks), use()));
         }
 
         /**

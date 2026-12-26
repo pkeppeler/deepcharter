@@ -607,7 +607,7 @@
   "deepcharter.objective.wreck.towing": "HANGAR: tow the wreck home",
   "deepcharter.objective.tow.pod": "HANGAR: tow the pod home",
   "deepcharter.objective.tow.stuck": "Tow stuck: fly to it or %s it with a cable",
-  "deepcharter.objective.tow.stuck_back": "Tow stuck %s m back: fly to it or %s it with a cable",
+  "deepcharter.objective.tow.stuck_away": "Tow stuck %s m away: fly to it or %s it with a cable",
   "deepcharter.objective.tow.pod_hatch": "HANGAR: set the pod down through the roof",
   "deepcharter.objective.wreck.towing_hatch": "HANGAR: set the wreck down through the roof",
   "deepcharter.objective.wreck.get_out": "Get out: %s",
