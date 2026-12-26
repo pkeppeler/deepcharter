@@ -80,8 +80,8 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #2587: each purchase says what was packed and how many are held, and a second press replaces the line with the new
-     * count. The narrowest GUI says it whole.
+     * #2587: each purchase says what was packed and how many are held, and a second press replaces the line with the
+     * new count. The narrowest GUI says it whole.
      */
     private static void aPurchaseSaysWhatIsHeld(
             ClientGameTestContext context, TestServerContext server, DoneScene.Places places) {

@@ -15,8 +15,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * #2587: a press that takes money answers on the page with what was bought, or its page shows the result. Every action
- * of every Deep Charter terminal is listed here as {@code <terminal>/<action>}, so a new one fails until it is. What the
- * lines say when pressed is checked where each is sold ({@code RepairStationTest}, {@code PadTest}).
+ * of every Deep Charter terminal is listed here as {@code <terminal>/<action>}, so a new one fails until it is. What
+ * the lines say when pressed is checked where each is sold ({@code RepairStationTest}, {@code PadTest}).
  */
 public class TerminalPurchaseLineTest {
     private sealed interface Press {
