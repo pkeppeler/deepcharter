@@ -115,7 +115,7 @@ public class LayerStructuresTest {
             case TOPSOIL_SHAFT, BENCHES_SHAFT, DEEP_SHAFT ->
                 Map.of(
                         SurfaceBlocks.SALVAGE_TIMBER,
-                        16,
+                        8,
                         Blocks.LADDER,
                         height,
                         Blocks.CANDLE,
