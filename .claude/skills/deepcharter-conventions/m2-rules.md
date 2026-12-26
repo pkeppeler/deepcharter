@@ -35,6 +35,8 @@
 - **A delta feed that can answer "nothing here" sends a removal for what it sent before.**
 - **A mark's model carries what is known about its place** (every axis, or only the scan's plane); no view states a position or distance for an axis the model does not know.
 - **A static per-entity cache is weak-keyed and its value never references the entity (or it is removed on `ServerEntityEvents.ENTITY_UNLOAD`); a value holding its key pins the entity and its level forever.** `PodFuelSlot` does both.
+- **A per-entity map is `new MapMaker().weakKeys().makeMap()`: a `WeakHashMap` compares entities by id.** So a respawned player, or a copy left behind at a seam, reads the old one's entry (`PodSeats`, `Limpets`).
+- **An entity that sits against a vehicle returns `PASS` to its riders' interactions.** Otherwise it takes the click meant for what they hold (`Limpet.mobInteract`).
 - **A stamp or counter that retires entities by number is scoped to what it retires (one site, one position).** A global counter makes every caller's restore void every other's, and tests that share the world race on it (`ColonyDisplays` counts per pad centre and per hands position).
 - **A server-wide static that holds back one charter's or one pod's outcome is keyed by that charter or pod** (`TowJob.DOCKED_AT`, #2484).
 - **State held in memory to undo a change to player-owned persistent data (a respawn point, an inventory) is itself persisted, or the change is not made.**
