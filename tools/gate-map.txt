@@ -59,7 +59,7 @@ gradle/lang.gradle.kts  script
 gradle/run-jvm.gradle.kts  script
 gradle/literals.gradle.kts  script
 gradle/log-gate.gradle.kts  unswept a scan of run logs, not of the tree: each PR meets it in its own test runs once it merges main
-gradle/log-gate-allow.txt  unswept a list the run-log scan reads: the CI runs that hold the tests it names judge it
+gradle/log-gate-allow.txt  unittest tools/tests/test_log_gate_allow.py
 gradle/*gate*.gradle.kts  script
 gradle/*allowlist*.txt  named
 gradle/banned-*.txt  named

@@ -2,7 +2,8 @@
 #   <test class>  <text the logged message holds>  <why the test provokes it>
 #   <test class or *>  <text the logged message holds>  #<open issue> <why it is not fixed yet>
 # A client class covers only lines logged while it ran. A server log does not say which test logged a line, so a server class's text
-# must be narrow enough to stand alone. An entry that matches nothing in a run that could have matched it is reported as stale.
+# must be narrow enough to stand alone. An entry whose class ran and logged nothing it names is warned about as stale, on a shard too;
+# a * entry only in a run of a whole suite, which CI, always sharded, never is.
 
 BoreTripsClientTest  Player Player0 standing on air  its positive control drops the client on a block the server removed
 ForceSendRateClientTest  Player Player0 standing on air  it measures the conditions that make vanilla force-send (#1343)
