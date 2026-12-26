@@ -3673,7 +3673,7 @@ Lava, gas and Company Rock are kept one block off open space, so the faces of a 
 | | Badger, tier 4 | Hauler, tier 4 | with drill 5 | Ready for layer 5 |
 |---|---|---|---|---|
 | hornfels as other rock | $8,750 a minute | $10,130 | $10,920 | 337 min |
-| x7, as built | $5,020 | $4,620 | $10,920 | 368 min, 105 after layer 4 |
+| x7, as built | $4,970 | $4,580 | $10,880 | 348 min, 85 after layer 4 |
 
 These are the balance model's, with the Hauler in it (#2550). Layer 4 pays the same Badger $4,660. A Badger that blasts through every dive earns about $6,800: an estimate, held by no `Assumption`, and the model's pilot does not blast. **Knobs:** `HardRockTuning`.
 
