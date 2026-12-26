@@ -36,6 +36,7 @@ gate_check_tasks() {
 #   py <file>                 `tools/py <file>`
 #   unittest <file>           the unit tests in <file>
 #   shell <file>              `bash <file>`
+#   slot <file>               `tools/py <file>`, under the Gradle slot lock
 #   unswept <path> <why>      a gate file with nothing to run: the sweep reports it instead of passing it
 # <root> is the tree whose files are read (the gate PR's head).
 gate_targets() {
@@ -77,7 +78,7 @@ gate_targets() {
         tasks)
           for task in $args; do found="${found:+$found$'\n'}gradle	$task"; done
           ;;
-        tool | unittest | shell)
+        tool | unittest | shell | slot)
           [[ -z $gone ]] || continue
           target=${args:-$path}
           case $verb in
