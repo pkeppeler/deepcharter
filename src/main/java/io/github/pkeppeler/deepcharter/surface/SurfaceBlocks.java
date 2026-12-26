@@ -12,6 +12,8 @@ import net.minecraft.util.ColorRGBA;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
@@ -76,6 +78,34 @@ public final class SurfaceBlocks {
                     .sound(SoundType.WOOD)
                     .noOcclusion()));
 
+    /** The Company's own dark wood in boards (#472): what a broken salvage crate gives, and the planks of the mine's timbering. */
+    public static final Block SALVAGE_TIMBER = registerWoodBlock(
+            id("salvage_timber"),
+            key -> new Block(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
+                    .sound(SoundType.WOOD)));
+
+    /** The same wood as a squared baulk that lies or stands on its axis (#2443): the uprights of the mine's rail line. */
+    public static final Block TIMBER_BEAM = registerWoodBlock(
+            id("timber_beam"),
+            key -> new RotatedPillarBlock(
+                    // PREVIEW (#2443): the round look has open corners; noOcclusion goes with the pick unless it is that one.
+                    BlockBehaviour.Properties.of()
+                            .setId(key)
+                            .strength(2.0F)
+                            .sound(SoundType.WOOD)
+                            .noOcclusion()));
+
+    /** The same wood as a slim prop, a fence to everything that reads one (#2443): the uprights of the mine's galleries. */
+    public static final Block TIMBER_POST = registerWoodBlock(
+            id("timber_post"),
+            key -> new FenceBlock(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
+                    .forceSolidOn()
+                    .sound(SoundType.WOOD)));
+
     // The rest of the bootstrap's blocks (art direction section 11). Worldgen features and loot tables name them by id,
     // so nothing in code holds one.
     static {
@@ -97,13 +127,6 @@ public final class SurfaceBlocks {
                 id("great_stalk_cap"),
                 key -> new GreatStalkBlock(
                         BlockBehaviour.Properties.of().setId(key).strength(1.0F).sound(SoundType.FUNGUS), true));
-        // The boards of a broken salvage crate, the other planks (#472).
-        registerWoodBlock(
-                id("salvage_timber"),
-                key -> new Block(BlockBehaviour.Properties.of()
-                        .setId(key)
-                        .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
-                        .sound(SoundType.WOOD)));
         // Planks pressed from stalk: any recipe that takes planks takes them.
         StalkPieces.register(registerWoodBlock(
                 id("stalk_planks"),

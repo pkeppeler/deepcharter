@@ -1,0 +1,277 @@
+{
+  "recipes": {
+    "block/timber_beam_side": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "fibres",
+          "ramp": [
+            "timber.2",
+            "timber.3",
+            "timber.3",
+            "timber.4",
+            "timber.4"
+          ],
+          "seed": 24431,
+          "breaks": 3,
+          "spread": 1
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "timber.1",
+            "timber.5"
+          ],
+          "density": 0.04,
+          "seed": 24432
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            0,
+            1,
+            16
+          ],
+          "colour": "timber.4"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            15,
+            0,
+            1,
+            16
+          ],
+          "colour": "timber.1"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            5,
+            8,
+            1,
+            7
+          ],
+          "colour": "timber.1"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            3,
+            16,
+            3
+          ],
+          "colour": "steel.3"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            3,
+            16,
+            1
+          ],
+          "colour": "steel.5"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            6,
+            16,
+            1
+          ],
+          "colour": "timber.0"
+        },
+        {
+          "op": "pixels",
+          "legend": {
+            "n": "steel.6"
+          },
+          "at": [
+            3,
+            4
+          ],
+          "rows": [
+            "n"
+          ]
+        },
+        {
+          "op": "pixels",
+          "legend": {
+            "n": "steel.6"
+          },
+          "at": [
+            12,
+            4
+          ],
+          "rows": [
+            "n"
+          ]
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "rust.2"
+          ],
+          "density": 0.12,
+          "seed": 24436,
+          "rect": [
+            0,
+            3,
+            16,
+            3
+          ]
+        }
+      ]
+    },
+    "block/timber_beam_end": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "fill",
+          "colour": "timber.3"
+        },
+        {
+          "op": "rings",
+          "bands": [
+            [
+              2,
+              "timber.1"
+            ],
+            [
+              5,
+              "timber.4"
+            ],
+            [
+              7,
+              "timber.3"
+            ],
+            [
+              10,
+              "timber.4"
+            ],
+            [
+              12,
+              "timber.2"
+            ],
+            [
+              40,
+              "timber.3"
+            ]
+          ],
+          "seed": 24433,
+          "jitter": 1
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "colour": "steel.3",
+          "outline": true
+        },
+        {
+          "op": "rect",
+          "rect": [
+            1,
+            1,
+            14,
+            14
+          ],
+          "colour": "timber.1",
+          "outline": true
+        }
+      ]
+    },
+    "block/timber_post": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "fill",
+          "colour": "timber.3"
+        },
+        {
+          "op": "fibres",
+          "ramp": [
+            "timber.2",
+            "timber.3",
+            "timber.3",
+            "timber.4"
+          ],
+          "seed": 24435,
+          "breaks": 3,
+          "spread": 1
+        },
+        {
+          "op": "rect",
+          "rect": [
+            6,
+            0,
+            1,
+            16
+          ],
+          "colour": "timber.4"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            9,
+            0,
+            1,
+            16
+          ],
+          "colour": "timber.1"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            3,
+            16,
+            3
+          ],
+          "colour": "steel.3"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            3,
+            16,
+            1
+          ],
+          "colour": "steel.5"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            6,
+            16,
+            1
+          ],
+          "colour": "timber.0"
+        },
+        {
+          "op": "pixels",
+          "legend": {
+            "n": "steel.6"
+          },
+          "at": [
+            7,
+            4
+          ],
+          "rows": [
+            "n"
+          ]
+        }
+      ]
+    }
+  }
+}
