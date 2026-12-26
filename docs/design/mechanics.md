@@ -3656,13 +3656,13 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 - **The Singing Halls:** halls about 70 blocks high with few pillars, crystal spires up to 30 long hanging from the roof and standing on the floor. One clearing of 32 by 32 blocks to every 96 by 96 has no spires, for #929's arena.
 - **The Switchboard:** wells that open in the halls' floor and run down to the last crust, joined by two galleries, at Y -1223 and Y -1251. Threads of crystal hang the length of each well, and pulses of light run down them. The threads that start in the hall above show a crew where the way down is.
 
-**No trap.** From every place a Prospector fits in the sample (52,369 of them) there is a way to the halls that never needs to break Densestone and climbs only through open space (`LatticeTest`). The Geode Fields are the one zone of the deep that is mostly rock, so they hold 6% Densestone where the ladder would say 18%: at 18% nearly every slab a Badger bores would need its rock bite, at about 7 hull a slab over 84 rows. The faults are the other way down.
+**No trap.** From every place a Prospector fits in the sample (66,828 of them) there is a way to the halls that never needs to break Densestone and climbs only through open space (`LatticeTest`). The Geode Fields are the one zone of the deep that is mostly rock, so they hold a third of the hazards the ladder would give: 6% Densestone, 3% lava and 3.5% gas, where 18%, 8.5% and 9.5% would come next. At those, nearly every slab a Badger bores would need its rock bite, at about 7 hull a slab over 84 rows, and three slabs in four would open lava. The faults are the other way down.
 
 **Ore and hazards.** The original's rows carried down (ADR 0015) and ADR 0143's neighbour rule. Emerald ($20,000, mass 6) starts in the Singing Halls and Ruby ($32,000, mass 7) in the Switchboard, where the window drops Cicatrium.
 
 | Zone | Sale ores | Company Rock | Lava | Gas |
 |---|---|---|---|---|
-| the Geode Fields | Einsteinium to Lawrencium, Cicatrium | 6% | 8.5% | 9.5% |
+| the Geode Fields | Einsteinium to Lawrencium, Cicatrium | 6% | 3% | 3.5% |
 | the Singing Halls | Einsteinium to Emerald (0.026%), Cicatrium | 19% | 9% | 10% |
 | the Switchboard | Einsteinium to Ruby (0.012%) | 20% | 9.5% | 10.5% |
 

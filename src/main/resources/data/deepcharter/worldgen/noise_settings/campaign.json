@@ -1014,7 +1014,7 @@
                                           "type": "minecraft:mul",
                                           "left": {
                                             "type": "minecraft:add",
-                                            "left": 0.08,
+                                            "left": -0.08,
                                             "right": {
                                               "type": "minecraft:mul",
                                               "left": {

@@ -35,8 +35,6 @@ PRICED = {
 # An UNBUILT one counts only while its node is planned or an idea: once it is built the game has a price, and the figure has to be it.
 UNBUILT = "planned: the game does not have it yet, so the snapshot has no price"
 NOT_PRICES = {
-    ("emerald", "$20,000"): UNBUILT,
-    ("ruby", "$32,000"): UNBUILT,
     ("rutherfordium", "$50,000"): UNBUILT,
     ("dubnium", "$80,000"): UNBUILT,
     ("seaborgium", "$125,000"): UNBUILT,
@@ -257,7 +255,6 @@ class TheCheck(unittest.TestCase):
 
     def test_a_planned_things_mark_ends_when_it_is_built(self):
         planned = ("ruby", "$32,000 an ore", ["item:ruby"])
-        mark = {("ruby", "$32,000"): UNBUILT}
         self.assertEqual([], self.check(planned, not_prices=mark, status="planned"))
         for status in ("in-progress", "built"):
             with self.subTest(status):

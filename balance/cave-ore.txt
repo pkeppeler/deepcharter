@@ -250,6 +250,65 @@ again basin ore fermium 1171
 again basin ore mendelevium 581
 again basin ore nobelium 276
 again basin ore lawrencium 176
+again geode_fields rows 6800
+again geode_fields bored 5623
+again geode_fields caves 45
+again geode_fields flown 6854
+again geode_fields gas bored 1604
+again geode_fields gas taking 1
+again geode_fields lava bored 2435
+again geode_fields lava taking 40
+again geode_fields lava blocks bored 3986
+again geode_fields lava blocks taking 39
+again geode_fields slabs taking 2546
+again geode_fields falls 44
+again geode_fields fallen 2023
+again geode_fields ore einsteinium 921
+again geode_fields ore cicatrium 207
+again geode_fields ore fermium 463
+again geode_fields ore mendelevium 256
+again geode_fields ore nobelium 106
+again geode_fields ore lawrencium 51
+again singing_halls rows 6800
+again singing_halls bored 2103
+again singing_halls caves 99
+again singing_halls flown 28171
+again singing_halls gas bored 615
+again singing_halls gas taking 158
+again singing_halls lava bored 695
+again singing_halls lava taking 575
+again singing_halls lava blocks bored 1946
+again singing_halls lava blocks taking 811
+again singing_halls slabs taking 8865
+again singing_halls falls 97
+again singing_halls fallen 6559
+again singing_halls ore einsteinium 3138
+again singing_halls ore cicatrium 698
+again singing_halls ore fermium 1331
+again singing_halls ore mendelevium 734
+again singing_halls ore nobelium 375
+again singing_halls ore lawrencium 164
+again singing_halls ore emerald 61
+again switchboard rows 6640
+again switchboard bored 4041
+again switchboard caves 55
+again switchboard flown 37827
+again switchboard gas bored 1591
+again switchboard gas taking 122
+again switchboard lava bored 2152
+again switchboard lava taking 436
+again switchboard lava blocks bored 5821
+again switchboard lava blocks taking 529
+again switchboard slabs taking 14221
+again switchboard falls 50
+again switchboard fallen 1963
+again switchboard ore einsteinium 5128
+again switchboard ore fermium 2444
+again switchboard ore mendelevium 1293
+again switchboard ore nobelium 488
+again switchboard ore lawrencium 429
+again switchboard ore emerald 156
+again switchboard ore ruby 77
 once topsoil_claims rows 20480
 once topsoil_claims bored 8856
 once topsoil_claims caves 329
@@ -497,4 +556,63 @@ once basin ore fermium 6431
 once basin ore mendelevium 2919
 once basin ore nobelium 1539
 once basin ore lawrencium 768
+once geode_fields rows 27200
+once geode_fields bored 22208
+once geode_fields caves 141
+once geode_fields flown 24411
+once geode_fields gas bored 6766
+once geode_fields gas taking 41
+once geode_fields lava bored 10158
+once geode_fields lava taking 235
+once geode_fields lava blocks bored 16696
+once geode_fields lava blocks taking 240
+once geode_fields slabs taking 8306
+once geode_fields falls 125
+once geode_fields fallen 3884
+once geode_fields ore einsteinium 2886
+once geode_fields ore cicatrium 647
+once geode_fields ore fermium 1345
+once geode_fields ore mendelevium 704
+once geode_fields ore nobelium 497
+once geode_fields ore lawrencium 283
+once singing_halls rows 27200
+once singing_halls bored 9061
+once singing_halls caves 403
+once singing_halls flown 103984
+once singing_halls gas bored 2535
+once singing_halls gas taking 540
+once singing_halls lava bored 2980
+once singing_halls lava taking 2852
+once singing_halls lava blocks bored 8562
+once singing_halls lava blocks taking 3773
+once singing_halls slabs taking 32140
+once singing_halls falls 380
+once singing_halls fallen 29056
+once singing_halls ore einsteinium 10504
+once singing_halls ore cicatrium 2857
+once singing_halls ore fermium 5096
+once singing_halls ore mendelevium 2404
+once singing_halls ore nobelium 1322
+once singing_halls ore lawrencium 658
+once singing_halls ore emerald 255
+once switchboard rows 26560
+once switchboard bored 14800
+once switchboard caves 242
+once switchboard flown 136286
+once switchboard gas bored 6171
+once switchboard gas taking 434
+once switchboard lava bored 7627
+once switchboard lava taking 1880
+once switchboard lava blocks bored 20858
+once switchboard lava blocks taking 2280
+once switchboard slabs taking 53166
+once switchboard falls 204
+once switchboard fallen 9644
+once switchboard ore einsteinium 18630
+once switchboard ore fermium 9423
+once switchboard ore mendelevium 4748
+once switchboard ore nobelium 2593
+once switchboard ore lawrencium 1196
+once switchboard ore emerald 581
+once switchboard ore ruby 269
 once deep_claim ore platinium 4

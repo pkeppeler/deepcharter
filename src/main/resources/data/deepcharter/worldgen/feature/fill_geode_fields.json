@@ -35,11 +35,11 @@
     },
     {
       "block": "minecraft:lava",
-      "chance": 0.085
+      "chance": 0.03
     },
     {
       "block": "deepcharter:gas_pocket",
-      "chance": 0.095
+      "chance": 0.035
     }
   ]
 }

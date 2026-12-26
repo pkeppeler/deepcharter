@@ -36,7 +36,9 @@ public record LossTuning(List<Point> givenUp, double towedShare) {
                     new Point(618, 9_800),
                     new Point(788, 14_500),
                     new Point(863, 40_000),
-                    new Point(1_055, 58_000)),
+                    new Point(1_055, 58_000),
+                    new Point(1_120, 80_000),
+                    new Point(1_310, 110_000)),
             0.1);
 
     public LossTuning {
