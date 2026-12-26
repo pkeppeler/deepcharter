@@ -119,11 +119,7 @@ public final class WreckLocator {
             return Math.max(0, dy);
         }
 
-        /** The compass bearing to the wreck in whole degrees, clockwise from north (-z), 0 to 359. */
-        public int bearingDegrees() {
-            return bearingDegrees(dx, dz);
-        }
-
+        /** The compass bearing in whole degrees, clockwise from north (-z), 0 to 359. */
         private static int bearingDegrees(int dx, int dz) {
             return Math.floorMod((int) Math.round(bearing(dx, dz)), 360);
         }

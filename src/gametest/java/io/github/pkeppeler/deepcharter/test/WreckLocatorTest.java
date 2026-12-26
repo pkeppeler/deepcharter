@@ -373,13 +373,13 @@ public class WreckLocatorTest {
                     if (reading.metresAcross() != 50) {
                         throw failure(helper, "the wreck is 50 m away across, the locator reads %s", reading);
                     }
-                    if (reading.bearingDegrees() != 37
+                    if (bearing(reading) != 37
                             || !WreckLocator.Reading.compassPoint(reading.dx(), reading.dz())
                                     .equals("NE")) {
                         throw failure(
                                 helper,
                                 "the wreck bears 37 degrees, NE, the locator reads %s degrees, %s",
-                                reading.bearingDegrees(),
+                                bearing(reading),
                                 WreckLocator.Reading.compassPoint(reading.dx(), reading.dz()));
                     }
                     if (reading.metresDown() != 12) {
@@ -407,7 +407,7 @@ public class WreckLocatorTest {
         for (Case c : cases) {
             WreckLocator.Reading reading = new WreckLocator.Reading(
                     true, c.dx(), 3, c.dz(), false, WreckLocator.Whose.NOBODY, Optional.empty(), Optional.empty());
-            if (reading.bearingDegrees() != c.degrees()
+            if (bearing(reading) != c.degrees()
                     || !WreckLocator.Reading.compassPoint(reading.dx(), reading.dz())
                             .equals(c.point())) {
                 throw failure(
@@ -417,7 +417,7 @@ public class WreckLocatorTest {
                         c.dz(),
                         c.degrees(),
                         c.point(),
-                        reading.bearingDegrees(),
+                        bearing(reading),
                         WreckLocator.Reading.compassPoint(reading.dx(), reading.dz()));
             }
             if (reading.metresUp() != 3 || reading.metresDown() != 0) {
@@ -1171,5 +1171,10 @@ public class WreckLocatorTest {
             made.add(wreck(level, x, west, charterOf(helper, owner)));
             expectFound(helper, WreckLocator.locate(level, pod), west);
         });
+    }
+
+    /** The compass bearing the needle shows a pod that faces north, in whole degrees from 0 to 359. */
+    private static int bearing(WreckLocator.Reading reading) {
+        return Math.floorMod((int) Math.round(reading.relativeDegrees(180f)), 360);
     }
 }
