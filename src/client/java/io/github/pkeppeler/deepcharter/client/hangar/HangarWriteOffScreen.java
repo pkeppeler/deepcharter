@@ -120,7 +120,7 @@ public final class HangarWriteOffScreen extends HangarAskScreen {
     private CrtButton turn(int x, int y, String label, HangarView.Lost to) {
         return new CrtButton(x, y, TURN_WIDTH, BUTTON_HEIGHT, Component.literal(label), button -> {
             shown = Optional.of(to.pod());
-            turnPage();
+            stepPage();
         });
     }
 
