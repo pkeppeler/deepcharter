@@ -1075,7 +1075,7 @@ public class HandbookChaptersOneToFiveTest {
     /** The last server tick on which the swap below may happen, or -1 when it is not armed. It runs out by itself, so a test that times out leaves nothing armed. */
     private static final AtomicInteger ARMED_UNTIL = new AtomicInteger(-1);
     /** A GameTest environment of its own: the batches run one after another, so nothing else runs while the real listener sees the swapped state. */
-    private static final String ALONE = "deepcharter-test:alone";
+    private static final String ALONE = "deepcharter-test:handbook_state_swap";
 
     private static @Nullable TownPower worldsPower;
 
