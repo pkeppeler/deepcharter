@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.ShownPod;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
@@ -46,7 +47,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
@@ -528,8 +528,7 @@ public final class RepairStationScreen extends TerminalViewScreen implements Hov
                     COLUMN_WIDTH,
                     buttonHeight(),
                     row.label(),
-                    pressed ->
-                            ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), row.action(), row.args())));
+                    pressed -> TerminalScreens.press(new TerminalActionPayload(view.pos(), row.action(), row.args())));
             row.about().ifPresent(button::about);
             button.active = row.active();
             addRenderableWidget(scroll.shown(button));
