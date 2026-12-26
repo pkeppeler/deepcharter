@@ -1,13 +1,16 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.discardStrayMoles;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -231,6 +234,14 @@ public class TugTripTest {
                                 helper.succeed();
                                 return;
                             }
+                            // Moles issued to other tests' hires fill the bay, and a tow with no place in it is set
+                            // down on the street (#2610).
+                            discardStrayMoles(helper);
+                            expect(
+                                    helper,
+                                    Hangar.freeSlot(town, anchor, Chassis.MOLE).isPresent(),
+                                    "the bay has a free place for %s",
+                                    what);
                             intoTown(level, town, anchor, pods, pilot[0]);
                             leg[0] = Leg.HOME;
                         }

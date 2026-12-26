@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.BlockingLoads;
 import io.github.pkeppeler.deepcharter.test.support.ColumnCost;
@@ -61,6 +63,19 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
         deepcharter$tickStartNanos = System.nanoTime();
         deepcharter$ticking = true;
         AbsoluteWrites.enter((GameTestInfo) (Object) this);
+    }
+
+    /**
+     * Vanilla finishes a failed test on its next tick and then ticks it once more, so a body that runs every tick ran
+     * again on what its own cleanup had discarded, and that second failure was the one reported (#2610).
+     */
+    @WrapOperation(
+            method = "tick",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/gametest/framework/GameTestInfo;tickInternal()V"))
+    private void deepcharter$leaveFailedTestAlone(GameTestInfo info, Operation<Void> tickInternal) {
+        if (!info.isDone()) {
+            tickInternal.call(info);
+        }
     }
 
     @Inject(method = "tick", at = @At("RETURN"))

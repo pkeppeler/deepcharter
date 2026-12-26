@@ -152,7 +152,7 @@ public class FoundingMoleHangarTest {
      * Discards the Moles the Company issued into the bay for other tests' hires who stood in town (#2196): nothing else
      * takes them away, and the bay holds only so many pods.
      */
-    private static void discardStrayMoles(GameTestHelper helper) {
+    static void discardStrayMoles(GameTestHelper helper) {
         HangarData.readable(server(helper))
                 .ifPresent(data -> podsInTheHangar(helper).stream()
                         .filter(pod -> data.slotHolding(pod.getUUID()).isPresent()
