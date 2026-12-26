@@ -683,10 +683,19 @@ public final class PodStatusHud {
     private record Block(List<CockpitHud.Row> rows, HudKeepClear.Rect box) {}
 
     /**
-     * The plain readout on a GUI {@code guiWidth} x {@code guiHeight}: a pilot's pod and no cockpit on this GUI; empty otherwise. What is
-     * drawn and what is kept clear are this one box.
+     * The plain readout on a GUI {@code guiWidth} x {@code guiHeight}: a pilot's pod and no cockpit on this GUI; empty
+     * otherwise. What is drawn and what is kept clear are this one box. It gives way where chat's lines reach it.
      */
     private static Optional<Block> block(Minecraft client, int guiWidth, int guiHeight) {
+        return whole(client, guiWidth, guiHeight)
+                .map(whole -> ChatKeepsClear.showing(client, guiHeight)
+                        .filter(whole.box()::overlaps)
+                        .map(chat -> aboveChat(client, whole.rows(), chat, guiWidth, guiHeight))
+                        .orElse(whole));
+    }
+
+    /** {@link #block} with every line, one to a row, whatever chat shows. */
+    private static Optional<Block> whole(Minecraft client, int guiWidth, int guiHeight) {
         LocalPlayer player = client.player;
         if (player == null
                 || !(player.getVehicle() instanceof PodEntity pod)
@@ -696,12 +705,8 @@ public final class PodStatusHud {
         }
         List<CockpitHud.Row> rows =
                 readout(player, pod).stream().map(CockpitHud.Row::of).toList();
-        int top = HudTop.margin(client) + HudLook.current().podStatusMargin();
-        Block whole = block(client, rows, top);
-        return Optional.of(ChatKeepsClear.showing(client, guiHeight)
-                .filter(whole.box()::overlaps)
-                .map(chat -> aboveChat(client, rows, chat, guiWidth, guiHeight))
-                .orElse(whole));
+        return Optional.of(
+                block(client, rows, HudTop.margin(client) + HudLook.current().podStatusMargin()));
     }
 
     /**
@@ -773,6 +778,14 @@ public final class PodStatusHud {
     /** The box the plain readout covers now on a GUI {@code guiWidth} x {@code guiHeight}; empty when not drawn. */
     public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
         return block(client, guiWidth, guiHeight).map(Block::box);
+    }
+
+    /**
+     * The box the plain readout would cover with no chat to give way to: the line above the item bar steps aside by it
+     * ({@link ActionBarStepsAside}), so it does not drop back onto the chat the readout has just made room for.
+     */
+    static Optional<HudKeepClear.Rect> wholeBox(Minecraft client, int guiWidth, int guiHeight) {
+        return whole(client, guiWidth, guiHeight).map(Block::box);
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {

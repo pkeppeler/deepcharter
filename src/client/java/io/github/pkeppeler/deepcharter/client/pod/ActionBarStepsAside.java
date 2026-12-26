@@ -156,6 +156,11 @@ public final class ActionBarStepsAside {
             held = null;
             return Optional.empty();
         }
+        // Whether the line's own place is taken goes by the whole readout: where the readout has given way, chat is
+        // there.
+        HudKeepClear.Rect taken = CockpitHud.plate(client, guiWidth, guiHeight)
+                .or(() -> PodStatusHud.wholeBox(client, guiWidth, guiHeight))
+                .orElseThrow();
         HudKeepClear.Rect own = new HudKeepClear.Rect(
                 "action bar",
                 (guiWidth - client.font.width(line)) / 2 - BACKDROP,
@@ -167,7 +172,7 @@ public final class ActionBarStepsAside {
                 && kept.guiWidth() == guiWidth
                 && kept.guiHeight() == guiHeight
                 && kept.line().equals(line);
-        if (!same && !own.overlaps(readout.get())) {
+        if (!same && !own.overlaps(taken)) {
             held = null;
             return Optional.empty();
         }
@@ -178,7 +183,7 @@ public final class ActionBarStepsAside {
             return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), chat, avoid));
         }
         held = null;
-        if (!own.overlaps(readout.get())) {
+        if (!own.overlaps(taken)) {
             return Optional.empty();
         }
         Search search = new Search(line, guiWidth, guiHeight, List.copyOf(avoid), chat, readout.get());
