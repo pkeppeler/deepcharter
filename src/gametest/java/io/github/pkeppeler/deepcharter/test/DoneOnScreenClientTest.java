@@ -64,7 +64,7 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
 
             DoneScene.place(context, server, places.pump(), TerminalTypes.FUEL_PUMP.block());
             require(context.computeOnClient(client -> client.gui.screen() instanceof FuelPumpScreen), "a pump's page");
-            pressSays(context, "TANK $", "Reserve Fuel Tank in your pack");
+            pressSays(context, "TANK $", "Reserve Fuel Tank packed");
 
             aClosedPageLeavesItToTheActionBar(context, places);
             aPageOpenedSinceThePressDoesNotSayIt(context, places);
