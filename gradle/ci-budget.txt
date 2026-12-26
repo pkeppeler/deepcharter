@@ -55,7 +55,7 @@ client-deadline-margin-seconds 15
 # again, and under 82 that class must be split first (#2324, #2403).
 client-shard-seconds 107
 # Seconds of server GameTests (gradle/server-test-weights.txt) one build shard holds. Over the 130 finished shard jobs
-# of 2615's five full runs, measured again on 12-26, a shard's suite took 0.37 to 2.32 times its weight (median 0.97):
+# of #2615's five full runs, measured again on 12-26, a shard's suite took 0.37 to 2.32 times its weight (median 0.97):
 # a batch waits for its slowest test, which the weights spread evenly. The largest excess over the weight was 109 s, so
 # a full shard ends at about 54 + 104 + 109 = 267 s (the longest suite measured, 206 s, ended at about 260 s).
 # `test_ci_budget.py` allows 1.55 times, above the 1.51 of #1730's 15-shard run. With the setup above:
