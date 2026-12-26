@@ -200,9 +200,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(
                 base + "staying_safe.text.9",
                 "A light tower burns fuel: %s minutes a tank, %s m of light. The Retained will not cross it.");
-        CANON.put(
-                base + "staying_safe.text.10",
-                "Limpets crack seals. Pull them off outside (%s), sprint hot (%s+%s), find dry air or use the arm.");
+        CANON.put(base + "staying_safe.text.10", "Limpets: pull (%s), sprint (%s+%s), surface, arm.");
     }
 
     private static String directive(String chapter, String name) {
