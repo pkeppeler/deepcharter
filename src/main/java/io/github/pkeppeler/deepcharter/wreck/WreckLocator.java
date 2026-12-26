@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.UnvisitedWrecks;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -31,11 +32,13 @@ import net.minecraft.world.phys.AABB;
  * The wreck locator (#1676), a pod part that points to the nearest wreck in its reach: where it bears and how far up or
  * down it lies. Tier 1 finds the wrecks of the pod's own charter and nobody's, tier 2 any, and says what is in its hold
  * (reaches in {@link WreckTuning}). It never points to the story Prospector, PROSPECTOR-0002, which the Notes lead to,
- * nor to the wreck on the pod's own cable, nor to one that is at home ({@link WreckEvents#AT_HOME}).
+ * nor to the wreck on the pod's own cable, nor to an unowned one on another crew's cable, nor to one that is at home
+ * ({@link WreckEvents#AT_HOME}).
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
  * were last seen, and the wreck sites and the Badger's shrine in ground nobody has visited, which the world's seed
- * places ({@link UnvisitedWrecks}). A reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
+ * places ({@link UnvisitedWrecks}), and the head of Convoy Nine while a Hauler is due there ({@link ConvoyWreck}). A
+ * reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
  * cockpit's panel reads it on the client.
@@ -102,6 +105,19 @@ public final class WreckLocator {
                 ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8),
                 Reading::chassis,
                 Reading::new);
+
+        /** The way from {@code from} to {@code to}, with nothing said of what lies there. */
+        static Reading towards(BlockPos from, BlockPos to) {
+            return new Reading(
+                    true,
+                    to.getX() - from.getX(),
+                    to.getY() - from.getY(),
+                    to.getZ() - from.getZ(),
+                    false,
+                    Whose.NOBODY,
+                    Optional.empty(),
+                    Optional.empty());
+        }
 
         /** Metres across the ground to the wreck, one block to one metre (#1604). */
         public int metresAcross() {
@@ -212,11 +228,13 @@ public final class WreckLocator {
                         own,
                         PodComponents.registration(wreck).map(PodComponents.Registration::owner),
                         WreckSightings.Sighting.unclaimable(wreck));
-                nearest.consider(
-                        wreck.blockPosition(),
-                        whose,
-                        Optional.of(wreck.chassis().id()),
-                        () -> WreckHold.of(wreck));
+                if (whose != Whose.NOBODY || !onAnotherCrewsCable(server, own, wreck)) {
+                    nearest.consider(
+                            wreck.blockPosition(),
+                            whose,
+                            Optional.of(wreck.chassis().id()),
+                            () -> WreckHold.of(wreck));
+                }
             }
         }
         WreckSightings.readable(server).ifPresent(sightings -> {
@@ -236,7 +254,27 @@ public final class WreckLocator {
         for (UnvisitedWrecks.Site site : UnvisitedWrecks.within(level, from, range)) {
             nearest.consider(site.at(), Whose.NOBODY, Optional.of(site.chassis().id()), () -> WreckHold.UNKNOWN);
         }
+        ConvoyWreck.awaited(level, own, from, range)
+                .ifPresent(at ->
+                        nearest.consider(at, Whose.NOBODY, Optional.of(Chassis.HAULER.id()), () -> WreckHold.UNKNOWN));
         return nearest.reading();
+    }
+
+    /**
+     * Whether a pod of another crew has {@code wreck} on its cable: that crew is bringing it in. A tower that is itself
+     * a wreck brings nothing in, and may keep the cable for good. A wreck that is not loaded has no cable on record, so
+     * it is not asked.
+     */
+    private static boolean onAnotherCrewsCable(MinecraftServer server, Optional<CharterId> own, PodEntity wreck) {
+        return PodTowing.tower(wreck)
+                .filter(tower -> !Wrecks.isWreck(tower)
+                        && whose(
+                                        server,
+                                        own,
+                                        PodComponents.registration(tower).map(PodComponents.Registration::owner),
+                                        false)
+                                == Whose.OTHER)
+                .isPresent();
     }
 
     /** A wreck whose saved parts cannot be read is not anyone's to take, so it is {@link Whose#OTHER}. */

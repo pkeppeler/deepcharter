@@ -17,6 +17,8 @@ public enum TerminalRefusal {
     /** A terminal inside a building whose own fuse is not in ({@code colony/Buildings}). */
     BUILDING_SHUT,
     NO_SUCH_ACTION,
+    /** The pod the page showed is not the one the press would act on now (#2518). */
+    POD_CHANGED,
     /** The world's saved power data is of a version this build cannot read, so no terminal that needs power works. */
     STATE_UNREADABLE,
     /** The action's own handler refused: the player was told why. */

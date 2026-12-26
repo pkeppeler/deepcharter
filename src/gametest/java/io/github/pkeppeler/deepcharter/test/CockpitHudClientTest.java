@@ -1727,7 +1727,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         Math.round((EngineSoot.burn(soot) - 1) * 100)),
                 line("sprint", PodSprint.boostPercent()),
                 line("coolant", "1.5", 3),
-                line("water_drag", Math.round(PodWaterTuning.DEFAULT.driveShare() * 100)));
+                line("water_drag", Math.round(PodWaterTuning.DEFAULT.driveShare() * 100)),
+                // The count of the warnings a short plate has no room for, at its widest (#2557).
+                line("more", PodStatusHud.URGENCY.size()));
         // The tally as the cockpit draws it: the bay's count over its slots after the cart.
         List<CockpitHud.Row> head = List.of(
                 new CockpitHud.Row(List.of(new CockpitHud.Cell(line("tally_cargo", 24, 24), CockpitHud.Icon.CART))));

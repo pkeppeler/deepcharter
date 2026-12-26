@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.layer;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.sound.ambience.AmbienceRegistry;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalInt;
@@ -54,9 +55,9 @@ public enum StructureKind {
             }
             for (int u = -8; u <= 8; u += 4) {
                 for (int v = -1; v <= 1; v += 2) {
-                    p.box(u, 0, v, u, 2, v, Blocks.OAK_FENCE.defaultBlockState());
+                    p.box(u, 0, v, u, 2, v, SurfaceBlocks.TIMBER_POST.defaultBlockState());
                 }
-                p.box(u, 3, -1, u, 3, 1, Blocks.OAK_PLANKS.defaultBlockState());
+                p.box(u, 3, -1, u, 3, 1, SurfaceBlocks.SALVAGE_TIMBER.defaultBlockState());
             }
             for (int u = 5; u <= 12; u++) {
                 for (int v = -1; v <= 1; v++) {
@@ -70,7 +71,7 @@ public enum StructureKind {
             p.box(-7, 0, 1, -6, 0, 1, Blocks.RAW_IRON_BLOCK.defaultBlockState());
             p.set(-7, 0, -1, Blocks.RAW_IRON_BLOCK.defaultBlockState());
             p.box(-13, 1, -1, -13, 2, 1, Blocks.CONCRETE.black().defaultBlockState());
-            p.set(-12, 0, 0, Blocks.SPRUCE_PLANKS.defaultBlockState());
+            p.set(-12, 0, 0, SurfaceBlocks.SALVAGE_TIMBER.defaultBlockState());
             p.set(-12, 1, 0, NoteBlock.stateOf(8));
         }
     },
@@ -101,7 +102,7 @@ public enum StructureKind {
             p.box(7, 0, -6, 8, 3, 6, Blocks.BOOKSHELF.defaultBlockState());
             p.box(-7, 0, 0, -7, 1, 0, Blocks.IRON_BLOCK.defaultBlockState());
             p.set(-7, 2, 0, Blocks.SEA_LANTERN.defaultBlockState());
-            p.set(5, 0, 0, Blocks.SPRUCE_PLANKS.defaultBlockState());
+            p.set(5, 0, 0, SurfaceBlocks.SALVAGE_TIMBER.defaultBlockState());
             p.set(5, 1, 0, NoteBlock.stateOf(9));
             p.companyHorn();
             p.set(-6, 0, 0, AmbienceRegistry.COMPANY_CLOCK.defaultBlockState());
@@ -126,9 +127,9 @@ public enum StructureKind {
             }
             for (int u = -32; u <= 32; u += 8) {
                 for (int v = -2; v <= 2; v += 4) {
-                    p.box(u, 0, v, u, 2, v, Blocks.OAK_LOG.defaultBlockState());
+                    p.box(u, 0, v, u, 2, v, SurfaceBlocks.TIMBER_BEAM.defaultBlockState());
                 }
-                p.box(u, 3, -2, u, 3, 2, Blocks.OAK_PLANKS.defaultBlockState());
+                p.box(u, 3, -2, u, 3, 2, SurfaceBlocks.SALVAGE_TIMBER.defaultBlockState());
             }
         }
     },
@@ -314,7 +315,7 @@ public enum StructureKind {
             for (int u = -2; u <= 1; u++) {
                 for (int v = -2; v <= 1; v++) {
                     if (inRing(u, v) && !p.roll(u, y, v, 0.25)) {
-                        p.set(u, y, v, Blocks.OAK_PLANKS.defaultBlockState());
+                        p.set(u, y, v, SurfaceBlocks.SALVAGE_TIMBER.defaultBlockState());
                     }
                 }
             }
@@ -365,7 +366,7 @@ public enum StructureKind {
             for (int u = -2; u <= 2; u++) {
                 for (int v = -2; v <= 2; v++) {
                     if (Math.max(Math.abs(u), Math.abs(v)) == 2) {
-                        p.set(u, y, v, Blocks.OAK_PLANKS.defaultBlockState());
+                        p.set(u, y, v, SurfaceBlocks.SALVAGE_TIMBER.defaultBlockState());
                     }
                 }
             }

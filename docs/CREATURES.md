@@ -244,7 +244,7 @@ Layer 3, the Quiet. The Sleeper's. On foot, then a tow. **Guards:** the Badger w
 
 #### The Undertow
 
-Layer 4, the Basin. The Sleeper's. In pods. **Guards:** the Lymphium.
+Layer 4, the Basin. The Sleeper's. In pods. **Guards:** the Lymphium, whose node lies on the Basin's floor straight under the head of Convoy Nine (#2550).
 
 - A shape the size of the cavern, seen only on sonar. It drags pods with current into the walls and coils around them: a grip the drill cuts, the Retained's rule at boss scale.
 - The navigator marks it, the pilot flies blind by the marks, and the operator lands charges on the mark. The first true crew fight.
@@ -310,9 +310,9 @@ Mining gear comes first; the turret comes late (SPEC section 13). Every round fi
 | Sonar burst | navigator | layer 5 part | stuns the Sleeper's for a few seconds and wakes everything else near | Listeners, the Great Listener | power; very loud |
 | Manipulator arm | operator | built | pries off clingers, limpets first; cutting clamps and grabbing come with what needs them | Limpets, masks, Recovery clamps | nothing |
 | Charge launcher | operator | built | fires bought charges at range: dynamite, plastic, blasting and shaped charges ([mechanics.md](design/mechanics.md#the-charge-launcher-923-a)) | everything; the only ranged pod damage before layer 6 | the charges |
-| Flare rounds | operator | layer 4 | a burst of light | Moloch's | the round |
+| Flare rounds | operator | built | the thrown flare fired at range: 90 s of light in which no Retained or Tally takes a new hold within 10 blocks. A tower turns them away; a flare does not, and frees nobody already held ([mechanics.md](design/mechanics.md#flare-and-decoy-rounds-2469-a)) | Moloch's | the flare |
 | Light tower | placed | built | lights 24 blocks round it while it burns pod fuel; nothing of Moloch's enters its light or holds anything in it ([mechanics.md](design/mechanics.md#the-light-tower-1614-a)) | the Retained, Tallies | the tower, fuel |
-| Decoy rounds | operator | layer 4 | a noise far off | the Sleeper's | the round |
+| Decoy rounds | operator | built | the thrown decoy fired at range: 45 s of noise that calls what goes to the drill within 40 blocks ([mechanics.md](design/mechanics.md#flare-and-decoy-rounds-2469-a)) | the Sleeper's | the decoy |
 | Damped drill head | a drill part | layer 5 | crystal rings less | Listeners | the part, drill speed |
 | Company turret | operator | layer 6 | rivet fire | machines; poor on the Sleeper's; nothing on bronze | the part, rounds |
 

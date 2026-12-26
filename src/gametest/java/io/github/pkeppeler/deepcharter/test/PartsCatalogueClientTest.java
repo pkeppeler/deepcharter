@@ -179,7 +179,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
 
     /**
      * A tag ingredient lists only the items the campaign world yields (#1263, ADR 0093): "any planks" shows salvage
-     * timber, which salvage crates drop, and oak, and not jungle or pale oak, which the world has none of. Resolved
+     * timber, which salvage crates drop, and spruce, and not jungle, nor the oak of older worlds (#2443). Resolved
      * with the world's tags, as the real catalogue is.
      */
     private static void aTagIngredientListsOnlyObtainableItems(Minecraft client) {
@@ -200,10 +200,10 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         Item timber =
                 BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "salvage_timber"));
         require(
-                planks.contains(timber) && planks.contains(Items.OAK_PLANKS),
-                "any planks lists salvage timber and oak planks, got " + planks);
+                planks.contains(timber) && planks.contains(Items.SPRUCE_PLANKS),
+                "any planks lists salvage timber and spruce planks, got " + planks);
         require(
-                !planks.contains(Items.JUNGLE_PLANKS) && !planks.contains(Items.PALE_OAK_PLANKS),
+                !planks.contains(Items.JUNGLE_PLANKS) && !planks.contains(Items.OAK_PLANKS),
                 "any planks lists no wood the world lacks, got " + planks);
         // A player looks for wood by "planks", whatever a board of ours is called (#472).
         List<Item> unfound = planks.stream()
@@ -214,8 +214,15 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         require(unfound.isEmpty(), "planks of ours that a search for planks misses: " + unfound);
         List<Item> listed = PartsCatalogue.of(List.of(chest), context).items();
         require(
-                !listed.contains(Items.JUNGLE_PLANKS) && listed.contains(Items.OAK_PLANKS),
-                "the catalogue lists oak planks and not jungle planks, got " + listed);
+                !listed.contains(Items.JUNGLE_PLANKS) && listed.contains(Items.SPRUCE_PLANKS),
+                "the catalogue lists spruce planks and not jungle planks, got " + listed);
+        require(
+                !listed.contains(Items.OAK_PLANKS)
+                        && PartsCatalogue.of(List.of(chest), context)
+                                        .usesOf(Items.OAK_PLANKS)
+                                        .size()
+                                == 1,
+                "oak planks are not listed, and their uses still name the chest");
     }
 
     /**
@@ -234,7 +241,8 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 tab.getSearchTabDisplayItems().forEach(stack -> shown.add(stack.getItem()));
             }
         }
-        require(shown.contains(Items.OAK_PLANKS), "the creative tabs show oak planks");
+        require(shown.contains(Items.SPRUCE_PLANKS), "the creative tabs show spruce planks");
+        require(!shown.contains(Items.OAK_PLANKS), "the creative tabs show no oak planks, an older world's (#2443)");
         require(
                 !shown.contains(Items.JUNGLE_PLANKS) && !shown.contains(Items.DIAMOND),
                 "the creative tabs show no jungle planks and no diamond");

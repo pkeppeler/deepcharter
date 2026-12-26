@@ -32,7 +32,6 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -43,9 +42,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -105,6 +104,9 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
         // Only the pod switch and PADS come from the view: a buy keeps the buttons and the focus on the one pressed.
         if (podsChanged) {
             rebuildWidgets();
+        } else {
+            // The button this answer releases is greyed again here, not only at the next frame.
+            refreshButtons(pod());
         }
     }
 
@@ -155,7 +157,7 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
                         buttonWidth,
                         BUTTON_HEIGHT,
                         Component.translatable("screen.deepcharter.fuel_pump.load_coolant"),
-                        button -> loadCoolant())
+                        button -> press(button, CoolantPump.LOAD, new CompoundTag()))
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
         // The fuel can (#2275): one button, which sells a can to a player with none and fills the one they carry.
         canButton = addRenderableWidget(new CrtButton(
@@ -164,7 +166,7 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
                         buttonWidth,
                         BUTTON_HEIGHT,
                         canLabel(),
-                        button -> can())
+                        button -> can(button))
                 .about(canAbout()));
         // The reserve tank (#2205), in the close row's last column: the pilot's way to carry fuel out of reach of it.
         spareButton = addRenderableWidget(new CrtButton(
@@ -175,7 +177,7 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
                         Component.translatable(
                                 "screen.deepcharter.fuel_pump.spare",
                                 Money.format(Consumable.RESERVE_FUEL_TANK.price())),
-                        button -> buyItem(Consumable.RESERVE_FUEL_TANK))
+                        button -> pressForEach(RepairStation.BUY, itemArgs(Consumable.RESERVE_FUEL_TANK)))
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK))));
         // The pads (#2208) are pressed here from the seat, on every pump once the Hoist House runs them.
         padsButton = view.feature(PadView.class).filter(PadView::awake).isPresent()
@@ -208,7 +210,7 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
                         buttonWidth,
                         BUTTON_HEIGHT,
                         Component.translatable("screen.deepcharter.fuel_pump.fill"),
-                        button -> fill())
+                        button -> press(button, FuelPump.FILL, new CompoundTag()))
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.FILL))));
         placePads(rows());
     }
@@ -216,29 +218,21 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
     private void buy(int litres) {
         CompoundTag args = new CompoundTag();
         args.putInt(FuelPump.LITRES_KEY, litres);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelPump.BUY, args));
+        pressForEach(FuelPump.BUY, args);
     }
 
-    private void loadCoolant() {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), CoolantPump.LOAD, new CompoundTag()));
-    }
-
-    private void fill() {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelPump.FILL, new CompoundTag()));
-    }
-
-    private void can() {
+    private void can(Button button) {
         if (carriesCan()) {
-            ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelCan.FILL, new CompoundTag()));
+            press(button, FuelCan.FILL, new CompoundTag());
             return;
         }
-        buyItem(Consumable.FUEL_CAN);
+        press(button, RepairStation.BUY, itemArgs(Consumable.FUEL_CAN));
     }
 
-    private void buyItem(Consumable item) {
+    private static CompoundTag itemArgs(Consumable item) {
         CompoundTag args = new CompoundTag();
         args.putString(RepairStation.ITEM_KEY, item.itemId().toString());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), RepairStation.BUY, args));
+        return args;
     }
 
     private boolean carriesCan() {
@@ -271,7 +265,10 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
         long shortfall = (carried ? price() : Consumable.FUEL_CAN.price()) - balance();
         boolean full = carried && !canHasRoom();
         can.setMessage(canLabel());
-        can.active = !full && shortfall <= 0;
+        boolean waiting = carried
+                ? awaits(FuelCan.FILL, new CompoundTag())
+                : awaits(RepairStation.BUY, itemArgs(Consumable.FUEL_CAN));
+        can.active = !waiting && !full && shortfall <= 0;
         if (full) {
             can.about(FuelCan.whyNotFilled(Objects.requireNonNull(minecraft.player, "a player carries it")));
         } else if (shortfall > 0) {
@@ -312,11 +309,11 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
             buyButtons.get(i).about(buyAbout);
         }
         CrtButton fill = Objects.requireNonNull(fillButton, "FILL UP button is built by layout() in init()");
-        fill.active = !wreck && room > 0.001f && balance() >= price;
+        fill.active = !awaits(FuelPump.FILL, new CompoundTag()) && !wreck && room > 0.001f && balance() >= price;
         fill.about(fuelAbout(wreck, FuelPump.FILL));
         CrtButton coolant = Objects.requireNonNull(coolantButton, "COOLANT button is built by layout() in init()");
         Optional<String> greyed = coolantGreyed(pod);
-        coolant.active = greyed.isEmpty();
+        coolant.active = !awaits(CoolantPump.LOAD, new CompoundTag()) && greyed.isEmpty();
         CrtButton spare = Objects.requireNonNull(spareButton, "SPARE TANK button is built by layout() in init()");
         long shortfall = Consumable.RESERVE_FUEL_TANK.price() - balance();
         spare.active = shortfall <= 0;

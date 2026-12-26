@@ -18,23 +18,20 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.market.Money;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
+import io.github.pkeppeler.deepcharter.pod.HaulerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 /**
  * The online screen of the hangar console: buy a bare Mole for a player who has none (free when one is due), restore or
@@ -106,7 +103,7 @@ public final class HangarScreen extends TerminalViewScreen {
                         moveWidth,
                         BUTTON_HEIGHT,
                         move,
-                        button -> send(HangarTerminal.MOVE_PARTS))
+                        button -> press(button, HangarTerminal.MOVE_PARTS, new CompoundTag()))
                 // Moving parts pays nothing and costs nothing, so it is no ware; the row still says what it does.
                 .about(Component.translatable("screen.deepcharter.hangar.about.move_parts")));
         addRenderableWidget(new CrtButton(
@@ -119,18 +116,21 @@ public final class HangarScreen extends TerminalViewScreen {
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.PAINT_POD))));
         // The restore prices are text under the restore button, wrapped to the screen, so no price can run off
         // its edge.
-        HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
-        HangarTuning.Catalyst badgerCatalyst =
-                tuning.restoreCost(Chassis.BADGER).catalyst().orElseThrow();
+        HangarTuning.Rare prospector = tuning.prospectorCatalyst();
+        HangarTuning.Rare badger = tuning.restoreCost(Chassis.BADGER).rare().orElseThrow();
+        HangarTuning.Rare hauler = tuning.restoreCost(Chassis.HAULER).rare().orElseThrow();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
                         Money.format(HangarPrices.restoringOwn(0)),
                         Money.format(HangarPrices.restoring(Chassis.PROSPECTOR)),
-                        catalyst.count(),
-                        oreName(catalyst),
+                        prospector.count(),
+                        capitals(prospector),
                         Money.format(HangarPrices.restoring(Chassis.BADGER)),
-                        badgerCatalyst.count(),
-                        oreName(badgerCatalyst))
+                        badger.count(),
+                        capitals(badger),
+                        Money.format(HangarPrices.restoring(Chassis.HAULER)),
+                        hauler.count(),
+                        capitals(hauler))
                 .getString();
         List<String> status = wrap(moleLine(hangar));
         // A wreck's own line says what bringing it home costs, so the price list gives way to it. The first tow's line
@@ -158,7 +158,7 @@ public final class HangarScreen extends TerminalViewScreen {
         if (offers) {
             upper.add(rowButton(
                             Component.translatable("screen.deepcharter.hangar.take_job"),
-                            button -> send(TowJob.TAKE_JOB))
+                            button -> press(button, TowJob.TAKE_JOB, new CompoundTag()))
                     .about(Component.translatable("screen.deepcharter.hangar.about.take_job")));
         } else if (!wrecked) {
             // A wreck holds the player's one place, so only without one is there a new Mole to offer.
@@ -168,7 +168,7 @@ public final class HangarScreen extends TerminalViewScreen {
                             "screen.deepcharter.hangar.take_mole",
                             Money.format(HangarPrices.newMole(hangar.lastMole())));
             Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.TAKE_MOLE));
-            upper.add(rowButton(take, button -> send(HangarTerminal.TAKE_MOLE))
+            upper.add(rowButton(take, button -> press(button, HangarTerminal.TAKE_MOLE, new CompoundTag()))
                     .about(
                             hangar.lastMole() == 0
                                     ? about
@@ -184,14 +184,18 @@ public final class HangarScreen extends TerminalViewScreen {
                                 .map(wreck -> Component.translatable(
                                         "screen.deepcharter.hangar.restore", Money.format(wreck.dollars())))
                                 .orElseGet(() -> Component.translatable("screen.deepcharter.hangar.restore_none")),
-                        button -> send(HangarTerminal.RESTORE_WRECK))
+                        button -> press(
+                                button,
+                                hangar.restore().map(HangarView.Restore::pod),
+                                HangarTerminal.RESTORE_WRECK,
+                                new CompoundTag()))
                 .about(restoreAbout(hangar.restore())));
         upper.add(rowButton(
                         job.freeTug()
                                 ? Component.translatable("screen.deepcharter.hangar.buy_tug_free")
                                 : Component.translatable(
                                         "screen.deepcharter.hangar.buy_tug", Money.format(HangarPrices.tug())),
-                        button -> send(HangarTerminal.BUY_TUG))
+                        button -> press(button, HangarTerminal.BUY_TUG, new CompoundTag()))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.BUY_TUG))));
         // Each takes its label's width and an equal share of the room left.
         int labels = upper.stream()
@@ -357,10 +361,6 @@ public final class HangarScreen extends TerminalViewScreen {
         return welcomeBottom + GAP + font.lineHeight;
     }
 
-    private void send(Identifier action) {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, new CompoundTag()));
-    }
-
     /** The content area, which a row's tip stays inside. */
     public AboutTip.Bounds tipBounds() {
         return new AboutTip.Bounds(
@@ -422,14 +422,14 @@ public final class HangarScreen extends TerminalViewScreen {
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
     }
 
-    /** A catalyst ore's name as the price line writes it, in capitals. */
-    private static String oreName(HangarTuning.Catalyst catalyst) {
-        return OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT);
+    /** The name of what a restore takes as the price line writes it, in capitals. */
+    static String capitals(HangarTuning.Rare rare) {
+        return rare.title().toUpperCase(Locale.ROOT);
     }
 
     /**
      * The restore button's tooltip: what it does, which wreck it would take when that is the crew's own, and when it
-     * is a Badger, what a Badger is (#2164), since no other screen says.
+     * is a Badger or a Hauler, what that is (#2164, #2550), since no other screen says.
      */
     private static Component restoreAbout(Optional<HangarView.Restore> wreck) {
         Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.RESTORE_WRECK));
@@ -444,6 +444,19 @@ public final class HangarScreen extends TerminalViewScreen {
                             "screen.deepcharter.hangar.about.restore_own",
                             near.serial().orElse(""),
                             near.depth()));
+        }
+        if (near.chassis().equals(Chassis.HAULER)) {
+            Chassis hauler = Chassis.HAULER;
+            return and(
+                    about,
+                    Component.translatable(
+                            "screen.deepcharter.hangar.about.restore_hauler",
+                            hauler.seats(),
+                            hauler.tierCap(),
+                            hauler.boreWidth(),
+                            hauler.boreHeight(),
+                            Math.round((HaulerTuning.DEFAULT.hullTimes() - 1f) * 100),
+                            Math.round((1f - HaulerTuning.DEFAULT.oreWeightShare()) * 100)));
         }
         if (!near.chassis().equals(Chassis.BADGER)) {
             return about;

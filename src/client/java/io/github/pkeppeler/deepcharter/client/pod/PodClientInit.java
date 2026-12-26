@@ -13,6 +13,7 @@ public final class PodClientInit {
         PodStatusHud.init();
         PodChase.init();
         CockpitHud.init();
+        ActionBarStepsAside.init();
         ChatKeepsClear.init();
         FrontCameraFeed.init();
         LowFuelBeep.init();

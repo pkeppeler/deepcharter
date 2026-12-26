@@ -402,12 +402,14 @@ public class SeatedTerminalsTest {
                             eyeDistance(player, pos));
                 }
 
-                pilot.send(new TerminalActionPayload(pump, FuelPump.FILL, new CompoundTag()));
+                pilot.send(
+                        new TerminalActionPayload(pump, Optional.of(pod.getUUID()), FuelPump.FILL, new CompoundTag()));
                 expect(helper, pod.fuel() > 0f, "filling up from the seat should fuel the pod");
                 long afterFuel = balance(server, charter);
                 expect(helper, afterFuel < 50, "the fuel should be paid for, the balance is %s", afterFuel);
 
-                pilot.send(new TerminalActionPayload(processor, OreProcessor.SELL_CARGO, new CompoundTag()));
+                pilot.send(new TerminalActionPayload(
+                        processor, Optional.empty(), OreProcessor.SELL_CARGO, new CompoundTag()));
                 expect(
                         helper,
                         balance(server, charter) == afterFuel + OreType.IRONIUM.value()

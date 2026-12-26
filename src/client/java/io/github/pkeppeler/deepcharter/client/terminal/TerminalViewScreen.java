@@ -8,22 +8,37 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
 
 /**
  * A terminal's page. It takes a newer view of its terminal without being replaced, so a text field or a scroll
  * position in it survives the server's answer to an action.
  *
- * <p>It draws why a press was refused ({@link TerminalView#refusal}, #2431), since the page covers the action bar: in
- * the refusal colour, on up to {@link #REFUSAL_ROWS} rows right under the header, in place of the greeting, so that
- * nothing moves. It stands until the next answer that refuses nothing, or until the page turns ({@link #turnPage}).
- * Every page keeps that room: what it draws under the greeting starts at {@link #refusalBottom} or lower, and what it
- * draws itself in the greeting's place gives way while {@link #refused}.
+ * <p>It draws what the server says of a press, since the page covers the action bar: why it was refused
+ * ({@link TerminalView#refusal}, #2431) in the refusal colour, or what it did ({@link TerminalView#said}, #2534) in
+ * the page's own. The line stands on up to {@link #REFUSAL_ROWS} rows right under the header, in place of the greeting,
+ * so that nothing moves, until the next answer or until the page turns ({@link #turnPage}). Every page keeps that room:
+ * what it draws under the greeting starts at {@link #refusalBottom} or lower, and what it draws itself in the
+ * greeting's place gives way while {@link #saying}.
+ *
+ * <p>Its presses name the pod the page shows (#2518). A button whose second press would mean something else than its
+ * first presses with {@link #press}: it is inactive until the answer, and the second click of a double click on it does
+ * nothing, however soon the answer came. Goods that are used up, sold by the piece, use
+ * {@link #pressForEach} (#2553).
  */
 public abstract class TerminalViewScreen extends CrtScreen {
     /** The rows a refusal may take. */
@@ -36,12 +51,24 @@ public abstract class TerminalViewScreen extends CrtScreen {
     protected TerminalView view;
     private final int margin;
     private Optional<Component> refusal = Optional.empty();
+    private Optional<TerminalView.Said> done = Optional.empty();
     /** The row that was pressed, while the pointer stays on it: its tip keeps off the refusal. */
     private Optional<AboutTip.Rect> pressed = Optional.empty();
     /** True until the first frame after an answer, which notes the row under the pointer as the pressed one. */
     private boolean answered;
 
     private boolean closedByServer;
+    /** The button of a {@link #press} just made, for the second click of a double click that lands on it. */
+    private Optional<ScreenRectangle> spent = Optional.empty();
+    /** The button of the latest {@link #press} sent, until it is released. */
+    private Optional<Held> held = Optional.empty();
+
+    /** A button that waits for its answer, and what it sent. */
+    private record Held(Button button, TerminalActionPayload press) {
+        boolean waits() {
+            return TerminalPresses.awaits(press);
+        }
+    }
 
     /** {@code margin} is the page's own, without the machine panel ({@link CrtScreen#contentLeft}). */
     protected TerminalViewScreen(Component title, TerminalView view, int margin) {
@@ -76,11 +103,101 @@ public abstract class TerminalViewScreen extends CrtScreen {
         return closedByServer;
     }
 
+    /**
+     * Sends the press of {@code button}, whose second press would mean something else than its first: nothing is sent
+     * while the same press is unanswered, and {@code button} is inactive until then.
+     */
+    protected final void press(Button button, Identifier action, CompoundTag args) {
+        press(button, shownPod(), action, args);
+    }
+
+    /** As {@link #press(Button, Identifier, CompoundTag)}, for a button that shows the pod {@code pod} itself. */
+    protected final void press(Button button, Optional<UUID> pod, Identifier action, CompoundTag args) {
+        TerminalActionPayload press = new TerminalActionPayload(view.pos(), pod, action, args);
+        if (TerminalPresses.awaits(press)) {
+            return;
+        }
+        spend(button);
+        held = Optional.of(new Held(button, press));
+        button.active = false;
+        TerminalScreens.press(press);
+    }
+
+    /**
+     * Makes the second click of a double click on {@code button} do nothing: for a press that sends nothing but changes
+     * what the button means, such as the first press of a confirm. {@link #press} does it itself.
+     */
+    protected final void spend(Button button) {
+        spent = Optional.of(button.getRectangle());
+    }
+
+    /** Sends a press that means the same each time it is made: goods sold by the piece, a cancel. */
+    protected final void pressForEach(Identifier action, CompoundTag args) {
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), shownPod(), action, args));
+    }
+
+    /**
+     * Whether the press of {@code action} with {@code args} is unanswered, for a page that sets a button active by
+     * what it sees.
+     */
+    protected final boolean awaits(Identifier action, CompoundTag args) {
+        return TerminalPresses.awaits(new TerminalActionPayload(view.pos(), shownPod(), action, args));
+    }
+
+    /**
+     * The pod the page shows: the one the server named, or else the parked pod a pod terminal's page shows as it
+     * arrives ({@link ShownPod}).
+     */
+    private Optional<UUID> shownPod() {
+        return view.pods()
+                .selected()
+                .or(() -> Optional.ofNullable(minecraft.level)
+                        .flatMap(level -> ShownPod.of(level, view))
+                        .map(Entity::getUUID));
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!doubleClick) {
+            spent = Optional.empty();
+        } else if (spent.filter(button -> button.containsPoint((int) event.x(), (int) event.y()))
+                .isPresent()) {
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
     /** Shows {@code newer}, the server's answer. Only called after {@link #accepts} returned true. */
     public final void take(TerminalView newer) {
+        // An answer to another press leaves the button held.
+        if (held.filter(waiting -> !waiting.waits()).isPresent()) {
+            held.get().button().active = true;
+            held = Optional.empty();
+        }
         refusal = newer.refusal();
+        done = newer.said();
         answered = true;
         update(newer);
+    }
+
+    /** A button built again while its press is unanswered is built inactive: the one of its label in its place. */
+    @Override
+    protected void rebuildWidgets() {
+        super.rebuildWidgets();
+        held.filter(Held::waits)
+                .ifPresent(waiting -> children().stream()
+                        .filter(Button.class::isInstance)
+                        .map(Button.class::cast)
+                        .filter(button -> button.getX() == waiting.button().getX()
+                                && button.getY() == waiting.button().getY()
+                                && button.getMessage()
+                                        .getString()
+                                        .equals(waiting.button().getMessage().getString()))
+                        .findFirst()
+                        .ifPresent(built -> {
+                            built.active = false;
+                            held = Optional.of(new Held(built, waiting.press()));
+                        }));
     }
 
     /** Puts {@code newer} in {@link #view} and on the page. */
@@ -92,9 +209,10 @@ public abstract class TerminalViewScreen extends CrtScreen {
     /** The typewriter of the screen's text. A client test waits for it to finish before it reads the screen. */
     public abstract Typewriter typewriter();
 
-    /** Shows another sheet or entry of this page: what was refused on the last one is left behind. */
+    /** Shows another sheet or entry of this page: what was said on the last one is left behind. */
     protected final void turnPage() {
         refusal = Optional.empty();
+        done = Optional.empty();
         rebuildWidgets();
     }
 
@@ -104,8 +222,18 @@ public abstract class TerminalViewScreen extends CrtScreen {
         return refusal;
     }
 
-    protected final boolean refused() {
-        return refusal.isPresent();
+    /** Whether a line of the server's stands in the greeting's place. */
+    protected final boolean saying() {
+        return line().isPresent();
+    }
+
+    /** The line that stands, if one does: a refusal, or what a press did, in the longest form that fits the rows. */
+    // test-seam: the client tests read which line a page says without drawing a frame
+    public final Optional<Component> line() {
+        return refusal.or(() -> done.map(said -> Stream.of(said.page(), said.shortPage())
+                .filter(form -> refusalFit(form).over() <= 0)
+                .findFirst()
+                .orElse(said.bar())));
     }
 
     /**
@@ -159,14 +287,14 @@ public abstract class TerminalViewScreen extends CrtScreen {
     /** The greeting, unless a refusal stands in its place: the text under it stays where it is. */
     @Override
     protected int drawTypewriter(GuiGraphicsExtractor graphics, Typewriter writer, int x, int y, int wrapWidth) {
-        return refused()
+        return saying()
                 ? typewriterBottom(writer, y, wrapWidth)
                 : super.drawTypewriter(graphics, writer, x, y, wrapWidth);
     }
 
     @Override
     protected final Optional<AboutTip.Rect> saidRoom() {
-        return refusal.map(line -> refusalRoom());
+        return line().map(line -> refusalRoom());
     }
 
     /** The row just pressed keeps its tip off the refusal; a row the player points at next may cover it. */
@@ -182,20 +310,17 @@ public abstract class TerminalViewScreen extends CrtScreen {
             pressed = answered ? pointed : Optional.empty();
             answered = false;
         }
-        refusal.ifPresent(line -> {
+        int colour = refusal.isPresent()
+                ? CrtTuning.current().refusalColor()
+                : CrtTuning.current().phosphorColor();
+        line().ifPresent(line -> {
             List<String> rows = refusalRows(line);
             Optional<Component> kept = rows.size() == 1 ? keptOfGreeting() : Optional.empty();
             // One row alone stands in the middle of the room, about where the greeting does.
             int y = refusalTop()
                     + (rows.size() == 1 && kept.isEmpty() ? (refusalBottom() - refusalTop() - font.lineHeight) / 2 : 0);
             for (String row : rows) {
-                CrtDraw.glowText(
-                        graphics,
-                        font,
-                        row,
-                        contentLeft(margin),
-                        y,
-                        CrtTuning.current().refusalColor());
+                CrtDraw.glowText(graphics, font, row, contentLeft(margin), y, colour);
                 y += font.lineHeight;
             }
             int below = y;

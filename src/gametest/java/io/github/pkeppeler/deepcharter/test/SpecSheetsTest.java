@@ -623,16 +623,16 @@ public class SpecSheetsTest {
         SpecSheet flareSheet = SpecSheets.of(RepairRegistry.item(Consumable.THROWN_FLARE));
         SpecSheet decoySheet = SpecSheets.of(RepairRegistry.item(Consumable.THROWN_DECOY));
         SpecSheet.Rating burns = row(helper, flareSheet, "rating.burns");
-        SpecSheet.Rating keepsOff = row(helper, flareSheet, "rating.keeps_off");
+        SpecSheet.Rating noGrabs = row(helper, flareSheet, "rating.no_grabs");
         SpecSheet.Rating rings = row(helper, decoySheet, "rating.rings");
         SpecSheet.Rating pulls = row(helper, decoySheet, "rating.pulls");
         expect(
                 helper,
                 keyOf(burns.value()).equals("deepcharter.spec.unit.seconds_from_landing")
                         && argsOf(burns.value()).equals(List.of(figure(flare.burnTicks() / 20f)))
-                        && keyOf(keepsOff.value()).equals("deepcharter.spec.unit.block_radius")
-                        && argsOf(keepsOff.value()).equals(List.of(figure((float) flare.keepOffBlocks()))),
-                "a thrown flare burns %s ticks and keeps off within %s blocks, got %s",
+                        && keyOf(noGrabs.value()).equals("deepcharter.spec.unit.block_radius")
+                        && argsOf(noGrabs.value()).equals(List.of(figure((float) flare.keepOffBlocks()))),
+                "a thrown flare burns %s ticks and lets nothing take hold within %s blocks, got %s",
                 flare.burnTicks(),
                 flare.keepOffBlocks(),
                 flareSheet.ratings());
@@ -649,7 +649,7 @@ public class SpecSheetsTest {
         expect(
                 helper,
                 argsOf(burns.value()).equals(List.of("90"))
-                        && argsOf(keepsOff.value()).equals(List.of("10"))
+                        && argsOf(noGrabs.value()).equals(List.of("10"))
                         && argsOf(rings.value()).equals(List.of("45"))
                         && argsOf(pulls.value()).equals(List.of("40")),
                 "the default flare reads 90 S and 10 blocks, the default decoy 45 S and 40 blocks, got %s and %s",

@@ -10,7 +10,6 @@
     "ClientPacketListenerRespawnMixin",
     "ClientPacketListenerSeamSwapMixin",
     "MinecraftSeamAccess",
-    "HudOverlayAccess",
     "ClientLevelLightQueueMixin",
     "FogRendererNightVisionMixin"
   ],

@@ -20,5 +20,7 @@
   "objectiveColor": "#FFE9A8",
   "objectiveBackColor": "#A0000000",
   "topMarginBandColor": "#70FFB000",
-  "topMarginEdgeColor": "#FFFFE9A8"
+  "topMarginEdgeColor": "#FFFFE9A8",
+  "movedLineBackColor": "#FF101010",
+  "movedLineEdgeColor": "#FF8A8060"
 }

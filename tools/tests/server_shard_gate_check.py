@@ -5,6 +5,7 @@ Its fixture trees go through the scan of generateGametestModJson in one Gradle r
 repo's Gradle wrapper on JDK 25, like client_filter_gate_check.py.
 Usage: tools/py tools/tests/gate_checks.py server_shard
 """
+import functools
 import re
 import sys
 import unittest
@@ -90,8 +91,7 @@ CASES = {
 }
 
 
-def outcome(label: str) -> gate_batch.Result:
-    return gate_batch.result(f"{__name__}/{label}")
+outcome = functools.partial(gate_batch.outcome, __name__)
 
 
 class ServerShardTest(unittest.TestCase):

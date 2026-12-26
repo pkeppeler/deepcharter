@@ -138,12 +138,15 @@ public record HangarView(
     /**
      * The wreck that Restore would take.
      *
+     * @param pod    which it is, so that a press names it
      * @param serial its number, if it has one
      * @param own    the charter had it already, so the depth it was lost at prices it and it needs no ore
      * @param depth  that depth, in metres
      */
-    public record Restore(Chassis chassis, Optional<String> serial, boolean own, int depth) {
+    public record Restore(UUID pod, Chassis chassis, Optional<String> serial, boolean own, int depth) {
         static final StreamCodec<ByteBuf, Restore> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC,
+                Restore::pod,
                 CHASSIS,
                 Restore::chassis,
                 ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8),

@@ -333,10 +333,21 @@ public class RescueTugHangarTest {
                     MockPlayer other = member(helper, "Latecomer");
                     deposit(helper, other, price);
                     BlockPos theirs = console(helper, other);
+                    // The oldest tug has a tow stuck far out of its reach: taking it back would orphan the tow (#2578).
+                    PodEntity oldest = TestEntities.require(
+                            level,
+                            data.tugsOf(hoarder.player().getUUID()).getFirst().pod(),
+                            PodEntity.class);
+                    PodEntity stuck = TestEntities.create(PodRegistry.POD, level);
+                    stuck.setPos(oldest.position().add(3, 0, 0));
+                    level.addFreshEntity(stuck);
+                    PodTowing.attach(oldest, stuck);
+                    stuck.setPos(oldest.position().add(0, 40, 0));
                     expectDone(
                             helper,
                             act(other.player(), theirs, HangarTerminal.BUY_TUG),
                             "another charter's tug in a bay full of the first's");
+                    expect(helper, !oldest.isRemoved(), "the hangar took back a tug with a tow stuck out of reach");
 
                     madeSince(helper, before).forEach(Entity::discard);
                     fill(level, anchor, Chassis.MOLE, PodRegistry.POD);

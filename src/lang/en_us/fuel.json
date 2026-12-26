@@ -32,6 +32,7 @@
   "message.deepcharter.fuel.no_coolant_system": "That pod has no coolant system: fit one first",
   "message.deepcharter.fuel.no_pod": "No pod you may fuel is parked at the pump",
   "message.deepcharter.fuel.no_room": "The tank has room for %s litres only",
+  "message.deepcharter.fuel.reserve_bought": "Reserve Fuel Tank packed: use it in the pilot's seat",
   "message.deepcharter.fuel.reserve_fitted": "That pod has a reserve tank already",
   "message.deepcharter.fuel.reserve_not_yours": "That pod belongs to another charter",
   "message.deepcharter.fuel.reserve_tug": "No reserve on a tug: the upgrade terminal fits a bigger tank",

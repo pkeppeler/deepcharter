@@ -33,21 +33,32 @@ public record TerminalView(
         /** The player opened the terminal: the only answer that may open its page. */
         record Opened() implements Answer {}
 
-        /** A press that was done. */
-        record Done() implements Answer {}
+        /** A press that was done, and what the page says of it, where the page would not show it otherwise (#2534). */
+        record Done(Optional<Said> said) implements Answer {}
 
         /** A press that was refused, and why. */
         record Refused(Component line) implements Answer {}
     }
 
+    /**
+     * What a press that was done says (#2534), in three lengths. The page says the first of {@code page} and {@code
+     * shortPage} that fits its two rows, and else {@code bar}, which holds one line: it is also what the action bar
+     * gets for a page that was closed before the answer came.
+     */
+    public record Said(Component page, Component shortPage, Component bar) {}
+
     private static final StreamCodec<ByteBuf, List<Component>> NOTICES_CODEC =
             ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.apply(ByteBufCodecs.list());
 
-    /** The byte that says which {@link Answer} it is; {@link #REFUSED} is followed by the line. */
+    /**
+     * The byte that says which {@link Answer} it is; {@link #REFUSED} is followed by the line, and {@link #SAID}, a
+     * press that was done, by its three lines.
+     */
     private static final int OPENED = 0;
 
     private static final int DONE = 1;
     private static final int REFUSED = 2;
+    private static final int SAID = 3;
 
     public static final StreamCodec<ByteBuf, TerminalView> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -67,9 +78,14 @@ public record TerminalView(
             int answer = buffer.readByte();
             return switch (answer) {
                 case OPENED -> new Answer.Opened();
-                case DONE -> new Answer.Done();
+                case DONE -> new Answer.Done(Optional.empty());
                 case REFUSED ->
                     new Answer.Refused(ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buffer));
+                case SAID ->
+                    new Answer.Done(Optional.of(new Said(
+                            ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buffer),
+                            ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buffer),
+                            ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buffer))));
                 default -> throw new DecoderException("a terminal view answers nothing known: " + answer);
             };
         }
@@ -83,7 +99,14 @@ public record TerminalView(
             PodChoice.STREAM_CODEC.encode(buffer, view.pods);
             switch (view.answer) {
                 case Answer.Opened _ -> buffer.writeByte(OPENED);
-                case Answer.Done _ -> buffer.writeByte(DONE);
+                case Answer.Done(Optional<Said> said) -> {
+                    buffer.writeByte(said.isPresent() ? SAID : DONE);
+                    said.ifPresent(lines -> {
+                        ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buffer, lines.page());
+                        ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buffer, lines.shortPage());
+                        ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buffer, lines.bar());
+                    });
+                }
                 case Answer.Refused(Component line) -> {
                     buffer.writeByte(REFUSED);
                     ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buffer, line);
@@ -103,8 +126,16 @@ public record TerminalView(
     }
 
     /** This view as the answer to a press that was done. */
-    TerminalView answering() {
-        return new TerminalView(pos, type, feature, notices, pods, new Answer.Done());
+    public TerminalView answering(Optional<Said> said) {
+        return new TerminalView(pos, type, feature, notices, pods, new Answer.Done(said));
+    }
+
+    /**
+     * This view for a page other than the one that was pressed. That page does not say what the press did, but it still
+     * says why it was refused: the action bar's line is behind it.
+     */
+    public TerminalView forAnotherPage() {
+        return refusal().isPresent() ? this : answering(Optional.empty());
     }
 
     /** This view as the answer to a press refused with {@code line}. */
@@ -120,6 +151,11 @@ public record TerminalView(
     /** Why the press this view answers was refused; empty when it answers none, or one that was done. */
     public Optional<Component> refusal() {
         return answer instanceof Answer.Refused(Component line) ? Optional.of(line) : Optional.empty();
+    }
+
+    /** What the press this view answers says it did; empty when it answers none, or one that says nothing. */
+    public Optional<Said> said() {
+        return answer instanceof Answer.Done(Optional<Said> said) ? said : Optional.empty();
     }
 
     /** The feature if the view carries one of class {@code kind}. */

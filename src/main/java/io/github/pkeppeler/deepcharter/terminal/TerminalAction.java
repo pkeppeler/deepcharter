@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.terminal;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -27,12 +28,45 @@ public interface TerminalAction {
      * Everything {@link #run} receives.
      *
      * @param charter the player's charter: always present for a {@link TerminalType.Access#CHARTER_ONLY} terminal
-     * @param args what the client sent with the action. It is untrusted: read it defensively. */
+     * @param args what the client sent with the action. It is untrusted: read it defensively.
+     * @param onPod present for an action on a pod ({@link TerminalActions#registerOnPod}) */
     record Context(
             MinecraftServer server,
             ServerPlayer player,
             Optional<Charter> charter,
             TerminalType type,
             BlockPos pos,
-            CompoundTag args) {}
+            CompoundTag args,
+            Optional<OnPod> onPod) {
+        /** A context for an action that is on no pod. */
+        public Context(
+                MinecraftServer server,
+                ServerPlayer player,
+                Optional<Charter> charter,
+                TerminalType type,
+                BlockPos pos,
+                CompoundTag args) {
+            this(server, player, charter, type, pos, args, Optional.empty());
+        }
+
+        /** This context for an action on a pod, which works on {@code pod}. */
+        Context on(Optional<PodEntity> pod) {
+            return new Context(server, player, charter, type, pos, args, Optional.of(new OnPod(pod)));
+        }
+
+        /**
+         * The pod the action works on, the one the player's page showed; empty when there is none, which the action
+         * words its own refusal for.
+         *
+         * @throws IllegalStateException for an action that did not register on a pod
+         */
+        public Optional<PodEntity> pod() {
+            return onPod.orElseThrow(() -> new IllegalStateException(
+                            type.id() + ": an action on a pod registers with TerminalActions.registerOnPod"))
+                    .pod();
+        }
+    }
+
+    /** What an action on a pod was given. */
+    record OnPod(Optional<PodEntity> pod) {}
 }

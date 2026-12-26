@@ -68,6 +68,12 @@ public final class WriteOff {
 
     private static final Map<UUID, Done> DONE = new HashMap<>();
 
+    /**
+     * What the console has called each lost pod it listed: a press on one that is gone by then names it, though no
+     * record of it is left. Forgotten when the server stops, as the open pages are.
+     */
+    private static final Map<UUID, Component> LISTED = new HashMap<>();
+
     private WriteOff() {}
 
     static void register() {
@@ -81,7 +87,10 @@ public final class WriteOff {
         // A pack waits in a given-up wreck for its pilot.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> lookForGivenUp(server));
         ARMED.register();
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> DONE.clear());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            DONE.clear();
+            LISTED.clear();
+        });
         TerminalNotices.register((server, player, charter, pos) -> {
             Done done = DONE.get(player.getUUID());
             return done != null
@@ -97,6 +106,18 @@ public final class WriteOff {
         DONE.put(
                 player.getUUID(),
                 new Done(TerminalNotices.good(line), server.overworld().getGameTime()));
+    }
+
+    /** Notes what the console calls the lost {@code pods} it is about to list. */
+    static void listed(List<LostPods.Lost> pods) {
+        pods.forEach(pod -> LISTED.put(pod.pod(), name(pod)));
+    }
+
+    private static Component name(LostPods.Lost pod) {
+        return pod.serial()
+                .<Component>map(Component::literal)
+                .orElseGet(() -> Component.translatable(
+                        "deepcharter.chassis." + pod.chassis().id()));
     }
 
     /** Records a loaded wreck of a crew at the depth it lies now. Cheap for every other pod. Never throws. */
@@ -334,7 +355,9 @@ public final class WriteOff {
         if (found.isEmpty()) {
             Optional<HangarData.Slot> slot = named.flatMap(data::slotHolding);
             if (slot.isEmpty()) {
-                return refuse("write_off_gone");
+                return Optional.of(named.map(LISTED::get)
+                        .map(name -> Component.translatable("deepcharter.hangar.refusal.write_off_gone_named", name))
+                        .orElseGet(() -> Component.translatable("deepcharter.hangar.refusal.write_off_gone")));
             }
             return refuse(slot.get().player().equals(player.getUUID()) ? "write_off_works" : "write_off_members");
         }
@@ -424,10 +447,7 @@ public final class WriteOff {
             MoleIssue.replaced(server, data, charter, player, made.get());
         }
         String bare = PodComponents.registration(made.get()).orElseThrow().serial();
-        Component given = pod.serial()
-                .<Component>map(Component::literal)
-                .orElseGet(() -> Component.translatable(
-                        "deepcharter.chassis." + pod.chassis().id()));
+        Component given = name(pod);
         boolean inBay = place.get().inBay();
         say(
                 server,

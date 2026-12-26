@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 
@@ -21,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -88,10 +90,13 @@ public class TowingTest {
     private static final int SHAFT_X = 15300;
     /** The tug's shaft (#1627), between the first two of {@link #SHAFT_X}'s row. */
     private static final int TUG_SHAFT_X = 15364;
+    /** Where the rock with a Badger's drift stands (TestSiteTable). */
+    private static final int HAULER_X = 15640;
 
     private static final int RELOAD_X = 15500;
     private static final int PILLAR_X = 15700;
     private static final int CHUNK_X = 15600;
+    private static final int WEDGE_X = 16100;
     /** Blocks that the floor of a shaft's gallery is above the floor of its shaft. */
     private static final int GALLERY_FLOOR = 10; // fixed-pos: a height above the shaft floor, not a world Y
 
@@ -739,6 +744,66 @@ public class TowingTest {
     }
 
     /**
+     * A Badger brings a Hauler's wreck home the way it came (#2550): along a drift of its own bore, 4 wide and 3 high,
+     * which is a row too low for the wreck, up a shaft and into the open. The wreck waits at the drift's mouth, comes
+     * back to the line when the Badger is where it fits, and is never in the rock.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 500)
+    public void aBadgerTowsAHaulerThroughItsOwnDriftAndUpItsShaft(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int x = HAULER_X;
+        int z = TOW_Z + 100;
+        int drift = 24;
+        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR + 16, z, z + 12, Blocks.STONE);
+        RoomCarver.carve(level, x, x + 40, TOW_FLOOR + 17, TOW_FLOOR + 40, z, z + 12, Blocks.AIR);
+        // Where the wreck lay, the drift, and the shaft at its end.
+        RoomCarver.carve(level, x + 2, x + 8, TOW_FLOOR, TOW_FLOOR + 5, z + 4, z + 7, Blocks.AIR);
+        RoomCarver.carve(level, x + 9, x + 8 + drift, TOW_FLOOR, TOW_FLOOR + 2, z + 4, z + 7, Blocks.AIR);
+        RoomCarver.carve(level, x + 5 + drift, x + 8 + drift, TOW_FLOOR, TOW_FLOOR + 16, z + 4, z + 7, Blocks.AIR);
+        Vec3 wreck = new Vec3(x + 4, TOW_FLOOR, z + 6);
+        Vec3 foot = new Vec3(x + 7 + drift, TOW_FLOOR, z + 6);
+        Vec3 start = wreck.add(6, 0, 0);
+        int along = (int) Math.ceil((foot.x - start.x) / 0.15);
+        int up = 220;
+        towScene(
+                helper,
+                level,
+                columns(x, x + 40, z + 6),
+                PodRegistry.BADGER,
+                PodRegistry.HAULER,
+                start,
+                wreck,
+                step -> step <= along
+                        ? start.add(0.15 * step, 0, 0)
+                        : foot.add(0, 0.15 * Math.min(step - along, up), 0),
+                (tower, towed, age) -> {
+                    double trail = TowTuning.DEFAULT.trailDistance(tower, towed);
+                    double gap = tower.position().distanceTo(towed.position());
+                    boolean inTheDrift = tower.getY() < TOW_FLOOR + trail + 1;
+                    expect(
+                            helper,
+                            PodTowing.isTowed(towed)
+                                    && level.noBlockCollision(towed, towed.getBoundingBox())
+                                    && (inTheDrift || gap <= trail + 1),
+                            "the wreck stays on the cable and out of the rock, at tick %s it is %s away at %s, the"
+                                    + " tower at %s",
+                            age,
+                            gap,
+                            towed.position(),
+                            tower.position());
+                    if (age < along + up + 40) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            towed.getY() > TOW_FLOOR + 17 && level.noBlockCollision(towed, towed.getBoundingBox()),
+                            "the wreck hangs in the open over the shaft, it is at %s",
+                            towed.position());
+                    return true;
+                });
+    }
+
+    /**
      * After a reload the pod has no path behind its tower, and a Prospector (2.9 wide) towed by a Mole (1.9 wide) is not in open space where the Mole
      * is, beside a pillar the Mole just clears. The pod must still follow, and never hang further than the line while the tower leaves.
      */
@@ -826,6 +891,75 @@ public class TowingTest {
                     }
                     return true;
                 });
+    }
+
+    /**
+     * A tow wedged where it does not fit falls out of its tower's reach and stays there; once the tower is back within
+     * reach it follows again (#2578).
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 700)
+    public void aWedgedTowFollowsAgainOnceItsTowerIsBackInReach(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int x = WEDGE_X;
+        double z = TOW_Z + 5.5;
+        List<BlockPos> columns = new ArrayList<>();
+        for (int column = x; column <= x + 64; column += 16) {
+            columns.add(new BlockPos(column, TOW_FLOOR, TOW_Z + 5));
+        }
+        PodEntity[] pods = {null, null};
+        int[] ready = {0};
+        int[] stage = {0};
+        double[] wedged = {0};
+        FarChunks.awaitEntityTicking(helper, level, columns, index -> {
+            if (++ready[0] < columns.size()) {
+                return;
+            }
+            // A room the Badger fits, and a bore east of it that only the tug does.
+            RoomCarver.carve(level, x, x + 64, TOW_FLOOR - 2, TOW_FLOOR + 4, TOW_Z + 2, TOW_Z + 8, Blocks.STONE);
+            RoomCarver.carve(level, x + 2, x + 22, TOW_FLOOR, TOW_FLOOR + 3, TOW_Z + 3, TOW_Z + 7, Blocks.AIR);
+            RoomCarver.carve(level, x + 23, x + 62, TOW_FLOOR, TOW_FLOOR + 1, TOW_Z + 5, TOW_Z + 5, Blocks.AIR);
+            pods[1] = spawn(level, PodRegistry.BADGER, x + 5.5, TOW_FLOOR, z);
+            pods[0] = spawn(level, PodRegistry.TUG, x + 13.5, TOW_FLOOR, z);
+            TestCleanups.onFinish(helper, pods[0]::discard);
+            TestCleanups.onFinish(helper, pods[1]::discard);
+            PodTowing.attach(pods[0], pods[1]);
+        });
+        TestTicks.each(helper, () -> {
+            PodEntity tug = pods[0];
+            PodEntity towed = pods[1];
+            if (tug == null || stage[0] > 2) {
+                return;
+            }
+            // The tug flies where the test says: east up the bore, back to the tow, then west across the room.
+            double to = stage[0] == 0 ? x + 58.5 : stage[0] == 1 ? towed.getX() + 8 : x + 4.5;
+            tug.setPos(tug.getX() + Mth.clamp(to - tug.getX(), -0.15, 0.15), TOW_FLOOR, z);
+            tug.setDeltaMovement(Vec3.ZERO);
+            if (Math.abs(to - tug.getX()) > EPSILON) {
+                return;
+            }
+            boolean inReach = PodTowing.towed(tug).contains(towed);
+            if (stage[0] == 0) {
+                if (inReach) {
+                    throw failure(helper, "the tow did not wedge: it is at %s", towed.position());
+                }
+                wedged[0] = towed.getX();
+            } else if (stage[0] == 1) {
+                if (!inReach) {
+                    throw failure(helper, "the tow is not back in reach at %s", towed.position());
+                }
+            } else {
+                if (!inReach || towed.getX() > wedged[0] - 5) {
+                    throw failure(
+                            helper,
+                            "the tow did not follow west from %s: it is at %s, its tower at %s",
+                            wedged[0],
+                            towed.position(),
+                            tug.position());
+                }
+                helper.succeed();
+            }
+            stage[0]++;
+        });
     }
 
     /** The pod's chunk is kept ticking by its tower: at a chunk's edge the long line leaves the pod across the border. */
@@ -1268,18 +1402,33 @@ public class TowingTest {
     /** A crossing in place with a second, unridden pod on a cable: nobody is carried, so the towed pod is the same entity, pulled by its cable. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CROSSING_TICKS)
     public void theTowedPodFollowsItsTowerAcrossABreachInPlace(GameTestHelper helper) {
-        double x = 2100.5;
-        double z = 2100.5;
+        crossInPlace(helper, "towing-crossing", 2100.5, 1, PodRegistry.POD, PodRegistry.POD);
+    }
+
+    /** The same with a Hauler's wreck under a Badger (#2550): nothing in the breach is too narrow for the tow home. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CROSSING_TICKS)
+    public void aHaulersWreckFollowsABadgerAcrossABreach(GameTestHelper helper) {
+        crossInPlace(helper, "hauler-crossing", 2300.5, 2, PodRegistry.BADGER, PodRegistry.HAULER);
+    }
+
+    private static void crossInPlace(
+            GameTestHelper helper,
+            String name,
+            double x,
+            int half,
+            EntityType<PodEntity> towerType,
+            EntityType<PodEntity> towedType) {
+        double z = x;
         double y = TestLayers.worldY(1, 8);
         ServerLevel one = TestLayers.level(helper, 1);
-        MockPlayer mock = MockPlayers.join(helper, "towing-crossing");
+        MockPlayer mock = MockPlayers.join(helper, name);
         mock.teleportTo(one, TestLayers.vec(1, x, 8, z), 0, 0);
         PodEntity[] pods = {null, null};
         FarChunks.awaitEntityTicking(helper, one, BlockPos.containing(x, y, z), () -> {
             // Built once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
-            openShaft(one, x, z);
-            pods[0] = spawn(one, x, y, z);
-            pods[1] = spawn(one, x, y + 2, z);
+            openShaft(one, x, z, half);
+            pods[0] = spawn(one, towerType, x, y, z);
+            pods[1] = spawn(one, towedType, x, y + 2 * half, z);
             PodTowing.attach(pods[0], pods[1]);
             if (!mock.player().startRiding(pods[0], true, false)) {
                 throw failure(helper, "the mock could not board the tower");
@@ -1330,7 +1479,7 @@ public class TowingTest {
         PodEntity[] pods = {null, null};
         FarChunks.awaitEntityTicking(helper, one, BlockPos.containing(x, y, z), () -> {
             // Built once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
-            openShaft(one, x, z);
+            openShaft(one, x, z, 1);
             pods[0] = spawn(one, x, y, z);
             pods[1] = spawn(one, x, y + 2, z);
             PodTowing.attach(pods[0], pods[1]);
@@ -1649,15 +1798,15 @@ public class TowingTest {
                 .orElseThrow(() -> failure(helper, "the saved pod did not load"));
     }
 
-    /** Clear a 3x3 shaft through the floor of layer 1 into a pocket under it, wide enough for the pod's 1.9-block hull. */
-    private static void openShaft(ServerLevel level, double x, double z) {
+    /** Clears a shaft, {@code half} blocks each way from its middle, from layer 1 into a pocket under its floor. */
+    private static void openShaft(ServerLevel level, double x, double z, int half) {
         BlockPos column = BlockPos.containing(x, 0, z);
         RoomCarver.carvePocketBelow(
-                level, 1, column.getX() - 1, column.getX() + 1, column.getZ() - 1, column.getZ() + 1);
+                level, 1, column.getX() - half, column.getX() + half, column.getZ() - half, column.getZ() + half);
         RoomCarver.carve(
                 level,
-                column.offset(-1, 0, -1).atY(TestLayers.band(level, 1).minY()),
-                column.offset(1, 0, 1).atY(TestLayers.band(level, 1).minY() + 10),
+                column.offset(-half, 0, -half).atY(TestLayers.band(level, 1).minY()),
+                column.offset(half, 0, half).atY(TestLayers.band(level, 1).minY() + 10),
                 Blocks.AIR.defaultBlockState(),
                 Block.UPDATE_ALL);
     }

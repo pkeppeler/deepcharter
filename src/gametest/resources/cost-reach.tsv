@@ -102,6 +102,7 @@ src/main/resources/data/deepcharter/worldgen/density_function/surface/yard.json	
 src/main/resources/data/deepcharter/worldgen/feature/badger_shrine.json	layer_3
 src/main/resources/data/deepcharter/worldgen/feature/claim_cave_ore.json	layer_1
 src/main/resources/data/deepcharter/worldgen/feature/claim_shaft.json	layer_1
+src/main/resources/data/deepcharter/worldgen/feature/convoy_nine.json	layer_4
 src/main/resources/data/deepcharter/worldgen/feature/crate_caves.json	layer_1 layer_2 layer_3 layer_4 layer_5
 src/main/resources/data/deepcharter/worldgen/feature/crystal_spires.json	layer_5
 src/main/resources/data/deepcharter/worldgen/feature/crystal_threads.json	layer_5
@@ -134,6 +135,7 @@ src/main/resources/data/deepcharter/worldgen/feature/grained_crust_pass.json	unp
 src/main/resources/data/deepcharter/worldgen/feature/line_drowned_deep.json	layer_4
 src/main/resources/data/deepcharter/worldgen/feature/line_hollows.json	layer_3
 src/main/resources/data/deepcharter/worldgen/feature/line_lattice.json	layer_5
+src/main/resources/data/deepcharter/worldgen/feature/lymphium_node.json	layer_4
 src/main/resources/data/deepcharter/worldgen/feature/salvage_cache_crate.json	layer_1
 src/main/resources/data/deepcharter/worldgen/feature/salvage_crate.json	surface layer_1
 src/main/resources/data/deepcharter/worldgen/material_rule/basalt_top_strata.json	surface layer_1 layer_2 layer_3 layer_4 layer_5
@@ -170,6 +172,7 @@ src/main/resources/data/deepcharter/worldgen/placed_feature/badger_shrine.json	l
 src/main/resources/data/deepcharter/worldgen/placed_feature/claim_cave_ores.json	layer_1
 src/main/resources/data/deepcharter/worldgen/placed_feature/claim_salvage_caches.json	layer_1
 src/main/resources/data/deepcharter/worldgen/placed_feature/claim_shafts.json	layer_1
+src/main/resources/data/deepcharter/worldgen/placed_feature/convoy_nine.json	layer_4
 src/main/resources/data/deepcharter/worldgen/placed_feature/crate_caves.json	layer_1 layer_2 layer_3 layer_4 layer_5
 src/main/resources/data/deepcharter/worldgen/placed_feature/crystal_spires.json	layer_5
 src/main/resources/data/deepcharter/worldgen/placed_feature/crystal_threads.json	layer_5
@@ -206,6 +209,7 @@ src/main/resources/data/deepcharter/worldgen/placed_feature/grained_crust_pass.j
 src/main/resources/data/deepcharter/worldgen/placed_feature/line_drowned_deep.json	layer_4
 src/main/resources/data/deepcharter/worldgen/placed_feature/line_hollows.json	layer_3
 src/main/resources/data/deepcharter/worldgen/placed_feature/line_lattice.json	layer_5
+src/main/resources/data/deepcharter/worldgen/placed_feature/lymphium_node.json	layer_4
 src/main/resources/data/deepcharter/worldgen/placed_feature/salvage_litter.json	surface
 src/main/resources/data/minecraft/dimension/overworld.json	every
 src/main/resources/data/minecraft/dimension_type/overworld.json	every

@@ -14,7 +14,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * One of the items of the repair station. A right click uses it, and only the server decides what that does. An
- * operator fires an explosive from the pod ({@link ChargeLauncher}, #923). A person
+ * operator fires an explosive, a flare or a decoy from the pod ({@link ChargeLauncher}, #923). A person
  * on foot sets an explosive by hand with a right click on a floor or a wall (#1656, {@link LooseCharges#setByHand}).
  */
 public final class ConsumableItem extends Item {
@@ -82,6 +82,7 @@ public final class ConsumableItem extends Item {
             // action-bar: message.deepcharter.repair.charge_hull_low_sideways
             // action-bar: message.deepcharter.repair.charge_hull_low_loose
             // action-bar: message.deepcharter.repair.charge_hull_low_dropped message.deepcharter.repair.throw_from_seat
+            // action-bar: message.deepcharter.repair.throw_or_fire_from_seat
             // action-bar: message.deepcharter.repair.charge_hand_ceiling
             // action-bar: message.deepcharter.repair.charge_no_company_rock_hand
             // action-bar: message.deepcharter.repair.charge_opens_lava_hand
@@ -89,6 +90,10 @@ public final class ConsumableItem extends Item {
             // action-bar: message.deepcharter.suit.full message.deepcharter.suit.refilling
             // action-bar: message.deepcharter.repair.launch_too_close message.deepcharter.repair.launch_roof
             // action-bar: message.deepcharter.repair.launch_no_target message.deepcharter.repair.launch_in_the_way
+            // action-bar: message.deepcharter.repair.launch_no_floor message.deepcharter.repair.launch_no_footing
+            // action-bar: message.deepcharter.repair.launch_unready
+            // action-bar: message.deepcharter.repair.launch_no_floor_water
+            // action-bar: message.deepcharter.repair.launch_no_target_water
             server.sendOverlayMessage(refusal.get());
             return InteractionResult.FAIL;
         }

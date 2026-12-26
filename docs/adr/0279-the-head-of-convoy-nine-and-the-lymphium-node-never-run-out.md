@@ -1,0 +1,39 @@
+---
+status: accepted
+---
+
+# The head of Convoy Nine and the Lymphium node never run out
+
+Issue [#2550](https://github.com/pkeppeler/deepcharter/issues/2550). Builds on [ADR 0027](0027-a-chassis-is-an-entity-type-and-an-unowned-wreck-is-registered-when-restored.md) (an unowned wreck is registered when it is restored) and [ADR 0250](0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md) (a pod the crew had comes back by depth).
+
+## Context
+
+A Hauler takes a wreck and Lymphium, and a world has one place for each. Charters share a world, so whatever the first crew takes is gone for the next. A wreck set once, as the Badger's is, is also lost for good when it falls into the void or a crash loses it before its first restore: until then it is nobody's, and ADR 0250 brings back only a pod that a crew has had.
+
+## Decision
+
+- **A Hauler lies at the head for each charter that has had none.** When a player whose charter has had no Hauler, or who is on none, comes within 128 blocks of the head, and no find holds the place, `wreck/ConvoyWreck` sets one.
+- **A charter has had its Hauler once one is registered to it.** From then on a loss is ADR 0250's: a debt by depth, no Lymphium. `ConvoyData` keeps the charters. Such a charter may tow another find, but the hangar does not restore it: "Your charter has had its Hauler: leave her for the next". A Hauler that another charter gives it is no find, and does not count.
+- **One at a time.** While a find lies near the head, the next crew has that one to fetch, and the wreck locator points to it. One that is towed off holds the place for 20 more minutes (`WreckTuning.convoyHeld`), a tow home and a stop on the way. After that the next can come, so a find left far off holds nobody up. One that is left within 128 blocks of the head, where the locator finds it, holds the place until somebody moves it. A find whose ground is loaded and does not hold it is gone.
+- **The first is HAULER-0009,** and so is each one set after it was lost, until that number is registered. One set while HAULER-0009 still lies somewhere takes the next serial, for a number can be registered once. `Serials` never issues HAULER-0009.
+- **A later one comes only while nobody can see the place:** whoever is within 48 blocks, past which the road's water hides it, has their back to it or rock before it. A crew never has to back off for its Hauler.
+- **The ground is made where there is none.** In a world whose layer 4 exists already the head's column can be rock from top to bottom, or water: in 100 chunks of such a layer 35 had no floor for the node. Then the Hauler's room is opened in the rock, or the node gets a floor and water round it (`wreck/ConvoyGround`). It goes by the kind of block, not by who set it: rock, ore, gas, Densestone, obsidian and lava go, and any other block stays. A cave crate stays too, because it holds loot: the crew breaks it by hand. Whoever stands at a head with something in the way reads that it leaves a Hauler no room.
+- **A `ConvoyData` that cannot be read lets crews through.** No Hauler is set and nothing is written over the file, but the node gives and the hangar restores: a broken file should cost nobody the Hauler they towed home.
+- **The node gives Lymphium to anyone who carries none, until their charter has had its Hauler.** It cannot be broken or drilled. Lymphium sells for nothing, so taking more gains nothing, and the repair station does not sell it.
+
+## Considered options
+
+- **One wreck and one Lymphium, as at the Badger's shrine.** Rejected: the second crew is locked out of layer 5.
+- **A fixed number of Haulers in the line.** Rejected: it runs out, and nobody can say how many charters a world will have.
+- **A thicker hold instead of a thicker hull.** The Hauler leans toward cargo, and with its main parts alone it earned 3% less than a Badger. A hold cannot mend that: those dives end on the hull before the hold is heavy. So its hull is 1.55 times another pod's with the same part, and the lean pays from the first dive. It is the least that does: at 1.4 the haul paid (+12% on the Badger) but survival fell by 11%, at 1.55 by 1.4%, and at 1.6 the tier 5 engine adds 4.9%, under the 5% each part has to. The price is the repair, $1 a hull point: a wreck with a tier 4 hull costs $2,170 to mend, a Badger $1,400.
+- **Lymphium as an ore of the Basin.** Rejected: it would have a price, so a crew could sell what it needs, and a rate that is quick enough for one Hauler makes it the best sale in the layer.
+- **A stock of Lymphium for each charter, handed out once.** Rejected: one lost in a flooded cavern would be lost for good.
+
+## Consequences
+
+- Nobody explains why the lead pod is back. A crew that has the Hauler at home and pings near the head reads "Convoy Nine reports a full complement", and no line claims a reason.
+- A Hauler that its crew scraps is gone for good, as a Prospector or a Badger is (ADR 0250). The scrap screen says so before the second press, and the crew keeps its parts.
+- A wreck of its height does not fit a Badger's drift, 3 high. It waits at the mouth and comes back to the line when the Badger is where it fits, as every towed pod does that is too big for a tunnel. A shaft takes it (`TowingTest`).
+- The balance model has a rule for its parts, `Buy.isAheadOfTheLayers`: a pilot who buys only what takes them deeper leaves tier 5. Without it one check fails, that no purchase makes the next dives worse: for a lone pilot who goes straight down, `cargo_bay 5` adds 0.1% of haul and takes 22% of survival. The rule ends when a layer 5 is built, whose pod is the Hauler.
+- Nobody gains by towing finds home: the hangar scraps only a wreck that a charter owns, so a find can only be restored, or left lying.
+- A world whose layer 4 was generated before this has no drowned pods in the chunks that exist. The Hauler and the node are set there all the same, when somebody comes near.

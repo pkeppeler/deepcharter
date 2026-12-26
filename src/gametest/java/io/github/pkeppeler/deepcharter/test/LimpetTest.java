@@ -7,6 +7,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.Limpet;
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.creature.Limpets;
@@ -23,6 +24,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLimpets.Grip;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpetTuning;
@@ -410,6 +412,40 @@ public class LimpetTest {
                 .thenExecute(() -> {
                     expectTold(helper, into[0].crew.get(1), "limpet_settles");
                     expectLeftToGauges(helper, into[0], "limpet_settles");
+                    end(into).run();
+                });
+    }
+
+    /**
+     * A limpet is drawn by a drill's heat, not by the dark or by noise (#2469): a flare burning on the pod and a decoy
+     * sounding off to one side leave it coming for the hull.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void neitherAFlareNorADecoyTurnsOneAside(GameTestHelper helper) {
+        Dive[] into = {null};
+        long[] sent = {0};
+        drilling(dive(helper, 27, PodRegistry.BADGER, Map.of(ComponentTrack.HULL, 3), 2, into), into)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    expect(helper, dive.sends(dive.pod), "one should come from the room's rock");
+                    sent[0] = helper.getTick();
+                    long until = dive.level.getGameTime() + MAX_TICKS;
+                    BlockPos flare = dive.pod.blockPosition().offset(3, 0, 0);
+                    dive.level.setBlock(flare, RepairRegistry.FLARE_LIGHT.defaultBlockState(), STILL);
+                    DrawSources.addFlare(dive.level, flare, RepairRegistry.FLARE_LIGHT, 10, until);
+                    DrawSources.addDecoy(dive.level, dive.pod.position().add(6, 1, 6), 40, until);
+                })
+                .thenWaitUntil(() -> {
+                    expect(
+                            helper,
+                            helper.getTick() - sent[0] < COMING_TICKS,
+                            "it never got there: %s",
+                            into[0].limpets());
+                    expect(helper, into[0].on() == 1, "nothing on the hull yet");
+                })
+                .thenExecute(() -> {
+                    DrawSources.removeDecoy(
+                            into[0].level, into[0].pod.position().add(6, 1, 6));
                     end(into).run();
                 });
     }

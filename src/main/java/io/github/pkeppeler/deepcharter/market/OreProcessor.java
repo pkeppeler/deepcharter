@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
+import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -92,7 +93,22 @@ public final class OreProcessor {
     /** The split of each player's last sale, until the view that answers it is made. */
     private static final Map<ServerPlayer, ProcessorView.Sales.Last> LAST_SALE = new WeakHashMap<>();
 
+    /**
+     * Who has sold the holds, or their pack, since they opened the page (#2534): a second press that finds nothing says
+     * that it is sold, so that the sale does not read as failed.
+     */
+    private static final Set<ServerPlayer> SOLD_HOLDS = Collections.newSetFromMap(new WeakHashMap<>());
+
+    private static final Set<ServerPlayer> SOLD_PACK = Collections.newSetFromMap(new WeakHashMap<>());
+
     private OreProcessor() {}
+
+    static void register() {
+        TerminalEvents.OPENED.register((server, type, player, pos) -> {
+            SOLD_HOLDS.remove(player);
+            SOLD_PACK.remove(player);
+        });
+    }
 
     public static Optional<Component> sellCargo(TerminalAction.Context context) {
         Charter charter = context.charter().orElseThrow();
@@ -114,8 +130,12 @@ public final class OreProcessor {
             return Optional.of(Component.translatable("deepcharter.market.refusal.unreadable_cargo"));
         }
         Tally tally = tallyHolds(level, context.pos().getY(), readable);
+        if (tally.isEmpty() && skipped == 0 && SOLD_HOLDS.contains(context.player())) {
+            return Optional.of(Component.translatable("deepcharter.market.refusal.holds_sold"));
+        }
         Optional<Component> refusal = credit(context, charter, tally, skipped);
         if (refusal.isEmpty()) {
+            SOLD_HOLDS.add(context.player());
             MarketEvents.SELLING.invoker().onSelling(context.server(), readable);
             readable.forEach(pod -> {
                 pod.cargo().dump(pod, HoldReason.SOLD);
@@ -131,8 +151,12 @@ public final class OreProcessor {
         Level level = context.player().level();
         Inventory inventory = context.player().getInventory();
         Tally tally = tallyPack(level, context.pos().getY(), inventory);
+        if (tally.isEmpty() && SOLD_PACK.contains(context.player())) {
+            return Optional.of(Component.translatable("deepcharter.market.refusal.pack_sold"));
+        }
         Optional<Component> refusal = credit(context, charter, tally, 0);
         if (refusal.isEmpty()) {
+            SOLD_PACK.add(context.player());
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
                 ItemStack stack = inventory.getItem(slot);
                 if (OreRegistry.typeOf(stack).isPresent()
@@ -148,6 +172,10 @@ public final class OreProcessor {
     private record Tally(Income income, int count, int finds) {
         long total() {
             return income.dollars();
+        }
+
+        boolean isEmpty() {
+            return count + finds == 0;
         }
     }
 
@@ -413,8 +441,13 @@ public final class OreProcessor {
             PodLining.modify(pressing.pod(), state -> state.takingSpoil(pressing.crates() * spoilPerCrate));
         }
         giveToPack(context.player(), crate, made);
-        context.player()
-                .sendOverlayMessage(Component.translatable("deepcharter.market.pressed", made, made * spoilPerCrate));
+        int left = pods.stream()
+                .flatMap(pod -> PodLining.readable(pod).stream())
+                .mapToInt(PodLining.State::spoil)
+                .sum();
+        Terminals.say(
+                context.player(),
+                Component.translatable("deepcharter.market.pressed", made, made * spoilPerCrate, left));
         return Optional.empty();
     }
 
@@ -448,7 +481,7 @@ public final class OreProcessor {
             TerminalAction.Context context, Charter charter, Tally tally, int skipped) {
         int count = tally.count();
         int finds = tally.finds();
-        if (count + finds == 0) {
+        if (tally.isEmpty()) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.nothing_to_sell"));
         }
         Optional<Component> refusal =

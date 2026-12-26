@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -75,6 +76,33 @@ public final class LauncherScene {
             boolean open = bore ? up < 3 && cell.getX() >= X - 2 && cell.getX() < X + 2 : up < rows;
             level.setBlock(cell, (open ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2);
         }
+    }
+
+    /** Rows past the far wall that {@link #flood} opens, so that a shot under water can outrun its reach. */
+    private static final int PAST_THE_WALL = 16;
+
+    /** Fills the hall with water over a floor's length and more, its far wall opened into a longer tank. */
+    public static void flood(ServerLevel level) {
+        RoomCarver.carve(
+                level,
+                X - HALF - 1,
+                X + HALF + 1,
+                FLOOR_Y - 1,
+                FLOOR_Y + HEIGHT + 1,
+                Z + AHEAD + 1,
+                Z + AHEAD + PAST_THE_WALL + 1,
+                Blocks.STONE);
+        fillHall(level, Blocks.WATER);
+    }
+
+    /** Lets the water of {@link #flood} out. */
+    public static void drain(ServerLevel level) {
+        fillHall(level, Blocks.AIR);
+    }
+
+    private static void fillHall(ServerLevel level, Block block) {
+        RoomCarver.carve(
+                level, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + HEIGHT - 1, Z - BACK, Z + AHEAD + PAST_THE_WALL, block);
     }
 
     /** A place for a player to stand before they board, beside the pod. */

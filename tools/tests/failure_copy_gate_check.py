@@ -4,22 +4,12 @@ Its fixture trees go through the scan of generateGametestModJson in one Gradle r
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py failure_copy
 """
+import functools
 import unittest
 
 import gate_batch
 from gate_batch import Case
 
-SERVER_TEST = """
-public class FixtureTest {
-    @GameTest
-    public void passes(GameTestHelper helper) {
-    }
-}
-"""
-CLIENT_SCENARIO = """
-public class FixtureScenario extends EvidenceScenario {
-}
-"""
 # Clean files: each must be left alone by the gate.
 CLEAN = {
     "support/Failures.java": """
@@ -84,8 +74,7 @@ public class CopiesTest {{
 """
 
 
-def fixture(extra: dict[str, str]) -> dict[str, str]:
-    return {"FixtureTest.java": SERVER_TEST, "FixtureScenario.java": CLIENT_SCENARIO, **CLEAN, **extra}
+fixture = functools.partial(gate_batch.fixture, CLEAN)
 
 
 CASES = {
@@ -94,15 +83,18 @@ CASES = {
 }
 
 
+outcome = functools.partial(gate_batch.outcome, __name__)
+
+
 class FailureCopyGateTest(unittest.TestCase):
     def test_clean_files_pass(self):
-        result = gate_batch.result(f"{__name__}/clean")
+        result = outcome("clean")
         self.assertTrue(result.ok, result.message)
 
     def test_a_copy_fails(self):
         for label in VIOLATIONS:
             with self.subTest(label):
-                result = gate_batch.result(f"{__name__}/{label}")
+                result = outcome(label)
                 self.assertFalse(result.ok, f"the gate should fail the build for {label}")
                 self.assertIn("CopiesTest:3 declares its own failure, fail, expect or require", result.message)
                 self.assertIn("Failures.failure", result.message)

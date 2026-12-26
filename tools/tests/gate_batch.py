@@ -1,7 +1,7 @@
 """Runs every gate-check fixture tree through one Gradle invocation (checkGametestFixtures in gradle/gametest.gradle.kts).
 
 Each *_gate_check.py module declares its fixtures as CASES; gate_checks.py gathers them, calls run once and publishes the outcome in
-RESULTS, which the modules' tests assert on.
+RESULTS, which the modules' tests assert on. The stub files and helpers more than one check builds its cases from live here too.
 """
 import json
 import subprocess
@@ -14,6 +14,33 @@ from typing import Literal
 REPO = Path(__file__).resolve().parents[2]
 PACKAGE = "io/github/pkeppeler/deepcharter/test"
 EXCHANGE = REPO / "build/gate-checks"
+SERVER_TEST = """
+public class FixtureTest {
+    @GameTest
+    public void passes(GameTestHelper helper) {
+    }
+}
+"""
+CLIENT_SCENARIO = """
+public class FixtureScenario extends EvidenceScenario {
+}
+"""
+
+
+def fixture(clean: Mapping[str, str], extra: Mapping[str, str], client_scenario: str = CLIENT_SCENARIO) -> dict[str, str]:
+    """A case's tree: a passing server test and an evidence scenario, then the check's clean files and the case's own, which may replace any of them."""
+    return {"FixtureTest.java": SERVER_TEST, "FixtureScenario.java": client_scenario, **clean, **extra}
+
+
+def client_wait_source(class_line: str, statement: str) -> str:
+    """A client-side class whose one method takes the test context and runs `statement`; the statement is on line 4."""
+    return f"""
+{class_line} {{
+    void wait(ClientGameTestContext context) {{
+        {statement}
+    }}
+}}
+"""
 
 
 @dataclass(frozen=True)
@@ -72,6 +99,11 @@ def result(name: str) -> Result:
     if RESULTS is None:
         raise RuntimeError("no gate-check results yet; run through tools/tests/gate_checks.py")
     return Observed(name, RESULTS[name])
+
+
+def outcome(module: str, label: str) -> Result:
+    """result() of the case `label` in the CASES of the gate-check module named `module`."""
+    return result(f"{module}/{label}")
 
 
 def unread_message(cases: Mapping[str, Case]) -> str | None:

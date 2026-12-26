@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.hangar;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.LayerItems;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import java.util.EnumMap;
@@ -8,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Tunables for the hangar feature, read as {@code HangarTuning.DEFAULT.thing()}. Money is in dollars, and every price is
@@ -25,6 +29,9 @@ import net.minecraft.resources.Identifier;
  * tier 3 parts ($1,728 net each), as the Prospector's was five and a half of a Mole's. Fermium is layer 3's, found in
  * the Quiet where the wreck lies, and its shrine holds one block of it ({@code BadgerShrineFeature}); the repair
  * station sells more at $4,500, above its $3,200 sale value.
+ * <li>The Hauler's restore, $25,000 and 1 Lymphium (#2550): a dive and a third of a Badger with all its parts in
+ * layer 4, three times the Badger's price as that was the Prospector's. Lymphium is no ore and has no price: the
+ * Basin's node ({@code LymphiumNodeBlock}) gives it to each charter that has had no Hauler.
  * <li>A rescue tug, $100 (#1627): part of what bringing a wreck home costs in all. The tug is used up when it docks.
  * <li>A repaint, $25 (#1601): a pod's first coat is free, and changing it after costs a quarter of a Mole restore, a
  * small fee (the user's word) that a pilot pays from one layer 1 run without thinking twice, so paint stays a choice of
@@ -48,6 +55,8 @@ import net.minecraft.resources.Identifier;
  * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
+ * @param tugStuckRepeatTicks the game ticks between two lines that tell a player aboard a tug waiting in the bay that
+ *                         its tow is stuck, ten seconds (#2578)
  * @param spareBiofuel     biofuel put in a player's pack with their first issued Mole (#2254); a road player's comes
  *                         when their Mole first stands in the lit town
  * @param motorPoolReach   a Mole due to a player this near the motor pool of the Haul Road is issued there, in blocks
@@ -78,6 +87,7 @@ public record HangarTuning(
         int molePlacesKeptFromTugs,
         long repaintPrice,
         int dockSettleTicks,
+        int tugStuckRepeatTicks,
         double deliveryRadius,
         int spareBiofuel,
         double motorPoolReach,
@@ -102,7 +112,9 @@ public record HangarTuning(
                             Optional.of(new Catalyst(OreType.EINSTEINIUM, 1, 3_000)),
                             Optional.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t17"))),
                     "badger",
-                    new RestoreCost(8_000, Optional.of(new Catalyst(OreType.FERMIUM, 1, 4_500)), Optional.empty())),
+                    new RestoreCost(8_000, Optional.of(new Catalyst(OreType.FERMIUM, 1, 4_500)), Optional.empty()),
+                    "hauler",
+                    new RestoreCost(25_000, Optional.of(new Lymphium(1)), Optional.empty())),
             24,
             6,
             1,
@@ -110,6 +122,7 @@ public record HangarTuning(
             4,
             25,
             40,
+            200,
             64,
             4,
             96,
@@ -125,23 +138,67 @@ public record HangarTuning(
             71,
             250);
 
-    /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
-    public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}
+    /**
+     * What restoring a wreck takes.
+     *
+     * @param money        dollars
+     * @param rare         the rare thing it uses up, if any
+     * @param transmission what it fires, if anything
+     */
+    public record RestoreCost(long money, Optional<Rare> rare, Optional<Identifier> transmission) {
+        /** The rare ore it uses up; empty for a restore that takes none, or takes what is no ore. */
+        public Optional<Catalyst> catalyst() {
+            return rare.flatMap(taken -> taken instanceof Catalyst ore ? Optional.of(ore) : Optional.empty());
+        }
+    }
+
+    /** What a restore uses up from the restoring player's pack besides money: {@link #count} of {@link #item}. */
+    public sealed interface Rare {
+        int count();
+
+        Item item();
+
+        /** Its name, as a line that asks for it writes it. */
+        default String title() {
+            return new ItemStack(item()).getHoverName().getString();
+        }
+    }
+
+    /** What a Hauler takes (#2550): the Basin's node gives it for as long as it is needed, so no terminal sells it. */
+    public record Lymphium(int count) implements Rare {
+        public Lymphium {
+            requireSome(count);
+        }
+
+        @Override
+        public Item item() {
+            return LayerItems.LYMPHIUM;
+        }
+    }
+
+    private static void requireSome(int count) {
+        if (count < 1) {
+            throw new IllegalArgumentException("a restore takes at least 1 of what it takes, got " + count);
+        }
+    }
 
     /**
      * A rare ore that a restore uses up from the restoring player's pack: {@code count} of {@code ore}, at least 1. The
      * repair station sells one for {@code shopPrice} ({@link CatalystShop}), above what the ore sells for, so selling a
      * catalyst and buying it back always loses money.
      */
-    public record Catalyst(OreType ore, int count, long shopPrice) {
+    public record Catalyst(OreType ore, int count, long shopPrice) implements Rare {
         public Catalyst {
-            if (count < 1) {
-                throw new IllegalArgumentException("a catalyst takes at least 1 ore, got " + count);
-            }
+            requireSome(count);
             if (shopPrice <= ore.value()) {
                 throw new IllegalArgumentException(
                         "the Company sells " + ore.itemId() + " for $" + shopPrice + ", not above its sale value");
             }
+        }
+
+        @Override
+        public Item item() {
+            return OreRegistry.item(ore);
         }
     }
 
@@ -159,6 +216,10 @@ public record HangarTuning(
             throw new IllegalArgumentException(
                     "a tug docks a whole number of seconds after its pilot is told, at least one, not "
                             + dockSettleTicks + " ticks");
+        }
+        if (tugStuckRepeatTicks <= 0) {
+            throw new IllegalArgumentException(
+                    "a stuck tow is said again after some ticks, not " + tugStuckRepeatTicks);
         }
         if (tugPrice <= 0) {
             throw new IllegalArgumentException("a rescue tug is a real cost, got $" + tugPrice);

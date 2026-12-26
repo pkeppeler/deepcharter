@@ -7,15 +7,12 @@ Its fixture trees go through the scan of generateGametestModJson in one Gradle r
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py site_table
 """
+import functools
 import unittest
 
 import gate_batch
 from gate_batch import Case
 
-CLIENT_SCENARIO = """
-public class FixtureScenario extends EvidenceScenario {
-}
-"""
 TABLE = """
 final class TestSiteTable {
     static void fill() {
@@ -69,7 +66,7 @@ public class SurfaceClientTest implements FabricClientGameTest {
     }
 }
 """,
-    "FixtureScenario.java": CLIENT_SCENARIO,
+    "FixtureScenario.java": gate_batch.CLIENT_SCENARIO,
 }
 # label: (statement or constant in a server test class, what the message names)
 VIOLATIONS = {
@@ -103,8 +100,7 @@ CASES = {
 }
 
 
-def outcome(label: str) -> gate_batch.Result:
-    return gate_batch.result(f"{__name__}/{label}")
+outcome = functools.partial(gate_batch.outcome, __name__)
 
 
 class SiteTableGateTest(unittest.TestCase):

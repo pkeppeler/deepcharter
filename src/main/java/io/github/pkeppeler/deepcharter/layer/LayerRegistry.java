@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.layer.gen.BadgerShrineFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import io.github.pkeppeler.deepcharter.layer.gen.CaveOreFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
+import io.github.pkeppeler.deepcharter.layer.gen.ConvoyNineFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.CrateCaveFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalThreadFeature;
@@ -14,6 +15,7 @@ import io.github.pkeppeler.deepcharter.layer.gen.GeodeFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.GrainedCrustPass;
 import io.github.pkeppeler.deepcharter.layer.gen.InChunkOffsetPlacement;
 import io.github.pkeppeler.deepcharter.layer.gen.LayerRowsPlacement;
+import io.github.pkeppeler.deepcharter.layer.gen.LymphiumNodeFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.NarrowCaveFunction;
 import io.github.pkeppeler.deepcharter.layer.gen.SpansRule;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
@@ -45,6 +47,7 @@ public final class LayerRegistry {
     public static void register() {
         LayerAttributes.register();
         LayerBlocks.register();
+        LayerItems.register();
         ZoneBiomeSource.register();
         BandBiomeSource.register();
         GrainedCrustPass.register();
@@ -59,6 +62,8 @@ public final class LayerRegistry {
         CaveOreFeature.register();
         CrateCaveFeature.register();
         BadgerShrineFeature.register();
+        ConvoyNineFeature.register();
+        LymphiumNodeFeature.register();
         StrataRule.register();
         SpansRule.register();
         NarrowCaveFunction.register();

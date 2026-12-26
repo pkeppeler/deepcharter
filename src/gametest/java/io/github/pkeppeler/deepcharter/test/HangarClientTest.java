@@ -749,9 +749,11 @@ public class HangarClientTest implements FabricClientGameTest {
     /** The price on the console's Restore is the one of the wreck beside it: the crew's own by its depth. */
     private static void theRestoreNamesThePriceOfTheWreckBesideTheConsole(ClientGameTestContext context) {
         for (HangarView.Restore wreck : List.of(
-                new HangarView.Restore(Chassis.PROSPECTOR, Optional.empty(), false, 500),
-                new HangarView.Restore(Chassis.PROSPECTOR, Optional.of("PROSPECTOR-0004"), true, 700),
-                new HangarView.Restore(Chassis.BADGER, Optional.of("BADGER-0002"), true, HangarViews.DEEP))) {
+                new HangarView.Restore(UUID.randomUUID(), Chassis.PROSPECTOR, Optional.empty(), false, 500),
+                new HangarView.Restore(
+                        UUID.randomUUID(), Chassis.PROSPECTOR, Optional.of("PROSPECTOR-0004"), true, 700),
+                new HangarView.Restore(
+                        UUID.randomUUID(), Chassis.BADGER, Optional.of("BADGER-0002"), true, HangarViews.DEEP))) {
             context.setScreen(() -> new HangarScreen(view(HangarViews.losing(List.of(), Optional.of(wreck)))));
             long price = wreck.own()
                     ? LossTuning.DEFAULT.restoredAt(wreck.depth())

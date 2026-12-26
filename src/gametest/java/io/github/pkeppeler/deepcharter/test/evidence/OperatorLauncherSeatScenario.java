@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.player.LocalPlayer;
@@ -25,9 +26,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "operator-launcher-seat" (#923), all from the operator's seat of a Badger with a mock pilot and a
- * mock navigator aboard, in the shipped chase view: the panel with nothing loaded, with a charge ready and with a shot
- * refused, the first two at the narrowest GUI too; then the clip, dynamite fired down the hall while the pilot drives
- * and turns, and a blasting charge into the Densestone at its end.
+ * mock navigator aboard, in the shipped chase view: the panel with nothing loaded, with a charge ready and with a
+ * shot refused, the first two at the narrowest GUI too; a flare and a decoy loaded and fired (#2469); then the clip,
+ * dynamite fired down the hall while the pilot drives and turns, and a blasting charge into the Densestone at its
+ * end.
  */
 public class OperatorLauncherSeatScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 20;
@@ -92,6 +94,20 @@ public class OperatorLauncherSeatScenario extends EvidenceScenario {
                 aim(context, LauncherScene.floor(1, 1));
                 still(context, "operator-panel-too-close");
                 narrowStill(context, "operator-panel-too-close-320x240", LauncherScene.floor(1, 1));
+
+                // The flare and decoy rounds (#2469): loaded, fired, and where they lie.
+                for (Consumable round : List.of(Consumable.THROWN_FLARE, Consumable.THROWN_DECOY)) {
+                    String what = round == Consumable.THROWN_FLARE ? "flare" : "decoy";
+                    load(two, navigator[0], round, 3);
+                    awaitLoaded(context, round);
+                    aim(context, LauncherScene.floor(3, 14));
+                    still(context, "operator-panel-" + what);
+                    narrowStill(context, "operator-panel-" + what + "-320x240", LauncherScene.floor(3, 14));
+                    aim(context, LauncherScene.floor(3, 14));
+                    context.getInput().pressKey(options -> options.keyUse);
+                    framesWithinTicks(context, 40, FRAMES_PER_TICK);
+                    screenshot(context, "operator-" + what + "-fired");
+                }
 
                 // The clip: the pilot drives down the hall and swings the pod while the operator holds the mark.
                 aim(context, LauncherScene.floor(4, 20));

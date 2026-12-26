@@ -22,6 +22,7 @@ test_diff_stills.py 1
 test_director_lines.py 1
 test_environment_ids.py 3
 test_docs.py 1
+test_convoy_models.py 6
 test_drifter.py 24
 test_evidence_weekly.py 40
 test_exec_bits.py 1

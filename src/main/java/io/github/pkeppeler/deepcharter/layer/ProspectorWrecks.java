@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -54,7 +55,10 @@ import net.minecraft.world.phys.Vec3;
  * Only PROSPECTOR-0002's site is lit ({@link #light}): an ordinary site is dark until a lamp comes in.
  */
 final class ProspectorWrecks {
-    /** The name the nearest wreck carries for display; the lore mark ({@link PodComponents#markFamousProspector}) is what the restore reads. */
+    /**
+     * The name the nearest wreck carries for display; the lore mark ({@link PodComponents#markLore}) is what the
+     * restore reads.
+     */
     static final String FAMOUS_NAME = Serials.FAMOUS_PROSPECTOR;
 
     /** Blocks from the pod to the end of the scar along the skid. */
@@ -249,13 +253,13 @@ final class ProspectorWrecks {
 
     /**
      * The crew's camp on the pod's {@code -v} side: a prop under the cracked roof, a timber and a plank taken from the
-     * rail line's oak, with the foreman's notice (N11) on the plank, a lunch pail on the scorch of a fire long out, two
-     * bedrolls and the locker, a barrel that fills from its table when first opened, the same for the same site.
+     * rail line's sets, with the foreman's notice (N11) on the plank, a lunch pail on the scorch of a fire long out,
+     * two bedrolls and the locker, a barrel that fills from its table when first opened, the same for the same site.
      */
     private static void camp(StructurePlan p) {
         int top = Math.max(roofAt(p, PROP_U, PROP_V), EDGE_ROOF);
-        p.box(PROP_U, 0, PROP_V, PROP_U, top, PROP_V, Blocks.OAK_LOG.defaultBlockState());
-        p.set(PROP_U + 1, 0, PROP_V, Blocks.OAK_PLANKS.defaultBlockState());
+        p.box(PROP_U, 0, PROP_V, PROP_U, top, PROP_V, SurfaceBlocks.TIMBER_BEAM.defaultBlockState());
+        p.set(PROP_U + 1, 0, PROP_V, SurfaceBlocks.SALVAGE_TIMBER.defaultBlockState());
         p.set(PROP_U + 1, 1, PROP_V, NoteBlock.stateOf(CAMP_NOTE));
         p.set(-3, -1, -6, Blocks.BLACKSTONE.defaultBlockState());
         p.set(
@@ -318,7 +322,7 @@ final class ProspectorWrecks {
                     if (famous) {
                         pod.setCustomName(Component.literal(FAMOUS_NAME));
                         pod.setCustomNameVisible(true);
-                        PodComponents.markFamousProspector(pod);
+                        PodComponents.markLore(pod, Serials.FAMOUS_PROSPECTOR);
                     }
                 });
         if (placed.isEmpty()) {
@@ -336,7 +340,7 @@ final class ProspectorWrecks {
      */
     static void light(StructurePlan p) {
         p.set(LAMPS[0][0], 0, LAMPS[0][1], LayerBlocks.WRECK_LAMP.defaultBlockState());
-        p.set(0, 0, 4, Blocks.OAK_PLANKS.defaultBlockState());
+        p.set(0, 0, 4, SurfaceBlocks.SALVAGE_TIMBER.defaultBlockState());
         p.set(0, 1, 4, NoteBlock.stateOf(FAMOUS_NOTE));
         p.set(5, 0, 5, PhonographRegistry.WRECK_PHONOGRAPH.defaultBlockState());
     }

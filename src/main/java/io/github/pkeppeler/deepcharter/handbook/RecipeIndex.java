@@ -2,14 +2,15 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
@@ -44,14 +45,19 @@ public final class RecipeIndex {
         for (RecipeHolder<?> holder : manager.getLearnableRecipes()) {
             Identifier id = holder.id().identifier();
             keys.put(id, holder.id());
+            List<List<ItemStack>> slots = holder.value().placementInfo().ingredients().stream()
+                    .map(ingredient -> ingredient.display().resolveForStacks(context))
+                    .toList();
+            boolean older = isOfOlderWorlds(holder.value(), slots);
             Set<Item> ingredients = new HashSet<>();
-            for (Ingredient ingredient : holder.value().placementInfo().ingredients()) {
-                for (ItemStack stack : ingredient.display().resolveForStacks(context)) {
+            slots.stream().flatMap(List::stream).forEach(stack -> {
+                // A stick is half of an oak fence, and teaches it to no crew that has no oak (#2443).
+                if (!older || !ObtainableItems.isObtainable(stack)) {
                     touching.computeIfAbsent(stack.getItem(), ignored -> new HashSet<>())
                             .add(id);
-                    ingredients.add(stack.getItem());
                 }
-            }
+                ingredients.add(stack.getItem());
+            });
             manager.listDisplaysForRecipe(holder.id(), entry -> {
                 for (ItemStack result : entry.resultItems(context)) {
                     if (!result.isEmpty()) {
@@ -67,6 +73,17 @@ public final class RecipeIndex {
                 }
             });
         }
+    }
+
+    /**
+     * Whether only a crew of an older world can use {@code recipe} (#2443): it makes an item the world does not yield,
+     * or one of its {@code slots} takes no other.
+     */
+    private static boolean isOfOlderWorlds(Recipe<?> recipe, List<List<ItemStack>> slots) {
+        return recipe.display().stream()
+                        .flatMap(display -> display.result().resolveForStacks(ContextMap.EMPTY).stream())
+                        .anyMatch(result -> !result.isEmpty() && !ObtainableItems.isObtainable(result))
+                || slots.stream().anyMatch(slot -> slot.stream().noneMatch(ObtainableItems::isObtainable));
     }
 
     /** The index of the server's current recipes. Call on the server thread. */
@@ -109,7 +126,7 @@ public final class RecipeIndex {
     }
 
     /**
-     * What the client is told unlocks each recipe and where each item no recipe makes is found, built on first use
+     * What the client is told unlocks each recipe and where each item found before it is made lies, built on first use
      * and kept with this index: {@code /reload} replaces the loot tables with the recipe manager, so a new index reads
      * both.
      */

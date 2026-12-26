@@ -429,6 +429,18 @@ public class PadTest {
             expectRefusal(helper, home(stage), "carries", "rock on the cursor");
             stage.player().containerMenu.setCarried(ItemStack.EMPTY);
 
+            // A tow that lags out of the cable's reach is still on the cable (#2578).
+            PodEntity towed = TestEntities.create(PodRegistry.POD, stage.level());
+            towed.setPos(at.add(3, 0, 0));
+            stage.level().addFreshEntity(towed);
+            PodTowing.attach(pod, towed);
+            towed.setPos(at.add(0, 40, 0));
+            Optional<String> lagging = PadCargo.refusal(pod);
+            towed.discard();
+            if (!lagging.equals(Optional.of("towing"))) {
+                throw failure(helper, "a pod with a lagging tow must not go by pad: %s", lagging);
+            }
+
             if (!pod.position().equals(at) || stage.account() != before) {
                 throw failure(
                         helper, "a refused trip must move and cost nothing: %s, %s", pod.position(), stage.account());

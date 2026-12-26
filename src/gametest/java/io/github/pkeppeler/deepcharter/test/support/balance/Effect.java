@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
@@ -116,7 +117,10 @@ record Effect(double haul, double reach, double survive) {
                 };
             case Buy.Suit suit -> Optional.of("time on foot");
             case Buy.Tool tool -> Optional.of("a use of its own");
-            case Buy.Restore restore -> Optional.of("the next layer");
+            // The one whose wreck lies in the last built layer has none below to be worth it in, so it is held to
+            // what it does there (#2550).
+            case Buy.Restore restore ->
+                restore.fromLayer() == CampaignBands.lastLayer() ? Optional.empty() : Optional.of("the next layer");
         };
     }
 }

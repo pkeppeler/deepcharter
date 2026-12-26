@@ -392,7 +392,7 @@ public final class PodTowing {
         return towerId(pod).isPresent();
     }
 
-    /** Why {@code tower} cannot tow {@code towed} now, or empty. Never throws. */
+    /** Server only: why {@code tower} cannot tow {@code towed} now, or empty. Never throws on what is saved. */
     public static Optional<Refusal> refusal(PodEntity tower, PodEntity towed) {
         return refusal(tower, towed, TowTuning.DEFAULT);
     }
@@ -418,14 +418,13 @@ public final class PodTowing {
         if (isTowed(tower)) {
             return Optional.of(Refusal.TOWER_IS_TOWED);
         }
-        if (!towedBy(towed, tuning).isEmpty()) {
+        if (!onCable(towed).isEmpty()) {
             return Optional.of(Refusal.TOWED_TOWS);
         }
-        if (!towedBy(tower, tuning).isEmpty()) {
+        if (!onCable(tower).isEmpty()) {
             return Optional.of(Refusal.ALREADY_TOWING);
         }
-        double reach = reach(tuning);
-        if (tower.level() != towed.level() || tower.distanceToSqr(towed) > reach * reach) {
+        if (!withinReach(tower, towed, tuning)) {
             return Optional.of(Refusal.TOO_FAR);
         }
         // A tug takes any pod at one load (#2276), so it must be no lift for one too heavy to move itself.
@@ -435,6 +434,19 @@ public final class PodTowing {
             return Optional.of(Refusal.TOO_HEAVY_FOR_TUG);
         }
         return Optional.empty();
+    }
+
+    /**
+     * Whether the two pods are near enough to be hooked. Cheap, so a caller that asks about many pods tests it before
+     * {@link #refusal}, which walks the loaded pods.
+     */
+    public static boolean withinReach(PodEntity tower, PodEntity towed) {
+        return withinReach(tower, towed, TowTuning.DEFAULT);
+    }
+
+    private static boolean withinReach(PodEntity tower, PodEntity towed, TowTuning tuning) {
+        double reach = reach(tuning);
+        return tower.level() == towed.level() && tower.distanceToSqr(towed) <= reach * reach;
     }
 
     /**
@@ -467,22 +479,37 @@ public final class PodTowing {
         leaveRock(towed, toward);
     }
 
-    /** The pods on a cable from {@code tower} within its reach: what a tug docking brings home. Never throws. */
+    /** The pods on a cable from {@code tower} within its reach. Never throws. */
     public static List<PodEntity> towed(PodEntity tower) {
         return towedBy(tower, TowTuning.DEFAULT);
     }
 
     /**
-     * Server only: takes the cable off every pod {@code tower} tows, before the tower leaves the world for good (a tug
-     * that docks or is lost), so no wreck is left on a cable to a pod that is gone. Never throws: an unreadable cable
-     * is left as it is (logged once).
+     * Server only: every loaded pod on a cable from {@code tower}, in any level and however far behind (#2578). A tow
+     * wedged where it does not fit falls out of the cable's reach, where {@link #towed} misses it, yet it is still on
+     * the cable: its tower cannot hook a second pod, and a tower that leaves the world for good lets go of it. Loads no
+     * chunk, so a pod in an unloaded one is not found: a click with the cable frees it. Never throws.
+     */
+    public static List<PodEntity> onCable(PodEntity tower) {
+        requireServer(tower);
+        List<PodEntity> found = new ArrayList<>();
+        for (ServerLevel level : ((ServerLevel) tower.level()).getServer().getAllLevels()) {
+            // entity-query: every pod loaded now, on purpose: one that is not loaded is left as it is
+            found.addAll(level.getEntities(
+                    EntityTypeTest.forClass(PodEntity.class),
+                    other -> towerId(other).filter(tower.getUUID()::equals).isPresent()));
+        }
+        return found;
+    }
+
+    /**
+     * Server only: takes the cable off every pod of {@link #onCable}, before the tower leaves the world for good (a tug
+     * that docks or is lost), so no pod is left on a cable to one that is gone. Never throws: an unreadable cable is
+     * left as it is (logged once).
      */
     public static void releaseTowed(PodEntity tower) {
-        requireServer(tower);
-        for (PodEntity towed : towedBy(tower, TowTuning.DEFAULT)) {
-            if (Versioned.readable(towed, STATE).isPresent()) {
-                detach(towed);
-            }
+        for (PodEntity towed : onCable(tower)) {
+            detach(towed);
         }
     }
 
@@ -975,9 +1002,7 @@ public final class PodTowing {
         Optional<PodEntity> first = picked(person);
         // A tug that already tows is boarded by a plain click, cable in hand: hook, then get in and fly (#2204). The
         // cable comes off by a click on the towed pod.
-        if (first.isEmpty()
-                && target.chassis().isTug()
-                && !towedBy(target, TowTuning.DEFAULT).isEmpty()) {
+        if (first.isEmpty() && target.chassis().isTug() && !onCable(target).isEmpty()) {
             return InteractionResult.PASS;
         }
         Optional<Refusal> refused =
@@ -1050,7 +1075,7 @@ public final class PodTowing {
         if (isTowed(pod)) {
             return Optional.of(Refusal.TOWER_IS_TOWED);
         }
-        if (!towedBy(pod, TowTuning.DEFAULT).isEmpty()) {
+        if (!onCable(pod).isEmpty()) {
             return Optional.of(Refusal.ALREADY_TOWING);
         }
         return Optional.empty();

@@ -51,6 +51,7 @@ public final class PodInit {
         PodTether.init();
         PodTug.init();
         PodBadger.init();
+        PodHauler.init();
         PodGrowth.init();
     }
 }

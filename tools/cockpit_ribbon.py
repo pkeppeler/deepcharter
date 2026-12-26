@@ -128,7 +128,7 @@ SHARED = {
     "returnColor": "#E8F4FF",
     "offColor": "#141B19", "hullLowFraction": 0.3, "heatRisePerTick": 0.08, "heatFallPerTick": 0.02, "plateGap": 1, "chatGap": 2,
     "digitsW": DIGIT_W, "digitsH": DIGIT_H, "digitsGap": DIGIT_GAP, "digitsNarrowW": DIGIT_NARROW_W,
-    "heatWarning": 0.5, "scannerTitleGap": 2, "lampGap": 2, "tallyGap": 3, "titleGap": 1, "titleTextHeight": 7, "iconWidth": 5, "iconGap": 1,
+    "heatWarning": 0.5, "scannerTitleGap": 2, "lampGap": 2, "tallyGap": 3, "warningGap": 8, "titleGap": 1, "titleTextHeight": 7, "iconWidth": 5, "iconGap": 1,
     "cameraInstalled": 0, "cameraStaticPerHull": 4.0, "cameraStaticFallPerTick": 0.03, "cameraStaticDots": 2400, "cameraDotSize": 2,
     "cameraLensHeatPerTick": 0.01, "cameraLensCoolPerTick": 0.02, "cameraLensDead": 1.0, "cameraLensRecover": 0.6,
     "cameraFlickerMaxChance": 0.35, "cameraFlickerMinTicks": 2, "cameraFlickerMaxTicks": 6, "cameraHazeLines": 14, "cameraHazeAlpha": 90, "cameraVeilAlpha": 150, "cameraDotAlphaMin": 80, "cameraTearBands": 6, "cameraTearAlpha": 90,

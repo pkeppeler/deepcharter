@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -174,8 +175,8 @@ public class IssuedMoleDebtScenario extends EvidenceScenario {
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
             ClientWait.screen(context, OreProcessorScreen.class);
             long owed = singleplayer.getServer().computeOnServer(IssuedMoleDebtScenario::debt);
-            context.runOnClient(client -> ClientPlayNetworking.send(
-                    new TerminalActionPayload(processor, OreProcessor.SELL_INVENTORY, new CompoundTag())));
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalActionPayload(
+                    processor, Optional.empty(), OreProcessor.SELL_INVENTORY, new CompoundTag())));
             await(context, singleplayer, server -> debt(server) < owed);
             context.waitTicks(SETTLE_TICKS); // tick-wait: the new account line and the chat reach the client
             still(context, "half-of-the-sale-paid-the-debt");

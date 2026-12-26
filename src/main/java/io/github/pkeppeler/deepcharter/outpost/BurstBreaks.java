@@ -28,8 +28,10 @@ import net.minecraft.world.phys.Vec3;
  * What a Drifter's burst breaks (ADR 0072, 0179): the gas eats the blocks it reaches ({@link OutpostShell#reachFrom})
  * that are in the closed set {@link #EATS} and that the depth does not hold ({@link OutpostSettling#breakable}),
  * nearest first, at most {@link ShellTuning#burstBreaks}. The set holds only what a player builds with (felt, stalk
- * planks and the solid pieces made of them, wool, glass, the furnaces, a chest, a crafting table), so a burst never
- * eats the world's rock, a structure, a landmark or a quest prop, whose blocks are not in it. A block with no collision
+ * planks and the solid pieces made of them, salvage timber with its beams and posts, wool, glass, the furnaces, a
+ * chest, a crafting table), so a burst never eats the world's rock, a landmark or a quest prop, whose blocks are not in
+ * it. The mine's timbering is that same timber (#2443), and the depth keeps it: every timbered structure stands in
+ * layers 1 and 2, which ask no rating of a block. A block with no collision
  * (a sign, a button, a pressure plate) is open air to the gas, so none is in the set. It applies wherever a drifter
  * bursts, at an outpost's machine or beside a lined bore. A storage block spills into a heap. What was fixed to an
  * eaten block goes with it and drops nothing, as in a visit ({@link VisitBreaks}). Each break shows the

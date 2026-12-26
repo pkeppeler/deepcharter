@@ -21,6 +21,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -29,10 +30,12 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The operator's charge launcher (#923, CREATURES section 8): from the operator's seat a right click with an explosive
- * in hand fires it along the operator's look. It flies as a thrown thing does, sticks to the first floor or wall it
- * reaches and is a loose charge from there ({@link ThrownKitEntity}, {@link LooseCharges}): the same site, fuse, blast
- * and price as one dropped or set by hand.
+ * The operator's charge launcher (#923, CREATURES section 8): from the operator's seat a right click with an
+ * explosive, a flare or a decoy in hand fires it along the operator's look. It flies as a thrown thing does ({@link
+ * ThrownKitEntity}). An explosive sticks to the first floor or wall it reaches and is a loose charge from there
+ * ({@link LooseCharges}): the same site, fuse, blast and price as one dropped or set by hand. A flare or a decoy
+ * (#2469) is the thrown one from there: it lands on a floor, turns back off a wall, a roof or anyone in its way, and
+ * lights or rings by the thrown kit's rules.
  *
  * <p>{@link #aim} works out the flight before the shot, the same on both sides, so the operator's panel says where a
  * charge would land and why it would be refused, and the server refuses it for that reason and keeps the charge. A
@@ -41,13 +44,12 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ChargeLauncher {
     /**
-     * A thrown thing's fall and drag each tick, vanilla's ({@code ThrowableProjectile}); {@code ChargeLauncherTest}
-     * holds a real flight to them.
+     * A thrown thing's fall and air drag each tick, vanilla's ({@code ThrowableProjectile}); in water a fired round
+     * drags by {@link LauncherTuning#waterKeeps}. {@code ChargeLauncherTest} holds a real flight to them.
      */
     private static final double GRAVITY = 0.03;
 
     private static final double AIR_KEEPS = 0.99f;
-    private static final double WATER_KEEPS = 0.8f;
     /** Ticks of flight looked ahead: more than a charge takes to fall out of reach. */
     private static final int LOOK_AHEAD_TICKS = 200;
     /** How far inside the hull's face a charge starts, so that a block flush with the hull still stops it. */
@@ -67,6 +69,12 @@ public final class ChargeLauncher {
         IN_THE_WAY("launch_in_the_way"),
         /** Nothing for it to stick to in reach. */
         NO_TARGET("launch_no_target"),
+        /** The chunk it would land in ticks no entities yet. Only the server knows it. */
+        UNREADY("launch_unready"),
+        /** A flare would land where it has no dry room to stand, and go out. */
+        NO_FOOTING("launch_no_footing"),
+        /** A flare or a decoy reaches no floor in reach. */
+        NO_FLOOR("launch_no_floor"),
         NO_DENSESTONE("charge_no_company_rock_hand"),
         OPENS_LAVA("charge_opens_lava_hand"),
         NO_ROCK("charge_no_rock_hand");
@@ -77,13 +85,18 @@ public final class ChargeLauncher {
             this.reason = reason;
         }
 
-        /** What the operator's bar says of it. */
-        private Optional<Component> line() {
-            String key = "message.deepcharter.repair." + reason;
+        /** What the operator's bar says of it; {@code reach} is the reach of the shot it refuses. */
+        private Optional<Component> line(long reach) {
+            String key = "message.deepcharter.repair." + reason + (cutByWater(reach) ? "_water" : "");
             return Optional.of(
-                    this == NO_TARGET
-                            ? Component.translatable(key, Math.round(LauncherTuning.DEFAULT.reachBlocks()))
+                    this == NO_TARGET || this == NO_FLOOR
+                            ? Component.translatable(key, reach)
                             : Component.translatable(key));
+        }
+
+        /** Whether it refuses a shot for its reach, and {@code reach} is shorter than dry air's: the water's. */
+        public boolean cutByWater(long reach) {
+            return (this == NO_TARGET || this == NO_FLOOR) && reach < Math.round(LauncherTuning.DEFAULT.reachBlocks());
         }
 
         /** The panel's word for it, the last part of a {@code hud.deepcharter.operator.} key. */
@@ -105,39 +118,44 @@ public final class ChargeLauncher {
      * Where a charge fired now would go.
      *
      * @param at      where it lands, or strikes a creature, or was last seen in reach
-     * @param strikes whether a creature is in its way: it is fired whatever lies behind, unless it would drop back
-     *                into the pod's reach
+     * @param strikes whether a creature is in an explosive's way: it is fired whatever lies behind, unless it would
+     *                drop back into the pod's reach
      * @param refusal why it would not be fired, empty when it would
      */
     public record Aim(Vec3 at, boolean strikes, Optional<Refusal> refusal) {}
 
     private ChargeLauncher() {}
 
-    /** Whether a use of {@code charge} by {@code player} fires it: an explosive, from the operator's seat. */
-    static boolean fires(Player player, Consumable charge) {
-        return LooseCharges.isLoose(charge)
-                && player.getVehicle() instanceof PodEntity pod
-                && PodSeat.isOperator(pod, player);
+    /** Whether the launcher fires {@code item}: an explosive, a flare or a decoy. A thrown charge is thrown by hand. */
+    public static boolean takes(Consumable item) {
+        return LooseCharges.isLoose(item) || item == Consumable.THROWN_FLARE || item == Consumable.THROWN_DECOY;
+    }
+
+    /** Whether a use of {@code item} by {@code player} fires it: from the operator's seat. */
+    static boolean fires(Player player, Consumable item) {
+        return takes(item) && player.getVehicle() instanceof PodEntity pod && PodSeat.isOperator(pod, player);
     }
 
     /**
-     * Where {@code charge} would go, fired from {@code pod} along {@code operator}'s look. Both sides; loads no chunk.
+     * Where {@code item} would go, fired from {@code pod} along {@code operator}'s look. Both sides; loads no chunk.
      */
-    public static Aim aim(PodEntity pod, Player operator, Consumable charge) {
+    public static Aim aim(PodEntity pod, Player operator, Consumable item) {
+        boolean explosive = LooseCharges.isLoose(item);
         LauncherTuning tuning = LauncherTuning.DEFAULT;
         Level level = pod.level();
         Vec3 from = muzzle(pod, operator);
+        double reach = reach(level, from);
         Vec3 at = from;
         Vec3 speed = launchSpeed(operator);
         boolean wet = false;
-        // Where it struck a creature on its way, or null.
+        // Where it struck something on its way, or null.
         Vec3 strike = null;
         for (int tick = 0; tick < LOOK_AHEAD_TICKS; tick++) {
-            speed = speed.add(0, -GRAVITY, 0).scale(wet ? WATER_KEEPS : AIR_KEEPS);
+            speed = speed.add(0, -GRAVITY, 0).scale(wet ? tuning.waterKeeps() : AIR_KEEPS);
             Vec3 next = at.add(speed);
-            if (next.distanceTo(from) > tuning.reachBlocks()) {
+            if (next.distanceTo(from) > reach) {
                 // The last step is cut at the reach, so a wall just inside it still counts.
-                next = at.add(speed.normalize().scale(Math.max(0, tuning.reachBlocks() - at.distanceTo(from))));
+                next = at.add(speed.normalize().scale(Math.max(0, reach - at.distanceTo(from))));
             }
             if (!LoadedBlocks.isLoaded(level, BlockPos.containing(next))) {
                 break;
@@ -146,37 +164,88 @@ public final class ChargeLauncher {
                     level.clip(new ClipContext(at, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, operator));
             boolean lands = hit.getType() == HitResult.Type.BLOCK;
             Vec3 end = lands ? hit.getLocation() : next;
-            EntityHitResult struck = strike == null ? struck(level, pod, operator, at, end, margin(tick + 1)) : null;
+            // A charge that has struck something is followed to where it drops; a flare or a decoy turns back off
+            // everything in its way but its own pod.
+            EntityHitResult struck =
+                    strike == null || !explosive ? struck(level, pod, operator, at, end, margin(tick + 1)) : null;
             if (struck != null) {
-                if (!PodCharge.isCreature(struck.getEntity())) {
+                if (explosive && !PodCharge.isCreature(struck.getEntity())) {
                     return new Aim(struck.getLocation(), false, Optional.of(Refusal.IN_THE_WAY));
                 }
                 // It turns back off the creature and drops: that is where it blasts, so the flight goes on from here.
                 strike = struck.getLocation();
                 at = strike;
+                wet = touchesWater(level, at);
                 speed = ThrownKitEntity.turnedBack(speed);
+                continue;
+            }
+            if (lands && !explosive) {
+                if (hit.getDirection() == Direction.UP) {
+                    return new Aim(
+                            end,
+                            false,
+                            item == Consumable.THROWN_FLARE
+                                            && ThrownKitEntity.flareSpot(
+                                                            level,
+                                                            hit.getBlockPos().above())
+                                                    .isEmpty()
+                                    ? Optional.of(Refusal.NO_FOOTING)
+                                    : Optional.empty());
+                }
+                // The flight reads the water where it struck, before it is put off the face.
+                wet = touchesWater(level, end);
+                at = ThrownKitEntity.offTheFace(end, hit.getDirection());
+                speed = ThrownKitEntity.turnedBack(speed, hit.getDirection());
                 continue;
             }
             if (lands) {
                 if (strike == null) {
-                    return new Aim(end, false, refusal(pod, charge, hit));
+                    return new Aim(end, false, refusal(pod, item, hit));
                 }
                 return new Aim(
                         strike,
                         true,
-                        hit.getDirection() != Direction.DOWN && reaches(site(charge, hit), pod)
+                        hit.getDirection() != Direction.DOWN && reaches(site(item, hit), pod)
                                 ? Optional.of(Refusal.TOO_CLOSE)
                                 : Optional.empty());
             }
-            if (next.distanceTo(from) >= tuning.reachBlocks() - 1e-6) {
+            if (next.distanceTo(from) >= reach - 1e-6) {
                 break;
             }
             at = next;
-            wet = level.getFluidState(BlockPos.containing(at)).is(FluidTags.WATER);
+            wet = touchesWater(level, at);
+        }
+        if (!explosive) {
+            return new Aim(at, false, Optional.of(Refusal.NO_FLOOR));
         }
         return strike != null
                 ? new Aim(strike, true, Optional.empty())
                 : new Aim(at, false, Optional.of(Refusal.NO_TARGET));
+    }
+
+    /** Whether a round at {@code at} is in water as the flight reads it: any water its box reaches into. */
+    private static boolean touchesWater(Level level, Vec3 at) {
+        AABB box = RepairRegistry.THROWN_KIT.getDimensions().makeBoundingBox(at).deflate(0.001);
+        for (BlockPos cell : BlockPos.betweenClosed(
+                BlockPos.containing(box.getMinPosition()), BlockPos.containing(box.getMaxPosition()))) {
+            FluidState fluid = level.getFluidState(cell);
+            if (fluid.is(FluidTags.WATER) && cell.getY() + fluid.getHeight(level, cell) >= box.minY) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static double reach(Level level, Vec3 muzzle) {
+        LauncherTuning tuning = LauncherTuning.DEFAULT;
+        return touchesWater(level, muzzle) ? tuning.waterReach() : tuning.reachBlocks();
+    }
+
+    /**
+     * The blocks a shot from {@code pod} may reach, as the refusals name it: less from a submerged muzzle. Both sides.
+     */
+    public static long reachBlocks(PodEntity pod, Player operator) {
+        return Math.round(reach(pod.level(), muzzle(pod, operator)));
     }
 
     /**
@@ -251,34 +320,60 @@ public final class ChargeLauncher {
         return aim.refusal()
                 .or(() -> level.isPositionEntityTicking(BlockPos.containing(aim.at()))
                         ? Optional.empty()
-                        : Optional.of(Refusal.NO_TARGET));
+                        : Optional.of(Refusal.UNREADY));
     }
 
     /**
-     * Server only: fires {@code charge} for {@code operator} of {@code pod}. Empty when it is away (the caller uses it
+     * Whether a flare landing at {@code aim} lights the pod where it stands now, by the creatures' own rule
+     * ({@link DrawSources#flareReaches}): the Retained and the Tallies test the light at the pod. Both sides.
+     */
+    public static boolean coversPod(PodEntity pod, Aim aim) {
+        return ThrownKitEntity.flareSpot(pod.level(), BlockPos.containing(aim.at()))
+                .filter(spot -> DrawSources.flareReaches(
+                        spot, ThrownKitTuning.DEFAULT.flare().keepOffBlocks(), pod.position()))
+                .isPresent();
+    }
+
+    /**
+     * Server only: fires {@code item} for {@code operator} of {@code pod}. Empty when it is away (the caller uses it
      * up), or why it was not fired.
      */
-    static Optional<Component> fire(PodEntity pod, ServerPlayer operator, Consumable charge) {
+    static Optional<Component> fire(PodEntity pod, ServerPlayer operator, Consumable item) {
         ServerLevel level = operator.level();
-        Optional<Refusal> refusal = refusal(level, aim(pod, operator, charge));
+        Optional<Refusal> refusal = refusal(level, aim(pod, operator, item));
         if (refusal.isPresent()) {
-            return refusal.get().line();
+            return refusal.get().line(reachBlocks(pod, operator));
         }
         Vec3 from = muzzle(pod, operator);
-        level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, charge, from, launchSpeed(operator)));
+        level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, item, from, launchSpeed(operator)));
         level.playSound(null, from.x, from.y, from.z, DeepSound.POD_LAUNCHER_FIRE.event(), SoundSource.PLAYERS, 1f, 1f);
         DrawSources.BANG.invoker().onBang(level, from);
-        operator.sendOverlayMessage(Component.translatable(
-                "message.deepcharter.repair.launch_fired", PodCharge.seconds(RepairTuning.DEFAULT.dropFuseTicks())));
+        // action-bar: message.deepcharter.repair.launch_fired message.deepcharter.repair.launch_flare_away
+        // action-bar: message.deepcharter.repair.launch_decoy_away
+        operator.sendOverlayMessage(away(item));
         return Optional.empty();
     }
 
-    /** The wait after a shot, on every explosive, shown on the hotbar as vanilla shows any. */
+    /** What the operator's bar says of a shot that is away. */
+    private static Component away(Consumable item) {
+        if (item == Consumable.THROWN_FLARE) {
+            return Component.translatable("message.deepcharter.repair.launch_flare_away");
+        }
+        if (item == Consumable.THROWN_DECOY) {
+            return Component.translatable(
+                    "message.deepcharter.repair.launch_decoy_away",
+                    PodCharge.seconds(ThrownKitTuning.DEFAULT.decoy().noiseTicks()));
+        }
+        return Component.translatable(
+                "message.deepcharter.repair.launch_fired", PodCharge.seconds(RepairTuning.DEFAULT.dropFuseTicks()));
+    }
+
+    /** The wait after a shot, on everything the launcher takes, shown on the hotbar as vanilla shows any. */
     static void reload(ServerPlayer operator) {
-        for (Consumable charge : Consumable.values()) {
-            if (LooseCharges.isLoose(charge)) {
+        for (Consumable item : Consumable.values()) {
+            if (takes(item)) {
                 operator.getCooldowns()
-                        .addCooldown(new ItemStack(RepairRegistry.item(charge)), LauncherTuning.DEFAULT.reloadTicks());
+                        .addCooldown(new ItemStack(RepairRegistry.item(item)), LauncherTuning.DEFAULT.reloadTicks());
             }
         }
     }
