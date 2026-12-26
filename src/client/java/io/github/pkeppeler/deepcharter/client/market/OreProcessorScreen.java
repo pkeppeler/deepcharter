@@ -428,12 +428,6 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 button -> press(button, OreProcessor.PRESS_CRATES, new CompoundTag())));
     }
 
-    /** BACK leaves CLOSE under the pointer, so the second click of a double click on it does nothing (#2553). */
-    private void leaveSheet(Button back, Runnable to) {
-        spend(back);
-        to.run();
-    }
-
     private void startWithdrawing() {
         withdrawing = true;
         turnPage();
@@ -599,7 +593,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.back"),
-                button -> leaveSheet(button, () -> showPrices(false))));
+                button -> showPrices(false)));
     }
 
     /** Draws the price sheet's list, column by column, dearest first. */
@@ -721,7 +715,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.back"),
-                button -> leaveSheet(button, () -> stopWithdrawing())));
+                button -> stopWithdrawing()));
         listedHolds.clear();
         holdRows.clear();
         holds.beginLayout();
@@ -851,7 +845,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.back"),
-                button -> leaveSheet(button, () -> showOrders(false))));
+                button -> showOrders(false)));
         int perPage = Math.max(1, rowsIn(backY - GAP - sheetRowsTop()));
         layoutOrderPage(sheetRowsTop(), perPage);
     }
@@ -921,7 +915,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                             rightColumn() + CrtText.width(font, orderHeading()) + GAP * 2,
                             contentRight(MARGIN) - 2 * PAGER_WIDTH - GAP);
             CrtButton previous = addRenderableWidget(new CrtButton(
-                    pagerX, pagerY, PAGER_WIDTH, BUTTON_HEIGHT, Component.literal("<"), button -> turnPage(-1)));
+                    pagerX, pagerY, PAGER_WIDTH, BUTTON_HEIGHT, Component.literal("<"), button -> pageOrders(-1)));
             previous.active = page > 0;
             CrtButton next = addRenderableWidget(new CrtButton(
                     pagerX + PAGER_WIDTH + GAP,
@@ -929,14 +923,14 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                     PAGER_WIDTH,
                     BUTTON_HEIGHT,
                     Component.literal(">"),
-                    button -> turnPage(1)));
+                    button -> pageOrders(1)));
             next.active = page < pages - 1;
         }
     }
 
-    private void turnPage(int by) {
+    private void pageOrders(int by) {
         page += by;
-        turnPage();
+        stepPage();
     }
 
     /**

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.layer.LightSync;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -471,7 +472,7 @@ public final class TownLights {
             // Only what is loaded now: the rest is drawn as its chunk loads.
             switches(level, found, state);
             for (Light light : found.lights()) {
-                if (level.isLoaded(light.pos())) {
+                if (LoadedBlocks.isLoaded(level, light.pos())) {
                     draw(level, found, light, state);
                 }
             }
@@ -555,7 +556,9 @@ public final class TownLights {
             if (!light.building().equals(of) || roll + ticksTo(light.distance()) > elapsed) {
                 continue;
             }
-            if (level.isLoaded(light.pos()) && draw(level, found, light, state) && light.block() != Blocks.LIGHT) {
+            if (LoadedBlocks.isLoaded(level, light.pos())
+                    && draw(level, found, light, state)
+                    && light.block() != Blocks.LIGHT) {
                 thud = light;
             }
         }
@@ -569,10 +572,11 @@ public final class TownLights {
             return;
         }
         List<ChunkPos> loaded = STALE.stream()
-                .filter(chunk -> level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null)
+                .filter(chunk -> LoadedBlocks.isLoaded(level, chunk.x(), chunk.z()))
                 .toList();
-        // A chunk that is not there any more is drawn when it loads again.
-        STALE.clear();
+        // A chunk that is not there any more is drawn when it loads again. One on its way may have had its load event
+        // already, so it stays.
+        STALE.removeIf(chunk -> !LoadedBlocks.isOnItsWay(level, chunk.x(), chunk.z()));
         loaded.forEach(chunk -> drawChunk(level, found, chunk, state));
     }
 
@@ -621,7 +625,7 @@ public final class TownLights {
 
     /** Fills or clears one cell of a doorway. Only air takes a shutter, and only a shutter is taken away. */
     private static void shutter(ServerLevel level, BlockPos pos, Direction facing, boolean shut) {
-        if (!level.isLoaded(pos)) {
+        if (!LoadedBlocks.isLoaded(level, pos)) {
             return;
         }
         BlockState state = level.getBlockState(pos);
@@ -636,7 +640,7 @@ public final class TownLights {
     }
 
     private static void set(ServerLevel level, BlockPos pos, Block block, boolean active) {
-        if (!level.isLoaded(pos)) {
+        if (!LoadedBlocks.isLoaded(level, pos)) {
             return;
         }
         BlockState state = level.getBlockState(pos);

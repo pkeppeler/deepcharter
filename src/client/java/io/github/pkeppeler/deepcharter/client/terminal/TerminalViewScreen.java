@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.DoubleClickHold;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
@@ -16,12 +17,14 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -39,6 +42,8 @@ import net.minecraft.world.entity.Entity;
  * first presses with {@link #press}: it is inactive until the answer, and the second click of a double click on it does
  * nothing, however soon the answer came. Goods that are used up, sold by the piece, use
  * {@link #pressForEach} (#2553).
+ *
+ * <p>A click that leaves by {@code setScreen} or {@link #turnPage} holds its button's place (ADR 0292, #2596).
  */
 public abstract class TerminalViewScreen extends CrtScreen {
     /** The rows a refusal may take. */
@@ -56,6 +61,9 @@ public abstract class TerminalViewScreen extends CrtScreen {
     private Optional<AboutTip.Rect> pressed = Optional.empty();
     /** True until the first frame after an answer, which notes the row under the pointer as the pressed one. */
     private boolean answered;
+
+    /** Set by {@link #turnPage}, so that the click that turned the page is known. */
+    private boolean turned;
 
     private boolean closedByServer;
     /** The button of a {@link #press} just made, for the second click of a double click that lands on it. */
@@ -158,13 +166,23 @@ public abstract class TerminalViewScreen extends CrtScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        long now = Util.getMillis();
+        if (DoubleClickHold.holds(event.x(), event.y(), now)) {
+            return true;
+        }
         if (!doubleClick) {
             spent = Optional.empty();
         } else if (spent.filter(button -> button.containsPoint((int) event.x(), (int) event.y()))
                 .isPresent()) {
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        Optional<ScreenRectangle> button = getChildAt(event.x(), event.y()).map(GuiEventListener::getRectangle);
+        turned = false;
+        boolean taken = super.mouseClicked(event, doubleClick);
+        if (turned || minecraft.gui.screen() != this) {
+            button.ifPresent(place -> DoubleClickHold.hold(place, now));
+        }
+        return taken;
     }
 
     /** Shows {@code newer}, the server's answer. Only called after {@link #accepts} returned true. */
@@ -211,6 +229,14 @@ public abstract class TerminalViewScreen extends CrtScreen {
 
     /** Shows another sheet or entry of this page: what was said on the last one is left behind. */
     protected final void turnPage() {
+        turned = true;
+        stepPage();
+    }
+
+    /**
+     * As {@link #turnPage}, for a button that pages a list and stays where it was: each click of a quick run counts.
+     */
+    protected final void stepPage() {
         refusal = Optional.empty();
         done = Optional.empty();
         rebuildWidgets();

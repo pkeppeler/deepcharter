@@ -77,7 +77,7 @@ public class PadClientTest implements FabricClientGameTest {
                     client -> client.gui.screen() instanceof PadScreen open
                             && !open.destinationButtons().getFirst().active);
 
-            context.clickScreenButton("CLOSE");
+            context.clickScreenButton("BACK");
             ClientWait.screen(context, FuelPumpScreen.class);
 
             // A press the server refuses says why on the page, which covers the bar: mined goods in the pack first.
@@ -102,14 +102,14 @@ public class PadClientTest implements FabricClientGameTest {
             context.waitTicks(20);
             context.clickScreenButton(label);
             untilPageSays(context, "Park on the pad plate");
-            context.clickScreenButton("CLOSE");
+            context.clickScreenButton("BACK");
             ClientWait.screen(context, FuelPumpScreen.class);
             // The refusal was the pads' page's: it may be untrue by now, so neither the pump nor a fresh page says it.
             expectNotSaid(context, "Park on the pad plate");
             context.clickScreenButton("PADS");
             ClientWait.screen(context, PadScreen.class);
             expectNotSaid(context, "Park on the pad plate");
-            context.clickScreenButton("CLOSE");
+            context.clickScreenButton("BACK");
             ClientWait.screen(context, FuelPumpScreen.class);
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();

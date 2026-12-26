@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
@@ -57,7 +58,7 @@ public final class OutpostShell {
         /** The blocks of {@code level}, with its loaded chunks. Never loads one. */
         public static Terrain of(Level level) {
             return new Terrain(
-                    level, chunk -> level.getChunkSource().hasChunk(ChunkPos.getX(chunk), ChunkPos.getZ(chunk)));
+                    level, chunk -> LoadedBlocks.isLoaded(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk)));
         }
 
         boolean loaded(long pos) {

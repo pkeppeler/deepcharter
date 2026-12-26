@@ -156,7 +156,7 @@ public class CampaignCrossingTest {
         });
     }
 
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = 1000)
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1000)
     public void aDescentSendsTheTransmissionOpensChapterEightPlaysTheHymnAndRaisesTheDeepestPoint(
             GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
@@ -173,35 +173,49 @@ public class CampaignCrossingTest {
         }
         int depthBefore = Depth.of(helper.getLevel(), layer1Floor + 50);
         Identifier breachDirective = id("handbook/first_breach/breach_workings");
-        helper.runAfterDelay(SETTLE_TICKS, () -> {
-            if (!crossings(player).isEmpty()) {
-                throw failure(helper, "nothing crossed yet, saw %s", crossings(player));
-            }
-            mock.teleportTo(helper.getLevel(), new Vec3(21200.5, layer1Floor - 2, 21200.5), 0, 0);
-        });
-        helper.succeedWhen(() -> {
-            if (!crossings(player).equals(List.of("1>2"))) {
-                throw failure(helper, "expected one descent from layer 1 to 2, saw %s", crossings(player));
-            }
-            List<Identifier> delivered = DELIVERED.getOrDefault(player.getUUID(), List.of());
-            if (!delivered.contains(id("t11"))) {
-                throw failure(helper, "the descent into layer 2 should send t11, sent %s", delivered);
-            }
-            Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
-            if (!done.contains(breachDirective)) {
-                throw failure(helper, "chapter 8's breach directive should be done, done: %s", done);
-            }
-            if (!mock.soundsHeard().contains(id("hymn.layer_2"))) {
-                throw failure(helper, "the layer 2 hymn should play, heard %s", mock.soundsHeard());
-            }
-            int deepest = Charters.charterOfOrThrow(server, player.getUUID())
-                    .orElseThrow()
-                    .deepestPoint();
-            if (deepest <= depthBefore) {
-                throw failure(
-                        helper, "the deepest point should be below the layer 1 depth %s, is %s", depthBefore, deepest);
-            }
-        });
+        // The mock reads what it is sent only once its chunk is made, which can take longer than the test's own ticks.
+        boolean[] arrived = {false};
+        FarChunks.awaitEntityTicking(helper, helper.getLevel(), player.blockPosition(), () -> arrived[0] = true);
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    if (!arrived[0]) {
+                        throw failure(helper, "the ground at %s is not there yet", player.blockPosition());
+                    }
+                })
+                .thenIdle(SETTLE_TICKS)
+                .thenExecute(() -> {
+                    if (!crossings(player).isEmpty()) {
+                        throw failure(helper, "nothing crossed yet, saw %s", crossings(player));
+                    }
+                    mock.teleportTo(helper.getLevel(), new Vec3(21200.5, layer1Floor - 2, 21200.5), 0, 0);
+                })
+                .thenWaitUntil(() -> {
+                    if (!crossings(player).equals(List.of("1>2"))) {
+                        throw failure(helper, "expected one descent from layer 1 to 2, saw %s", crossings(player));
+                    }
+                    List<Identifier> delivered = DELIVERED.getOrDefault(player.getUUID(), List.of());
+                    if (!delivered.contains(id("t11"))) {
+                        throw failure(helper, "the descent into layer 2 should send t11, sent %s", delivered);
+                    }
+                    Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
+                    if (!done.contains(breachDirective)) {
+                        throw failure(helper, "chapter 8's breach directive should be done, done: %s", done);
+                    }
+                    if (!mock.soundsHeard().contains(id("hymn.layer_2"))) {
+                        throw failure(helper, "the layer 2 hymn should play, heard %s", mock.soundsHeard());
+                    }
+                    int deepest = Charters.charterOfOrThrow(server, player.getUUID())
+                            .orElseThrow()
+                            .deepestPoint();
+                    if (deepest <= depthBefore) {
+                        throw failure(
+                                helper,
+                                "the deepest point should be below the layer 1 depth %s, is %s",
+                                depthBefore,
+                                deepest);
+                    }
+                })
+                .thenSucceed();
     }
 
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
