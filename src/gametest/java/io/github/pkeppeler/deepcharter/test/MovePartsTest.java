@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
@@ -451,6 +452,48 @@ public class MovePartsTest {
                                 && contents.getKey().equals("deepcharter.hangar.moved.hold_over")
                                 && contents.getArgs()[1].equals(PodCargo.overLine(full, stock)));
                 expect(helper, said, "the player is told of the smaller bay: %s", pilot.chatMessages());
+                mole.discard();
+                prospector.discard();
+                clearFloor(helper);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** #2311: the Mole's larger rack moves up from under its bricks: all of them stay, and the player is told. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRackThatMovesFromUnderItsBricksLosesNoneAndSaysSo(GameTestHelper helper) {
+        withFreshWorld(helper, () -> {
+            foundTheHangar(helper);
+            MockPlayer pilot = member(helper, "Rack Mover");
+            BlockPos console = console(helper, pilot);
+            CharterId charter = charterOf(helper, pilot).id();
+            PodEntity mole = podOf(helper, PodRegistry.POD, new Vec3(3.5, 2, 6.5), Optional.of(charter));
+            PodEntity prospector = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 6.5), Optional.of(charter));
+            fit(helper, mole, ComponentTrack.BRICK_RACK, 1, charter);
+            int full = PodLining.rackSize(mole);
+            PodLining.modify(mole, state -> state.racking(full));
+
+            expectDone(helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "moving the rack");
+
+            int stock = PodLining.rackSize(mole);
+            expect(
+                    helper,
+                    stock < full
+                            && PodLining.rackSize(prospector) == full
+                            && PodLining.of(mole).bricks() == full
+                            && PodLining.of(prospector).bricks() == 0,
+                    "the Mole's rack fell from %s to %s and it holds %s bricks",
+                    full,
+                    stock,
+                    PodLining.of(mole).bricks());
+            helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                boolean said = pilot.chatMessages().stream()
+                        .flatMap(MovePartsTest::flatten)
+                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals("deepcharter.hangar.moved.rack_over")
+                                && contents.getArgs()[1].equals(PodLining.rackOverLine(full, stock)));
+                expect(helper, said, "the player is told of the smaller rack: %s", pilot.chatMessages());
                 mole.discard();
                 prospector.discard();
                 clearFloor(helper);

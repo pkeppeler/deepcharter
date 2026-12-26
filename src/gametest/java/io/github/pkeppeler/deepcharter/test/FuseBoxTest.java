@@ -226,6 +226,7 @@ public class FuseBoxTest {
         UpgradeView awake = new UpgradeView(Optional.empty(), false, List.of());
         for (ComponentTrack track : ComponentTrack.values()) {
             boolean needs = track == ComponentTrack.SPOIL_HOPPER
+                    || track == ComponentTrack.BRICK_RACK
                     || track == ComponentTrack.LINER
                     || track == ComponentTrack.HEAT_SHIELD;
             expect(
@@ -343,7 +344,9 @@ public class FuseBoxTest {
             pilot.teleportTo(level, new Vec3(columns[i], floor, Z), -90f, 0f);
             pilots.add(pilot);
         }
-        FarChunks.awaitEntityTicking(helper, level, new BlockPos(columns[0], floor, Z), () -> {
+        // The two stand in two chunks: a pod in one that does not tick entities never drills (#2506).
+        List<BlockPos> stands = List.of(new BlockPos(columns[0], floor, Z), new BlockPos(columns[1], floor, Z));
+        FarChunks.awaitAllEntityTicking(helper, level, stands, () -> {
             FuseFinds.get(helper.getLevel().getServer()).forget(SECOND);
             for (int i = 0; i < 2; i++) {
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);

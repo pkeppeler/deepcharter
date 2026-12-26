@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRockBite;
 import io.github.pkeppeler.deepcharter.pod.PodRockBiteTuning;
@@ -154,7 +155,7 @@ public final class EarlyRunModel {
     /** (A) The mass of a full spoil bay and a full brick rack: what a pod with a hopper adds to the cargo mass at worst. */
     public static float hopperMass() {
         PodLiningTuning tuning = PodLiningTuning.DEFAULT;
-        return tuning.spoilCapacity() * tuning.spoilMass() + tuning.brickCapacity() * tuning.brickMass();
+        return tuning.spoilCapacity() * tuning.spoilMass() + PodLining.rackSize(0) * tuning.brickMass();
     }
 
     /** The share of the engine's power that is lift once {@code extraMass} is aboard (ore is not counted: a run that climbs home climbs light). */

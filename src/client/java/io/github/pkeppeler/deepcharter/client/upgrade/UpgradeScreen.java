@@ -20,8 +20,11 @@ import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.market.Money;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
@@ -814,13 +817,16 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();
         }
-        // A note may name the scanner's full view key, as bound (#1507), and the coolant's the cells a canister
-        // quenches (#1666); the other notes take no argument.
+        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666) or what
+        // a full larger slag rack holds and weighs (#2311); the other notes take no argument.
         String viewKey =
                 ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
-        return List.of(Component.translatable(key, viewKey, PodCoolantTuning.DEFAULT.quenchesPerCanister())
-                .getString()
-                .split("\n"));
+        int bricks = PodLining.rackSize(ComponentTrack.BRICK_RACK.maxTier());
+        String weight = OreEncumbrance.shown(OreEncumbrance.tenths(bricks * PodLiningTuning.DEFAULT.brickMass()));
+        return List.of(
+                Component.translatable(key, viewKey, PodCoolantTuning.DEFAULT.quenchesPerCanister(), bricks, weight)
+                        .getString()
+                        .split("\n"));
     }
 
     /** The pod, its tier cap and the account, or why there is no pod. */
