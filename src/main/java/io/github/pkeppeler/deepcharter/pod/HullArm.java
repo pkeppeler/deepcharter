@@ -60,8 +60,8 @@ public final class HullArm {
     }
 
     /**
-     * What the arm would take now: a coil of the Undertow's, over the roof, before anything else (#922), or the limpet on
-     * the hull longest. Either side.
+     * What the arm would take now: a coil of the Undertow's, over the roof, before anything else (#922), or the limpet
+     * on the hull longest. Either side.
      */
     public static Optional<HullSpot> next(PodEntity pod) {
         if (Undertow.coils(pod) > 0) {

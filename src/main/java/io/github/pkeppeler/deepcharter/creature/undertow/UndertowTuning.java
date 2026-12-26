@@ -33,7 +33,7 @@ public record UndertowTuning(
             160,
             80,
             new Body(25, 2.5, 4, 20, 0.25, 0.3, 0.3),
-            new Draw(60, 200, 26, 0.09, 5),
+            new Draw(60, 200, 26, 12, 0.09, 5),
             new Coil(3, 30, 60, 20, 0.025f, 0.2f, 120),
             new Thrash(60, 30, 0.45, 4, 12, 0.08f),
             new Will(6, 3, 8, 5));
@@ -69,10 +69,11 @@ public record UndertowTuning(
      * @param siltTicks ticks the silt drifts toward its mouth before the water carries anything
      * @param ticks  ticks the water then carries for, when nothing ends it
      * @param reach  blocks from its mouth within which the water moves
+     * @param least  blocks from its mouth to the nearest pod as it lies down, at least: none is coiled with no pull
      * @param pull   how fast the water carries a pod toward it: under a pod's cruise in water, well under its sprint
      * @param grasp  blocks between its mouth and a hull at which it closes round the pod
      */
-    public record Draw(int siltTicks, int ticks, double reach, double pull, double grasp) {}
+    public record Draw(int siltTicks, int ticks, double reach, double least, double pull, double grasp) {}
 
     /**
      * What it does to a pod in its coils.

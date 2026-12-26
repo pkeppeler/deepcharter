@@ -4334,25 +4334,25 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 
 **Problem.** Layer 4 had three crew seats and nothing that needed all three. CREATURES section 6 sets the Basin's boss there: a shape as wide as the cavern, seen only on sonar, that drags pods with its current and coils round them. It is the first fight for a whole crew, and it has to be one that a lone pilot can win as well.
 
-**What it is.** A line of 25 points, 60 blocks long, on the server and nowhere else: no entity, no blocks and nothing drawn in the world, as [ADR 0262](../adr/0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md) decides for the Hush. What a player has of it is the navigator's scope, the silt that goes with its water, its sounds and one line on the gauges.
+**What it is.** A line of 25 points, 60 blocks long, on the server and nowhere else: no entity, no blocks and nothing drawn in the world, as for the Hush (ADR 0262). What a player has of it is the navigator's scope, the silt that goes with its water, its sounds and one line on the gauges.
 
 **It breathes.** One pass takes about 25 seconds, and goes on until it is driven down:
 
 | It | For | What happens | What the pod's gauges say |
 |---|---|---|---|
 | stirs | 10 s, on waking and when a crew comes back | nothing | THE DEEP WATER STIRS: 8 S |
-| circles | 8 s | it swims round the crew, about 20 blocks off; a mark set now goes stale | nothing |
-| lies still | 3 s | the silt drifts toward it | PULL IN 3 S: GET BEHIND ROCK |
-| draws | 10 s | the water carries every pod with open water between it and the mouth, at 1.8 blocks a second, within 26 blocks | PULLED IN: GET TO ROCK, OR SPRINT |
+| circles | 8 s | it swims round the crew, about 20 blocks off, and slides off any charge | nothing |
+| lies still | 3 s | it lies down on the floor, 12 blocks or more from any pod, and the silt drifts toward it | PULL IN 3 S: GET BEHIND ROCK |
+| draws | 10 s | the water carries every pod with open water between it and the mouth, at 1.8 blocks a second, within 26 blocks | PULLED IN: SPRINT AWAY, with its keys |
 | coils | until cut | a pod that reached its mouth is held; after 3 s it loses 2.5% of its hull a second | CRUSHED IN 3 S: HOLD (the drill key), then CUT THE COILS, 2 LEFT |
-| thrashes | 3 s and 1.5 s | a charge has hurt it: a warning, then the water throws pods outward at 9 blocks a second | THROWN IN 3 S: GET TO ROCK |
+| thrashes | 3 s and 1.5 s | a charge has hurt it: a warning, then the water throws pods outward at 9 blocks a second | THROWN IN 3 S: GET BEHIND ROCK |
 
 In water a pod cruises at 2.4 blocks a second and sprints at 4.8, so hands off is a coil within 10 seconds, driving away wins slowly and a sprint wins fast.
 
-**Two rules answer all of it.** Rock between a pod and its mouth keeps the water off: a pillar, or the pod's own bore. And a drill that bites rock holds the pod fast. The gauges then say HELD FAST: THE WATER GOES BY.
+**Two rules answer all of it.** Rock between a pod and its mouth keeps the water off: a pillar, or the pod's own bore. And a drill that bites rock holds the pod fast. The gauges then say HELD FAST: THE WATER GOES BY. A hollow that the pod can see out of, such as a charge's own crater, is no shelter: the water lifts it over the lip. While rock hides every pod it only circles, and says so: "Rock hides you, so it circles. Open water brings it in."
 
 **Blows.** What drives it down is a blow, and there are two:
-- **A charge that bursts within 5 blocks of its body,** of any kind and from anyone. It then throws the water, so each hit asks the pilot to brace. Thrown more than 4 blocks into rock, a pod loses up to 8% of its hull; after a shorter run nothing.
+- **A charge that bursts within 5 blocks of its body while it lies still,** of any kind and from anyone. One that bursts by it as it swims does nothing, and the crew is told to wait. It then throws the water, so each hit asks the pilot to brace. Thrown more than 4 blocks into rock, a pod loses up to 8% of its hull; after a shorter run nothing.
 - **A pod that cuts itself out.** Three coils, 1.5 seconds of the drill key and 0.2 L each.
 
 It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8.
@@ -4360,10 +4360,12 @@ It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8
 **The seats.**
 - **Pilot:** reads the silt and the marks, keeps rock between, holds the drill key in a coil.
 - **Navigator:** a ping shows the body, with the last ping's outline faint behind it, so that two pings tell which way it goes. While it lies still, brackets beat round its mouth, and the one echo it gives is there to be marked.
-- **Operator:** fires at the mark.
-- **Alone, in any pod:** nobody pings, and nobody needs to. The silt shows where it lies. A lone pilot lets it coil and cuts out, or drops a charge where it closes in.
+- **Operator:** fires at the mark. A charge bursts where it lands, so it lies on the floor when it can be hit. In a coil the arm takes one coil off.
+- **Alone,** in any pod whose hull holds the Basin's water (tier 3, from a Prospector up; below that the cab leaks there, Undertow or not): nobody pings, and nobody needs to. The silt shows where it lies. A lone pilot lets it coil and cuts out, or sets off a charge as the water brings them near.
 
 **No cheap way out.** A coiled pod that is dry, switched off or left goes on being crushed for 6 seconds, longer than the 4.5 that cutting takes, and its release is no blow. Before a coil such a pod is dead to it: it draws and coils only a working pod with a player minding it. A person on foot is carried by the water and never coiled or hurt.
+
+**One danger at a time.** While it is awake no limpet comes to a drill in its waters, and one on the hull waits.
 
 **A tower and its tow.** It carries and coils the tower. What hangs on the cable follows on the line and is not taken itself.
 
@@ -4376,7 +4378,15 @@ It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8
 
 **Decoys.** It hunts by noise: a decoy that sounds draws it off the pods, and it lies round the decoy, still, for 8 seconds, then smothers it.
 
-**Measured** (`UndertowTest`): a tick of its draw costs the server 12 to 24 microseconds with one pod and 19 to 30 with four, of the tick's 50,000. A pod whose pilot only starts to cut as the crush begins keeps over 85% of its hull.
+**Measured** (`UndertowTest`): a tick of its draw costs the server 10 to 50 microseconds with one pod and 18 to 72 with four, over several runs, of the tick's 50,000. A pod whose pilot only starts to cut as the crush begins keeps over 85% of its hull. Three whole fights in a flooded hall:
+
+| Who | How | Took | Coiled | Hull left |
+|---|---|---|---|---|
+| three seats, each played by a robot's rule | 18 charges, at the marks | 110 s | never | all of it |
+| one pilot | 6 to 10 sticks of dynamite ($720 to $1,200), set off as the water brings them near | 125 to 145 s | at most once | 88 to 100% |
+| one pilot | the drill key alone | 110 to 155 s | 6 times | 70% |
+
+The hall is flat, and a robot's rule never misreads a mark: a crew in the real Basin takes longer.
 
 **Knobs.** `UndertowTuning`; the look in `theme/undertow.json` and `tools/undertow.py`; the sounds in `tools/sounds/recipes.py` (`undertow_*`).
 

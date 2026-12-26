@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
-import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
@@ -71,16 +70,19 @@ public class UndertowTest {
 
     private static final int ROBOT_LATE_TICKS = 40;
 
-    /** Blocks from its mouth at which a lone pilot sets a charge, and ticks they sprint off while it burns. */
-    private static final double CHARGE_BLOCKS = 7.5;
-
-    private static final int FUSE_TICKS = 70;
+    /** Blocks from its mouth at which a lone pilot sets off a charge: before it closes round the pod. */
+    private static final double CHARGE_BLOCKS = 7;
 
     private static boolean told(MockPlayer person, String key) {
+        return timesTold(person, key) > 0;
+    }
+
+    private static long timesTold(MockPlayer person, String key) {
         return Stream.concat(person.actionBarMessages().stream(), person.chatMessages().stream())
                 .map(Component::getContents)
-                .anyMatch(line -> line instanceof TranslatableContents contents
-                        && contents.getKey().equals("creature.deepcharter." + key));
+                .filter(line -> line instanceof TranslatableContents contents
+                        && contents.getKey().equals("creature.deepcharter." + key))
+                .count();
     }
 
     private static UndertowData.Record record(UndertowPool pool, CharterId charter) {
@@ -182,8 +184,7 @@ public class UndertowTest {
     public void rockKeepsTheWaterOff(GameTestHelper helper) {
         MockPlayer[] crew = {null, null};
         PodEntity[] pod = {null, null};
-        Vec3[] still = {null};
-        boolean[] open = {false};
+        Vec3[] still = {null, null};
         UndertowPool.start(
                 helper,
                 1,
@@ -199,16 +200,16 @@ public class UndertowTest {
                     pod[1] = pool.pod(PodRegistry.POD, 0.5, 12.5, crew[1]);
                     pool.wake();
                     still[0] = pod[0].position();
+                    still[1] = pod[1].position();
                 },
                 pool -> {
-                    open[0] |= does(pod[1]) == Does.PULLS;
                     expect(
                             helper,
                             pod[0].position().distanceTo(still[0]) < 0.01,
                             "a pod with rock round it stays, it went to %s",
                             pod[0].position());
                     expect(helper, does(pod[0]) != Does.PULLS, "nothing pulls a pod with rock round it");
-                    if (open[0] && does(pod[1]) == Does.COILS) {
+                    if (does(pod[1]) == Does.PULLS && pod[1].position().distanceTo(still[1]) > 3) {
                         pool.succeed();
                     }
                     expect(helper, pool.ticks() < LONGEST, "the pod in the open should be drawn in");
@@ -558,13 +559,17 @@ public class UndertowTest {
         pod.setDrilling(false);
     }
 
-    /** A pod can always go down: a stock Mole's bore shelters it from every draw, and costs it no hull. */
+    /**
+     * A pod can always go down: a stock Mole's bore shelters it, at no cost in hull, from a draw that takes a pod in
+     * the open beside it to the coil.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void aBoreSheltersAStockMoleAllTheWayDown(GameTestHelper helper) {
         MockPlayer[] pilot = {null};
         PodEntity[] pod = {null};
+        PodEntity[] open = {null};
         float[] hull = {0};
-        boolean[] drew = {false};
+        boolean[] took = {false};
         UndertowPool.start(
                 helper,
                 11,
@@ -572,6 +577,7 @@ public class UndertowTest {
                     pilot[0] = pool.person("UndertowCrosser", 0, 0);
                     pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pilot[0]);
                     hull[0] = pod[0].hull();
+                    open[0] = pool.pod(PodRegistry.POD, 6.5, 0.5, pool.person("UndertowOpen", 6, 0));
                     pool.wake();
                     pilot[0].setInput(Inputs.SPRINT);
                 },
@@ -579,17 +585,36 @@ public class UndertowTest {
                     int down = pool.floor().getY() - pod[0].getBlockY();
                     expect(helper, pool.ticks() < LONGEST, "the Mole should be down, it is %s rows down", down);
                     expect(helper, does(pod[0]) != Does.PULLS && does(pod[0]) != Does.COILS, "the bore shelters it");
-                    drew[0] |= pool.mouth().isPresent();
+                    took[0] |= does(open[0]) == Does.COILS;
                     if (down >= UndertowPool.BED - 1) {
                         pilot[0].releaseInput();
                     }
-                    if (pool.ticks() > TUNING.stirTicks() + 3 * TUNING.circleTicks() && down >= UndertowPool.BED - 1) {
-                        LOGGER.info(
-                                "[undertow] a stock Mole is {} rows down in {} ticks, it drew: {}",
-                                down,
-                                pool.ticks(),
-                                drew[0]);
+                    if (took[0] && down >= UndertowPool.BED - 1) {
+                        LOGGER.info("[undertow] a stock Mole is {} rows down in {} ticks", down, pool.ticks());
                         expect(helper, pod[0].hull() >= hull[0], "it costs no hull, %s is left", pod[0].hull());
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /** A pod in a hollow that it can see out of is no shelter: the water lifts it over the lip, and on to its mouth. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theWaterLiftsAPodOverTheLipOfAHollow(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        UndertowPool.start(
+                helper,
+                16,
+                pool -> {
+                    pool.hollow(3);
+                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pool.person("UndertowHollow", 0, 0));
+                    pod[0].setPos(pod[0].position().add(0, -1, 0));
+                    pool.wake();
+                },
+                pool -> {
+                    double low = pod[0].getY() - pool.floor().getY();
+                    expect(helper, pool.ticks() < LONGEST, "it should be out and coiled, it is at %.1f", low);
+                    if (does(pod[0]) == Does.COILS) {
+                        expect(helper, low >= -0.01, "it is out of the hollow, at %.1f", low);
                         pool.succeed();
                     }
                 });
@@ -684,8 +709,12 @@ public class UndertowTest {
                     if (pods.size() == 1) {
                         cost[0] = cost(pool);
                         for (int n = 1; n < 4; n++) {
+                            // Round the first, so that all four are in its reach wherever it lies.
+                            Direction side = Direction.from2DDataValue(n);
+                            int dx = 5 * side.getStepX();
+                            int dz = 5 * side.getStepZ();
                             pods.add(pool.pod(
-                                    PodRegistry.POD, 0.5 + 4 * n, 0.5, pool.person("UndertowCost" + n, 4 * n, 0)));
+                                    PodRegistry.POD, 0.5 + dx, 0.5 + dz, pool.person("UndertowCost" + n, dx, dz)));
                         }
                         return;
                     }
@@ -751,33 +780,19 @@ public class UndertowTest {
     }
 
     /**
-     * And so does one who only uses charges. In the three seconds of silt they turn their back to it, let the water
-     * take them near its mouth, set a stick of dynamite there and sprint out while the fuse burns.
+     * And so does one who only uses charges: they let the water take them, and set off a stick of dynamite where they
+     * stand as they come near its mouth. It costs them what its throw does.
      */
     @GameTest(maxTicks = LONG_MAX_TICKS)
     public void aLonePilotWithChargesAloneDrivesItDown(GameTestHelper helper) {
         int[] charges = {0};
-        int[] setAt = {-FUSE_TICKS};
         wholeFight(helper, 14, PodRegistry.PROSPECTOR, "a lone pilot with charges alone", false, (pool, pod) -> {
-            if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
-                throw failure(helper, "the pilot is gone, the hull is at %s", pod.hull());
-            }
-            Optional<Vec3> mouth = pool.mouth();
-            boolean burning = pool.ticks() - setAt[0] < FUSE_TICKS;
-            if (does(pod) == Does.DRIFTS && mouth.isPresent()) {
-                Vec3 off = pod.position().subtract(mouth.get());
-                // SHORTCUT: a pilot turns the pod by its keys, in less than these three seconds.
-                pod.setYRot(Direction.getApproximateNearest(off.x, 0, off.z).toYRot());
-            } else if (does(pod) == Does.PULLS
-                    && !burning
-                    && mouth.filter(at -> at.distanceTo(pod.position()) < CHARGE_BLOCKS)
-                            .isPresent()
-                    && ChargeUse.use(pilot, Consumable.DYNAMITE).consumesAction()) {
+            boolean near = pool.mouth()
+                    .filter(at -> at.distanceTo(pod.position()) < CHARGE_BLOCKS)
+                    .isPresent();
+            if (near && pod.onGround() && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+                expect(helper, ChargeUse.use(pilot, Consumable.DYNAMITE).consumesAction(), "the stick goes off");
                 charges[0]++;
-                setAt[0] = pool.ticks();
-            }
-            if (burning) {
-                pilot.setLastClientInput(Inputs.FORWARD_SPRINT);
             }
             return charges[0];
         });
@@ -796,6 +811,7 @@ public class UndertowTest {
         PodEntity[] pod = {null};
         int[] coils = {0};
         boolean[] held = {false};
+        long[] heard = {0};
         UndertowPool.start(
                 helper,
                 index,
@@ -810,10 +826,21 @@ public class UndertowTest {
                     boolean coiled = does(pod[0]) == Does.COILS;
                     coils[0] += coiled && !held[0] ? 1 : 0;
                     held[0] = coiled;
+                    if (does(pod[0]) == Does.DRIFTS) {
+                        double off =
+                                pool.mouth().map(pod[0].position()::distanceTo).orElse(99.0);
+                        expect(helper, off > TUNING.draw().least() - 2, "it lies down %.1f blocks from the pod", off);
+                    }
                     if (coiled && cuts) {
                         pilot[0].setInput(Inputs.SPRINT);
+                    } else if (timesTold(pilot[0], "undertow_circles") > heard[0]) {
+                        // Their own charges dug the pod in: the line says to come out.
+                        pilot[0].setInput(Inputs.FORWARD_JUMP);
                     } else {
                         pilot[0].releaseInput();
+                    }
+                    if (pool.mouth().isPresent()) {
+                        heard[0] = timesTold(pilot[0], "undertow_circles");
                     }
                     int charges = others.applyAsInt(pool, pod[0]);
                     float hull = pod[0].hull() / pod[0].maxHull();
@@ -821,8 +848,8 @@ public class UndertowTest {
                     expect(helper, pool.ticks() < LONG_FIGHT, "%s should be done, %s", who, record(pool, charter[0]));
                     if (record(pool, charter[0]).isBeaten()) {
                         LOGGER.info(
-                                "[undertow] {} drove it down in {} s, coiled {} times, {} charges, {}% of the hull left",
-                                who, pool.ticks() / 20, coils[0], charges, Math.round(hull * 100));
+                                "[undertow] {} drove it down in {} s, coiled {} times, {} charges, {}% of the hull left, hid {} times",
+                                who, pool.ticks() / 20, coils[0], charges, Math.round(hull * 100), heard[0]);
                         pool.succeed();
                     }
                 });

@@ -45,6 +45,7 @@ creature.deepcharter.swell_foot
 creature.deepcharter.swell_outpost
 creature.deepcharter.swell_pod
 creature.deepcharter.undertow_arm  Left Button
+creature.deepcharter.undertow_circles
 creature.deepcharter.undertow_coils
 creature.deepcharter.undertow_cut  Left Control
 creature.deepcharter.undertow_cut_free  27

@@ -145,6 +145,13 @@ public final class UndertowPool {
         return new Vec3(floor.getX() + dx, floor.getY(), floor.getZ() + dz);
     }
 
+    /** A hollow a block deep in the middle of the floor, {@code half} blocks from its middle to its lip. */
+    public void hollow(int half) {
+        for (BlockPos cell : BlockPos.betweenClosed(floor.offset(-half, -1, -half), floor.offset(half, -1, half))) {
+            level.setBlock(cell, Blocks.WATER.defaultBlockState(), 2);
+        }
+    }
+
     /** Lays the breach's crust under the hall's middle, for a pod's bore. */
     public void crust() {
         for (BlockPos cell : BlockPos.betweenClosed(floor.offset(-3, -CRUST_ROWS, -3), floor.offset(3, -1, 3))) {

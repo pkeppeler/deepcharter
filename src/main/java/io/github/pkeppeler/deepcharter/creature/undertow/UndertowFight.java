@@ -61,6 +61,9 @@ final class UndertowFight {
     private static final int IDLE_DRAW_TICKS = 60;
     /** Ticks it lies on a decoy before the decoy is silent. */
     private static final int LURE_TICKS = 160;
+    /** Ticks between two lines that say why it only circles: rock hides every pod. The first comes after a sixth. */
+    private static final int UNSEEN_TICKS = 600;
+
     /** Ticks between two looks for open water to a pod, once it has circled long enough. */
     private static final int LOOK_TICKS = 10;
     /** Blocks from the floor to its middle line where it lies. */
@@ -222,6 +225,12 @@ final class UndertowFight {
                 if (since >= tuning.circleTicks() && since % LOOK_TICKS == 0) {
                     lieStill(level, pods);
                 }
+                if (phase == Phase.CIRCLES && (since - tuning.circleTicks()) % UNSEEN_TICKS == UNSEEN_TICKS / 6) {
+                    crew.stream()
+                            .filter(player -> player.getVehicle() instanceof PodEntity pod && pods.contains(pod))
+                            .forEach(player -> player.sendOverlayMessage(
+                                    Component.translatable("creature.deepcharter.undertow_circles")));
+                }
             }
             case DRAWS -> draw(level, crew, pods, signs);
             case COILS -> squeeze(level, crew, signs);
@@ -294,9 +303,15 @@ final class UndertowFight {
         }
         LoadedBlocks blocks = new LoadedBlocks(level);
         double nearest = UndertowTuning.DEFAULT.draw().reach();
+        double least = UndertowTuning.DEFAULT.draw().least();
         Vec3 best = null;
         for (Vec3 point : body.thick()) {
             Vec3 lying = onFloor(blocks, point);
+            // Its tail may still trail over the pod it has just let go of.
+            if (pods.stream()
+                    .anyMatch(pod -> lying.distanceTo(pod.getBoundingBox().getCenter()) < least)) {
+                continue;
+            }
             for (PodEntity pod : pods) {
                 Vec3 middle = pod.getBoundingBox().getCenter();
                 double away = lying.distanceTo(middle);
@@ -371,7 +386,12 @@ final class UndertowFight {
                 take(level, pod);
                 return;
             }
-            carry(level, pod, flow);
+            if (carry(level, pod, flow)) {
+                // It sees the mouth over the lip of a hollow, such as a charge's: the water lifts it out, against its
+                // fall.
+                carry(level, pod, new Vec3(0, LIFT, 0));
+                pod.setDeltaMovement(pod.getDeltaMovement().multiply(1, 0, 1));
+            }
             signs.put(pod, flowing(pod, Does.PULLS, flow, 0));
         }
         swimmers(blocks, crew, signs, since < tuning.siltTicks() ? Does.DRIFTS : Does.PULLS, 1);

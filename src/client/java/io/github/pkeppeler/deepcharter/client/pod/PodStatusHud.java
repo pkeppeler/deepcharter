@@ -649,7 +649,10 @@ public final class PodStatusHud {
         refuelLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
-        undertowLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        undertowLine(pod)
+                .ifPresent(line -> readout.add(new Line(
+                        line,
+                        new Line(line, 0).kind() == Kind.ALERT ? look.podHardLandingColor() : look.podLinerColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         limpetLines(pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         airLine(player, pod).ifPresent(line -> readout.add(new Line(line, airColor(player, look))));
