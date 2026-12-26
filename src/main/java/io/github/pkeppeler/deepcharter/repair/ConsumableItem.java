@@ -92,6 +92,8 @@ public final class ConsumableItem extends Item {
             // action-bar: message.deepcharter.repair.launch_no_target message.deepcharter.repair.launch_in_the_way
             // action-bar: message.deepcharter.repair.launch_no_floor message.deepcharter.repair.launch_no_footing
             // action-bar: message.deepcharter.repair.launch_unready
+            // action-bar: message.deepcharter.repair.launch_no_floor_water
+            // action-bar: message.deepcharter.repair.launch_no_target_water
             server.sendOverlayMessage(refusal.get());
             return InteractionResult.FAIL;
         }

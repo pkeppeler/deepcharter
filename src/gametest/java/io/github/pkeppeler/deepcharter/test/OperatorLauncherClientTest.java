@@ -98,7 +98,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                     context,
                     singleplayer,
                     Consumable.THROWN_FLARE,
-                    "1 FLARE: KEEPS OFF 10 M",
+                    "1 FLARE: NO GRABS IN 10 M",
                     "burns 90 s",
                     "operator-launcher-flare");
             aRoundSaysWhatItDoesAndLandsAtTheMark(
@@ -219,6 +219,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                                 .isPresent());
         aimAtWhatIsRefused(context);
         require(says(context, "NO FLOOR WITHIN 30 M"), "the panel names the water's reach: " + panel(context));
+        require(says(context, "Under water: aim nearer"), "the panel says why it is short: " + panel(context));
         context.takeScreenshot("operator-launcher-under-water-out-of-reach");
 
         context.runOnClient(client -> {

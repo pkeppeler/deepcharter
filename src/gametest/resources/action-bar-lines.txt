@@ -202,7 +202,9 @@ message.deepcharter.repair.hull_full
 message.deepcharter.repair.launch_fired  2
 message.deepcharter.repair.launch_in_the_way
 message.deepcharter.repair.launch_no_target  48
+message.deepcharter.repair.launch_no_target_water  30
 message.deepcharter.repair.launch_no_floor  48
+message.deepcharter.repair.launch_no_floor_water  30
 message.deepcharter.repair.launch_no_footing
 message.deepcharter.repair.launch_unready
 message.deepcharter.repair.launch_flare_away

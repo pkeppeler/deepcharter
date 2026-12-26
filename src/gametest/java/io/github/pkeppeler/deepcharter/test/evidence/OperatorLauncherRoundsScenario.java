@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
@@ -18,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -32,6 +34,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -39,7 +42,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "operator-launcher-rounds" (#2469), from the operator's seat of a Badger with a mock pilot aboard:
  * the two refusals a flare and a decoy have, a mark over water, and then in the dark a decoy and a flare that land, a
- * drifter that turns from a walker to the decoy, and a Retained that a flare keeps off the pod.
+ * drifter that turns from a walker to the decoy, and a Retained by the flare that takes no new hold of the pod.
  */
 public class OperatorLauncherRoundsScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 20;
@@ -61,7 +64,7 @@ public class OperatorLauncherRoundsScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             MockPlayer[] walker = {null};
-            Mob[] drifter = {null};
+            Mob[] creature = {null};
             try {
                 two.server().runOnServer(server -> {
                     LauncherScene.build(server.overworld());
@@ -121,7 +124,7 @@ public class OperatorLauncherRoundsScenario extends EvidenceScenario {
                         .computeOnServer(server ->
                                 MockPlayers.join(server, "Walker", server.overworld(), LauncherScene.floor(7, 18)));
                 two.server()
-                        .runOnServer(server -> drifter[0] =
+                        .runOnServer(server -> creature[0] =
                                 mob(server.overworld(), CreatureRegistry.DRIFTER, LauncherScene.floor(-1, 19)));
                 pace(context, walker[0], 60);
                 load(context, two, Consumable.THROWN_DECOY);
@@ -131,15 +134,27 @@ public class OperatorLauncherRoundsScenario extends EvidenceScenario {
                 still(context, "rounds-drifter-at-decoy");
 
                 // A Retained comes for the dark pod, and a flare by the pod keeps it off.
-                two.server().runOnServer(server -> {
-                    drifter[0].discard();
-                    mob(server.overworld(), CreatureRegistry.LAMPLESS_FIGURE, LauncherScene.floor(0, 26));
-                });
-                framesWithinTicks(context, 30, FRAMES_PER_TICK);
+                // No Retained comes to the pod while the flare by it burns. One beside the flare shows what it does not
+                // do: it is not turned away as by a tower.
+                two.server().runOnServer(server -> creature[0].discard());
                 load(context, two, Consumable.THROWN_FLARE);
                 fireAt(context, LauncherScene.floor(2, 7));
-                framesWithinTicks(context, 120, FRAMES_PER_TICK);
-                still(context, "rounds-retained-kept-off");
+                // The view first: the figure wanders, so the still is taken as soon as it stands there.
+                aim(context, LauncherScene.floor(0, 10).add(0, 0.5, 0));
+                two.server().runOnServer(server -> {
+                    // Spectating, so that nothing draws the figure to someone on foot.
+                    walker[0].player().setGameMode(GameType.SPECTATOR);
+                    creature[0] = mob(server.overworld(), CreatureRegistry.LAMPLESS_FIGURE, LauncherScene.floor(-1, 9));
+                });
+                framesWithinTicks(context, 6, FRAMES_PER_TICK);
+                two.server().runOnServer(server -> {
+                    double off = creature[0]
+                            .position()
+                            .distanceTo(Objects.requireNonNull(real(server, two).getVehicle())
+                                    .position());
+                    ClientChecks.require(off > 5, "the figure should stand clear of the pod, it is " + off + " off");
+                });
+                still(context, "rounds-retained-no-new-grab");
 
                 // Under water: the reach the panel names there, and a round flying in it.
                 two.server().runOnServer(server -> {

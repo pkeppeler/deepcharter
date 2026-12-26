@@ -170,7 +170,8 @@ public final class OperatorHud {
             }
             Component next = aim.get()
                     .refusal()
-                    .map(refusal -> line(refusal.key() + CURE))
+                    .map(refusal -> line(refusal.key()
+                            + (refusal.cutByWater(ChargeLauncher.reachBlocks(pod, player)) ? WATER_CURE : CURE)))
                     .orElseGet(() -> reloading ? Component.empty() : fire(charge.get()));
             return List.of(loaded(charge.get(), left), status(pod, player, aim.get()), next);
         }
@@ -199,6 +200,8 @@ public final class OperatorHud {
 
     /** What a refusal's cure adds to its key. */
     private static final String CURE = "_fix";
+    /** The cure where water cuts the reach short, which says so. */
+    private static final String WATER_CURE = "_fix_water";
 
     private static final String LANDS = "hud.deepcharter.operator.lands";
     private static final String STRIKES = "hud.deepcharter.operator.strikes";
@@ -301,6 +304,9 @@ public final class OperatorHud {
             // The longer reach is the wider figure.
             lines.add(why(refusal, Math.round(LauncherTuning.DEFAULT.reachBlocks())));
             lines.add(line(refusal.key() + CURE));
+            if (refusal.cutByWater(Math.round(LauncherTuning.DEFAULT.waterReach()))) {
+                lines.add(line(refusal.key() + WATER_CURE));
+            }
         }
         for (Consumable item : Consumable.values()) {
             if (ChargeLauncher.takes(item)) {

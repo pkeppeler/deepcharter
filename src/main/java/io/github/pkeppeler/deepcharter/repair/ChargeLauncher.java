@@ -87,11 +87,16 @@ public final class ChargeLauncher {
 
         /** What the operator's bar says of it; {@code reach} is the reach of the shot it refuses. */
         private Optional<Component> line(long reach) {
-            String key = "message.deepcharter.repair." + reason;
+            String key = "message.deepcharter.repair." + reason + (cutByWater(reach) ? "_water" : "");
             return Optional.of(
                     this == NO_TARGET || this == NO_FLOOR
                             ? Component.translatable(key, reach)
                             : Component.translatable(key));
+        }
+
+        /** Whether it refuses a shot for its reach, and {@code reach} is the shorter one, the water's. */
+        public boolean cutByWater(long reach) {
+            return (this == NO_TARGET || this == NO_FLOOR) && reach == Math.round(LauncherTuning.DEFAULT.waterReach());
         }
 
         /** The panel's word for it, the last part of a {@code hud.deepcharter.operator.} key. */

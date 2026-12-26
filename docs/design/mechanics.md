@@ -4339,11 +4339,15 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 
 | Family | Flare round | Decoy round |
 |---|---|---|
-| Moloch's: the Retained, Tallies | a pod or person within 10 blocks of it draws none; it frees no one already held | nothing: they want the dark |
+| Moloch's: the Retained, Tallies | none takes hold of a pod or person within 10 blocks of it; it frees no one already held | nothing: they want the dark |
 | The Sleeper's: drifters | nothing | they head for it instead of the drill, within 40 blocks |
 | The Sleeper's: the Hush | the shot itself is a report it hears | the shot, then the decoy: it comes down on the noise |
 
-**The aim.** The panel names what is loaded and what it does where it lands (KEEPS OFF 10 M, LURES 40 M), the distance to the landing with the turns counted, and how long it burns or rings. A shot that would be wasted is refused and keeps the round: no floor within the launcher's 48 blocks, or a flare with no dry footing. A decoy rings under water. There is no blast, so nothing is too close, and a flare at the pod's own feet is a fair shot.
+**The aim.** The panel names what is loaded and what it does where it lands (NO GRABS IN 10 M, LURES 40 M), the distance to the landing with the turns counted, and how long it burns or rings. A shot that would be wasted is refused and keeps the round: no floor within the launcher's 48 blocks, or a flare with no dry footing. A decoy rings under water. There is no blast, so nothing is too close, and a flare at the pod's own feet is a fair shot.
+
+**Against a tower.** A tower turns Moloch's things away; a flare only means that none takes a new hold near it, and frees nobody already held. The difference is what a tower is for.
+
+**Under water** the refusals for reach say that the water cut it.
 
 **Your own pod.** A fired flare or decoy never strikes the pod that fired it, so a round turned back by a wall beside the pod still lands on the mark. The Retained and the Tallies test the light at the pod, so the panel says whether a flare's landing COVERS POD or leaves the POD OUTSIDE its 10 blocks. That is a warning, never a refusal: a far flare can cover a friend on foot.
 
