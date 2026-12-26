@@ -158,7 +158,10 @@ public final class DrawSources {
                         && blocks.getBlockState(flare.pos()).is(flare.block()));
     }
 
-    /** Whether a flare that stands at {@code flare}, keeping the dark off within {@code radius} blocks, reaches {@code at}. */
+    /**
+     * Whether a flare that stands at {@code flare}, keeping the dark off within {@code radius} blocks, reaches {@code
+     * at}.
+     */
     public static boolean flareReaches(BlockPos flare, double radius, Vec3 at) {
         return Vec3.atCenterOf(flare).distanceToSqr(at) <= radius * radius;
     }
