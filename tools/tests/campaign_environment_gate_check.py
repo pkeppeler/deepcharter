@@ -26,7 +26,7 @@ public final class CampaignEnvironments {
     public static final String B = "deepcharter-test:campaign_b";
     public static final String C = "deepcharter-test:campaign_c";
     public static final String D = "deepcharter-test:campaign_d";
-    private static final String UNRELATED = "deepcharter-test:alone";
+    private static final String UNRELATED = "deepcharter-test:unrelated";
 }
 """
 # Clean files: each must be left alone by the gate.

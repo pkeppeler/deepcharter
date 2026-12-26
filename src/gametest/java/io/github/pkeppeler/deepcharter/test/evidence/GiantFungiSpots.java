@@ -718,6 +718,30 @@ final class GiantFungiSpots {
     }
 
     /**
+     * A free cell in the open air {@code distance} blocks or a little less from {@code target}, at its height and in
+     * sight of it, on the side nearest the heading {@code prefer}: where a pod level with it flies.
+     */
+    static Optional<BlockPos> levelWith(ServerLevel level, BlockPos target, int distance, float prefer) {
+        for (int d = distance; d > distance - 4; d--) {
+            for (int turn = 0; turn < 32; turn++) {
+                int step = (turn + 1) / 2 * (turn % 2 == 0 ? -1 : 1);
+                double yaw = Math.toRadians(prefer + 180 + step * 11.25);
+                BlockPos feet = BlockPos.containing(
+                        target.getX() + 0.5 - Math.sin(yaw) * d,
+                        target.getY(),
+                        target.getZ() + 0.5 + Math.cos(yaw) * d);
+                Vec3 eye = new Vec3(feet.getX() + 0.5, feet.getY() + EYE, feet.getZ() + 0.5);
+                if (open(level.getBlockState(feet))
+                        && open(level.getBlockState(feet.above()))
+                        && inSight(level, eye, target)) {
+                    return Optional.of(feet);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * Whether the eye sees the points {@code flank} blocks to either side of {@code target} and of {@code foot}, across
      * its line of sight.
      */
