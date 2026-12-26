@@ -3,6 +3,8 @@
   "block.deepcharter.lymphium_node": "Lymphium Node",
   "item.deepcharter.lymphium": "Lymphium",
   "message.deepcharter.convoy.answer": "Voices answer the ping: a hymn, %s m %s",
+  "readout.deepcharter.drowned_pod": "Sealed from the inside",
+  "readout.deepcharter.lymphium_node": "Use it: one for a Hauler's restore",
   "message.deepcharter.convoy.sealed": "Sealed from the inside. The lamp is still lit.",
   "message.deepcharter.lymphium.carried": "You carry Lymphium already: a Hauler takes one",
   "message.deepcharter.lymphium.closed": "It closes. Your charter has had its Hauler",

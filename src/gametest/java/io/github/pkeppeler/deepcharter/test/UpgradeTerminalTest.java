@@ -216,7 +216,16 @@ public class UpgradeTerminalTest {
                 expectSame(
                         helper,
                         UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.ENGINE, 5),
-                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 2, 5)),
+                        Optional.of(Component.translatable(
+                                "deepcharter.upgrade.refusal.over_cap",
+                                2,
+                                5,
+                                Component.translatable("deepcharter.chassis.hauler"))),
+                        "the reason for tier 5 names the Hauler");
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.ENGINE, 6),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 2, 6)),
                         "the reason for a tier no shipped chassis takes");
                 expectEqual(helper, "nothing was charged", before, balance(helper, scene));
                 expectEqual(
@@ -388,9 +397,9 @@ public class UpgradeTerminalTest {
                                 scene.player(),
                                 scene.terminal(),
                                 ComponentTrack.ENGINE,
-                                5),
-                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 3, 5)),
-                        "tier 5 is above every shipped chassis");
+                                6),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 3, 6)),
+                        "tier 6 is above every shipped chassis");
                 helper.succeed();
             } finally {
                 clean(helper, scene);
