@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.PlayLogLines;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -213,6 +214,7 @@ public class FoundingMoleHangarTest {
 
     static MockPlayer member(GameTestHelper helper, String name) {
         MockPlayer mock = MockPlayers.join(helper, name);
+        TestCleanups.onFinish(helper, () -> endHire(server(helper), mock));
         mock.player().setGameMode(GameType.SURVIVAL);
         if (Charters.found(
                         server(helper),
@@ -222,6 +224,22 @@ public class FoundingMoleHangarTest {
             throw failure(helper, "founding a charter for %s should succeed", name);
         }
         return mock;
+    }
+
+    /**
+     * The hire leaves with the Mole the world's own records issued them: a charter's founding issues one at the end of
+     * the tick, after the test's swapped-in records are gone, to a hire who stands in town. Left behind, such Moles
+     * filled the bay (#2610). The derelict stays, also when it was the one issued.
+     */
+    private static void endHire(MinecraftServer server, MockPlayer mock) {
+        UUID hire = mock.player().getUUID();
+        mock.leave();
+        HangarData.readable(server)
+                .flatMap(data -> data.slotOf(hire)
+                        .map(slot -> slot.pod())
+                        .filter(pod -> !data.state().derelict().equals(Optional.of(pod))))
+                .flatMap(pod -> Hangar.podOf(server, pod))
+                .ifPresent(PodEntity::discard);
     }
 
     static Charter charterOf(GameTestHelper helper, MockPlayer mock) {
