@@ -15,8 +15,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 
 /**
- * Evidence scenario "terminal-refusal" for #2431: a press the server refuses, on four terminals' pages, the pump's in
- * the narrowest GUI.
+ * Evidence scenario "terminal-refusal" for #2431: a press the server refuses, on four terminals' pages, the hangar's in
+ * the narrowest GUI, where its line takes both rows.
  */
 public class TerminalRefusalScenario extends EvidenceScenario {
     @Override
@@ -33,9 +33,6 @@ public class TerminalRefusalScenario extends EvidenceScenario {
             UUID pod = server.computeOnServer(RefusalScene::charterWithAPod);
             context.waitTicks(20);
 
-            RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
-            refused(context, "MOVE", "Need 2 empty pods at the bay", "hangar");
-
             RefusalScene.open(context, server, at, TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
             refused(context, "SELL ALL CARRIED CARGO", "There is no ore or find to sell", "ore-processor");
 
@@ -47,10 +44,18 @@ public class TerminalRefusalScenario extends EvidenceScenario {
                     .setPos(RefusalScene.pod(world, pod).position().add(0, 0, -30)));
 
             RefusalScene.open(context, server, at, TerminalTypes.FUEL_PUMP, FuelPumpScreen.class);
-            context.runOnClient(client -> RefusalScene.screen(client).resize(320, 240));
             server.runOnServer(RefusalScene::fillPack);
-            refused(context, "TANK $", "Your inventory is full", "fuel-pump-320");
-            context.setScreen(() -> null);
+            refused(context, "TANK $", "Your inventory is full", "fuel-pump");
+
+            // The default window's GUI scale of 2 makes this the 320 x 240 GUI, the narrowest there is.
+            context.getInput().resizeWindow(640, 480);
+            try {
+                RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
+                refused(context, "RESTORE", "or write yours off", "hangar-320");
+                context.setScreen(() -> null);
+            } finally {
+                context.getInput().resizeWindow(854, 480);
+            }
         }
     }
 
