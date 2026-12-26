@@ -28,7 +28,10 @@ public enum DrifterVariant {
         return id;
     }
 
-    /** Whether it has a front, which it turns to the noise it is drawn to (#1206); the others face one way for good. */
+    /**
+     * Whether it has a front, which it turns to the noise it is drawn to, and at rest the way it drifts (#1206). The
+     * others face one way for good.
+     */
     public boolean turnsToNoise() {
         return turnsToNoise;
     }

@@ -21,6 +21,10 @@ from stable_floats import dumps, stable
 # The signs between this file's rotations and the numbers in the files, for a cube and for a bone's keyframes alike:
 # GeckoLib mirrors the model's x and turns by the file's (-x, -y, z) (`GeometryCube.bake`, `BoneSnapshot`).
 TURN = (-1, 1, -1)
+# How thick a plane is written that has a skin (`Cube.leaf`), in pixels.
+LEAF = 0.2
+# The game leaves out a texel of the skin with less alpha than this.
+ALPHA_CUT = 25
 FACES = ("north", "south", "east", "west", "up", "down")
 PAD = 1
 
@@ -241,6 +245,10 @@ class Cube:
     cap_density: float = None
     faces: tuple = field(default=None)
     uv: dict = field(default_factory=dict)
+    # Whether it is a plane with a skin, which `Model.textures` finds out. The skin is drawn from both sides, so the two
+    # faces of a plane would lie on one another: which one shows is chance, pixel by pixel, and the light of the other is
+    # lost behind it. Such a plane is written `LEAF` thick, half to each side. One that only glows writes no depth.
+    leaf: bool = False
 
     def __post_init__(self):
         self.origin, self.size = stable((self.origin, self.size))
@@ -302,7 +310,9 @@ class Cube:
         return (ox + w * fu, oy, oz + d * fv), (0, -1, 0)
 
     def emit(self, drop):
-        body = {"origin": lowered(self.origin, drop), "size": list(self.size)}
+        thick = [LEAF if self.leaf and size == 0 else 0.0 for size in self.size]
+        origin = tuple(self.origin[i] - thick[i] / 2 for i in range(3))
+        body = {"origin": lowered(origin, drop), "size": [self.size[i] + thick[i] for i in range(3)]}
         if self.rotation != (0.0, 0.0, 0.0):
             body["pivot"] = lowered(self.pivot, drop)
             body["rotation"] = [round(self.rotation[i] * TURN[i], 3) for i in range(3)]
@@ -392,6 +402,7 @@ class Model:
                             look = apply(cube.matrix, normal)
                             colour, light = cube.paint(Texel(*stable(place), *stable(look), fu, fv))
                             skin.set(x0 + i, y0 + j, colour)
+                            cube.leaf |= 0 in cube.size and colour[3] > ALPHA_CUT
                             if light is not None:
                                 glow.set(x0 + i, y0 + j, light)
         return skin, glow

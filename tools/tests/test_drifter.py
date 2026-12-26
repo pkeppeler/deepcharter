@@ -483,6 +483,15 @@ class ChainMotion(unittest.TestCase):
             for way, (most, now) in enumerate(zip(rest, reaches(("swell", 0.3 * k)))):
                 self.assertLessEqual(abs(now), 1.32 * most, f"at {0.3 * k:.1f} s, along {'xyz'[way // 2]}")
 
+    def test_the_chain_shivers_in_the_last_half_second_and_only_then(self):
+        for i in self.LINKS:
+            frames = {float(t): v for t, v in animation("chain", "swell")["bones"][f"bulb_{i}"]["rotation"].items()}
+            self.assertTrue(all(v == [0.0] * 3 for t, v in frames.items() if t <= 2.5), f"link {i} holds still first")
+            sides = [v[1] for t, v in sorted(frames.items()) if v[1]]
+            self.assertGreaterEqual(sum(1 for a, b in zip(sides, sides[1:]) if a * b < 0), 4, "to and fro")
+            self.assertEqual(sorted(map(abs, sides)), [abs(side) for side in sides], "wider and wider")
+            self.assertEqual([0.0] * 3, frames[3.0], "a full swell that is held is no longer astir")
+
     def test_a_swelling_chain_holds_still_for_its_loops(self):
         moved = set(animation("chain", "swell")["bones"])
         for name in ("idle", "drawn"):
@@ -547,12 +556,89 @@ class EngineShape(unittest.TestCase):
                 model = form(ident)[0]
                 written = {bone["name"]: bone.get("cubes", []) for bone in model.geo()["minecraft:geometry"][0]["bones"]}
                 worst = max(
-                    math.dist(meant, drawn)
+                    # A plane with a skin is written a leaf thick, half to each side.
+                    abs(math.dist(meant, drawn) - (kit.LEAF / 2 if cube.leaf else 0))
                     for name, bone in model.bones.items()
                     for cube, held in zip(bone["cubes"], written[name], strict=True)
                     for meant, drawn in zip(corners(cube), engine_corners(held, model.drop))
                 )
                 self.assertLess(worst, 0.01, "pixels between the shape built here and the one in the game")
+
+
+# The corners of each face of a cube, in the order `engine_corners` gives them, one after the other round it.
+SIDES = {"east": (0, 1, 3, 2), "west": (4, 5, 7, 6), "down": (0, 1, 5, 4), "up": (2, 3, 7, 6), "north": (0, 2, 6, 4), "south": (1, 3, 7, 5)}
+
+
+def dot(a, b):
+    return sum(p * q for p, q in zip(a, b))
+
+
+def overlap(one, other):
+    """The area two flat, convex outlines share, each a list of (x, y)."""
+
+    def turn(a, b, p):
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+
+    def area(outline):
+        return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1])) / 2
+
+    left = one
+    other = other if area(other) > 0 else other[::-1]
+    for a, b in zip(other, other[1:] + other[:1]):
+        kept = []
+        for p, q in zip(left, left[1:] + left[:1]):
+            here, there = turn(a, b, p), turn(a, b, q)
+            if here >= 0:
+                kept.append(p)
+            if (here >= 0) != (there >= 0):
+                t = here / (here - there)
+                kept.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        left = kept
+        if not left:
+            return 0.0
+    return abs(area(left))
+
+
+class NoFlicker(unittest.TestCase):
+    # Round slabs, whose strips are painted by where a texel lies, so that where their ends lie in one plane they are
+    # the same colour: bone and painter.
+    SLABS = {("core", "paint_stomach"), ("bag", "paint_skin"), ("bag", "paint_dimple")}
+
+    def sides(self, ident):
+        """The faces with a skin of the committed model, by bone: the cube, its painter, the face and its corners."""
+        model, skin, _, _ = form(ident)
+        committed = json.loads(drifter.paths(ident)["model"].read_text())["minecraft:geometry"][0]["bones"]
+        for bone in committed:
+            held = []
+            for cube, written in zip(model.bones[bone["name"]]["cubes"], bone.get("cubes", []), strict=True):
+                at = list(engine_corners(written, 0))
+                for face in written["uv"]:
+                    x, y, w, h = cube.uv[face]
+                    if any(skin.pixels[(j * skin.size + i) * 4 + 3] > kit.ALPHA_CUT for j in range(y, y + h) for i in range(x, x + w)):
+                        held.append((cube, cube.paint.__qualname__.split(".")[0], face, [at[k] for k in SIDES[face]]))
+            yield bone["name"], held
+
+    def test_no_two_faces_with_a_skin_lie_on_one_another(self):
+        # The skin is drawn from both sides: of two faces in one plane, chance shows one or the other, texel by texel.
+        for ident in FORMS:
+            for name, held in self.sides(ident):
+                planes = []
+                for cube, paint, face, at in held:
+                    across = kit.unit(kit.sub(at[1], at[0]))
+                    normal = kit.unit(kit.cross(across, kit.sub(at[3], at[0])))
+                    planes.append((cube, paint, face, at, across, normal))
+                for i, (cube, paint, face, at, across, normal) in enumerate(planes):
+                    down = kit.cross(normal, across)
+
+                    def flat(outline, at=at, across=across, down=down):
+                        return [(dot(kit.sub(p, at[0]), across), dot(kit.sub(p, at[0]), down)) for p in outline]
+
+                    for other, other_paint, other_face, there, _, other_normal in planes[:i]:
+                        if (name, paint) in self.SLABS and (name, other_paint) in self.SLABS and other is not cube:
+                            continue
+                        if abs(dot(normal, other_normal)) < 0.9999 or max(abs(dot(normal, kit.sub(p, at[0]))) for p in there) > 0.02:
+                            continue
+                        self.assertLess(overlap(flat(at), flat(there)), 0.05, f"{ident} {name}: {paint} {face} on {other_paint} {other_face}")
 
 
 class Files(unittest.TestCase):

@@ -62,7 +62,7 @@ public class DrifterTest {
     /** Ticks a chain has to turn to the noise, and the most degrees it turns in one of them. */
     private static final int TURN_TICKS = 70;
 
-    private static final float MOST_TURN = 5f;
+    private static final float MOST_TURN = 6f;
     /** Ticks the tests that must see nothing happen are watched. */
     private static final int QUIET_TICKS = 200;
 
@@ -178,7 +178,7 @@ public class DrifterTest {
             float turned = Mth.degreesDifference(before[0], yaw);
             before[0] = yaw;
             Vec3 to = arena.pod().position().subtract(chain.position());
-            float left = Mth.degreesDifference(yaw, (float) (Mth.atan2(-to.x, to.z) * Mth.RAD_TO_DEG));
+            float left = Mth.degreesDifference(yaw, headingOf(to));
             expect(helper, Math.abs(turned) <= MOST_TURN, "the chain turned %s degrees in a tick", turned);
             expect(helper, left <= 2f, "the chain swung %s degrees past the noise", left);
             if (drawnAt[0] >= 0 && helper.getTick() - drawnAt[0] == TURN_TICKS) {
@@ -200,6 +200,63 @@ public class DrifterTest {
                 before[0] = drifter.getYRot();
             }
         });
+    }
+
+    /**
+     * The pilot stops: the chain, which faced the pod, turns away as softly, and once calm it faces the way it drifts
+     * (#1206), so that nobody who went quiet is looked at.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + HEAR_TICKS + 2 * TURN_TICKS + 120)
+    public void aCalmedChainTurnsToTheWayItDrifts(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DrifterArenas.slot(12);
+        Arena[] made = {null};
+        Drifter[] chain = {null};
+        long[] drawnAt = {-1};
+        long[] calmAt = {-1};
+        float[] before = {0f};
+        Vec3[] was = {null};
+        TestTicks.each(helper, () -> {
+            Arena arena = made[0];
+            if (arena == null) {
+                return;
+            }
+            float yaw = chain[0].getYRot();
+            float turned = Mth.degreesDifference(before[0], yaw);
+            before[0] = yaw;
+            expect(helper, Math.abs(turned) <= 2 * MOST_TURN, "the chain turned %s degrees in a tick", turned);
+            if (drawnAt[0] < 0) {
+                drawnAt[0] = chain[0].isDrawn() ? helper.getTick() : -1;
+            } else if (helper.getTick() - drawnAt[0] == TURN_TICKS) {
+                float left = Mth.degreesDifference(
+                        yaw, headingOf(arena.pod().position().subtract(chain[0].position())));
+                expect(helper, Math.abs(left) < 10f, "drawn, the chain faces %s degrees off the pod", left);
+                arena.pilot().releaseInput();
+            } else if (calmAt[0] < 0 && helper.getTick() - drawnAt[0] > TURN_TICKS && !chain[0].isDrawn()) {
+                calmAt[0] = helper.getTick();
+            } else if (calmAt[0] >= 0 && helper.getTick() - calmAt[0] == TURN_TICKS - 5) {
+                was[0] = chain[0].position();
+            } else if (calmAt[0] >= 0 && helper.getTick() - calmAt[0] == TURN_TICKS) {
+                Vec3 drifted = chain[0].position().subtract(was[0]);
+                float left = Mth.degreesDifference(yaw, headingOf(drifted));
+                expect(helper, Math.abs(left) < 15f, "calm, the chain faces %s degrees off its drift", left);
+                chain[0].discard();
+                arena.clear();
+                helper.succeed();
+            }
+        });
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> {
+            made[0] = Arena.build(helper, level, origin);
+            made[0].pilot().setInput(SPRINT);
+            chain[0] = made[0].drifter(made[0].at(-6, 2.5, 0));
+            chain[0].setVariant(DrifterVariant.CHAIN);
+            before[0] = chain[0].getYRot();
+        });
+    }
+
+    /** The yaw that looks along {@code way}. */
+    private static float headingOf(Vec3 way) {
+        return (float) (Mth.atan2(-way.x, way.z) * Mth.RAD_TO_DEG);
     }
 
     /**

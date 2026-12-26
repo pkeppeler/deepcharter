@@ -37,6 +37,9 @@ TAUT = kit.unit((0.0, -0.3, 1.0))
 GROWN = 1.2
 LINK = (1.28, 0.88)
 HALO = (1.5, 1.0)
+# The shiver before the burst: how long, in ticks, and how wide at the last, in degrees.
+SHIVER_TICKS = 10
+SHIVER = 9.0
 FEELER_TURNS = ((0.85, 0.55, 0.15), (0.55, 0.3, -0.25), (-0.15, -0.8, -0.7))
 
 
@@ -127,10 +130,11 @@ def add_link(model, i):
     model.bone(f"bulb_{i}", f"bulb_{i - 1}" if i else "root", c)
     model.bone(name, f"bulb_{i}", c)
     run = length(i)
-    for twist in (0.0, 45.0):
+    # The second box is a little shorter, so that its ends do not lie in the ends of the first.
+    for twist, tall in ((0.0, run), (45.0, run - 2 * kit.LEAF)):
         model.add(
             name,
-            Cube((c[0] - r * 0.55, c[1] - run / 2, c[2] - r * 0.55), (r * 1.1, run, r * 1.1), paint_link, kit.aim_twisted(a, twist), c, 3.0),
+            Cube((c[0] - r * 0.55, c[1] - tall / 2, c[2] - r * 0.55), (r * 1.1, tall, r * 1.1), paint_link, kit.aim_twisted(a, twist), c, 3.0),
         )
     for side in (-1, 1):
         p = kit.add(c, kit.scale(a, side * run * 0.62))
@@ -314,9 +318,19 @@ def lit(t, i, most, left):
     return kit.lerp(kit.lerp(1, most, up), left, kit.smooth((t - start - 0.2) / 0.17))
 
 
+def shiver(i):
+    """The keyframes of joint i in a swell: it holds still, and in the last half second it shivers, wider and wider, each
+    link against the next, so that the burst is seen to come."""
+    frames = {"0.000": [0.0, 0.0, 0.0]}
+    for tick in range(SHIVER_TICKS + 1):
+        wide = SHIVER * tick / SHIVER_TICKS * (-1) ** i * math.sin(math.pi * tick / 2)
+        frames[f"{kit.SWELL_SECONDS - (SHIVER_TICKS - tick) / 20:.3f}"] = [round(stable(v), 4) + 0.0 for v in (0.5 * wide, wide, 0.0)]
+    return frames
+
+
 def swell():
     """The wave stops and the chain recoils into its S; then light runs down it, link after link, while the whole of it
-    grows."""
+    grows. At the last it shivers."""
     seconds = kit.SWELL_SECONDS
     bones = {
         kit.LOOPS: {"scale": kit.keys(seconds, lambda t: (1 - kit.smooth(t / 0.1),) * 3)},
@@ -324,8 +338,7 @@ def swell():
         "veil": {"rotation": kit.keys(seconds, lambda t: (22 * kit.smooth(t), 0, 0))},
     }
     for i in range(BULBS):
-        # It only has to be named for its loop to be stilled.
-        bones[f"bulb_{i}"] = {"rotation": kit.keys(seconds, lambda t: (0, 0, 0))}
+        bones[f"bulb_{i}"] = {"rotation": shiver(i)}
         bones[f"link_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (lit(t, i, *LINK),) * 3)}
         bones[f"halo_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (lit(t, i, *HALO),) * 3)}
     for name, sign, _ in feelers():

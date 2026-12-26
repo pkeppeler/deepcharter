@@ -71,13 +71,13 @@ public final class Drifter extends Mob {
     /** How much of the gap between its drift and the one it wants it closes each tick: it eases into a turn, it does not snap. */
     private static final double EASE = 0.1;
     /**
-     * How a form with a front turns to a noise: the share of the angle left that it wants to turn in a tick, and how
-     * much of the gap to that its turning closes each tick. It starts and ends softly, and does not swing past.
+     * How a form with a front turns: the share of the angle left that it wants to turn in a tick, and how much of the
+     * gap to that its turning closes each tick. It starts and ends softly, and does not swing past.
      */
     private static final float TURN = 0.06f;
 
     private static final float TURN_EASE = 0.25f;
-    /** Closer to the noise than this, seen from above, it keeps the way it faces. */
+    /** Closer to what it turns to than this, seen from above, it keeps the way it faces. */
     private static final double TURN_MIN_BLOCKS = 0.5;
     /** Ticks between two new wander headings. */
     private static final int WANDER_TICKS = 100;
@@ -104,7 +104,7 @@ public final class Drifter extends Mob {
 
     /** Where it drifts now, blocks a tick: the field is the intent, the entity's own movement is only what the game does with it. */
     private Vec3 drift = Vec3.ZERO;
-    /** Degrees it turns this tick, for a form that turns to a noise. Server only. */
+    /** Degrees it turns this tick, for a form with a front. Server only. */
     private float turning;
     /** The place of the last noise it heard, null when it has heard none. Server only. */
     private @Nullable Vec3 memory;
@@ -399,6 +399,9 @@ public final class Drifter extends Mob {
                         .scale(tuning.wanderSpeed());
             }
             want = wander;
+            if (variant().turnsToNoise()) {
+                turnTo(wander.normalize());
+            }
         }
         want = overTheGround(level, want);
         drift = drift.add(want.subtract(drift).scale(EASE));
