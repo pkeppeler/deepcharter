@@ -699,6 +699,8 @@ public class TugDockingTest {
         Vec3 slot = Hangar.freeSlot(level, anchor, Chassis.TUG)
                 .orElseThrow(() -> failure(helper, "the bay has no free place for a tug"));
         PodEntity tug = TestEntities.create(PodRegistry.TUG, level);
+        // A test that times out runs no end(), and its tug would hold the place for the rest of the run.
+        TestCleanups.onFinish(helper, tug::discard);
         tug.setPos(slot);
         level.addFreshEntity(tug);
         PodTug.markLaunched(tug);

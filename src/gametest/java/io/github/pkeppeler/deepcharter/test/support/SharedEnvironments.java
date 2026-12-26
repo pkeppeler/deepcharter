@@ -1,9 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 /**
- * The environments that several test classes share on purpose: their tests run in one batch, side by side. Any other
- * environment belongs to one class, and {@code tools/tests/test_environment_ids.py} fails a second file that writes its
- * id (#1383). To share one, add it here with why. The campaign world's are {@link CampaignEnvironments}.
+ * The environments that several test classes share on purpose: their tests run in one batch, side by side, unless the
+ * constant says otherwise. Any other environment belongs to one class, and {@code tools/tests/test_environment_ids.py}
+ * fails a second file that writes its id (#1383). To share one, add it here with why. The campaign world's are
+ * {@link CampaignEnvironments}.
  */
 public final class SharedEnvironments {
     /** Tests of the fuse boxes, breakers and lights of the colony the server built: each needs its chunks ticking. */

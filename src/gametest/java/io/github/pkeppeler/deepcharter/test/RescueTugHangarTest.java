@@ -463,7 +463,7 @@ public class RescueTugHangarTest {
     }
 
     /** An owed tow home survives a save and a load, is said at the next login, and version 7 data owes none. */
-    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = MAX_TICKS)
     public void anOwedTowHomeSurvivesASaveAndIsSaidAtTheNextLogin(GameTestHelper helper) {
         CompoundTag seven = ((CompoundTag) HangarData.CODEC
                         .encodeStart(NbtOps.INSTANCE, new HangarData())
@@ -589,7 +589,7 @@ public class RescueTugHangarTest {
      * The hangar's data of version 2, saved before the tugs were recorded, reads as no tug out, and a tug out survives
      * a save and a load of version 3.
      */
-    @GameTest(environment = SharedEnvironments.TOWN_BAY)
+    @GameTest
     public void hangarDataBeforeTheTugsReadsAsNoTugOutAndATugOutSurvivesASave(GameTestHelper helper) {
         CompoundTag saved = ((CompoundTag) HangarData.CODEC
                         .encodeStart(NbtOps.INSTANCE, new HangarData())
@@ -630,7 +630,7 @@ public class RescueTugHangarTest {
     }
 
     /** Version 6, saved before owed move notices: its Mole and its tug are kept, and nothing is owed (#2217). */
-    @GameTest(environment = SharedEnvironments.TOWN_BAY)
+    @GameTest
     public void hangarDataOfVersionSixKeepsItsMoleAndTug(GameTestHelper helper) {
         UUID player = UUID.randomUUID();
         UUID molePod = UUID.randomUUID();
@@ -668,7 +668,7 @@ public class RescueTugHangarTest {
      * Wherever a tug docks, a wreck on its cable is in the console's reach, so the console can restore what a tug
      * brings home. A retune of the bay, the console's place or the cable that breaks this fails here.
      */
-    @GameTest(environment = SharedEnvironments.TOWN_BAY)
+    @GameTest
     public void aDockedTugAlwaysLeavesItsWreckInTheConsolesReach(GameTestHelper helper) {
         expect(
                 helper,

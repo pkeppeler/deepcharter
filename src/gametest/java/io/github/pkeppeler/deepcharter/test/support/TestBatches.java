@@ -29,10 +29,7 @@ public final class TestBatches {
 
     private static final int MAX_CAMPAIGN_TESTS = 6;
 
-    /**
-     * One: a test of the town's bay ({@link SharedEnvironments#TOWN_BAY}) takes a number of its places that nothing
-     * bounds, up to all of them, and the bay is one.
-     */
+    /** One: a town-bay test may fill the bay, and the world has only one. */
     private static final int MAX_TOWN_BAY_TESTS = 1;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TestBatches.class);
