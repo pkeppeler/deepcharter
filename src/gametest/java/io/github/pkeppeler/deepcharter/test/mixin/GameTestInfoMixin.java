@@ -43,6 +43,9 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     @Unique
     private int deepcharter$afterTicks;
 
+    @Unique
+    private boolean deepcharter$ticking;
+
     @Override
     public int deepcharter$afterTicks() {
         return deepcharter$afterTicks;
@@ -56,11 +59,13 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     @Inject(method = "tick", at = @At("HEAD"))
     private void deepcharter$startTick(GameTestRunner runner, CallbackInfo ci) {
         deepcharter$tickStartNanos = System.nanoTime();
+        deepcharter$ticking = true;
         AbsoluteWrites.enter((GameTestInfo) (Object) this);
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void deepcharter$reportSlowTick(GameTestRunner runner, CallbackInfo ci) {
+        deepcharter$ticking = false;
         AbsoluteWrites.exit();
         SlowTests.tick((GameTestInfo) (Object) this, System.nanoTime() - deepcharter$tickStartNanos);
     }
@@ -107,6 +112,17 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
         BlockingLoads.release(bounds);
         ItemSpawns.release(bounds);
         ColumnCost.release(bounds);
+    }
+
+    /**
+     * A test that succeeds outside its own tick gets no sequence turn after it, and no {@link
+     * #deepcharter$judgeSuccess}: it is judged as it finishes, before the server can report the run.
+     */
+    @Inject(method = "finish", at = @At("TAIL"))
+    private void deepcharter$judgeOutsideTick(CallbackInfo ci) {
+        if (!deepcharter$ticking) {
+            PendingSequences.judge((GameTestInfo) (Object) this);
+        }
     }
 
     @Override

@@ -16,7 +16,8 @@ public final class PendingSequences {
 
     /**
      * Fails {@code info} if it has succeeded and left a sequence unfinished. Called by {@code GameTestInfoMixin} after
-     * each tick's test code, once every sequence has had its turn. A test that failed keeps its own failure.
+     * each tick's test code, once every sequence has had its turn, and for a test that succeeded outside its tick, as
+     * it finishes. A test that failed keeps its own failure.
      */
     public static void judge(GameTestInfo info) {
         if (!info.hasSucceeded()) {
@@ -42,7 +43,9 @@ public final class PendingSequences {
             return;
         }
         String message = ("%s succeeded before its sequences finished (%s). The runner drops the rest, so their "
-                        + "assertions never run. Succeed from the sequence's last step (thenSucceed), or use succeedWhen.")
+                        + "assertions never run. Make every sequence finish before the test succeeds: end it with "
+                        + "thenSucceed, or put the poll and the later steps in one sequence. A deadline that a pass "
+                        + "cancels goes in runAfterDelay, which is not judged: no other assertion belongs there.")
                 .formatted(info.id(), String.join("; ", unfinished));
         info.fail(new GameTestAssertException(Component.literal(message), info.getTick()));
     }

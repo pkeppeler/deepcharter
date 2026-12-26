@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.test.support.PendingSequences;
 import io.github.pkeppeler.deepcharter.test.support.SequenceProgress;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -17,7 +18,8 @@ import org.jspecify.annotations.Nullable;
 
 /** The verdict of {@link PendingSequences} on a test that succeeds with a sequence unfinished (#1107). */
 public class PendingSequencesTest {
-    private static final String FIXTURE_ENV = "DEEPCHARTER_PENDING_SEQUENCE_FIXTURE";
+    private static final String ENVIRONMENT = "deepcharter-test:pending_sequences";
+    private static final AtomicReference<@Nullable GameTestInfo> SUBJECT = new AtomicReference<>();
 
     /**
      * The verdict on a real succeeded test: it names the test and counts only the unfinished sequence. The case takes
@@ -66,15 +68,32 @@ public class PendingSequencesTest {
     }
 
     /**
-     * The runner's own hook, end to end: a failing test can't be part of a green suite, so this one leaves its
-     * sequence unfinished only when {@value #FIXTURE_ENV} is set. Run it with
-     * {@code DEEPCHARTER_PENDING_SEQUENCE_FIXTURE=1 tools/gametest.sh 'pending_sequences_test_planted*'}: it must fail.
+     * Fails by design: it succeeds with its sequence unfinished. {@link #theRunnerFailsASuccessWithAnUnfinishedSequence}
+     * reads it.
      */
-    @GameTest
-    public void plantedUnfinishedSequence(GameTestHelper helper) {
-        if (System.getenv(FIXTURE_ENV) != null) {
-            helper.startSequence().thenIdle(20).thenExecute(() -> {});
-        }
+    @GameTest(environment = ENVIRONMENT, required = false)
+    public void subjectAnUnfinishedSequence(GameTestHelper helper) {
+        SUBJECT.set(MockPlayers.testInfo(helper));
+        helper.startSequence().thenIdle(20).thenExecute(() -> {});
         helper.succeed();
+    }
+
+    /** The runner's own hook, end to end: nothing here calls the verdict, so the subject fails only through the hook. */
+    @GameTest(environment = ENVIRONMENT)
+    public void theRunnerFailsASuccessWithAnUnfinishedSequence(GameTestHelper helper) {
+        helper.succeedWhen(() -> {
+            @Nullable GameTestInfo subject = SUBJECT.get();
+            if (subject == null || !subject.isDone()) {
+                throw helper.assertionException("the subject has not finished");
+            }
+            @Nullable GameTestException failed = subject.getError();
+            String message =
+                    failed == null ? "nothing" : failed.getDescription().getString();
+            expect(
+                    helper,
+                    message.contains("succeeded before its sequences finished (sequence 1 of 1 ran 0 of its 2 steps)"),
+                    "the runner's verdict on the subject was: %s",
+                    message);
+        });
     }
 }
