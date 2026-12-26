@@ -45,7 +45,7 @@ record ZoneOre(
      * @param blocksPerOre the same for each ore taken off a wall
      * @param fallsPerRow drops into a cave that hurt with no rotor on, for each row gone down
      * @param fallBlocks  the blocks of one of those, on average
-     * @param limpetsPerMinute limpets that a minute of drilling draws, 0 where the caverns are dry
+     * @param limpetChance the chance that one roll of the drilling draws a limpet, 0 where the caverns are dry
      */
     record Danger(
             double gasPerRow,
@@ -56,7 +56,7 @@ record ZoneOre(
             double blocksPerOre,
             double fallsPerRow,
             double fallBlocks,
-            double limpetsPerMinute) {
+            double limpetChance) {
         static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0);
 
         /** This where no limpet comes to a drill. */
@@ -87,7 +87,7 @@ record ZoneOre(
                     met.blocksTaking() / ores,
                     met.falls() / rows,
                     met.falls() == 0 ? 0 : met.fallen() / (double) met.falls(),
-                    limpets(zone));
+                    chanceOfLimpet(zone));
         }
     }
 
@@ -147,10 +147,10 @@ record ZoneOre(
         return new Ware(prices.of(type.sale()), type.mass(), type, type.sale(), share);
     }
 
-    /** Limpets a minute of drilling draws in {@code zone} (#921): the game's own rate, none where it is dry. */
-    private static double limpets(String zone) {
+    /** The chance that one roll of the drilling draws a limpet in {@code zone} (#921): the game's own, 0 where it is dry. */
+    private static double chanceOfLimpet(String zone) {
         int index = EarlyRunModel.zoneNames(Dive.FLOODED).indexOf(zone);
-        return index < 0 ? 0 : LimpetTuning.DEFAULT.perMinute().get(index);
+        return index < 0 ? 0 : LimpetTuning.DEFAULT.chance(index);
     }
 
     /** The chance that one block of the rock is an ore or a find. */

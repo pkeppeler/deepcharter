@@ -52,6 +52,8 @@ public enum DeepSound {
     POD_LAUNCHER_FIRE("pod.launcher_fire"),
     /** The operator's manipulator arm going out (#921). */
     POD_ARM_REACH("pod.arm_reach"),
+    /** The seal of a person's suit cracking under a limpet (#921). */
+    SUIT_LIMPET_CRACK("suit.limpet_crack"),
     POD_CRASH("pod.crash"),
     POD_EXPLOSION("pod.explosion"),
     POD_HULL_BURNING("pod.hull_burning"),

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
@@ -15,15 +16,13 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.OnFoot;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
-import java.util.ArrayDeque;
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -67,6 +66,8 @@ public final class Limpets {
 
     private static final int SECOND_TICKS = 20;
 
+    private static final Direction[] WAYS = Direction.values();
+
     /**
      * What a pod or a person has drilled under water in the layer.
      *
@@ -75,11 +76,15 @@ public final class Limpets {
      */
     private record Heat(int ticks, long last) {}
 
-    /** Server thread only. Not saved: a pod that has just loaded or come down has drilled nothing here yet. */
-    private static final Map<Entity, Heat> HEAT = new WeakHashMap<>();
+    /**
+     * Server thread only. Not saved: a pod that has just loaded or come down has drilled nothing here yet. Weak and by
+     * identity: a respawned player has the id of the one who died.
+     */
+    private static final Map<Entity, Heat> HEAT = new MapMaker().weakKeys().makeMap();
 
     /** The source of chance for a pod's or a person's rolls, in place of the level's. Server thread only. */
-    private static final Map<Entity, RandomSource> SEEDED = new WeakHashMap<>();
+    private static final Map<Entity, RandomSource> SEEDED =
+            new MapMaker().weakKeys().makeMap();
 
     private Limpets() {}
 
@@ -101,9 +106,12 @@ public final class Limpets {
         });
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
             if (level.getGameTime() % SECOND_TICKS == 0) {
-                level.players().stream()
-                        .filter(person -> SuitLimpet.on(person) && person.isAlive())
-                        .forEach(person -> body(level, person, limpet -> limpet.sealOn(person)));
+                for (ServerPlayer person : level.players()) {
+                    coolOutside(person);
+                    if (SuitLimpet.on(person) && person.isAlive()) {
+                        body(level, person, limpet -> limpet.sealOn(person));
+                    }
+                }
             }
         });
     }
@@ -117,12 +125,17 @@ public final class Limpets {
                 HullSpot spot = grip.spot();
                 body(level, pod, spot, limpet -> limpet.sealOn(pod, spot));
             }
-            if (HEAT.containsKey(pod) && !inTheLayer(pod)) {
-                HEAT.remove(pod);
-            }
+            coolOutside(pod);
         }
         if (pod.drilling() && warms(pod)) {
             warm(level, pod, 1);
+        }
+    }
+
+    /** What drilled in the layer and has left it starts anew when it comes back. */
+    private static void coolOutside(Entity source) {
+        if (HEAT.containsKey(source) && !inTheLayer(source)) {
+            HEAT.remove(source);
         }
     }
 
@@ -245,40 +258,45 @@ public final class Limpets {
         double least = tuning.minBlocks() * tuning.minBlocks();
         Vec3 from = source.position();
         LoadedBlocks blocks = new LoadedBlocks(level);
-        Set<BlockPos> seen = new HashSet<>();
-        ArrayDeque<BlockPos> next = new ArrayDeque<>();
+        LongOpenHashSet seen = new LongOpenHashSet();
+        LongArrayFIFOQueue next = new LongArrayFIFOQueue();
         AABB beside = source.getBoundingBox().inflate(1);
         for (BlockPos cell : BlockPos.betweenClosed(
                 BlockPos.containing(beside.getMinPosition()), BlockPos.containing(beside.getMaxPosition()))) {
-            if (open(blocks, cell) && seen.add(cell.immutable())) {
-                next.add(cell.immutable());
+            if (open(blocks, blocks.getBlockState(cell), cell) && seen.add(cell.asLong())) {
+                next.enqueue(cell.asLong());
             }
         }
         List<Rock> rocks = new ArrayList<>();
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos beyond = new BlockPos.MutableBlockPos();
         while (!next.isEmpty()) {
-            BlockPos cell = next.remove();
-            boolean sits = cell.distToCenterSqr(from) >= least
-                    && level.isPositionEntityTicking(cell)
-                    && level.getBiome(cell).is(WATERS);
-            for (Direction way : Direction.values()) {
-                BlockPos beyond = cell.relative(way);
-                if (seen.contains(beyond) || beyond.distToCenterSqr(from) > most) {
+            cell.set(next.dequeueLong());
+            boolean far = cell.distToCenterSqr(from) >= least;
+            for (Direction way : WAYS) {
+                beyond.setWithOffset(cell, way);
+                if (beyond.distToCenterSqr(from) > most || seen.contains(beyond.asLong())) {
                     continue;
                 }
-                if (open(blocks, beyond)) {
-                    seen.add(beyond);
-                    next.add(beyond);
-                } else if (sits && blocks.getBlockState(beyond).isFaceSturdy(blocks, beyond, way.getOpposite())) {
-                    rocks.add(new Rock(cell, way.getOpposite()));
+                BlockState state = blocks.getBlockState(beyond);
+                if (open(blocks, state, beyond)) {
+                    seen.add(beyond.asLong());
+                    next.enqueue(beyond.asLong());
+                } else if (far && state.isFaceSturdy(blocks, beyond, way.getOpposite()) && lives(level, cell)) {
+                    rocks.add(new Rock(cell.immutable(), way.getOpposite()));
                 }
             }
         }
         return rocks;
     }
 
-    /** Whether {@code cell} is water with nothing in the way. */
-    private static boolean open(LoadedBlocks blocks, BlockPos cell) {
-        BlockState state = blocks.getBlockState(cell);
+    /** Whether one may be put into {@code cell}: water of theirs, where entities tick. */
+    private static boolean lives(ServerLevel level, BlockPos cell) {
+        return level.isPositionEntityTicking(cell) && level.getBiome(cell).is(WATERS);
+    }
+
+    /** Whether {@code state}, at {@code cell}, is water with nothing in the way. */
+    private static boolean open(LoadedBlocks blocks, BlockState state, BlockPos cell) {
         return state.getFluidState().is(FluidTags.WATER)
                 && state.getCollisionShape(blocks, cell).isEmpty();
     }
@@ -302,7 +320,8 @@ public final class Limpets {
                 SoundSource.HOSTILE,
                 1.5f,
                 1f);
-        Component line = Component.translatable("creature.deepcharter.limpet_comes");
+        Component line = Component.translatable(
+                "creature.deepcharter.limpet_comes", LimpetTuning.DEFAULT.calmTicks() / SECOND_TICKS);
         if (source instanceof ServerPlayer person) {
             // action-bar: creature.deepcharter.limpet_comes
             person.sendOverlayMessage(line);
@@ -335,6 +354,10 @@ public final class Limpets {
 
     /** Makes sure that the grip on {@code holder} that {@code fits} describes has its body beside it. */
     private static void body(ServerLevel level, Entity holder, Predicate<Limpet> fits, Consumer<Limpet> seal) {
+        // On Peaceful the game makes no monster, and the grip itself is shed within the second.
+        if (level.getDifficulty() == Difficulty.PEACEFUL) {
+            return;
+        }
         AABB beside = holder.getBoundingBox().inflate(3);
         // entity-query: beside a holder that ticks; a body it misses is not beside it, and lets go by itself
         if (level.getEntities(CreatureRegistry.LIMPET, beside, limpet -> limpet.sitsOn(holder) && fits.test(limpet))
@@ -350,9 +373,8 @@ public final class Limpets {
      * one pull, and off themselves in {@link SuitLimpet}'s few. A seated one cannot reach. True when they got hold.
      */
     static boolean pull(Limpet limpet, ServerPlayer hand) {
+        // From the pod's own seats a limpet sits within a click's reach, behind the hull.
         if (hand.isPassenger() || hand.isSpectator()) {
-            // From the pod's own seats a limpet sits within a click's reach, behind the hull.
-            hand.sendOverlayMessage(Component.translatable("creature.deepcharter.limpet_not_from_seat"));
             return false;
         }
         Entity holder = limpet.mark();

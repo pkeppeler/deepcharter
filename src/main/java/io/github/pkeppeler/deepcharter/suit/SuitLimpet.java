@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.netty.buffer.ByteBuf;
@@ -105,8 +106,10 @@ public final class SuitLimpet {
     /** Server only: one seals onto {@code person}'s suit, who is told what to do. */
     public static void settle(ServerPlayer person) {
         person.setAttached(STATE, Versioned.of(new State(true, 0, 0, 0)));
-        person.sendOverlayMessage(Component.translatable("creature.deepcharter.limpet_suit"));
-        SoundPackets.playTo(person, DeepSound.CREATURE_LIMPET_KNOCK, SoundSource.HOSTILE);
+        PodLimpets.explain(person);
+        person.sendOverlayMessage(
+                Component.translatable("creature.deepcharter.limpet_suit", Component.keybind("key.attack")));
+        SoundPackets.playTo(person, DeepSound.CREATURE_LIMPET_KNOCK, SoundSource.UI);
     }
 
     /** Server only: {@code hand} pulls at the one on {@code person}. True when that has it off. */
@@ -151,7 +154,7 @@ public final class SuitLimpet {
         person.setAttached(STATE, Versioned.of(now));
         if (now.cracked() && !state.cracked()) {
             person.sendOverlayMessage(Component.translatable("creature.deepcharter.limpet_suit_cracks"));
-            SoundPackets.playTo(person, DeepSound.POD_CAB_LEAK, SoundSource.HOSTILE);
+            SoundPackets.playTo(person, DeepSound.SUIT_LIMPET_CRACK, SoundSource.UI);
         }
     }
 }

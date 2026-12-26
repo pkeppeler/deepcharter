@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.IsolatedBatches;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -46,6 +47,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -54,11 +56,18 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -95,6 +104,9 @@ public class LimpetTest {
     private static final int CHUNK = 16;
     /** Still water, waking no neighbour. */
     private static final int STILL = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    /** Three at once, each where the open water of a room is. */
+    private static final HullSpot[] SIDES = {HullSpot.LEFT, HullSpot.RIGHT, HullSpot.BACK};
+
     /** One step of the limpets' clock, and a tick to spare. */
     private static final int SECOND = 21;
 
@@ -135,12 +147,15 @@ public class LimpetTest {
                     level.getEntities(CreatureRegistry.LIMPET, limpet -> Math.abs(limpet.getX() - x) <= STEP / 2.0));
         }
 
-        /** Puts the pod's limpets in the state given, each {@code held} seconds past its crack (or short of it). */
+        /**
+         * Puts the pod's limpets in the state given, each {@code pastCrack} seconds past its crack (or short of it), the
+         * cab leaking for as long.
+         */
         void grips(int pastCrack, HullSpot... spots) {
             List<Grip> grips = Arrays.stream(spots)
                     .map(spot -> new Grip(spot, TUNING.crackSeconds() + pastCrack, TUNING.crackSeconds()))
                     .toList();
-            pod.setAttached(PodLimpets.STATE, Versioned.of(new PodLimpets.State(grips, 0, 0)));
+            pod.setAttached(PodLimpets.STATE, Versioned.of(new PodLimpets.State(grips, 0, 0, Math.max(0, pastCrack))));
         }
 
         /** Whether one comes when {@code source} is sent one. */
@@ -317,7 +332,7 @@ public class LimpetTest {
                     Grip grip = PodLimpets.of(dive.pod).grips().getFirst();
                     expect(
                             helper,
-                            grip.cracksAt() == TUNING.firstCrackSeconds() && grip.stage() == PodLimpets.Stage.KNOCKS,
+                            grip.cracksAt() == TUNING.firstCrackSeconds() && !grip.cracked(),
                             "a crew's first gives them longer, and costs nothing yet: %s",
                             grip);
                     expect(helper, PodSeals.leak(dive.pod) == PodSeals.Leak.SEALED, "the seals still hold");
@@ -363,7 +378,11 @@ public class LimpetTest {
                 })
                 .thenIdle(2)
                 .thenExecute(() -> {
-                    into[0].crew.forEach(mock -> expectTold(helper, mock, "limpet_settles"));
+                    expectTold(helper, into[0].crew.get(1), "limpet_settles");
+                    expect(
+                            helper,
+                            !told(into[0].pilot().actionBarMessages(), "limpet_settles"),
+                            "the pilot's gauges say it, and the action bar would lie over them");
                     end(into).run();
                 });
     }
@@ -506,7 +525,10 @@ public class LimpetTest {
                 .thenIdle(40)
                 .thenExecute(() -> {
                     Dive dive = into[0];
-                    expectTold(helper, dive.pilot(), "limpet_cracks");
+                    expect(
+                            helper,
+                            !told(dive.pilot().actionBarMessages(), "limpet_cracks"),
+                            "the pilot's gauges say it, and the action bar would lie over them");
                     int air = dive.pilot().player().getAirSupply();
                     expect(
                             helper,
@@ -521,7 +543,7 @@ public class LimpetTest {
                 .thenExecute(() -> {
                     Dive dive = into[0];
                     hull[0] -= dive.pod.hull();
-                    dive.grips(TUNING.pressSeconds(), HullSpot.values());
+                    dive.grips(TUNING.pressSeconds(), SIDES);
                     hull[1] = dive.pod.hull();
                 })
                 .thenIdle(seconds * 20)
@@ -537,6 +559,167 @@ public class LimpetTest {
                             seconds,
                             hull[0],
                             hull[1]);
+                    end(into).run();
+                });
+    }
+
+    /**
+     * A hull with a seal to spare holds one crack for as long as it likes, and from the second it has the whole time
+     * too before the water eats it, with a knock and a line as that starts. The last one off mends it, and says so. No
+     * chassis yet takes a hull with one to spare in layer 4, so this is a flooded room of layer 3, over the usual one.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void theWaterEatsTheHullOnlyAWhileAfterTheSealsFallShort(GameTestHelper helper) {
+        Dive[] into = {null};
+        float[] hull = {0};
+        dive(helper, 20, PodRegistry.BADGER, Map.of(ComponentTrack.HULL, 4), 2, into)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    int floor = TestLayers.worldY(3, 100);
+                    RoomCarver.carve(
+                            dive.level, dive.x - 5, dive.x + 5, floor - 1, floor - 1, Z - 5, Z + 5, Blocks.STONE);
+                    RoomCarver.carve(dive.level, dive.x - 5, dive.x + 5, floor, floor + 6, Z - 5, Z + 5, Blocks.WATER);
+                    dive.pod.setPos(dive.x + 0.5, floor, Z + 0.5);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    long old = TUNING.pressSeconds() * 3L;
+                    dive.pod.setAttached(
+                            PodLimpets.STATE,
+                            Versioned.of(new PodLimpets.State(
+                                    List.of(
+                                            new Grip(
+                                                    HullSpot.LEFT,
+                                                    (int) (TUNING.crackSeconds() + old),
+                                                    TUNING.crackSeconds()),
+                                            new Grip(HullSpot.RIGHT, TUNING.crackSeconds() - 1, TUNING.crackSeconds())),
+                                    0,
+                                    0,
+                                    0)));
+                    expect(helper, !PodLimpets.leaks(dive.pod), "a tier 4 hull has a seal to spare in layer 3");
+                    hull[0] = dive.pod.hull();
+                })
+                .thenIdle(3 * SECOND)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    expect(helper, PodLimpets.leaks(dive.pod), "the second crack leaks");
+                    expect(helper, dive.pod.hull() == hull[0], "and costs no hull yet, it took %s", hull[0]);
+                    expect(helper, PodLimpets.of(dive.pod).leaked() < 5, "its time starts at the leak");
+                    PodLimpets.State state = PodLimpets.of(dive.pod);
+                    dive.pod.setAttached(
+                            PodLimpets.STATE,
+                            Versioned.of(new PodLimpets.State(state.grips(), 0, 0, TUNING.pressSeconds() - 1)));
+                })
+                .thenIdle(2 * SECOND)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    expect(helper, dive.pod.hull() < hull[0], "now the water eats it");
+                    expectTold(helper, dive.crew.get(1), "limpet_presses");
+                    expect(
+                            helper,
+                            !told(dive.pilot().actionBarMessages(), "limpet_presses"),
+                            "the pilot's gauges say it, and the action bar would lie over them");
+                    PodLimpets.pry(dive.pod, HullSpot.LEFT);
+                    PodLimpets.pry(dive.pod, HullSpot.RIGHT);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    expectTold(helper, into[0].pilot(), "limpets_none_mends");
+                    end(into).run();
+                });
+    }
+
+    /**
+     * In a flooded bore as wide as the pod, where a driller sits, every way that the gauges name works: one can sit on
+     * the roof alone; the sprint keys heat it off with the drill off and the pod held, for a sprint's fuel; and a pilot
+     * who gets out stands within reach of it and gets back in.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void inABoreAHotHullAndAHandStillTakeItOff(GameTestHelper helper) {
+        Dive[] into = {null};
+        float[] fuel = {0, 0};
+        Vec3[] at = {Vec3.ZERO};
+        int tier = 1;
+        int hot = TUNING.heatSeconds().get(tier);
+        dive(helper, 19, PodRegistry.PROSPECTOR, Map.of(ComponentTrack.RADIATOR, tier), 1, into)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    for (BlockPos cell : BlockPos.betweenClosed(
+                            dive.x - HALF, FLOOR, Z - HALF, dive.x + HALF, FLOOR + 6, Z + HALF)) {
+                        if (Math.abs(cell.getX() - dive.x) > 1 || Math.abs(cell.getZ() - Z) > 1) {
+                            dive.level.setBlock(cell, LayerBlocks.SILTSTONE.defaultBlockState(), STILL);
+                        }
+                    }
+                    expect(
+                            helper,
+                            PodLimpets.free(dive.pod).equals(List.of(HullSpot.TOP)),
+                            "only the roof has water beside it: %s",
+                            PodLimpets.free(dive.pod));
+                    dive.pod.setYRot(0f);
+                    PodLimpets.settle(dive.pod, HullSpot.TOP);
+                    fuel[0] = dive.pod.fuel();
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    fuel[0] -= dive.pod.fuel();
+                    at[0] = dive.pod.position();
+                    dive.pilot().setInput(Inputs.FORWARD_SPRINT);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> fuel[1] = into[0].pod.fuel())
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    fuel[1] -= dive.pod.fuel();
+                    expect(helper, !dive.pod.drilling(), "the drill stays off");
+                    expect(
+                            helper,
+                            dive.pod.position().distanceTo(at[0]) < 0.6,
+                            "the pod stays where it is, it moved from %s to %s",
+                            at[0],
+                            dive.pod.position());
+                    expect(
+                            helper,
+                            fuel[1] > 2 * fuel[0],
+                            "it burns as a sprint does, %s against %s at rest",
+                            fuel[1],
+                            fuel[0]);
+                    expect(helper, PodLimpets.of(dive.pod).heat() > 0, "the hull heats: %s", PodLimpets.of(dive.pod));
+                })
+                .thenIdle(hot * 20)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    expect(helper, dive.on() == 0, "the hot hull sheds it: %s", PodLimpets.of(dive.pod));
+                    dive.pilot().releaseInput();
+                    dive.pod.setPos(at[0]);
+                    PodLimpets.settle(dive.pod, HullSpot.TOP);
+                })
+                .thenIdle(SECOND)
+                .thenExecute(() -> into[0].pilot().player().stopRiding())
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    Limpet limpet = body(dive);
+                    double away = limpet.getBoundingBox()
+                            .getCenter()
+                            .distanceTo(dive.pilot().player().getEyePosition());
+                    expect(helper, away < 3, "the roof limpet is within a hand's reach, %s blocks away", away);
+                    dive.pilot().player().attack(limpet);
+                    expect(helper, dive.on() == 0, "a pull has it off");
+                    expect(helper, !limpet.isPickable(), "and it is not in the way of the hatch as it sinks");
+                })
+                .thenIdle(SECOND)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    SuitState suit = suit(dive.pilot());
+                    LOGGER.info(
+                            "[limpets] out in a flooded bore a stock suit has {} suit-seconds and spends {} a second",
+                            suit.reserve(),
+                            suit.rate());
+                    expect(helper, suit.reserve() / suit.rate() > 20, "a stock suit has the time for it: %s", suit);
+                    expect(helper, dive.pilot().player().startRiding(dive.pod), "they get back in");
                     end(into).run();
                 });
     }
@@ -569,7 +752,7 @@ public class LimpetTest {
     public void outOfTheWaterTheyAllLetGo(GameTestHelper helper) {
         Dive[] into = {null};
         dive(helper, 4, PodRegistry.POD, Map.of(), 1, into)
-                .thenExecute(() -> into[0].grips(5, HullSpot.values()))
+                .thenExecute(() -> into[0].grips(5, SIDES))
                 .thenIdle(SECOND)
                 .thenExecute(() -> {
                     expect(helper, into[0].limpets().size() == 3, "each has its body: %s", into[0].limpets());
@@ -710,13 +893,19 @@ public class LimpetTest {
                     Dive dive = into[0];
                     dive.pilot().player().attack(body(dive));
                     expect(helper, dive.on() == 1, "a blow from the seat does not reach it");
+                    InteractionResult use =
+                            dive.pilot().player().interactOn(body(dive), InteractionHand.MAIN_HAND, Vec3.ZERO);
+                    expect(
+                            helper,
+                            use == InteractionResult.PASS && dive.on() == 1,
+                            "a seated person's use passes on to what they hold: %s",
+                            use);
                     dive.crew.get(1).player().stopRiding();
                     dive.crew.get(1).player().attack(body(dive));
                     expect(helper, dive.on() == 0, "a blow on foot has it off");
                 })
                 .thenIdle(2)
                 .thenExecute(() -> {
-                    expectTold(helper, into[0].pilot(), "limpet_not_from_seat");
                     expectTold(helper, into[0].crew.get(1), "limpet_pried");
                     end(into).run();
                 });
@@ -798,6 +987,183 @@ public class LimpetTest {
 
     private static SuitState suit(MockPlayer mock) {
         return Versioned.orThrow(mock.player(), SuitRegistry.SUIT);
+    }
+
+    /** What is on a suit survives a save, so a relog is no way out, and goes with the life that had it. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aSuitsLimpetOutlastsARelogAndNotADeath(GameTestHelper helper) {
+        Dive[] into = {null};
+        dive(helper, 24, PodRegistry.POD, Map.of(), 1, into)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    dive.pilot().player().stopRiding();
+                    SuitLimpet.settle(dive.pilot().player());
+                })
+                .thenIdle(SECOND)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    ServerPlayer player = dive.pilot().player();
+                    TagValueOutput saved =
+                            TagValueOutput.createWithContext(ProblemReporter.DISCARDING, dive.level.registryAccess());
+                    player.saveWithoutId(saved);
+                    player.setAttached(SuitLimpet.STATE, null);
+                    expect(helper, !SuitLimpet.on(player), "cleared, so that the load has to bring it");
+                    player.load(TagValueInput.create(
+                            ProblemReporter.DISCARDING, dive.level.registryAccess(), saved.buildResult()));
+                    expect(helper, SuitLimpet.on(player), "it is still on after the relog");
+                    // The use button pulls as the attack button does.
+                    for (int pull = 1; pull <= SuitLimpetTuning.DEFAULT.pulls(); pull++) {
+                        expect(helper, SuitLimpet.on(player), "it is still on before pull %s", pull);
+                        player.interactOn(body(dive), InteractionHand.MAIN_HAND, Vec3.ZERO);
+                    }
+                    expect(helper, !SuitLimpet.on(player), "the use button has it off too");
+                    SuitLimpet.settle(player);
+                    player.kill(dive.level);
+                    ServerPlayer again =
+                            dive.level.getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+                    expect(helper, !SuitLimpet.on(again), "the next life starts with a clean suit");
+                    end(into).run();
+                });
+    }
+
+    /** A hit on one that is on its way shuts it: it sinks, drops nothing and leaves no kill. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aHitOnItsWayShutsIt(GameTestHelper helper) {
+        Dive[] into = {null};
+        dive(helper, 21, PodRegistry.BADGER, Map.of(), 1, into)
+                .thenExecute(() -> into[0].pilot().setInput(SPRINT))
+                .thenIdle(10)
+                .thenExecute(() -> expect(helper, into[0].sends(into[0].pod), "one should come"))
+                .thenIdle(LimpetTuning.DEFAULT.stirTicks() + 5)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    Limpet limpet = dive.limpets().getFirst();
+                    expect(helper, limpet.phase() == Limpet.Phase.SWIM, "it is on its way: %s", limpet.phase());
+                    limpet.hurtServer(
+                            dive.level,
+                            dive.level.damageSources().playerAttack(dive.pilot().player()),
+                            50f);
+                    expect(
+                            helper,
+                            limpet.isAlive() && limpet.phase() == Limpet.Phase.SHUT,
+                            "a hit shuts it and no more: %s",
+                            limpet.phase());
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    expect(helper, into[0].on() == 0, "it never gets there");
+                    end(into).run();
+                });
+    }
+
+    /** Digging by hand under water draws one to the person; what a dead person had dug is not the next life's. */
+    @GameTest(environment = IsolatedBatches.LIMPET_DIGGING, maxTicks = MAX_TICKS)
+    public void diggingByHandDrawsOneToThePerson(GameTestHelper helper) {
+        Dive[] into = {null};
+        LimpetTuning tuning = LimpetTuning.DEFAULT;
+        TestCleanups.onFinish(helper, () -> spawnMobs(helper, false));
+        dive(helper, 22, PodRegistry.POD, Map.of(), 1, into)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    spawnMobs(helper, true);
+                    ServerPlayer player = dive.pilot().player();
+                    player.stopRiding();
+                    dive.pilot().teleportTo(dive.level, new Vec3(dive.x + 6.5, FLOOR, Z + 0.5), 0f, 0f);
+                    player.getInventory().setItem(0, new ItemStack(Items.NETHERITE_PICKAXE));
+                    player.getInventory().setSelectedSlot(0);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    ServerPlayer player = dive.pilot().player();
+                    int before = tuning.warmTicks() / tuning.digTicks();
+                    for (int n = 0; n < before; n++) {
+                        // Lucky each time: only the warmth it has not reached keeps one away.
+                        Limpets.seed(player, RandomSource.create(luckySeed()));
+                        dig(helper, dive, player, n);
+                    }
+                    expect(helper, dive.limpets().isEmpty(), "none comes in the first %s ticks", tuning.warmTicks());
+                    for (int n = before; n < 3 * before && dive.limpets().isEmpty(); n++) {
+                        Limpets.seed(player, RandomSource.create(luckySeed()));
+                        dig(helper, dive, player, n);
+                    }
+                    expect(
+                            helper,
+                            dive.limpets().size() == 1 && !told(dive.pilot().actionBarMessages(), "limpet_settles"),
+                            "one comes for the person: %s",
+                            dive.limpets());
+                    dive.limpets().forEach(limpet -> limpet.discard());
+                    player.kill(dive.level);
+                    ServerPlayer again =
+                            dive.level.getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+                    again.teleportTo(dive.level, dive.x + 6.5, FLOOR, Z + 0.5, Set.of(), 0f, 0f, true);
+                    again.getInventory().setItem(0, new ItemStack(Items.NETHERITE_PICKAXE));
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    ServerPlayer again = dive.level
+                            .getServer()
+                            .getPlayerList()
+                            .getPlayer(dive.pilot().player().getUUID());
+                    if (again == null) {
+                        throw failure(helper, "the person should be back");
+                    }
+                    Limpets.seed(again, RandomSource.create(luckySeed()));
+                    dig(helper, dive, again, 40);
+                    dig(helper, dive, again, 41);
+                    dig(helper, dive, again, 42);
+                    expect(helper, dive.limpets().isEmpty(), "a new life has dug nothing yet: %s", dive.limpets());
+                    end(into).run();
+                });
+    }
+
+    /** Has {@code player} dig the {@code n}th block of the floor's bed, put back first. */
+    private static void dig(GameTestHelper helper, Dive dive, ServerPlayer player, int n) {
+        BlockPos cell = new BlockPos(dive.x + 5 + n % 3, FLOOR - 1, Z - 1 + n / 3 % 3);
+        dive.level.setBlock(cell, Blocks.DIRT.defaultBlockState(), STILL);
+        expect(helper, player.gameMode.destroyBlock(cell), "the block at %s should break", cell);
+    }
+
+    /** On Peaceful none comes, one on its way is gone, and hull and suit are shed of theirs. */
+    @GameTest(environment = IsolatedBatches.LIMPET_PEACEFUL, maxTicks = MAX_TICKS)
+    public void onPeacefulThereAreNone(GameTestHelper helper) {
+        Dive[] into = {null};
+        MinecraftServer server = helper.getLevel().getServer();
+        Difficulty before = server.getWorldData().getDifficulty();
+        TestCleanups.onFinish(helper, () -> {
+            server.setDifficulty(before, true);
+            spawnMobs(helper, false);
+        });
+        dive(helper, 23, PodRegistry.PROSPECTOR, Map.of(ComponentTrack.FUEL_TANK, 2), 2, into)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    dive.crew.get(1).player().stopRiding();
+                    dive.pilot().setInput(SPRINT);
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    expect(helper, dive.sends(dive.pod), "one should come");
+                    PodLimpets.settle(dive.pod, HullSpot.TOP);
+                    SuitLimpet.settle(dive.crew.get(1).player());
+                    server.setDifficulty(Difficulty.PEACEFUL, true);
+                    spawnMobs(helper, true);
+                    Limpets.seed(dive.pod, RandomSource.create(luckySeed()));
+                })
+                .thenIdle(2 * SECOND)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    expect(helper, dive.on() == 0, "the hull has none");
+                    expect(helper, !SuitLimpet.on(dive.crew.get(1).player()), "the suit has none");
+                    expect(helper, dive.limpets().isEmpty(), "none is about: %s", dive.limpets());
+                })
+                .thenIdle(LimpetTuning.DEFAULT.warmTicks() + LimpetTuning.DEFAULT.checkTicks())
+                .thenExecute(() -> {
+                    expect(helper, into[0].pod.drilling(), "the pod should still drill");
+                    expect(helper, into[0].limpets().isEmpty(), "none comes: %s", into[0].limpets());
+                    end(into).run();
+                });
     }
 
     /** With nobody aboard their time stands still, and a wreck has none. */
@@ -926,7 +1292,7 @@ public class LimpetTest {
     /** Three that knock at once, which takes three that nobody answered. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS + 2000)
     public void threeLeftOnAStockMoleLeaveOverAMinute(GameTestHelper helper) {
-        leftOn(helper, 17, 60, HullSpot.values());
+        leftOn(helper, 17, 60, SIDES);
     }
 
     private static void leftOn(GameTestHelper helper, int index, int atLeast, HullSpot... spots) {

@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.ArmPayload;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
@@ -56,6 +57,9 @@ public final class OperatorHud {
     private static final int STROKE = 4;
 
     private static final int STROKE_GAP = 2;
+    /** GUI pixels from the middle of the arm's mark out to its corners. */
+    private static final int CORNER_OUT = 8;
+
     /** The widest pack count the panel keeps room for: every slot of the pack full. */
     private static final int MOST_LEFT = 999;
 
@@ -139,9 +143,13 @@ public final class OperatorHud {
             Optional<HullSpot> limpet = HullArm.next(pod);
             if (limpet.isPresent()) {
                 boolean busy = HullArm.swing(pod).isPresent();
+                PodLimpets.State state = PodLimpets.of(pod);
+                int on = state.grips().size();
                 return List.of(
-                        Component.translatable(
-                                LIMPETS, PodLimpets.of(pod).grips().size()),
+                        state.nextCrack().isPresent()
+                                ? Component.translatable(
+                                        LIMPETS_NEXT, on, state.nextCrack().getAsInt())
+                                : Component.translatable(LIMPETS, on),
                         busy ? line("arm_busy") : armOn(limpet.get()),
                         busy ? Component.empty() : Component.translatable(ARM, ATTACK));
             }
@@ -182,6 +190,7 @@ public final class OperatorHud {
     private static final String STRIKES = "hud.deepcharter.operator.strikes";
     private static final String FIRE = "hud.deepcharter.operator.fire";
     private static final String LIMPETS = "hud.deepcharter.operator.limpets";
+    private static final String LIMPETS_NEXT = "hud.deepcharter.operator.limpets_next";
     private static final String ARM = "hud.deepcharter.operator.arm";
     private static final Component ATTACK = Component.keybind("key.attack");
     private static final Component USE = Component.keybind("key.use");
@@ -240,7 +249,9 @@ public final class OperatorHud {
                 Component.translatable(LANDS, MOST_LEFT),
                 Component.translatable(STRIKES, MOST_LEFT),
                 Component.translatable(FIRE, USE)));
-        lines.add(Component.translatable(LIMPETS, HullSpot.values().length));
+        lines.add(Component.translatable(LIMPETS, PodLimpetTuning.DEFAULT.most()));
+        lines.add(Component.translatable(
+                LIMPETS_NEXT, PodLimpetTuning.DEFAULT.most(), PodLimpetTuning.DEFAULT.firstCrackSeconds()));
         lines.add(line("arm_busy"));
         lines.add(Component.translatable(ARM, ATTACK));
         for (HullSpot spot : HullSpot.values()) {
@@ -289,10 +300,11 @@ public final class OperatorHud {
         int refused = CrtTuning.current().refusalColor();
         Optional<HullSpot> limpet = HullArm.next(pod);
         // The mark is where the arm goes while there is work for it, and where a charge lands otherwise.
-        limpet.ifPresent(spot -> mark(graphics, client, spot.hold(pod), look.chargeColor()));
+        limpet.ifPresent(spot -> mark(graphics, client, spot.hold(pod), look.chargeColor(), true));
         reading.aim()
                 .filter(aim -> limpet.isEmpty())
-                .ifPresent(aim -> mark(graphics, client, aim.at(), reading.refused() ? refused : look.chargeColor()));
+                .ifPresent(aim ->
+                        mark(graphics, client, aim.at(), reading.refused() ? refused : look.chargeColor(), false));
         Layout layout = Layout.of(font, look, graphics.guiHeight());
         int left = layout.left();
         int top = layout.top();
@@ -314,10 +326,10 @@ public final class OperatorHud {
     }
 
     /**
-     * Four strokes round the landing place, or the limpet the arm takes next, framed so they show on any rock; nothing
-     * while it is out of view.
+     * Four strokes round the landing place, or, with {@code claw}, the four corners of a box round the limpet the arm
+     * takes next, framed so they show on any rock; nothing while it is out of view.
      */
-    private static void mark(GuiGraphicsExtractor graphics, Minecraft client, Vec3 at, int colour) {
+    private static void mark(GuiGraphicsExtractor graphics, Minecraft client, Vec3 at, int colour, boolean claw) {
         // The camera, not the eye: the chase view's stands blocks behind it, where a near mark lies elsewhere.
         Camera camera = client.gameRenderer.mainCamera();
         SonarMarkView.Spot spot = SonarMarkView.project(
@@ -333,6 +345,10 @@ public final class OperatorHud {
             return;
         }
         int frame = SonarLook.current().frameColor();
+        if (claw) {
+            corners(graphics, spot.x(), spot.y(), frame, colour);
+            return;
+        }
         int far = STROKE_GAP + STROKE;
         for (int side : new int[] {-1, 1}) {
             int low = side < 0 ? -far : STROKE_GAP + 1;
@@ -341,6 +357,22 @@ public final class OperatorHud {
             graphics.fill(spot.x() - 1, spot.y() + low - 1, spot.x() + 2, spot.y() + high + 1, frame);
             graphics.fill(spot.x() + low, spot.y(), spot.x() + high, spot.y() + 1, colour);
             graphics.fill(spot.x(), spot.y() + low, spot.x() + 1, spot.y() + high, colour);
+        }
+    }
+
+    /** The corners of a square round ({@code x}, {@code y}), as a grab about to close. */
+    private static void corners(GuiGraphicsExtractor graphics, int x, int y, int frame, int colour) {
+        for (int sideX : new int[] {-1, 1}) {
+            for (int sideY : new int[] {-1, 1}) {
+                int cornerX = x + sideX * CORNER_OUT;
+                int cornerY = y + sideY * CORNER_OUT;
+                int left = Math.min(cornerX, cornerX - sideX * (STROKE - 1));
+                int top = Math.min(cornerY, cornerY - sideY * (STROKE - 1));
+                graphics.fill(left - 1, cornerY - 1, left + STROKE + 1, cornerY + 2, frame);
+                graphics.fill(cornerX - 1, top - 1, cornerX + 2, top + STROKE + 1, frame);
+                graphics.fill(left, cornerY, left + STROKE, cornerY + 1, colour);
+                graphics.fill(cornerX, top, cornerX + 1, top + STROKE, colour);
+            }
         }
     }
 

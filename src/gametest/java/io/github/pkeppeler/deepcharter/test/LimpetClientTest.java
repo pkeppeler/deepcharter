@@ -16,6 +16,9 @@ import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -36,6 +39,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -88,6 +92,7 @@ public class LimpetClientTest implements FabricClientGameTest {
             thePilotIsToldWhatAndWhatToDo(context, singleplayer);
             everyLineFitsTheNarrowestGui(context);
             theOperatorTakesThemOff(context, singleplayer);
+            aShotGoesPastOneOnTheHull(context, singleplayer);
             aHandOnFootReachesPastTheHull(context, singleplayer);
         }
     }
@@ -150,20 +155,23 @@ public class LimpetClientTest implements FabricClientGameTest {
         int width = client.getWindow().getGuiScaledWidth();
         require(width == 320, "this is measured on the 320 wide GUI, it is " + width);
         int margin = HudLook.current().podStatusMargin();
-        int most = HullSpot.values().length;
+        int most = PodLimpetTuning.DEFAULT.most();
         int hot = PodLimpetTuning.DEFAULT.heatSeconds().get(1);
         String pod = "hud.deepcharter.pod.limpets_";
         List<Component> lines = List.of(
                 Component.translatable(pod + "crack", most, PodLimpetTuning.DEFAULT.firstCrackSeconds()),
                 Component.translatable(pod + "hold", most),
-                Component.translatable(pod + "leak", most),
+                Component.translatable(pod + "eaten", most, PodLimpetTuning.DEFAULT.pressSeconds()),
+                Component.translatable(pod + "next", most, PodLimpetTuning.DEFAULT.firstCrackSeconds()),
+                Component.translatable("hud.deepcharter.pod.leak_limpets"),
                 Component.translatable(pod + "press", most),
                 Component.translatable(pod + "dry", PodLimpetTuning.DEFAULT.drySeconds()),
                 Component.translatable(pod + "heating", hot, hot),
                 Component.translatable(pod + "fix_arm"),
-                Component.translatable(pod + "fix_hot", hot),
+                Component.translatable(
+                        pod + "fix_hot", hot, Component.keybind("key.sprint"), Component.keybind("key.forward")),
                 Component.translatable(pod + "fix_dry", PodLimpetTuning.DEFAULT.airRows()),
-                Component.translatable(pod + "fix_hand"));
+                Component.translatable(pod + "fix_hand", Component.keybind("key.attack")));
         return lines.stream()
                 .filter(line -> margin + client.font.width(line) > width)
                 .map(Component::getString)
@@ -191,7 +199,7 @@ public class LimpetClientTest implements FabricClientGameTest {
         ClientWait.until(context, "both limpets on the client", client -> on(client) == 2);
         lookAtNext(context);
         List<String> panel = panel(context);
-        require(panel.stream().anyMatch(line -> line.contains("LIMPETS ON THE HULL: 2")), "how many: " + panel);
+        require(panel.stream().anyMatch(line -> line.contains("LIMPETS ON HULL: 2, CRACK ")), "how many: " + panel);
         require(panel.stream().anyMatch(line -> line.contains("ARM READY: RIGHT SIDE")), "which one next: " + panel);
         require(panel.stream().anyMatch(line -> line.contains("PRY IT OFF")), "what to press: " + panel);
         require(markStrokes(context) >= 4, "the mark should stand on the limpet in view: " + markStrokes(context));
@@ -223,6 +231,49 @@ public class LimpetClientTest implements FabricClientGameTest {
         require(markStrokes(context) == 0, "no mark is left with nothing to take");
     }
 
+    /** From the operator's seat, looking at a limpet on the hull, the use button is still the launcher's. */
+    private static void aShotGoesPastOneOnTheHull(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        onPod(singleplayer, pod -> {
+            PodLimpets.settle(pod, HullSpot.RIGHT);
+            ((ServerPlayer) pod.getPassengers().getFirst())
+                    .getInventory()
+                    .setItem(0, new ItemStack(RepairRegistry.item(Consumable.DYNAMITE), 2));
+        });
+        ClientWait.until(
+                context,
+                "the limpet and the dynamite on the client",
+                client -> on(client) == 1
+                        && OperatorHud.reading(client)
+                                .filter(reading -> reading.left() == 2)
+                                .isPresent());
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the limpet's body comes to its spot
+        lookAtNext(context);
+        context.takeScreenshot("limpet-shot-past-it");
+        context.getInput().pressKey(options -> options.keyUse);
+        ClientWait.until(
+                context,
+                "one charge fired",
+                client -> OperatorHud.reading(client)
+                        .filter(reading -> reading.left() == 1)
+                        .isPresent(),
+                client -> "the launcher reads " + OperatorHud.reading(client));
+        ClientWait.until(
+                context,
+                "the blast over",
+                client -> ClientSession.player(client)
+                        .level()
+                        .getEntitiesOfClass(
+                                ThrownKitEntity.class,
+                                ClientSession.player(client).getBoundingBox().inflate(40))
+                        .isEmpty());
+        context.waitTicks(SETTLE_TICKS); // tick-wait: what the blast did reaches the client
+        require(
+                context.computeOnClient(client ->
+                        on(client) == 1 && onHull(client, podOf(client).getId()) != null),
+                "neither the shot nor its blast takes one that is sealed on");
+        onPod(singleplayer, pod -> PodLimpets.pry(pod, HullSpot.RIGHT));
+    }
+
     /** Out of the pod, turned askew so that its box is widest: the crosshair finds the limpet and one click has it. */
     private static void aHandOnFootReachesPastTheHull(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
@@ -240,7 +291,7 @@ public class LimpetClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the player on foot and the limpet on the turned hull",
-                client -> client.player != null && !client.player.isPassenger() && onHull(client, podId) != null);
+                client -> client.player != null && !client.player.isPassenger() && sitsLeft(client, podId));
         context.waitTicks(SETTLE_TICKS); // tick-wait: the player comes to rest after the teleport
         context.runOnClient(client -> {
             LocalPlayer player = ClientSession.player(client);
@@ -260,6 +311,12 @@ public class LimpetClientTest implements FabricClientGameTest {
                         && client.level.getEntity(podId) instanceof PodEntity pod
                         && PodLimpets.of(pod).grips().isEmpty(),
                 client -> "the crosshair is on " + client.hitResult);
+    }
+
+    /** Whether the limpet on the pod is the one on its left: the last one's body goes a moment after its grip. */
+    private static boolean sitsLeft(Minecraft client, int podId) {
+        Limpet limpet = onHull(client, podId);
+        return limpet != null && limpet.spot() == HullSpot.LEFT;
     }
 
     private static @Nullable Limpet onHull(Minecraft client, int podId) {

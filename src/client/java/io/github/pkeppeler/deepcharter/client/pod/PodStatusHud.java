@@ -237,8 +237,9 @@ public final class PodStatusHud {
             return Optional.empty();
         }
         return switch (PodSeals.leak(pod)) {
-            // The limpets' own lines say it, with what to do.
-            case SEALED, LIMPETS -> Optional.empty();
+            case SEALED -> Optional.empty();
+            // What to do is on the limpets' own lines.
+            case LIMPETS -> Optional.of(Component.translatable("hud.deepcharter.pod.leak_limpets"));
             case DEPTH -> Optional.of(depthLeakLine(pod, PodSeals.pressureAt(pod)));
             case HULL ->
                 Optional.of(Component.translatable(
@@ -256,19 +257,20 @@ public final class PodStatusHud {
         if (on == 0) {
             return List.of();
         }
-        boolean presses = state.grips().stream().anyMatch(grip -> grip.stage() == PodLimpets.Stage.PRESSES);
-        int seconds = state.grips().stream()
-                .mapToInt(grip -> grip.cracksAt() - grip.held())
-                .min()
-                .orElseThrow();
+        OptionalInt crack = state.nextCrack();
+        int eaten = PodLimpetTuning.DEFAULT.pressSeconds() - state.leaked();
         Component what;
-        if (state.cracked() == 0) {
-            what = Component.translatable("hud.deepcharter.pod.limpets_crack", on, seconds);
-        } else if (!PodLimpets.leaks(pod)) {
-            what = Component.translatable("hud.deepcharter.pod.limpets_hold", on);
-        } else {
+        if (PodLimpets.leaks(pod) && state.presses()) {
+            what = Component.translatable("hud.deepcharter.pod.limpets_press", on);
+        } else if (PodLimpets.leaks(pod) && (crack.isEmpty() || eaten <= crack.getAsInt())) {
+            what = Component.translatable("hud.deepcharter.pod.limpets_eaten", on, eaten);
+        } else if (crack.isPresent()) {
             what = Component.translatable(
-                    presses ? "hud.deepcharter.pod.limpets_press" : "hud.deepcharter.pod.limpets_leak", on);
+                    state.cracked() == 0 ? "hud.deepcharter.pod.limpets_crack" : "hud.deepcharter.pod.limpets_next",
+                    on,
+                    crack.getAsInt());
+        } else {
+            what = Component.translatable("hud.deepcharter.pod.limpets_hold", on);
         }
         return List.of(what, limpetFix(pod, state));
     }
@@ -279,19 +281,23 @@ public final class PodStatusHud {
             return Component.translatable(
                     "hud.deepcharter.pod.limpets_dry", Math.max(1, PodLimpetTuning.DEFAULT.drySeconds() - state.dry()));
         }
-        if (PodSprint.boosting(pod) && hot > 0) {
+        if (PodSprint.hot(pod) && hot > 0) {
             return Component.translatable("hud.deepcharter.pod.limpets_heating", state.heat(), hot);
         }
         if (pod.getPassengers().stream().anyMatch(rider -> PodSeat.isOperator(pod, rider))) {
             return Component.translatable("hud.deepcharter.pod.limpets_fix_arm");
         }
         if (hot > 0) {
-            return Component.translatable("hud.deepcharter.pod.limpets_fix_hot", hot);
+            return Component.translatable(
+                    "hud.deepcharter.pod.limpets_fix_hot",
+                    hot,
+                    Component.keybind("key.sprint"),
+                    Component.keybind("key.forward"));
         }
         OptionalInt air = PodLimpets.airAbove(pod);
         return air.isPresent()
                 ? Component.translatable("hud.deepcharter.pod.limpets_fix_dry", air.getAsInt())
-                : Component.translatable("hud.deepcharter.pod.limpets_fix_hand");
+                : Component.translatable("hud.deepcharter.pod.limpets_fix_hand", Component.keybind("key.attack"));
     }
 
     /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
@@ -530,7 +536,9 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.leak_too_deep", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_crack", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_hold", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.limpets_leak", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_eaten", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_next", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.leak_limpets", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_press", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_heating", Kind.ALERT),

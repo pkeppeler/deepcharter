@@ -27,16 +27,22 @@ import net.minecraft.world.entity.player.Input;
  * again; it is synced so the pilot's readout and the client's glide see it.
  */
 public final class PodSprint {
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     /** The read mark of the one-time line on a pilot's first sprint. */
     private static final Identifier FIRST_SPRINT_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_pod_sprint");
 
-    /** Whether the pod runs on its sprint boost this tick. */
-    public record State(boolean boosting) {
-        public static final State CRUISE = new State(false);
-        public static final StreamCodec<ByteBuf, State> STREAM = ByteBufCodecs.BOOL.map(State::new, State::boosting);
+    /**
+     * What the pilot's sprint does this tick.
+     *
+     * @param boosting whether the pod runs on its sprint boost
+     * @param racing   whether its engine races in a bore with the pod held, to heat the hull ({@link #races})
+     */
+    public record State(boolean boosting, boolean racing) {
+        public static final State CRUISE = new State(false, false);
+        public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
+                ByteBufCodecs.BOOL, State::boosting, ByteBufCodecs.BOOL, State::racing, State::new);
     }
 
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
@@ -60,6 +66,16 @@ public final class PodSprint {
         return Versioned.readable(pod, STATE).map(State::boosting).orElse(false);
     }
 
+    /** Whether the engine runs as hot as a sprint makes it, driving or held in a bore. Either side. */
+    public static boolean hot(PodEntity pod) {
+        return boosting(pod) || racing(pod);
+    }
+
+    /** Whether the engine races in a bore, with the pod held ({@link #races}). */
+    static boolean racing(PodEntity pod) {
+        return Versioned.readable(pod, STATE).map(State::racing).orElse(false);
+    }
+
     /** The share the boost adds to the drive speed, in percent. */
     public static int boostPercent() {
         return Math.round((PodSteeringTuning.DEFAULT.sprintBoost() - 1f) * 100);
@@ -79,13 +95,28 @@ public final class PodSprint {
         return input.sprint() && input.forward() && !input.backward() && !pod.drilling() && !PodSteering.inBore(pod);
     }
 
+    /**
+     * Whether the pilot's {@code input} races the engine in a bore as wide as the pod (#921): the same keys as a
+     * sprint, while limpets are on a hull whose radiator can heat them off. The drill stays off for it, though the pod
+     * is pressed against rock, and it burns what a sprint burns.
+     */
+    static boolean races(PodEntity pod, Input input) {
+        return input.sprint()
+                && input.forward()
+                && !input.backward()
+                && !PodLimpets.of(pod).grips().isEmpty()
+                && PodLimpets.heatSeconds(pod) > 0
+                && PodSteering.inBore(pod);
+    }
+
     /** Sets the boost from the powered pod's pilot, and tells them once, on their first boost. */
     private static void afterTick(PodEntity pod) {
         ServerPlayer pilot = PodEvents.isPowered(pod) && pod.getControllingPassenger() instanceof ServerPlayer player
                 ? player
                 : null;
         boolean boosting = pilot != null && wants(pod, pilot.getLastClientInput());
-        record(pod, boosting);
+        boolean racing = pilot != null && !pod.drilling() && races(pod, pilot.getLastClientInput());
+        record(pod, new State(boosting, racing));
         if (pilot != null && boosting) {
             tellOnce(pilot);
         }
@@ -93,13 +124,13 @@ public final class PodSprint {
 
     /** Server only: ends the boost now, as the drill does on its first tick. */
     static void stop(PodEntity pod) {
-        record(pod, false);
+        record(pod, State.CRUISE);
     }
 
-    private static void record(PodEntity pod, boolean boosting) {
+    private static void record(PodEntity pod, State state) {
         Optional<State> read = Versioned.readable(pod, STATE);
-        if (read.isPresent() && read.get().boosting() != boosting) {
-            pod.setAttached(STATE, Versioned.of(new State(boosting)));
+        if (read.isPresent() && !read.get().equals(state)) {
+            pod.setAttached(STATE, Versioned.of(state));
         }
     }
 

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodChase;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
@@ -73,6 +74,7 @@ public class LimpetComesScenario extends EvidenceScenario {
             PodChase.setAutomatic(true);
             context.runOnClient(client -> client.options.showSubtitles().set(true));
             try {
+                context.runOnClient(client -> ObjectiveHud.toggle());
                 context.waitTicks(CHAT_FADE_TICKS); // tick-wait: the join lines fade from chat before the clip
                 context.runOnClient(client -> {
                     TransmissionOverlay.reset();

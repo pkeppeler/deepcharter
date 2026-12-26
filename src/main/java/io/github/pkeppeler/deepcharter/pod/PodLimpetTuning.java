@@ -7,10 +7,12 @@ import java.util.List;
  * Tunables of limpets on a pod's hull (#921), read as {@code PodLimpetTuning.DEFAULT.thing()}. How they come is {@code
  * LimpetTuning}'s, and what a leak does is {@link PodWaterTuning}'s: a limpet only takes a level off the seals.
  *
+ * @param most              limpets on one hull at most
  * @param crackSeconds      seconds a limpet sits on the hull of a pod under water with a person aboard before the seal
  *                          under it cracks
  * @param firstCrackSeconds the same for the first limpet a pod's crew has ever had on a hull
- * @param pressSeconds      seconds after its crack from which the water presses in and costs hull
+ * @param pressSeconds      seconds from when the cracks first leave the seals short until the water presses in and
+ *                          costs hull
  * @param hullPerSecond     hull points a second each limpet costs from then, where the cracks leave the seals short
  * @param drySeconds        seconds out of the water after which every limpet lets go
  * @param airRows           rows of open water straight over a pod, at most, for its readout to name leaving the water
@@ -20,6 +22,7 @@ import java.util.List;
  * @param armReloadTicks    ticks from the press until the arm can take the next
  */
 public record PodLimpetTuning(
+        int most,
         int crackSeconds,
         int firstCrackSeconds,
         int pressSeconds,
@@ -36,11 +39,13 @@ public record PodLimpetTuning(
      * under three minutes, and one on a stock Mole takes its 100 in about one.
      */
     public static final PodLimpetTuning DEFAULT =
-            new PodLimpetTuning(30, 60, 30, 1.5f, 3, 48, List.of(0, 8, 6, 5, 4, 3), 20, 40);
+            new PodLimpetTuning(3, 30, 60, 30, 1.5f, 3, 48, List.of(0, 8, 6, 5, 4, 3), 20, 40);
 
     public PodLimpetTuning {
         heatSeconds = List.copyOf(heatSeconds);
-        if (crackSeconds < 1
+        if (most < 1
+                || most > HullSpot.values().length
+                || crackSeconds < 1
                 || firstCrackSeconds < crackSeconds
                 || pressSeconds < 1
                 || !(hullPerSecond > 0f)

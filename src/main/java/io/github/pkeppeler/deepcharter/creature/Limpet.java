@@ -281,7 +281,7 @@ public final class Limpet extends PathfinderMob {
         Entity target = mark;
         // One that has turned to a person near it needs no drilling to go on.
         boolean goes = target instanceof ServerPlayer person
-                ? Limpets.takes(person) && distanceTo(person) <= tuning.maxBlocks()
+                ? person.level() == level() && Limpets.takes(person) && distanceTo(person) <= tuning.maxBlocks()
                 : drawn(target);
         if (target == null || !goes || since >= tuning.swimTicks() || !isInWater()) {
             shut(level);
@@ -406,13 +406,20 @@ public final class Limpet extends PathfinderMob {
     /** A client's click on it: the use button pulls as the attack button does. */
     @Override
     protected InteractionResult mobInteract(Player hand, InteractionHand with) {
-        if (phase() != Phase.HULL && phase() != Phase.SUIT) {
-            return super.mobInteract(hand, with);
+        // A rider's click passes one on the hull, or the operator's shot would never leave the launcher.
+        if (hand.isPassenger() || (phase() != Phase.HULL && phase() != Phase.SUIT)) {
+            return InteractionResult.PASS;
         }
         if (hand instanceof ServerPlayer person) {
             Limpets.pull(this, person);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** One that has let go is in nobody's way: in a bore it sinks onto the roof, where the pilot gets back in. */
+    @Override
+    public boolean isPickable() {
+        return phase() != Phase.SHUT && super.isPickable();
     }
 
     /** The operator's own shot passes one on the hull, which its blast would not hurt. */

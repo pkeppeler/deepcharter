@@ -4196,11 +4196,14 @@ The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger
 | When | What happens | What they see and hear |
 |---|---|---|
 | After 8 s of drilling under water in layer 4 | A drill draws one: 1.2 a minute of drilling in the Seep, 1.5 in the Drowned Road, 1.8 in Black Water, 2.2 in the Basin | nothing yet |
-| It stirs, 3 s | A lump of the rock 8 to 16 blocks off, with a way through the water to the drill, lifts and shows a pale rim | stone grinding, and "Stone stirs toward the drill's heat. Stop drilling: it gives up." |
+| It stirs, 3 s | A lump of the rock 8 to 16 blocks off, with a way through the water to the drill, lifts and shows a pale rim | stone grinding, and "Stone stirs near. Stop drilling 10 s and it gives up." |
 | It swims, 3 blocks a second | Its foot comes first. If the drill is quiet for a second it hangs where it is, and after 10 s it gives up | the lit rim in the dark; the navigator's ping reads it as something that moved |
-| It seals on, on the back or a side | No cost | three knocks through the hull for everyone aboard, a line (the first time all of it in chat instead), the readout "LIMPETS 1: SEAL CRACKS IN 30 S" with the way off under it |
-| 30 s later (60 s for a crew's first) | The seal under it cracks | the knock again, "A limpet has cracked a seal: the cab leaks.", the cab's own leak and air line |
-| 30 s after that | The water presses in: 1.5 hull a second for each | "LIMPETS 1: WATER EATS THE HULL" |
+| It seals on, on the back, a side or the roof, wherever open water lies beside the hull | No cost | three knocks through the hull for everyone aboard; the readout "LIMPETS 1: SEAL CRACKS IN 30 S" with the nearest cure and its keys under it; the first time ever a chat line with all of them, and the handbook page |
+| 30 s later (60 s for a crew's first) | The seal under it cracks | the knock again; "SEAL CRACKED: CAB LEAKS", the cab's own air line, and "HULL EATEN IN 30 S", or the next crack where that is sooner |
+| 30 s after the seals first fall short of the depth | The water presses in: 1.5 hull a second for each crack that leaves them short | the knock, and "LIMPETS 1: WATER EATS THE HULL" |
+| The last one goes | A crack goes with its limpet | "The limpet is off. The seals hold again." |
+
+The action bar lies over the pod's readout, so a rider who sees the readout gets the settling, the cracks, the count and the pressing from the readout and the knock alone, and the other seats get them in the bar.
 
 **One rule for the leak.** A crack takes one level off the pressure the hull's seals hold (`PodSeals.seal`), and the leak, its air and its cues are the cab's own ([The pod under water](#the-pod-under-water-2163-a)). So a better hull has cracks to spare. Layer 4 asks pressure 3:
 
@@ -4211,13 +4214,13 @@ The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger
 | tier 5 | 4 | sealed | the second |
 | tier 6 | 5 | sealed | the third |
 
-Only cracks that leave the seals short cost hull, so a tier 5 hull shrugs off one limpet. Coolant and the heat shield answer lava and do nothing here.
+No chassis built takes a hull past tier 4, so today the first crack always leaks there; `LimpetTest` tries a seal to spare in layer 3, which asks less. Only cracks that leave the seals short cost hull, and the 30 s run from when they first do, so a second crack on such a hull gives them too. Coolant and the heat shield answer lava and do nothing here.
 
 **Off again.** The readout names the way nearest to hand.
 
-- **The operator's arm.** From the Badger's operator's seat the attack button sends it: 1 s to the limpet that has been on longest, 2 s until it can go again, at no cost. While there is one on the hull the operator's panel is the arm's: how many, which side the arm takes next, the button, and a mark on it. With none, the panel and the button are as they were.
+- **The operator's arm.** From the Badger's operator's seat the attack button sends it: 1 s to the limpet that has been on longest, 2 s until it can go again, at no cost. While there is one on the hull the operator's panel is the arm's: how many, the seconds to the next crack, which side the arm takes next, the button, and the corners of a box round it. With none, the panel and the button are as they were.
 - **Stop drilling** while one is still on its way: after 10 s it gives up. That works in every zone, with any pod.
-- **A hand on foot** has one off the hull in one pull. From a seat it is out of reach.
+- **A hand on foot** has one off the hull in one pull. None settles but where open water lies beside the hull, so there is always room to reach it: in a bore that is the roof, where the pilot climbs out onto it. A stock suit has 39 s there. From a seat it is out of reach.
 - **Leave the water,** and all of them let go after 3 s. Water never rises in layer 4, but it runs down a bore, so a pod's shaft is dry only down to the first cavern it opened. Measured in 80 bores through real terrain (`CaveSurvey.air`), for a stock engine, unladen, at 7 blocks a second:
 
 | Zone | Rows of a bore that are wet | Rows up to dry air (10th, 50th, 90th of 100) | Climb |
@@ -4228,21 +4231,21 @@ Only cracks that leave the seals short cost hull, so a tier 5 hull shrugs off on
 | The Basin | all | 184, 208, 232 | 26, 30, 33 s |
 
   So the readout names it only where open water leads straight up to air within 48 rows, and how far that is. Elsewhere it says to get out and pull.
-- **A hot hull.** With a radiator fitted, a sprint runs the engine's heat out through the plates and all of them let go: after 8, 6, 5, 4 and 3 s for tiers 1 to 5. The stock radiator cannot. It burns what a sprint burns and nothing more.
+- **A hot hull.** With a radiator fitted, a sprint runs the engine's heat out through the plates and all of them let go: after 8, 6, 5, 4 and 3 s for tiers 1 to 5. The stock radiator cannot. It burns what a sprint burns and nothing more. In a bore as wide as itself a pod cannot sprint: there the same keys race the engine, with the drill off and the pod held, for the same fuel (`PodSprint.races`).
 
-**On foot.** One on its way to a pod turns to a person in the water within 5 blocks, and a block dug by hand under water counts as 2 s of drilling. It sits on the front of the suit, where they can look down at it. After 4 s it cracks the suit's seal and the suit drains twice as fast; the gauge says why. Three pulls of their own hand have it off, one of a crewmate's, or leaving the water, or getting into a pod.
+**On foot.** One on its way to a pod turns to a person in the water within 5 blocks, and a block dug by hand under water counts as 2 s of drilling. It sits on the front of the suit, where they can look down at it. After 4 s it cracks the suit's seal and the suit drains twice as fast; the gauge says why. Three pulls of their own hand, by the attack or the use button, have it off, one of a crewmate's, or leaving the water, or getting into a pod.
 
 **The ladder.** By hand: stop the drill, climb out, or get out and pull. A part: the radiator, and the hull's better seals. Mastery: a crew with an operator goes on drilling.
 
 **What it is not.** No kill: a hit on its way makes it shut and sink, so it raises no alarm, pays nothing and drops nothing. No blast or launched charge moves one that is sealed on. It never touches the fuel, the cargo or a block. A parked pod with nobody aboard is as its crew left it, for however long, and a wreck has none. Nothing comes on Peaceful or with `spawn_mobs` off.
 
-**What it costs the server.** Each pod and each digger counts its own drilling, and a roll falls once in 5 s of it, so nothing runs for a pod that waits. When a roll comes up, the water is followed out from the drill once, each cell of it at most, to 16 blocks: 3 to 5 ms measured in a cavern of 8,000 cells, and at most 17,000 cells in open water. That also keeps one from starting in water behind the rock, from which it could never arrive. One comes to a pod at a time, three fit on a hull, and at most 6 are on their way within 48 blocks, whoever drew them.
+**What it costs the server.** Each pod and each digger counts its own drilling, and a roll falls once in 5 s of it, so nothing runs for a pod that waits. When a roll comes up, the water is followed out from the drill once, each cell of it at most, to 16 blocks: 3 to 4 ms measured in a cavern of some 5,000 cells once the server is warm, and at most 17,000 cells in open water. That also keeps one from starting in water behind the rock, from which it could never arrive. One comes to a pod at a time, at most three sit on a hull, and at most 6 are on their way within 48 blocks, whoever drew them.
 
 **State.** What is on a hull is `PodLimpets`, on the pod: saved, crossing a breach with it, gone with a pod that is given up. What is on a suit is `SuitLimpet`, on the player: saved, not kept across a death. The creature on the hull is only their body, and is made again where it is missing. How the arm swings is not saved.
 
 **The look.** `tools/limpet.py` holds three looks (a ridged cone, a barnacle, a five-armed star) that share every name the code uses, so another is one word in it and a run. The cone ships: it is the one that reads as a lump of the rock until it moves.
 
-**What they cost a dive.** The balance model meets them (`Hazards.limpets`, `BalanceModelTest`). Its best pod drills for about half a minute of a dive in layer 4, so the first numbers, 20 s of grace and one every two minutes, would have let nearly every dive pass with none. With these a dive draws 0.5 of them in the Seep and 0.8 to 0.95 below it. The model has each waited out with no radiator, and sprinted off with one, so it costs time and a little fuel, and no hull:
+**What they cost a dive.** The balance model meets them (`Hazards.limpets`, `BalanceModelTest`). Its best pod drills for about half a minute of a dive in layer 4, so the first numbers, 20 s of grace and one every two minutes, would have let nearly every dive pass with none. With these a dive draws 0.5 of them in the Seep and 0.75 to 0.92 below it, rolled as the game rolls. The model has each waited out with no radiator, and sprinted off with one, so it costs time and a little fuel, and no hull:
 
 | One player, best main parts | Before | With limpets | Pay a minute |
 |---|---|---|---|
@@ -4250,9 +4253,9 @@ Only cracks that leave the seals short cost hull, so a tier 5 hull shrugs off on
 | Radiator tier 2 | 193 to 223 s, $13,900 to $24,700 | 2.4 to 3.6 s more, $1 | 1.2 to 1.6% less |
 | Radiator tier 4 | 217 to 277 s, $16,600 to $36,500 | 1.9 to 3.7 s more, $1 | 0.9 to 1.4% less |
 
-Everything of layer 4 is bought a minute later: 329 minutes for one player, not 328, and 321 for a crew of four with a pod each, not 320. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. The averages hide that nine dives in ten turn back early there: a dive in the Basin that goes its whole length meets 0.95 of them and gives 10 s for each, about 5% of its time. Only a pod that bores without a pause pays more, 22 s of waiting for each minute of drilling in the Basin, and no dive of the model does that.
+Everything of layer 4 is bought a minute later: 329 minutes for one player, not 328, and 321 for a crew of four with a pod each, not 320. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. The averages hide that nine dives in ten turn back early there: a dive in the Basin that goes its whole length meets 0.92 of them and gives 10 s for each, about 5% of its time. Only a pod that bores without a pause pays more, 22 s of waiting for each minute of drilling in the Basin, and no dive of the model does that.
 
-**Left alone.** On a stock Mole, the weakest pod there is, `LimpetTest` measures 125 s from the knock to the wreck with one limpet and 81 s with three that knock at once, 30 s more for a crew's first. The gauges name a cure from the knock on, so all of it is left to act in. That Mole's cab leaks at this depth with no limpet too, so its crew has its own air to think of first.
+**Left alone.** On a stock Mole, the weakest pod there is, `LimpetTest` measures 124 s from the knock to the wreck with one limpet and 80 s with three that knock at once, 30 s more for a crew's first. The gauges name a cure from the knock on, so all of it is left to act in. That Mole's cab leaks at this depth with no limpet too, so its crew has its own air to think of first.
 
 **Two pods.** A limpet goes for the pod whose drill drew it, and only to a person in the water within 5 blocks instead. A pod with nobody in it draws none and gets none, even when it is the nearer.
 

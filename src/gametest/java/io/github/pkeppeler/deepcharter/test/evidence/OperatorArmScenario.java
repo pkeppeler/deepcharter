@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -35,6 +36,7 @@ import net.minecraft.world.phys.Vec3;
  * pilot and a mock navigator aboard: the panel and the mark, at the narrowest GUI too, and all three limpets pried off.
  */
 public class OperatorArmScenario extends EvidenceScenario {
+    private static final List<HullSpot> SPOTS = List.of(HullSpot.BACK, HullSpot.TOP, HullSpot.LEFT);
     private static final int SETTLE_TICKS = 30;
     /** Chat lines (the join messages) stay on screen for 10 seconds. */
     private static final int CHAT_FADE_TICKS = 220;
@@ -150,7 +152,7 @@ public class OperatorArmScenario extends EvidenceScenario {
         });
         two.server().runOnServer(server -> {
             PodEntity pod = podOnServer(server, podId);
-            for (HullSpot spot : HullSpot.values()) {
+            for (HullSpot spot : SPOTS) {
                 PodLimpets.settle(pod, spot);
             }
         });
@@ -168,7 +170,7 @@ public class OperatorArmScenario extends EvidenceScenario {
             context.getInput().resizeWindow(854, 480);
             context.waitTicks(2); // tick-wait: the GUI takes the window's size on the next frame
         }
-        for (HullSpot spot : HullSpot.values()) {
+        for (HullSpot spot : SPOTS) {
             context.getInput().pressKey(options -> options.keyAttack);
             framesWithinTicks(context, 17, 1);
             if (spot == HullSpot.BACK) {

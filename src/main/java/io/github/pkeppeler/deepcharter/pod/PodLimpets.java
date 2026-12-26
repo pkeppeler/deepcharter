@@ -35,8 +35,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The limpets on a pod's hull (#921). Each sits on a {@link HullSpot}, knocks as it settles, and after a while cracks
- * the seal under it, which takes one level off what the hull's seals hold: the leak is {@link PodSeals}' own. Left on,
- * the water then presses in and costs hull, for each crack that leaves the seals short of the depth.
+ * the seal under it, which takes one level off what the hull's seals hold: the leak is {@link PodSeals}' own. Once the
+ * cracks leave the seals short of the depth, the water presses in a while later and costs hull, for each that does.
  *
  * <p>All of them let go when the pod has been out of the water a few seconds, or when a sprint has made the hull hot,
  * which takes a radiator; one at a time comes off by the operator's arm ({@link HullArm}) or by a person on foot. Time
@@ -55,16 +55,6 @@ public final class PodLimpets {
     /** The mark of the chat line that says, at a player's first limpet, what it does and every way to be rid of it. */
     public static final Identifier FIRST_LIMPET_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_limpet");
-
-    /** What a limpet has come to. */
-    public enum Stage {
-        /** It has settled, and costs nothing yet. */
-        KNOCKS,
-        /** The seal under it is cracked. */
-        CRACKED,
-        /** The water presses in at the crack. */
-        PRESSES
-    }
 
     /**
      * One limpet.
@@ -104,11 +94,9 @@ public final class PodLimpets {
             }
         }
 
-        public Stage stage() {
-            if (held < cracksAt) {
-                return Stage.KNOCKS;
-            }
-            return held < cracksAt + PodLimpetTuning.DEFAULT.pressSeconds() ? Stage.CRACKED : Stage.PRESSES;
+        /** Whether it has cracked the seal under it. */
+        public boolean cracked() {
+            return held >= cracksAt;
         }
     }
 
@@ -118,13 +106,15 @@ public final class PodLimpets {
      * @param grips the limpets on the hull, the longest there first, one to a spot
      * @param heat  seconds of sprint the hull has kept the heat of
      * @param dry   seconds the pod has been out of the water
+     * @param leaked seconds on end that the cracks have left the seals short of the depth
      */
-    public record State(List<Grip> grips, int heat, int dry) {
-        public static final State NONE = new State(List.of(), 0, 0);
+    public record State(List<Grip> grips, int heat, int dry, int leaked) {
+        public static final State NONE = new State(List.of(), 0, 0, 0);
         public static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Grip.CODEC.listOf().fieldOf("grips").forGetter(State::grips),
                         Codec.INT.fieldOf("heat").forGetter(State::heat),
-                        Codec.INT.fieldOf("dry").forGetter(State::dry))
+                        Codec.INT.fieldOf("dry").forGetter(State::dry),
+                        Codec.INT.fieldOf("leaked").forGetter(State::leaked))
                 .apply(instance, State::new));
         public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
                 Grip.STREAM.apply(ByteBufCodecs.list()),
@@ -133,6 +123,8 @@ public final class PodLimpets {
                 State::heat,
                 ByteBufCodecs.VAR_INT,
                 State::dry,
+                ByteBufCodecs.VAR_INT,
+                State::leaked,
                 State::new);
 
         public State {
@@ -143,20 +135,28 @@ public final class PodLimpets {
                     throw new IllegalArgumentException("two limpets on one spot of a hull: " + grip.spot());
                 }
             }
-            if (heat < 0 || dry < 0) {
-                throw new IllegalArgumentException("a hull's seconds are not negative, got " + heat + ", " + dry);
+            if (heat < 0 || dry < 0 || leaked < 0) {
+                throw new IllegalArgumentException(
+                        "a hull's seconds are not negative, got " + heat + ", " + dry + ", " + leaked);
             }
         }
 
         /** The seals that are cracked. */
         public int cracked() {
-            return (int)
-                    grips.stream().filter(grip -> grip.stage() != Stage.KNOCKS).count();
+            return (int) grips.stream().filter(Grip::cracked).count();
         }
 
-        private int pressing() {
-            return (int)
-                    grips.stream().filter(grip -> grip.stage() == Stage.PRESSES).count();
+        /** Whether the water presses in at the cracks, and costs hull. */
+        public boolean presses() {
+            return leaked >= PodLimpetTuning.DEFAULT.pressSeconds();
+        }
+
+        /** Seconds until the next seal cracks; empty when none is left to. */
+        public OptionalInt nextCrack() {
+            return grips.stream()
+                    .filter(grip -> !grip.cracked())
+                    .mapToInt(grip -> grip.cracksAt() - grip.held())
+                    .min();
         }
     }
 
@@ -166,8 +166,9 @@ public final class PodLimpets {
                     .initializer(() -> Versioned.of(State.NONE))
                     .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
 
-    /** Why every limpet lets go at once. */
+    /** How the last limpet goes, or all of them at once. */
     private enum Shed {
+        OFF("creature.deepcharter.limpets_none"),
         DRY("creature.deepcharter.limpets_dry"),
         HOT("creature.deepcharter.limpets_hot");
 
@@ -221,13 +222,21 @@ public final class PodLimpets {
         return OptionalInt.empty();
     }
 
-    /** The spots a limpet can still take: none on a wreck, or where what is there cannot be read. */
+    /**
+     * The spots a limpet can still take, each with open water beside it: none on a wreck, on a hull that has the most
+     * it can, or where what is there cannot be read.
+     */
     public static List<HullSpot> free(PodEntity pod) {
         if (Wrecks.isWreck(pod) || Versioned.readable(pod, STATE).isEmpty()) {
             return List.of();
         }
+        List<Grip> grips = of(pod).grips();
+        if (grips.size() >= PodLimpetTuning.DEFAULT.most()) {
+            return List.of();
+        }
         List<HullSpot> free = new ArrayList<>(List.of(HullSpot.values()));
-        of(pod).grips().forEach(grip -> free.remove(grip.spot()));
+        grips.forEach(grip -> free.remove(grip.spot()));
+        free.removeIf(spot -> !spot.isOpen(pod));
         return free;
     }
 
@@ -240,39 +249,37 @@ public final class PodLimpets {
             throw new IllegalStateException("no limpet can settle on the " + spot + " of pod " + pod.getUUID());
         }
         boolean first = false;
-        Component line = Component.translatable("creature.deepcharter.limpet_settles");
+        List<ServerPlayer> told = new ArrayList<>();
         for (Entity rider : pod.getPassengers()) {
-            if (!(rider instanceof ServerPlayer player)) {
-                continue;
-            }
-            // The chat line of a first one opens with the same words, and the action bar lies over it.
-            if (explain(player)) {
+            // The chat line of a first one says it in full.
+            if (rider instanceof ServerPlayer player && explain(player)) {
                 first = true;
-            } else {
-                // action-bar: creature.deepcharter.limpet_settles
-                player.sendOverlayMessage(line);
+                told.add(player);
             }
         }
+        tellBlind(pod, Component.translatable("creature.deepcharter.limpet_settles"), told);
         PodLimpetTuning tuning = PodLimpetTuning.DEFAULT;
         State state = of(pod);
         List<Grip> grips = new ArrayList<>(state.grips());
         grips.add(new Grip(spot, 0, first ? tuning.firstCrackSeconds() : tuning.crackSeconds()));
-        write(pod, new State(grips, state.heat(), state.dry()));
+        write(pod, new State(grips, state.heat(), state.dry(), state.leaked()));
         knock(pod);
     }
 
-    /** Tells {@code player} once ever what a limpet does and what is to be done. True when they had not been told. */
-    private static boolean explain(ServerPlayer player) {
+    /**
+     * Tells {@code player} once ever what limpets do, to a hull and to a suit, and every way to be rid of one. True
+     * when they had not been told.
+     */
+    public static boolean explain(ServerPlayer player) {
         if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, FIRST_LIMPET_MARK)) {
             return false;
         }
         ReadMarks.mark(player, FIRST_LIMPET_MARK);
         player.sendSystemMessage(Component.translatable(
                 "creature.deepcharter.limpet_first",
-                PodLimpetTuning.DEFAULT.drySeconds(),
+                Component.keybind("key.attack"),
                 Component.keybind("key.sprint"),
-                Component.keybind("key.forward"),
-                Component.keybind("key.attack")));
+                Component.keybind("key.forward")));
         return true;
     }
 
@@ -284,13 +291,20 @@ public final class PodLimpets {
         if (left.size() == state.grips().size()) {
             return false;
         }
-        write(pod, new State(left, left.isEmpty() ? 0 : state.heat(), state.dry()));
-        tell(
-                pod,
-                left.isEmpty()
-                        ? Component.translatable("creature.deepcharter.limpets_none")
-                        : Component.translatable("creature.deepcharter.limpets_left", left.size()));
+        if (left.isEmpty()) {
+            shed(pod, state, Shed.OFF);
+            return true;
+        }
+        write(pod, new State(left, state.heat(), state.dry(), state.leaked()));
+        tellBlind(pod, Component.translatable("creature.deepcharter.limpets_left", left.size()), List.of());
         return true;
+    }
+
+    /** The hull is clear of all that {@code state} had, and the crew is told, and whether that mended a leak. */
+    private static void shed(PodEntity pod, State state, Shed how) {
+        boolean mends = state.cracked() > 0 && PodSeals.pressureAt(pod) <= PodSeals.tierSeal(pod);
+        write(pod, State.NONE);
+        tell(pod, Component.translatable(mends ? how.key + "_mends" : how.key));
     }
 
     private static void clear(PodEntity pod) {
@@ -323,10 +337,9 @@ public final class PodLimpets {
         boolean wet = pod.isInWater();
         int dry = wet ? 0 : state.dry() + 1;
         int hot = heatSeconds(pod);
-        int heat = hot > 0 && PodSprint.boosting(pod) ? state.heat() + 1 : Math.max(0, state.heat() - 1);
+        int heat = hot > 0 && PodSprint.hot(pod) ? state.heat() + 1 : Math.max(0, state.heat() - 1);
         if (dry >= tuning.drySeconds() || (hot > 0 && heat >= hot)) {
-            write(pod, State.NONE);
-            tell(pod, Component.translatable((dry >= tuning.drySeconds() ? Shed.DRY : Shed.HOT).key));
+            shed(pod, state, dry >= tuning.drySeconds() ? Shed.DRY : Shed.HOT);
             return;
         }
         boolean works = wet && pod.getPassengers().stream().anyMatch(Player.class::isInstance);
@@ -335,7 +348,9 @@ public final class PodLimpets {
                         .map(grip -> new Grip(grip.spot(), grip.held() + 1, grip.cracksAt()))
                         .toList()
                 : state.grips();
-        State now = new State(grips, heat, dry);
+        int lacking = shortBy(pod, grips);
+        int leaked = !works ? state.leaked() : lacking == 0 ? 0 : state.leaked() + 1;
+        State now = new State(grips, heat, dry, leaked);
         if (!now.equals(state)) {
             write(pod, now);
         }
@@ -344,16 +359,20 @@ public final class PodLimpets {
         }
         if (now.cracked() > state.cracked()) {
             knock(pod);
-            tell(
+            tellBlind(
                     pod,
                     Component.translatable(
-                            shortBy(pod, now) > 0
+                            lacking > 0
                                     ? "creature.deepcharter.limpet_cracks"
-                                    : "creature.deepcharter.limpet_cracks_holds"));
+                                    : "creature.deepcharter.limpet_cracks_holds"),
+                    List.of());
         }
-        float damage = Math.min(now.pressing(), shortBy(pod, now)) * tuning.hullPerSecond();
-        if (damage > 0f) {
-            HullLosses.take(pod, HullCause.LIMPETS, damage);
+        if (now.presses() && !state.presses()) {
+            knock(pod);
+            tellBlind(pod, Component.translatable("creature.deepcharter.limpet_presses"), List.of());
+        }
+        if (now.presses()) {
+            HullLosses.take(pod, HullCause.LIMPETS, lacking * tuning.hullPerSecond());
         }
     }
 
@@ -361,32 +380,49 @@ public final class PodLimpets {
      * How many of the cracks leave the seals short of the depth: a hull that holds more than the depth asks has some to
      * spare, and one that leaked before a limpet came is short by every crack.
      */
-    private static int shortBy(PodEntity pod, State state) {
-        int left = PodSeals.tierSeal(pod) - state.cracked();
-        return Math.clamp(PodSeals.pressureAt(pod) - left, 0, state.cracked());
+    private static int shortBy(PodEntity pod, List<Grip> grips) {
+        int cracked = (int) grips.stream().filter(Grip::cracked).count();
+        int left = PodSeals.tierSeal(pod) - cracked;
+        return Math.clamp(PodSeals.pressureAt(pod) - left, 0, cracked);
     }
 
     /** Whether the cracks cost the crew something at this depth: air, and hull once the water presses in. */
     public static boolean leaks(PodEntity pod) {
-        return shortBy(pod, of(pod)) > 0;
+        return shortBy(pod, of(pod).grips()) > 0;
     }
 
-    /** Heard through the hull by everyone aboard, at their ears. */
+    /** Heard through the hull by everyone aboard, at their ears, on the slider of the cab's own warnings. */
     private static void knock(PodEntity pod) {
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer player) {
-                SoundPackets.playTo(player, DeepSound.CREATURE_LIMPET_KNOCK, SoundSource.HOSTILE);
+                SoundPackets.playTo(player, DeepSound.CREATURE_LIMPET_KNOCK, SoundSource.UI);
             }
         }
     }
 
-    static void tell(PodEntity pod, Component line) {
+    private static void tell(PodEntity pod, Component line) {
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer player) {
-                // action-bar: creature.deepcharter.limpet_cracks
-                // action-bar: creature.deepcharter.limpet_cracks_holds creature.deepcharter.limpets_dry
-                // action-bar: creature.deepcharter.limpets_hot creature.deepcharter.limpets_none
-                // action-bar: creature.deepcharter.limpets_left
+                // action-bar: creature.deepcharter.limpets_none creature.deepcharter.limpets_none_mends
+                // action-bar: creature.deepcharter.limpets_dry creature.deepcharter.limpets_dry_mends
+                // action-bar: creature.deepcharter.limpets_hot creature.deepcharter.limpets_hot_mends
+                player.sendOverlayMessage(line);
+            }
+        }
+    }
+
+    /**
+     * Tells the riders who do not see the pod's gauges, but for {@code told}: the action bar lies over the gauges, which
+     * say it already.
+     */
+    private static void tellBlind(PodEntity pod, Component line, List<ServerPlayer> told) {
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer player
+                    && !PodSeat.showsPodStatus(pod, player)
+                    && !told.contains(player)) {
+                // action-bar: creature.deepcharter.limpet_settles creature.deepcharter.limpets_left
+                // action-bar: creature.deepcharter.limpet_presses
+                // action-bar: creature.deepcharter.limpet_cracks creature.deepcharter.limpet_cracks_holds
                 player.sendOverlayMessage(line);
             }
         }

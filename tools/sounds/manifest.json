@@ -235,6 +235,10 @@
     "ogg_sha256": "177f42f3d78ce35b2278df8af6d36182a8fc6efabf7cda76e392131d7ac14305",
     "pcm_sha256": "535c3c8d64e6ff812b4a8e18011cfa60905de55d95b545384487a7ce87a6e5a9"
   },
+  "suit/limpet_crack": {
+    "ogg_sha256": "18b53fc7cac1ea6706fa856e259b4cc8a8779c737d3703ab18e172bd783ff971",
+    "pcm_sha256": "207cc7ca97561685b691bd7abcc1d017410af1decfdc82e51699837d4eff2e47"
+  },
   "suit/warning": {
     "ogg_sha256": "640ae2cc5a545dca5bde5eaed8c5702564bbc50b445e9b1acc41da68569115d0",
     "pcm_sha256": "55cb18d44b3a5ca198e5d787c4a3f4520a59c320b618935ef20b12ae5eb1dd20"

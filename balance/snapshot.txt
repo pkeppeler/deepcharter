@@ -215,7 +215,7 @@ answer crew layer 4: the last of 4 is ready 15 min after the first
 answer payoff cargo_bay 1: in layer 1, haul +21%, reach 0%, survive -10%, in a crew of 4 +21% at most
 answer payoff cargo_bay 2: in layer 1, haul +14%, reach 0%, survive -27%, in a crew of 4 +14% at most
 answer payoff cargo_bay 3: in layer 3, haul +13%, reach 0%, survive -14%, in a crew of 4 +13% at most
-answer payoff cargo_bay 4: in layer 4, haul +8.9%, reach 0%, survive -15%, in a crew of 4 +8.8% at most
+answer payoff cargo_bay 4: in layer 4, haul +8.9%, reach 0%, survive -15%, in a crew of 4 +8.9% at most
 answer payoff drill 1: in layer 1, haul +9.8%, reach 0%, survive -4.3%, in a crew of 4 +9.8% at most
 answer payoff drill 2: in layer 2, haul +11%, reach 0%, survive -2.8%, in a crew of 4 +6.0% at most
 answer payoff drill 3: in layer 2, haul +6.1%, reach 0%, survive 0%, in a crew of 4 +3.8% at most

@@ -31,6 +31,13 @@ public final class HullArmRenderer {
     static final Identifier TEXTURE =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "textures/entity/pod/hull_arm.png");
 
+    /** Brass, by the same tool. */
+    static final Identifier CLAW_TEXTURE =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "textures/entity/pod/hull_claw.png");
+
+    /** Block light the fingers have at least. */
+    private static final int CLAW_LIGHT = 12;
+
     private static final double DRAW_DISTANCE = 64;
     private static final double UPPER_WIDTH = 0.2;
     private static final double LOWER_WIDTH = 0.14;
@@ -65,16 +72,24 @@ public final class HullArmRenderer {
                     && HullArm.swing(pod).isPresent()) {
                 Arm arm = arm(level, pod, HullArm.swing(pod).orElseThrow(), partial, camera);
                 context.submitNodeCollector()
-                        .submitCustomGeometry(context.poseStack(), RenderTypes.entityCutout(TEXTURE), arm::draw);
+                        .submitCustomGeometry(context.poseStack(), RenderTypes.entityCutout(TEXTURE), arm::ram);
+                context.submitNodeCollector()
+                        .submitCustomGeometry(context.poseStack(), RenderTypes.entityCutout(CLAW_TEXTURE), arm::claw);
             }
         }
     }
 
     /** One frame of the arm, in blocks from the camera. */
     private record Arm(Vec3 shoulder, Vec3 elbow, Vec3 wrist, Vec3 in, double grip, int light) {
-        void draw(PoseStack.Pose pose, VertexConsumer vertices) {
+        void ram(PoseStack.Pose pose, VertexConsumer vertices) {
             beam(vertices, pose, shoulder, elbow, UPPER_WIDTH, light);
             beam(vertices, pose, elbow, wrist, LOWER_WIDTH, light);
+        }
+
+        /** The brass fingers, in the light of the lamp at the wrist. */
+        void claw(PoseStack.Pose pose, VertexConsumer vertices) {
+            int lit = LightCoordsUtil.pack(
+                    Math.max(CLAW_LIGHT, LightCoordsUtil.block(light)), LightCoordsUtil.sky(light));
             Vec3 across = Math.abs(in.y) > 0.9
                     ? new Vec3(1, 0, 0)
                     : in.cross(new Vec3(0, 1, 0)).normalize();
@@ -84,9 +99,9 @@ public final class HullArmRenderer {
                 Vec3 side = across.scale(Math.cos(angle)).add(over.scale(Math.sin(angle)));
                 // Spread wide on the way, and shut on the shell.
                 Vec3 knuckle = wrist.add(side.scale(Mth.lerp(grip, 0.42, 0.34)));
-                beam(vertices, pose, wrist, knuckle, FINGER_WIDTH, light);
+                beam(vertices, pose, wrist, knuckle, FINGER_WIDTH, lit);
                 Vec3 tip = knuckle.add(in.scale(FINGER_LENGTH)).add(side.scale(Mth.lerp(grip, 0.16, -0.12)));
-                beam(vertices, pose, knuckle, tip, FINGER_WIDTH, light);
+                beam(vertices, pose, knuckle, tip, FINGER_WIDTH, lit);
             }
         }
     }

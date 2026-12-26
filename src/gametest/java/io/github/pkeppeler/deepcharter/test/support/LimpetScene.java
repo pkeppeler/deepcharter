@@ -63,12 +63,16 @@ public final class LimpetScene {
         }
     }
 
-    /** Takes the water out of the cavern but for {@code rows} on its floor. */
-    public static void drain(ServerLevel level, int rows) {
-        // Not carved: a carved box is sealed, and here that would lay rock on the water.
+    /** Rows of the bore that {@link #bore} makes, from the pod's feet up to the flooded cavern over it. */
+    public static final int BORE_ROWS = 7;
+
+    /** Closes the cavern round the pod's place but for a flooded bore 3 wide, a Prospector's own. */
+    public static void bore(ServerLevel level) {
         for (BlockPos cell :
-                BlockPos.betweenClosed(X - HALF, FLOOR_Y + rows, Z - BACK, X + HALF, FLOOR_Y + HEIGHT, Z + AHEAD)) {
-            level.setBlock(cell, Blocks.AIR.defaultBlockState(), 2);
+                BlockPos.betweenClosed(X - HALF, FLOOR_Y, Z - BACK, X + HALF, FLOOR_Y + BORE_ROWS - 1, Z + AHEAD)) {
+            if (Math.abs(cell.getX() - X) > 1 || Math.abs(cell.getZ() - Z) > 1) {
+                level.setBlock(cell, LayerBlocks.SILTSTONE.defaultBlockState(), 2);
+            }
         }
     }
 
@@ -77,7 +81,9 @@ public final class LimpetScene {
     public static PodEntity pod(
             ServerLevel level, EntityType<PodEntity> type, Map<ComponentTrack, Integer> parts, ServerPlayer... riders) {
         PodEntity pod = TestEntities.create(type, level);
-        pod.setPos(X, FLOOR_Y, Z);
+        // The middle of three columns, as the bore's, or of four.
+        double middle = pod.chassis().boreWidth() % 2 == 0 ? 0 : 0.5;
+        pod.setPos(X + middle, FLOOR_Y, Z + middle);
         pod.setYRot(0f);
         level.addFreshEntity(pod);
         parts.forEach((track, tier) -> ScannerPods.fit(level.getServer(), riders[0], pod, track, tier));

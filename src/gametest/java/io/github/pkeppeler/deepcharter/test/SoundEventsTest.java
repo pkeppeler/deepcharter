@@ -65,6 +65,7 @@ public class SoundEventsTest {
             "creature.limpet_knock",
             "creature.limpet_pry",
             "pod.arm_reach",
+            "suit.limpet_crack",
             "creature.tally_click",
             "creature.tally_clamp",
             "creature.tally_break",

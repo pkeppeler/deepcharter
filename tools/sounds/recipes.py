@@ -842,6 +842,18 @@ def limpet_pry():
     return _world(out, 0.3, 0.2)
 
 
+def limpet_crack():
+    """A suit's seal cracks (#921): a glassy snap at the ear, and the air that hisses out after it."""
+    rng = random.Random(9213)
+    out = [0.0] * dsp.seconds(1.0)
+    for at, level in ((0.0, 1.0), (0.05, 0.6)):
+        _place(out, at, _tick(rng, 0.05, 1700, 0.008), 1.0 * level)
+        _place(out, at, _thump(rng, dsp.seconds(0.2), 180, 0.03), 0.8 * level)
+    hiss = dsp.seconds(0.8)
+    _place(out, 0.1, dsp.times(dsp.filt(dsp.noise(rng, hiss), "bp", 1400, 0.8), dsp.decay(hiss, 0.25)), 0.5)
+    return _world(out, 0.4, 0.15)
+
+
 def arm_reach():
     """The operator's arm goes out (#921): a pump takes up, a ram slides, and iron fingers close on a shell."""
     rng = random.Random(9212)
@@ -1326,6 +1338,7 @@ RECIPES = {
     "creature/limpet_knock": limpet_knock,
     "creature/limpet_pry": limpet_pry,
     "pod/arm_reach": arm_reach,
+    "suit/limpet_crack": limpet_crack,
     "creature/retained_dread_loop": retained_dread_loop,
     "find_set/place": find_set_place,
     "find_set/complete": find_set_complete,
@@ -1365,6 +1378,7 @@ MONO = frozenset(
         "creature/limpet_knock",
         "creature/limpet_pry",
         "pod/arm_reach",
+        "suit/limpet_crack",
         "find_set/place",
         "find_set/complete",
         "pod/engine_idle_loop",

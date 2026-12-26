@@ -26,7 +26,6 @@ import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.HullAlarm;
-import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
@@ -329,7 +328,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "drowning",
                         "limpets_crack",
                         "limpets_hold",
-                        "limpets_leak",
+                        "limpets_eaten",
+                        "limpets_next",
+                        "leak_limpets",
                         "limpets_press",
                         "limpets_dry",
                         "limpets_heating",
@@ -1653,7 +1654,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         int alarmSeconds = Math.ceilDiv(DrifterTuning.DEFAULT.alarm().ticks(), 20);
         PodLiningTuning lining = PodLiningTuning.DEFAULT;
         PodLimpetTuning limpetTuning = PodLimpetTuning.DEFAULT;
-        int limpets = HullSpot.values().length;
+        int limpets = limpetTuning.most();
         int hot = limpetTuning.heatSeconds().get(1);
         List<PodStatusHud.Line> alerts = List.of(
                 line("burning"),
@@ -1699,14 +1700,16 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 // Every spot of the hull taken (#921), and the longest wait for each.
                 line("limpets_crack", limpets, limpetTuning.firstCrackSeconds()),
                 line("limpets_hold", limpets),
-                line("limpets_leak", limpets),
+                line("limpets_eaten", limpets, limpetTuning.pressSeconds()),
+                line("limpets_next", limpets, limpetTuning.firstCrackSeconds()),
+                line("leak_limpets"),
                 line("limpets_press", limpets),
                 line("limpets_dry", limpetTuning.drySeconds()),
                 line("limpets_heating", hot, hot),
                 line("limpets_fix_arm"),
-                line("limpets_fix_hot", hot),
+                line("limpets_fix_hot", hot, "Right Shift", "W"),
                 line("limpets_fix_dry", limpetTuning.airRows()),
-                line("limpets_fix_hand"));
+                line("limpets_fix_hand", "Right Shift"));
         List<PodStatusHud.Line> notes = List.of(
                 line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
                 line("liner", 3),

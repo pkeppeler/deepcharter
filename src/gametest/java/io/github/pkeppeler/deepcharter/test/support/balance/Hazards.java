@@ -110,15 +110,17 @@ final class Hazards {
     }
 
     /**
-     * Limpets that a dive meets on average (#921) while the drill works {@code seconds} more: none comes in the
-     * first of them. Each is waited out or shed at its knock, long before it cracks a seal, so it costs time and fuel
+     * Limpets that a dive meets on average (#921) while the drill works {@code seconds} more, by the game's own rolls:
+     * none in the first of them, then one each few seconds of drilling. Each is waited out or shed at its knock, long before it cracks a seal, so it costs time and fuel
      * ({@link #shedding}) and no hull.
      */
     double limpets(ZoneOre zone, double seconds) {
-        double warm = LimpetTuning.DEFAULT.warmTicks() / TICKS_PER_SECOND;
-        double before = Math.max(0, drilled - warm);
+        LimpetTuning tuning = LimpetTuning.DEFAULT;
+        double before = Math.max(drilled * TICKS_PER_SECOND, tuning.warmTicks());
         drilled += seconds;
-        return (Math.max(0, drilled - warm) - before) / 60 * zone.danger().limpetsPerMinute();
+        double now = Math.max(drilled * TICKS_PER_SECOND, tuning.warmTicks());
+        double rolls = Math.floor(now / tuning.checkTicks()) - Math.floor(before / tuning.checkTicks());
+        return rolls * zone.danger().limpetChance();
     }
 
     /**
