@@ -337,6 +337,7 @@ FLAGGED = {
     "a size of two": f"var pods = {POD_LIST};\n        expect(helper, pods.size() == 2, \"two\");\n        return pods.getFirst();",
     "a size asserted earlier": f"var pods = {POD_LIST};\n        expect(helper, pods.size() == 1, \"one\");\n        pods.add(other);\n        return pods.getFirst();",
     "a size check that does not leave": f"var pods = {POD_LIST};\n        if (pods.size() != 1) {{\n            LOGGER.warn(\"not one\");\n        }}\n        return pods.getFirst();",
+    "only an emptiness check": f"var pods = {POD_LIST};\n        if (pods.isEmpty()) {{\n            return null;\n        }}\n        return pods.getFirst();",
     "an else if": f"var pods = {POD_LIST};\n        if (late) {{\n            wait();\n        }} else if (pods.size() != 1) {{\n            return null;\n        }}\n        return pods.getFirst();",
     "another list's size": f"var pods = {POD_LIST};\n        require(others.size() == 1, \"one\");\n        return pods.getFirst();",
     "an entity-query marker": f"// entity-query: the bay is round the player\n        return {POD_LIST}.getFirst();",
