@@ -815,9 +815,8 @@ public final class UpgradeScreen extends TerminalViewScreen {
             return List.of();
         }
         // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666) what a
-        // full larger
-        // slag rack holds and weighs (#2311), or the drill hard rock asks for and how much faster it is (#2563); the
-        // other notes take no argument.
+        // full larger slag rack holds and weighs (#2311), or the drill hard rock asks for and how much faster it is
+        // (#2563); the other notes take no argument.
         String viewKey =
                 ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
         int bricks = PodLining.rackSize(ComponentTrack.BRICK_RACK.maxTier());
