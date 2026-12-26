@@ -192,8 +192,8 @@ class FungusModelsTest(unittest.TestCase):
                 self.assertEqual([0, 0, 16, 16], [u for _, u in sorted(reach)])
 
     def test_a_parasols_foot_is_roots_that_climb_to_the_stem(self):
-        """#1329: the outer ring of the foot was a wedge 6 pixels high, lost in the dark. Each root rises over its own cell, no higher
-        than half a block so a player still walks over it, and climbs on over the tall flare beside it, on a pale texture."""
+        """#1329: the outer ring of the foot was a wedge 6 pixels high, lost in the dark. Each root rises over its own cell, to 10
+        pixels at most so a player sinks into it only a little, and climbs on over the tall flare beside it, on a pale texture."""
         roots = {name: body for name, body in make.all_models().items() if "_low_" in name}
         self.assertEqual(6, len(roots))
         heights = set()
