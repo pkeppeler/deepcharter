@@ -6,11 +6,13 @@ source text under `src/gametest/java`, so the CI `tool-tests` job (no JDK) runs 
 
 - an environment id written by more than one file: as a literal, a concatenation, or a constant built from either;
 - a `@GameTest` that takes its id from a constant of another class outside `test/support`, where the shared ones are kept;
+- a second `@GameTest` on a `deepcharter-test:isolated_*` id, which is a batch of one test;
 - a named `deepcharter-test:` environment with no JSON, and a JSON whose id no file writes;
 - an `environment =` it cannot read, so that no id goes past it unseen.
 
-It cannot see: a second class that uses a constant of `test/support` (that is how sharing is meant; the constant's comment
-says why, and a reviewer judges it); an environment given to a test by anything but the `@GameTest` annotation; an id
+It cannot see: a second class that uses a constant of `test/support`, but for an `isolated_*` one (that is how sharing is
+meant; a comment on the constant or its class says why, and a reviewer judges it); ids outside `deepcharter-test:`; an
+environment given to a test by anything but the `@GameTest` annotation; an id
 assembled at run time outside an annotation or a `String` constant; a second name declared in one `String a = .., b = ..;`
 unless an annotation uses it (then it is "cannot read"); unicode escapes.
 """
@@ -23,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCES = Path("src/gametest/java")
 ENVIRONMENTS = Path("src/gametest/resources/data/deepcharter-test/test_environment")
 NAMESPACE = "deepcharter-test:"
+ISOLATED = NAMESPACE + "isolated_"
 ADVICE = "an environment is a batch of its own; give this test its own id and test_environment JSON"
 
 TOKEN = re.compile(r'"""(?:\\.|[^\\])*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/', re.DOTALL)
@@ -134,7 +137,7 @@ def problems(root: Path) -> list[str]:
     found: list[str] = []
     jsons = {NAMESPACE + path.relative_to(root / ENVIRONMENTS).with_suffix("").as_posix()
              for path in (root / ENVIRONMENTS).rglob("*.json")}
-    named: dict[str, set[str]] = {}  # the id a test runs in, to the files of those tests
+    named: dict[str, list[str]] = {}  # the id a test runs in, to the file of each of those tests
     writers: dict[str, set[str]] = {}
     for source in tree.files:
         for literal in source.literals():
@@ -150,10 +153,11 @@ def problems(root: Path) -> list[str]:
             try:
                 environment, taken = tree.value(text, source)
             except Unreadable:
-                found.append(f"{where}: cannot read `environment = {text}`; use a literal or a `static final String`")
+                found.append(f"{where}: cannot read `environment = {text}`; use a literal, or a "
+                             "top-level `static final String` of this file or of a named class")
                 continue
             written.append(text)
-            named.setdefault(environment, set()).add(source.name)
+            named.setdefault(environment, []).append(source.name)
             for holder, value in taken:
                 if value == environment and environment.startswith(NAMESPACE) and "/test/support/" not in holder.name:
                     found.append(f"{where}: takes {environment} from {holder.name}; {ADVICE}, or keep the shared "
@@ -173,9 +177,13 @@ def problems(root: Path) -> list[str]:
         files = sorted(writers.get(environment, set()))
         json_path = f"{ENVIRONMENTS.as_posix()}/{environment.removeprefix(NAMESPACE)}.json"
         if len(files) > 1:
-            found.append(f"{environment} is written in {', '.join(files)}: {ADVICE}")
+            found.append(f"{environment} is written in {', '.join(files)}: {ADVICE}, or use its constant in test/support")
+        tests = named.get(environment, [])
+        if environment.startswith(ISOLATED) and len(tests) > 1:
+            found.append(f"{environment} is a batch of one test, but {len(tests)} are in it ({', '.join(tests)}); "
+                         "add a constant of its own")
         if environment not in jsons:
-            found.append(f"{environment} ({', '.join(sorted(named[environment]))}) has no {json_path}")
+            found.append(f"{environment} ({', '.join(sorted(set(named[environment])))}) has no {json_path}")
         elif not files:
             found.append(f"{json_path}: no source file names {environment}; remove it")
     return found
@@ -206,7 +214,8 @@ class FixtureTest(unittest.TestCase):
     def shared(self, first: str, second: str) -> None:
         self.json("one")
         files = [self.java("ATest", first), self.java("BTest", second)]
-        self.assertEqual([f"deepcharter-test:one is written in {', '.join(files)}: {ADVICE}"], problems(self.root))
+        self.assertEqual([f"deepcharter-test:one is written in {', '.join(files)}: {ADVICE}, "
+                          "or use its constant in test/support"], problems(self.root))
 
     def test_an_id_written_in_two_files_fails(self):
         test = '@GameTest(environment = "deepcharter-test:one")\nvoid t() {}'
@@ -215,7 +224,8 @@ class FixtureTest(unittest.TestCase):
     def test_a_constant_and_a_wrapped_annotation_are_seen(self):
         self.shared('static final String ONE = "deepcharter-test:one";\n'
                     '@GameTest(environment = ONE, maxTicks = 5)\nvoid t() {}',
-                    '@GameTest(\n  maxTicks = (2),\n  environment =\n    "deepcharter-test:one")\nvoid t() {}')
+                    'static final String P = "deepcharter-test:";\n'
+                    '@GameTest(\n  maxTicks = (2),\n  environment =\n    P + "one")\nvoid t() {}')
 
     def test_a_concatenation_is_seen(self):
         self.shared('@GameTest(environment = "deepcharter-test:one")\nvoid t() {}',
@@ -224,6 +234,19 @@ class FixtureTest(unittest.TestCase):
     def test_a_second_writer_outside_an_annotation_is_seen(self):
         self.shared('@GameTest(environment = "deepcharter-test:one")\nvoid t() {}',
                     'static final String ONE = "deepcharter-test:" + "one";')
+
+    def test_a_literal_in_a_method_body_is_a_second_writer(self):
+        self.shared('@GameTest(environment = "deepcharter-test:one")\nvoid t() {}',
+                    'void t() { List.of("deepcharter-test:one"); }')
+
+    def test_a_second_test_in_an_isolated_batch_fails(self):
+        self.json("isolated_one")
+        self.java("support/Isolated", 'static final String ONE = "deepcharter-test:isolated_one";')
+        first = self.java("ATest", "@GameTest(environment = Isolated.ONE)\nvoid t() {}")
+        self.assertEqual([], problems(self.root))
+        second = self.java("BTest", "@GameTest(environment = Isolated.ONE)\nvoid t() {}")
+        self.assertEqual([f"deepcharter-test:isolated_one is a batch of one test, but 2 are in it ({first}, {second}); "
+                          "add a constant of its own"], problems(self.root))
 
     def test_another_tests_constant_fails_and_a_support_constant_passes(self):
         self.json("one", "two")
