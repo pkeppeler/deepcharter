@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -19,7 +18,6 @@ import io.github.pkeppeler.deepcharter.pad.PadPrices;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pad.PadTerminals;
 import io.github.pkeppeler.deepcharter.pad.PadView;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.ArrayList;
@@ -27,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 
@@ -143,8 +142,7 @@ public final class PadScreen extends TerminalViewScreen {
                     BUY_WIDTH,
                     BUTTON_HEIGHT,
                     Component.translatable("screen.deepcharter.pad.buy", Money.format(PadPrices.plate())),
-                    button -> TerminalScreens.press(
-                            new TerminalActionPayload(view.pos(), PadTerminals.BUY_PLATE, new CompoundTag()))));
+                    button -> pressForEach(PadTerminals.BUY_PLATE, new CompoundTag())));
             buy.about(why.orElseGet(
                     () -> TerminalWares.about(PadRegistry.HOIST_HOUSE, PadTerminals.BUY_PLATE.getPath())));
             buy.active = why.isEmpty();
@@ -180,7 +178,7 @@ public final class PadScreen extends TerminalViewScreen {
                     columnWidth,
                     BUTTON_HEIGHT,
                     label(destination),
-                    button -> go(destination)));
+                    button -> go(button, destination)));
             Optional<Component> why = greyed(destination);
             why.ifPresent(row::about);
             row.active = why.isEmpty();
@@ -213,12 +211,12 @@ public final class PadScreen extends TerminalViewScreen {
         }
     }
 
-    private void go(PadView.Destination destination) {
+    private void go(Button button, PadView.Destination destination) {
         CompoundTag args = new CompoundTag();
         args.putInt(PadTerminals.LAYER_KEY, destination.layer());
         args.putString(PadTerminals.OWNER_KEY, destination.owner().toString());
         args.putLong(PadTerminals.FARE_KEY, destination.fare());
-        TerminalScreens.press(new TerminalActionPayload(view.pos(), PadTerminals.SEND, args));
+        press(button, PadTerminals.SEND, args);
     }
 
     /** Who would go: the person alone, or the pod by its serial and those aboard besides. */

@@ -469,6 +469,42 @@ public class FoundingMoleHangarTest {
                 }));
     }
 
+    /** #2518: the button showed one wreck and its price; that one is towed off, and the press restores no other. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRestoreThatNamedAWreckNoLongerInReachRestoresNoOtherAndChargesNothing(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Salvager");
+                    BlockPos console = console(helper, owner);
+                    CharterId charter = charterOf(helper, owner).id();
+                    PodEntity near = wreckAt(helper, Vec3.atBottomCenterOf(console.east(2)), charter);
+                    PodEntity far = wreckAt(helper, Vec3.atBottomCenterOf(console.south(4)), charter);
+                    deposit(helper, owner, RICH);
+                    UUID shown = HangarTerminal.view(
+                                    server(helper), owner.player(), Optional.of(charterOf(helper, owner)), console)
+                            .restore()
+                            .orElseThrow()
+                            .pod();
+                    PodEntity named = shown.equals(near.getUUID()) ? near : far;
+                    PodEntity other = named == near ? far : near;
+                    named.discard();
+
+                    Optional<TerminalRefusal> refused = Terminals.press(
+                            owner.player(),
+                            console,
+                            Optional.of(shown),
+                            HangarTerminal.RESTORE_WRECK,
+                            new CompoundTag());
+                    expect(helper, refused.equals(Optional.of(TerminalRefusal.POD_CHANGED)), "got %s", refused);
+                    expect(helper, Wrecks.isWreck(other), "the other wreck was restored");
+                    expect(helper, balance(helper, owner) == RICH, "the refused restore was charged");
+                    other.discard();
+                    helper.succeed();
+                }));
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void theHangarRestoresAMoleWreckForMoneyAloneWithNoOreInThePack(GameTestHelper helper) {
         inTheHangar(

@@ -23,6 +23,7 @@
   "scannerTitleGap": 2,
   "lampGap": 2,
   "tallyGap": 3,
+  "warningGap": 8,
   "titleGap": 1,
   "titleTextHeight": 7,
   "iconWidth": 5,
