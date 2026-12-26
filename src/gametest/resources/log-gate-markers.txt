@@ -1,0 +1,11 @@
+# The lines of Minecraft 26.3 that mean a fault a player would see (#1561). gradle/log-gate.gradle.kts fails a run whose log holds one, and
+# ScannerTexturesClientTest fails when a class no longer holds its string, as a version bump that rewords it would. One a line, two or more
+# spaces apart: <class that logs it>  <its format string, up to any line break; {} stands for any text>
+net.minecraft.client.resources.model.sprite.MaterialBaker  Missing texture references in model {}:
+net.minecraft.client.resources.model.sprite.MaterialBaker  Missing textures in model {}:
+net.minecraft.client.resources.model.sprite.TextureSlots$Resolver  Unresolved texture references in {}:
+net.minecraft.client.resources.model.ModelManager  Missing model for variant: '{}'
+net.minecraft.client.renderer.texture.TextureManager  Failed to load texture {} into slot {}
+net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader  Using missing texture, unable to load {}
+net.minecraft.client.particle.ParticleResources  Missing particle sprites: {}
+net.minecraft.server.network.ServerGamePacketListenerImpl  Player {} standing on air - force-sending blocks below
