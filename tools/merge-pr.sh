@@ -24,7 +24,8 @@
 # A draft and a missing `review-passed` label or comment are notes, not refusals, so a reviewer can run it earlier:
 # the last line is "GATE OK: ..." or "GATE OK except: draft, no review pass (...)", naming only what applies. It
 # runs `git fetch origin main` (the stale-base rule needs it), which updates the local origin/main ref. For a PR that lists
-# a worldgen path it also fetches the PR head's objects, and unshallows a shallow clone (cost_pr_untouched).
+# a worldgen path, or whose body has a `nothing swept` line, it also fetches the PR head's objects, and unshallows a shallow
+# clone (fetch_main_and_head).
 #
 # Refuses (nonzero exit, one "REFUSED:" line) unless the PR is open, not a draft,
 # labelled `review-passed` with a `review-passed <head sha>` first-line comment from the trusted account for the

@@ -36,7 +36,8 @@ import org.jspecify.annotations.Nullable;
  * (a damageable item), like iron nuggets smelted from iron tools and armour. Otherwise nuggets would not count as made solely from
  * ingots, and an anvil would come to hundreds of pickaxes.
  * <li>It is made as many times as the need takes, rounding up; what that makes beyond the need feeds later needs.
- * <li>A cell that takes several items (a tag) takes the one the player has most of, or with none held, the first of the
+ * <li>A cell that takes several items (a tag) takes the one the player has most of, one of an older world too
+ * ({@link KnownRecipe#older}), or with none held, the first of the
  * nearest ({@link RecipeUnlocks#nearest}) that a known recipe can make, or else the first of the nearest.
  * <li>Once the tree has {@link #NODE_BUDGET} nodes, nothing more is broken down: an item a known recipe would make
  * still takes from the leftovers and the stock, and the rest is cut, listed as it is and marked. A dense tangle of
@@ -360,6 +361,11 @@ public record MaterialsTree(Node root, List<Material> materials) {
             for (Item item : open) {
                 if (atHand(item) > atHand(most)) {
                     most = item;
+                }
+            }
+            for (ItemStack held : need.older()) {
+                if (atHand(held.getItem()) > atHand(most)) {
+                    most = held.getItem();
                 }
             }
             if (atHand(most) > 0) {

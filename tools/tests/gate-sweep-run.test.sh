@@ -33,6 +33,7 @@ cp "$tools"/lib/*.sh "$seed/tools/lib/"
 cat >"$seed/gradlew" <<'GRADLEW'
 #!/usr/bin/env bash
 echo "fake gradlew $*"
+cat >/dev/null # a gate task may read its stdin: it must not be the sweep's list of open PRs
 if [[ -f ERROR ]]; then
   printf 'FAILURE: Build failed with an exception.\n\n* What went wrong:\nCould not resolve all files for configuration.\n\n* Try:\n> Run with --stacktrace\n'
   exit 1
@@ -116,7 +117,8 @@ sweep() {
   : >"$GH_DIR/open"
   for f in $3; do printf '%s\t%s\n' "$f" "${shas[$f]}" >>"$GH_DIR/open"; done
   rc=0
-  out=$(PATH="$work/bin:$PATH" bash "$clone/tools/gate-sweep.sh" "$n" 2>&1) || rc=$?
+  # Stdin at its end: the base run's gradlew reads it, and a test must never wait for a terminal.
+  out=$(PATH="$work/bin:$PATH" bash "$clone/tools/gate-sweep.sh" "$n" 2>&1 </dev/null) || rc=$?
 }
 exited() { if [[ $rc -eq $2 ]]; then pass "$1"; else fail "$1 (rc=$rc, wanted $2: $out)"; fi; }
 printed() { if [[ $out == *"$2"* ]]; then pass "$1"; else fail "$1 (missing: $2; out: $out)"; fi; }
@@ -129,6 +131,8 @@ exited "a failing PR makes the sweep exit 1" 1
 printed "the failing PR is named with the gate's message" "would fail: #202"
 printed "the gate's own message is parsed out" "gradle checkFooGate: broken gate: BREAK present"
 printed "the clean PR passes" "pass, "
+printed "a task that reads stdin leaves the later PRs to sweep" "--- PR #203"
+absent "no zero-PR note when PRs were swept" "0 open PRs were swept"
 printed "the counts" "1 open PR(s) would fail, 1 pass, 1 conflict, 0 sweep error(s)"
 printed "a conflict with the gate PR is listed apart" "conflict with the gate PR (not swept): #203"
 printed "the body line carries the gate PR's short head" "Gate sweep ($(sha12 100)): #202 fixed"
@@ -159,7 +163,10 @@ printed "it says not swept" "not swept"
 printed "it lists the UNSWEPT file with its manual step" ".githooks/pre-push: a hook, not a build task"
 absent "it does not loop over the PRs" "--- PR"
 absent "it counts no passes" "pass"
-absent "it prints no body line" "Body line"
+printed "it prints the nothing-swept line's first half, for a person to finish" \
+  "Body line: Gate sweep ($(sha12 101)): nothing swept (.githooks/pre-push). Checked by hand: <what you checked, and on which open PRs>"
+printed "it says the second half is a person's" "Nothing was checked for you."
+absent "it prints no swept line" "none affected"
 
 # A swept gate beside an UNSWEPT one: the line carries the caveat.
 sweep 102 "gradle/foo-gate.gradle.kts .githooks/pre-push" "202"
@@ -171,6 +178,25 @@ sweep 102 "gradle/foo-gate.gradle.kts .githooks/pre-push" "201"
 exited "clean plus UNSWEPT exits 0" 0
 printed "none affected" "none affected"
 printed "the clean line carries the caveat too" "also say in the PR body what you checked by hand"
+
+# A sweep that reached no PR says so.
+sweep 100 gradle/foo-gate.gradle.kts ""
+exited "no open PR exits 0" 0
+printed "no open PR: said in words" "NOTE: 0 open PRs were swept"
+sweep 100 gradle/foo-gate.gradle.kts "203"
+printed "only a conflict: nothing was swept, said in words" "NOTE: 0 open PRs were swept"
+
+# A gate PR that conflicts with main: git's own words.
+git -C "$seed" checkout -q -B moved main
+printf 'tasks.register("checkFooGate") {\n\t// rule: main moved\n}\n' >"$seed/gradle/foo-gate.gradle.kts"
+git -C "$seed" commit -q -am "main moves"
+git -C "$seed" push -q origin HEAD:main
+git -C "$seed" checkout -q main
+sweep 100 gradle/foo-gate.gradle.kts "201"
+exited "a gate PR that conflicts with main is not swept" 2
+printed "the refusal says what to do" "merge main into its branch first"
+printed "and shows git's own words" "CONFLICT (content): Merge conflict in gradle/foo-gate.gradle.kts"
+git -C "$seed" push -q -f origin main:main
 
 # No gate code at all.
 sweep 103 README.md "201"
