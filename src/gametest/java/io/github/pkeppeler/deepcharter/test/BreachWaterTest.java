@@ -271,6 +271,54 @@ public class BreachWaterTest {
         });
     }
 
+    /**
+     * What a crew may do at an open hole leaves the shaft dry: a block set in the plane and one set on it, taken out
+     * again; a bucketful taken out of the pool over the hole; and lava right under the water, which the water turns to
+     * stone as it does anywhere.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void whatACrewDoesAtTheHoleLeavesItDry(GameTestHelper helper) {
+        int x = 33200;
+        Pool pool = new Pool(helper.getLevel(), x, LayerBlocks.BREACH_CRUST);
+        ServerLevel level = pool.level();
+        BlockPos under = new BlockPos(x, BreachWater.LOWEST_WET - 1, Z);
+        FarChunks.awaitAllEntityTicking(helper, level, pool.chunks(), () -> {
+            pool.build();
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    new BlockPos(x - 1, CRUST - THROUGH, Z - 1), new BlockPos(x + 1, POOL - 1, Z + 1))) {
+                level.destroyBlock(pos, false);
+            }
+            helper.startSequence()
+                    .thenExecuteFor(WATCH, () -> pool.check(helper))
+                    .thenExecute(() -> {
+                        level.setBlockAndUpdate(under, LayerBlocks.HORNFELS.defaultBlockState());
+                        level.setBlockAndUpdate(under.above(), LayerBlocks.HORNFELS.defaultBlockState());
+                    })
+                    .thenExecuteFor(40, () -> pool.check(helper))
+                    .thenExecute(() -> {
+                        level.destroyBlock(under, false);
+                        level.destroyBlock(under.above(), false);
+                    })
+                    .thenExecuteFor(WATCH, () -> pool.check(helper))
+                    .thenExecute(
+                            () -> level.setBlockAndUpdate(new BlockPos(x + 4, POOL, Z), Blocks.AIR.defaultBlockState()))
+                    // The bed under it is whole, so the pool closes over the bucketful before it is looked at.
+                    .thenIdle(40)
+                    .thenExecuteFor(40, () -> pool.check(helper))
+                    .thenExecute(() -> level.setBlockAndUpdate(under, Blocks.LAVA.defaultBlockState()))
+                    .thenIdle(20)
+                    .thenExecute(() -> {
+                        expect(
+                                helper,
+                                level.getBlockState(under).getFluidState().isEmpty(),
+                                "lava under the water is still %s",
+                                level.getBlockState(under));
+                        pool.check(helper);
+                    })
+                    .thenSucceed();
+        });
+    }
+
     /** Blocks each way a charge of the test clears. */
     private static final int CHARGE = 3;
 
@@ -335,7 +383,7 @@ public class BreachWaterTest {
         });
     }
 
-    private static final int BASIN_X = 33216;
+    private static final int BASIN_X = 33232;
     private static final int BASIN_SIDE = 48;
 
     /** The lowest water of the sampled Basin with room round it for a hole. */

@@ -3680,6 +3680,12 @@ Lava, gas and Company Rock are kept one block off open space, so the faces of a 
 
 The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/recipes.py`): a low fifth with five notes of glass over it that swell and fade out of step.
 
+**Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). No creature lives in the layer yet, so nothing tells a player this today: the line that explains it comes with the first creature it matters to (#928).
+
+**The way home.** A climb from the layer's floor (1,343 m) takes a stock Badger 7.4 of its 10 L, with as much as it can lift, and the return gauge has that mark from the moment it lands. A wreck is brought up by a stock tug with a full fuel can.
+
+**What the light costs.** Nothing that shows: 25 new chunks take 2.3 to 2.4 s with the crystal lit and 2.3 s with it dark, and a bore of 145 rows through a hall has its light settled within 10 ms of the last block (one container, 2026-12-26).
+
 **An older world.** Chunks that exist keep plain shale in these rows. The Lattice is in new ground, sideways from the old shaft ([ADR 0285](../adr/0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).
 
 **Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is what the Listeners (#928) and the Great Listener (#929) spawn by. Crystal, clusters and threads are blocks of their own, so a sonar burst or a damped head can ask what it hit.

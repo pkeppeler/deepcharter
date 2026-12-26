@@ -19,7 +19,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
@@ -157,7 +156,7 @@ public final class Tallies {
      */
     public static boolean canAppearAt(ServerLevel level, BlockPos pos) {
         if (!level.isPositionEntityTicking(pos)
-                || level.getBrightness(LightLayer.BLOCK, pos) >= CreatureTuning.DEFAULT.litBlockLight()
+                || Lit.at(level, pos)
                 || DrawSources.inTowerLight(level, Vec3.atCenterOf(pos))) {
             return false;
         }

@@ -1,15 +1,29 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.FootGrips;
+import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -27,8 +41,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -386,6 +403,70 @@ public class LatticeTest {
         }
         expect(helper, zones.size() == 3, "layer 5 has %s zones, not three", zones);
         expect(helper, tagged.equals(zones), "the lattice tag holds %s, the zones are %s", tagged, zones);
+        helper.succeed();
+    }
+
+    /**
+     * The crystal's light shows a crew the hall and protects nobody: a person on foot in it draws what comes to the
+     * dark, though the light there would keep it off in any layer above.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void theCrystalsLightProtectsNobody(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        whenLoaded(helper, () -> {
+            Zones.Span halls = Zones.span(TestLayers.band(level, LAYER), 1);
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    new BlockPos(LOW + 8, halls.low(), LOW + 8),
+                    new BlockPos(LOW + SIDE - 9, halls.high(), LOW + SIDE - 9))) {
+                // light-wait-ok: the light of a generated chunk is whole when the chunk is
+                int light = level.getBrightness(LightLayer.BLOCK, pos);
+                if (!state(level, pos).isAir() || !state(level, pos.above()).isAir() || light < CRYSTAL_LIT) {
+                    continue;
+                }
+                MockPlayer person = MockPlayers.join(helper, "lattice-lit");
+                person.player().setGameMode(GameType.SURVIVAL);
+                person.teleportTo(level, Vec3.atBottomCenterOf(pos), 0f, 0f);
+                expect(
+                        helper,
+                        FootGrips.draws(person.player()),
+                        "a person in crystal light %s at %s draws nothing",
+                        light,
+                        pos.toShortString());
+                helper.succeed();
+                return;
+            }
+            throw failure(helper, "no open place of the halls in the sample is lit by crystal");
+        });
+    }
+
+    /** Block light that only a place beside crystal has, and more than counts as lit in the layers above. */
+    private static final int CRYSTAL_LIT = 7;
+
+    /**
+     * The way home from the layer's floor is on the gauge before a crew needs it: a stock Badger with as much
+     * Lawrencium as it can lift climbs all of it on less than one tank, and an overloaded one has no mark at all.
+     */
+    @GameTest
+    public void aStockBadgerHasAMarkForTheClimbFromTheFloor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        double floor = 63 - CampaignBands.LAYER_5.minY();
+        PodEntity pod = TestEntities.create(PodRegistry.BADGER, level);
+        double tank = PodStats.of(pod).tankLitres();
+        while (PodLoad.of(pod).load() <= PodLoad.of(pod).climbLimit()) {
+            double litres = ReturnGauge.litresToClimb(pod, floor).orElse(Double.MAX_VALUE);
+            expect(
+                    helper,
+                    litres < tank,
+                    "a stock Badger with load %s needs %s L of %s for the climb from layer 5's floor",
+                    PodLoad.of(pod).load(),
+                    litres,
+                    tank);
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.LAWRENCIUM));
+        }
+        expect(
+                helper,
+                ReturnGauge.litresToClimb(pod, floor).isEmpty(),
+                "a Badger too heavy to climb has a mark for the climb");
         helper.succeed();
     }
 

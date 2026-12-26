@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.LightLayer;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -55,8 +54,7 @@ public final class FootGrips {
                 && !person.isCreative()
                 && !person.isSpectator()
                 && holder(person) == null
-                && person.level().getBrightness(LightLayer.BLOCK, person.blockPosition())
-                        < CreatureTuning.DEFAULT.litBlockLight()
+                && !Lit.at(person.level(), person.blockPosition())
                 && !HandLights.held(person)
                 && !DrawSources.litByFlare(person.level(), person.position())
                 && !DrawSources.inTowerLight(person.level(), person.position());

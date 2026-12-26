@@ -20,6 +20,6 @@ The way from the Basin down to the Lattice ([#2563](https://github.com/pkeppeler
 
 ## Consequences
 
-- `BreachWaterTest` opens the crust with a pod, with a convoy of three, by hand and through grained crust, watches the water for 8 seconds after, and fails on one wet cell under the plane or one lost source over it.
+- `BreachWaterTest` opens the crust with a pod, with a convoy of three, by hand and through grained crust, sets charges off round the hole, puts a block in it and takes it out, empties a cell of the pool and puts lava under the water. It watches the water for 8 seconds after each, and fails on one wet cell under the plane or one lost source over it. It does the same to the Basin as it generates.
 - The check runs on every fluid spread in the game. It compares two rows first, so it costs nothing measurable elsewhere.
 - A flooded layer above a dry one needs the same plane at its own floor. Only layer 4 has it.

@@ -116,10 +116,10 @@ final class TestSiteTable {
         row("BreachCrustMoversTest", 5, 31040, 31056, 32, 10, 31200, 31216);
         claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31206, 31210);
 
-        row("BreachWaterTest", 4, 32987, 33013, 40, 5, 32987, 33013);
-        claim("BreachWaterTest", 4, 33216, 33263, 33000, 33047);
-        row("BreachWaterTest", 5, 32987, 33013, 40, 5, 32987, 33013);
-        claim("BreachWaterTest", 5, 33216, 33263, 33000, 33047);
+        row("BreachWaterTest", 4, 32987, 33013, 40, 6, 32987, 33013);
+        claim("BreachWaterTest", 4, 33232, 33279, 33000, 33047);
+        row("BreachWaterTest", 5, 32987, 33013, 40, 6, 32987, 33013);
+        claim("BreachWaterTest", 5, 33232, 33279, 33000, 33047);
 
         claim("CampaignCrossingTest", 1, 21395, 21404, 21395, 21404);
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
