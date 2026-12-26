@@ -1,0 +1,123 @@
+package io.github.pkeppeler.deepcharter.test.support;
+
+import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The colony's hangar console with a charter's two pods in the bay, a pump and an ore processor beside them, for the
+ * presses whose pages say what they did (#2534): shared by {@code DoneOnScreenClientTest} and its evidence scenario.
+ */
+public final class DoneScene {
+    /** What the charter has. */
+    public static final long FUNDS = 100_000;
+
+    private DoneScene() {}
+
+    /** The console, the pump and the processor, and the charter's Mole and Prospector. */
+    public record Places(BlockPos console, BlockPos pump, BlockPos processor, UUID mole, UUID prospector) {}
+
+    /**
+     * Stands the player at the console of the built colony with a charter, its Mole (a drill and a hull, spoil in its
+     * hopper) and its Prospector with a worse drill in the bay.
+     */
+    // seats-pod: it stands pods in the bay with nobody aboard, so no seat waits on the light
+    public static Places stage(ClientGameTestContext context, TestServerContext server) {
+        ClientWait.until(context, "the client in the world", client -> client.player != null && client.level != null);
+        BlockPos console = server.computeOnServer(world -> {
+            TownPowers.wakeTown(world);
+            BlockPos at =
+                    HangarConsole.find(world).orElseThrow(() -> new AssertionError("the colony has no hangar console"));
+            ServerPlayer player = RefusalScene.player(world);
+            player.setPermanentlyInvulnerable(true);
+            Vec3 before = Vec3.atBottomCenterOf(at.west(2));
+            player.teleportTo(world.overworld(), before.x, before.y, before.z, Set.of(), 0f, 0f, true);
+            return at;
+        });
+        ClientWait.arrived(context, server);
+        server.runOnServer(world -> {
+            ServerPlayer player = RefusalScene.player(world);
+            require(Charters.found(world, player.getUUID(), "Done Crew").isEmpty(), "founding should succeed");
+            require(TestMoney.deposit(world, RefusalScene.charter(world), FUNDS).isEmpty(), "funding should succeed");
+        });
+        // tick-wait: founding puts the charter's first Mole in the bay a few ticks later
+        context.waitTicks(100);
+        return server.computeOnServer(world -> {
+            ServerPlayer player = RefusalScene.player(world);
+            CharterId charter = RefusalScene.charter(world);
+            PodEntity mole = Hangar.moleOf(world, player.getUUID())
+                    .orElseThrow(() -> new AssertionError("founding issued no Mole"));
+            PodEntity prospector = park(world, charter);
+            // The drill and the hull move to the Prospector, its own drill goes back, and the hull is over its cap.
+            PodComponents.install(mole, ComponentItems.mint(world, ComponentTrack.DRILL, 2, charter));
+            PodComponents.install(mole, ComponentItems.mint(world, ComponentTrack.HULL, 4, charter));
+            PodComponents.install(prospector, ComponentItems.mint(world, ComponentTrack.DRILL, 1, charter));
+            PodLining.modify(mole, state -> LiningStocks.withSpoil(state, 200));
+            BlockPos pump = player.blockPosition().north(2);
+            return new Places(console, pump, player.blockPosition().south(2), mole.getUUID(), prospector.getUUID());
+        });
+    }
+
+    private static PodEntity park(MinecraftServer server, CharterId charter) {
+        ServerLevel level = server.overworld();
+        BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
+        PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, level, EntitySpawnReason.TRIGGERED);
+        pod.setPos(Hangar.freeSlot(level, anchor, Chassis.PROSPECTOR).orElseThrow());
+        PodComponents.register(pod, charter);
+        level.addFreshEntity(pod);
+        return pod;
+    }
+
+    /** Opens the terminal that stands at {@code at}. */
+    public static void open(ClientGameTestContext context, BlockPos at) {
+        context.setScreen(() -> null);
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(at)));
+        ClientWait.until(context, "the terminal's page", client -> client.gui.screen() != null);
+    }
+
+    /** Waits for the page to say {@code words} in its own colour, not the refusal's. */
+    public static void awaitDone(ClientGameTestContext context, String words) {
+        ClientWait.until(
+                context,
+                "the page saying '" + words + "' in its own colour",
+                client -> client.gui.screen() != null
+                        && phosphor(client).contains(words)
+                        && !RefusalScene.refusals(client).contains(words),
+                RefusalScene::said);
+    }
+
+    /** What the page draws in its own colour, its rows joined. */
+    private static String phosphor(net.minecraft.client.Minecraft client) {
+        int colour = CrtTuning.current().phosphorColor();
+        return DrawnText.atCursor(RefusalScene.screen(client)).stream()
+                .filter(line -> line.color() == colour)
+                .map(DrawnText.Drawn::text)
+                .collect(Collectors.joining(" "));
+    }
+}

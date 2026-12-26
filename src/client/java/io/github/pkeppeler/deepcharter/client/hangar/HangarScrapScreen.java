@@ -86,7 +86,7 @@ public final class HangarScrapScreen extends HangarAskScreen {
      * Why nothing can be scrapped, unless the console's answer above has said something already: one reason at a time.
      */
     private List<String> why(Component reason) {
-        return view.notices().isEmpty() && !refused()
+        return view.notices().isEmpty() && !saying()
                 ? wrap(Component.literal(reason.getString().toUpperCase(Locale.ROOT)))
                 : List.of();
     }

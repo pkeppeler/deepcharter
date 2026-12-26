@@ -68,7 +68,7 @@ public final class WreckEvents {
     /**
      * Whether the wreck {@code pod}, standing at {@code pos} of {@code level}, is where it belongs, so it is not one to
      * go and find. Asked for loaded wrecks and for noted ones that are not loaded, so it takes no entity. One yes is
-     * enough. The hangar answers it for its derelict (#2565).
+     * enough. The hangar answers it for a wreck within its console's reach (#2573).
      */
     public static final Event<AtHome> AT_HOME =
             EventFactory.createArrayBacked(AtHome.class, listeners -> (server, pod, level, pos) -> {
