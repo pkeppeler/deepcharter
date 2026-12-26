@@ -28,7 +28,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -64,13 +63,16 @@ public final class DoneScene {
             return at;
         });
         ClientWait.arrived(context, server);
-        return server.computeOnServer(world -> {
+        server.runOnServer(world -> {
             ServerPlayer player = RefusalScene.player(world);
             require(Charters.found(world, player.getUUID(), "Done Crew").isEmpty(), "founding should succeed");
+            require(TestMoney.deposit(world, RefusalScene.charter(world), FUNDS).isEmpty(), "funding should succeed");
+        });
+        // tick-wait: founding puts the charter's first Mole in the bay a few ticks later
+        context.waitTicks(100);
+        return server.computeOnServer(world -> {
+            ServerPlayer player = RefusalScene.player(world);
             CharterId charter = RefusalScene.charter(world);
-            require(TestMoney.deposit(world, charter, FUNDS).isEmpty(), "funding should succeed");
-            HangarPods.derelict(world).ifPresent(PodEntity::discard);
-            // Founding put the charter's first Mole in the bay.
             PodEntity mole = world
                     .overworld()
                     .getEntitiesOfClass(
@@ -81,8 +83,8 @@ public final class DoneScene {
                                     .isPresent())
                     .stream()
                     .findFirst()
-                    .orElseGet(() -> park(world, PodRegistry.POD, Chassis.MOLE, charter));
-            PodEntity prospector = park(world, PodRegistry.PROSPECTOR, Chassis.PROSPECTOR, charter);
+                    .orElseThrow(() -> new AssertionError("founding issued no Mole"));
+            PodEntity prospector = park(world, charter);
             PodComponents.install(mole, ComponentItems.mint(world, ComponentTrack.DRILL, 2, charter));
             PodLining.modify(mole, state -> LiningStocks.withSpoil(state, 200));
             BlockPos pump = player.blockPosition().north(2);
@@ -90,12 +92,11 @@ public final class DoneScene {
         });
     }
 
-    private static PodEntity park(
-            MinecraftServer server, EntityType<? extends PodEntity> type, Chassis chassis, CharterId charter) {
+    private static PodEntity park(MinecraftServer server, CharterId charter) {
         ServerLevel level = server.overworld();
         BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
-        PodEntity pod = TestEntities.create(type, level, EntitySpawnReason.TRIGGERED);
-        pod.setPos(Hangar.freeSlot(level, anchor, chassis).orElseThrow());
+        PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, level, EntitySpawnReason.TRIGGERED);
+        pod.setPos(Hangar.freeSlot(level, anchor, Chassis.PROSPECTOR).orElseThrow());
         PodComponents.register(pod, charter);
         level.addFreshEntity(pod);
         return pod;
