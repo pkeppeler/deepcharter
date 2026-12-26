@@ -21,6 +21,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from java_scan import arguments, balanced, expression_end, skip_quoted, strip_comments
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = Path("src/gametest/java")
 ENVIRONMENTS = Path("src/gametest/resources/data/deepcharter-test/test_environment")
@@ -28,61 +30,35 @@ NAMESPACE = "deepcharter-test:"
 ISOLATED = NAMESPACE + "isolated_"
 ADVICE = "an environment is a batch of its own; give this test its own id and test_environment JSON"
 
-TOKEN = re.compile(r'"""(?:\\.|[^\\])*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/', re.DOTALL)
 PART = re.compile(r'\s*(?:"((?:\\.|[^"\\\n])*)"|([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)|[+()])\s*')
 CONSTANT = re.compile(r"\bString\s+(\w+)\s*=(?!=)")
 ANNOTATION = re.compile(r"@(?:[\w.]+\.)?GameTest\s*\(")
-ARGUMENT = re.compile(r"\benvironment\s*=")
+ARGUMENT = re.compile(r"environment\s*=")
 STATIC_IMPORT = re.compile(r"\bimport\s+static\s+(?:\w+\.)*(\w+)\.(\w+)\s*;")
-
-
-def without_comments(source: str) -> str:
-    """The source with comments blanked, newlines and literals kept."""
-    return TOKEN.sub(lambda m: re.sub(r"[^\n]", " ", m[0]) if m[0].startswith("/") else m[0], source)
-
-
-def end_of_expression(code: str, start: int) -> int:
-    """The index of the first `,`, `;` or closing parenthesis at or after `start` outside its own parentheses and literals."""
-    depth = 0
-    index = start
-    while index < len(code):
-        literal = TOKEN.match(code, index)
-        if literal:
-            index = literal.end()
-            continue
-        if code[index] == "(":
-            depth += 1
-        elif code[index] == ")":
-            if depth == 0:
-                break
-            depth -= 1
-        elif code[index] in ",;" and depth == 0:
-            break
-        index += 1
-    return index
-
-
-def arguments_of(code: str, start: int) -> str:
-    """The text of an argument list from just after its `(` to the matching `)`."""
-    end = end_of_expression(code, start)
-    while end < len(code) and code[end] != ")":
-        end = end_of_expression(code, end + 1)
-    return code[start:end]
 
 
 class Source:
     def __init__(self, path: Path, name: str, text: str):
         self.path = path
         self.name = name
-        self.code = without_comments(text)
+        self.code = strip_comments(text)
         self.constants: dict[str, list[str]] = {}
         for match in CONSTANT.finditer(self.code):
-            value = self.code[match.end():end_of_expression(self.code, match.end())].strip()
+            value = self.code[match.end():expression_end(self.code, match.end())].strip()
             self.constants.setdefault(match[1], []).append(value)
         self.imported = {member: owner for owner, member in STATIC_IMPORT.findall(self.code)}
 
     def literals(self) -> set[str]:
-        return {m[0][1:-1] for m in TOKEN.finditer(self.code) if m[0].startswith('"')}
+        found, index = set(), 0
+        while index < len(self.code):
+            if self.code[index] not in "\"'":
+                index += 1
+                continue
+            end = skip_quoted(self.code, index)
+            if self.code[index] == '"':
+                found.add(self.code[index + 1:end - 1])
+            index = end
+        return found
 
 
 class Unreadable(Exception):
@@ -144,11 +120,10 @@ def problems(root: Path) -> list[str]:
             writers.setdefault(literal, set()).add(source.name)
         written = [text for texts in source.constants.values() for text in texts]
         for annotation in ANNOTATION.finditer(source.code):
-            arguments = arguments_of(source.code, annotation.end())
-            argument = ARGUMENT.search(arguments)
-            if argument is None:
+            inner = source.code[annotation.end():balanced(source.code, annotation.end() - 1) - 1]
+            text = next((part[match.end():].strip() for part in arguments(inner) if (match := ARGUMENT.match(part))), None)
+            if text is None:
                 continue
-            text = arguments[argument.end():end_of_expression(arguments, argument.end())].strip()
             where = f"{source.name}:{source.code.count(chr(10), 0, annotation.start()) + 1}"
             try:
                 environment, taken = tree.value(text, source)
