@@ -109,7 +109,9 @@ public final class RefusalScene {
     }
 
     public static List<String> drawn(Minecraft client) {
-        return DrawnText.atCursor(screen(client)).stream().map(DrawnText.Drawn::text).toList();
+        return DrawnText.atCursor(screen(client)).stream()
+                .map(DrawnText.Drawn::text)
+                .toList();
     }
 
     public static Screen screen(Minecraft client) {

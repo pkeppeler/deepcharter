@@ -47,15 +47,11 @@ public class TerminalRefusalScenario extends EvidenceScenario {
             server.runOnServer(RefusalScene::fillPack);
             refused(context, "TANK $", "Your inventory is full", "fuel-pump");
 
-            // The default window's GUI scale of 2 makes this the 320 x 240 GUI, the narrowest there is.
-            context.getInput().resizeWindow(640, 480);
-            try {
-                RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
-                refused(context, "RESTORE", "or write yours off", "hangar-320");
-                context.setScreen(() -> null);
-            } finally {
-                context.getInput().resizeWindow(854, 480);
-            }
+            // The narrowest GUI there is, laid out in the corner of the frame.
+            RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
+            context.runOnClient(client -> RefusalScene.screen(client).resize(320, 240));
+            refused(context, "RESTORE", "or write yours off", "hangar-320");
+            context.setScreen(() -> null);
         }
     }
 
