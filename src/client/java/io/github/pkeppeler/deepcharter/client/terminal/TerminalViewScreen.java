@@ -82,6 +82,7 @@ public abstract class TerminalViewScreen extends CrtScreen {
     }
 
     /** Why the last press was refused, while the page says it. */
+    // test-seam: ContractTerminalClientTest reads which refusal stands without drawing a frame
     public final Optional<Component> refusal() {
         return refusal;
     }
