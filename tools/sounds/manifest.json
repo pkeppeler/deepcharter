@@ -127,6 +127,38 @@
     "ogg_sha256": "d2d1b6366932897b08b8d72801028e952bf9c4d2b1fe5ead8f3fb4baf10ca067",
     "pcm_sha256": "772bbb2aeb4186e50a1162f4a56fd788cd6e32c625e7b922e5a4dc9db4fb6e11"
   },
+  "creature/undertow_coil": {
+    "ogg_sha256": "8b596c57d3a24fedae18f2cccbc1087730b83ac2516e7fa1dabb9092ce97b346",
+    "pcm_sha256": "e66d1d0262cc0255547c6939cf5c7b7bcea89f70ea164ab28e3c588fda84215a"
+  },
+  "creature/undertow_cut": {
+    "ogg_sha256": "74e4ea721e2ea5731a433a2b330e082350b1aa517c227d91f2b0df89f55db8fb",
+    "pcm_sha256": "06ce5de5b2b249eddd47050828481decb6c882b823e360157d92cd6c4dc2c632"
+  },
+  "creature/undertow_draw": {
+    "ogg_sha256": "19ae378698b96a79ddfedaae421449457bec6c2642922582272c3cd2fccc144f",
+    "pcm_sha256": "5bdae30265b3d8c0280b54b34cd69b0e6469e2ae6db5c2d8ba3131a1aafd326e"
+  },
+  "creature/undertow_hurt": {
+    "ogg_sha256": "ff519b03a04a9661a113d983484bdb373270bd5b5224093c9e02f562f00746a7",
+    "pcm_sha256": "90b49c9c1946901623f6e3a272574d6c9377072770acd92376ad6fa24b6ed3e2"
+  },
+  "creature/undertow_sink": {
+    "ogg_sha256": "b90286d8f7f037d4c2991f606573fdc5f003faeeffde57156daf1f45b7bff04d",
+    "pcm_sha256": "3b85679cc23d5e5816ec42a78a0fed03e5a51e9a97183da573286a10499eae5e"
+  },
+  "creature/undertow_stir": {
+    "ogg_sha256": "dc2ae80508bc23b56f65c7bb7bef8ec0c95a7ffe597d20b6a2335ae45ef1f701",
+    "pcm_sha256": "3553ed7f99b18f79b62119dae28e7cb7c553f4f2435116fc1b1c514fb64b7a3f"
+  },
+  "creature/undertow_throw": {
+    "ogg_sha256": "f902707e5ae2dfac7031519f199136997741794626169a7f3b0b3ffeee8445ad",
+    "pcm_sha256": "a2d48dcda90ef38ccb5415e3194dfdbb667d6fc3aee9bf8e395f845889f8098a"
+  },
+  "creature/undertow_wall": {
+    "ogg_sha256": "5840f5ebe184804c991e25640a1fb77bf32ba0552f922e6b550085b8b57b7f1c",
+    "pcm_sha256": "da8bcb7055fc7825ef51ff3bb939361e93bc9514220a1cd7ecfb276a812465e2"
+  },
   "drill/blocked": {
     "ogg_sha256": "fe33bfe4027ab7569718075445a73b1b0b0d6f265142e50c22a70d696cdeb5db",
     "pcm_sha256": "c5ed2c6fceeb558c708bff973d40e5f1dc795ddd49961f095d8d70f7de07e033"

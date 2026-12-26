@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
  * @param catalogue the size and place of the parts catalogue and its recipe panel, beside the inventory
  * @param readout the block name and hint above the hotbar
  * @param sonar the navigator's sonar scope
+ * @param undertow the Undertow on that scope, and the silt of its water (#922)
  * @param suit the suit gauge: the timer of a person on foot
  * @param continuity the Continuity Event: the skull that laughs at a person who has died, and its timings
  * @param marker the marker toward a place, such as the player's own wreck (#2262)
@@ -53,6 +54,7 @@ public record UiTheme(
         CatalogueLook catalogue,
         ReadoutLook readout,
         SonarLook sonar,
+        UndertowLook undertow,
         SuitLook suit,
         ContinuityLook continuity,
         MarkerLook marker,
@@ -76,6 +78,7 @@ public record UiTheme(
             "catalogue",
             "readout",
             "sonar",
+            "undertow",
             "suit",
             "continuity",
             "marker",
@@ -129,6 +132,7 @@ public record UiTheme(
                 CatalogueLook.of(area(areas, "catalogue")),
                 ReadoutLook.of(area(areas, "readout")),
                 SonarLook.of(area(areas, "sonar")),
+                UndertowLook.of(area(areas, "undertow")),
                 SuitLook.of(area(areas, "suit")),
                 ContinuityLook.of(area(areas, "continuity")),
                 MarkerLook.of(area(areas, "marker")),

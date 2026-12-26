@@ -88,5 +88,13 @@
   "subtitles.deepcharter.light.fizzle": "A fuse fizzles",
   "subtitles.deepcharter.light.low": "A light tower runs low",
   "subtitles.deepcharter.light.out": "A light goes out",
-  "subtitles.deepcharter.creature.retained_dread": "Something holds on"
+  "subtitles.deepcharter.creature.retained_dread": "Something holds on",
+  "subtitles.deepcharter.creature.undertow_stir": "The deep water turns over",
+  "subtitles.deepcharter.creature.undertow_draw": "Water rushes toward something still",
+  "subtitles.deepcharter.creature.undertow_coil": "Something coils round the hull",
+  "subtitles.deepcharter.creature.undertow_cut": "A coil is cut",
+  "subtitles.deepcharter.creature.undertow_hurt": "Something vast bellows",
+  "subtitles.deepcharter.creature.undertow_throw": "Water is thrown outward",
+  "subtitles.deepcharter.creature.undertow_wall": "A pod strikes rock",
+  "subtitles.deepcharter.creature.undertow_sink": "Something vast sinks"
 }

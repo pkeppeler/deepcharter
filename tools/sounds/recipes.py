@@ -697,6 +697,111 @@ def _world(out, tail, wet, level=0.65):
 DESK_BELL = ((1.0, 1.0, 0.3), (2.0, 0.45, 0.2), (2.42, 0.35, 0.15), (3.01, 0.2, 0.1), (4.2, 0.12, 0.06))
 
 
+def _bulk(count, start, end, wobble):
+    """Something as wide as the cavern moves: a low tone that bends from `start` to `end` Hz and folds on itself."""
+    return [math.sin(p + 0.9 * math.sin(0.5 * p) + wobble * math.sin(0.13 * p)) for p in dsp.phase_of(dsp.ramp(count, start, end))]
+
+
+def _rush(rng, count, start, end, q=0.9):
+    """Water on the move: noise whose band goes from `start` to `end` Hz, uneven as a stream is."""
+    swept = dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, start, end), q)
+    uneven = [0.75 + 0.15 * a + 0.1 * b for a, b in zip(dsp.sine(count, 1.7), dsp.sine(count, 4.3, 1.0))]
+    return dsp.times(swept, uneven)
+
+
+def undertow_stir():
+    """The Undertow wakes (#922): a groan from the bottom of the water, twice, and stones that roll after it."""
+    rng = random.Random(9220)
+    out = [0.0] * dsp.seconds(5.0)
+    for at, start, end, level in ((0.0, 41, 58, 1.0), (2.1, 55, 36, 0.8)):
+        count = dsp.seconds(2.6)
+        _place(out, at, dsp.times(_bulk(count, start, end, 0.6), dsp.swell(count, 1.3)), level)
+    for at, level in ((1.7, 0.3), (2.0, 0.22), (2.5, 0.28), (3.4, 0.16), (3.8, 0.1)):
+        _place(out, at, _thump(rng, dsp.seconds(0.4), 88, 0.07), level)
+    return _world(out, 1.8, 0.5)
+
+
+def undertow_draw():
+    """It lies still and breathes the water in (#922): a rush that climbs and thickens over a low hum."""
+    rng = random.Random(9221)
+    count = dsp.seconds(4.5)
+    rise = [min(1.0, i / (RATE * 3.2)) ** 1.5 for i in range(count)]
+    out = dsp.plus(
+        dsp.times(_rush(rng, count, 160, 520), rise),
+        dsp.scale(dsp.times(_bulk(count, 46, 52, 0.3), rise), 0.5),
+    )
+    return _world(dsp.fade(out, 0.2, 0.9), 0.8, 0.3)
+
+
+def undertow_coil():
+    """It closes round a pod (#922): three heavy turns laid on the hull, and plates that complain."""
+    rng = random.Random(9222)
+    out = [0.0] * dsp.seconds(2.2)
+    for at, freq in ((0.0, 74), (0.42, 66), (0.8, 58)):
+        _place(out, at, _thump(rng, dsp.seconds(0.6), freq, 0.13), 1.0)
+        slide = dsp.seconds(0.4)
+        _place(out, at, dsp.times(_rush(rng, slide, 420, 240, 1.4), dsp.swell(slide, 1.2)), 0.5)
+    plates = dsp.seconds(1.2)
+    strain = dsp.times(dsp.filt(dsp.noise(rng, plates), "bp", dsp.ramp(plates, 310, 245), 14), [0.2 + 0.8 * abs(v) ** 4 for v in dsp.sine(plates, 4.5)])
+    _place(out, 0.95, dsp.times(strain, dsp.swell(plates, 1.0)), 1.4)
+    return _world(out, 0.5, 0.25)
+
+
+def undertow_cut():
+    """The drill parts a coil (#922): a tight rope of flesh gives, and its weight slides off the hull."""
+    rng = random.Random(9223)
+    out = [0.0] * dsp.seconds(1.0)
+    give = dsp.seconds(0.4)
+    rope = [math.sin(p) + 0.5 * math.sin(1.51 * p) for p in dsp.phase_of(dsp.ramp(give, 210, 84))]
+    _place(out, 0.0, dsp.times(rope, dsp.decay(give, 0.09)), 0.9)
+    tear = dsp.seconds(0.14)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, tear), "bp", 900, 0.8), dsp.decay(tear, 0.03)), 0.8)
+    slide = dsp.seconds(0.7)
+    _place(out, 0.18, dsp.times(_rush(rng, slide, 380, 170, 1.2), dsp.swell(slide, 1.4)), 0.7)
+    return _world(out, 0.4, 0.25)
+
+
+def undertow_hurt():
+    """A charge hurts it (#922): a long bellow under water that breaks upward."""
+    count = dsp.seconds(2.8)
+    shudder = [0.7 + 0.3 * v for v in dsp.sine(count, 8.0)]
+    bellow = dsp.times(dsp.times(_bulk(count, 58, 128, 1.1), shudder), [min(1.0, i / (RATE * 0.12)) * math.exp(-i / (RATE * 1.0)) for i in range(count)])
+    out = [0.0] * dsp.seconds(3.0)
+    _place(out, 0.0, bellow, 1.0)
+    _place(out, 0.05, dsp.scale(dsp.filt(bellow, "hp", 180, 0.7), 0.8), 0.7)
+    return _world(out, 1.5, 0.45)
+
+
+def undertow_throw():
+    """It throws the water off (#922): a wall of water that starts at full weight and spends itself."""
+    rng = random.Random(9224)
+    count = dsp.seconds(2.2)
+    spent = [min(1.0, i / (RATE * 0.08)) * math.exp(-i / (RATE * 0.75)) for i in range(count)]
+    out = dsp.plus(dsp.times(_rush(rng, count, 620, 140), spent), dsp.scale(dsp.times(_bulk(count, 70, 34, 0.2), spent), 0.6))
+    return _world(out, 0.8, 0.3)
+
+
+def undertow_wall():
+    """A pod the water has thrown strikes rock (#922): a hull's blunt knock, and gravel."""
+    rng = random.Random(9225)
+    out = [0.0] * dsp.seconds(1.1)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.5), 92, 0.11), 1.0)
+    ring = dsp.seconds(0.6)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, ring), "bp", 460, 8), dsp.decay(ring, 0.14)), 1.2)
+    for at, level in ((0.2, 0.2), (0.29, 0.14), (0.43, 0.16), (0.6, 0.08)):
+        _place(out, at, _thump(rng, dsp.seconds(0.15), 210, 0.02), level)
+    return _world(out, 0.3, 0.2)
+
+
+def undertow_sink():
+    """It goes down into the deep water (#922): the groan of its waking, falling until there is only the water."""
+    rng = random.Random(9226)
+    count = dsp.seconds(6.0)
+    falling = dsp.times(_bulk(count, 66, 28, 0.6), [min(1.0, i / (RATE * 0.5)) * (1 - i / count) ** 1.6 for i in range(count)])
+    water = dsp.times(_rush(rng, count, 420, 110), dsp.swell(count, 1.4))
+    return _world(dsp.plus(falling, dsp.scale(water, 0.45)), 2.0, 0.5)
+
+
 def tally_take():
     """A Tally takes its sample (#1450): a counter ticks over, a receipt is stamped, a desk bell rings."""
     rng = random.Random(1450)
@@ -1676,6 +1781,14 @@ RECIPES = {
     "continuity/lamp_out": lamp_out,
     "light/out": light_out,
     "creature/tally_take": tally_take,
+    "creature/undertow_stir": undertow_stir,
+    "creature/undertow_draw": undertow_draw,
+    "creature/undertow_coil": undertow_coil,
+    "creature/undertow_cut": undertow_cut,
+    "creature/undertow_hurt": undertow_hurt,
+    "creature/undertow_throw": undertow_throw,
+    "creature/undertow_wall": undertow_wall,
+    "creature/undertow_sink": undertow_sink,
     "creature/tally_click_1": tally_click_1,
     "creature/tally_click_2": tally_click_2,
     "creature/tally_clamp": tally_clamp,
@@ -1738,6 +1851,14 @@ MONO = frozenset(
         "layer/cave_in",
         "surface/lander_fall",
         "creature/tally_take",
+        "creature/undertow_stir",
+        "creature/undertow_draw",
+        "creature/undertow_coil",
+        "creature/undertow_cut",
+        "creature/undertow_hurt",
+        "creature/undertow_throw",
+        "creature/undertow_wall",
+        "creature/undertow_sink",
         "creature/tally_click_1",
         "creature/tally_click_2",
         "creature/tally_clamp",

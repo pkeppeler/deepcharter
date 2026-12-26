@@ -23,5 +23,16 @@
   "creature.deepcharter.foot_grab": "Something holds you: slowed, hunger draining. Strike it off.",
   "creature.deepcharter.foot_dead": "It is gone. You are free of it.",
   "creature.deepcharter.tower_release": "It lets go and backs out of the tower's light",
-  "creature.deepcharter.foot_first": "The Retained come to anyone in the dark with no light in hand. One that holds you slows you as if you carried ore and drains your hunger down to a floor, never to starving. It never hurts you. It lets go only when it is killed, by a blow from you or a crewmate. A light in hand keeps one off, but does not free you once it has hold."
+  "creature.deepcharter.foot_first": "The Retained come to anyone in the dark with no light in hand. One that holds you slows you as if you carried ore and drains your hunger down to a floor, never to starving. It never hurts you. It lets go only when it is killed, by a blow from you or a crewmate. A light in hand keeps one off, but does not free you once it has hold.",
+  "creature.deepcharter.undertow_guards": "The water holds it fast. Drive the Undertow down first.",
+  "creature.deepcharter.undertow_wakes": "The deep water turns over. Something as wide as the cavern is in it, and only sonar shows it. It lies still while it draws the water in: put your charges into it then. Rock between you and it stops the current.",
+  "creature.deepcharter.undertow_stirs": "It stirs in the deep water. Get near rock.",
+  "creature.deepcharter.undertow_pulls": "The water drags at you. Get behind rock.",
+  "creature.deepcharter.undertow_ping": "It lies still and draws. Ping, and mark it for a charge.",
+  "creature.deepcharter.undertow_fire": "It lies still and draws. Put a charge on the mark.",
+  "creature.deepcharter.undertow_coils": "It coils round the pod. The pilot's drill cuts it.",
+  "creature.deepcharter.undertow_wall": "The water throws the pod into the rock.",
+  "creature.deepcharter.undertow_struck": "The charge hurts it. Blows left to drive it down: %s",
+  "creature.deepcharter.undertow_cut_free": "Cut free, and it feels it. Blows left to drive it down: %s",
+  "creature.deepcharter.undertow_over": "The Undertow goes down into the deep water and does not come back up. What it lay round is yours to take."
 }

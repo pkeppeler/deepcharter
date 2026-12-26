@@ -149,5 +149,17 @@
   "hud.deepcharter.pod.water_drag": "WATER DRAG  DRIVE %s%%",
   "key.deepcharter.line_slab": "Line the slab with slag brick",
   "label.deepcharter.pod.theirs": "%1$s, %2$s's",
-  "label.deepcharter.pod.yours": "%s, yours"
+  "label.deepcharter.pod.yours": "%s, yours",
+  "hud.deepcharter.pod.undertow_stirs": "THE DEEP WATER STIRS: %s S",
+  "hud.deepcharter.pod.undertow_drifts": "SILT DRIFTS: PULL IN %s S",
+  "hud.deepcharter.pod.undertow_pulls": "THE WATER PULLS THE POD IN",
+  "hud.deepcharter.pod.undertow_pulls_fix": "GET BEHIND ROCK, OR SPRINT AWAY",
+  "hud.deepcharter.pod.undertow_sheltered": "HELD FAST: THE WATER GOES BY",
+  "hud.deepcharter.pod.undertow_coils": "COILS %s: CRUSHED IN %s S",
+  "hud.deepcharter.pod.undertow_crushes": "COILS %s: THE HULL IS CRUSHED",
+  "hud.deepcharter.pod.undertow_cut_fix": "CUT THEM: HOLD %s",
+  "hud.deepcharter.pod.undertow_dry_fix": "NO POWER: IT WILL LET GO",
+  "hud.deepcharter.pod.undertow_gathers": "IT THRASHES: THROWN IN %s S",
+  "hud.deepcharter.pod.undertow_gathers_fix": "ROCK AT YOUR BACK, OR DRILL IN",
+  "hud.deepcharter.pod.undertow_throws": "THE WATER THROWS THE POD"
 }

@@ -9,10 +9,13 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.UnaryOperator;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -20,7 +23,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * How far each charter has driven the Undertow down (#922), saved with the world, so that a crew that dies, leaves or
+ * How far each charter has driven the Undertow down, and where it is awake (#922), saved with the world, so that a crew that dies, leaves or
  * stops the server finds it as far down as it was. A charter with no record has not met it. Data of another version
  * loads as unreadable and is written back unchanged.
  */
@@ -60,32 +63,42 @@ public final class UndertowData extends SavedData {
                 .apply(instance, (charter, driven, heard) -> new Entry(charter, new Record(driven, heard))));
     }
 
-    private static final MapCodec<List<Entry>> BODY = Entry.CODEC.listOf().fieldOf("charters");
+    /** What is saved: each charter's record, and the lairs in which it is awake. */
+    private record Saved(List<Entry> charters, List<GlobalPos> awake) {
+        private static final MapCodec<Saved> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                        Entry.CODEC.listOf().fieldOf("charters").forGetter(Saved::charters),
+                        GlobalPos.CODEC.listOf().fieldOf("awake").forGetter(Saved::awake))
+                .apply(instance, Saved::new));
+    }
+
+    /** The live state. */
+    private record Live(Map<CharterId, Record> records, Set<GlobalPos> awake) {}
+
     public static final Codec<UndertowData> CODEC =
-            Versioned.codec(VERSION, BODY).xmap(UndertowData::new, UndertowData::versioned);
+            Versioned.codec(VERSION, Saved.CODEC).xmap(UndertowData::new, UndertowData::versioned);
     // Datafixer type: as for CharterData (ADR 0007).
     public static final SavedDataType<UndertowData> TYPE =
             new SavedDataType<>(ID, UndertowData::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
-    private final SavedState<Map<CharterId, Record>> state;
+    private final SavedState<Live> state;
 
     public UndertowData() {
-        this.state = SavedState.fresh(ID, VERSION, new LinkedHashMap<>());
+        this.state = SavedState.fresh(ID, VERSION, new Live(new LinkedHashMap<>(), new LinkedHashSet<>()));
     }
 
-    private UndertowData(Versioned<List<Entry>> loaded) {
-        this.state = SavedState.load(ID, VERSION, loaded, entries -> {
+    private UndertowData(Versioned<Saved> loaded) {
+        this.state = SavedState.load(ID, VERSION, loaded, saved -> {
             Map<CharterId, Record> records = new LinkedHashMap<>();
-            entries.forEach(entry -> records.put(entry.charter(), entry.record()));
-            return records;
+            saved.charters().forEach(entry -> records.put(entry.charter(), entry.record()));
+            return new Live(records, new LinkedHashSet<>(saved.awake()));
         });
     }
 
-    private Versioned<List<Entry>> versioned() {
-        return state.versioned(records -> {
+    private Versioned<Saved> versioned() {
+        return state.versioned(live -> {
             List<Entry> entries = new ArrayList<>();
-            records.forEach((charter, record) -> entries.add(new Entry(charter, record)));
-            return entries;
+            live.records().forEach((charter, record) -> entries.add(new Entry(charter, record)));
+            return new Saved(entries, List.copyOf(live.awake()));
         });
     }
 
@@ -98,17 +111,33 @@ public final class UndertowData extends SavedData {
     /** What {@code charter} has done. Data that cannot be read says nothing yet: it wakes, and can be driven down. */
     public static Record of(MinecraftServer server, CharterId charter) {
         return readable(server)
-                .map(data -> data.state.orThrow().getOrDefault(charter, Record.NONE))
+                .map(data -> data.state.orThrow().records().getOrDefault(charter, Record.NONE))
                 .orElse(Record.NONE);
     }
 
     static void update(MinecraftServer server, CharterId charter, UnaryOperator<Record> change) {
         readable(server).ifPresent(data -> {
-            Map<CharterId, Record> records = data.state.orThrow();
+            Map<CharterId, Record> records = data.state.orThrow().records();
             Record before = records.getOrDefault(charter, Record.NONE);
             Record after = change.apply(before);
             if (!after.equals(before)) {
                 records.put(charter, after);
+                data.setDirty();
+            }
+        });
+    }
+
+    /** The lairs in which it is awake. */
+    static List<GlobalPos> awake(MinecraftServer server) {
+        return readable(server)
+                .map(data -> List.copyOf(data.state.orThrow().awake()))
+                .orElse(List.of());
+    }
+
+    static void setAwake(MinecraftServer server, GlobalPos lair, boolean awake) {
+        readable(server).ifPresent(data -> {
+            Set<GlobalPos> lairs = data.state.orThrow().awake();
+            if (awake ? lairs.add(lair) : lairs.remove(lair)) {
                 data.setDirty();
             }
         });

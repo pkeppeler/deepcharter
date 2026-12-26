@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
+
 /**
  * Server entry point for the creature feature, called from DeepCharter. Issues: #83.
  * Each part of the feature registers itself from here, one line per part.
@@ -16,5 +18,6 @@ public final class CreatureInit {
         DrawSources.init();
         FootGrips.init();
         Tallies.init();
+        Undertow.init();
     }
 }

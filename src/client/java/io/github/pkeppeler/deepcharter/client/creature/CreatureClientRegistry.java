@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.creature;
 
+import io.github.pkeppeler.deepcharter.client.creature.undertow.UndertowSilt;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 
@@ -14,5 +15,6 @@ public final class CreatureClientRegistry {
         EntityRendererRegistry.register(CreatureRegistry.TALLY, TallyRenderer::new);
         SporeGasParticles.register();
         DrifterPuffs.register();
+        UndertowSilt.register();
     }
 }

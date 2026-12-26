@@ -1,0 +1,243 @@
+package io.github.pkeppeler.deepcharter.creature.undertow;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.SonarEvents;
+import io.github.pkeppeler.deepcharter.pod.SonarKind;
+import io.github.pkeppeler.deepcharter.pod.SonarPing;
+import io.github.pkeppeler.deepcharter.pod.SonarTuning;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The Undertow (#922, CREATURES.md section 6): the shape in the Basin's water, which guards the Lymphium. It has no
+ * entity and no blocks: it is where {@link UndertowFight} says it is, a navigator's ping shows it, and its current and
+ * its coils are all that touches a pod.
+ *
+ * <p>Two things wake it. A charter's first drilling of the Basin's crust does, once ever, so that crossing the breach is
+ * no toll; and a hand on the Lymphium does, until that charter has driven it down ({@link #guards}). A lair that is
+ * awake is saved ({@link UndertowData}), so a restart finds it awake.
+ */
+public final class Undertow {
+    /** The layer and the zone it lies in: the Basin. */
+    public static final int LAYER = 4;
+
+    public static final int ZONE = 3;
+
+    /** The lairs awake in each level. Server thread only. */
+    private static final Map<ResourceKey<Level>, List<UndertowFight>> AWAKE = new HashMap<>();
+
+    private Undertow() {}
+
+    public static void init() {
+        UndertowSigns.init();
+        ServerLifecycleEvents.SERVER_STARTED.register(Undertow::wakeAgain);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> AWAKE.clear());
+        ServerTickEvents.END_LEVEL_TICK.register(Undertow::tick);
+        PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, Undertow::hearTheBreach);
+        SonarEvents.COLLECT.register(Undertow::echo);
+        SonarEvents.PINGED.register(Undertow::picture);
+    }
+
+    /** Whether {@code y} of {@code level} is in the Basin. */
+    static boolean inBasin(Level level, int y) {
+        return Zones.of(level, y)
+                .filter(zone -> zone.layer() == LAYER && zone.index() == ZONE)
+                .isPresent();
+    }
+
+    private static List<UndertowFight> awake(ServerLevel level) {
+        return AWAKE.getOrDefault(level.dimension(), List.of());
+    }
+
+    /** The lair whose waters {@code at} is in, the nearest where two meet. */
+    static Optional<UndertowFight> near(ServerLevel level, Vec3 at) {
+        return awake(level).stream()
+                .filter(fight -> fight.covers(level, at))
+                .min(Comparator.comparingDouble(fight -> fight.lair().distToCenterSqr(at)));
+    }
+
+    /** The lairs that were awake when the server stopped are awake again. */
+    private static void wakeAgain(MinecraftServer server) {
+        for (GlobalPos lair : UndertowData.awake(server)) {
+            ServerLevel level = server.getLevel(lair.dimension());
+            if (level != null) {
+                rouse(level, lair.pos());
+            }
+        }
+    }
+
+    /** Wakes it at {@code at}, unless it is awake there already. */
+    // test-seam: the tests of the fight wake it without a crew's hand on what it guards
+    public static void wake(ServerLevel level, BlockPos at) {
+        if (near(level, Vec3.atCenterOf(at)).isEmpty() && rouse(level, at)) {
+            UndertowData.setAwake(level.getServer(), GlobalPos.of(level.dimension(), at), true);
+            DeepCharter.LOGGER.info(
+                    "The Undertow wakes at {} in {}", at, level.dimension().identifier());
+        }
+    }
+
+    private static boolean rouse(ServerLevel level, BlockPos at) {
+        Optional<LayerChain.Band> band = LayerChain.layerAt(level, at.getY()).filter(layer -> layer.layer() == LAYER);
+        if (band.isEmpty()) {
+            return false;
+        }
+        UndertowFight fight = new UndertowFight(level, at.immutable(), Zones.span(band.get(), ZONE));
+        AWAKE.computeIfAbsent(level.dimension(), key -> new ArrayList<>()).add(fight);
+        UndertowSound.STIR.at(level, Vec3.atCenterOf(at));
+        for (ServerPlayer player : fight.crew(level)) {
+            player.sendSystemMessage(Component.translatable("creature.deepcharter.undertow_wakes"));
+        }
+        return true;
+    }
+
+    private static void tick(ServerLevel level) {
+        for (UndertowFight fight : List.copyOf(awake(level))) {
+            if (!fight.tick(level)) {
+                end(level, fight);
+            }
+        }
+    }
+
+    /**
+     * A pod drills at the Basin's crust: that is loud enough to wake it, once for each charter. The bore keeps the pod
+     * from all it does, so a crew always gets through.
+     */
+    private static void hearTheBreach(PodEntity pod) {
+        if (!pod.drilling()
+                || pod.drillDirection() != Direction.DOWN
+                || !(pod.level() instanceof ServerLevel level)
+                || !inBasin(level, pod.getBlockY())
+                || !level.getBlockState(pod.blockPosition().below()).is(LayerBlocks.BREACH_CRUST)
+                || !(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
+            return;
+        }
+        MinecraftServer server = level.getServer();
+        Charters.readableCharterOf(server, pilot.getUUID()).map(Charter::id).ifPresent(charter -> {
+            UndertowData.Record record = UndertowData.of(server, charter);
+            if (!record.heard() && !record.isBeaten()) {
+                UndertowData.update(server, charter, was -> new UndertowData.Record(was.driven(), true));
+                wake(level, pod.blockPosition());
+            }
+        });
+    }
+
+    /**
+     * Whether what lies at {@code at} is not yet {@code taker}'s to take: their charter has not driven the Undertow
+     * down. Asking wakes it there and tells them why. What lies in the Basin and gates the upgrade ladder asks this
+     * before it is broken or picked up.
+     */
+    public static boolean guards(ServerPlayer taker, BlockPos at) {
+        ServerLevel level = taker.level();
+        MinecraftServer server = level.getServer();
+        Optional<CharterId> charter =
+                Charters.readableCharterOf(server, taker.getUUID()).map(Charter::id);
+        if (taker.isCreative()
+                || !inBasin(level, at.getY())
+                || charter.filter(id -> UndertowData.of(server, id).isBeaten()).isPresent()) {
+            return false;
+        }
+        wake(level, at);
+        taker.sendOverlayMessage(Component.translatable("creature.deepcharter.undertow_guards"));
+        return true;
+    }
+
+    /** A charge has gone off in {@code volume}: it hurts it where its body is near. */
+    public static void blasted(ServerLevel level, AABB volume) {
+        for (UndertowFight fight : List.copyOf(awake(level))) {
+            if (fight.struckBy(level, volume)) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * What a ping returns of it: one contact that moved, where its body is nearest, or its mouth while it lies still,
+     * which is where a charge does the most good. That is what the navigator marks.
+     */
+    private static void echo(SonarPing ping, SonarEvents.Sink sink) {
+        for (UndertowFight fight : awake(ping.level())) {
+            Vec3 from = ping.origin();
+            Vec3 shown = fight.mouth()
+                    .orElseGet(() -> fight.body().points().stream()
+                            .min(Comparator.comparingDouble(point -> point.distanceToSqr(from)))
+                            .orElseThrow());
+            if (shown.distanceTo(from) <= ping.rangeBlocks()) {
+                sink.add(SonarKind.MOVED, BlockPos.containing(shown));
+            }
+        }
+    }
+
+    /** The scope draws the body itself: the parts of it in range, over those of the ping before. */
+    private static void picture(SonarPing ping) {
+        PodEntity pod = ping.pod();
+        UndertowSigns.Picture before = UndertowSigns.picture(pod);
+        List<UndertowSigns.Part> seen = new ArrayList<>();
+        Optional<Vec3> mouth = Optional.empty();
+        for (UndertowFight fight : awake(ping.level())) {
+            List<UndertowSigns.Part> parts = fight.seenFrom(ping.origin(), ping.rangeBlocks());
+            seen.addAll(parts);
+            if (!parts.isEmpty() && mouth.isEmpty()) {
+                mouth = fight.mouth();
+            }
+        }
+        if (seen.isEmpty() && before.body().isEmpty() && before.before().isEmpty()) {
+            return;
+        }
+        long now = ping.level().getGameTime();
+        // A picture older than its echoes would last on the scope is no ghost of anything.
+        boolean fresh = now - before.at() <= 2L * SonarTuning.DEFAULT.lifetimeTicks();
+        pod.setAttached(
+                UndertowSigns.PICTURE,
+                Versioned.of(new UndertowSigns.Picture(now, seen, fresh ? before.body() : List.of(), mouth)));
+    }
+
+    /** Its middle line where it is awake near {@code at}, head first; empty where it sleeps. */
+    // test-seam: nothing else shows where it is, and the tests hold what a ping shows to it
+    public static List<Vec3> body(ServerLevel level, Vec3 at) {
+        return near(level, at).map(fight -> fight.body().points()).orElse(List.of());
+    }
+
+    /** Where it draws from near {@code at}, while it lies still. */
+    // test-seam: as for the body
+    public static Optional<Vec3> mouth(ServerLevel level, Vec3 at) {
+        return near(level, at).flatMap(UndertowFight::mouth);
+    }
+
+    /** Puts it to sleep near {@code at}. */
+    // test-seam: a test leaves its hall to the next with the water still
+    public static void sleep(ServerLevel level, Vec3 at) {
+        near(level, at).ifPresent(fight -> end(level, fight));
+    }
+
+    private static void end(ServerLevel level, UndertowFight fight) {
+        fight.vanish();
+        AWAKE.getOrDefault(level.dimension(), new ArrayList<>()).remove(fight);
+        UndertowData.setAwake(level.getServer(), GlobalPos.of(level.dimension(), fight.lair()), false);
+    }
+}
