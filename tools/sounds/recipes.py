@@ -873,8 +873,9 @@ def limpet_crack():
         _place(out, at, _tick(rng, 0.05, 1700, 0.008), 1.0 * level)
         _place(out, at, _thump(rng, dsp.seconds(0.2), 180, 0.03), 0.8 * level)
     hiss = dsp.seconds(0.8)
-    _place(out, 0.1, dsp.times(dsp.filt(dsp.noise(rng, hiss), "bp", 1400, 0.8), dsp.decay(hiss, 0.25)), 0.5)
-    return _world(out, 0.4, 0.15)
+    _place(out, 0.1, dsp.times(dsp.filt(dsp.noise(rng, hiss), "bp", 1400, 0.8), dsp.decay(hiss, 0.3)), 0.9)
+    # Driven, so that a warning about a life is a little louder than `suit_warning`, and still under `suit_critical`.
+    return _world(dsp.shape(dsp.normalize(Clip(out, out), 1.0).left, 2.0), 0.4, 0.15, 0.47)
 
 
 def arm_reach():

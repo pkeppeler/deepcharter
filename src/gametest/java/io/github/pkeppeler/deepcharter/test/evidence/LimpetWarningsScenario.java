@@ -115,7 +115,11 @@ public class LimpetWarningsScenario extends EvidenceScenario {
                 singleplayer,
                 new PodLimpets.State(List.of(old, fresh), 0, 0, press - 1),
                 "limpet-warning-hull-eaten");
-        onPod(singleplayer, pod -> PodLimpets.pry(pod, HullSpot.LEFT));
+        // The pod bores on with one on its side: the rock shuts it in, and the way off changes.
+        singleplayer.getServer().runOnServer(server -> LimpetScene.bore(LimpetScene.level(server)));
+        set(context, singleplayer, new PodLimpets.State(List.of(fresh), 0, 0, 0), "limpet-warning-shut-in");
+        singleplayer.getServer().runOnServer(server -> LimpetScene.build(LimpetScene.level(server)));
+        set(context, singleplayer, new PodLimpets.State(List.of(old), 0, 0, 2), "limpet-warning-last-one");
         onPod(singleplayer, pod -> PodLimpets.pry(pod, HullSpot.BACK));
         context.waitTicks(SETTLE_TICKS / 2); // tick-wait: the last line shows
         screenshot(context, "limpet-warning-seals-hold-again");

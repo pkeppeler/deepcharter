@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
@@ -288,17 +289,22 @@ public final class PodStatusHud {
         if (pod.getPassengers().stream().anyMatch(rider -> PodSeat.isOperator(pod, rider))) {
             return Component.translatable("hud.deepcharter.pod.limpets_fix_arm");
         }
-        if (hot > 0) {
+        // A pod with no power neither sprints nor climbs: a hand is all that is left.
+        boolean powered = PodEvents.isPowered(pod);
+        if (powered && hot > 0) {
             return Component.translatable(
                     "hud.deepcharter.pod.limpets_fix_hot",
                     hot,
                     Component.keybind("key.sprint"),
                     Component.keybind("key.forward"));
         }
-        OptionalInt air = PodLimpets.airAbove(pod);
-        return air.isPresent()
-                ? Component.translatable("hud.deepcharter.pod.limpets_fix_dry", air.getAsInt())
-                : Component.translatable("hud.deepcharter.pod.limpets_fix_hand", Component.keybind("key.attack"));
+        OptionalInt air = powered ? PodLimpets.airAbove(pod) : OptionalInt.empty();
+        if (air.isPresent()) {
+            return Component.translatable("hud.deepcharter.pod.limpets_fix_dry", air.getAsInt());
+        }
+        return PodLimpets.inReach(pod)
+                ? Component.translatable("hud.deepcharter.pod.limpets_fix_hand", Component.keybind("key.attack"))
+                : Component.translatable("hud.deepcharter.pod.limpets_fix_room");
     }
 
     /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
@@ -544,6 +550,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.limpets_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_heating", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_arm", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_fix_room", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_hot", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_hand", Kind.ALERT),

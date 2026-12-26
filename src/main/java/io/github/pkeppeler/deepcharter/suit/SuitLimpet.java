@@ -150,7 +150,8 @@ public final class SuitLimpet {
         State now = new State(true, state.held() + 1, state.pulls(), dry);
         person.setAttached(STATE, Versioned.of(now));
         if (now.cracked() && !state.cracked()) {
-            person.sendOverlayMessage(Component.translatable("creature.deepcharter.limpet_suit_cracks"));
+            person.sendOverlayMessage(
+                    Component.translatable("creature.deepcharter.limpet_suit_cracks", Component.keybind("key.attack")));
             SoundPackets.playTo(person, DeepSound.SUIT_LIMPET_CRACK, SoundSource.UI);
         }
     }

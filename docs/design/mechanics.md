@@ -4277,7 +4277,7 @@ No chassis built takes a hull past tier 4, so today the first crack always leaks
 
 - **The operator's arm.** From the Badger's operator's seat the attack button sends it: 1 s to the limpet that has been on longest, 2 s until it can go again, at no cost. While there is one on the hull the operator's panel is the arm's: how many, the seconds to the next crack, which side the arm takes next, the button, and the corners of a box round it. With none, the panel and the button are as they were.
 - **Stop drilling** while one is still on its way: after 10 s it gives up. That works in every zone, with any pod.
-- **A hand on foot** has one off the hull in one pull. None settles but where open water lies beside the hull, so there is always room to reach it: in a bore that is the roof, where the pilot climbs out onto it. A stock suit has 39 s there. From a seat it is out of reach.
+- **A hand on foot** has one off the hull in one pull. None settles but where open water lies beside the hull: in a bore that is the roof, where the pilot climbs out onto it. It keeps its spot, so a pod that bores on with one on its side or back shuts it in between the hull and the rock, where no hand gets at it. Then the gauges say "NO ROOM TO PULL IT: BACK OUT" in place of "GET OUT AND PULL", until the pod is out in the open again. A pod with no power is told to pull too: it can neither sprint nor climb. A stock suit has 39 s there. From a seat it is out of reach.
 - **Leave the water,** and all of them let go after 3 s. Water never rises in layer 4, but it runs down a bore, so a pod's shaft is dry only down to the first cavern it opened. Measured in 80 bores through real terrain (`CaveSurvey.air`), for a stock engine, unladen, at 7 blocks a second:
 
 | Zone | Rows of a bore that are wet | Rows up to dry air (10th, 50th, 90th of 100) | Climb |
@@ -4288,7 +4288,7 @@ No chassis built takes a hull past tier 4, so today the first crack always leaks
 | The Basin | all | 184, 208, 232 | 26, 30, 33 s |
 
   So the readout names it only where open water leads straight up to air within 48 rows, and how far that is. Elsewhere it says to get out and pull.
-- **A hot hull.** With a radiator fitted, a sprint runs the engine's heat out through the plates and all of them let go: after 8, 6, 5, 4 and 3 s for tiers 1 to 5. The stock radiator cannot. It burns what a sprint burns and nothing more. In a bore as wide as itself a pod cannot sprint: there the same keys race the engine, with the drill off and the pod held, for the same fuel (`PodSprint.races`).
+- **A hot hull.** With a radiator fitted, a sprint runs the engine's heat out through the plates and all of them let go: after 8, 6, 5, 4 and 3 s for tiers 1 to 5. The stock radiator cannot. It burns what a sprint burns and nothing more. In a bore as wide as itself a pod cannot sprint: there the same keys race the engine with the drill off, for the same fuel (`PodSprint.races`): at the rock's face the pod is held, partway along a sideways tunnel it drives on at its cruise.
 
 **On foot.** One on its way to a pod turns to a person in the water within 5 blocks, and a block dug by hand under water counts as 2 s of drilling. It sits on the front of the suit, where they can look down at it. After 4 s it cracks the suit's seal and the suit drains twice as fast; the gauge says why. Three pulls of their own hand, by the attack or the use button, have it off, one of a crewmate's, or leaving the water, or getting into a pod.
 

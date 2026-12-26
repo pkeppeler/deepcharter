@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.creature.Limpet;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -19,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
+import io.github.pkeppeler.deepcharter.test.mixin.ChatComponentTestAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -35,22 +37,32 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for #921, one player alone in a flooded cavern of layer 4. In the pilot's seat of a Badger with a
  * radiator the gauges say a limpet is on, when it cracks the seal and that a sprint heats it off, all of it inside the
  * narrowest GUI, and it is drawn on the hull. From the operator's seat the panel is the arm's, the mark stands on the
  * limpet the arm takes next, the attack button alone takes them off one by one, and with none left the panel is the
- * launcher's again. On foot one click of the crosshair has one off a hull turned askew.
+ * launcher's again. On foot one click of the crosshair has one off a hull turned askew, and none has one that a bore's
+ * wall shuts in, which the gauges say.
  */
 public class LimpetClientTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(LimpetClientTest.class);
     private static final int SETTLE_TICKS = 5;
     /** GUI pixels from the middle of the screen that a stroke of the mark lies at most. */
     private static final int MARK_REACH = 14;
@@ -93,7 +105,8 @@ public class LimpetClientTest implements FabricClientGameTest {
             everyLineFitsTheNarrowestGui(context);
             theOperatorTakesThemOff(context, singleplayer);
             aShotGoesPastOneOnTheHull(context, singleplayer);
-            aHandOnFootReachesPastTheHull(context, singleplayer);
+            int podId = aHandOnFootReachesPastTheHull(context, singleplayer);
+            aBoresWallKeepsAHandOff(context, singleplayer, podId);
         }
     }
 
@@ -145,10 +158,30 @@ public class LimpetClientTest implements FabricClientGameTest {
             context.takeScreenshot("limpet-pilot-gauges-320x240");
             List<String> over = context.computeOnClient(LimpetClientTest::overflowing);
             require(over.isEmpty(), "every limpet line fits the 320 wide GUI: " + over);
+            int rows = context.computeOnClient(LimpetClientTest::firstLineRows);
+            int page =
+                    context.computeOnClient(client -> client.gui.hud.getChat().getLinesPerPage());
+            require(rows < page, "the first limpet's chat line takes " + rows + " rows of a page of " + page);
         } finally {
             context.getInput().resizeWindow(854, 480);
             context.waitTicks(2); // tick-wait: the GUI takes the window's size on the next frame
         }
+    }
+
+    /** The rows the line of a crew's first limpet takes in chat, at the width that the plate beside it leaves. */
+    private static int firstLineRows(Minecraft client) {
+        ChatComponentTestAccess chat = (ChatComponentTestAccess) client.gui.hud.getChat();
+        Component line = chat.deepcharter$allMessages().stream()
+                .map(GuiMessage::content)
+                .filter(content -> content.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("creature.deepcharter.limpet_first"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("chat should hold the first limpet's line"));
+        int width =
+                Mth.floor(chat.deepcharter$width() / client.options.chatScale().get());
+        int rows = client.font.split(line, width).size();
+        LOGGER.info("[limpet] the first line takes {} rows, {} wide", rows, width);
+        return rows;
     }
 
     private static List<String> overflowing(Minecraft client) {
@@ -171,7 +204,8 @@ public class LimpetClientTest implements FabricClientGameTest {
                 Component.translatable(
                         pod + "fix_hot", hot, Component.keybind("key.sprint"), Component.keybind("key.forward")),
                 Component.translatable(pod + "fix_dry", PodLimpetTuning.DEFAULT.airRows()),
-                Component.translatable(pod + "fix_hand", Component.keybind("key.attack")));
+                Component.translatable(pod + "fix_hand", Component.keybind("key.attack")),
+                Component.translatable(pod + "fix_room"));
         return lines.stream()
                 .filter(line -> margin + client.font.width(line) > width)
                 .map(Component::getString)
@@ -275,7 +309,7 @@ public class LimpetClientTest implements FabricClientGameTest {
     }
 
     /** Out of the pod, turned askew so that its box is widest: the crosshair finds the limpet and one click has it. */
-    private static void aHandOnFootReachesPastTheHull(
+    private static int aHandOnFootReachesPastTheHull(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         int podId = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -292,16 +326,7 @@ public class LimpetClientTest implements FabricClientGameTest {
                 context,
                 "the player on foot and the limpet on the turned hull",
                 client -> client.player != null && !client.player.isPassenger() && sitsLeft(client, podId));
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the player comes to rest after the teleport
-        context.runOnClient(client -> {
-            LocalPlayer player = ClientSession.player(client);
-            Limpet limpet = Objects.requireNonNull(onHull(client, podId));
-            float[] look = LauncherScene.look(
-                    player.getEyePosition(), limpet.getBoundingBox().getCenter());
-            player.setYRot(look[0]);
-            player.setXRot(look[1]);
-        });
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the crosshair picks what the new look hits
+        lookAtTheOneOn(context, podId);
         context.takeScreenshot("limpet-by-hand");
         context.getInput().pressKey(options -> options.keyAttack);
         ClientWait.until(
@@ -311,6 +336,93 @@ public class LimpetClientTest implements FabricClientGameTest {
                         && client.level.getEntity(podId) instanceof PodEntity pod
                         && PodLimpets.of(pod).grips().isEmpty(),
                 client -> "the crosshair is on " + client.hitResult);
+        return podId;
+    }
+
+    /**
+     * The pod out of fuel in a bore as wide as itself, one on its side: a click from the edge of the roof over it does
+     * not have it off, and the gauges say so. With the rock gone they say to pull. The pod has a radiator, which is no
+     * use to it with an empty tank.
+     */
+    private static void aBoresWallKeepsAHandOff(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, int podId) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod =
+                    (PodEntity) Objects.requireNonNull(LimpetScene.level(server).getEntity(podId));
+            pod.setYRot(0f);
+            PodLimpets.settle(pod, HullSpot.LEFT);
+        });
+        awaitFix(context, podId, "limpets_fix_hot");
+        singleplayer.getServer().runOnServer(server -> {
+            ServerLevel level = LimpetScene.level(server);
+            PodEntity pod = (PodEntity) Objects.requireNonNull(level.getEntity(podId));
+            pod.setFuel(0f);
+            pod.setStranded(true);
+            wallIn(level, LayerBlocks.SILTSTONE);
+            Vec3 at = HullSpot.LEFT.hold(pod);
+            // arrived-ok: a few blocks inside the room the client already holds
+            server.getPlayerList()
+                    .getPlayers()
+                    .getFirst()
+                    .teleportTo(level, at.x - 0.4, pod.getBoundingBox().maxY, at.z, Set.of(), 0f, 0f, true);
+        });
+        awaitFix(context, podId, "limpets_fix_room");
+        lookAtTheOneOn(context, podId);
+        context.takeScreenshot("limpet-shut-in-by-rock");
+        context.getInput().pressKey(options -> options.keyAttack);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: a pull would have reached the client by now
+        require(
+                context.computeOnClient(client -> onHull(client, podId) != null),
+                "a hand cannot get at one between the hull and the rock");
+        singleplayer.getServer().runOnServer(server -> wallIn(LimpetScene.level(server), Blocks.WATER));
+        awaitFix(context, podId, "limpets_fix_hand");
+    }
+
+    /** Fills the cavern to over the pod's roof with {@code fill}, but for a bore 4 wide round the pod. */
+    private static void wallIn(ServerLevel level, Block fill) {
+        for (BlockPos cell : BlockPos.betweenClosed(
+                LimpetScene.X - 6,
+                LimpetScene.FLOOR_Y,
+                LimpetScene.Z - 6,
+                LimpetScene.X + 5,
+                LimpetScene.FLOOR_Y + 5,
+                LimpetScene.Z + 5)) {
+            if (Math.abs(cell.getX() - LimpetScene.X + 0.5) > 2 || Math.abs(cell.getZ() - LimpetScene.Z + 0.5) > 2) {
+                level.setBlock(cell, fill.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        }
+    }
+
+    /** The second of the two lines a rider of the pod would read: the way off. */
+    private static void awaitFix(ClientGameTestContext context, int podId, String key) {
+        ClientWait.until(
+                context,
+                "the gauges' " + key,
+                client -> fix(client, podId).equals("hud.deepcharter.pod." + key),
+                client -> "they say " + fix(client, podId));
+    }
+
+    private static String fix(Minecraft client, int podId) {
+        if (client.level == null || !(client.level.getEntity(podId) instanceof PodEntity pod)) {
+            return "nothing: no pod";
+        }
+        List<Component> lines = PodStatusHud.limpetLines(pod);
+        return !lines.isEmpty() && lines.getLast().getContents() instanceof TranslatableContents contents
+                ? contents.getKey()
+                : "nothing";
+    }
+
+    private static void lookAtTheOneOn(ClientGameTestContext context, int podId) {
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the player comes to rest where they were put
+        context.runOnClient(client -> {
+            LocalPlayer player = ClientSession.player(client);
+            Limpet limpet = Objects.requireNonNull(onHull(client, podId));
+            float[] look = LauncherScene.look(
+                    player.getEyePosition(), limpet.getBoundingBox().getCenter());
+            player.setYRot(look[0]);
+            player.setXRot(look[1]);
+        });
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the crosshair picks what the new look hits
     }
 
     /** Whether the limpet on the pod is the one on its left: the last one's body goes a moment after its grip. */

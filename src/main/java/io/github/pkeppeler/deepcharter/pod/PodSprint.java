@@ -37,7 +37,7 @@ public final class PodSprint {
      * What the pilot's sprint does this tick.
      *
      * @param boosting whether the pod runs on its sprint boost
-     * @param racing   whether its engine races in a bore with the pod held, to heat the hull ({@link #races})
+     * @param racing   whether its engine races in a bore, to heat the hull ({@link #races})
      */
     public record State(boolean boosting, boolean racing) {
         public static final State CRUISE = new State(false, false);
@@ -71,7 +71,7 @@ public final class PodSprint {
         return boosting(pod) || racing(pod);
     }
 
-    /** Whether the engine races in a bore, with the pod held ({@link #races}). */
+    /** Whether the engine races in a bore ({@link #races}). */
     static boolean racing(PodEntity pod) {
         return Versioned.readable(pod, STATE).map(State::racing).orElse(false);
     }
@@ -97,8 +97,9 @@ public final class PodSprint {
 
     /**
      * Whether the pilot's {@code input} races the engine in a bore as wide as the pod (#921): the same keys as a
-     * sprint, while limpets are on a hull whose radiator can heat them off. The drill stays off for it, though the pod
-     * is pressed against rock, and it burns what a sprint burns.
+     * sprint, while limpets are on a hull whose radiator can heat them off. The drill stays off for it, so a pod
+     * at the rock's face is held there and one partway along a tunnel drives at its cruise. It burns what a sprint
+     * burns.
      */
     static boolean races(PodEntity pod, Input input) {
         return sprintKeys(input)

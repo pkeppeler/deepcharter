@@ -392,6 +392,11 @@ public final class PodLimpets {
         return shortBy(pod, of(pod).grips()) > 0;
     }
 
+    /** Whether a hand on foot has room to get at one that is on the hull. Either side. */
+    public static boolean inReach(PodEntity pod) {
+        return of(pod).grips().stream().anyMatch(grip -> grip.spot().hasRoom(pod));
+    }
+
     private static List<ServerPlayer> riders(PodEntity pod) {
         return pod.getPassengers().stream()
                 .filter(ServerPlayer.class::isInstance)

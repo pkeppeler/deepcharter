@@ -338,7 +338,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "limpets_fix_arm",
                         "limpets_fix_hot",
                         "limpets_fix_dry",
-                        "limpets_fix_hand")
+                        "limpets_fix_hand",
+                        "limpets_fix_room")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .collect(Collectors.toSet());
         if (!alerts.equals(expected)) {
@@ -1710,7 +1711,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("limpets_fix_arm"),
                 line("limpets_fix_hot", hot, "Right Shift", "W"),
                 line("limpets_fix_dry", limpetTuning.airRows()),
-                line("limpets_fix_hand", "Right Shift"));
+                line("limpets_fix_hand", "Right Shift"),
+                line("limpets_fix_room"));
         List<PodStatusHud.Line> notes = List.of(
                 line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
                 line("liner", 3),

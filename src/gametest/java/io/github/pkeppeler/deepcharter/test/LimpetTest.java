@@ -138,6 +138,15 @@ public class LimpetTest {
             }
         }
 
+        /** Fills the room to over the pod's roof with {@code fill}, but for a bore 3 wide round the pod. */
+        void bore(Block fill) {
+            for (BlockPos cell : BlockPos.betweenClosed(x - HALF, FLOOR, Z - HALF, x + HALF, FLOOR + 6, Z + HALF)) {
+                if (Math.abs(cell.getX() - x) > 1 || Math.abs(cell.getZ() - Z) > 1) {
+                    level.setBlock(cell, fill.defaultBlockState(), STILL);
+                }
+            }
+        }
+
         MockPlayer pilot() {
             return crew.getFirst();
         }
@@ -641,6 +650,35 @@ public class LimpetTest {
     }
 
     /**
+     * One that settled on a side in the open is beyond a hand once the pod has bored into rock, whose walls close on
+     * it, and within reach again when the pod is back out. It keeps its spot all along.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aBoreShutsOneOnTheSideInBeyondAHand(GameTestHelper helper) {
+        Dive[] into = {null};
+        dive(helper, 26, PodRegistry.PROSPECTOR, Map.of(), 1, into)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    dive.pod.setYRot(0f);
+                    PodLimpets.settle(dive.pod, HullSpot.LEFT);
+                    expect(helper, PodLimpets.inReach(dive.pod), "in the open a hand can get at it");
+                    dive.bore(LayerBlocks.SILTSTONE);
+                    expect(helper, !PodLimpets.inReach(dive.pod), "between the hull and the rock no hand can");
+                    PodLimpets.settle(dive.pod, HullSpot.TOP);
+                    expect(helper, PodLimpets.inReach(dive.pod), "one on the roof is in reach, whatever the other is");
+                    PodLimpets.pry(dive.pod, HullSpot.TOP);
+                })
+                .thenIdle(SECOND)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    expect(helper, dive.on() == 1, "it holds on: %s", PodLimpets.of(dive.pod));
+                    dive.bore(Blocks.WATER);
+                    expect(helper, PodLimpets.inReach(dive.pod), "and out of the bore a hand can again");
+                    end(into).run();
+                });
+    }
+
+    /**
      * In a flooded bore as wide as the pod, where a driller sits, every way that the gauges name works: one can sit on
      * the roof alone; the sprint keys heat it off with the drill off and the pod held, for a sprint's fuel; and a pilot
      * who gets out stands within reach of it and gets back in.
@@ -655,12 +693,7 @@ public class LimpetTest {
         dive(helper, 19, PodRegistry.PROSPECTOR, Map.of(ComponentTrack.RADIATOR, tier), 1, into)
                 .thenExecute(() -> {
                     Dive dive = into[0];
-                    for (BlockPos cell : BlockPos.betweenClosed(
-                            dive.x - HALF, FLOOR, Z - HALF, dive.x + HALF, FLOOR + 6, Z + HALF)) {
-                        if (Math.abs(cell.getX() - dive.x) > 1 || Math.abs(cell.getZ() - Z) > 1) {
-                            dive.level.setBlock(cell, LayerBlocks.SILTSTONE.defaultBlockState(), STILL);
-                        }
-                    }
+                    dive.bore(LayerBlocks.SILTSTONE);
                     expect(
                             helper,
                             PodLimpets.free(dive.pod).equals(List.of(HullSpot.TOP)),

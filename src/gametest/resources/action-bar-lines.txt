@@ -38,7 +38,7 @@ creature.deepcharter.limpets_left  2
 creature.deepcharter.limpet_pried
 creature.deepcharter.limpet_suit  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_gives  2
-creature.deepcharter.limpet_suit_cracks
+creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_off
 creature.deepcharter.spores_foot
 creature.deepcharter.swell_foot

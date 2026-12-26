@@ -160,6 +160,7 @@
   "hud.deepcharter.pod.limpets_fix_hot": "HEAT THE HULL %s S: %s + %s",
   "hud.deepcharter.pod.limpets_fix_dry": "CLIMB OUT OF THE WATER: %s M UP",
   "hud.deepcharter.pod.limpets_fix_hand": "GET OUT AND PULL: %s",
+  "hud.deepcharter.pod.limpets_fix_room": "NO ROOM TO PULL IT: BACK OUT",
   "deepcharter.pod.hull_spot.back": "THE BACK",
   "deepcharter.pod.hull_spot.left": "LEFT SIDE",
   "deepcharter.pod.hull_spot.right": "RIGHT SIDE",

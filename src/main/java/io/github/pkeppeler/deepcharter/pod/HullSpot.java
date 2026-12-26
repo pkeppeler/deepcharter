@@ -9,13 +9,13 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Where on a hull a limpet seals on (#921): the places the cutter, on the pod's nose, cannot reach. One limpet to a
- * spot, and only where open water lies beside it ({@link #isOpen}), so a hand on foot can always get at it: in a bore
- * that is the roof. The names are saved: never rename one.
+ * spot, and only where open water lies beside it ({@link #isOpen}): in a bore that is the roof. It keeps its spot, so a
+ * pod that then bores into rock shuts it in beyond a hand's reach ({@link #hasRoom}). The names are saved: never rename
+ * one.
  */
 public enum HullSpot {
     BACK(0, 0, -1),
@@ -102,13 +102,22 @@ public enum HullSpot {
         return pod.position().add(plate).add(out.scale(Math.max(0, face - along)));
     }
 
-    /** Whether open water lies beside this spot of {@code pod}, for a limpet to come by and a hand to reach it. */
+    /** Whether open water lies beside this spot of {@code pod}, for a limpet to come by. */
     boolean isOpen(PodEntity pod) {
-        BlockPos beside =
-                BlockPos.containing(hold(pod).add(outward(pod.getYRot()).scale(0.5)));
-        BlockState state = pod.level().getBlockState(beside);
-        return state.getFluidState().is(FluidTags.WATER)
-                && state.getCollisionShape(pod.level(), beside).isEmpty();
+        return hasRoom(pod) && pod.level().getFluidState(beside(pod)).is(FluidTags.WATER);
+    }
+
+    /** Whether no rock stands beside this spot of {@code pod}, so that a hand on foot can get at it. Either side. */
+    boolean hasRoom(PodEntity pod) {
+        BlockPos beside = beside(pod);
+        return pod.level()
+                .getBlockState(beside)
+                .getCollisionShape(pod.level(), beside)
+                .isEmpty();
+    }
+
+    private BlockPos beside(PodEntity pod) {
+        return BlockPos.containing(hold(pod).add(outward(pod.getYRot()).scale(0.5)));
     }
 
     /** "THE LEFT SIDE", for a panel. */
