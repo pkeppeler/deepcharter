@@ -68,6 +68,16 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
                 TerminalScreen page = ClientSession.screen(client, TerminalScreen.class);
                 page.resize(size[0], size[1]);
                 List<String> found = new ArrayList<>(problems(client, page::refusalFit));
+                // #2587: the reserve tank's page line, which has no shorter form to fall back to.
+                Component packed = Component.translatable(
+                        "message.deepcharter.terminal.packed",
+                        Component.translatable("item.deepcharter.reserve_fuel_tank"),
+                        2304);
+                tooWide(
+                                "the reserve tank's page",
+                                Component.translatable("message.deepcharter.fuel.reserve_bought_page", packed),
+                                page::refusalFit)
+                        .ifPresent(found::add);
                 Component mined = Component.translatable("item.deepcharter.fossil_hind_limb");
                 Component them = Component.translatable("screen.deepcharter.pad.carries_them", "W".repeat(16), mined);
                 for (Component line : List.of(

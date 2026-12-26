@@ -24,6 +24,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -67,6 +69,17 @@ public final class Terminals {
     /** As {@link #say(ServerPlayer, Component)}, where the page has room for more ({@link TerminalView.Said}). */
     public static void say(ServerPlayer player, Component page, Component shortPage, Component bar) {
         SAID.put(player, new TerminalView.Said(page, shortPage, bar));
+    }
+
+    /**
+     * The line for a purchase that went to {@code player}'s pack (#2587): what {@code item} is and how many they now
+     * carry. Ask once it is in the pack, and {@link #say} it.
+     */
+    public static Component packed(ServerPlayer player, Item item) {
+        return Component.translatable(
+                "message.deepcharter.terminal.packed",
+                new ItemStack(item).getHoverName(),
+                player.getInventory().countItem(item));
     }
 
     /** Whether the terminal of {@code type} at {@code pos} needs the town's power. Safe on a tick path. */
@@ -151,7 +164,8 @@ public final class Terminals {
                         // action-bar: deepcharter.hangar.moved.capped deepcharter.hangar.tug_bought
                         // action-bar: deepcharter.hangar.tug_free deepcharter.hangar.restored
                         // action-bar: deepcharter.hangar.restored_with deepcharter.market.pressed
-                        // action-bar: message.deepcharter.fuel.reserve_bought
+                        // action-bar: message.deepcharter.terminal.packed message.deepcharter.fuel.reserve_bought
+                        // action-bar: message.deepcharter.fuel.can_filled message.deepcharter.fuel.can_filled_short
                         .ifPresent(lines -> player.sendOverlayMessage(lines.bar()));
                 sendView(player, pos, granted, view -> view.answering(said));
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);
