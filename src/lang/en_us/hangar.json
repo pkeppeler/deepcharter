@@ -94,7 +94,7 @@
   "deepcharter.hangar.towed_home_unnamed": "Your pod was towed to the HANGAR.",
   "deepcharter.hangar.towed_home.fill": " It is short of fuel: fill a Fuel Can at the FUEL PUMP and use it on the pod, or use coal or biofuel, or, from its seat, a Reserve Fuel Tank.",
   "deepcharter.hangar.tug_mark": "The line on a tug's FUEL bar is the fuel the way home takes.",
-  "deepcharter.hangar.tug_tow_stuck": "Tow stuck %s m back: fly back, or unhook it on foot",
+  "deepcharter.hangar.tug_tow_stuck": "Tow stuck %s m back: fly to it or %s it with a cable",
   "deepcharter.hangar.tug_short": "FUEL %1$sL, home takes %2$sL: add coal [%3$s]",
   "deepcharter.hangar.tug_way_home": "FUEL %1$sL, way home %2$sL: go now, or coal [%3$s]",
   "deepcharter.hangar.tug_docked": "Tug docked and used up: its cable is let go",

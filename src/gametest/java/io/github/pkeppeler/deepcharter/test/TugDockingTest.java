@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
@@ -270,6 +271,9 @@ public class TugDockingTest {
             Bay bay = launchedTug(helper, level, anchor);
             PodEntity towed = towBehind(helper, level, bay, false);
             bay.tug().discard();
+            // A tug that goes lets go of it now: put back the cable that build left.
+            Versioned.modifyOrThrow(
+                    towed, PodTowing.STATE, state -> new PodTowing.State(Optional.of(UUID.randomUUID())));
             MockPlayer person = MockPlayers.join(
                     server(helper), "tug-orphan", level, towed.position().add(0, 0, 2));
             person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
@@ -441,6 +445,11 @@ public class TugDockingTest {
                 expect(helper, lines(pilot[0], TOW_STUCK) == 0, "a tow in another level was said to be stuck");
                 expect(helper, !PodTowing.isTowed(tow[0]), "the tow in the other level is still on the cable");
                 expect(helper, tow[0].level() == below, "the tow was brought out of its level");
+                expect(
+                        helper,
+                        lines(pilot[0], "deepcharter.hangar.tug_docked") == 1
+                                && lines(pilot[0], "deepcharter.hangar.tug_docked_empty") == 0,
+                        "the pilot was not told that the cable is let go");
                 end(pilot, bay);
                 helper.succeed();
             }

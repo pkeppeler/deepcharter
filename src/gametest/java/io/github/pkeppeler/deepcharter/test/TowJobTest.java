@@ -1621,6 +1621,15 @@ public class TowJobTest {
         line(helper, hauler, "board", "hooked, on foot");
         expect(helper, hauler.player().startRiding(next, true, false), "boarding to climb");
         line(helper, hauler, "climb_hatch", "hooked, at the controls");
+        Vec3 hooked = back.position();
+        back.setPos(hooked.add(0, 40, 0));
+        expect(
+                helper,
+                ObjectiveLine.decide(server(helper), hauler.player())
+                        .filter(verdict -> verdict.state() == ObjectiveState.TOW_STUCK)
+                        .isPresent(),
+                "a job's wreck that lags is not told as hooked");
+        back.setPos(hooked);
         hauler.player().stopRiding();
         PodTowing.detach(back);
 

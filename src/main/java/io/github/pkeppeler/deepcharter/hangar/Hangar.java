@@ -42,7 +42,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -164,6 +163,10 @@ public final class Hangar {
                 && HangarData.readable(level.getServer())
                         .map(data -> data.isCondemned(pod.getUUID()))
                         .orElse(false));
+        PodEvents.ON_RECORD.register((server, pod) -> HangarData.readable(server)
+                .map(data -> data.isOnRecord(pod))
+                // Nothing is known to be gone while the records cannot be read.
+                .orElse(true));
         PodEvents.AFTER_TICK.register(Hangar::watchTug);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             tellOwedMove(handler.getPlayer());
@@ -400,7 +403,7 @@ public final class Hangar {
     public static Optional<PodEntity> usefulTug(MinecraftServer server, ServerPlayer player) {
         List<PodEntity> loaded = loadedTugs(server, player);
         return loaded.stream()
-                .filter(tug -> !PodTowing.towed(tug).isEmpty())
+                .filter(PodTowing::isTowing)
                 .findFirst()
                 .or(() -> nearest(player, loaded.stream().filter(tug -> !tug.stranded())));
     }
@@ -410,7 +413,9 @@ public final class Hangar {
         return nearest(player, loadedTugs(server, player).stream());
     }
 
-    private static List<PodEntity> loadedTugs(MinecraftServer server, ServerPlayer player) {
+    /** The loaded tugs of {@code player}. */
+    // test-seam: the evidence scenario finds the tug it bought
+    public static List<PodEntity> loadedTugs(MinecraftServer server, ServerPlayer player) {
         return HangarData.readable(server).stream()
                 .flatMap(data -> data.tugsOf(player.getUUID()).stream())
                 .flatMap(tug -> podOf(server, tug.pod()).stream())
@@ -437,7 +442,7 @@ public final class Hangar {
         Optional<GlobalPos> at = wreckPosition(server, id);
         data.condemn(id, writer);
         LostPods.readable(server).ifPresent(lost -> at.ifPresent(place -> lost.waitAt(id, place)));
-        pod.filter(PodTowing::isTowed).ifPresent(PodTowing::detach);
+        PodTowing.letGo(server, id);
         pod.ifPresent(loaded -> finishCondemned(server, data, loaded));
         WreckSightings.forget(server, id);
         if (pod.isEmpty()) {
@@ -450,6 +455,8 @@ public final class Hangar {
      * holds data this build cannot read. Never throws.
      */
     private static void finishCondemned(MinecraftServer server, HangarData data, PodEntity pod) {
+        // Before it may be kept: a wreck given up is on no cable.
+        PodTowing.letGo(server, pod.getUUID());
         if (Wrecks.holdsUnreadable(pod)) {
             DeepCharter.LOGGER.warn(
                     "The condemned wreck {} is kept: its hold, strongbox or pack is of a version this build cannot read",
@@ -604,8 +611,9 @@ public final class Hangar {
      * the tick it comes in or the tick they board it there; a tug in the bay with nobody aboard waits for a player.
      * Docking uses it up: its pilot steps out, what it carries drops in the bay, the pod it tows comes off the cable
      * (a wreck stays in reach of the console, to restore or scrap; a working pod is {@link #setDown}), and the tug is
-     * gone at the end of the tick. It does not dock while a tow of its level lags out of the cable's reach (#2578):
-     * a tow lags only where it does not fit, so docking never brings it in. A tug the player has not yet taken out of
+     * gone at the end of the tick. It does not dock while a tow of its level lags out of the cable's reach (#2578),
+     * on ground that is loaded or not (#2590): a tow lags only where it does not fit, so docking never brings it in. A
+     * tow in another level cannot be flown back for from here, and is let go. A tug the player has not yet taken out of
      * the bay stays. Never throws.
      */
     private static void watchTug(PodEntity pod) {
@@ -639,17 +647,13 @@ public final class Hangar {
         if (pod.getPassengers().isEmpty() && !CAME_IN.containsKey(pod)) {
             return;
         }
-        List<PodEntity> brought = PodTowing.towed(pod);
-        OptionalDouble stuck = PodTowing.onCable(pod).stream()
-                .filter(towed -> towed.level() == level && !brought.contains(towed))
-                .mapToDouble(pod::distanceTo)
-                .max();
+        Optional<PodTowing.FarTow> stuck = PodTowing.farTow(pod);
         if (stuck.isPresent()) {
             // The wait starts over once the tow is back in reach or off the cable.
             CAME_IN.remove(pod);
             // Only once it has landed: the line then takes the place of the landing's own, in the same tick.
             if (pod.onGround()) {
-                tellStuck(level, pod, stuck.getAsDouble());
+                tellStuck(level, pod, stuck.get());
             }
             return;
         }
@@ -678,7 +682,9 @@ public final class Hangar {
         }
         CAME_IN.remove(pod);
         // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
-        boolean towing = !brought.isEmpty();
+        List<PodEntity> brought = PodTowing.towed(pod);
+        // One in another level, or not loaded yet, is on the cable too, and comes off it.
+        boolean towing = PodTowing.isTowing(pod) || !brought.isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());
         // Before it retires: retiring drops the hold in the bay.
         boolean givenBack = !towing && TowJob.returnTug(server, pod, crew);
@@ -715,7 +721,7 @@ public final class Hangar {
      * Says to each player aboard how far back the tug's stuck tow is and what to do: with a chime the first time, then
      * the line alone every {@link HangarTuning#tugStuckRepeatTicks}.
      */
-    private static void tellStuck(ServerLevel level, PodEntity tug, double blocks) {
+    private static void tellStuck(ServerLevel level, PodEntity tug, PodTowing.FarTow tow) {
         Map<UUID, Long> told = TOLD_STUCK.computeIfAbsent(tug, key -> new HashMap<>());
         long now = level.getGameTime();
         for (Entity member : tug.getPassengers()) {
@@ -727,7 +733,8 @@ public final class Hangar {
                 continue;
             }
             // action-bar: deepcharter.hangar.tug_tow_stuck
-            player.sendOverlayMessage(Component.translatable("deepcharter.hangar.tug_tow_stuck", Math.round(blocks)));
+            player.sendOverlayMessage(Component.translatable(
+                    "deepcharter.hangar.tug_tow_stuck", tow.shownBlocks(), Component.keybind("key.use")));
             if (last == null) {
                 SoundPackets.playTo(player, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
             }
@@ -947,7 +954,7 @@ public final class Hangar {
                 && pod.getPassengers().isEmpty()
                 && !PodTowing.isTowed(pod)
                 // Wherever its tow is: taking the tug back would leave the pod cabled to nothing.
-                && PodTowing.onCable(pod).isEmpty()
+                && !PodTowing.isTowing(pod)
                 && !TowJob.isJobTug(server, pod.getUUID());
     }
 
