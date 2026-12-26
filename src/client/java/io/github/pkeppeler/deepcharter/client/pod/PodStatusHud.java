@@ -518,8 +518,9 @@ public final class PodStatusHud {
      * The warnings, the most urgent first: where a cockpit's plate has no room for them all, the last ones here give
      * way ({@link CockpitHud#fitting}). What is taking the hull comes first, then drowning, the limpets' cures, which
      * say how to get out of it, the air left, what holds the lava off, what the limpets have done, the leaks' causes,
-     * a blow that slowing down still saves the hull from, the ground ahead, a tank that is running out, and what only
-     * slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is without a place in the order.
+     * a blow that slowing down still saves the hull from, the ground ahead, a cracked seal that holds, gas, a tank that
+     * is running out, and what only slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is
+     * without a place in the order.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
