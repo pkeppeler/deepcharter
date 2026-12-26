@@ -176,6 +176,7 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
                                 .contains(mock.player().getUUID()))),
                 () -> server.computeOnServer(running -> started(running).toString()));
         server.runOnServer(running -> {
+            require(mocks.getFirst().player().isAlive(), "the applicant is dead");
             require(mocks.getFirst().player().position().distanceTo(square) < 2, "the applicant was moved");
             mocks.getLast().player().teleportTo(square.x, square.y, square.z);
         });
@@ -185,6 +186,7 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
             heard(mocks.getLast(), "You have no share of the later start: something went wrong", 1);
             mocks.forEach(mock -> {
                 ServerPlayer player = mock.player();
+                require(player.isAlive(), "somebody given up is dead");
                 require(player.position().distanceTo(square) < 2, "somebody was moved to " + player.position());
                 require(!started(running).players().contains(player.getUUID()), "somebody given up has a share");
                 mock.leave();
@@ -199,21 +201,14 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
                     .forEach(member ->
                             require(Charters.leave(running, member).isEmpty(), "somebody cannot leave the charter"));
             require(charter(running).dormant(), "the charter still has a crew");
-            // On the town's contract terminal: the square the others join on buries one who stands there.
-            MockPlayer mock = join(running, "too-late");
-            mock.teleportTo(
-                    running.overworld(),
-                    Vec3.atBottomCenterOf(contractTerminal(running).above()),
-                    0f,
-                    0f);
-            return mock;
+            return join(running, "too-late");
         });
         Vec3 stood = server.computeOnServer(running -> late.player().position());
         context.waitTicks(260); // tick-wait: past the time after which a player who has not come is sent again
         server.runOnServer(running -> {
             heard(
                     late,
-                    "You have no share of the later start: your crew's charter is dormant."
+                    "You have no share of the later start: your crew's charter is dormant, with nobody signed on."
                             + " Start or join a charter at the contract terminal.",
                     1);
             require(
@@ -240,8 +235,10 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
     }
 
     private static MockPlayer join(MinecraftServer server, String name) {
-        BlockPos square = Colony.placed(server).orElseThrow().center().above();
-        MockPlayer mock = MockPlayers.join(server, name, server.overworld(), Vec3.atBottomCenterOf(square));
+        // On the town's contract terminal: the colony's centre buries one who stands there, and a dead player is never
+        // moved, whatever the code does.
+        BlockPos open = contractTerminal(server).above();
+        MockPlayer mock = MockPlayers.join(server, name, server.overworld(), Vec3.atBottomCenterOf(open));
         mock.player().setGameMode(GameType.SURVIVAL);
         return mock;
     }
