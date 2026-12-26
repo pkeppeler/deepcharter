@@ -4,8 +4,6 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -23,11 +21,8 @@ import org.jspecify.annotations.Nullable;
 public final class TerminalScreens {
     private static final Map<TerminalType, Function<TerminalView, ? extends Screen>> ONLINE = new HashMap<>();
 
-    /**
-     * The page that was open at each press not yet answered, oldest first: the server answers every press, in order.
-     * Empty for a press with no page open.
-     */
-    private static final Deque<Optional<Screen>> ASKED = new ArrayDeque<>();
+    /** The page that was open at the latest press, until a terminal is next opened. */
+    private static Optional<Screen> pressedOn = Optional.empty();
 
     private TerminalScreens() {}
 
@@ -36,7 +31,7 @@ public final class TerminalScreens {
      * since (#2534). Call on the client thread.
      */
     public static void press(TerminalActionPayload press) {
-        ASKED.add(Optional.ofNullable(Minecraft.getInstance().gui.screen()));
+        pressedOn = Optional.ofNullable(Minecraft.getInstance().gui.screen());
         ClientPlayNetworking.send(press);
     }
 
@@ -63,11 +58,10 @@ public final class TerminalScreens {
     static void show(TerminalView view) {
         Minecraft client = Minecraft.getInstance();
         if (view.opens()) {
-            ASKED.clear();
+            pressedOn = Optional.empty();
         }
-        Optional<Screen> asker = Optional.ofNullable(ASKED.poll()).flatMap(page -> page);
         if (client.gui.screen() instanceof TerminalViewScreen open && open.accepts(view)) {
-            if (asker.isEmpty() || asker.get() == open) {
+            if (pressedOn.isEmpty() || pressedOn.get() == open) {
                 open.take(view);
                 return;
             }
