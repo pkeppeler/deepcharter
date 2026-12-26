@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
+import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -117,6 +118,7 @@ public class UndertowTest {
         CharterId[] charter = {null};
         int[] at = {-1, -1, -1};
         Vec3[] still = {null};
+        boolean[] voiced = {false};
         UndertowPool.start(
                 helper,
                 0,
@@ -131,6 +133,13 @@ public class UndertowTest {
                     int now = pool.ticks();
                     float hull = pod[0].hull() / pod[0].maxHull();
                     Does does = does(pod[0]);
+                    boolean voice = PodListening.VOICES.invoker().voices(pool.level()).stream()
+                            .anyMatch(heard -> heard.kind().getPath().equals("undertow")
+                                    && heard.at().distanceTo(Vec3.atCenterOf(pool.floor())) < UndertowPool.APART / 2.0);
+                    if (does == Does.DRIFTS || does == Does.PULLS || does == Does.COILS) {
+                        expect(helper, !voice, "a listener hears nothing of it while it lies still, it %s", does);
+                    }
+                    voiced[0] |= voice;
                     expect(helper, now < LONGEST, "it should be over by now, it %s", does);
                     if (does == Does.DRIFTS && at[0] < 0) {
                         at[0] = now;
@@ -181,6 +190,7 @@ public class UndertowTest {
                                         < 0.001,
                                 "cutting out is one blow, it is %s down",
                                 record(pool, charter[0]).driven());
+                        expect(helper, voiced[0], "a listener hears it swim");
                         expect(helper, told(pilot[0], "undertow_wakes"), "the crew is told what wakes");
                         pool.succeed();
                     }

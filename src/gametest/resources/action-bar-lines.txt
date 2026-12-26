@@ -22,6 +22,18 @@ creature.deepcharter.foot_dead
 creature.deepcharter.tower_release
 creature.deepcharter.foot_grab
 creature.deepcharter.grab
+creature.deepcharter.hush_flinches  8
+creature.deepcharter.hush_free
+creature.deepcharter.hush_get_out
+creature.deepcharter.hush_holds
+creature.deepcharter.hush_holds_pod
+creature.deepcharter.hush_lets_go
+creature.deepcharter.hush_lets_go_pod
+creature.deepcharter.hush_over_pod
+creature.deepcharter.hush_over_you
+creature.deepcharter.hush_recoils  20
+creature.deepcharter.hush_smothers
+creature.deepcharter.hush_strand  8
 creature.deepcharter.spores
 creature.deepcharter.limpet_comes  10
 creature.deepcharter.limpet_settles
@@ -147,6 +159,7 @@ message.deepcharter.towing.picked_more  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.put_away
 message.deepcharter.towing.towing_now
 message.deepcharter.towing.refused.*
+message.deepcharter.towing.refused.grown_in
 message.deepcharter.towing.refused.too_heavy_for_tug  999 | 999 | 999
 message.deepcharter.towing.refused.too_far  8
 message.deepcharter.tether.arrived

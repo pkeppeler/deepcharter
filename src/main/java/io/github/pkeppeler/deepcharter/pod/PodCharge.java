@@ -106,12 +106,6 @@ public final class PodCharge {
         }
     }
 
-    /** What a blast costs a pod's hull, of the {@code damage} its distance leaves: none for one it spares. */
-    @FunctionalInterface
-    public interface Toll {
-        float of(PodEntity pod, float damage);
-    }
-
     /**
      * A charge of any kind has gone off, a pod's, a thrown, a dropped or a set one, or a gas pocket. Fires on the
      * server thread after the blast has cleared rock and hurt pods, with the volume it blew in.
@@ -126,6 +120,12 @@ public final class PodCharge {
     @FunctionalInterface
     public interface Blasted {
         void onBlasted(ServerLevel level, AABB volume);
+    }
+
+    /** What a blast costs a pod's hull, of the {@code damage} its distance leaves: none for one it spares. */
+    @FunctionalInterface
+    public interface Toll {
+        float of(PodEntity pod, float damage);
     }
 
     private PodCharge() {}

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 
 /**
@@ -18,6 +19,7 @@ public final class CreatureInit {
         DrawSources.init();
         FootGrips.init();
         Tallies.init();
+        Hush.init();
         Limpets.init();
         Undertow.init();
     }

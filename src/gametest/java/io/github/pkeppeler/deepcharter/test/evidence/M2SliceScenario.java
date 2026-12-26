@@ -799,7 +799,7 @@ public class M2SliceScenario extends EvidenceScenario {
             // Forced chunks load, and tick their entities: the figure is not added to a chunk that is only loaded.
             awaitEntityTickingInLayer2(List.of(figureStart, bay, moleAt));
             awaitServer(server -> !wrecksAt(server, bay).isEmpty());
-            prospector.set(onServer(server -> wrecksAt(server, bay).getFirst().getUUID()));
+            prospector.set(onServer(server -> wreckAt(server, bay).getUUID()));
             LamplessFigure[] figure = {null};
             dismount();
             onServer(server -> {
@@ -993,6 +993,14 @@ public class M2SliceScenario extends EvidenceScenario {
                             PodEntity.class,
                             new AABB(BlockPos.containing(bay)).inflate(6),
                             pod -> pod.chassis().equals(Chassis.PROSPECTOR) && Wrecks.isWreck(pod));
+        }
+
+        private static PodEntity wreckAt(MinecraftServer server, Vec3 bay) {
+            List<PodEntity> wrecks = wrecksAt(server, bay);
+            if (wrecks.size() != 1) {
+                throw new AssertionError("one Prospector wreck lies in the bay, found " + wrecks);
+            }
+            return wrecks.getFirst();
         }
 
         private void towHome() {

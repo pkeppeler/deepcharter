@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.ContinuityLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
+import io.github.pkeppeler.deepcharter.client.theme.HushLook;
 import io.github.pkeppeler.deepcharter.client.theme.MarkerLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.theme.PlinthLook;
@@ -362,6 +363,11 @@ public class ThemeLooksTest {
                 new UndertowLook(0xFFFF7A2A, 0x80FF7A2A, 0x60FF7A2A, 0xFFFFE45C, 0xFFC9D2B4, 24, 11),
                 UndertowLook.of(area("undertow", null)));
         expect(helper, "plinth", new PlinthLook(0xFFF0D184, 0xFFFFF4C8, 0.0145), PlinthLook.of(area("plinth", null)));
+        expect(
+                helper,
+                "hush",
+                new HushLook(0xFFEDFFFF, 0.66, 0.8, 0.5, 0.035, 0xFFC2E6FF, 0.3, 0.2),
+                HushLook.of(area("hush", null)));
         expect(
                 helper,
                 "suit",
@@ -944,6 +950,7 @@ public class ThemeLooksTest {
                 "wreck_marker",
                 "waypoint",
                 "plinth",
+                "hush",
                 "xray")) {
             areas.put(name, area(name, null));
         }

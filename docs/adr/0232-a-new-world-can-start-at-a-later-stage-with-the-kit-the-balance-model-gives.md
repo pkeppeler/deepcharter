@@ -50,6 +50,7 @@ Every saved record and attachment. A new one belongs in this table.
 | `NotesData`, `PencilPathsData`, `KnownRecipesData`, `PersonalHandbookData` | found by looking |
 | `UndertowData` | no charter has met the Undertow |
 | the explored maps ([ADR 0219](0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md)) | what a player has seen, and nobody has seen the shafts: the full view is dark below the town until they drive down |
+| `HushData` | no charter has met the Hush; a Badger handed out by a stage wakes nothing |
 | `OutpostVisits`, `Overgrowth`, `PodLightLedger` | begin with a first look |
 | `read_marks` | a hint is for the person, who may be new |
 | `rations`, `spare_fuel` (a first dive's, so none is given), `continuity`, `waypoints`, `survey_marks`, `deepest_by_pad`, `last_piloted`, `grain_explained` | the player's own from here on |

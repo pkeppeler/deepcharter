@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -99,6 +100,12 @@ final class UndertowFight {
      * the ticks since it last felt anything in it. */
     private record Held(UUID pod, Vec3 at, int coils, int cut, int ticks, int numb) {}
 
+    /** What the fossil sensor names it by. */
+    static final Identifier KIND = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "undertow");
+
+    /** Its own while this fight lasts, so that the listener follows one contact. */
+    private final UUID id = UUID.randomUUID();
+
     private final BlockPos lair;
     private final UndertowBody body;
     private Phase phase = Phase.STIRS;
@@ -151,6 +158,13 @@ final class UndertowFight {
             case COILS, LURED -> Optional.of(body.centre());
             case STIRS, CIRCLES, THRASHES, SINKS -> Optional.empty();
         };
+    }
+
+    /** What a pod's listener hears of it: its head, while it swims. Once it lies still there is nothing to hear. */
+    Optional<PodListening.Voice> voice() {
+        return phase == Phase.CIRCLES
+                ? Optional.of(new PodListening.Voice(id, KIND, body.points().getFirst()))
+                : Optional.empty();
     }
 
     /** Whether {@code at} is in its waters: in the Basin, and near enough to where it was woken. */
@@ -248,7 +262,7 @@ final class UndertowFight {
             case DRAWS -> draw(level, crew, pods, signs);
             case COILS -> squeeze(level, crew, signs);
             case LURED -> {
-                if (since >= LURE_TICKS || lure == null || !sounds(level, lure)) {
+                if (since >= LURE_TICKS || lure == null || !DrawSources.isSounding(level, lure)) {
                     if (lure != null) {
                         DrawSources.removeDecoy(level, lure);
                     }
@@ -296,10 +310,6 @@ final class UndertowFight {
     private @Nullable Vec3 decoy(ServerLevel level) {
         Vec3 sounding = DrawSources.noiseTarget(level, body.centre(), NOWHERE);
         return sounding != NOWHERE && covers(level, sounding) ? sounding : null;
-    }
-
-    private static boolean sounds(ServerLevel level, Vec3 decoy) {
-        return DrawSources.noiseTarget(level, decoy, NOWHERE).equals(decoy);
     }
 
     /**

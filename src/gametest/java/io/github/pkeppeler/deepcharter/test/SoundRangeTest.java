@@ -125,6 +125,9 @@ public class SoundRangeTest {
 
         LOUDER.put(DeepSound.CREATURE_DRIFTER_HISS, 1.6f); // Drifter.HISS_VOLUME_DRAWN
         LOUDER.put(DeepSound.CREATURE_DRIFTER_BURST, 1.5f); // Drifter's burst
+        LOUDER.put(DeepSound.CREATURE_HUSH_RIPPLE, 3f); // HushSync.OVERHEAD: the skin hangs 30 blocks up
+        LOUDER.put(DeepSound.CREATURE_HUSH_LOWER, 3f); // HushSync.OVERHEAD
+        LOUDER.put(DeepSound.CREATURE_HUSH_RECOIL, 3f); // HushSync.OVERHEAD
         LOUDER.put(DeepSound.CREATURE_UNDERTOW_STIR, 5f); // UndertowSound.LAIR
         LOUDER.put(DeepSound.CREATURE_UNDERTOW_SINK, 5f); // UndertowSound.LAIR
         LOUDER.put(DeepSound.CREATURE_UNDERTOW_DRAW, 3f); // UndertowSound.SHAPE
@@ -160,7 +163,8 @@ public class SoundRangeTest {
 
     /**
      * The blocks over which the client fades each sound that took a vanilla one's place at a spot in the world (#1700,
-     * #2448), as wide as the vanilla sound's or wider: max(call volume x entry volume, 1) x attenuation distance.
+     * #2448), as wide as the vanilla sound's or wider, and each that is made far from who is to hear it:
+     * max(call volume x entry volume, 1) x attenuation distance.
      */
     private static final Map<DeepSound, Float> FADES = new EnumMap<>(DeepSound.class);
 
@@ -189,6 +193,10 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_DRIFTER_BURST, 16.8f);
         FADES.put(DeepSound.TOOL_WINCH, 19.2f);
         FADES.put(DeepSound.STALK_COLLAPSE, 19.2f);
+        // The Hush's skin (#920) hangs some 29 blocks over the shrine's floor, and up to 13 more at a tendon.
+        FADES.put(DeepSound.CREATURE_HUSH_RIPPLE, 48f);
+        FADES.put(DeepSound.CREATURE_HUSH_LOWER, 43.2f);
+        FADES.put(DeepSound.CREATURE_HUSH_RECOIL, 48f);
         // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it
         // lies, some 20 blocks from the pod it draws, to the crewmate's pod beyond.
         FADES.put(DeepSound.CREATURE_UNDERTOW_STIR, 80f);
