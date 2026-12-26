@@ -224,3 +224,5 @@ deepcharter:shutter
 deepcharter:hoist_house
 deepcharter:hoist_house_fuse
 deepcharter:pad_plate
+deepcharter:timber_beam
+deepcharter:timber_post

@@ -114,7 +114,7 @@ public class MineTimberScenario extends EvidenceScenario {
     /** The prop, the plank at its foot and the foreman's notice, from the middle of the camp. */
     private static Place wreck(TextureTestWorld world) {
         StructureSite site = site(world, StructureKind.WRECK);
-        light(world, site, -4, 2, -4);
+        light(world, site, -4, 2, -5);
         return place("wreck", site, at(site, -2.4, 2, -3), at(site, -5.6, 1.6, -6), at(site, -5, 2, -5));
     }
 
@@ -177,7 +177,7 @@ public class MineTimberScenario extends EvidenceScenario {
                     ROOM.offset(0, 0, 1),
                     SurfaceBlocks.TIMBER_BEAM.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z),
                     Block.UPDATE_ALL);
-            level.setBlock(ROOM.offset(0, 2, -2), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
+            level.setBlock(ROOM.offset(0, 2, 0), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
         });
         Vec3 middle = Vec3.atLowerCornerOf(ROOM);
         return new Place(

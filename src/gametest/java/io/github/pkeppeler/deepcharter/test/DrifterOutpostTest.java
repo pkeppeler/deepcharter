@@ -345,7 +345,7 @@ public class DrifterOutpostTest {
 
     /**
      * A burst eats only what players build with ({@code deepcharter:burst_breaks}): beside a plinth, a vault, a
-     * spire, regolith, a wreck plate, a cave crate and the oak planks and barrel the layers' structures are built of,
+     * spire, regolith, a wreck plate, a cave crate and the beam, post and barrel the layers' structures are built of,
      * it breaks none of them.
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
@@ -361,7 +361,8 @@ public class DrifterOutpostTest {
                 floor.offset(-1, 1, -1),
                 floor.offset(1, 1, 1),
                 floor.offset(-1, 1, 1),
-                floor.offset(1, 1, -1));
+                floor.offset(1, 1, -1),
+                floor.offset(0, 1, 0));
         List<String> blocks = List.of(
                 "deepcharter:plinth",
                 "deepcharter:first_colony_vault",
@@ -369,8 +370,9 @@ public class DrifterOutpostTest {
                 "deepcharter:regolith",
                 "deepcharter:wreck_plate",
                 "deepcharter:cave_crate",
-                "minecraft:oak_planks",
-                "minecraft:barrel");
+                "deepcharter:timber_beam",
+                "minecraft:barrel",
+                "deepcharter:timber_post");
         whenLoaded(helper, room, () -> {
             level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
             for (int i = 0; i < spots.size(); i++) {

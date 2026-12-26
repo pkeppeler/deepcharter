@@ -354,26 +354,28 @@ public class MaterialsTreeTest {
     public void aTagTakesTheMemberHeldMost(GameTestHelper helper) {
         SlotDisplay anyPlanks = new SlotDisplay.TagSlotDisplay(BuiltInRegistries.ITEM.getOrThrow(ItemTags.PLANKS));
         KnownRecipe chest = recipe(helper, Items.CHEST, 1, times(anyPlanks, 8));
+        Item stalkPlanks =
+                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "stalk_planks"));
         expect(
                 helper,
                 chest.cells().getFirst().size() > 1
-                        && chest.cells().getFirst().getFirst().is(Items.OAK_PLANKS),
-                "the tag cell offers oak first and more besides, got %s",
+                        && chest.cells().getFirst().getFirst().is(Items.SPRUCE_PLANKS),
+                "the tag cell offers spruce first and more besides, got %s",
                 chest.cells().getFirst());
 
         expectMaterials(
                 helper,
-                MaterialsTree.of(chest, known(chest), stock(Items.OAK_PLANKS, 2, Items.SPRUCE_PLANKS, 5)),
+                MaterialsTree.of(chest, known(chest), stock(stalkPlanks, 2, Items.SPRUCE_PLANKS, 5)),
                 "spruce, held most",
                 Items.SPRUCE_PLANKS,
                 8,
                 5);
-        // Oak is first in the cell and a layer 1 item, spruce next and the town's: the surface plank of our own wins.
+        // Spruce, the town's, is first in the cell: the surface plank of our own wins.
         expectMaterials(
                 helper,
                 MaterialsTree.of(chest, known(chest), stock()),
                 "none held: the shallowest, our own first",
-                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "stalk_planks")),
+                stalkPlanks,
                 8,
                 0);
         // None held, and only spruce has a known recipe: spruce, which can be broken down.

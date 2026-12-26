@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.sound.ambience.AmbienceRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -112,8 +113,27 @@ public class LayerStructuresTest {
     private static Map<Block, Integer> minimum(StructureKind kind, int height) {
         return switch (kind) {
             case TOPSOIL_SHAFT, BENCHES_SHAFT, DEEP_SHAFT ->
-                Map.of(Blocks.LADDER, height, Blocks.CANDLE, 1, HandbookRegistry.NOTE, 1);
-            case GALLERY -> Map.of(Blocks.CONCRETE.black(), 1, Blocks.RAW_IRON_BLOCK, 1, HandbookRegistry.NOTE, 1);
+                Map.of(
+                        SurfaceBlocks.SALVAGE_TIMBER,
+                        16,
+                        Blocks.LADDER,
+                        height,
+                        Blocks.CANDLE,
+                        1,
+                        HandbookRegistry.NOTE,
+                        1);
+            case GALLERY ->
+                Map.of(
+                        SurfaceBlocks.TIMBER_POST,
+                        1,
+                        SurfaceBlocks.SALVAGE_TIMBER,
+                        1,
+                        Blocks.CONCRETE.black(),
+                        1,
+                        Blocks.RAW_IRON_BLOCK,
+                        1,
+                        HandbookRegistry.NOTE,
+                        1);
             case PUNCH_CLOCK ->
                 Map.of(
                         Blocks.BOOKSHELF,
@@ -128,8 +148,9 @@ public class LayerStructuresTest {
                         1,
                         AmbienceRegistry.COMPANY_CLOCK,
                         1);
-            case RAILS -> Map.of(Blocks.OAK_PLANKS, 1, Blocks.OAK_LOG, 1, Blocks.RAIL, 1);
-            case KELLS_SHAFT -> Map.of(SlagBrick.BLOCK, 12, Blocks.OAK_PLANKS, 1, Blocks.RAIL, 1, Blocks.LAVA, 2);
+            case RAILS -> Map.of(SurfaceBlocks.SALVAGE_TIMBER, 1, SurfaceBlocks.TIMBER_BEAM, 1, Blocks.RAIL, 1);
+            case KELLS_SHAFT ->
+                Map.of(SlagBrick.BLOCK, 12, SurfaceBlocks.SALVAGE_TIMBER, 1, Blocks.RAIL, 1, Blocks.LAVA, 2);
             case WRECK ->
                 Map.of(
                         Blocks.BLACKSTONE,
@@ -148,7 +169,7 @@ public class LayerStructuresTest {
                         3,
                         LayerBlocks.LUNCH_PAIL,
                         1,
-                        Blocks.OAK_LOG,
+                        SurfaceBlocks.TIMBER_BEAM,
                         3);
         };
     }
@@ -1095,7 +1116,7 @@ public class LayerStructuresTest {
                 if (Math.floorMod(u, 8) == 0) {
                     for (int v : new int[] {-2, 2}) {
                         for (int y = 0; y <= 2; y++) {
-                            expect(helper, level, at(site, u, y, v), Blocks.OAK_LOG);
+                            expect(helper, level, at(site, u, y, v), SurfaceBlocks.TIMBER_BEAM);
                         }
                     }
                 }

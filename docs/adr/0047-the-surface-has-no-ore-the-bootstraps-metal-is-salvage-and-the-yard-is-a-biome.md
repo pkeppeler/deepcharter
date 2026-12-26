@@ -50,3 +50,7 @@ After the cut the stalks cost 0.98x on the medians and the crates in the worst c
 ## Amendment (2026-12-25, #472)
 
 A salvage crate drops **`deepcharter:salvage_timber`** (1 to 3) in place of oak planks. It is a plank block of the mod's own, in `#minecraft:planks` for block and item, so the recipes that take any planks take it; vanilla's oak-only pieces are not made of it. Its id is permanent and pinned by `SalvageBootstrapTest` with the ids above. Why: a bright vanilla oak icon was one of the first things a new player picked up, against the art direction.
+
+## Amendment (2026-12-26, #2443)
+
+The mine's timbering and the Prospector wrecks' props are the same wood: `salvage_timber` for the boards, **`deepcharter:timber_beam`** for the log-like uprights and **`deepcharter:timber_post`** for the fence-like ones. A beam cuts into four salvage timber and is in `#minecraft:logs_that_burn`. Salvage timber makes posts, and vanilla's dark oak boat, which only oak from the mine made before. Both ids are permanent.

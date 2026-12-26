@@ -99,9 +99,18 @@ public record KnownRecipe(
         }
         List<List<ItemStack>> cells = new ArrayList<>();
         for (SlotDisplay slot : slots) {
-            cells.add(slot.resolveForStacks(context).stream()
-                    .filter(stack -> !stack.isEmpty() && ObtainableItems.isObtainable(stack))
-                    .toList());
+            List<ItemStack> choices = slot.resolveForStacks(context).stream()
+                    .filter(stack -> !stack.isEmpty())
+                    .toList();
+            List<ItemStack> obtainable =
+                    choices.stream().filter(ObtainableItems::isObtainable).toList();
+            // A recipe only a crew of an older world knows takes what no new world yields (#2443): the cell names it.
+            cells.add(
+                    obtainable.isEmpty()
+                            ? choices.stream()
+                                    .filter(stack -> stack.is(ObtainableItems.OLDER_WORLDS))
+                                    .toList()
+                            : obtainable);
         }
         while (cells.size() < columns * rows) {
             cells.add(List.of());

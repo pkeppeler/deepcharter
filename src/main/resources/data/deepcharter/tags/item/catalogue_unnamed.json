@@ -10,6 +10,7 @@
     "deepcharter:light_tower",
     "deepcharter:packed_shale_rubble",
     "deepcharter:siltstone",
+    "deepcharter:timber_beam",
     "minecraft:armor_stand",
     "minecraft:black_concrete",
     "minecraft:black_concrete_slab",
@@ -31,10 +32,6 @@
     "minecraft:dropper",
     "minecraft:grindstone",
     "minecraft:lever",
-    "minecraft:oak_hanging_sign",
-    "minecraft:oak_log",
-    "minecraft:oak_shelf",
-    "minecraft:oak_wood",
     "minecraft:piston",
     "minecraft:polished_andesite",
     "minecraft:polished_andesite_slab",
@@ -59,8 +56,6 @@
     "minecraft:stone_pressure_plate",
     "minecraft:stone_slab",
     "minecraft:stone_stairs",
-    "minecraft:stonecutter",
-    "minecraft:stripped_oak_log",
-    "minecraft:stripped_oak_wood"
+    "minecraft:stonecutter"
   ]
 }
