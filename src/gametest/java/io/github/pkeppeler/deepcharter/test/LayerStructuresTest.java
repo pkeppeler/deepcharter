@@ -117,13 +117,27 @@ public class LayerStructuresTest {
     /** A Conduit in no cell a test draws. */
     private static final BlockPos FAR_CONDUIT = TestLayers.pos(TestLayers.SURFACE, -100_000, 64, -100_000);
 
+    /**
+     * The boards of a layer 1 shaft {@code height} blocks deep: a collar on row 3 and every 8 above it, each the 16
+     * cells of the ring round the 3 x 3 hollow, less the 2 the Note's niche takes from a collar on one of its rows.
+     * The niche is 2 wide and 2 high at half the depth, with a course of stone brick under and over it.
+     */
+    private static int shaftTimber(int height) {
+        int niche = height / 2;
+        int boards = 0;
+        for (int row = 3; row < height; row += 8) {
+            boards += row >= niche - 1 && row <= niche + 2 ? 14 : 16;
+        }
+        return boards;
+    }
+
     /** What a generated site must hold at least: each block is checked for presence, not for a count the blueprint happens to give. */
     private static Map<Block, Integer> minimum(StructureKind kind, int height) {
         return switch (kind) {
             case TOPSOIL_SHAFT, BENCHES_SHAFT, DEEP_SHAFT ->
                 Map.of(
                         SurfaceBlocks.SALVAGE_TIMBER,
-                        8,
+                        shaftTimber(height),
                         Blocks.LADDER,
                         height,
                         Blocks.CANDLE,
