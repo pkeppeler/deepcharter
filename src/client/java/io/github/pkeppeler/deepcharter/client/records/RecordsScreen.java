@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
@@ -26,7 +25,7 @@ import net.minecraft.network.chat.Component;
  * The records board (SPEC section 4): one entry per charter, in the order they were founded, with no score and no rank.
  * A count that began after a charter did is marked, and the foot of the board says from when.
  */
-public final class RecordsScreen extends CrtScreen implements TerminalViewScreen {
+public final class RecordsScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_HEIGHT = 20;
     private static final int CLOSE_WIDTH = 60;
@@ -34,7 +33,6 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     private static final int ENTRY_LINES = 3;
     private static final int ENTRY_GAP = 5;
 
-    private TerminalView view;
     private boolean opened;
     /** The foot, wrapped once by each layout. */
     private List<String> foot = List.of();
@@ -46,20 +44,8 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
             "screen.deepcharter.records.scroll", () -> entries().size(), this::entriesShown, this::rebuildWidgets);
 
     public RecordsScreen(TerminalView view) {
-        super(Component.translatable(RecordsTerminal.TYPE.block().getDescriptionId()));
-        this.view = view;
+        super(Component.translatable(RecordsTerminal.TYPE.block().getDescriptionId()), view, MARGIN);
         this.typewriter = typewriter(Component.empty(), new TypewriterSound());
-    }
-
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
     }
 
     /** The board types nothing out: it is there to be read. */

@@ -39,6 +39,7 @@
     "CardinalLightingMixin",
     "ChatComponentTestAccess",
     "ClientGameTestImplMixin",
+    "ClientGameTestRunnerMixin",
     "ClientLevelEntityStorageAccess",
     "ClientPacketListenerMixin",
     "DrifterPuffsProbeMixin",

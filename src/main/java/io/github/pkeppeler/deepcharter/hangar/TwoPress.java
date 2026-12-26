@@ -4,6 +4,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 /**
  * The first press of each player on a press that destroys a pod and so asks twice: the write-off and the scrap (#2499).
@@ -30,6 +33,18 @@ final class TwoPress {
 
     private final Map<UUID, Armed> armed = new HashMap<>();
 
+    /**
+     * Forgets a first press with the player who leaves the server or the level, whose page can take nothing back from
+     * there, and all of them with the server.
+     */
+    void register() {
+        ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, server) -> forget(handler.getPlayer().getUUID()));
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
+                (player, from, to) -> forget(player.getUUID()));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> armed.clear());
+    }
+
     void arm(UUID player, UUID pod, int depth, long now) {
         armed.put(player, new Armed(pod, depth, now));
     }
@@ -46,10 +61,6 @@ final class TwoPress {
     /** Forgets a first press for {@code pod}: restored and lost again, it needs two presses anew. */
     void disarm(UUID pod) {
         armed.values().removeIf(first -> first.pod().equals(pod));
-    }
-
-    void clear() {
-        armed.clear();
     }
 
     /** Makes {@code player}'s first press {@code ticks} older, as if they had waited. */
