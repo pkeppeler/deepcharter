@@ -22,8 +22,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "structure-timber" (#2443): the timbering of every structure of layers 1 and 2 as the world
- * generates it, with a post and a beam from close by, each from a fixed place in the structure's own axes by one level 12 lamp, with no night vision. It
- * names no block of the timbering, so the same file shoots the oak on a checkout from before the change.
+ * generates it, with a post and a beam from close by, each from a fixed place in the structure's own axes by one
+ * level 12 lamp, with no night vision. It names no block of the timbering, so the same file shoots the oak on a
+ * checkout from before the change.
  */
 public class StructureTimberScenario extends EvidenceScenario {
     /** The spacing cell of the sites shown, which is not the Prospector's own. */
