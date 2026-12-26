@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.creature.undertow;
 
+import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
@@ -60,6 +61,15 @@ public final class Undertow {
 
     /** The lairs awake in each level. Server thread only. */
     private static final Map<ResourceKey<Level>, List<UndertowFight>> AWAKE = new HashMap<>();
+
+    /** Ticks the action bar shows a line for. */
+    private static final int REFUSAL_TICKS = 60;
+
+    private record Refusal(Component why, long at) {}
+
+    /** What each person was last told of what it guards. Server thread only. */
+    private static final Map<ServerPlayer, Refusal> REFUSED =
+            new MapMaker().weakKeys().makeMap();
 
     private Undertow() {}
 
@@ -192,7 +202,6 @@ public final class Undertow {
      * Nobody without a charter can take it, and it does not wake for them. What lies in the Basin and gates the upgrade
      * ladder asks this before it is broken or picked up.
      */
-    // test-seam: the Lymphium that it guards comes with the Hauler (#2550), whose PR calls this
     public static boolean guards(ServerPlayer taker, BlockPos at) {
         ServerLevel level = taker.level();
         MinecraftServer server = level.getServer();
@@ -204,7 +213,7 @@ public final class Undertow {
             return false;
         }
         if (charter.isEmpty()) {
-            UndertowFight.tell(taker, Component.translatable("creature.deepcharter.undertow_no_charter"));
+            refuse(taker, Component.translatable("creature.deepcharter.undertow_no_charter"));
             return true;
         }
         wake(level, at);
@@ -212,19 +221,29 @@ public final class Undertow {
                 .min(Comparator.comparingDouble(one -> one.lair().distSqr(at)))
                 .orElseThrow();
         if (fight.isSinking()) {
-            UndertowFight.tell(taker, Component.translatable("creature.deepcharter.undertow_sinking"));
+            refuse(taker, Component.translatable("creature.deepcharter.undertow_sinking"));
             return true;
         }
         if (near(level, Vec3.atCenterOf(at)).isEmpty()) {
-            UndertowFight.tell(taker, elsewhere(at, fight.lair()));
+            refuse(taker, elsewhere(at, fight.lair()));
             return true;
         }
         int pressure = DepthRatings.forLayer(LAYER).orElseThrow().of(RatingAxis.PRESSURE);
-        UndertowFight.tell(
+        refuse(
                 taker,
                 Component.translatable(
                         "creature.deepcharter.undertow_guards", PodWaterTuning.DEFAULT.tierSealing(pressure)));
         return true;
+    }
+
+    /** Tells {@code taker} why, but not the same again while they still read it: a held button asks often. */
+    private static void refuse(ServerPlayer taker, Component why) {
+        long now = taker.level().getGameTime();
+        Refusal last = REFUSED.get(taker);
+        if (last == null || !last.why().equals(why) || now - last.at() >= REFUSAL_TICKS) {
+            REFUSED.put(taker, new Refusal(why, now));
+            UndertowFight.tell(taker, why);
+        }
     }
 
     /** That it is awake at {@code lair}, as far and the way that is from {@code from}. */
@@ -267,13 +286,14 @@ public final class Undertow {
     }
 
     /**
-     * What a ping returns of it: one contact that moved, where its body is nearest, or its mouth while it lies still,
-     * which is where a charge does the most good. That is what the navigator marks.
+     * What a ping returns of it, and the navigator marks: one contact that moved, where its body is nearest, or the
+     * floor under its mouth while it lies still. A charge that lands there does the most good, and a flat shot at the
+     * mouth itself flies past.
      */
     private static void echo(SonarPing ping, SonarEvents.Sink sink) {
         for (UndertowFight fight : awake(ping.level())) {
             Vec3 from = ping.origin();
-            Vec3 shown = fight.mouth().orElseGet(() -> fight.body().nearest(from));
+            Vec3 shown = fight.floorUnderMouth().orElseGet(() -> fight.body().nearest(from));
             if (shown.distanceTo(from) <= ping.rangeBlocks()) {
                 sink.add(SonarKind.MOVED, BlockPos.containing(shown));
             }

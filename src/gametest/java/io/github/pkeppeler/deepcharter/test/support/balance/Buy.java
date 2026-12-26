@@ -126,6 +126,22 @@ sealed interface Buy {
         }
     }
 
+    /**
+     * (A) Sticks of dynamite that a charter's fight with the Undertow takes, once, before the Lymphium is theirs: a
+     * lone pilot who wins with charges used 6 to 10 ({@code UndertowTest}). The drill key wins too and costs hull and
+     * time, so this is the dearer way. In a crew each who restores a Hauler pays it here, more than they would.
+     */
+    int FIGHT_STICKS = 8;
+
+    /** What has to be used up before the hangar takes {@code buy}, in dollars. */
+    static double usedUpFor(Buy buy, Prices prices) {
+        return buy instanceof Restore restore && restore.chassis().equals(Chassis.HAULER)
+                ? FIGHT_STICKS
+                        * prices.of(Entries.of(
+                                "item/" + Consumable.DYNAMITE.itemId().getPath()))
+                : 0;
+    }
+
     record Restore(Chassis chassis) implements Buy {
         @Override
         public String id() {

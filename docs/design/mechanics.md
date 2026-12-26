@@ -4239,7 +4239,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Restoring it.** $25,000 and 1 Lymphium, once; after that a loss is priced by its depth. That is 1.3 dives of a Badger with every part, and three times the Badger's price, as the Badger's was three times the Prospector's.
 
-**A crew of one** can do all of it but ping: the locator or the ear finds the line, a Badger with a tow cable or a rescue tug with a full can brings the wreck home (up a shaft of the Badger's; in a drift, a row too low for it, the wreck waits at the mouth and comes back to the line when the Badger is where it fits), and the node is worked by hand.
+**A crew of one** can do all of it but ping: the locator or the ear finds the line, a Badger with a tow cable or a rescue tug with a full can brings the wreck home (up a shaft of the Badger's; in a drift, a row too low for it, the wreck waits at the mouth and comes back to the line when the Badger is where it fits), and the node is worked by hand, once the Undertow is down.
 
 **The look.** `tools/pod_concepts.py`'s `hauler`: the Badger's cab further forward, and behind it a closed hold as wide as the hull that runs on over the cab's roof, with a hazard lip, two hatches and a stack at each rear corner. Its cutters are smaller than the Badger's. Its wreck is worn by still water, with every lamp lit. The drowned pods are `tools/convoy_models.py`'s.
 

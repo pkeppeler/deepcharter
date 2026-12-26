@@ -177,6 +177,11 @@ final class UndertowFight {
                 : Optional.empty();
     }
 
+    /** The first row of water under its mouth while it draws, or its mouth in any other hold; empty while it swims. */
+    Optional<Vec3> floorUnderMouth() {
+        return mouth().map(at -> phase == Phase.DRAWS ? at.subtract(0, OVER_FLOOR, 0) : at);
+    }
+
     /** Whether {@code at} is in its waters: in the Basin, and near enough to where it was woken. */
     boolean covers(ServerLevel level, Vec3 at) {
         double reach = UndertowTuning.DEFAULT.lairBlocks();

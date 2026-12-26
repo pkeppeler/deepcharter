@@ -11,7 +11,9 @@ import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Does;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
+import io.github.pkeppeler.deepcharter.layer.LayerItems;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.layer.LymphiumNodeBlock;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
@@ -66,6 +68,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -532,8 +535,9 @@ public class UndertowTest {
                                 "the ping shows its mouth");
                         expect(
                                 helper,
-                                PodSonar.mark(pod[0], BlockPos.containing(mouth)) == PodSonar.MarkResult.MARKED,
-                                "and it can be marked");
+                                PodSonar.mark(pod[0], BlockPos.containing(mouth.subtract(0, 2.5, 0)))
+                                        == PodSonar.MarkResult.MARKED,
+                                "and the floor under it can be marked");
                         pool.succeed();
                     }
                 });
@@ -812,6 +816,56 @@ public class UndertowTest {
                 });
     }
 
+    /**
+     * The Lymphium's node on the Basin's floor: a hand on it wakes the Undertow and gets nothing, told why once however
+     * often they press; once their charter has driven it down the node gives.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theLymphiumIsTheirsOnceTheyHaveDrivenItDown(GameTestHelper helper) {
+        MockPlayer[] taker = {null};
+        CharterId[] charter = {null};
+        UndertowPool.start(
+                helper,
+                25,
+                pool -> {
+                    taker[0] = pool.person("UndertowTaker", 0, 0);
+                    charter[0] = pool.found(taker[0]);
+                    pool.level().setBlock(pool.floor(), LymphiumNodeBlock.underWater(), 2);
+                    for (int press = 0; press < 5; press++) {
+                        useNode(pool, taker[0]);
+                    }
+                    expect(helper, lymphium(taker[0]) == 0, "it is not theirs yet");
+                    expect(helper, !pool.body().isEmpty(), "and a hand on it wakes the Undertow");
+                },
+                pool -> {
+                    if (pool.ticks() == 5) {
+                        long told = timesTold(taker[0], "undertow_guards");
+                        expect(helper, told == 1, "five presses are answered once, not %s times", told);
+                    }
+                    if (pool.ticks() == 70) {
+                        useNode(pool, taker[0]);
+                    }
+                    if (pool.ticks() == 75) {
+                        long told = timesTold(taker[0], "undertow_guards");
+                        expect(helper, told == 2, "one press later on is answered again, %s in all", told);
+                        UndertowData.update(
+                                pool.level().getServer(), charter[0], was -> new UndertowData.Record(1, was.heard()));
+                        useNode(pool, taker[0]);
+                        expect(helper, lymphium(taker[0]) == 1, "once it is driven down the node gives them one");
+                        pool.succeed();
+                    }
+                });
+    }
+
+    private static void useNode(UndertowPool pool, MockPlayer who) {
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pool.floor()), Direction.UP, pool.floor(), false);
+        pool.level().getBlockState(pool.floor()).useWithoutItem(pool.level(), who.player(), hit);
+    }
+
+    private static int lymphium(MockPlayer who) {
+        return who.player().getInventory().countItem(LayerItems.LYMPHIUM);
+    }
+
     /** Whoever has no charter cannot take what it guards: they are told so, and it does not wake for them. */
     @GameTest(maxTicks = MAX_TICKS)
     public void whoHasNoCharterIsToldToSignOn(GameTestHelper helper) {
@@ -861,8 +915,13 @@ public class UndertowTest {
                     }
                     expect(helper, pool.ticks() < LONGEST, "a shot should have been a blow by now");
                     if (fired[0] < 0 && (does(pod[0]) == Does.DRIFTS || does(pod[0]) == Does.PULLS)) {
-                        Vec3 mouth = pool.mouth().orElseThrow();
-                        if (aimsAt(pod[0], operator, mouth)) {
+                        PodSonar.ping(pod[0]);
+                        Vec3 mark = PodSonar.reading(pod[0]).orElseThrow().echoes().stream()
+                                .filter(echo -> echo.kind() == SonarKind.MOVED)
+                                .map(echo -> Vec3.atCenterOf(echo.pos()))
+                                .findFirst()
+                                .orElseThrow();
+                        if (aimsAt(pod[0], operator, mark)) {
                             fired[0] = pool.ticks();
                             expect(
                                     helper,
@@ -887,9 +946,9 @@ public class UndertowTest {
     private static boolean aimsAt(PodEntity pod, ServerPlayer operator, Vec3 mark) {
         Aim to = Aim.from(operator.getEyePosition(), mark);
         operator.setYRot(to.yaw());
-        // From the floor before it up: a flat shot flies over where it lies, a short one needs an arc.
-        for (float up = -40; up < 60; up += 2) {
-            operator.setXRot(Math.min(90, to.pitch() - up));
+        // From straight at the mark up: a far one needs an arc.
+        for (float up = 0; up < 60; up += 2) {
+            operator.setXRot(to.pitch() - up);
             ChargeLauncher.Aim aim = ChargeLauncher.aim(pod, operator, Consumable.DYNAMITE);
             if (aim.refusal().isEmpty()
                     && aim.at().distanceTo(mark) < TUNING.will().blastReach() - 1) {
