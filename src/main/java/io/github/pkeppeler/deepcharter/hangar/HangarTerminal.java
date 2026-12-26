@@ -448,7 +448,7 @@ public final class HangarTerminal {
                 .getEntitiesOfClass(PodEntity.class, new AABB(pos).inflate(HangarTuning.DEFAULT.wreckRadius()))
                 .stream()
                 .filter(pod -> Wrecks.isWreck(pod)
-                        && !Hangar.isUnrepairedDerelict(data, pod)
+                        && !Hangar.isUnrepairedDerelict(data, pod.getUUID())
                         && !data.isCondemned(pod.getUUID())
                         && !TowJob.holds(server, pod.getUUID())
                         && Hangar.isHome(pos, Vec3.atBottomCenterOf(pod.blockPosition())))

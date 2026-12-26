@@ -1,6 +1,7 @@
 {
   "values": [
     "deepcharter:suit_exposure",
+    "deepcharter:hush",
     "deepcharter:hull_loss"
   ]
 }

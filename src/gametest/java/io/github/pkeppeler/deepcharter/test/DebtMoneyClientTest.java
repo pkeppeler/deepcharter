@@ -79,7 +79,8 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             OpenGround.prepare(context, singleplayer.getServer());
             window(context, NARROW);
-            BlockPos processor = singleplayer.getServer().computeOnServer(DebtMoneyClientTest::setUp);
+            Scene scene = singleplayer.getServer().computeOnServer(DebtMoneyClientTest::setUp);
+            BlockPos processor = scene.processor();
             ClientWait.until(
                     context,
                     "the charter on the client",
@@ -92,7 +93,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
                 // Three charters from here on: hidden, so that the money line is there to be read.
                 CharterSidebarHud.setHidden(true);
                 lineInDebt(context, singleplayer);
-                lineInTheSeat(context, singleplayer);
+                lineInTheSeat(context, singleplayer, scene);
                 processorInDebt(context, singleplayer, processor);
                 aSixFigureDebtKeepsClear(context, singleplayer);
                 aCutDebtRowIsSaidOnTheLine(context, singleplayer);
@@ -176,10 +177,13 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the rows back", client -> rows(client) == 3);
     }
 
-    private static void lineInTheSeat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    private static void lineInTheSeat(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, Scene scene) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
-            require(player.startRiding(parkedPod(server)), "the player should mount the pod");
+            require(
+                    player.startRiding(TestEntities.require(server.overworld(), scene.pod(), PodEntity.class)),
+                    "the player should mount the pod");
         });
         ClientWait.until(
                 context,
@@ -521,14 +525,9 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         return server.getPlayerList().getPlayers().getFirst();
     }
 
-    private static PodEntity parkedPod(MinecraftServer server) {
-        ServerPlayer player = player(server);
-        return server.overworld()
-                .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(8))
-                .getFirst();
-    }
+    private record Scene(BlockPos processor, UUID pod) {}
 
-    private static BlockPos setUp(MinecraftServer server) {
+    private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = player(server);
         require(Charters.found(server, player.getUUID(), NAME).isEmpty(), "founding should succeed");
         BlockPos processor = player.blockPosition().relative(Direction.EAST, 2);
@@ -544,7 +543,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         for (int i = 0; i < LAWRENCIUM; i++) {
             player.getInventory().add(OreRegistry.stack(OreType.LAWRENCIUM));
         }
-        return processor;
+        return new Scene(processor, pod.getUUID());
     }
 
     private static void window(ClientGameTestContext context, int[] size) {
