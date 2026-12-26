@@ -35,24 +35,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 /**
- * Server GameTests for #1440: what the upgrade terminal says about each track. Every track has a description, every
+ * Server GameTests for #1440: what the upgrade terminal says about each track. Every
  * stat a track moves has a phrase and a unit, the next tier's gain is the pod's own stat change, tier 1 is
  * offered over a stock part, a find set's track is locked, and the fitted tier is named.
  */
 public class UpgradeOfferTest {
     /** A Mole: parts above tier 2 work as tier 2. */
     private static final int MOLE_CAP = 2;
-
-    @GameTest
-    public void everyTrackHasADescription(GameTestHelper helper) {
-        for (ComponentTrack track : ComponentTrack.values()) {
-            String key = "screen.deepcharter.upgrade.about." + track.id();
-            if (!Language.getInstance().has(key)) {
-                throw failure(helper, "the %s track has no description %s", track.id(), key);
-            }
-        }
-        helper.succeed();
-    }
 
     @GameTest
     public void everyStatATrackMovesHasAPhraseAndAUnit(GameTestHelper helper) {

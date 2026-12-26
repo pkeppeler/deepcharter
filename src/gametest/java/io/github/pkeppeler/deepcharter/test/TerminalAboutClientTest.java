@@ -7,8 +7,12 @@ import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
@@ -24,15 +28,21 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
+import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -44,11 +54,12 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Client GameTest for #1645: every row a terminal sells says what it does before the player buys it. On the repair
- * station, the fuel pump and the hangar console, at the GUI size of an 854 by 480 window (about 427 by 240) and at
- * 320 by 240, the smallest GUI, each row carries the line {@code TerminalWares} holds for its ware, the tip shows it
- * for the row the pointer is on and for the row with the focus, and it wraps to a few rows inside the content area,
- * clear of the row it belongs to. Between them the rows show every line of the terminal's wares (the soot rows,
- * which need a pod parked at the station, are covered by {@code TerminalWaresTest} and the evidence scenario).
+ * station, the fuel pump, the upgrade terminal (#1693) and the hangar console, at the GUI size of an 854 by 480 window
+ * (about 427 by 240) and at 320 by 240, the smallest GUI, each row carries the line {@code TerminalWares} holds for its
+ * ware, the tip shows it for the row the pointer is on and for the row with the focus, and it wraps to a few rows
+ * inside the content area, clear of the row it belongs to. Between them the rows show every line of the terminal's
+ * wares (the soot rows, which need a pod parked at the station, are covered by {@code TerminalWaresTest} and the
+ * evidence scenario).
  */
 public class TerminalAboutClientTest implements FabricClientGameTest {
     private static final int[][] SIZES = {{427, 240}, {320, 240}};
@@ -101,6 +112,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                                 // One button sells a can, then fills it: FuelPumpClientTest reads the second line.
                                 Set.of(FuelPump.ware(FuelCan.FILL)))));
 
+                checkUpgrade(context, size, at);
+
                 // With no Mole yet, and with a wreck: its line is the longest status the tip must spare.
                 for (HangarView state : HANGAR_STATES) {
                     TerminalView console = new TerminalView(
@@ -128,6 +141,66 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             checkPaintShopInDebt(context, world);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * The upgrade terminal's track rows and tier rows each say what their track does (#1693), for every track, with no
+     * fixed copy of the line on the page.
+     */
+    private static void checkUpgrade(ClientGameTestContext context, int[] size, String at) {
+        List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
+                .map(track -> new UpgradeView.Slot(track, 0, 0))
+                .toList();
+        TerminalView terminal = new TerminalView(
+                BlockPos.ZERO,
+                TerminalTypes.UPGRADE_TERMINAL.id(),
+                Optional.<TerminalFeature>of(new UpgradeView(
+                        Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)), false, List.of())),
+                List.of(),
+                PodChoice.NONE);
+        context.setScreen(() -> new UpgradeScreen(terminal));
+        UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+        context.runOnClient(client -> screen.resize(size[0], size[1]));
+        Set<String> seen = new HashSet<>();
+        for (ComponentTrack track : ComponentTrack.values()) {
+            context.runOnClient(client -> UpgradeShown.reveal(screen, track));
+            String name =
+                    context.computeOnClient(client -> Component.translatable("deepcharter.upgrade.track." + track.id())
+                            .getString());
+            context.clickScreenButton(name + "  T0");
+            ClientChecks.requireNone(
+                    "the upgrade terminal, " + track.id() + at,
+                    context.computeOnClient(client -> upgradeProblem(screen, track, seen)));
+        }
+        Set<String> fuses = Stream.of(Building.values()).map(FuseSale::ware).collect(Collectors.toSet());
+        ClientChecks.requireNone(
+                "the upgrade terminal" + at,
+                context.computeOnClient(client -> missing(TerminalTypes.UPGRADE_TERMINAL, seen, fuses)));
+    }
+
+    /** The rows of the chosen track say its line, the tip fits, and the page draws no copy of the line. */
+    private static Optional<String> upgradeProblem(UpgradeScreen screen, ComponentTrack track, Set<String> seen) {
+        String line = TerminalWares.about(TerminalTypes.UPGRADE_TERMINAL, UpgradeTerminal.ware(track))
+                .getString();
+        String view = ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString();
+        if (track == ComponentTrack.MAP_MEMORY && !line.contains(view)) {
+            return Optional.of("the line names no bound key: " + line);
+        }
+        long saying = ClientChecks.buttons(screen).stream()
+                .filter(button -> button instanceof CrtButton crt
+                        && crt.about().map(Component::getString).equals(Optional.of(line)))
+                .count();
+        // The track's row, and at least one row of its column: a tier, or the find set's unlock line.
+        if (saying < 2) {
+            return Optional.of("only " + saying + " rows say '" + line + "'");
+        }
+        List<String> drawn =
+                DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
+        String first = line.substring(0, Math.min(20, line.length()));
+        if (drawn.stream().anyMatch(text -> text.startsWith(first))) {
+            return Optional.of("the page still draws the line '" + first + "' with no row pointed at");
+        }
+        return rowsProblem(screen, screen.tipBounds(), screen.tipReadouts(), seen);
     }
 
     /**

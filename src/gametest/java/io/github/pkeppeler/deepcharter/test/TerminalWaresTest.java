@@ -13,6 +13,8 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares.Ware;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -75,12 +77,6 @@ public class TerminalWaresTest {
             Map.entry("upgrade_terminal/select_pod", "picks which parked pod the terminal serves, no price"),
             Map.entry("hangar_console/select_pod", "picks which parked pod the console paints, no price"));
 
-    /**
-     * Actions that sell something and have no line yet, as {@code <terminal>/<action>} with the issue that gives
-     * them one.
-     */
-    private static final Map<String, String> PENDING = Map.of("upgrade_terminal/upgrade_buy", "#1693");
-
     @GameTest
     public void everyActionIsAWareWithALineOrNamedAsNoSale(GameTestHelper helper) {
         Set<String> seen = new HashSet<>();
@@ -96,12 +92,8 @@ public class TerminalWaresTest {
                 String key = type.id().getPath() + "/" + action.getPath();
                 seen.add(key);
                 boolean sold = wares.stream().anyMatch(ware -> ware.action().equals(action));
-                if (NOT_A_SALE.containsKey(key) || PENDING.containsKey(key)) {
-                    expect(
-                            helper,
-                            !sold,
-                            "%s is named as no sale or pending but is a ware: drop it from the list",
-                            key);
+                if (NOT_A_SALE.containsKey(key)) {
+                    expect(helper, !sold, "%s is named as no sale but is a ware: drop it from the list", key);
                 } else {
                     expect(
                             helper,
@@ -138,9 +130,8 @@ public class TerminalWaresTest {
         }
         expect(helper, terminals > 0, "the test walked no terminal");
         Set<String> listed = new HashSet<>(NOT_A_SALE.keySet());
-        listed.addAll(PENDING.keySet());
         listed.removeAll(seen);
-        expect(helper, listed.isEmpty(), "NOT_A_SALE or PENDING names actions no terminal registers: %s", listed);
+        expect(helper, listed.isEmpty(), "NOT_A_SALE names actions no terminal registers: %s", listed);
         helper.succeed();
     }
 
@@ -171,6 +162,22 @@ public class TerminalWaresTest {
                             .anyMatch(known -> known.id().equals(ware)),
                     "the Company Store sells %s with no line",
                     ware);
+        }
+        helper.succeed();
+    }
+
+    /** A track with no line would be bought unexplained (#1693); a find set's track says what it does too. */
+    @GameTest
+    public void everyUpgradeTrackIsAWareWithALine(GameTestHelper helper) {
+        for (ComponentTrack track : ComponentTrack.values()) {
+            String ware = UpgradeTerminal.ware(track);
+            expect(
+                    helper,
+                    TerminalWares.of(TerminalTypes.UPGRADE_TERMINAL).stream()
+                            .anyMatch(known ->
+                                    known.id().equals(ware) && known.action().equals(UpgradeTerminal.BUY)),
+                    "the upgrade terminal sells the %s track with no line",
+                    track.id());
         }
         helper.succeed();
     }

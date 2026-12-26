@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -30,8 +31,9 @@ import net.minecraft.world.item.ItemStack;
  * Evidence scenario "upgrade-tracks" (#1440): the upgrade terminal with some tracks fitted and some not. The Mole has a
  * drill unit fitted (tier 1) and a bought tier 2 hull; its engine is stock, and it has no scanner and no spoil
  * hopper, nor any map part, so the two map parts over the first are refused. The pilot opens the terminal and picks
- * each of those tracks in turn; one still of each ({@code track-<id>}). It clicks only the track buttons, whose
- * labels did not change, so the same scenario records the screen before and after the change.
+ * each of those tracks in turn; one still of each ({@code track-<id>}), then stills with the pointer on a row
+ * ({@code tip-*}). It clicks only the track buttons, whose labels did not change, so the same scenario records the
+ * screen before and after the change.
  */
 public class UpgradeTracksScenario extends EvidenceScenario {
     private static final List<ComponentTrack> SHOWN = List.of(
@@ -95,9 +97,60 @@ public class UpgradeTracksScenario extends EvidenceScenario {
                 frame(context);
                 screenshot(context, "track-" + track.id().replace('_', '-'));
             }
+            tips(context, screen);
             context.setScreen(() -> null);
             aloneOnTheCharter(context, singleplayer, scene);
         }
+    }
+
+    /**
+     * The pointer on a track's row and on a tier row, where the line saying what the track does shows (#1693), and on
+     * the crew map, whose column carries the longest note; at the default window and on a 320 x 240 GUI.
+     */
+    private void tips(ClientGameTestContext context, UpgradeScreen screen) {
+        for (int[] window : new int[][] {{854, 480}, {640, 480}}) {
+            context.getInput().resizeWindow(window[0], window[1]);
+            context.waitTicks(SETTLE_TICKS); // tick-wait: the window's new size reaches the screen
+            String size = window[0] == 640 ? "-small-window" : "";
+            pointedStill(context, screen, window, ComponentTrack.DRILL, false, "tip-track" + size);
+            pointedStill(context, screen, window, ComponentTrack.DRILL, true, "tip-tier" + size);
+            pointedStill(context, screen, window, ComponentTrack.MAP_CREW, false, "tip-map-crew" + size);
+        }
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: as above
+    }
+
+    /** Chooses {@code track}, then takes a still with the pointer on its row or on its column's first tier row. */
+    private void pointedStill(
+            ClientGameTestContext context,
+            UpgradeScreen screen,
+            int[] window,
+            ComponentTrack track,
+            boolean onTier,
+            String name) {
+        context.runOnClient(client -> UpgradeShown.reveal(screen, track));
+        String label = context.computeOnClient(client -> trackLabel(screen, track));
+        context.clickScreenButton(label);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the screen rebuilds its widgets on the click itself
+        context.runOnClient(client -> UpgradeShown.reveal(screen, track));
+        ClientChecks.Box row = context.computeOnClient(client -> {
+            String start = onTier
+                    ? Component.translatable("screen.deepcharter.upgrade.buy", "", "", "")
+                            .getString()
+                            .substring(0, 3)
+                    : label;
+            return ClientChecks.Box.of(ClientChecks.buttons(screen).stream()
+                    .filter(button -> button.getMessage().getString().startsWith(start))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no row starting '" + start + "'")));
+        });
+        ClientCursor.moveTo(context, row.x() + 3, row.y() + 3);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the pointer's new place reaches the frame
+        context.takeScreenshot(TestScreenshotOptions.of("upgrade-tracks-" + name)
+                .disableCounterPrefix()
+                .withSize(window[0], window[1])
+                .withDestinationDir(screenshotsDir()));
+        ClientCursor.moveTo(context, 1, 1);
     }
 
     /** What the crew map asks a pilot who has no crewmates (#2290), at the default window and on a 320 x 240 GUI. */
