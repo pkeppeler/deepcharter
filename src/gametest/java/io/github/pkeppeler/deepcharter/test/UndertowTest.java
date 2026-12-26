@@ -1186,7 +1186,7 @@ public class UndertowTest {
         int[] shots = {0};
         int[] shootAt = {-1};
         BlockPos[] mark = {BlockPos.ZERO};
-        wholeFight(helper, 12, PodRegistry.BADGER, "robots", true, (pool, pod) -> {
+        wholeFight(helper, 12, PodRegistry.BADGER, "robots", (pool, pod) -> {
             if (pool.ticks() % ROBOT_PING_TICKS == 0) {
                 // No tank for a robot to mind: what is measured is the fight.
                 pod.setFuel(100f);
@@ -1211,7 +1211,7 @@ public class UndertowTest {
     /** One person in the smallest pod whose cab holds that water off wins it with nothing but the drill key. */
     @GameTest(maxTicks = LONG_MAX_TICKS)
     public void aLonePilotWithTheDrillKeyDrivesItDown(GameTestHelper helper) {
-        wholeFight(helper, 13, PodRegistry.PROSPECTOR, "a lone pilot", true, (pool, pod) -> 0);
+        wholeFight(helper, 13, PodRegistry.PROSPECTOR, "a lone pilot", (pool, pod) -> 0);
     }
 
     /**
@@ -1221,7 +1221,7 @@ public class UndertowTest {
     @GameTest(maxTicks = LONG_MAX_TICKS)
     public void aLonePilotWithChargesDrivesItDown(GameTestHelper helper) {
         int[] charges = {0};
-        wholeFight(helper, 14, PodRegistry.PROSPECTOR, "a lone pilot with charges", true, (pool, pod) -> {
+        wholeFight(helper, 14, PodRegistry.PROSPECTOR, "a lone pilot with charges", (pool, pod) -> {
             boolean near = pool.mouth()
                     .filter(at -> at.distanceTo(pod.position()) < CHARGE_BLOCKS)
                     .isPresent();
@@ -1239,7 +1239,6 @@ public class UndertowTest {
             int index,
             EntityType<PodEntity> type,
             String who,
-            boolean cuts,
             ToIntBiFunction<UndertowPool, PodEntity> others) {
         MockPlayer[] pilot = {null};
         CharterId[] charter = {null};
@@ -1266,7 +1265,7 @@ public class UndertowTest {
                                 pool.mouth().map(pod[0].position()::distanceTo).orElse(99.0);
                         expect(helper, off > TUNING.draw().least() - 2, "it lies down %.1f blocks from the pod", off);
                     }
-                    if (coiled && cuts) {
+                    if (coiled) {
                         pilot[0].setInput(Inputs.SPRINT);
                     } else if (timesTold(pilot[0], "undertow_circles") > heard[0]) {
                         // Their own charges dug the pod in: the line says to come out.

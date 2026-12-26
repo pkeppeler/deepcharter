@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature.undertow;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
@@ -31,7 +32,7 @@ final class UndertowBody {
     private final UndertowTuning.Body tuning = UndertowTuning.DEFAULT.body();
     private final int low;
     private final int high;
-    private List<Vec3> points = new ArrayList<>();
+    private final List<Vec3> points = new ArrayList<>();
     /** The middle of its circle, which goes after the crew. */
     private Vec3 centre;
 
@@ -91,9 +92,7 @@ final class UndertowBody {
 
     /** Sinks one tick's way, through the floor. */
     void sink() {
-        points = new ArrayList<>(points.stream()
-                .map(point -> point.add(0, -2 * tuning.speed(), 0))
-                .toList());
+        points.replaceAll(point -> point.add(0, -2 * tuning.speed(), 0));
     }
 
     /** Lies round {@code pod} in {@code coils} coils, its tail off the way it came. */
@@ -132,6 +131,13 @@ final class UndertowBody {
                 points.set(i, before.add(off.scale(tuning.spacing() / away)));
             }
         }
+    }
+
+    /** The point of its middle line nearest to {@code to}. */
+    Vec3 nearest(Vec3 to) {
+        return points.stream()
+                .min(Comparator.comparingDouble(point -> point.distanceToSqr(to)))
+                .orElseThrow();
     }
 
     /** Blocks between {@code box} and the nearest point of its middle line. */

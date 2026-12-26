@@ -26,12 +26,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
@@ -140,7 +140,7 @@ final class UndertowFight {
     private float strangers;
 
     /** Those who carry a sign of this fight. */
-    private Set<Entity> signed = new HashSet<>();
+    private Set<Entity> signed = Set.of();
 
     UndertowFight(ServerLevel level, BlockPos lair, Zones.Span waters) {
         this.lair = lair;
@@ -150,10 +150,6 @@ final class UndertowFight {
 
     BlockPos lair() {
         return lair;
-    }
-
-    Phase phase() {
-        return phase;
     }
 
     UndertowBody body() {
@@ -199,13 +195,16 @@ final class UndertowFight {
      * carries and the coils hold, and what it tows follows on the line.
      */
     private static List<PodEntity> pods(List<ServerPlayer> crew) {
+        return aboard(crew).filter(UndertowFight::feels).toList();
+    }
+
+    /** The pods with someone of {@code crew} aboard. */
+    private static Stream<PodEntity> aboard(List<ServerPlayer> crew) {
         return crew.stream()
                 .map(Entity::getVehicle)
                 .filter(PodEntity.class::isInstance)
                 .map(PodEntity.class::cast)
-                .distinct()
-                .filter(UndertowFight::feels)
-                .toList();
+                .distinct();
     }
 
     private static boolean feels(PodEntity pod) {
@@ -246,7 +245,6 @@ final class UndertowFight {
         boolean goesOn = act(level, crew, pods, signs);
         signs.forEach(UndertowSigns::show);
         showNothingBut(signs.keySet());
-        signed = new HashSet<>(signs.keySet());
         since++;
         return goesOn;
     }
@@ -414,12 +412,12 @@ final class UndertowFight {
             if (!isInReach(pod)) {
                 continue;
             }
+            Vec3 flow = toMouth(pod).scale(tuning.pull());
             if (pod.drilling() || !isOpen(blocks, mouth, pod.getBoundingBox().getCenter())) {
-                signs.put(pod, flowing(pod, Does.SHELTERED, toMouth(pod).scale(tuning.pull()), 0));
+                signs.put(pod, flowing(pod, Does.SHELTERED, flow, 0));
                 continue;
             }
             idle = 0;
-            Vec3 flow = toMouth(pod).scale(tuning.pull());
             if (since < tuning.siltTicks()) {
                 signs.put(pod, flowing(pod, Does.DRIFTS, flow, seconds(tuning.siltTicks() - since)));
                 continue;
@@ -590,10 +588,7 @@ final class UndertowFight {
      * one that swims slides off the blast, or a charge on any old mark would do, so long is its body.
      */
     boolean struckBy(ServerLevel level, AABB volume) {
-        boolean still = switch (phase) {
-            case DRAWS, COILS, LURED -> true;
-            case STIRS, CIRCLES, THRASHES, SINKS -> false;
-        };
+        boolean still = mouth().isPresent();
         if (body.distanceTo(volume) > UndertowTuning.DEFAULT.will().blastReach()) {
             return false;
         }
@@ -603,10 +598,7 @@ final class UndertowFight {
             }
             return true;
         }
-        Vec3 at = volume.getCenter();
-        mouth = body.points().stream()
-                .min(Comparator.comparingDouble(point -> point.distanceToSqr(at)))
-                .orElseThrow();
+        mouth = body.nearest(volume.getCenter());
         UndertowSound.hurt(level, mouth);
         blow(level, crew(level), "undertow_struck");
         if (phase != Phase.SINKS) {
@@ -629,14 +621,15 @@ final class UndertowFight {
             if (!isInReach(pod)) {
                 continue;
             }
+            Vec3 away = across(pod.position().subtract(mouth));
             if (pod.drilling() || !isOpen(blocks, mouth, pod.getBoundingBox().getCenter())) {
-                Vec3 by = across(pod.position().subtract(mouth)).scale(throwing ? tuning.speed() : tuning.speed() / 4);
+                Vec3 by = away.scale(throwing ? tuning.speed() : tuning.speed() / 4);
                 signs.put(pod, flowing(pod, Does.SHELTERED, by, 0));
             } else if (!throwing) {
-                Vec3 out = across(pod.position().subtract(mouth)).scale(tuning.speed() / 4);
+                Vec3 out = away.scale(tuning.speed() / 4);
                 signs.put(pod, flowing(pod, Does.GATHERS, out, seconds(tuning.warnTicks() - since)));
             } else if (!struckRock.contains(pod.getUUID())) {
-                Vec3 flow = across(pod.position().subtract(mouth)).scale(tuning.speed());
+                Vec3 flow = away.scale(tuning.speed());
                 Vec3 before = pod.position();
                 boolean stopped = carry(level, pod, flow);
                 double run = thrown.merge(pod.getUUID(), pod.position().distanceTo(before), Double::sum);
@@ -712,10 +705,6 @@ final class UndertowFight {
         }
     }
 
-    static boolean isSigned(MinecraftServer server, ServerPlayer player) {
-        return Charters.readableCharterOf(server, player.getUUID()).isPresent();
-    }
-
     private static float add(float driven, float share) {
         float sum = driven + share;
         return sum >= WHOLE ? 1f : sum;
@@ -727,11 +716,7 @@ final class UndertowFight {
 
     /** Every pod with someone aboard counts, a dry one too: a crew does not make it weaker by running out of fuel. */
     private static int podsThere(List<ServerPlayer> crew) {
-        return (int) crew.stream()
-                .map(Entity::getVehicle)
-                .filter(PodEntity.class::isInstance)
-                .distinct()
-                .count();
+        return (int) aboard(crew).count();
     }
 
     private void finish(ServerLevel level, List<ServerPlayer> crew) {
@@ -741,7 +726,9 @@ final class UndertowFight {
         UndertowData.setAwake(level.getServer(), GlobalPos.of(level.dimension(), lair), false);
         UndertowSound.sink(level, body.centre());
         for (ServerPlayer player : crew) {
-            player.sendSystemMessage(line(isSigned(level.getServer(), player) ? "over" : "over_no_charter"));
+            boolean signedOn = Charters.readableCharterOf(level.getServer(), player.getUUID())
+                    .isPresent();
+            player.sendSystemMessage(line(signedOn ? "over" : "over_no_charter"));
         }
     }
 
@@ -850,20 +837,13 @@ final class UndertowFight {
     }
 
     private void showNothingBut(Set<Entity> now) {
-        Set<Entity> gone = new LinkedHashSet<>(signed);
-        gone.removeAll(now);
-        gone.forEach(one -> UndertowSigns.show(one, Signs.NONE));
-        signed.retainAll(now);
+        signed.stream().filter(one -> !now.contains(one)).forEach(one -> UndertowSigns.show(one, Signs.NONE));
+        signed = now;
     }
 
     /** Every pod in its waters with someone aboard knows that it is awake, a dry one too. */
     private void showNear(List<ServerPlayer> crew) {
-        Set<Entity> now = new HashSet<>();
-        for (ServerPlayer player : crew) {
-            if (player.getVehicle() instanceof PodEntity pod) {
-                now.add(pod);
-            }
-        }
+        Set<Entity> now = new HashSet<>(aboard(crew).toList());
         near.stream().filter(pod -> !now.contains(pod)).forEach(pod -> UndertowSigns.setNear(pod, false));
         now.forEach(pod -> UndertowSigns.setNear(pod, true));
         near = now;

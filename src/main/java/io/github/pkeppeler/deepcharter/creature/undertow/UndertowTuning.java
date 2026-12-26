@@ -57,10 +57,6 @@ public record UndertowTuning(
             double head = Math.min(1, 0.4 + along * 6);
             return girth * head * (1 - 0.85 * along * along);
         }
-
-        public double length() {
-            return (points - 1) * spacing;
-        }
     }
 
     /**

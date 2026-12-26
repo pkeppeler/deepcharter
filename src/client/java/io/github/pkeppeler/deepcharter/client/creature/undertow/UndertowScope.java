@@ -105,18 +105,22 @@ public final class UndertowScope {
                 .anyMatch(part -> part.at().distanceTo(at) <= part.girth() + 1);
     }
 
+    /** Scope pixels to a block. */
+    private static double scale(int radius) {
+        return (double) radius / SonarTuning.DEFAULT.rangeBlocks();
+    }
+
     private static Vec3 onScope(PodEntity pod, Vec3 at, int radius) {
         Direction facing = pod.getDirection();
         double dx = at.x - pod.getX();
         double dz = at.z - pod.getZ();
         double ahead = dx * facing.getStepX() + dz * facing.getStepZ();
         double right = dx * -facing.getStepZ() + dz * facing.getStepX();
-        double scale = (double) radius / SonarTuning.DEFAULT.rangeBlocks();
-        return new Vec3(right * scale, -ahead * scale, 0);
+        return new Vec3(right * scale(radius), -ahead * scale(radius), 0);
     }
 
     private static List<Spot> spots(PodEntity pod, List<Part> parts, int radius) {
-        double scale = (double) radius / SonarTuning.DEFAULT.rangeBlocks();
+        double scale = scale(radius);
         List<Spot> spots = new ArrayList<>();
         for (Part part : parts) {
             Vec3 at = onScope(pod, part.at(), radius);
@@ -162,7 +166,7 @@ public final class UndertowScope {
     }
 
     private static Key key(PodEntity pod, UndertowSigns.Picture picture, int radius, UndertowLook look) {
-        double scale = (double) radius / SonarTuning.DEFAULT.rangeBlocks();
+        double scale = scale(radius);
         return new Key(
                 pod.getId(),
                 picture.at(),

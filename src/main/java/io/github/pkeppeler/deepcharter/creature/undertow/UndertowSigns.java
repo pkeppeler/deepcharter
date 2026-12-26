@@ -72,7 +72,7 @@ public final class UndertowSigns {
                 Signs::new);
 
         public Signs {
-            if (!isFinite(flow)
+            if (!flow.isFinite()
                     || coils < 0
                     || coils > UndertowTuning.DEFAULT.coil().coils()
                     || seconds < 0) {
@@ -80,10 +80,6 @@ public final class UndertowSigns {
                         "no sign of the Undertow's: flow " + flow + ", " + coils + " coils, " + seconds + " s");
             }
         }
-    }
-
-    private static boolean isFinite(Vec3 at) {
-        return Double.isFinite(at.x) && Double.isFinite(at.y) && Double.isFinite(at.z);
     }
 
     public static final AttachmentType<Versioned<Signs>> SIGNS = AttachmentRegistry.create(
@@ -144,7 +140,7 @@ public final class UndertowSigns {
                 Part::new);
 
         public Part {
-            if (!isFinite(at) || !Float.isFinite(girth) || girth < 0) {
+            if (!at.isFinite() || !Float.isFinite(girth) || girth < 0) {
                 throw new IllegalArgumentException("no part of its body: " + girth + " wide at " + at);
             }
         }

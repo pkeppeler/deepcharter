@@ -154,10 +154,7 @@ public final class Undertow {
     /** Forgets the lair near {@code at} as a server that stops does: it stays saved as awake. */
     // test-seam: a server stops only once in a run
     public static void forget(ServerLevel level, Vec3 at) {
-        near(level, at).ifPresent(fight -> {
-            fight.vanish();
-            AWAKE.getOrDefault(level.dimension(), new ArrayList<>()).remove(fight);
-        });
+        near(level, at).ifPresent(fight -> drop(level, fight));
     }
 
     /**
@@ -255,10 +252,7 @@ public final class Undertow {
     private static void echo(SonarPing ping, SonarEvents.Sink sink) {
         for (UndertowFight fight : awake(ping.level())) {
             Vec3 from = ping.origin();
-            Vec3 shown = fight.mouth()
-                    .orElseGet(() -> fight.body().points().stream()
-                            .min(Comparator.comparingDouble(point -> point.distanceToSqr(from)))
-                            .orElseThrow());
+            Vec3 shown = fight.mouth().orElseGet(() -> fight.body().nearest(from));
             if (shown.distanceTo(from) <= ping.rangeBlocks()) {
                 sink.add(SonarKind.MOVED, BlockPos.containing(shown));
             }
@@ -307,9 +301,13 @@ public final class Undertow {
         near(level, at).ifPresent(fight -> end(level, fight));
     }
 
-    private static void end(ServerLevel level, UndertowFight fight) {
+    private static void drop(ServerLevel level, UndertowFight fight) {
         fight.vanish();
         AWAKE.getOrDefault(level.dimension(), new ArrayList<>()).remove(fight);
+    }
+
+    private static void end(ServerLevel level, UndertowFight fight) {
+        drop(level, fight);
         UndertowData.setAwake(level.getServer(), GlobalPos.of(level.dimension(), fight.lair()), false);
     }
 }
