@@ -168,8 +168,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
             context.takeScreenshot("action-bar-" + readout + "-" + window[0] / 2);
             problems.addAll(context.computeOnClient(client -> problems(client, readout)));
-            // A full page of the tallest chat leaves the line no place clear of it: its backing then hides the rows it
-            // cuts.
+            // A full page of the tallest chat leaves the line no place clear of it: its backing then hides the
+            // rows it cuts.
             double height = context.computeOnClient(
                     client -> client.options.chatHeightUnfocused().get());
             context.runOnClient(client -> {
