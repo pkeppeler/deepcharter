@@ -79,6 +79,11 @@ public class OvergrowthTest {
      * cell that cannot grow yet.
      */
     private static final int SLACK_PASSES = 8;
+    /**
+     * Fills of the bore the inward-growth check judges. Each has its own pass numbers, so its own order of cells, and a
+     * touch rule that lets any air cell grow shows in about three fills of five.
+     */
+    private static final int BORE_FILLS = 16;
 
     private static final Identifier HOLLOWS = Hollows.BIOME;
 
@@ -102,55 +107,58 @@ public class OvergrowthTest {
             if (grown(level, x) != 0) {
                 throw failure(helper, "a cell grew a tick before the delay of %d ticks", TUNING.delayTicks());
             }
-            long now = start + TUNING.delayTicks();
-            Overgrowth.grow(level, chunk, now);
-            if (grown(level, x) != TUNING.cellsPerPass()) {
+            for (int fill = 0; fill < BORE_FILLS; fill++) {
+                if (fill > 0) {
+                    cutBore(level, x);
+                }
+                // A fill takes fewer passes than the bore has cells, so no two fills share a pass number.
+                fillInward(
+                        helper, level, x, start + TUNING.delayTicks() + (long) fill * BORE_CELLS * TUNING.passTicks());
+            }
+        });
+    }
+
+    /**
+     * Grows the freshly cut bore over, one pass at a time from {@code now}, and checks after each pass that it grew from
+     * the walls inward, no more than the pass's share, and that it closed in time.
+     */
+    private static void fillInward(GameTestHelper helper, ServerLevel level, int x, long now) {
+        LevelChunk chunk = chunkOf(level, x);
+        int passes = 0;
+        while (grown(level, x) < BORE_CELLS && passes < BORE_CELLS) {
+            int before = grown(level, x);
+            Overgrowth.grow(level, chunk, now + (long) passes * TUNING.passTicks());
+            passes++;
+            int filled = grown(level, x) - before;
+            if (passes == 1 && filled != TUNING.cellsPerPass()) {
                 throw failure(
                         helper,
                         "the first pass after the delay should fill %d cells, it filled %d",
                         TUNING.cellsPerPass(),
-                        grown(level, x));
+                        filled);
             }
-            BlockPos floating = unanchored(level, x);
-            if (floating != null) {
+            if (filled > TUNING.cellsPerPass()) {
+                throw failure(helper, "a pass filled %d cells, more than %d", filled, TUNING.cellsPerPass());
+            }
+            BlockPos loose = unanchored(level, x);
+            if (loose != null) {
                 throw failure(
                         helper,
                         "the cell at y %d grew with no chain of growth to a wall cell (it grows inward)",
-                        floating.getY());
+                        loose.getY());
             }
-            int passes = 1;
-            while (grown(level, x) < BORE_CELLS && passes < BORE_CELLS) {
-                int before = grown(level, x);
-                now += TUNING.passTicks();
-                Overgrowth.grow(level, chunk, now);
-                passes++;
-                BlockPos loose = unanchored(level, x);
-                if (loose != null) {
-                    throw failure(
-                            helper,
-                            "the cell at y %d grew with no chain of growth to a wall cell (it grows inward)",
-                            loose.getY());
-                }
-                if (grown(level, x) - before > TUNING.cellsPerPass()) {
-                    throw failure(
-                            helper,
-                            "a pass filled %d cells, more than %d",
-                            grown(level, x) - before,
-                            TUNING.cellsPerPass());
-                }
-            }
-            int fewest = Math.ceilDiv(BORE_CELLS, TUNING.cellsPerPass());
-            if (grown(level, x) != BORE_CELLS || passes < fewest || passes > fewest + SLACK_PASSES) {
-                throw failure(
-                        helper,
-                        "the bore of %d cells should close in %d to %d passes, it was %d cells grown after %d",
-                        BORE_CELLS,
-                        fewest,
-                        fewest + SLACK_PASSES,
-                        grown(level, x),
-                        passes);
-            }
-        });
+        }
+        int fewest = Math.ceilDiv(BORE_CELLS, TUNING.cellsPerPass());
+        if (grown(level, x) != BORE_CELLS || passes < fewest || passes > fewest + SLACK_PASSES) {
+            throw failure(
+                    helper,
+                    "the bore of %d cells should close in %d to %d passes, it was %d cells grown after %d",
+                    BORE_CELLS,
+                    fewest,
+                    fewest + SLACK_PASSES,
+                    grown(level, x),
+                    passes);
+        }
     }
 
     @GameTest(maxTicks = MAX_TICKS)
