@@ -95,13 +95,12 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
 
     private static final String ON_FOOT = "on foot";
     private static final String IN_POD = "in a pod";
+
     /** A part that a body may cover on a GUI {@code guiWidth} wide, where its panel is taller than the room. */
     private record Allowed(String scene, int guiWidth, String body, String part) {}
 
     /**
-     * Every {@link Allowed}, and nothing else: on 320 x 240 vanilla's status rows on foot (the gauge above them stays
-     * clear), the hotbar in the seat, and for the longest, t17, the scanner too, as for t01 in {@link #NO_ROOM}; on
-     * 427 x 240 the status rows under t17 alone, on foot beside the widest gauge. One that no body needs any more
+     * Every {@link Allowed}, and nothing else. On foot it is never the suit gauge. One that no body needs any more
      * fails the test.
      */
     private static final Set<Allowed> NO_ROOM_FOR = Stream.of(
@@ -247,9 +246,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
      * and its place is clear. At GUI scale 1, where there is room to move.
      */
     private static void thePanelHoldsItsPlaceWhileItIsClear(ClientGameTestContext context) {
-        context.runOnClient(client -> client.options.guiScale().set(1));
-        ClientWait.until(
-                context, "the GUI at scale 1", client -> client.getWindow().getGuiScale() == 1);
+        guiScale(context, 1);
         context.runOnClient(client -> {
             int width = client.getWindow().getGuiScaledWidth();
             int height = client.getWindow().getGuiScaledHeight();
@@ -302,23 +299,19 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
             ClientGameTestContext context, String scene, Set<String> parts, Set<Allowed> used) {
         try {
             context.runOnClient(client -> {
-                client.options.guiScale().set(1);
                 bind(TransmissionDismissKeys.DISMISS, InputConstants.getKey(LONG_DISMISS_KEY));
                 bind(TransmissionLogKeys.OPEN, InputConstants.getKey(LONG_LOG_KEY));
             });
-            ClientWait.until(
-                    context, "the GUI at scale 1", client -> client.getWindow().getGuiScale() == 1);
+            guiScale(context, 1);
             awaitParts(context, scene, parts);
             return context.computeOnClient(client -> overBodies(client, scene, used));
         } finally {
             context.runOnClient(client -> {
                 TransmissionOverlay.reset();
-                client.options.guiScale().set(2);
                 bind(TransmissionDismissKeys.DISMISS, TransmissionDismissKeys.DISMISS.getDefaultKey());
                 bind(TransmissionLogKeys.OPEN, TransmissionLogKeys.OPEN.getDefaultKey());
             });
-            ClientWait.until(
-                    context, "the GUI at scale 2", client -> client.getWindow().getGuiScale() == 2);
+            guiScale(context, 2);
         }
     }
 
@@ -327,18 +320,14 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
      * crosshair, a panel may cover that or vanilla's rows, and never the gauge.
      */
     private static List<String> gaugeProblems(ClientGameTestContext context) {
-        context.runOnClient(client -> client.options.guiScale().set(1));
-        ClientWait.until(
-                context, "the GUI at scale 1", client -> client.getWindow().getGuiScale() == 1);
+        guiScale(context, 1);
         try {
             return context.computeOnClient(client -> {
                 List<String> problems = new ArrayList<>();
                 widestSuitGauge(client);
                 extra = READOUT;
                 for (Body body : bodies()) {
-                    TransmissionOverlay.reset();
-                    body.send().run();
-                    TransmissionOverlay.tick();
+                    body.show();
                     List<HudKeepClear.Rect> parts = HudKeepClear.rects(client, NARROWEST[0], NARROWEST[1]);
                     HudKeepClear.Rect panel = panel(client, NARROWEST[0], NARROWEST[1]);
                     parts.stream()
@@ -352,11 +341,17 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
             context.runOnClient(client -> {
                 extra = null;
                 TransmissionOverlay.reset();
-                client.options.guiScale().set(2);
             });
-            ClientWait.until(
-                    context, "the GUI at scale 2", client -> client.getWindow().getGuiScale() == 2);
+            guiScale(context, 2);
         }
+    }
+
+    private static void guiScale(ClientGameTestContext context, int scale) {
+        context.runOnClient(client -> client.options.guiScale().set(scale));
+        ClientWait.until(
+                context,
+                "the GUI at scale " + scale,
+                client -> client.getWindow().getGuiScale() == scale);
     }
 
     private static void bind(KeyMapping mapping, InputConstants.Key key) {
@@ -370,9 +365,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
         for (int[] size : BODY_GUIS) {
             String gui = size[0] + " x " + size[1] + " " + scene;
             for (Body body : bodies()) {
-                TransmissionOverlay.reset();
-                body.send().run();
-                TransmissionOverlay.tick();
+                body.show();
                 require(TransmissionOverlay.active(), body.name() + " is on screen");
                 String where = gui + ": " + body.name();
                 HudKeepClear.Rect panel = panel(client, size[0], size[1]);
@@ -442,7 +435,14 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
         });
     }
 
-    private record Body(String name, Runnable send) {}
+    private record Body(String name, Runnable send) {
+        /** Puts this body on screen in place of whatever was there. */
+        void show() {
+            TransmissionOverlay.reset();
+            send.run();
+            TransmissionOverlay.tick();
+        }
+    }
 
     private static List<Body> bodies() {
         // No name may hold a space, so none can wrap early.
