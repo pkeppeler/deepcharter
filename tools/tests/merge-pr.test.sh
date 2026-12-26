@@ -938,6 +938,23 @@ run_check "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-checks:1
 exited "build-health: skipped with build-checks on a push no Gradle task reads is accepted by --check" 0
 refusal "build-health: skipped with build-checks and no ci-gradle notice is refused" "build-checks did not pass" \
   "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-checks:13:skipped" "build-health:15:skipped")"
+# checkstyleGametest runs in its own `build-style` job (#2524), under the same rule as build-health.
+st_specs=("${bh_specs[@]}" "build-style:17:success")
+run_script "STUB_RUNS=$(runs "${st_specs[@]}")"
+exited "build-style: passing beside the other checks jobs and the shards merges" 0
+logged "build-style: its annotations read" "$(annotations_of 17)"
+logged "build-style: build-health's annotations still read" "$(annotations_of 15)"
+refusal "build-style: failed" "build-style (newest non-skipped run: failure)" \
+  "STUB_RUNS=$(runs "${st_specs[@]}" "build-style:18:failure")"
+refusal "build-style: only skipped while the others passed" "build-style did not pass" \
+  "STUB_RUNS=$(runs "${bh_specs[@]}" "build-style:17:skipped")"
+refusal "build-style: merged an older main" "build-style run 17 merged main bbbbbbbbb" \
+  "STUB_RUNS=$(runs "${st_specs[@]}")" "STUB_MERGED_MAIN_17=$OLD_MAIN" "STUB_DIFF=src/A.java"
+refusal "build-style: alone, with no build-checks run, still needs build-checks" "build-checks did not pass" \
+  "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-shard 1:11:success" "build-style:17:success")"
+run_check "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-checks:13:skipped" "build-health:15:skipped" "build-style:17:skipped")" \
+  STUB_GRADLE=skipped STUB_TIER=pr
+exited "build-style: skipped with the others on a push no Gradle task reads is accepted by --check" 0
 # CI from before #1327: one `build` job, no shard run, its own notice decides (the default runs are this shape).
 run_script "STUB_RUNS=$(runs build:2:success tool-tests:3:success)"
 exited "legacy single build job merges" 0

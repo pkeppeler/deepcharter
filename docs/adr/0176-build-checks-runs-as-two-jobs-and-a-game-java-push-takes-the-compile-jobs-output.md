@@ -6,6 +6,8 @@ status: accepted
 
 Issue #2020. Amends [ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md) (its job table), [ADR 0116](0116-ci-runs-the-affected-tests-on-a-pr-push-and-the-full-suites-on-a-batch.md) ("No compile job on the PR tier") and extends [ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md) to `ci.yml`, as its Consequences said it would if `build-checks` ran out of time.
 
+Amended 2026-12-26 (#2524): the checks run as three jobs. `build-checks` leaves out `checkstyleGametest` too, which runs in `build-style`, selected, skipped, required and read by the merge gate as `build-health` is. At 492 thousand lines of Java `build-checks` had reached its budget. `checkstyleGametest` was its longest task (62 to 66 s of 77 to 84 on a 4-core container, one thread) and the one it ended on; alone it takes 44 s there, and the rest 52 s. Moving all of Checkstyle and Spotless instead left 62 and 28 s, because `checkstyleGametest` slows down beside them. A 2 GB heap did not make it faster. The seconds, the runs they come from and the room left are in `gradle/ci-budget.txt`; the figures below are those of 2026-12-06. `tools/tests/build_jobs_gate_check.py` compares the jobs' Gradle calls with the task graph of `build` and fails a task that is in no job or in two.
+
 ## Measured
 
 On PR #2019 at 765ad3b21, `build-checks` printed `BUILD SUCCESSFUL in 4m 47s` and was cancelled at the 5-minute limit (job 146231031708), so `build` failed on a green build. Over the 13 `build-checks` jobs of 2026-12-06 that ran:
