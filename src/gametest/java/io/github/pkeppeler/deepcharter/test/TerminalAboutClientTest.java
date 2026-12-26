@@ -263,8 +263,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A tier row the account is short for carries a vanilla tooltip, and one over a fitted part a trade-in's too: neither
-     * may lie on the tip, by the pointer or by the keys. Each track here has one tier row, with nothing under it.
+     * A tier row the account is short for carries a vanilla tooltip, and one over a fitted part a trade-in's too.
+     * Neither may lie on the tip, by pointer or by keys. Each track here has one tier row, with nothing under it.
      */
     private static void checkTierTooltips(ClientGameTestContext context, int[] size) {
         List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
