@@ -5,9 +5,10 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
+import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
-import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.Locale;
 import java.util.Objects;
@@ -123,13 +124,19 @@ public class StructureTimberScenario extends EvidenceScenario {
             Vec3 lamp) {
         BlockPos hung = BlockPos.containing(lamp);
         int layer = site.kind().layer();
-        world.serverDo(server ->
-                TestLayers.level(server, layer).setBlock(hung, TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL));
+        world.serverDo(server -> {
+            ServerLevel level = TestLayers.level(server, layer);
+            level.setBlock(hung, TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
+            // Else the chunk may be sent before the lamp's light is computed, and the client keeps it dark.
+            LightSync.holdSendUntilLit(level, hung, hung);
+        });
         world.view(layer, eye, target, SETTLE_TICKS);
+        BlockPos seen = BlockPos.containing(eye);
+        ClientWait.until(
+                context,
+                "the lamp's light on the " + shot,
+                client -> Objects.requireNonNull(client.level).getBrightness(LightLayer.BLOCK, seen) >= LIT);
         world.still(shot);
-        int light = context.computeOnClient(client ->
-                Objects.requireNonNull(client.level).getBrightness(LightLayer.BLOCK, BlockPos.containing(eye)));
-        ClientChecks.require(light >= LIT, "the lamp lights the " + shot + ", block light " + light);
         DeepCharter.LOGGER.info("[structure-timber] {} {} bounds {}", shot, site, site.bounds());
     }
 
