@@ -38,7 +38,8 @@ object LogGate {
 
 	class Hit(val at: String, val test: String?, val batch: String?, val text: String)
 
-	class Outcome(val failures: List<String>, val stale: List<String>)
+	/** {@code problems}: why the run cannot be judged, or an entry of the list that is malformed. {@code faults}: the lines that fail it. */
+	class Outcome(val problems: List<String>, val faults: List<String>, val stale: List<String>)
 
 	/** Whether {@code name}, or a class it extends, is a client GameTest or an evidence scenario, by its source. */
 	private fun isClient(name: String, sources: Map<String, String>, seen: Set<String> = emptySet()): Boolean {
@@ -100,10 +101,10 @@ object LogGate {
 		selected: Set<String>,
 	): Outcome {
 		val markers = if (markerList.isFile) markers(markerList.readText()) else emptyList()
-		if (markers.isEmpty()) return Outcome(listOf("$MARKER_LIST lists no line to read the log for."), emptyList())
+		if (markers.isEmpty()) return Outcome(listOf("$MARKER_LIST lists no line to read the log for."), emptyList(), emptyList())
 		val latest = File(logs, "latest.log")
-		if (!latest.isFile) return Outcome(listOf("There is no log to read: $latest does not exist, so nothing says what the run logged."), emptyList())
-		if (latest.length() == 0L) return Outcome(listOf("The log is empty: $latest, so nothing says what the run logged."), emptyList())
+		if (!latest.isFile) return Outcome(listOf("There is no log to read: $latest does not exist, so nothing says what the run logged."), emptyList(), emptyList())
+		if (latest.length() == 0L) return Outcome(listOf("The log is empty: $latest, so nothing says what the run logged."), emptyList(), emptyList())
 
 		val hits = mutableListOf<Hit>()
 		val ran = mutableSetOf<String>()
@@ -127,11 +128,12 @@ object LogGate {
 			}
 		}
 		if (minecraftLines == 0) {
-			return Outcome(listOf("$latest holds no line of Minecraft's in the format this gate reads, so it cannot judge the run."), emptyList())
+			return Outcome(listOf("$latest holds no line of Minecraft's in the format this gate reads, so it cannot judge the run."), emptyList(), emptyList())
 		}
 
-		val failures = mutableListOf<String>()
-		val entries = entries(if (allowList.isFile) allowList.readText() else "", sources, failures)
+		val problems = mutableListOf<String>()
+		val entries = entries(if (allowList.isFile) allowList.readText() else "", sources, problems)
+		val faults = mutableListOf<String>()
 		val used = mutableSetOf<Entry>()
 		val refused = hits.filter { hit ->
 			val covering = entries.filter { it.covers(hit, clientRun) }
@@ -148,9 +150,9 @@ object LogGate {
 		}
 		grouped.entries.take(MAX_SHOWN).forEach { (key, same) ->
 			val times = if (same.size > 1) ", ${same.size} times" else ""
-			failures.add("${same.first().at} ${key.first}$times:\n      ${key.second}")
+			faults.add("${same.first().at} ${key.first}$times:\n      ${key.second}")
 		}
-		if (grouped.size > MAX_SHOWN) failures.add("and ${grouped.size - MAX_SHOWN} more")
+		if (grouped.size > MAX_SHOWN) faults.add("and ${grouped.size - MAX_SHOWN} more")
 
 		val stale = entries.filter { entry ->
 			entry !in used && when {
@@ -159,18 +161,29 @@ object LogGate {
 				else -> !clientRun && entry.who in selected
 			}
 		}.map { "$ALLOW_LIST:${it.line} is stale: ${it.who} logged no line holding '${it.text}' in this run; delete it" }
-		return Outcome(failures, stale)
+		return Outcome(problems, faults, stale)
 	}
 
-	fun failureMessage(logs: File, failures: List<String>): String =
-		"The run's log ($logs) holds lines that mean a fault a player would see:\n  " + failures.joinToString("\n  ") +
-			"\nFix the fault. A test that provokes the line on purpose, or a known fault with an open issue, takes a line in $ALLOW_LIST:\n" +
-			"  <test class>  <text the line holds>  <why>\n  <test class or *>  <text the line holds>  #<issue> <why>"
+	/** What fails the run, or nothing. Only a line that means a fault is told to be fixed or listed. */
+	fun failureMessage(logs: File, outcome: Outcome): String? {
+		val parts = mutableListOf<String>()
+		if (outcome.problems.isNotEmpty()) {
+			parts.add("The run-log scan found:\n  " + outcome.problems.joinToString("\n  "))
+		}
+		if (outcome.faults.isNotEmpty()) {
+			parts.add(
+				"The run's log ($logs) holds lines that mean a fault a player would see:\n  " + outcome.faults.joinToString("\n  ") +
+					"\nFix the fault. A test that provokes the line on purpose, or a known fault with an open issue, takes a line in $ALLOW_LIST:\n" +
+					"  <test class>  <text the line holds>  <why>\n  <test class or *>  <text the line holds>  #<issue> <why>",
+			)
+		}
+		return parts.joinToString("\n").ifEmpty { null }
+	}
 }
 
 // The fixture trees' door (checkGametestFixtures in gametest.gradle.kts): the logs/ directory, log-gate-allow.txt, run.properties
 // (kind=client|server, full=true|false, selected=Class,...) and the .java files that stand for the test sources. The markers are the
-// shipped ones. Returns the failures and the stale entries.
+// shipped ones, unless the tree brings its own list. Returns the failure message and the stale entries.
 val logGateFixture: (File) -> Pair<String, String> = file(LogGate.MARKER_LIST).let { shippedMarkers ->
 	{ root: File ->
 		val files = root.walkTopDown().toList()
@@ -179,10 +192,10 @@ val logGateFixture: (File) -> Pair<String, String> = file(LogGate.MARKER_LIST).l
 		val logs = File(run.parentFile, "logs")
 		val sources = files.filter { it.extension == "java" }.associate { it.nameWithoutExtension to it.readText() }
 		val outcome = LogGate.judge(
-			logs, File(run.parentFile, "log-gate-allow.txt"), shippedMarkers, sources,
+			logs, File(run.parentFile, "log-gate-allow.txt"), File(run.parentFile, "log-gate-markers.txt").takeIf { it.isFile } ?: shippedMarkers, sources,
 			settings["kind"] == "client", settings["full"] == "true", settings.getValue("selected").split(",").toSet(),
 		)
-		val failed = if (outcome.failures.isEmpty()) "" else LogGate.failureMessage(logs, outcome.failures)
+		val failed = LogGate.failureMessage(logs, outcome).orEmpty()
 		failed to outcome.stale.joinToString("\n")
 	}
 }
@@ -217,7 +230,7 @@ fun scanAfter(runTask: String, runDir: String, clientRun: Boolean, narrowedBy: L
 			val sources = testSources.files.associate { it.nameWithoutExtension to it.readText() }
 			val outcome = LogGate.judge(logs, allowList, markerList, sources, clientRun, full, selected)
 			outcome.stale.forEach { logger.warn(it) }
-			if (outcome.failures.isNotEmpty()) throw GradleException(LogGate.failureMessage(logs, outcome.failures))
+			LogGate.failureMessage(logs, outcome)?.let { throw GradleException(it) }
 		}
 	}
 	tasks.matching { it.name == runTask }.configureEach {

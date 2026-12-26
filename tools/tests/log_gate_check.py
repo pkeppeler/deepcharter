@@ -3,7 +3,7 @@ run, unless gradle/log-gate-allow.txt names it.
 
 Its fixture trees (a logs/ directory, an allow-list, the run's kind, the server classes it selected and the test class files) go through
 checkGametestFixtures in one Gradle run (gate_checks.py, gate_batch.py). A passing case's `message` holds the stale entries, one a line.
-The markers are the shipped ones. A dry run of the two run tasks checks the wiring: each is cleared before and scanned after.
+The markers are the shipped ones, unless a tree brings its own list. A dry run of the two run tasks checks the wiring: each is cleared before and scanned after.
 Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py log
 """
@@ -93,6 +93,8 @@ CASES = {
     "no such class": tree(QUIET, allow="GoneClientTest  standing on air  the landing is the test's own control\n"),
     "short reason": tree(QUIET, allow="FlyClientTest  standing on air  expected\n"),
     "two fields": tree(QUIET, allow="FlyClientTest  standing on air\n"),
+    "no marker listed": tree(QUIET, extra={"log-gate-markers.txt": "# nothing\n"}),
+    "bad entry and a hit": tree(QUIET + MISSING_FILE, allow="FlyClientTest  standing on air  expected\n"),
     "no log": tree(None),
     "empty log": tree(""),
     "not a game log": tree("some other text\n"),
@@ -103,6 +105,10 @@ CASES = {
 
 def outcome(label: str) -> gate_batch.Result:
     return gate_batch.result(f"{__name__}/{label}")
+
+
+# What only a line that means a fault is told: fix it, or list it.
+ADVICE = "Fix the fault"
 
 
 class LogGateTest(unittest.TestCase):
@@ -118,6 +124,11 @@ class LogGateTest(unittest.TestCase):
         self.assertFalse(found.ok, f"{label} passed: {found.message}")
         for word in words:
             self.assertIn(word, found.message)
+
+    def assert_only_says_what_is_wrong(self, label: str, *words: str) -> None:
+        self.assert_fails(label, *words)
+        self.assertNotIn(ADVICE, outcome(label).message)
+        self.assertNotIn("a player would see", outcome(label).message)
 
     def assert_stale(self, label: str, entry: str) -> None:
         found = outcome(label)
@@ -158,15 +169,20 @@ class LogGateTest(unittest.TestCase):
         self.assert_passes("client class without the suffix")
 
     def test_a_bad_entry_fails(self):
-        self.assert_fails("any test with no issue", "#<issue>")
-        self.assert_fails("no such class", "GoneClientTest")
-        self.assert_fails("short reason", "reason")
-        self.assert_fails("two fields", "three fields")
+        self.assert_only_says_what_is_wrong("any test with no issue", "#<issue>")
+        self.assert_only_says_what_is_wrong("no such class", "GoneClientTest")
+        self.assert_only_says_what_is_wrong("short reason", "reason")
+        self.assert_only_says_what_is_wrong("two fields", "three fields")
 
-    def test_a_log_that_cannot_be_judged_fails(self):
-        self.assert_fails("no log", "no log")
-        self.assert_fails("empty log", "empty")
-        self.assert_fails("not a game log", "no line")
+    def test_a_run_that_cannot_be_judged_fails(self):
+        self.assert_only_says_what_is_wrong("no log", "no log")
+        self.assert_only_says_what_is_wrong("empty log", "empty")
+        self.assert_only_says_what_is_wrong("not a game log", "no line")
+        self.assert_only_says_what_is_wrong("no marker listed", "lists no line")
+
+    def test_a_hit_is_told_what_to_do_beside_a_bad_entry(self):
+        self.assert_fails("bad entry and a hit", "needs a reason", "minecraft:block/no_such_texture", ADVICE)
+        self.assert_fails("missing file", ADVICE)
 
     def test_a_log_rolled_over_at_midnight_is_still_read(self):
         self.assert_fails("rolled over at midnight", "2026-01-01-1.log.gz", "during FlyClientTest")
