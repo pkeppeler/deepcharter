@@ -394,13 +394,14 @@ public final class ExploredViewScreen extends Screen {
 
     /** Puts the crosshair, and the middle of the view, at {@code pos}, as the player's own choice. */
     public void moveTo(BlockPos pos) {
-        centreOn(pos);
-        cutIsTheirs = true;
+        cutAt(pos);
+        look(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
 
+    /** Sets the player's own cut. What leaves it where it is, such as Up at the top of the world, sets none. */
     private void cutAt(BlockPos pos) {
+        cutIsTheirs |= !pos.equals(crosshair);
         crosshair = pos;
-        cutIsTheirs = true;
     }
 
     /** Puts the crosshair, and the middle of the view, at {@code pos}, which the player did not choose. */

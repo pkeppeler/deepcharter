@@ -170,6 +170,16 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         XrayMapScene.show(context, map);
         xShowsTheVault(context, map, "after C on the flat map");
 
+        RealInput.key(context, InputConstants.KEY_C, 0);
+        BlockPos pod = context.computeOnClient(client -> map.crosshair());
+        ScreenRectangle there = context.computeOnClient(client -> map.onScreen(pod));
+        ClientCursor.moveTo(context, there.left() + there.width() / 2.0, there.top() + there.height() / 2.0);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+        BlockPos clicked = context.computeOnClient(client -> map.crosshair());
+        require(clicked.equals(pod), "a click on the cut at " + pod + ", " + there + ", moved it to " + clicked);
+        XrayMapScene.show(context, map);
+        xShowsTheVault(context, map, "after a click that moved nothing");
+
         context.runOnClient(client -> map.enlarge(1));
         XrayMapScene.show(context, map);
         RealInput.key(context, InputConstants.KEY_DOWN, 0);
