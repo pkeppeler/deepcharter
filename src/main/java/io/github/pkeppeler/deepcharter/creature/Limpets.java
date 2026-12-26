@@ -62,8 +62,6 @@ public final class Limpets {
     public static final TagKey<Biome> WATERS =
             TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "drowned_deep"));
 
-    private static final int LAYER = PodSeals.FLOODED_LAYER;
-
     private static final int SECOND_TICKS = 20;
 
     private static final Direction[] WAYS = Direction.values();
@@ -109,7 +107,7 @@ public final class Limpets {
                 for (ServerPlayer person : level.players()) {
                     coolOutside(person);
                     if (SuitLimpet.on(person) && person.isAlive()) {
-                        body(level, person, limpet -> limpet.sealOn(person));
+                        body(level, person, limpet -> true, limpet -> limpet.sealOn(person));
                     }
                 }
             }
@@ -123,7 +121,7 @@ public final class Limpets {
         if (pod.tickCount % SECOND_TICKS == 0) {
             for (PodLimpets.Grip grip : PodLimpets.of(pod).grips()) {
                 HullSpot spot = grip.spot();
-                body(level, pod, spot, limpet -> limpet.sealOn(pod, spot));
+                body(level, pod, limpet -> limpet.spot() == spot, limpet -> limpet.sealOn(pod, spot));
             }
             coolOutside(pod);
         }
@@ -163,7 +161,8 @@ public final class Limpets {
     }
 
     private static Optional<Band> bandOf(Entity entity) {
-        return LayerChain.layerAt(entity.level(), entity.getBlockY()).filter(band -> band.layer() == LAYER);
+        return LayerChain.layerAt(entity.level(), entity.getBlockY())
+                .filter(band -> band.layer() == PodSeals.FLOODED_LAYER);
     }
 
     /** Adds {@code ticks} of drilling to {@code source}, and rolls once for each check they cross. */
@@ -344,14 +343,6 @@ public final class Limpets {
         return limpet;
     }
 
-    private static void body(ServerLevel level, PodEntity pod, HullSpot spot, Consumer<Limpet> seal) {
-        body(level, pod, limpet -> limpet.spot() == spot, seal);
-    }
-
-    private static void body(ServerLevel level, ServerPlayer person, Consumer<Limpet> seal) {
-        body(level, person, limpet -> true, seal);
-    }
-
     /** Makes sure that the grip on {@code holder} that {@code fits} describes has its body beside it. */
     private static void body(ServerLevel level, Entity holder, Predicate<Limpet> fits, Consumer<Limpet> seal) {
         // On Peaceful the game makes no monster, and the grip itself is shed within the second.
@@ -384,7 +375,8 @@ public final class Limpets {
             case null, default -> false;
         };
         limpet.cry(off ? DeepSound.CREATURE_LIMPET_PRY : DeepSound.CREATURE_LIMPET_KNOCK, off ? 1f : 1.3f);
-        if (off && holder instanceof PodEntity) {
+        // Whoever had it off a hull or a crewmate is told; one off their own suit is told by the suit.
+        if (off && holder != hand) {
             hand.sendOverlayMessage(Component.translatable("creature.deepcharter.limpet_pried"));
         }
         return true;

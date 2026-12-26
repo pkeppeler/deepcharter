@@ -24,6 +24,6 @@ final class LimpetGlowLayer extends AutoGlowingGeoLayer<LimpetAnimatable, Limpet
 
     @Override
     protected @Nullable RenderType getRenderType(LimpetRenderState renderState) {
-        return renderState.open ? super.getRenderType(renderState) : null;
+        return renderState.phase.loose() ? super.getRenderType(renderState) : null;
     }
 }

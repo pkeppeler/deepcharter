@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
+import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
@@ -112,7 +113,7 @@ public record Dive(
         return 0;
     }
 
-    static final int FLOODED = 4;
+    static final int FLOODED = PodSeals.FLOODED_LAYER;
 
     /** Layer 4, the Drowned Deep: its caverns are under water, which drags a pod's drive. */
     private static boolean flooded(int layer) {

@@ -92,7 +92,7 @@ public final class PodSprint {
      * stands in a bore as wide as itself, where the drill sets the pace.
      */
     private static boolean wants(PodEntity pod, Input input) {
-        return input.sprint() && input.forward() && !input.backward() && !pod.drilling() && !PodSteering.inBore(pod);
+        return sprintKeys(input) && !pod.drilling() && !PodSteering.inBore(pod);
     }
 
     /**
@@ -101,12 +101,14 @@ public final class PodSprint {
      * is pressed against rock, and it burns what a sprint burns.
      */
     static boolean races(PodEntity pod, Input input) {
-        return input.sprint()
-                && input.forward()
-                && !input.backward()
+        return sprintKeys(input)
                 && !PodLimpets.of(pod).grips().isEmpty()
                 && PodLimpets.heatSeconds(pod) > 0
                 && PodSteering.inBore(pod);
+    }
+
+    private static boolean sprintKeys(Input input) {
+        return input.sprint() && input.forward() && !input.backward();
     }
 
     /** Sets the boost from the powered pod's pilot, and tells them once, on their first boost. */

@@ -29,7 +29,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -79,7 +78,7 @@ public final class PodLimpets {
                         Codec.INT.fieldOf("cracksAt").forGetter(Grip::cracksAt))
                 .apply(instance, Grip::new));
         static final StreamCodec<ByteBuf, Grip> STREAM = StreamCodec.composite(
-                ByteBufCodecs.idMapper(index -> HullSpot.values()[index], HullSpot::ordinal),
+                HullSpot.STREAM,
                 Grip::spot,
                 ByteBufCodecs.VAR_INT,
                 Grip::held,
@@ -143,7 +142,12 @@ public final class PodLimpets {
 
         /** The seals that are cracked. */
         public int cracked() {
-            return (int) grips.stream().filter(Grip::cracked).count();
+            return PodLimpets.cracked(grips);
+        }
+
+        /** This with {@code others} on the hull. */
+        private State holding(List<Grip> others) {
+            return new State(others, heat, dry, leaked);
         }
 
         /** Whether the water presses in at the cracks, and costs hull. */
@@ -192,9 +196,8 @@ public final class PodLimpets {
         return Versioned.readable(pod, STATE).orElse(State.NONE);
     }
 
-    /** The levels of pressure that limpets have taken off the hull's seals. */
-    static int cracked(PodEntity pod) {
-        return of(pod).cracked();
+    private static int cracked(List<Grip> grips) {
+        return (int) grips.stream().filter(Grip::cracked).count();
     }
 
     /** Seconds of sprint that make this pod's hull too hot for a limpet; 0 when its radiator cannot. */
@@ -248,12 +251,10 @@ public final class PodLimpets {
         if (!free(pod).contains(spot)) {
             throw new IllegalStateException("no limpet can settle on the " + spot + " of pod " + pod.getUUID());
         }
-        boolean first = false;
         List<ServerPlayer> told = new ArrayList<>();
-        for (Entity rider : pod.getPassengers()) {
+        for (ServerPlayer player : riders(pod)) {
             // The chat line of a first one says it in full.
-            if (rider instanceof ServerPlayer player && explain(player)) {
-                first = true;
+            if (explain(player)) {
                 told.add(player);
             }
         }
@@ -261,8 +262,8 @@ public final class PodLimpets {
         PodLimpetTuning tuning = PodLimpetTuning.DEFAULT;
         State state = of(pod);
         List<Grip> grips = new ArrayList<>(state.grips());
-        grips.add(new Grip(spot, 0, first ? tuning.firstCrackSeconds() : tuning.crackSeconds()));
-        write(pod, new State(grips, state.heat(), state.dry(), state.leaked()));
+        grips.add(new Grip(spot, 0, told.isEmpty() ? tuning.crackSeconds() : tuning.firstCrackSeconds()));
+        write(pod, state.holding(grips));
         knock(pod);
     }
 
@@ -295,7 +296,7 @@ public final class PodLimpets {
             shed(pod, state, Shed.OFF);
             return true;
         }
-        write(pod, new State(left, state.heat(), state.dry(), state.leaked()));
+        write(pod, state.holding(left));
         tellBlind(pod, Component.translatable("creature.deepcharter.limpets_left", left.size()), List.of());
         return true;
     }
@@ -381,7 +382,7 @@ public final class PodLimpets {
      * spare, and one that leaked before a limpet came is short by every crack.
      */
     private static int shortBy(PodEntity pod, List<Grip> grips) {
-        int cracked = (int) grips.stream().filter(Grip::cracked).count();
+        int cracked = cracked(grips);
         int left = PodSeals.tierSeal(pod) - cracked;
         return Math.clamp(PodSeals.pressureAt(pod) - left, 0, cracked);
     }
@@ -391,23 +392,26 @@ public final class PodLimpets {
         return shortBy(pod, of(pod).grips()) > 0;
     }
 
+    private static List<ServerPlayer> riders(PodEntity pod) {
+        return pod.getPassengers().stream()
+                .filter(ServerPlayer.class::isInstance)
+                .map(ServerPlayer.class::cast)
+                .toList();
+    }
+
     /** Heard through the hull by everyone aboard, at their ears, on the slider of the cab's own warnings. */
     private static void knock(PodEntity pod) {
-        for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player) {
-                SoundPackets.playTo(player, DeepSound.CREATURE_LIMPET_KNOCK, SoundSource.UI);
-            }
+        for (ServerPlayer player : riders(pod)) {
+            SoundPackets.playTo(player, DeepSound.CREATURE_LIMPET_KNOCK, SoundSource.UI);
         }
     }
 
     private static void tell(PodEntity pod, Component line) {
-        for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player) {
-                // action-bar: creature.deepcharter.limpets_none creature.deepcharter.limpets_none_mends
-                // action-bar: creature.deepcharter.limpets_dry creature.deepcharter.limpets_dry_mends
-                // action-bar: creature.deepcharter.limpets_hot creature.deepcharter.limpets_hot_mends
-                player.sendOverlayMessage(line);
-            }
+        for (ServerPlayer player : riders(pod)) {
+            // action-bar: creature.deepcharter.limpets_none creature.deepcharter.limpets_none_mends
+            // action-bar: creature.deepcharter.limpets_dry creature.deepcharter.limpets_dry_mends
+            // action-bar: creature.deepcharter.limpets_hot creature.deepcharter.limpets_hot_mends
+            player.sendOverlayMessage(line);
         }
     }
 
@@ -416,10 +420,8 @@ public final class PodLimpets {
      * which say it already.
      */
     private static void tellBlind(PodEntity pod, Component line, List<ServerPlayer> told) {
-        for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player
-                    && !PodSeat.showsPodStatus(pod, player)
-                    && !told.contains(player)) {
+        for (ServerPlayer player : riders(pod)) {
+            if (!PodSeat.showsPodStatus(pod, player) && !told.contains(player)) {
                 // action-bar: creature.deepcharter.limpet_settles creature.deepcharter.limpets_left
                 // action-bar: creature.deepcharter.limpet_presses
                 // action-bar: creature.deepcharter.limpet_cracks creature.deepcharter.limpet_cracks_holds
