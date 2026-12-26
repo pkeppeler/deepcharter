@@ -274,8 +274,8 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The hull's line leaves only after every warning that merely slows the pod, and after fuel, cargo and depth. Beside
-     * a full chat, which leaves several rows, it shows.
+     * The hull's line leaves only after every warning that merely slows the pod, and after fuel, cargo and depth.
+     * Beside a full chat, which leaves several rows, it shows.
      */
     private static List<String> hullProblems(Minecraft client, String where, List<String> texts) {
         int slows = PodStatusHud.URGENCY.indexOf("hud.deepcharter.pod.overloaded_falls");
@@ -298,7 +298,7 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
         return problems;
     }
 
-    /** Of the standing values, alike in rank, the last goes first: fuel outlasts depth. The hull outlasts the loose ore. */
+    /** Of the standing values, alike in rank, the last goes first. The hull outlasts the loose ore. */
     private static List<String> orderProblems(Minecraft client) {
         List<String> problems = new ArrayList<>();
         List<CockpitHud.Row> values =
@@ -330,8 +330,8 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Every warning, alone above two lesser ones on the one row of the smallest GUI: the row with its count stays on the
-     * screen, the longest key names in it.
+     * Every warning, alone above two lesser ones on the one row of the smallest GUI: the row with its count stays on
+     * the screen, the longest key names in it.
      */
     private static List<String> countProblems(Minecraft client) {
         List<String> problems = new ArrayList<>();

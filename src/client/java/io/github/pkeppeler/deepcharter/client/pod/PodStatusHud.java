@@ -729,7 +729,7 @@ public final class PodStatusHud {
     /**
      * {@code rows} fitted to the room above {@code chat}; empty when no row fits there, which a player reaches with a
      * window shrunk under 240 GUI pixels high, or a large top margin, and chat open. The draw, the keep-clear list and
-     * the line above the item bar all ask each frame, so the last answer is kept while nothing it was made from changes.
+     * the line above the item bar all ask each frame, so the last answer is kept while its inputs stay the same.
      */
     private static Optional<Block> aboveChat(
             Minecraft client, List<CockpitHud.Row> rows, HudKeepClear.Rect chat, int guiWidth, int guiHeight) {
