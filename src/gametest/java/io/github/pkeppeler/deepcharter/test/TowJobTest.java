@@ -1527,10 +1527,13 @@ public class TowJobTest {
                     whenLaid(
                             helper,
                             steps,
-                            () -> withFreshWorld(helper, () -> {
-                                foundTheHangar(helper);
-                                walkTheLines(helper, hauler, friend, before);
-                            }),
+                            () -> {
+                                withFreshWorld(helper, () -> {
+                                    foundTheHangar(helper);
+                                    walkTheLines(helper, hauler, friend, before);
+                                });
+                                helper.succeed();
+                            },
                             hauler);
                 }));
     }
@@ -1661,7 +1664,6 @@ public class TowJobTest {
         hauler.leave();
         friend.leave();
         clearFloor(helper);
-        helper.succeed();
     }
 
     // The wreck unhooked in the yard: the line points at it, not down the shaft. Then the job's tug as somebody else's.

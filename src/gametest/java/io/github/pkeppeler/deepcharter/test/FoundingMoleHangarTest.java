@@ -229,7 +229,8 @@ public class FoundingMoleHangarTest {
     /**
      * The hire leaves with the Mole the world's own records issued them: a charter's founding issues one at the end of
      * the tick, after the test's swapped-in records are gone, to a hire who stands in town. Left behind, such Moles
-     * filled the bay (#2610). The derelict stays, also when it was the one issued.
+     * filled the bay (#2610). The derelict stays, also when it was the one issued. A case that runs over several ticks
+     * succeeds outside its swap: this runs within {@code succeed}, and would read the swapped-in records.
      */
     private static void endHire(MinecraftServer server, MockPlayer mock) {
         UUID hire = mock.player().getUUID();
