@@ -255,6 +255,7 @@ class TheCheck(unittest.TestCase):
 
     def test_a_planned_things_mark_ends_when_it_is_built(self):
         planned = ("ruby", "$32,000 an ore", ["item:ruby"])
+        mark = {("ruby", "$32,000"): UNBUILT}
         self.assertEqual([], self.check(planned, not_prices=mark, status="planned"))
         for status in ("in-progress", "built"):
             with self.subTest(status):

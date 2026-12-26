@@ -1362,10 +1362,11 @@ public class DesignTourScenario extends EvidenceScenario {
         // ------------------------------------------------------------------------------------------------ layer 3
 
         /**
-         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), layer 4, the Drowned Deep (#2162),
-         * whose caverns are under water, or layer 5, the Lattice (#2563), lit by its own crystal. From a floor in the zone, across the longest open run, as it is
-         * played and with night vision. In a run of one layer's stops each still is a frame too, since nothing else
-         * frames that run, and each zone has an air still as well.
+         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), layer 4, the Drowned Deep
+         * (#2162), whose caverns are under water, or layer 5, the Lattice (#2563), lit by its own crystal. From a
+         * floor in the zone, across the longest open run, as it is played and with night vision. In a run of one
+         * layer's stops each still is a frame too, since nothing else frames that run, and each zone has an air still
+         * as well.
          */
         private void caverns(int layer) {
             hud(false);
