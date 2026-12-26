@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.TowCablesProbe;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -146,7 +147,7 @@ public class TowOutOfSightTest {
      * A tug in the bay whose tow is not loaded waits as for one that is, and says how far back it was last seen; with
      * the tow given up it docks. It says at no time that it came with nothing in tow while it had one.
      */
-    @GameTest(maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 4 * HELD_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 4 * HELD_TICKS)
     public void aTugWaitsInTheBayForATowThatIsNotLoaded(GameTestHelper helper) {
         ServerLevel level = overworld(helper);
         MinecraftServer server = level.getServer();
