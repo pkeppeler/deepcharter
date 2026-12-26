@@ -17,8 +17,10 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrifterFrames;
 import io.github.pkeppeler.deepcharter.test.support.DrifterNoise;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
+import io.github.pkeppeler.deepcharter.test.support.SacProbe;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +55,9 @@ import org.slf4j.LoggerFactory;
  * Client GameTest for #1204: every form of a Drifter is drawn by {@link DrifterRenderer} from the files of its own,
  * GeckoLib bakes every bone and every animation of each, each form is drawn with the translucent type and the glow
  * layer, and the form the server gives a drifter is the one its client copy draws, also when the server changes it. And
- * for #1212: the client shows the server's swell and burst, from the stage it comes into view at to the end.
+ * for #1212: the client shows the server's swell and burst, from the stage it comes into view at to the end. And for
+ * #1205: a spore sac breathes out spores at rest, none for what it missed out of view, holds still as it swells, and
+ * shows its torn skin only as it bursts.
  */
 public class DrifterClientTest implements FabricClientGameTest {
     private static final double SPREAD_BLOCKS = 4;
@@ -64,6 +68,12 @@ public class DrifterClientTest implements FabricClientGameTest {
     private static final int CROWD = 9;
     /** Ticks into the swell. */
     private static final int HALF_SWOLLEN = 30;
+    /** Specks in one puff, and ticks longer than one breath of a sac at rest. */
+    private static final int PUFF = 9;
+
+    private static final int OUT_OF_VIEW = 90;
+    /** Ticks longer than two pants. */
+    private static final int TWO_PANTS = 42;
     /** Looks at a held swell: with the ticks its light takes to go steady, well within the 40 it is held for. */
     private static final int HELD_LOOKS = 10;
 
@@ -108,6 +118,8 @@ public class DrifterClientTest implements FabricClientGameTest {
                             drawnRight(client, drifter, variant).toString());
                 });
             }
+            ClientWait.until(context, "the breath of a spore sac at rest", client -> SacProbe.specks() > 0);
+            missedBreathsAreGone(context);
             // The server changes a form: the client copy follows, and is drawn from the new form's files.
             server.runOnServer(minecraftServer -> TestEntities.require(
                             minecraftServer
@@ -198,6 +210,57 @@ public class DrifterClientTest implements FabricClientGameTest {
                 client -> requireDrifter(client, id).steady(1f) == 0f);
     }
 
+    /** A sac out of view for longer than a breath lets out one puff at most as it comes back, not all it missed. */
+    private static void missedBreathsAreGone(ClientGameTestContext context) {
+        turn(context, 180f);
+        context.waitTicks(OUT_OF_VIEW); // tick-wait: more than one breath goes by unseen
+        context.computeOnClient(client -> SacProbe.takeMost());
+        int before = context.computeOnClient(client -> SacProbe.specks());
+        turn(context, 0f);
+        ClientWait.until(context, "the next breath of the sac", client -> SacProbe.specks() > before);
+        int most = context.computeOnClient(client -> SacProbe.takeMost());
+        require(most <= PUFF, "a sac that came back into view let out " + most + " specks in one frame");
+    }
+
+    private static void turn(ClientGameTestContext context, float yaw) {
+        context.runOnClient(
+                client -> Objects.requireNonNull(client.player, "in a world").setYRot(yaw));
+        context.waitTicks(2); // tick-wait: a frame is drawn that way
+    }
+
+    /** A swollen sac is drawn in one pose, whatever its loop does under it: it holds its breath. */
+    private static void aSwollenSacHoldsItsBreath(
+            ClientGameTestContext context, TestServerContext server, Sent swollen) {
+        UUID id = server.computeOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            Drifter still = TestEntities.create(CreatureRegistry.DRIFTER, player.level());
+            still.setNoAi(true);
+            still.setPos(player.position().add(0, UP_BLOCKS, AHEAD_BLOCKS));
+            player.level().addFreshEntity(still);
+            return still.getUUID();
+        });
+        ClientWait.until(context, "the still sac on the client", client -> clientDrifter(client, id) != null);
+        context.runOnClient(client -> {
+            Drifter drifter = requireDrifter(client, id);
+            drifter.getEntityData().assignValues(swollen.values());
+            drifter.setVariant(DrifterVariant.SAC);
+        });
+        context.waitTicks(5); // tick-wait: it is drawn at that stage, with nothing left between two ticks
+        float[] first = context.computeOnClient(client -> SacProbe.pose());
+        require(first[0] > 1.1f, "a half swollen sac is drawn " + first[0] + " times as wide as at rest");
+        for (int i = 0; i < TWO_PANTS; i++) {
+            context.waitTick(); // tick-wait: one look a tick at the pose, which must not move
+            float[] now = context.computeOnClient(client -> SacProbe.pose());
+            for (int k = 0; k < now.length; k++) {
+                require(
+                        Math.abs(now[k] - first[k]) < 1.0e-4f,
+                        "a swollen sac still breathes: " + Arrays.toString(first) + ", then " + Arrays.toString(now));
+            }
+        }
+        server.runOnServer(minecraftServer ->
+                TestEntities.require(level(minecraftServer), id).discard());
+    }
+
     private static Sent halfSwollen(ClientGameTestContext context, TestServerContext server, UUID id) {
         AtomicReference<Sent> sent = new AtomicReference<>();
         ClientWait.until(
@@ -218,7 +281,7 @@ public class DrifterClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A drifter that comes at the player swells on the client as on the server, a tick at a time and never back, is
+     * A spore sac that comes at the player swells on the client as on the server, a tick at a time and never back, is
      * drawn larger and brighter as it does, then plays its burst and is gone from the client too.
      */
     private static void swellsAndBurstsOnTheClient(ClientGameTestContext context, TestServerContext server) {
@@ -227,6 +290,7 @@ public class DrifterClientTest implements FabricClientGameTest {
             // The gas leaves a creative player alone, and the drifter does not.
             player.setGameMode(GameType.CREATIVE);
             Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, player.level());
+            drifter.setVariant(DrifterVariant.SAC);
             drifter.setPos(player.position().add(0, UP_BLOCKS, AHEAD_BLOCKS));
             player.level().addFreshEntity(drifter);
             DrifterNoise.make(player.level(), player.position());
@@ -236,6 +300,7 @@ public class DrifterClientTest implements FabricClientGameTest {
         Sent sent = halfSwollen(context, server, id);
         aHeldSwellGoesSteady(context, server, id);
         comesIntoViewAtItsStage(context, sent);
+        int breathed = context.computeOnClient(client -> SacProbe.specks());
         AtomicInteger last = new AtomicInteger();
         AtomicInteger flares = new AtomicInteger();
         Set<Integer> burst = new TreeSet<>();
@@ -258,6 +323,12 @@ public class DrifterClientTest implements FabricClientGameTest {
         });
         int full = DrifterTuning.DEFAULT.armTicks();
         require(last.get() == full, "the client saw a swell of " + last.get() + ", not " + full);
+        int since = context.computeOnClient(client -> SacProbe.specks()) - breathed;
+        require(since == 0, "a sac that holds its breath let out " + since + " specks");
+        context.runOnClient(client -> {
+            require(!SacProbe.tornWhileWhole(), "the torn skin of a sac was drawn over it before it burst");
+            require(SacProbe.tornInBurst(), "the torn skin of a sac was never drawn");
+        });
         require(flares.get() > 0, "a swollen drifter was never drawn with its flare");
         require(
                 burst.size() >= DrifterTuning.DEFAULT.huskTicks() / 2,
@@ -265,6 +336,7 @@ public class DrifterClientTest implements FabricClientGameTest {
         DrifterNoise.stop();
         // Its gas hangs before the player for a while, and would be in the measure.
         context.waitTicks(DrifterTuning.DEFAULT.cloud().ticks() + 100); // tick-wait: the gas thins out
+        aSwollenSacHoldsItsBreath(context, server, sent);
         frameTimes(context, server, sent);
     }
 

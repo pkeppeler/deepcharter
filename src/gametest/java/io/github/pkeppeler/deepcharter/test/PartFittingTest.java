@@ -220,7 +220,8 @@ public class PartFittingTest {
             ComponentTrack track,
             int tier,
             PartFitting.Refusal expected) {
-        Optional<PartFitting.Refusal> refusal = PartFitting.check(scene.player(), pod, track, tier);
+        Optional<PartFitting.Refusal> refusal =
+                PartFitting.check(scene.player(), pod, new PartFitting.Fittable(track, tier, Optional.empty()));
         if (!refusal.equals(Optional.of(expected))) {
             throw failure(helper, "a tier %d %s unit should be refused %s, got %s", tier, track, expected, refusal);
         }
@@ -465,19 +466,21 @@ public class PartFittingTest {
         try {
             CharterId charter = charterOf(helper, scene.player());
             PodEntity mole = pod(helper, scene, Optional.of(charter));
+            PartFitting.Fittable sensor = new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty());
             expect(
                     helper,
-                    PartFitting.check(scene.player(), mole, ComponentTrack.FOSSIL_SENSOR, 1)
+                    PartFitting.check(scene.player(), mole, sensor)
                             .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
                     "a sensor on a Mole is refused with %s",
-                    PartFitting.check(scene.player(), mole, ComponentTrack.FOSSIL_SENSOR, 1));
+                    PartFitting.check(scene.player(), mole, sensor));
             // The listener, the other navigator's part, is refused for the same cause, and the line names it.
+            PartFitting.Fittable listener = new PartFitting.Fittable(ComponentTrack.LISTENER, 1, Optional.empty());
             expect(
                     helper,
-                    PartFitting.check(scene.player(), mole, ComponentTrack.LISTENER, 1)
+                    PartFitting.check(scene.player(), mole, listener)
                             .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
                     "a listener on a Mole is refused with %s",
-                    PartFitting.check(scene.player(), mole, ComponentTrack.LISTENER, 1));
+                    PartFitting.check(scene.player(), mole, listener));
             Component line = PartFitting.Refusal.NO_NAVIGATOR_SEAT.message(ComponentTrack.LISTENER, 1);
             expect(
                     helper,
@@ -498,10 +501,9 @@ public class PartFittingTest {
             PodComponents.register(prospector, charter);
             expect(
                     helper,
-                    PartFitting.check(scene.player(), prospector, ComponentTrack.FOSSIL_SENSOR, 1)
-                            .isEmpty(),
+                    PartFitting.check(scene.player(), prospector, sensor).isEmpty(),
                     "a sensor on a Prospector is refused with %s",
-                    PartFitting.check(scene.player(), prospector, ComponentTrack.FOSSIL_SENSOR, 1));
+                    PartFitting.check(scene.player(), prospector, sensor));
             helper.succeed();
         } finally {
             scene.clean();
@@ -571,22 +573,6 @@ public class PartFittingTest {
                         helper,
                         "an iron ingot fits nothing, hand holds %s",
                         scene.player().getMainHandItem());
-            }
-            // A part that a scrapped wreck drops, of any track (#2311): it stays in the hand and goes on no pod. Issue
-            // #2482 is to change this, and then this part of the test goes.
-            for (ComponentTrack track : ComponentTrack.values()) {
-                ItemStack part =
-                        ComponentItems.mint(helper.getLevel().getServer(), track, 1, charterOf(helper, scene.player()));
-                scene.player().setItemInHand(InteractionHand.MAIN_HAND, part.copy());
-                UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
-                if (!ItemStack.matches(scene.player().getMainHandItem(), part)
-                        || PodComponents.partOf(pod, track).isPresent()) {
-                    throw failure(
-                            helper,
-                            "a loose %s part fits nothing today (issue 2482 is to change that), hand holds %s",
-                            track,
-                            scene.player().getMainHandItem());
-                }
             }
             useUnit(scene, pod, ComponentTrack.CARGO_BAY);
             for (ComponentTrack track : ComponentTrack.values()) {

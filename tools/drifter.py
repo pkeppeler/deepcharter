@@ -27,11 +27,14 @@ from stable_floats import dumps  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/deepcharter"
 MOTE = ASSETS / "textures/particle/spore_mote.png"
+PUFF = ASSETS / "textures/particle/spore_puff.png"
 # How far each texel of it goes from the bruise to the full colour of gas, in tenths.
 SPORES = ("........", "...1....", "..142...", "...3..1.", ".1...143", "142...2.", ".1..1...", "........")
 BRUISE = (0x5C, 0x3A, 0x5E)
 # The colour of gas on the scanner and the sonar (theme/scanner.json, gasColor).
 GAS = (0xE0, 0x40, 0xE0)
+# A speck of a sac's breath, from clear to its full strength in tenths: a soft clot, no ring or disc.
+SPECK = ("........", "...22...", "..2541..", ".25873..", ".148962.", "..26741.", "...231..", "........")
 FORMS = {"jellyfish": jellyfish, "sac": sac, "chain": chain}
 
 
@@ -63,6 +66,16 @@ def mote():
     return canvas.png()
 
 
+def puff():
+    """The sprite of a speck of a spore sac's breath, in the colours of its veins and its skin."""
+    canvas = kit.Canvas(len(SPECK))
+    for y, row in enumerate(SPECK):
+        for x, shade in enumerate(row):
+            if shade != ".":
+                canvas.set(x, y, (*kit.mix(sac.VEIN, sac.BONE, int(shade) / 10), 25.5 * int(shade)))
+    return canvas.png()
+
+
 def build():
     files = {}
     for ident in FORMS:
@@ -73,6 +86,7 @@ def build():
         files[where["texture"]] = skin.png()
         files[where["glowmask"]] = glow.png()
     files[MOTE] = mote()
+    files[PUFF] = puff()
     return files
 
 

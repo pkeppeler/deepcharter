@@ -1041,7 +1041,7 @@ public class PlayLogTest {
             PodEntity pod = pod(stage, PodRegistry.POD, stage.home());
             PodComponents.register(pod, charter);
             from = size(stage);
-            PartFitting.fit(miner.player(), pod, ComponentTrack.SCANNER, 1);
+            PartFitting.fit(miner.player(), pod, new PartFitting.Fittable(ComponentTrack.SCANNER, 1, Optional.empty()));
             has(stage, one(stage, from, "pod"), "{\"why\":\"fitted\"}");
             pod.discard();
             miner.leave();

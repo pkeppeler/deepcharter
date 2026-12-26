@@ -2,7 +2,9 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -28,6 +30,7 @@ import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -326,6 +329,7 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
         int id = FittedPods.stage(context, singleplayer, PodRegistry.BADGER);
         PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
         saysBeforehand(context, singleplayer, screen, id);
+        saysWhatBecomesOfThePartUnder(context, singleplayer, screen, id);
         Component swapped = Component.translatable(
                 "screen.deepcharter.pod.swapped", Component.translatable("item.deepcharter.part_drill"), 2, 1);
         for (boolean narrow : new boolean[] {false, true}) {
@@ -395,6 +399,47 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 context,
                 "the unit gone from the cursor",
                 client -> screen.getMenu().getCarried().isEmpty());
+    }
+
+    /**
+     * #2482: a loose part over the charter's own lower one hands it back; over another charter's void part it promises
+     * nothing, since that one drops at the pod.
+     */
+    private static void saysWhatBecomesOfThePartUnder(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, int id) {
+        for (boolean own : new boolean[] {true, false}) {
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = player(server);
+                PodEntity pod = PodScreenLayoutClientTest.pod(player, id);
+                CharterId charter =
+                        PodComponents.registration(pod).orElseThrow().owner();
+                PodComponents.install(
+                        pod,
+                        ComponentItems.mint(
+                                server, ComponentTrack.DRILL, 1, own ? charter : new CharterId(UUID.randomUUID())));
+                player.getInventory().add(ComponentItems.mint(server, ComponentTrack.DRILL, 2, charter));
+            });
+            Item part = ComponentItems.item(ComponentTrack.DRILL);
+            ClientWait.until(
+                    context,
+                    "the loose drill and the " + (own ? "own" : "void") + " one under it on the client",
+                    client -> held(screen, part) == 1
+                            && ComponentItems.labelOf(screen.getMenu()
+                                            .partSlot(ComponentTrack.DRILL)
+                                            .getItem())
+                                    .map(label -> label.tier() == 1
+                                            && ClientCharter.view()
+                                                    .map(view -> view.id().equals(label.charter()) == own)
+                                                    .orElse(false))
+                                    .orElse(false));
+            SlotClicks.hover(context, screen, SlotClicks.inventorySlot(context, screen, part));
+            tooltipSays(
+                    context,
+                    screen,
+                    Component.translatable(
+                            own ? "screen.deepcharter.pod.replaces_dropped" : "screen.deepcharter.pod.replaces_void"));
+            clearPack(singleplayer);
+        }
     }
 
     private static void tooltipSays(ClientGameTestContext context, PodScreen screen, Component line) {

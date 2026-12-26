@@ -174,7 +174,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     /** The cases that show the pod switch of {@link #pods}. */
     private static final Pattern SWITCHED =
             Pattern.compile("(fuel_pump|repair_station|upgrade_terminal|hangar_console) online(, longest risk line)?"
-                    + "|hangar paint shop, (free|repaint|wreck|unregistered|unreadable)");
+                    + "|hangar paint shop, (free|repaint|wreck|unreadable)");
     /** The serial common to the pods of {@link #pods}, by which the switch is found. */
     private static final String FIXTURE_SERIAL = "PROSPECTOR-999";
 

@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -70,6 +71,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Server GameTests for #1270 (ADR 0102): the pod screen. Only the pod's charter opens it, by sneak and use or by the
@@ -255,6 +257,121 @@ public class PodScreenTest {
                                     .isPresent(),
                     "a fitted part never comes back out, carried %s",
                     menu.getCarried());
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /** #2482: a loose part goes in as a unit does, a track with no unit included, and a better one packs the worse. */
+    @GameTest
+    public void aLoosePartShiftClickedIntoItsSlotIsFittedAndABetterOnePacksTheOld(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        try {
+            MinecraftServer server = helper.getLevel().getServer();
+            PodMenu menu = open(helper, scene.player(), scene.pod());
+            for (ComponentTrack track : List.of(ComponentTrack.DRILL, ComponentTrack.RETURN_GAUGE)) {
+                for (int tier = 1; tier <= 2; tier++) {
+                    scene.player().getInventory().add(ComponentItems.mint(server, track, tier, scene.charter()));
+                    menu.broadcastChanges();
+                    shiftClickFromInventory(menu, scene.player(), ComponentItems.item(track));
+                    Optional<PartLabel> fitted = PodComponents.partOf(scene.pod(), track, scene.charter());
+                    expect(
+                            helper,
+                            fitted.map(PartLabel::tier).equals(Optional.of(tier))
+                                    && held(scene.player(), ComponentItems.item(track)) == tier - 1
+                                    && inHold(scene.pod(), ComponentItems.item(track)) == 0,
+                            "the tier %s %s part should be fitted and the old one packed, fitted %s",
+                            tier,
+                            track,
+                            fitted);
+                }
+                scene.player().getInventory().clearContent();
+                menu.broadcastChanges();
+            }
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /** #2482: the screen refuses a loose part as the click on the pod does, and a fitted void part drops at the pod. */
+    @GameTest
+    public void aLoosePartIsRefusedInTheScreenAndGoesOverAVoidPart(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        try {
+            MinecraftServer server = helper.getLevel().getServer();
+            CharterId other = new CharterId(UUID.randomUUID());
+            PodMenu menu = open(helper, scene.player(), scene.pod());
+            int slot = menu.partSlot(ComponentTrack.DRILL).index;
+            for (ItemStack refused : List.of(
+                    ComponentItems.mint(server, ComponentTrack.DRILL, 1, other),
+                    ComponentItems.mint(server, ComponentTrack.DRILL, 3, scene.charter()))) {
+                menu.setCarried(refused.copy());
+                click(menu, scene.player(), slot, ContainerInput.PICKUP);
+                expect(
+                        helper,
+                        menu.refusal().isPresent()
+                                && !menu.getCarried().isEmpty()
+                                && PodComponents.partOf(scene.pod(), ComponentTrack.DRILL)
+                                        .isEmpty(),
+                        "%s should be refused and kept, refusal %s",
+                        ComponentItems.labelOf(refused),
+                        menu.refusal());
+            }
+            ItemStack theirs = ComponentItems.mint(server, ComponentTrack.DRILL, 1, other);
+            PartLabel voided = ComponentItems.labelOf(theirs).orElseThrow();
+            PodComponents.installAndDropReplaced(scene.pod(), theirs);
+            menu.broadcastChanges();
+            menu.setCarried(ComponentItems.mint(server, ComponentTrack.DRILL, 1, scene.charter()));
+            click(menu, scene.player(), slot, ContainerInput.PICKUP);
+            List<ItemEntity> lying = helper.getLevel()
+                    .getEntitiesOfClass(ItemEntity.class, new AABB(scene.pod().blockPosition()).inflate(3));
+            expect(
+                    helper,
+                    menu.getCarried().isEmpty()
+                            && PodComponents.partOf(scene.pod(), ComponentTrack.DRILL, scene.charter())
+                                    .isPresent()
+                            && lying.size() == 1
+                            && ComponentItems.labelOf(lying.getFirst().getItem())
+                                    .equals(Optional.of(voided)),
+                    "the void part should drop at the pod, got %s",
+                    lying);
+            lying.forEach(ItemEntity::discard);
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /** #2482: with no free slot the old part lies at the pilot's feet until it is picked up. */
+    @GameTest
+    public void aLoosePartOverAFullPackDropsTheOldOneAtThePilotsFeet(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        try {
+            MinecraftServer server = helper.getLevel().getServer();
+            PodComponents.installAndDropReplaced(
+                    scene.pod(), ComponentItems.mint(server, ComponentTrack.DRILL, 1, scene.charter()));
+            PodMenu menu = open(helper, scene.player(), scene.pod());
+            Inventory inventory = scene.player().getInventory();
+            for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+                inventory.setItem(slot, new ItemStack(Items.DIRT, 64));
+            }
+            menu.setCarried(ComponentItems.mint(server, ComponentTrack.DRILL, 2, scene.charter()));
+            click(menu, scene.player(), menu.partSlot(ComponentTrack.DRILL).index, ContainerInput.PICKUP);
+            List<ItemEntity> lying = helper.getLevel()
+                    .getEntitiesOfClass(
+                            ItemEntity.class, new AABB(scene.player().blockPosition()).inflate(1));
+            expect(
+                    helper,
+                    lying.size() == 1
+                            && ComponentItems.labelOf(lying.getFirst().getItem())
+                                    .map(label -> label.tier() == 1)
+                                    .orElse(false)
+                            && lying.getFirst().getAge() < 0,
+                    "the tier 1 drill should lie at the pilot's feet for good, got %s",
+                    lying);
+            lying.forEach(ItemEntity::discard);
             helper.succeed();
         } finally {
             scene.clean();
@@ -1009,7 +1126,8 @@ public class PodScreenTest {
             ServerPlayer player = scene.player();
             player.getInventory().setItem(0, drillUnit(3));
             PodMenu menu = open(helper, player, scene.pod());
-            Optional<Component> why = PartFitting.check(player, scene.pod(), ComponentTrack.DRILL, 3)
+            Optional<Component> why = PartFitting.check(
+                            player, scene.pod(), new PartFitting.Fittable(ComponentTrack.DRILL, 3, Optional.empty()))
                     .map(refusal -> refusal.message(ComponentTrack.DRILL, 3));
             predictedShiftClick(helper, menu, scene, PartUnits.unit(ComponentTrack.DRILL));
             expect(

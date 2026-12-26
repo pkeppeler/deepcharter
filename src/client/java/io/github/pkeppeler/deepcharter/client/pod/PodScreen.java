@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.pod.mixin.SlotPositionAccess;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -12,6 +13,7 @@ import io.github.pkeppeler.deepcharter.ore.LooseOre;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -19,7 +21,7 @@ import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -492,10 +494,14 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             lines.add(hopperTip());
         }
         // A shift-click fits a unit without the cursor ever reaching an empty slot, so the unit says it too (#2217).
-        if (hovered != null && !isPart(hovered) && PartUnits.trackOf(stack).isPresent()) {
+        if (hovered != null
+                && !isPart(hovered)
+                && PartFitting.Fittable.of(stack).isPresent()) {
             lines.add(replaces(stack).orElseGet(PodMenu::fittedForGood));
         }
         if (hovered != null && isPart(hovered)) {
+            lines.remove(ComponentItems.fitLine(true));
+            lines.remove(ComponentItems.fitLine(false));
             ComponentItems.trackOf(stack).ifPresent(track -> lines.addAll(menu.conditionLines(track)));
         }
         return lines;
@@ -506,14 +512,23 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
      * slot, or a unit that would not fit.
      */
     private Optional<Component> replaces(ItemStack unit) {
-        ComponentTrack track = PartUnits.trackOf(unit).orElseThrow();
+        PartFitting.Fittable part = PartFitting.Fittable.of(unit).orElseThrow();
+        ComponentTrack track = part.track();
         SlottedMenu.RuleSlot slot = menu.partSlot(track);
         // A pod with no papers takes no unit. Whose pod another is the client cannot tell, so the lines say no "your".
-        boolean registered = menu.pod().flatMap(PodComponents::registration).isPresent();
-        if (!registered || !slot.hasItem() || slot.rule().refusal(unit).isPresent()) {
+        Optional<PodEntity> pod = menu.pod();
+        Optional<CharterId> owner = pod.flatMap(PodComponents::registration).map(PodComponents.Registration::owner);
+        if (owner.isEmpty() || !slot.hasItem() || slot.rule().refusal(unit).isPresent()) {
             return Optional.empty();
         }
-        int tier = PartUnits.tierOf(unit);
+        if (part.label().isPresent()) {
+            // A void part of another charter drops at the pod: it is not handed to the player.
+            boolean own =
+                    PodComponents.partOf(pod.orElseThrow(), track, owner.get()).isPresent();
+            return Optional.of(Component.translatable(
+                    own ? "screen.deepcharter.pod.replaces_dropped" : "screen.deepcharter.pod.replaces_void"));
+        }
+        int tier = part.tier();
         // Only a void part of another charter is under a tier 1 unit that fits.
         return Optional.of(
                 tier == 1
@@ -537,9 +552,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                     font, Component.translatable("screen.deepcharter.pod.offhand", swap), mouseX, mouseY);
         }
         ItemStack carried = menu.getCarried();
-        PartUnits.trackOf(carried)
-                .filter(track -> menu.partSlot(track) == hovered)
-                .flatMap(track -> replaces(carried))
+        PartFitting.Fittable.of(carried)
+                .filter(part -> menu.partSlot(part.track()) == hovered)
+                .flatMap(part -> replaces(carried))
                 .ifPresent(line -> graphics.setTooltipForNextFrame(font, ghostTooltip(font, line), mouseX, mouseY));
         if (hovered != null) {
             List<FormattedCharSequence> tip = emptySlotTooltip(hovered);

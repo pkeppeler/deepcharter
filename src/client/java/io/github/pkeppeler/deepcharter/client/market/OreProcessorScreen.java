@@ -171,8 +171,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
      * MAKE SLAG BRICK changes it, so the result stays on screen after the passing line (#1649). The long form names
      * the brick; on a screen too narrow for it beside the title, the short form. Of several pods, one whose rack holds
      * more than it takes is named with its own count; where its serial is too long too, only its chassis is cut, to the
-     * first letter (P-0001): each chassis counts from 1, and the line below has the serials whole. Empty while the
-     * Brickworks is shut.
+     * first letter (P-0001): each chassis counts from 1. The line below has the first two pods' serials whole. Empty
+     * while the Brickworks is shut.
      */
     public String bricksLine() {
         Optional<ProcessorView.Bricks> held = bricks();

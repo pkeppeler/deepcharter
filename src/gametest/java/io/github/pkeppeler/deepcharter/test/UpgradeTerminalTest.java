@@ -946,7 +946,8 @@ public class UpgradeTerminalTest {
                 float before = FuelPump.litres(pod);
                 expectDone(helper, buy(scene, ComponentTrack.FUEL_TANK, 2), "buying a tank for a wreck");
                 expectEqual(helper, "litres after a bought tank", before, FuelPump.litres(pod));
-                PartFitting.fit(scene.player(), pod, ComponentTrack.FUEL_TANK, 3);
+                PartFitting.fit(
+                        scene.player(), pod, new PartFitting.Fittable(ComponentTrack.FUEL_TANK, 3, Optional.empty()));
                 expectEqual(helper, "litres after a fitted tank", before, FuelPump.litres(pod));
                 if (!pod.stranded()) {
                     throw failure(helper, "the wreck is no longer stranded");
@@ -983,11 +984,11 @@ public class UpgradeTerminalTest {
                         buy(scene, ComponentTrack.ENGINE, 2),
                         "tier 2 over a void tier 2");
                 expectEqual(helper, "nothing charged", 10_000, balance(helper, scene));
-                if (PartFitting.check(scene.player(), scene.pod(), ComponentTrack.ENGINE, 1)
-                        .isPresent()) {
+                PartFitting.Fittable unit = new PartFitting.Fittable(ComponentTrack.ENGINE, 1, Optional.empty());
+                if (PartFitting.check(scene.player(), scene.pod(), unit).isPresent()) {
                     throw failure(helper, "the unit should fit over the void part");
                 }
-                PartFitting.fit(scene.player(), scene.pod(), ComponentTrack.ENGINE, 1);
+                PartFitting.fit(scene.player(), scene.pod(), unit);
                 expectDone(helper, buy(scene, ComponentTrack.ENGINE, 2), "buying tier 2 over the fitted unit");
                 expectEqual(
                         helper,
