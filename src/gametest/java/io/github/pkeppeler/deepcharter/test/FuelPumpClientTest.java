@@ -259,15 +259,15 @@ public class FuelPumpClientTest implements FabricClientGameTest {
             });
         }
         context.clickScreenButton("COOLANT");
+        // The button is inactive from the press: only the rack reading full says the answer has come.
         ClientWait.until(
                 context,
                 "a full coolant rack",
-                client -> !screen.coolantButton().active,
+                client -> screen.coolantGreyed(clientPod(client, scene))
+                        .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.full")),
                 client -> "greyed " + screen.coolantGreyed(clientPod(client, scene)));
-        require(
-                context.computeOnClient(client -> screen.coolantGreyed(clientPod(client, scene))
-                        .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.full"))),
-                "a full rack greys COOLANT and says so");
+        context.waitTicks(2);
+        require(context.computeOnClient(client -> !screen.coolantButton().active), "a full rack greys COOLANT");
     }
 
     /**

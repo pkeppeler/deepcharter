@@ -104,6 +104,9 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
         // Only the pod switch and PADS come from the view: a buy keeps the buttons and the focus on the one pressed.
         if (podsChanged) {
             rebuildWidgets();
+        } else {
+            // The button this answer releases is greyed again here, not only at the next frame.
+            refreshButtons(pod());
         }
     }
 
