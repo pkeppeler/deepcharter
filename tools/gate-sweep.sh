@@ -207,6 +207,7 @@ run_tool() {
       # The marker is written by the command the lock runs: without it, the failure is the lock's, not the gate's.
       got=$(cd "$dir" && pwd)/slot.got
       rm -f "$got"
+      # shellcheck disable=SC2016 # the child shell expands them
       tool_out=$(in_slot bash -c ': >"$0"; exec "$@"' "$got" tools/py "$2" 2>&1) || ok=
       [[ -e $got ]] || { tool_out="did not get the Gradle slot lock $lock"; return 2; }
       # A test run reports at its end.
