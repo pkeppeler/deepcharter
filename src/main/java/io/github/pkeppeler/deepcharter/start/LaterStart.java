@@ -284,7 +284,12 @@ public final class LaterStart {
             if (data.started()
                     .filter(started -> started.isDue(player.getUUID()))
                     .isPresent()) {
-                giveUp(data, player, Component.translatable("deepcharter.start.refused.failed"));
+                giveUp(
+                        data,
+                        player,
+                        Component.translatable(
+                                "deepcharter.start.refused",
+                                Component.translatable("deepcharter.start.refused.failed")));
             }
         }
     }
@@ -458,7 +463,7 @@ public final class LaterStart {
     private static void giveUp(StartData data, ServerPlayer player, CharterRefusal refusal) {
         DeepCharter.LOGGER.warn("Later start: player {} could not be signed on: {}", player.getUUID(), refusal);
         // A dormant charter has a next step of its own, so it is a whole line and not a reason put into one.
-        tellRefused(
+        giveUp(
                 data,
                 player,
                 refusal == CharterRefusal.CHARTER_DORMANT
@@ -466,11 +471,7 @@ public final class LaterStart {
                         : Component.translatable("deepcharter.start.refused", refusal.message()));
     }
 
-    private static void giveUp(StartData data, ServerPlayer player, Component why) {
-        tellRefused(data, player, Component.translatable("deepcharter.start.refused", why));
-    }
-
-    private static void tellRefused(StartData data, ServerPlayer player, Component line) {
+    private static void giveUp(StartData data, ServerPlayer player, Component line) {
         data.refuse(player.getUUID());
         player.sendSystemMessage(line);
     }
