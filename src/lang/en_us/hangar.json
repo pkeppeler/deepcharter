@@ -147,6 +147,7 @@
   "screen.deepcharter.hangar.scrap.drops_none": "NO PART IS FITTED: NOTHING DROPS AT THE WRECK.",
   "screen.deepcharter.hangar.scrap.part": "%s TIER %s",
   "screen.deepcharter.hangar.scrap.hold": "WHAT IT CARRIES GOES TO YOUR PACK. WHAT DOES NOT FIT DROPS AT YOUR FEET.",
+  "screen.deepcharter.hangar.scrap.hold_crew": "ITS HOLD GOES TO YOUR PACK. WHAT DOES NOT FIT DROPS AT YOUR FEET. A CREW PACK GOES BACK TO ITS OWNER.",
   "screen.deepcharter.hangar.scrap.restore": "OR RESTORE IT FOR $%s, ON DEBT IF SHORT: IT KEEPS ITS PARTS AND HOLD.",
   "screen.deepcharter.hangar.scrap.restore_catalyst": "OR RESTORE IT FOR $%s AND %s %s: IT KEEPS ITS PARTS AND HOLD.",
   "screen.deepcharter.hangar.scrap.gone": "%s WILL BE GONE FOR GOOD: THE HANGAR SELLS NO %s.",

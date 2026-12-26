@@ -195,8 +195,9 @@ public record HangarView(
      * @param parts         the fitted parts, which drop at it
      * @param place         whose Mole place it holds
      * @param nextMoleDepth the depth that prices that pilot's next Mole after the scrap
+     * @param crewPack      the wreck holds the pack of another than the viewer, which goes back to its owner
      */
-    public record Scrap(UUID pod, Restore restore, List<Part> parts, Place place, int nextMoleDepth) {
+    public record Scrap(UUID pod, Restore restore, List<Part> parts, Place place, int nextMoleDepth, boolean crewPack) {
         static final StreamCodec<ByteBuf, Scrap> STREAM_CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC,
                 Scrap::pod,
@@ -208,6 +209,8 @@ public record HangarView(
                 Scrap::place,
                 ByteBufCodecs.VAR_INT,
                 Scrap::nextMoleDepth,
+                ByteBufCodecs.BOOL,
+                Scrap::crewPack,
                 Scrap::new);
 
         public Scrap {

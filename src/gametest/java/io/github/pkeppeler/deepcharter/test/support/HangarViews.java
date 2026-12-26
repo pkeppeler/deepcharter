@@ -62,7 +62,14 @@ public final class HangarViews {
                         chassis, Optional.of(chassis.id().toUpperCase(Locale.ROOT) + "-0001"), own, DEEP),
                 parts,
                 place,
-                DEEP);
+                DEEP,
+                false);
+    }
+
+    /** {@code wreck} with another player's pack in it. */
+    public static HangarView.Scrap withCrewPack(HangarView.Scrap wreck) {
+        return new HangarView.Scrap(
+                wreck.pod(), wreck.restore(), wreck.parts(), wreck.place(), wreck.nextMoleDepth(), true);
     }
 
     /** Every track at its top tier: the longest list of parts a wreck can name. */

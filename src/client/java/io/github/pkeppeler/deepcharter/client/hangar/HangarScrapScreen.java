@@ -45,7 +45,9 @@ public final class HangarScrapScreen extends HangarAskScreen {
 
     @Override
     Component back() {
-        return Component.translatable(scrapped() ? "screen.deepcharter.hangar.paint.back" : KEY + "cancel");
+        // With no press to take back or go on with, there is nothing to cancel.
+        boolean done = scrapped() || hangar().scrap().wreck().left().isPresent();
+        return Component.translatable(done ? "screen.deepcharter.hangar.paint.back" : KEY + "cancel");
     }
 
     @Override
@@ -81,14 +83,12 @@ public final class HangarScrapScreen extends HangarAskScreen {
     }
 
     /**
-     * Why nothing can be scrapped, unless the console's answer above says so already, or says that a wreck has just
-     * been.
+     * Why nothing can be scrapped, unless the console's answer above has said something already: one reason at a time.
      */
     private List<String> why(Component reason) {
-        String text = reason.getString();
-        boolean said = scrapped()
-                || view.notices().stream().anyMatch(line -> line.getString().equals(text));
-        return said ? List.of() : wrap(Component.literal(text.toUpperCase(Locale.ROOT)));
+        return view.notices().isEmpty()
+                ? wrap(Component.literal(reason.getString().toUpperCase(Locale.ROOT)))
+                : List.of();
     }
 
     /**
@@ -121,7 +121,7 @@ public final class HangarScrapScreen extends HangarAskScreen {
         List<String> counted = scrap.parts().isEmpty()
                 ? named
                 : wrap(Component.translatable(KEY + "drops_count", scrap.parts().size()));
-        List<String> carried = wrap(Component.translatable(KEY + "hold"));
+        List<String> carried = wrap(Component.translatable(KEY + (scrap.crewPack() ? "hold_crew" : "hold")));
         List<String> restore = wrap(instead(scrap.restore()));
         int room = (bottom - top()) / lineHeight();
         for (List<String> drops : List.of(named, counted)) {

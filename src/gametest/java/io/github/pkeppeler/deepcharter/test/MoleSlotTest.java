@@ -561,6 +561,14 @@ public class MoleSlotTest {
                 }));
     }
 
+    private static boolean crewPackOnOffer(GameTestHelper helper, MockPlayer mock, BlockPos console) {
+        return scrapping(helper, mock, console)
+                .wreck()
+                .right()
+                .filter(HangarView.Scrap::crewPack)
+                .isPresent();
+    }
+
     /** The first press on {@code wreck}, old enough to be confirmed. */
     private static void ask(GameTestHelper helper, MockPlayer mock, BlockPos console, PodEntity wreck) {
         expectDone(helper, press(mock, console, HangarTerminal.SCRAP_WRECK, wreck.getUUID()), "the asking press");
@@ -1000,6 +1008,11 @@ public class MoleSlotTest {
                     directors.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
                     Wrecks.restore(directors, directors.maxHull());
                     expect(helper, !Wrecks.isWreck(directors), "the Director's Mole works again");
+                    stash(crews2, crew.player().getUUID(), new ItemStack(Items.DIAMOND, 2));
+                    expect(
+                            helper,
+                            crewPackOnOffer(helper, director, console) && !crewPackOnOffer(helper, crew, console),
+                            "the page should speak of a crew pack to the Director, and not to the pilot whose it is");
                     expectDone(helper, scrap(helper, director, console), "the Director scrapping a member's wreck");
                     expect(helper, crews2.isRemoved(), "the Director scrapped the member's wreck");
                     directors.discard();

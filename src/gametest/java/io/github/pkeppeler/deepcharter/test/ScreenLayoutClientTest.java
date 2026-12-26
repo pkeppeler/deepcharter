@@ -1360,7 +1360,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         // Its scrap question (#2499): nothing to scrap, and each kind of wreck at its most, asked and not.
         HangarView.Scrap found =
                 HangarViews.scrap(Chassis.PROSPECTOR, false, HangarViews.allParts(), HangarView.Place.NONE);
-        HangarView.Scrap mole = HangarViews.scrap(Chassis.MOLE, true, HangarViews.allParts(), HangarView.Place.MEMBERS);
+        HangarView.Scrap mole = HangarViews.withCrewPack(
+                HangarViews.scrap(Chassis.MOLE, true, HangarViews.allParts(), HangarView.Place.MEMBERS));
         Map.of(
                         "nothing to scrap",
                         HangarViews.scrapping(HangarView.Scrapping.NOTHING),

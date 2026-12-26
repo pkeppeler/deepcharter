@@ -461,6 +461,10 @@ public class HangarClientTest implements FabricClientGameTest {
                         HangarViews.scrap(Chassis.PROSPECTOR, true, HangarViews.allParts(), HangarView.Place.NONE),
                         List.of("PROSPECTOR-0001 " + gone + "PROSPECTOR", "YOUR PACK", restore)),
                 new Shown(
+                        HangarViews.withCrewPack(
+                                HangarViews.scrap(Chassis.MOLE, true, drill, HangarView.Place.MEMBERS)),
+                        List.of("ITS HOLD GOES TO YOUR PACK", "A CREW PACK GOES BACK TO ITS OWNER", restore)),
+                new Shown(
                         HangarViews.scrap(Chassis.PROSPECTOR, false, drill, HangarView.Place.NONE),
                         List.of("DRILL TIER 2", found, "EINSTEINIUM", gone)),
                 new Shown(
@@ -506,10 +510,28 @@ public class HangarClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
         String said = context.computeOnClient(client -> said(none));
         ClientChecks.require(
-                said.contains("NO WRECK")
-                        && context.computeOnClient(
-                                client -> ClientChecks.buttons(none).size() == 1),
+                said.contains("NO WRECK") && onlyBack(context, none),
                 "with no wreck the question should say why and only lead back: " + said);
+        // With an answer of the console over it, that is the one reason said.
+        context.setScreen(() -> new HangarScrapScreen(new TerminalView(
+                BlockPos.ZERO,
+                HangarTerminal.TYPE.id(),
+                Optional.<TerminalFeature>of(HangarViews.scrapping(HangarView.Scrapping.NOTHING)),
+                List.of(Component.translatable("deepcharter.hangar.refusal.scrap_restored")),
+                PodChoice.NONE)));
+        HangarScrapScreen refused =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
+        String answered = context.computeOnClient(client -> said(refused));
+        ClientChecks.require(
+                answered.contains("has been restored") && !answered.contains("NO WRECK") && onlyBack(context, refused),
+                "a refused question should give one reason and lead back: " + answered);
+    }
+
+    private static boolean onlyBack(ClientGameTestContext context, Screen screen) {
+        return context.computeOnClient(client -> ClientChecks.buttons(screen).stream()
+                .map(button -> button.getMessage().getString())
+                .toList()
+                .equals(List.of("BACK")));
     }
 
     /**
@@ -575,21 +597,25 @@ public class HangarClientTest implements FabricClientGameTest {
         requireUnasked(context, "SCRAP " + serial, "Escape after the first press");
         HangarScrapScreen last =
                 context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
-        press(context, last, "SCRAP " + serial);
+        leftQuestionDoesNotComeBack(context, console, last, "SCRAP " + serial);
+        openScrap(context);
+        HangarScrapScreen fresh =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
+        press(context, fresh, "SCRAP " + serial);
         // tick-wait: the server ignores a second press this soon after the first, as a double click
         context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
-        press(context, last, "CONFIRM: SCRAP " + serial);
+        press(context, fresh, "CONFIRM: SCRAP " + serial);
         ClientWait.until(
                 context,
                 "the screen to say what was scrapped",
-                client -> said(last).contains(serial + " scrapped"),
-                client -> said(last));
+                client -> said(fresh).contains(serial + " scrapped"),
+                client -> said(fresh));
         ClientChecks.require(
-                context.computeOnClient(client -> button(last, "BACK").isPresent()
-                        && button(last, "CANCEL").isEmpty()
-                        && !said(last).contains("WRITE YOURS OFF")),
+                context.computeOnClient(client -> button(fresh, "BACK").isPresent()
+                        && button(fresh, "CANCEL").isEmpty()
+                        && !said(fresh).contains("WRITE YOURS OFF")),
                 "after a scrap there is nothing to cancel or to write off: "
-                        + context.computeOnClient(client -> said(last)));
+                        + context.computeOnClient(client -> said(fresh)));
         ClientChecks.require(
                 server.computeOnServer(world -> Hangar.podOf(world, wreck).isEmpty()),
                 "the confirmed scrap should have taken the wreck");
@@ -617,6 +643,27 @@ public class HangarClientTest implements FabricClientGameTest {
         ClientChecks.require(
                 labels.contains(first) && labels.stream().noneMatch(label -> label.startsWith("CONFIRM")),
                 after + " should leave nothing asked, the buttons are " + labels);
+    }
+
+    /**
+     * Leaving a question after its first press takes the press back without an answer, so with both pages closed before
+     * the server has read it, no page comes back over the game. The console's page is open again afterwards.
+     */
+    private static void leftQuestionDoesNotComeBack(
+            ClientGameTestContext context, BlockPos console, HangarScrapScreen question, String first) {
+        press(context, question, first);
+        awaitButton(context, question, "CONFIRM: " + first);
+        context.runOnClient(client -> {
+            question.onClose();
+            Objects.requireNonNull(client.gui.screen(), "leaving a question shows the console")
+                    .onClose();
+        });
+        // tick-wait: an answer to the press taken back would have arrived by now
+        context.waitTicks(20);
+        String open = context.computeOnClient(client -> String.valueOf(client.gui.screen()));
+        ClientChecks.require(open.equals("null"), "no page should be open after both were closed, " + open + " is");
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+        ClientWait.screen(context, HangarScreen.class);
     }
 
     private static void openScrap(ClientGameTestContext context) {

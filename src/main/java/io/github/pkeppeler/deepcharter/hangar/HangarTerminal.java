@@ -119,10 +119,8 @@ public final class HangarTerminal {
                 TYPE, WRITE_OFF, context -> WriteOff.press(context, false), (player, refusal) -> refusal);
         TerminalActions.registerRefreshing(
                 TYPE, CONFIRM_WRITE_OFF, context -> WriteOff.press(context, true), (player, refusal) -> refusal);
-        TerminalActions.registerRefreshing(
-                TYPE, CANCEL_SCRAP, context -> Scrap.cancel(context.player()), (player, refusal) -> refusal);
-        TerminalActions.registerRefreshing(
-                TYPE, CANCEL_WRITE_OFF, context -> WriteOff.cancel(context.player()), (player, refusal) -> refusal);
+        TerminalActions.registerUnanswered(TYPE, CANCEL_SCRAP, context -> Scrap.cancel(context.player()));
+        TerminalActions.registerUnanswered(TYPE, CANCEL_WRITE_OFF, context -> WriteOff.cancel(context.player()));
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);

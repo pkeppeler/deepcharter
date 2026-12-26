@@ -158,7 +158,8 @@ public final class Scrap {
                                 ? HangarView.Place.YOURS
                                 : HangarView.Place.MEMBERS)
                         .orElse(HangarView.Place.NONE),
-                nextMoleDepth);
+                nextMoleDepth,
+                Wrecks.holdsPackOfAnother(wreck, player.getUUID()));
     }
 
     /**
