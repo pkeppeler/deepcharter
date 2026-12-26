@@ -27,8 +27,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /**
  * Evidence for #1187 and #2496: the view of {@code UnderwaterFogClientTest} in each layer ({@code UnderwaterFog.tour}),
  * its pool in each surface biome and Topsoil Claims ({@code UnderwaterFogPools.tour}), a pool dug into the surface's
- * own ground, unlit and by a pod's lamp, and a pool with its end wall 25 blocks off in a zone of each layer. Every
- * pool is seen as someone who has just got in sees it.
+ * own ground, unlit and by a pod's lamp, and a pool with its end wall 25 blocks off in a zone of each layer. Each
+ * pool's shot starts with fresh eyes.
  */
 public class UnderwaterFogScenario extends EvidenceScenario {
     /** Far from the colony and from the pools of {@code UnderwaterFogPools}. */
@@ -165,8 +165,8 @@ public class UnderwaterFogScenario extends EvidenceScenario {
     }
 
     private void poolStill(ClientGameTestContext context, String name) {
-        // tick-wait: the fog, the lightmap and the chunk meshes take the change within these ticks
-        context.waitTicks(40);
+        // tick-wait: the fog and the lightmap take the change within these ticks; a longer wait would adjust the eyes
+        context.waitTicks(5);
         screenshot(context, name);
         frame(context);
     }

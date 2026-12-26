@@ -57,6 +57,8 @@ public final class UnderwaterFogPools {
     private static final int ABOVE = 3;
     /** How far above the pool the camera waits dry: in the sky, or in spectator inside the rock. */
     private static final int DRY = 30;
+    /** Dry ticks that take the eyes' count of time under water from its cap back to 0. */
+    private static final int DRY_TICKS = 60;
 
     /** Half of the box of biome painted round the camera, well past the camera's biome blend. */
     private static final int PAINT = 16;
@@ -168,15 +170,13 @@ public final class UnderwaterFogPools {
 
     /**
      * Takes the camera out of the water and back to {@code feet}, looking east, and returns once its world is drawn.
-     * The water fog's end grows with the time the eyes have been under water, so each picture starts them over, and
-     * shows what someone who has just got in sees.
+     * The water fog's end grows with the time the eyes have been under water, so each shot starts with fresh eyes.
      */
     public static void dive(ClientGameTestContext context, TestServerContext server, BlockPos feet, float pitch) {
         move(context, server, feet.above(DRY), pitch);
-        ClientWait.until(
-                context,
-                "the eyes out of the water long enough to start over",
-                client -> client.player != null && client.player.getWaterVision() == 0f);
+        // tick-wait: the client keeps how long the eyes were under water, at most 600, and drops 10 of it a dry tick.
+        // Nothing it exposes shows that count: getWaterVision() reads 0 as soon as the eye is dry.
+        context.waitTicks(DRY_TICKS);
         move(context, server, feet, pitch);
         ClientWait.until(
                 context,
