@@ -3450,7 +3450,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Decisions (A).**
 - The flare is a block, not an entity with a virtual light: the light engine and every light rule see it with no special case, and a scheduled tick puts it out through an unload. Its reach for pods is the one part a block cannot carry (a pod's lights are not block light), so `DrawSources` holds it, and only counts it while the block still stands ([ADR 0078](../adr/0078-draw-sources-are-the-one-place-thrown-things-speak-to-creatures.md)).
-- The decoy's hook is `DrawSources.noiseTarget(level, from, drillAt)`: `Drifter.steer` calls it, so the decoy is on sale (#975); the Listeners and the Hush add their own call when they land.
+- The decoy's hook is `DrawSources.noiseTarget(level, from, drillAt)`: `Drifter.steer` calls it, so the decoy is on sale (#975); the Hush makes its own (#920), and the Listeners add theirs when they land.
 - A flare that finds no footing goes out and is given back, with a message: a throw into a flooded bore is a lesson, not a loss.
 - Friendly fire is deliberate. A thrown charge hurts the thrower and their own charter's crew (the fuse and the GET CLEAR bar warn them), and other players only where the server allows PvP. It never hurts a pod that another charter owns; an unowned pod and one of the thrower's charter are hurt as the pod's own charge hurts them.
 - A thrown charge clears rock only where its column holds Densestone, the pod's own rule, kept in one place in `PodCharge`: otherwise a $65 throw would be dynamite that outranges the seat.
@@ -3876,9 +3876,9 @@ Every style is in the game, and no two layers use the same pair: layer 1 drifts,
 | Prospector's Run | cold slate-blue | The deep's light reaching up toward layer 3's blue-black |
 | The Garden | cold blue-black (the basalt core's home colour, as layer 3 always looked) | The user's pick of cold basalt (#1147) |
 | The Spore Fields | a spore-teal cast | The zone of the spore haze and the most gas pockets |
-| The Quiet | drained grey with a cold violet edge | The silent hall: colour leaves the rock as sound leaves the air |
+| The Quiet | drained grey with a cold violet edge (`767CC0`) | The silent hall: colour leaves the rock as sound leaves the air |
 
-Neighbouring zones are at least 40 apart in tint (of 441); on the scanner the texture scales that down, most in layer 3's dark basalt, so its zones read as a shift of cast more than a step, as the layer's darkness wants. The Quiet's drained grey sits close to the scanner's open-space colour, so the scanner barely tells it from a cavern: it is a colour for the world, seen in the lamp's light on a wall or a drilled face, more than for the scanner. Green shale out of layer 2's rows (layer 1's floor, layer 3's top beds) keeps its home colour. Layer 3's columns, a cavern's lining and a shaft's alike, are drawn in the Garden's basalt and take each zone's cast over it (`RockTint.columnCast`), so dug and lined rock read as one, on the scanner too (#2485).
+Neighbouring zones are at least 40 apart in tint (of 441); on the scanner the texture scales that down, most in layer 3's dark basalt, so its zones read as a shift of cast more than a step, as the layer's darkness wants. The colours are what the rock is multiplied by, not what it looks like: a lamp's light is warm, so the Quiet's tint is bluer than the drained grey with a cold violet edge that it reads as on a wall or a drilled face. The scanner has no lamp, so the Quiet shows bluer there than in the world, and its dark rock still sits close to the scanner's open-space colour: it is a colour for the world more than for the scanner (#2511). Green shale out of layer 2's rows (layer 1's floor, layer 3's top beds) keeps its home colour. Layer 3's columns, a cavern's lining and a shaft's alike, are drawn in the Garden's basalt and take each zone's cast over it (`RockTint.columnCast`), so dug and lined rock read as one, on the scanner too (#2485).
 
 **Colour, not blocks.** The long gradient's drift is a render-time tint (`RockTint`), not intermediate rock blocks. The hardpan, the packed shale and the black shale are drawn in one neutral grey, and a client block colour multiplies it by a colour that moves in a straight line in RGB from one rock's colour to the next over a gradient, by the block's height. The switch between the two rock blocks is dithered over the same rows, and a block of either has the same colour there, so no speckle shows: only the colour moves, a channel at most 2 a row. The rocks are the same blocks as before (hardness, drill time, spoil, drops, tags), so no pacing moves. The scanner multiplies each rock cell's texture by the same function at the cell's height, so a wide scan shows the drift and a tier-1 slice, a few rows tall, barely does. An ore takes its host's colour (its model's host layer carries the tint). A rock outside its own rows (a placed one) and any other block keep their own colour. For ore, a blended block is its own host rock (a hardpan block is a hardpan host whatever the tint), and the ore tables follow the zone by height as before.
 
@@ -4194,13 +4194,12 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Ladder.** The chassis is the mastery rung of the drill: a Badger's slab is wider and quicker than any part makes a Prospector's. The Prospector keeps a niche as the cheaper spare and the spotter.
 
-**Trade-offs.** The restore's price and the trip down to the Quiet; a wider ring of lining per step; a wider bore that lava and gas find more often; and the Hush (#920) over the wreck once it lands.
+**Trade-offs.** The restore's price and the trip down to the Quiet; a wider ring of lining per step; a wider bore that lava and gas find more often; and [the Hush](#the-hush-920-a) over the wreck.
 
 **Knobs.** `Chassis.BADGER` (seats, cap, size), `BadgerTuning.drillTimeShare`, `HangarTuning.restoreCosts` ("badger"), `BadgerShrine` (`MIN_RADIUS`, `MAX_RADIUS`, the offering), the shrine's layout in `BadgerShrineFeature`, the look in `tools/pod_concepts.py` and `pod/badger.json`.
 
 **Open questions.**
 - No Note leads to the shrine yet: a lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat. Until then the wreck locator is what finds it ([The wreck locator](#the-wreck-locator-1676-user-decision-and-a)).
-- Until #920 the wreck is reachable with no boss fight.
 
 ## The charge launcher (#923, A)
 
@@ -4406,6 +4405,56 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 **Knobs.** `HangarTuning.repaintPrice`; the colours in `theme/pod.json`.
 
 **Open questions.** Chat and action-bar lines name pods in plain text, since the server does not know the theme's colours; a pack-independent tint would need the colours on the server.
+
+## The Hush (#920, A)
+
+**Problem.** The Badger lay in its shrine for whoever walked up with a tow line. CREATURES section 6 sets the Quiet's boss over it: a pale membrane across the cavern's roof that hears, lowers toward the loudest thing and crushes what it reaches. It is the first boss, so it also has to teach what a boss is here: driven off, never killed, and a gate on the ladder, not on the depth.
+
+**The skin.** It has no blocks and no entity. `HushShape` is a height over every column of the Quiet, the same numbers on the server, which decides what it touches, and on the client, which draws it: tendons on a jittered lattice, a sag between them, and a lobe drawn down out of it. It hangs a mean 48 rows over the zone's lowest row, about 29 over the shrine's floor, because the Quiet's fog closes at 48 blocks: a skin at the roof, 62 up, would never be seen. It is over the whole Quiet. A pod or a person passes through it where it rests. It is drawn only where the cavern is open: about 4% of its height is basalt column, and a shaft or a small room dug in one shows none of it, but a lobe that comes down is always shown.
+
+**What it hears.** Every noise in the Quiet shows as a ripple across the skin over it, seen and heard from the floor, stronger and longer the louder it is, whether or not the Hush is awake, so a crew has seen what ripples before anything comes down.
+
+| Noise | Loudness |
+|---|---|
+| A step (none for one who sneaks or stands) | 6 |
+| A sprint | 18 |
+| A block broken by hand | 24, for a second |
+| A pod under its pilot's hand | 26 |
+| A cut at the growth | 30 |
+| A bolt driven or fired, a launcher's shot, a pod that crashes | 40, for 2 s |
+| A pod that tows | 44 |
+| A drill | 50 |
+| A decoy, a tether's winch | 60, and before all of these |
+| A sonar ping | 90, for 3 s: over all but a decoy and a charge |
+| A charge of any kind, a gas pocket | 100, looked for over 8 s, and before a decoy |
+
+Silent: sneaking, standing, falling, placing blocks, a flare, an idling pod.
+
+Each block across the floor from the tip takes 0.4 off. It goes to the loudest that is left, faster the louder it is: at a decoy's loudness 5.6 blocks a second across and 3.4 down, at a step's about 40% of that. Rock over a noise stops it: it comes down onto the rock.
+
+**What it does.** Its tip holds what it reaches. A person is slowed to a crawl, and after a second and a half loses 1.5 health a second (a step out of its reach and back within two seconds buys no new wait); a pod is pinned, and loses 3% of its hull a second. It lets go when it has heard nothing for 2.5 seconds: stand still, or take your hands off the controls. It says so, and hears nothing for three seconds more, so that the freed can get away. A pod it let go of, or was driven off, in the air is set down slowly until it lands or climbs, so hands off never costs a fall, nor does logging off in its hold. Nothing is lost before it has said "It is over you", with its sound, and closed.
+
+**The ladder.**
+1. By hand: silence. Sneak, stand still, let go of the keys.
+2. The thrown kit: a decoy draws it off, but sound dies under it, so it smothers one it has lain on for 8 seconds. A charge set far off calls it away; one within 5 blocks of its lowered body makes it recoil, up and deaf for 20 seconds.
+3. The Badger's operator (#923), who fires charges at range, for the crews who come after: the first Badger is won by hand.
+
+**The Badger grown in.** Eight strands run from the wreck up into the skin. Each takes 5 blows on the wreck, from anyone on foot, one every three quarters of a second for each person. A grown-in wreck takes no line (`PodTowing.Refusal.GROWN_IN`). The first cut wakes the Hush.
+
+**Once for a charter.** Whether it is awake and how much is cut are the wreck's own saved state (`PodGrowth`), and the charters that are done with it are the world's (`HushData`). So whoever dies, leaves or logs out, whatever pod is wrecked under it, and however often the server stops, the same wreck lies there, as cut as it was, for that charter or the next. It ends when the Badger leaves the Quiet, up or down: every charter with someone in the Quiet within 72 blocks of it, and the tower's, is done with it. A world whose Badger left the shrine before this, or was handed out by a later start, has no growth and wakes nothing.
+
+**Scaling.** One charge drives it off one person with one pod. It counts who is in the Quiet, not a crew in the Spore Fields above. Each pod past the first asks half a charge more and each person on foot past the first a quarter, both counted to 8.
+
+**Trade-offs.** The cuts are loud and take 30 seconds alone; decoys cost $25 each and buy about 15 seconds. Silence costs air: a stock suit lasts about a minute and a half in the Quiet, and a pod's seat fills it in 12 seconds. Leaving is up through the skin, so the tow has to be timed against a recoil or a decoy.
+
+**Pacing.** *Measured*: `HushSoloTest` plays it with one mock player, a Prospector and store goods alone. It cuts, throws, hooks the tether and flies by the items and the pod's keys, but the test teleports it between those places instead of walking it there: 45 seconds, 3 decoys and 1 charge ($140), nothing lost. That player never misses, never looks for anything and starts beside the wreck. *Modelled*: a person needs two to three times that, near the three minutes and $230 the thrown kit was priced for ([The thrown kit](#the-thrown-kit-985-a)).
+
+**Knobs.** `HushTuning`; the look in `theme/hush.json` and `tools/hush.py`; the sounds in `tools/sounds/recipes.py` (`hush_*`).
+
+**Decisions (A).**
+- No entity and no blocks ([ADR 0262](../adr/0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md)): the cost does not grow with the cavern.
+- The passive listener hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
+- It pays nothing but the Badger.
 
 ## Passive listening (#1028, A)
 

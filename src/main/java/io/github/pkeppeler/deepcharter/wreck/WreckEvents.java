@@ -4,10 +4,13 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.OptionalInt;
+import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.Level;
 
 /** Server-side events of the wreck feature. */
 public final class WreckEvents {
@@ -62,7 +65,27 @@ public final class WreckEvents {
         }
     });
 
+    /**
+     * Whether the wreck {@code pod}, standing at {@code pos} of {@code level}, is where it belongs, so it is not one to
+     * go and find. Asked for loaded wrecks and for noted ones that are not loaded, so it takes no entity. One yes is
+     * enough. The hangar answers it for its derelict (#2565).
+     */
+    public static final Event<AtHome> AT_HOME =
+            EventFactory.createArrayBacked(AtHome.class, listeners -> (server, pod, level, pos) -> {
+                for (AtHome listener : listeners) {
+                    if (listener.isAtHome(server, pod, level, pos)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+
     private WreckEvents() {}
+
+    @FunctionalInterface
+    public interface AtHome {
+        boolean isAtHome(MinecraftServer server, UUID pod, ResourceKey<Level> level, BlockPos pos);
+    }
 
     @FunctionalInterface
     public interface Wrecked {
