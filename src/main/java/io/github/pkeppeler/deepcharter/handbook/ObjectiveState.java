@@ -61,7 +61,7 @@ public enum ObjectiveState {
     /** Out of the tug at a pod to fetch: hook it up, then get back in (#2339). */
     FOOT_RESCUE,
     FOOT_DRY,
-    /** By their own tug in the hangar bay, back from a trip with nothing on its cable: it docks once boarded (#2590). */
+    /** By their own tug in the bay, back from a trip with nothing on its cable: it docks once boarded (#2590). */
     FOOT_TUG_HOME,
     /** Their Mole is gone. */
     FOOT_NO_MOLE,

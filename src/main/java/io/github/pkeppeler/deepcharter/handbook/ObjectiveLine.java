@@ -1118,7 +1118,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             }
         }
 
-        /** The pods that need a tow, but for those on a pod's cable already; those of {@code level} first, nearest first. */
+        /**
+         * The pods that need a tow, but for those on a pod's cable already; those of {@code level} first, nearest
+         * first.
+         */
         private List<Stuck> stuck(Level level, Vec3 from) {
             // The tow job's wreck has that job's lines, for whoever is doing it (ADR 0214).
             Optional<UUID> jobWreck = charter.flatMap(crew -> TowJob.jobWreck(server, crew.id()));

@@ -1085,8 +1085,8 @@ public class ObjectiveLineTest {
     }
 
     /**
-     * A tow that lags is named before the way home, before another pod to fetch and on foot too, with how far back it is
-     * and where (#2590). Freed on foot, the tug that waited for it in the bay is what is left to board.
+     * A tow that lags is named before the way home, before another pod to fetch and on foot too, with how far back it
+     * is and where (#2590). Freed on foot, the tug that waited for it in the bay is what is left to board.
      */
     @GameTest(maxTicks = TICKS)
     public void aTowThatLagsIsNamedWithHowFarBackItIs(GameTestHelper helper) {

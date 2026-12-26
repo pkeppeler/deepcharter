@@ -4139,6 +4139,8 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **Docking is told (#1941, A).** A pilot who stopped by the hangar and saw the tug vanish took docking for a fault. Each player aboard a launched tug in the bay is now told, with an action-bar line that gives the wait and the way out and a chime, on the tick it comes in or the tick they board it there. It docks only once it rests on the floor and `dockSettleTicks` (two seconds, whole seconds since the line says it) have passed since a player aboard was last told. A tug in the bay with nobody aboard waits for a player, so no one boards a tug that docks under them unwarned. A pilot who did not mean to dock lifts off or drives out in that time; leaving the bay starts the wait again on return.
 
+**A tow left behind (#2578, #2590, A).** A tug whose tow is out of the cable's reach waits in the bay and says how far back it is, whether the tow's ground is loaded or not ([ADR 0293](../adr/0293-a-tow-cable-is-on-record-from-the-towers-end-too.md)); the objective line says the same on the way and on foot. The pilot flies back for it or unhooks it on foot, then boards the tug to dock it. A pod whose tug went while its ground was not loaded comes off the cable once that ground ticks, and if it is dry in a layer its crew are told where it is (`PodRescueHint`).
+
 **Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
 
 **Open questions.**

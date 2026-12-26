@@ -517,8 +517,8 @@ public final class PodTowing {
     /**
      * Server only: every loaded pod on a cable from {@code tower}, in any level and however far behind (#2578). A tow
      * wedged where it does not fit falls out of the cable's reach, where {@link #towed} misses it, yet it is still on
-     * the cable. Walks every loaded pod, so it is for a tower that goes, and for a world whose {@link TowCables} cannot be
-     * read: a tick asks {@link #isTowing} and {@link #farTow}. Never throws.
+     * the cable. Walks every loaded pod, so it is for a tower that goes, and for a world whose {@link TowCables} cannot
+     * be read: a tick asks {@link #isTowing} and {@link #farTow}. Never throws.
      */
     private static List<PodEntity> onCable(PodEntity tower) {
         requireServer(tower);
