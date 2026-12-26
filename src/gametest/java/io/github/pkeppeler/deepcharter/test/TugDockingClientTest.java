@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
-import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
+import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;

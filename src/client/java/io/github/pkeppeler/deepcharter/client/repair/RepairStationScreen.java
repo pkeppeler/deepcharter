@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.ShownPod;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
@@ -35,7 +34,6 @@ import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitShop;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -528,7 +526,13 @@ public final class RepairStationScreen extends TerminalViewScreen implements Hov
                     COLUMN_WIDTH,
                     buttonHeight(),
                     row.label(),
-                    pressed -> TerminalScreens.press(new TerminalActionPayload(view.pos(), row.action(), row.args())));
+                    pressed -> {
+                        if (soldByThePiece(row)) {
+                            pressForEach(row.action(), row.args());
+                        } else {
+                            press(pressed, row.action(), row.args());
+                        }
+                    });
             row.about().ifPresent(button::about);
             button.active = row.active();
             addRenderableWidget(scroll.shown(button));
@@ -544,6 +548,22 @@ public final class RepairStationScreen extends TerminalViewScreen implements Hov
                 buttonHeight(),
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
+    }
+
+    /**
+     * Whether a second press of {@code row} is a second purchase of something that is used up: hull points, a catalyst,
+     * an item that is consumed. A kept tool is bought once, so its row is held (#2553).
+     */
+    private static boolean soldByThePiece(Row row) {
+        if (row.action().equals(RepairStation.BUY)) {
+            return row.args()
+                    .getString(RepairStation.ITEM_KEY)
+                    .map(Identifier::tryParse)
+                    .flatMap(Consumable::byItemId)
+                    .filter(item -> item.kind() == Consumable.Kind.CONSUMED)
+                    .isPresent();
+        }
+        return row.action().equals(RepairStation.REPAIR) || row.action().equals(CatalystShop.BUY_CATALYST);
     }
 
     @Override
