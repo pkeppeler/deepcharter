@@ -1,26 +1,35 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
+import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TerminalTestTypes;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -33,6 +42,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -158,6 +168,130 @@ public class TerminalPodPickTest {
         if (!refusal.equals(Optional.of(TerminalRefusal.ACTION_REFUSED))) {
             throw failure(helper, "%s should be refused, got %s", what, refusal);
         }
+    }
+
+    /** A press of an action on a pod, with what the page needs of the scene to have it succeed. */
+    private record OnPod(String name, TerminalType type, Identifier action, CompoundTag args) {}
+
+    private static List<OnPod> actionsOnAPod() {
+        CompoundTag litre = new CompoundTag();
+        litre.putInt(FuelPump.LITRES_KEY, 1);
+        CompoundTag hull = new CompoundTag();
+        hull.putInt(RepairStation.HP_KEY, 10);
+        CompoundTag part = new CompoundTag();
+        part.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.HULL.id());
+        part.putInt(UpgradeTerminal.TIER_KEY, 1);
+        CompoundTag none = new CompoundTag();
+        return List.of(
+                new OnPod("fuel", TerminalTypes.FUEL_PUMP, FuelPump.BUY, litre),
+                new OnPod("fill up", TerminalTypes.FUEL_PUMP, FuelPump.FILL, none),
+                new OnPod("coolant", TerminalTypes.FUEL_PUMP, CoolantPump.LOAD, none),
+                new OnPod("repair", TerminalTypes.REPAIR_STATION, RepairStation.REPAIR, hull),
+                new OnPod("repair all", TerminalTypes.REPAIR_STATION, RepairStation.REPAIR_TOTAL, none),
+                new OnPod("engine service", TerminalTypes.REPAIR_STATION, RepairStation.SERVICE_ENGINE, none),
+                new OnPod("flue scrape", TerminalTypes.REPAIR_STATION, RepairStation.SCRAPE_FLUE, none),
+                new OnPod("upgrade", TerminalTypes.UPGRADE_TERMINAL, UpgradeTerminal.BUY, part));
+    }
+
+    /** What a press could change on {@code pod}. */
+    private static String state(PodEntity pod) {
+        return pod.fuel() + " fuel, " + pod.hull() + " hull, hull part "
+                + PodComponents.partOf(pod, ComponentTrack.HULL);
+    }
+
+    /** #2518: the page named a pod that has left by the press, so the press does nothing to the other one. */
+    @GameTest
+    public void aPressThatNamedAPodNoLongerServedIsRefusedAtEveryPodTerminal(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        run(helper, scene, s -> {
+            List<String> problems = new ArrayList<>();
+            for (OnPod press : actionsOnAPod()) {
+                BlockPos at = terminal(helper, s, press.type());
+                for (boolean gone : new boolean[] {false, true}) {
+                    s.near().setHull(s.near().maxHull() / 2);
+                    s.far().setHull(s.far().maxHull() / 2);
+                    Vec3 parked = s.near().position();
+                    // The page showed the nearer pod; it is flown out, or the id is of a pod that is no more.
+                    Optional<UUID> shown =
+                            Optional.of(gone ? UUID.randomUUID() : s.near().getUUID());
+                    if (!gone) {
+                        s.near().setPos(parked.add(20, 0, 0));
+                    }
+                    String before = state(s.near()) + "; " + state(s.far()) + "; " + account(s);
+                    Optional<TerminalRefusal> refused =
+                            Terminals.press(s.player(), at, shown, press.action(), press.args());
+                    String after = state(s.near()) + "; " + state(s.far()) + "; " + account(s);
+                    if (!refused.equals(Optional.of(TerminalRefusal.POD_CHANGED)) || !after.equals(before)) {
+                        problems.add(press.name() + (gone ? " of a pod that is no more" : " of a pod flown out") + ": "
+                                + refused + ", " + before + " became " + after);
+                    }
+                    s.near().setPos(parked);
+                }
+            }
+            expect(helper, problems.isEmpty(), "%s", String.join("\n", problems));
+        });
+    }
+
+    /** The named pod is compared, never served: naming one the player may not use reaches nothing. */
+    @GameTest
+    public void aPressNamingAnotherPodOrNoneActsOnNothing(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        run(helper, scene, s -> {
+            CompoundTag litre = new CompoundTag();
+            litre.putInt(FuelPump.LITRES_KEY, 1);
+            for (Optional<UUID> shown : List.of(Optional.of(s.far().getUUID()), Optional.<UUID>empty())) {
+                Optional<TerminalRefusal> refused = Terminals.press(s.player(), s.pump(), shown, FuelPump.BUY, litre);
+                expect(
+                        helper,
+                        refused.equals(Optional.of(TerminalRefusal.POD_CHANGED)),
+                        "a press naming %s with the nearer pod served got %s",
+                        shown,
+                        refused);
+            }
+            expectFuelled(helper, s.near(), false, "the nearer pod");
+            expectFuelled(helper, s.far(), false, "the farther pod");
+            expectDone(
+                    helper,
+                    Terminals.press(s.player(), s.pump(), Optional.of(s.near().getUUID()), FuelPump.BUY, litre),
+                    "a press naming the served pod");
+            expectFuelled(helper, s.near(), true, "the nearer pod, named and served,");
+        });
+    }
+
+    /** A pod terminal cannot take the served pod in an action that did not register on a pod. */
+    @GameTest
+    public void anActionThatIsNotOnAPodCannotAskForTheServedPod(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        run(helper, scene, s -> {
+            BlockPos at = terminal(helper, s, TerminalTestTypes.OPEN);
+            try {
+                Terminals.act(s.player(), at, TerminalTestTypes.PEEK, new CompoundTag());
+                throw failure(helper, "a plain action asked for the served pod and was given it");
+            } catch (IllegalStateException expected) {
+                expect(
+                        helper,
+                        String.valueOf(expected.getMessage()).contains("registerOnPod"),
+                        "the failure names the way to register, said %s",
+                        expected.getMessage());
+            }
+        });
+    }
+
+    private static BlockPos terminal(GameTestHelper helper, Scene scene, TerminalType type) {
+        if (type == TerminalTypes.FUEL_PUMP) {
+            return scene.pump();
+        }
+        BlockPos at = scene.pump().south(2);
+        helper.getLevel().setBlock(at, Blocks.AIR.defaultBlockState(), 3);
+        TerminalBlock.place(helper.getLevel(), at, type.block().defaultBlockState(), 3);
+        return at;
+    }
+
+    private static long account(Scene scene) {
+        return Charters.charterOfOrThrow(
+                        scene.player().level().getServer(), scene.player().getUUID())
+                .orElseThrow()
+                .account();
     }
 
     @GameTest

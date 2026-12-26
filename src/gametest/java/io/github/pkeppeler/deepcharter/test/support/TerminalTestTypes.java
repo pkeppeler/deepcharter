@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
@@ -26,6 +27,9 @@ import net.minecraft.resources.Identifier;
  */
 public final class TerminalTestTypes implements ModInitializer {
     public static final Identifier PING = Identifier.fromNamespaceAndPath("deepcharter_test", "ping");
+    /** Asks {@link PodPick} for the served pod in an action that did not register on a pod (#2518). */
+    public static final Identifier PEEK = Identifier.fromNamespaceAndPath("deepcharter_test", "peek");
+
     public static final Identifier DENY = Identifier.fromNamespaceAndPath("deepcharter_test", "deny");
 
     public static final TerminalType POWERED =
@@ -52,6 +56,10 @@ public final class TerminalTestTypes implements ModInitializer {
         }
         TerminalFeatures.register(
                 OPEN, Note.STREAM_CODEC, (server, player, charter, pos) -> new Note("at " + pos.toShortString()));
+        TerminalActions.register(OPEN, PEEK, context -> {
+            PodPick.served(context.player(), context.pos(), context.charter());
+            return Optional.empty();
+        });
         TerminalActions.register(POWERED, DENY, context -> Optional.of(Component.literal("denied for the test")));
     }
 
