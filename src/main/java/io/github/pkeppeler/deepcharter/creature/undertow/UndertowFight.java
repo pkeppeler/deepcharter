@@ -315,7 +315,7 @@ final class UndertowFight {
             for (PodEntity pod : pods) {
                 Vec3 middle = pod.getBoundingBox().getCenter();
                 double away = lying.distanceTo(middle);
-                if (away < nearest && isOpen(blocks, lying, middle)) {
+                if (away < nearest && isInWater(pod) && isOpen(blocks, lying, middle)) {
                     nearest = away;
                     best = lying;
                 }
@@ -361,7 +361,14 @@ final class UndertowFight {
     /** Whether the water between its mouth and {@code one} moves, if they are in it. */
     private boolean isInReach(Entity one) {
         double reach = UndertowTuning.DEFAULT.draw().reach();
-        return one.isInWater() && one.getBoundingBox().getCenter().distanceToSqr(mouth) <= reach * reach;
+        return isInWater(one) && one.getBoundingBox().getCenter().distanceToSqr(mouth) <= reach * reach;
+    }
+
+    /** Whether the middle of {@code one} is in water: in a dry hole of the floor its water carries nothing. */
+    private static boolean isInWater(Entity one) {
+        return one.level()
+                .getFluidState(BlockPos.containing(one.getBoundingBox().getCenter()))
+                .is(FluidTags.WATER);
     }
 
     private void draw(ServerLevel level, List<ServerPlayer> crew, List<PodEntity> pods, Map<Entity, Signs> signs) {

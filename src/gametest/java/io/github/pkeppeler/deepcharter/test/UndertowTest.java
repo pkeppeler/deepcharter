@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Does;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
@@ -64,6 +65,9 @@ public class UndertowTest {
     private static final int LONG_FIGHT = 8000;
 
     private static final int LONG_MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + UndertowPool.MOST_TURNS * LONG_FIGHT;
+
+    /** Ticks after which the water of a new hall has settled: until then it would run into a hole in the floor. */
+    private static final int SETTLED_TICKS = 40;
 
     /** Ticks between two pings of a robot navigator, and ticks a robot operator takes to shoot at a mark. */
     private static final int ROBOT_PING_TICKS = 120;
@@ -592,6 +596,52 @@ public class UndertowTest {
                     if (took[0] && down >= UndertowPool.BED - 1) {
                         LOGGER.info("[undertow] a stock Mole is {} rows down in {} ticks", down, pool.ticks());
                         expect(helper, pod[0].hull() >= hull[0], "it costs no hull, %s is left", pod[0].hull());
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /**
+     * A crust that has been opened is a dry hole with the water over it ({@code LayerTuning.crustThickness}): a pod in
+     * it is out of its reach while it draws one in the open. So it never holds a crew off the way down.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodInADryHoleOfTheFloorIsOutOfItsReach(GameTestHelper helper) {
+        PodEntity[] pod = {null, null};
+        Vec3[] still = {null, null};
+        UndertowPool.start(
+                helper,
+                17,
+                pool -> {
+                    // The biggest: its roof stands out of the hole, in the water.
+                    pod[0] = pool.pod(PodRegistry.BADGER, 0.5, 0.5, pool.person("UndertowHole", 0, 0));
+                    pod[1] = pool.pod(PodRegistry.POD, 0.5, 9.5, pool.person("UndertowOver", 0, 9));
+                    pool.wake();
+                    still[1] = pod[1].position();
+                },
+                pool -> {
+                    if (pool.ticks() == SETTLED_TICKS) {
+                        int deep = LayerTuning.DEFAULT.crustThickness();
+                        pool.dryHole(2, deep);
+                        pod[0].setPos(pod[0].position().add(0, -deep, 0));
+                        still[0] = pod[0].position();
+                    }
+                    if (still[0] == null) {
+                        return;
+                    }
+                    Does does = does(pod[0]);
+                    expect(helper, pool.ticks() < LONGEST, "the pod in the open should be drawn");
+                    expect(
+                            helper,
+                            does == Does.STIRS || does == Does.NOTHING,
+                            "a pod in a dry hole feels nothing of it, it %s",
+                            does);
+                    expect(
+                            helper,
+                            pod[0].position().distanceTo(still[0]) < 0.01,
+                            "a pod in a dry hole stays, it went to %s",
+                            pod[0].position());
+                    if (does(pod[1]) == Does.PULLS && pod[1].position().distanceTo(still[1]) > 3) {
                         pool.succeed();
                     }
                 });

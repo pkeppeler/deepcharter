@@ -4349,7 +4349,7 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 
 In water a pod cruises at 2.4 blocks a second and sprints at 4.8, so hands off is a coil within 10 seconds, driving away wins slowly and a sprint wins fast.
 
-**Two rules answer all of it.** Rock between a pod and its mouth keeps the water off: a pillar, or the pod's own bore. And a drill that bites rock holds the pod fast. The gauges then say HELD FAST: THE WATER GOES BY. A hollow that the pod can see out of, such as a charge's own crater, is no shelter: the water lifts it over the lip. While rock hides every pod it only circles, and says so: "Rock hides you, so it circles. Open water brings it in."
+**Two rules answer all of it.** Rock between a pod and its mouth keeps the water off: a pillar, or the pod's own bore. And a drill that bites rock holds the pod fast. A pod whose middle is out of the water, as in a dry hole of the floor, feels nothing at all. The gauges say HELD FAST: THE WATER GOES BY behind rock and at the drill. A hollow that the pod can see out of, such as a charge's own crater, is no shelter: the water lifts it over the lip. While rock hides every pod it only circles, and says so: "Rock hides you, so it circles. Open water brings it in."
 
 **Blows.** What drives it down is a blow, and there are two:
 - **A charge that bursts within 5 blocks of its body while it lies still,** of any kind and from anyone. One that bursts by it as it swims does nothing, and the crew is told to wait. It then throws the water, so each hit asks the pilot to brace. Thrown more than 4 blocks into rock, a pod loses up to 8% of its hull; after a shorter run nothing.

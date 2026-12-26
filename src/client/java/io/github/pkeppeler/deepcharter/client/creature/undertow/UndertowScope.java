@@ -25,8 +25,8 @@ import org.jspecify.annotations.Nullable;
  * the faint outline of the ping before it, so that two pings tell which way it goes; and, where it lay still, brackets
  * that beat round its mouth, which is where a charge should go. All of its drawing is here.
  *
- * <p>The body is one small texture, drawn again only when the pod has moved a pixel, turned or pinged: a fill for each of
- * its few hundred pixels was measured at 1 to 2 ms a frame.
+ * <p>The body is one small texture, drawn again only when the pod has moved a pixel, turned or pinged: a fill for each
+ * of its few hundred pixels was measured at 1 to 2 ms a frame.
  */
 public final class UndertowScope {
     private static final int BEAT_TICKS = 20;
@@ -125,7 +125,7 @@ public final class UndertowScope {
         return nearest;
     }
 
-    /** Draws {@code body} inside the scope's circle: its edge, and every other pixel within it when {@code weave} is set. */
+    /** Draws {@code body} inside the scope's circle: its edge, and every other pixel in it if {@code weave} is set. */
     private static void trace(NativeImage image, List<Spot> body, int radius, int edge, int weave) {
         if (body.isEmpty()) {
             return;

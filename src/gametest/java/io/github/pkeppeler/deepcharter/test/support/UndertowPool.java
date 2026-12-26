@@ -22,6 +22,7 @@ import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -143,6 +144,14 @@ public final class UndertowPool {
     /** The point {@code dx} blocks east and {@code dz} south of the hall's middle, on the floor. */
     public Vec3 at(double dx, double dz) {
         return new Vec3(floor.getX() + dx, floor.getY(), floor.getZ() + dz);
+    }
+
+    /** A dry hole in the middle of the floor, as an opened crust leaves it, {@code half} blocks to its sides. */
+    public void dryHole(int half, int deep) {
+        for (BlockPos cell : BlockPos.betweenClosed(floor.offset(-half, -deep, -half), floor.offset(half, -1, half))) {
+            // With its shape known, the water over it is not told and does not come in.
+            level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
     }
 
     /** A hollow a block deep in the middle of the floor, {@code half} blocks from its middle to its lip. */
