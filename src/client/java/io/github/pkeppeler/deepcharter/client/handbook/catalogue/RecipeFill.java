@@ -73,23 +73,20 @@ final class RecipeFill {
      */
     static List<Placed> place(KnownRecipe recipe, int width, int height) {
         List<Placed> placed = new ArrayList<>();
-        List<Integer> indexes = IntStream.range(0, recipe.cells().size())
-                .filter(index -> !recipe.cells().get(index).isEmpty())
-                .boxed()
-                .toList();
+        List<Integer> indexes =
+                IntStream.range(0, recipe.cells().size()).boxed().toList();
         if (recipe.entry().display() instanceof ShapedCraftingRecipeDisplay) {
-            List<Integer> all =
-                    IntStream.range(0, recipe.cells().size()).boxed().toList();
-            PlaceRecipeHelper.placeRecipe(width, height, recipe.columns(), recipe.rows(), all, (index, slot, x, y) -> {
-                if (indexes.contains(index)) {
-                    placed.add(placed(recipe, index, slot));
-                }
-            });
+            PlaceRecipeHelper.placeRecipe(
+                    width, height, recipe.columns(), recipe.rows(), indexes, (index, slot, x, y) -> {
+                        if (!recipe.cells().get(index).isEmpty()) {
+                            placed.add(placed(recipe, index, slot));
+                        }
+                    });
             return List.copyOf(placed);
         }
         int slot = 0;
         for (int index : indexes) {
-            if (slot < width * height) {
+            if (!recipe.cells().get(index).isEmpty() && slot < width * height) {
                 placed.add(placed(recipe, index, slot++));
             }
         }

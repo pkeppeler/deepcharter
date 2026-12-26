@@ -435,7 +435,7 @@ final class RecipeConsole {
                 dim(graphics, font, lines.get(i), card.left(), y);
             }
         }
-        // Where to fetch an item no recipe makes is what to do next, so it glows under the dim NOT CRAFTED.
+        // Where to fetch the item is what to do next, so it glows under the dim line.
         List<String> sources = sourceLines(card);
         for (int i = 0; i < sources.size(); i++) {
             glow(graphics, font, sources.get(i), card.left(), card.stationY() + (lines.size() + i) * font.lineHeight);

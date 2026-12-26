@@ -12,8 +12,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * What the server last said unlocks each recipe ({@link RecipeUnlocksPayload}), so the recipe console can say what
- * would show a recipe it does not know (#1955), and where an item no recipe makes is found (#1984). Read and written on
- * the client thread.
+ * would show a recipe it does not know (#1955), and where an item found before it is made lies (#1984). Read and
+ * written on the client thread.
  */
 public final class RecipeUnlocks {
     /** Why the console shows no recipe of an item. */
@@ -27,8 +27,8 @@ public final class RecipeUnlocks {
         /** No recipe makes it; it is found at {@code places}, which is empty when the server named none. */
         record NotCrafted(List<Component> places) implements Unlock {}
 
-        /** A recipe makes it, but it is found first, at {@code places}: what the recipe takes has no named way. */
-        record Found(List<Component> places) implements Unlock {}
+        /** A recipe makes it, but it is found first ({@link #places}): what the recipe takes has no named way. */
+        record Found() implements Unlock {}
 
         /** The server has not said: it knows no more yet, or the item is of an older world. */
         record Unsaid() implements Unlock {}
@@ -78,7 +78,7 @@ public final class RecipeUnlocks {
             return new Unlock.NotCrafted(places(item));
         }
         if (!places(item).isEmpty()) {
-            return new Unlock.Found(places(item));
+            return new Unlock.Found();
         }
         return candidates.stream()
                 .min(Comparator.comparingInt(each -> rank(each, catalogue)))
