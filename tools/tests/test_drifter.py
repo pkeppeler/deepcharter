@@ -563,7 +563,7 @@ class EngineShape(unittest.TestCase):
                 written = {bone["name"]: bone.get("cubes", []) for bone in model.geo()["minecraft:geometry"][0]["bones"]}
                 worst = max(
                     # A plane with a skin is written a leaf thick, half to each side.
-                    abs(math.dist(meant, drawn) - (kit.LEAF / 2 if cube.leaf else 0))
+                    abs(math.dist(meant, drawn) - (LEAF / 2 if cube.leaf else 0))
                     for name, bone in model.bones.items()
                     for cube, held in zip(bone["cubes"], written[name], strict=True)
                     for meant, drawn in zip(corners(cube), engine_corners(held, model.drop))
@@ -571,6 +571,9 @@ class EngineShape(unittest.TestCase):
                 self.assertLess(worst, 0.01, "pixels between the shape built here and the one in the game")
 
 
+# How thick a plane with a skin is written, in pixels, and the alpha a texel of the skin needs for the game to draw it.
+LEAF = 0.05
+ALPHA_CUT = 25
 # The corners of each face of a cube, in the order `engine_corners` gives them, one after the other round it.
 SIDES = {"east": (0, 1, 3, 2), "west": (4, 5, 7, 6), "down": (0, 1, 5, 4), "up": (2, 3, 7, 6), "north": (0, 2, 6, 4), "south": (1, 3, 7, 5)}
 
@@ -644,7 +647,7 @@ class NoFlicker(unittest.TestCase):
                 at = list(engine_corners(written, model.drop))
                 for face in written["uv"]:
                     x, y, w, h = cube.uv[face]
-                    if any(skin.pixels[(j * skin.size + i) * 4 + 3] > kit.ALPHA_CUT for j in range(y, y + h) for i in range(x, x + w)):
+                    if any(skin.pixels[(j * skin.size + i) * 4 + 3] > ALPHA_CUT for j in range(y, y + h) for i in range(x, x + w)):
                         held.append(Side(cube, face, [at[k] for k in SIDES[face]]))
             yield bone["name"], held
 
