@@ -225,7 +225,7 @@ public class WreckLocatorTest {
 
     /**
      * #2565, #2573: a wreck within the console's reach is at home, whoever owns it, loaded or only noted. The lost one
-     * is read instead, up to the last block of the reach, and a parked one towed past it is a wreck like any other. /
+     * is read instead, up to the last block of the reach, and a parked one towed past it is a wreck like any other.
      */
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
     public void aWreckAtHomeIsPassedOverForTheLostOne(GameTestHelper helper) {
