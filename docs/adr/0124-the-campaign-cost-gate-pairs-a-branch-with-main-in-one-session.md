@@ -146,4 +146,14 @@ The same commit reads 1.540x with 4 worlds and 0.998x with 12, and nearly all of
 
 More warm-up would not help: beside `tall_layer`, layer 1 is cheapest in the first round and dearer after it. That the JVM compiles the shared generator code for the world that runs most of it is a guess; no profile was taken. [#2522](https://github.com/pkeppeler/deepcharter/issues/2522) weighs pairs without `tall_layer`.
 
+### Short pairs without `tall_layer`
+
+[#2522](https://github.com/pkeppeler/deepcharter/issues/2522). The rule, written before the first reading:
+
+- One unchanged tree, built twice, against itself. The lists are a band's window and floor, with `tall_layer` and its floor or without, for layer 1 and layer 3. Each pair runs both lists of both bands, the trees in A B B A order and the order of the lists alternating.
+- For each band, `s_with` and `s_without` are the sd of the pairs' log ratios. `R` is the pooled `s_without` over the pooled `s_with`, pooled as the root of the mean of the two bands' variances. Its bounds are one-sided 90%, by the F distribution with `2 (pairs - 1)` degrees of freedom a list.
+- The pairs leave out `tall_layer` only when `R` is at most 1.00, its upper bound is at most 1.25, and neither band's own `s_without / s_with` is over 1.25.
+- It is looked at after 12 pairs. When the pairs leave out `tall_layer` by then, or `R`'s lower bound is over 1.00 (worse), that is the answer. Else it goes to 20 pairs, and a list that does not pass then stays as it is ("cannot be told").
+- Why 1.25: at 20 pairs it is about what an `R` of 1.00 can exclude. It is a margin of the measurement, not a scatter the gate should be allowed to gain.
+
 Analysis scripts and the pools are not committed: the pools are machine data, and the numbers above are what they gave.
