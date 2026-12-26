@@ -4300,7 +4300,7 @@ No chassis built takes a hull past tier 4, so today the first crack always leaks
 
 **State.** What is on a hull is `PodLimpets`, on the pod: saved, crossing a breach with it, gone with a pod that is given up. What is on a suit is `SuitLimpet`, on the player: saved, not kept across a death. The creature on the hull is only their body, and is made again where it is missing. How the arm swings is not saved.
 
-**The look.** `tools/limpet.py` holds three looks (a ridged cone, a barnacle, a five-armed star) that share every name the code uses, so another is one word in it and a run. The cone ships: it is the one that reads as a lump of the rock until it moves.
+**The look.** A ridged cone, which reads as a lump of the rock until it moves: the user's pick on [#921](https://github.com/pkeppeler/deepcharter/issues/921), out of three. `tools/limpet.py` writes it.
 
 **What they cost a dive.** The balance model meets them (`Hazards.limpets`, `BalanceModelTest`). Its best pod drills for about half a minute of a dive in layer 4, so the first numbers, 20 s of grace and one every two minutes, would have let nearly every dive pass with none. With these a dive draws 0.5 of them in the Seep and 0.75 to 0.92 below it, rolled as the game rolls. The model has each waited out with no radiator, and sprinted off with one, so it costs time and a little fuel, and no hull:
 

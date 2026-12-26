@@ -14,7 +14,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 /**
  * The ids of the limpet's look (#921), a skin a resource pack replaces file by file ({@code docs/design/skins.md}):
  * the model and the animations under {@code geckolib/}, the texture and the glowmask of its pale rim under {@code
- * textures/}. {@code tools/limpet.py} writes the files, and holds the other looks they could have.
+ * textures/}. {@code tools/limpet.py} writes the files.
  */
 public final class LimpetAssets {
     /** The id GeckoLib knows the model ({@code geckolib/models/<RESOURCE>.geo.json}) and the animations by. */

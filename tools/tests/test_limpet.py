@@ -1,5 +1,5 @@
-"""Tests tools/limpet.py (#921): the committed files are what it writes, every look it holds keeps to the same names and sizes, so that one can
-take another's place with no code, and the animations the renderer asks for are in each. And tools/hull_arm.py: its texture is committed."""
+"""Tests tools/limpet.py (#921): the committed files are what it writes, and the animations and the box the
+renderer asks for are the model's. And tools/hull_arm.py: its texture is committed."""
 import json
 import re
 import sys
@@ -27,43 +27,29 @@ class CommittedFiles(unittest.TestCase):
         self.assertFalse(t.pngio.stale(hull_arm.FILE, hull_arm.texture()), "run tools/py tools/hull_arm.py")
 
 
-class EveryLook(unittest.TestCase):
-    """What a swap of LOOK relies on."""
-
-    def test_the_shipped_look_is_one_of_at_least_two(self):
-        self.assertIn(t.LOOK, t.LOOKS)
-        self.assertGreater(len(t.LOOKS), 1)
-
-    def test_each_writes_the_same_files_with_the_same_animations(self):
-        paths = set(t.build()[1])
+class WhatTheRendererAsksFor(unittest.TestCase):
+    def test_the_animations_the_code_plays_turn_bones_the_model_has(self):
         asked = set(re.findall(r'"(animation\.limpet\.[a-z]+)"', ASSETS_JAVA.read_text()))
         self.assertTrue(asked)
-        for look in t.LOOKS:
-            with self.subTest(look=look):
-                model, files = t.build(look)
-                self.assertEqual(paths, set(files))
-                held = json.loads(files[t.ANIMATION_FILE])["animations"]
-                self.assertEqual(asked, set(held))
-                names = {b.name for b in model.bones}
-                self.assertLessEqual({"root", "foot", "shell"}, names)
-                for name, animation in held.items():
-                    self.assertLessEqual(set(animation["bones"]), names, f"{name} turns a bone the {look} lacks")
+        model, files = t.build()
+        held = json.loads(files[t.ANIMATION_FILE])["animations"]
+        self.assertEqual(asked, set(held))
+        names = {b.name for b in model.bones}
+        for name, animation in held.items():
+            self.assertLessEqual(set(animation["bones"]), names, f"{name} turns a bone the model lacks")
 
-    def test_each_stays_in_the_box_the_renderer_culls_by(self):
+    def test_it_stays_in_the_box_the_renderer_culls_by(self):
         blocks = float(re.search(r"CULL_REACH_BLOCKS = ([0-9.]+);", ASSETS_JAVA.read_text()).group(1))
         self.assertEqual(t.CULL_REACH_PX / 16, blocks, "LimpetAssets.CULL_REACH_BLOCKS does not match CULL_REACH_PX")
-        for look in t.LOOKS:
-            with self.subTest(look=look):
-                # An arm reaches farthest when it is stretched: from its joint by its length at rest times its stretch.
-                model, _ = t.build(look)
-                lo, hi = t.extent(model)
-                rest = max(abs(v) for v in (lo[0], hi[0], lo[2], hi[2], hi[1]))
-                self.assertLessEqual(rest, t.CULL_REACH_PX)
-                for bone in model.bones:
-                    if bone.name.startswith("arm_"):
-                        joint = max(abs(bone.pivot[0]), abs(bone.pivot[2]))
-                        long = max(max(bone.pivot[2] - c.origin[2], c.origin[1] + c.size[1] - bone.pivot[1]) for c in bone.cubes)
-                        self.assertLessEqual(joint + long * t.STRETCH[look], t.CULL_REACH_PX)
+        # A feeler reaches farthest when it is stretched: from its joint by its length at rest times its stretch.
+        model, _ = t.build()
+        lo, hi = t.extent(model)
+        self.assertLessEqual(max(abs(v) for v in (lo[0], hi[0], lo[2], hi[2], hi[1])), t.CULL_REACH_PX)
+        for bone in model.bones:
+            if bone.name.startswith("arm_"):
+                joint = max(abs(bone.pivot[0]), abs(bone.pivot[2]))
+                long = max(bone.pivot[2] - c.origin[2] for c in bone.cubes)
+                self.assertLessEqual(joint + long * t.STRETCH, t.CULL_REACH_PX)
 
 
 class Rules(unittest.TestCase):

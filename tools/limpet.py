@@ -2,12 +2,11 @@
 """Writes the limpet (#921): a stone-shelled thing of the Sleeper's, with its texture, its glowmask and its animations.
 
 Usage:
-  tools/py tools/limpet.py [--look NAME]   write the model, texture, glowmask and animations into src/main/resources
-  tools/py tools/limpet.py --check         exit 1 if a written file differs from what this script makes
+  tools/py tools/limpet.py           write the model, texture, glowmask and animations into src/main/resources
+  tools/py tools/limpet.py --check   exit 1 if a written file differs from what this script makes
 
-It has more than one look (LOOKS), and the game ships the one LOOK names. They share everything the code knows: the files, the animation names,
-the bones `shell`, `foot` and `arm_<n>`, the foot at y 0 and the way out of the plate it sits on along +y. So another look is a change of LOOK
-and a run of this script, and no code.
+The code knows the files, the animation names, the bones `shell`, `foot` and `arm_<n>`, the foot at y 0 and the way out of the plate it sits
+on along +y.
 
 On the rock it is a lump of the layer's siltstone. Its flesh is pale and cold, with a rim that gives a little of the deep's own light when the
 shell lifts: that rim is what a crew sees come at them. Model space is Bedrock's: pixels, y up.
@@ -27,7 +26,6 @@ import stable_floats  # noqa: E402
 ROOT = pc.ROOT
 ASSETS = pc.ASSETS
 ID = "limpet"
-LOOK = "cap"
 MODEL_FILE = ASSETS / f"geckolib/models/creature/{ID}.geo.json"
 TEXTURE_FILE = ASSETS / f"textures/entity/{ID}.png"
 GLOWMASK_FILE = ASSETS / f"textures/entity/{ID}_glowmask.png"
@@ -131,7 +129,7 @@ def _arms(model, count, radius, make):
         make(model.bone(f"arm_{n}", "foot", pivot, (0, stable_floats.stable(angle), 0)), pivot)
 
 
-def cap():
+def limpet():
     """A limpet as a tide pool has them: a low ridged cone with its crown off centre, and a fringe of short feelers folded under its rim."""
     model = LimpetModel(ID, bore=8, height=MAX_HEIGHT_PX, texture=TEXTURE_SIZE)
     model.bone("root")
@@ -155,55 +153,6 @@ def cap():
 
     _arms(model, 8, 3, feeler)
     return model
-
-
-def barnacle():
-    """A barnacle grown too large: a tall crater of leaning plates with a dark mouth, from which pale combs reach."""
-    model = LimpetModel(ID, bore=8, height=MAX_HEIGHT_PX, texture=TEXTURE_SIZE)
-    model.bone("root")
-    foot = model.bone("foot", "root")
-    foot.box(-5, 0, -5, 5, 1, 5, "sole")
-    foot.box(-3, 1, -3, 3, 6, 3, "rim")
-    shell = model.bone("shell", "root", (0, 1, 5))
-    for x0, z0, x1, z1, turn in (
-        (-4, -7, 4, -5, (-16, 0, 0)),
-        (-4, 5, 4, 7, (16, 0, 0)),
-        (-7, -4, -5, 4, (0, 0, 16)),
-        (5, -4, 7, 4, (0, 0, -16)),
-    ):
-        shell.box(x0, 0, z0, x1, 8, z1, "stone", turn)
-    for x, z in ((-5, -5), (2, -5), (-5, 2), (2, 2)):
-        shell.box(x, 0, z, x + 3, 7, z + 3, "stone", (0, 45, 0))
-
-    def comb(bone, at):
-        x, y, z = at
-        bone.box(x - 0.5, y + 4, z - 1, x + 0.5, y + 8, z, "rim")
-
-    _arms(model, 6, 1, comb)
-    return model
-
-
-def star():
-    """Five stone arms round a low boss, clenched to the plate like a fist: it opens as it swims, and closes on what it finds."""
-    model = LimpetModel(ID, bore=8, height=MAX_HEIGHT_PX, texture=TEXTURE_SIZE)
-    model.bone("root")
-    foot = model.bone("foot", "root")
-    foot.box(-3, 0, -3, 3, 2, 3, "sole")
-    shell = model.bone("shell", "root", (0, 1, 0))
-    shell.box(-4, 2, -4, 4, 5, 4, "stone")
-    shell.box(-2, 5, -2, 2, 7, 2, "stone")
-
-    def arm(bone, at):
-        x, y, z = at
-        bone.box(x - 1.5, y + 1, z - 4, x + 1.5, y + 3, z, "stone")
-        bone.box(x - 1, y - 1, z - 5, x + 1, y + 2, z - 3, "stone")
-        bone.box(x - 0.5, y, z - 3, x + 0.5, y + 1, z, "flesh")
-
-    _arms(model, 5, 2.5, arm)
-    return model
-
-
-LOOKS = {"cap": cap, "barnacle": barnacle, "star": star}
 
 
 def extent(model):
@@ -240,26 +189,22 @@ def paint(model):
     return canvas, glow
 
 
-# How far, in degrees, an arm of each look stands up from its rest as the shell opens.
-OPEN = {"cap": 25, "barnacle": -35, "star": 55}
-# How many times its length at rest an arm stretches to then: feelers folded under a rim have to reach past it.
-STRETCH = {"cap": 2.2, "barnacle": 1.6, "star": 1.0}
+# How far, in degrees, a feeler stands up from its rest as the shell opens.
+OPEN = 25
+# How many times its length at rest a feeler stretches to then: folded under the rim, it has to reach past it.
+STRETCH = 2.2
 
 
-def animations(model, look):
+def animations(model):
     """Every animation: its length and its bones' channels, each a dict of second -> [x, y, z]. A bone's x turn lifts an arm's far end."""
     arms = [b.name for b in model.bones if b.name.startswith("arm_")]
-    wide = OPEN[look]
-
     def scale(share):
-        long = stable_floats.stable(1 + (STRETCH[look] - 1) * share)
-        # A barnacle's combs stand up out of its mouth; the others' arms lie out along their own -z.
-        return [1, long, 1] if look == "barnacle" else [1, 1, long]
+        return [1, 1, stable_floats.stable(1 + (STRETCH - 1) * share)]
 
     def held(share):
         return {
             arm: {
-                "rotation": {"0.00": [wide * share, 0, 0], "1.00": [wide * share, 0, 0]},
+                "rotation": {"0.00": [OPEN * share, 0, 0], "1.00": [OPEN * share, 0, 0]},
                 "scale": {"0.00": scale(share), "1.00": scale(share)},
             }
             for arm in arms
@@ -268,7 +213,7 @@ def animations(model, look):
     waving = {
         arm: {
             "rotation": {
-                f"{t:.2f}": [stable_floats.stable(wide + 14 * math.sin(2 * math.pi * (t / 1.2 + n / len(arms)))), 0, 0]
+                f"{t:.2f}": [stable_floats.stable(OPEN + 14 * math.sin(2 * math.pi * (t / 1.2 + n / len(arms)))), 0, 0]
                 for t in (0.0, 0.3, 0.6, 0.9, 1.2)
             },
             "scale": {"0.00": scale(1), "1.20": scale(1)},
@@ -310,9 +255,9 @@ def vector_text(values):
     return "[" + ", ".join(pc.number(v) for v in values) + "]"
 
 
-def animation_json(model, look):
+def animation_json(model):
     blocks = []
-    for name, (length, bones) in animations(model, look).items():
+    for name, (length, bones) in animations(model).items():
         bone_lines = []
         for bone, channels in bones.items():
             parts = []
@@ -328,9 +273,9 @@ def animation_json(model, look):
     return '{\n\t"format_version": "1.8.0",\n\t"animations": {\n' + ",\n".join(blocks) + "\n\t}\n}\n"
 
 
-def build(look=LOOK):
-    """The model and the files of the limpet in `look`, keyed by path. Throws if a rule is broken."""
-    model = LOOKS[look]()
+def build():
+    """The model and its files, keyed by path. Throws if a rule is broken."""
+    model = limpet()
     pc.pack(model)
     canvas, glow = paint(model)
     check(model, glow)
@@ -338,7 +283,7 @@ def build(look=LOOK):
         MODEL_FILE: pc.geo_json(model).encode(),
         TEXTURE_FILE: canvas.png(),
         GLOWMASK_FILE: glow.png(),
-        ANIMATION_FILE: animation_json(model, look).encode(),
+        ANIMATION_FILE: animation_json(model).encode(),
     }
     return model, files
 
@@ -346,11 +291,10 @@ def build(look=LOOK):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="fail if a written file differs from what this script makes")
-    parser.add_argument("--look", choices=sorted(LOOKS), default=LOOK, help="the look to write, to try one that is not shipped")
     args = parser.parse_args(argv)
-    model, files = build(args.look)
+    model, files = build()
     lo, hi = extent(model)
-    print(f"{ID} ({args.look}): {len(model.bones)} bones, {len(model.cubes())} cubes, {hi[1] - lo[1]:.1f} px tall, {hi[0] - lo[0]:.1f} px wide")
+    print(f"{ID}: {len(model.bones)} bones, {len(model.cubes())} cubes, {hi[1] - lo[1]:.1f} px tall, {hi[0] - lo[0]:.1f} px wide")
     stale = []
     for path, data in files.items():
         if args.check:
