@@ -24,8 +24,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 
 /**
- * Evidence scenario "terminal-refusal" for #2431: a press the server refuses, on the pages of five terminals and the
- * write-off's, three of them in the narrowest GUI.
+ * Evidence scenario "terminal-refusal" for #2431: a press the server refuses, on the pages of five terminals and on the
+ * hangar's two questions, four of the stills in the narrowest GUI.
  */
 public class TerminalRefusalScenario extends EvidenceScenario {
     @Override
@@ -92,6 +92,22 @@ public class TerminalRefusalScenario extends EvidenceScenario {
                 Wrecks.restore(home, home.maxHull());
             });
             refused(context, "CONFIRM: $", "That pod", "write-off-320");
+
+            // The same for the scrap: the other wreck is restored while the question stands.
+            RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
+            RefusalScene.press(context, "SCRAP");
+            narrow(context);
+            UUID offered = context.computeOnClient(client -> ((TerminalViewScreen) RefusalScene.screen(client))
+                    .view()
+                    .feature(HangarView.class)
+                    .flatMap(view -> view.scrap().wreck().right())
+                    .orElseThrow()
+                    .pod());
+            server.runOnServer(world -> {
+                PodEntity home = RefusalScene.pod(world, offered);
+                Wrecks.restore(home, home.maxHull());
+            });
+            refused(context, "SCRAP ", "restored", "scrap-320");
             context.setScreen(() -> null);
         }
     }

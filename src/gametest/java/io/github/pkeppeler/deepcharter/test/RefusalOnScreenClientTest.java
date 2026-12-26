@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
@@ -16,6 +17,9 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
+import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -24,6 +28,8 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -36,6 +42,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * #2431: a press the server refuses is read on the page it was made on, at each terminal, where the action bar is
@@ -92,8 +99,35 @@ public class RefusalOnScreenClientTest implements FabricClientGameTest {
                     HangarScreen.class,
                     "MOVE",
                     "Need 2 empty pods at the bay");
+            aQuestionTheServerClosesIsRefusedOnce(context, server, at, pod);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * A question takes its first press back as it is left. When the console is gone at the second press, the server has
+     * closed the page and said why, and the press taken back would be refused, and heard, a second time.
+     */
+    private static void aQuestionTheServerClosesIsRefusedOnce(
+            ClientGameTestContext context, TestServerContext server, BlockPos at, UUID lost) {
+        server.runOnServer(world -> RefusalScene.pod(world, lost)
+                .damageHull(RefusalScene.pod(world, lost).maxHull()));
+        RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
+        RefusalScene.press(context, "WRITE OFF");
+        ClientWait.screen(context, HangarWriteOffScreen.class);
+        RefusalScene.press(context, "WRITE OFF: $");
+        // tick-wait: the server ignores a second press this soon after the first, as a double click
+        context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
+        List<TerminalRefusal> refusals = Collections.synchronizedList(new ArrayList<>());
+        TerminalEvents.REFUSED.register((player, refusal) -> refusals.add(refusal));
+        server.runOnServer(world -> world.overworld().setBlock(at, Blocks.AIR.defaultBlockState(), 3));
+        RefusalScene.press(context, "CONFIRM: $");
+        ClientWait.until(context, "the question closed", client -> client.gui.screen() == null);
+        // tick-wait: a press taken back would have been refused by now
+        context.waitTicks(20);
+        require(
+                List.copyOf(refusals).equals(List.of(TerminalRefusal.NO_SUCH_TERMINAL)),
+                "the press should be refused once, got " + refusals);
     }
 
     private static void theContractTerminalSaysTheNameIsTaken(

@@ -41,6 +41,8 @@ public abstract class TerminalViewScreen extends CrtScreen {
     /** True until the first frame after an answer, which notes the row under the pointer as the pressed one. */
     private boolean answered;
 
+    private boolean closedByServer;
+
     /** {@code margin} is the page's own, without the machine panel ({@link CrtScreen#contentLeft}). */
     protected TerminalViewScreen(Component title, TerminalView view, int margin) {
         super(title);
@@ -60,6 +62,18 @@ public abstract class TerminalViewScreen extends CrtScreen {
 
     final boolean isAt(BlockPos pos) {
         return view.pos().equals(pos);
+    }
+
+    /** Closes the page, which the server has nothing more to show on. */
+    final void closeForServer() {
+        closedByServer = true;
+        // Not onClose, which a page opened from another uses to go back.
+        minecraft.gui.setScreen(null);
+    }
+
+    /** Whether the server has closed this page: a request it sends as it goes would be refused. */
+    protected final boolean closedByServer() {
+        return closedByServer;
     }
 
     /** Shows {@code newer}, the server's answer. Only called after {@link #accepts} returned true. */

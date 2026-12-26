@@ -54,8 +54,7 @@ public final class TerminalScreens {
     static void close(BlockPos pos) {
         Minecraft client = Minecraft.getInstance();
         if (client.gui.screen() instanceof TerminalViewScreen open && open.isAt(pos)) {
-            // Not onClose, which a page opened from another uses to go back.
-            client.gui.setScreen(null);
+            open.closeForServer();
         }
     }
 

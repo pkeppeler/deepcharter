@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScrapScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
@@ -46,6 +47,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -209,7 +211,11 @@ public class HangarClientTest implements FabricClientGameTest {
                         "screen.deepcharter.hangar.write_off.done_before_bay", "PROSPECTOR-0009", "PROSPECTOR-0010")));
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
             for (List<Component> answer : answers) {
-                context.setScreen(() -> opened(HangarViews.losing(all, Optional.empty()), answer));
+                openAnswered(
+                        context,
+                        () -> new HangarWriteOffScreen(view(HangarViews.losing(all, Optional.empty()))),
+                        HangarViews.losing(all, Optional.empty()),
+                        answer);
                 HangarWriteOffScreen screen =
                         context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
                 context.runOnClient(client -> screen.resize(size[0], size[1]));
@@ -258,7 +264,7 @@ public class HangarClientTest implements FabricClientGameTest {
                             "PROSPECTOR-0010")))) {
                 for (boolean asked : new boolean[] {false, true}) {
                     HangarView losses = asked ? HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS) : before;
-                    context.setScreen(() -> opened(losses, answer));
+                    openAnswered(context, () -> new HangarWriteOffScreen(view(losses)), losses, answer);
                     HangarWriteOffScreen screen =
                             context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
                     context.runOnClient(client -> screen.resize(size[0], size[1]));
@@ -323,14 +329,17 @@ public class HangarClientTest implements FabricClientGameTest {
         }
     }
 
-    /** The write-off page as the server's {@code answer} to a press leaves it. */
-    private static HangarWriteOffScreen opened(HangarView losses, List<Component> answer) {
-        HangarWriteOffScreen screen = new HangarWriteOffScreen(view(losses));
-        answer(screen, losses, answer);
-        return screen;
+    /** Opens {@code screen}, and then answers it as the server does: an answer finds a page that is open. */
+    private static void openAnswered(
+            ClientGameTestContext context,
+            Supplier<? extends TerminalViewScreen> screen,
+            HangarView asks,
+            List<Component> answer) {
+        context.setScreen(screen::get);
+        context.runOnClient(client -> answer(ClientSession.screen(client, TerminalViewScreen.class), asks, answer));
     }
 
-    private static void answer(HangarWriteOffScreen screen, HangarView losses, List<Component> answer) {
+    private static void answer(TerminalViewScreen screen, HangarView losses, List<Component> answer) {
         boolean refused = answer.stream()
                 .anyMatch(line -> line.getContents() instanceof TranslatableContents text
                         && text.getKey().contains(".refusal."));
@@ -483,12 +492,8 @@ public class HangarClientTest implements FabricClientGameTest {
             for (Shown one : shown) {
                 for (int ticks : new int[] {0, HangarView.ARM_WINDOW_TICKS}) {
                     for (List<Component> notices : List.of(List.<Component>of(), List.of(answer))) {
-                        context.setScreen(() -> new HangarScrapScreen(new TerminalView(
-                                BlockPos.ZERO,
-                                HangarTerminal.TYPE.id(),
-                                Optional.<TerminalFeature>of(HangarViews.scrapping(one.wreck(), ticks)),
-                                notices,
-                                PodChoice.NONE)));
+                        HangarView asks = HangarViews.scrapping(one.wreck(), ticks);
+                        openAnswered(context, () -> new HangarScrapScreen(view(asks)), asks, notices);
                         HangarScrapScreen screen = context.computeOnClient(
                                 client -> ClientSession.screen(client, HangarScrapScreen.class));
                         context.runOnClient(client -> screen.resize(size[0], size[1]));
@@ -521,12 +526,12 @@ public class HangarClientTest implements FabricClientGameTest {
                 said.contains("NO WRECK") && onlyBack(context, none),
                 "with no wreck the question should say why and only lead back: " + said);
         // With an answer of the console over it, that is the one reason said.
-        context.setScreen(() -> new HangarScrapScreen(new TerminalView(
-                BlockPos.ZERO,
-                HangarTerminal.TYPE.id(),
-                Optional.<TerminalFeature>of(HangarViews.scrapping(HangarView.Scrapping.NOTHING)),
-                List.of(Component.translatable("deepcharter.hangar.refusal.scrap_restored")),
-                PodChoice.NONE)));
+        HangarView nothing = HangarViews.scrapping(HangarView.Scrapping.NOTHING);
+        openAnswered(
+                context,
+                () -> new HangarScrapScreen(view(nothing)),
+                nothing,
+                List.of(Component.translatable("deepcharter.hangar.refusal.scrap_restored")));
         HangarScrapScreen refused =
                 context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
         String answered = context.computeOnClient(client -> said(refused));

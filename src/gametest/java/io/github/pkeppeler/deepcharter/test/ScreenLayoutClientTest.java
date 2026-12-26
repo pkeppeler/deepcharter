@@ -558,7 +558,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
 
     /**
      * #2431: a terminal's page that answers a refused press, at the default window, the narrowest GUI and GUI scale 1:
-     * nothing but the refusal is in its room, no button moved, and no line but the write-off's terms did. A page no
+     * nothing but the refusal is in its room, no button moved, and no line but those of the hangar's questions did. A page no
      * press can be refused on (the records) has none. Client thread.
      */
     private static List<String> refusalProblems(String name, Screen screen) {
@@ -587,8 +587,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             AboutTip.Rect rect = page.refusalRoom();
             Box room = new Box(rect.x(), rect.y(), rect.width(), rect.height());
             List<Drawn> now = DrawnText.of(screen);
-            // The write-off's terms move down, so there the refusal is what its room holds in its colour.
-            boolean moves = screen instanceof HangarWriteOffScreen;
+            // The hangar's questions move their words down, so there the refusal is what its room holds in its colour.
+            boolean moves = screen instanceof HangarWriteOffScreen || screen instanceof HangarScrapScreen;
             int colour = CrtTuning.current().refusalColor();
             List<Drawn> refusal = now.stream()
                     .filter(line -> !text.contains(line)
