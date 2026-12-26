@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -86,6 +87,7 @@ public final class PadTerminals {
             return Optional.of(refused.get().message());
         }
         context.player().getInventory().add(new ItemStack(PadRegistry.PLATE_ITEM));
+        Terminals.say(context.player(), Terminals.packed(context.player(), PadRegistry.PLATE_ITEM));
         return Optional.empty();
     }
 
