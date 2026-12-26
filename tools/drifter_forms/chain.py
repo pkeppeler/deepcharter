@@ -324,7 +324,7 @@ def shiver(i):
     frames = {"0.000": [0.0, 0.0, 0.0]}
     for tick in range(SHIVER_TICKS + 1):
         wide = SHIVER * tick / SHIVER_TICKS * (-1 if i % 2 else 1) * math.sin(math.pi * tick / 2)
-        frames[f"{kit.SWELL_SECONDS - (SHIVER_TICKS - tick) / 20:.3f}"] = [round(stable(v), 4) + 0.0 for v in (0.5 * wide, wide, 0.0)]
+        frames[f"{kit.SWELL_SECONDS - (SHIVER_TICKS - tick) / 20:.3f}"] = kit.rounded((0.5 * wide, wide, 0.0))
     return frames
 
 
@@ -349,7 +349,7 @@ def swell():
 def thrown(i, t):
     """Where the burst has thrown link i at t of it, from where it hung: out from the middle of the chain and to one side
     and the other, no two alike, fast at first, then it sinks."""
-    way = kit.unit(run_on(i)[0])
+    way = run_on(i)[0]
     aside = kit.unit(kit.cross(way, (0.0, 1.0, 0.0)))
     along = 2 * i / (BULBS - 1) - 1
     lift = 0.9 * kit.noise(i * 2.3, 5, 0, SEED + 72)

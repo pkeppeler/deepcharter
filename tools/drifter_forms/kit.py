@@ -437,13 +437,18 @@ class Model:
         return [cube for bone in self.bones.values() for cube in bone["cubes"]]
 
 
+def rounded(values):
+    """The numbers of one keyframe as the file holds them."""
+    return [round(stable(v), 4) + 0.0 for v in values]
+
+
 def loop(period, values, phase=0.0, steps=8):
     """Keyframes of a loop of `period` seconds: `values(angle)` at each of `steps` points of one turn, started `phase`
     of a turn in."""
     frames = {}
     for step in range(steps + 1):
         angle = 2 * math.pi * (step / steps + phase)
-        frames[f"{period * step / steps:.2f}"] = [round(stable(v), 4) + 0.0 for v in values(angle)]
+        frames[f"{period * step / steps:.2f}"] = rounded(values(angle))
     return frames
 
 
@@ -462,10 +467,7 @@ def animation(period, bones, puffs=()):
 def keys(length, values):
     """Keyframes of a motion that runs once in `length` seconds: `values(t)` at even steps of t from 0 to 1."""
     steps = 10
-    return {
-        f"{length * step / steps:.3f}": [round(stable(v), 4) + 0.0 for v in values(step / steps)]
-        for step in range(steps + 1)
-    }
+    return {f"{length * step / steps:.3f}": rounded(values(step / steps)) for step in range(steps + 1)}
 
 
 def once(length, bones):
