@@ -108,12 +108,15 @@ public class BreachWaterTest {
             }
         }
 
-        List<BlockPos> corners() {
-            return List.of(
-                    new BlockPos(x - REACH - 2, POOL, Z - REACH - 2),
-                    new BlockPos(x + REACH + 2, POOL, Z - REACH - 2),
-                    new BlockPos(x - REACH - 2, POOL, Z + REACH + 2),
-                    new BlockPos(x + REACH + 2, POOL, Z + REACH + 2));
+        /** A block in every chunk the pool reaches: one between two that tick does not tick itself. */
+        List<BlockPos> chunks() {
+            List<BlockPos> chunks = new ArrayList<>();
+            for (int dx = -REACH - 2; dx <= REACH + 2; dx += REACH + 2) {
+                for (int dz = -REACH - 2; dz <= REACH + 2; dz += REACH + 2) {
+                    chunks.add(new BlockPos(x + dx, POOL, Z + dz));
+                }
+            }
+            return chunks;
         }
     }
 
@@ -144,7 +147,7 @@ public class BreachWaterTest {
         }
         List<Diver> divers = new ArrayList<>();
         boolean[] built = {false};
-        FarChunks.awaitAllEntityTicking(helper, pool.level(), pool.corners(), () -> {
+        FarChunks.awaitAllEntityTicking(helper, pool.level(), pool.chunks(), () -> {
             pool.build();
             built[0] = true;
         });
@@ -156,9 +159,7 @@ public class BreachWaterTest {
             }
             if (divers.size() < across.length && ticks[0]++ % wait == 0) {
                 int next = divers.size();
-                Diver diver = diver(helper, pool.level(), pilots.get(next), new Vec3(x + across[next], POOL, Z));
-                diver.pod().setHull(diver.pod().maxHull());
-                diver.pilot().setInput(Inputs.SPRINT);
+                Diver diver = diver(helper, pool.level(), pilots.get(next), new Vec3(x + across[next], POOL + 2, Z));
                 divers.add(diver);
             }
             pool.check(helper);
@@ -167,8 +168,13 @@ public class BreachWaterTest {
                 // The ones ahead go deeper, so that one that follows has room over them.
                 int goal = CRUST - THROUGH - 5 * (across.length - 1 - i);
                 boolean there = divers.get(i).pod().getY() < goal + 1;
+                // The crust costs hull and the depth fuel: this is a test of the water, not of the trip.
+                divers.get(i).pod().setHull(divers.get(i).pod().maxHull());
+                divers.get(i).pod().setFuel(10f);
                 if (there) {
                     divers.get(i).pilot().releaseInput();
+                } else if (divers.get(i).pod().onGround()) {
+                    divers.get(i).pilot().setInput(Inputs.SPRINT);
                 }
                 all &= there;
             }
@@ -203,15 +209,15 @@ public class BreachWaterTest {
         dive(helper, 33080, LayerBlocks.BREACH_CRUST, new int[] {-4, 4, -4}, 80);
     }
 
-    /** A person swims down an open breach, drops out of the water, and the hole they leave is as dry as a pod's. */
+    /** A hole a person can go down, opened with no pod in it, is as dry as a pod's, and so is whoever stands in it. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
-    public void aSwimmerDropsOutOfTheWater(GameTestHelper helper) {
+    public void aHoleAPersonGoesDownStaysDry(GameTestHelper helper) {
         int x = 33120;
         Pool pool = new Pool(helper.getLevel(), x, LayerBlocks.BREACH_CRUST);
         MockPlayer swimmer = MockPlayers.join(helper, "breach-swimmer");
         swimmer.player().setPermanentlyInvulnerable(true);
         swimmer.teleportTo(pool.level(), new Vec3(x, POOL + 1, Z), 0f, 0f);
-        FarChunks.awaitAllEntityTicking(helper, pool.level(), pool.corners(), () -> {
+        FarChunks.awaitAllEntityTicking(helper, pool.level(), pool.chunks(), () -> {
             pool.build();
             // A hole a person can go down, broken a block at a time with every neighbour told.
             for (BlockPos pos :
@@ -220,11 +226,13 @@ public class BreachWaterTest {
             }
             helper.startSequence()
                     .thenExecuteFor(WATCH, () -> pool.check(helper))
-                    .thenExecute(() ->
-                            swimmer.teleportTo(pool.level(), new Vec3(x, BreachWater.LOWEST_WET - 0.2, Z), 0f, 0f))
+                    // A mock player has no client to move it, so it is put where the fall would take it.
+                    .thenExecute(() -> swimmer.teleportTo(pool.level(), new Vec3(x, CRUST - 1, Z), 0f, 0f))
+                    .thenIdle(5)
                     .thenExecute(() -> {
-                        if (swimmer.player().isUnderWater()) {
-                            throw failure(helper, "a person in the open breach is under water");
+                        pool.check(helper);
+                        if (swimmer.player().isInWater()) {
+                            throw failure(helper, "a person in the open breach is in water");
                         }
                     })
                     .thenSucceed();

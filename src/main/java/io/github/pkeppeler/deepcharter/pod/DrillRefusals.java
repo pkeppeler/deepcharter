@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.pod;
 
-import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.outpost.OutpostFloor;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
@@ -47,9 +46,9 @@ final class DrillRefusals {
         if (plateOver(blocks, slab) && OutpostFloor.opensFor(level, slab)) {
             return Optional.of(Component.translatable("message.deepcharter.pad.plate.under_drill"));
         }
-        // The one crust a drill refuses is the last layer's.
-        if (any(blocks, slab, state -> state.is(LayerBlocks.BREACH_CRUST) || state.is(LayerBlocks.GRAINED_CRUST))
-                && slab.stream().anyMatch(pos -> PodDrill.isLastCrust(level, pos))) {
+        if (slab.stream()
+                .anyMatch(pos -> !blocks.getBlockState(pos).isAir()
+                        && PodDrill.isLastFloor(level, pos, blocks.getBlockState(pos)))) {
             return Optional.of(Component.translatable("deepcharter.pod.drill.last_crust"));
         }
         return OutpostFloor.refusal(level, slab);

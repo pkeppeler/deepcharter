@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.GrainedCrust;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.layer.OvergrowthTuning;
 import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
@@ -288,7 +289,7 @@ public final class PodDrill {
                         return false;
                     }
                 } else if (breakable(state)
-                        && (state.getDestroySpeed(level, pos) < 0 || (isCrust(state) && isLastCrust(level, pos)))) {
+                        && (state.getDestroySpeed(level, pos) < 0 || isLastFloor(level, pos, state))) {
                     return false;
                 }
             }
@@ -441,24 +442,22 @@ public final class PodDrill {
             return new LoadedBlocks(level);
         }
 
-        /** The breach crust, or the grained crust that takes its place at a seam or a decoy: a floor either way. */
-        private static boolean isCrust(BlockState state) {
-            return state.is(LayerBlocks.BREACH_CRUST) || state.is(LayerBlocks.GRAINED_CRUST);
-        }
-
         private static boolean breakable(BlockState state) {
             return !state.isAir() && !(state.getBlock() instanceof LiquidBlock) && !state.is(POD_PASSES);
         }
     }
 
     /**
-     * True for a crust block at {@code crust} in the last layer. That crust, grained or not, has nothing under it: a
-     * hole would only drop the pod into the void, so the last floor's layer data never decides it. The layer is the
-     * band at the crust's Y, so the floor crust of the last built layer in the campaign world is refused, with unbuilt
-     * depth below it.
+     * True for the last layer's floor, which has nothing charted under it: its crust, grained or not, and any block in
+     * the floor's own rows. A chunk generated before that layer was built holds plain rock there and no crust.
      */
-    static boolean isLastCrust(ServerLevel level, BlockPos crust) {
-        Optional<Band> band = LayerChain.layerAt(level, crust.getY());
-        return band.isPresent() && band.get().layer() >= LayerChain.layerCount(level);
+    static boolean isLastFloor(ServerLevel level, BlockPos pos, BlockState state) {
+        Optional<Band> band = LayerChain.layerAt(level, pos.getY());
+        if (band.isEmpty() || band.get().layer() < LayerChain.layerCount(level)) {
+            return false;
+        }
+        return state.is(LayerBlocks.BREACH_CRUST)
+                || state.is(LayerBlocks.GRAINED_CRUST)
+                || pos.getY() < band.get().minY() + LayerTuning.DEFAULT.crustThickness();
     }
 }
