@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.Comparator;
 import net.minecraft.core.Direction;
@@ -263,7 +264,7 @@ public class LamplessFigure extends PathfinderMob {
 
     /** The pilot hears it and reads it before it arrives: a pod drives faster than it walks. True once a pilot has been told. */
     private boolean warn(PodEntity pod) {
-        if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
+        if (!(PodSeats.onWatch(pod) instanceof ServerPlayer pilot)) {
             return false;
         }
         pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.approach"));
@@ -285,7 +286,7 @@ public class LamplessFigure extends PathfinderMob {
     private void letGoInTheLight() {
         PodEntity gripped = grip;
         ServerPlayer person = held;
-        if (gripped != null && gripped.getControllingPassenger() instanceof ServerPlayer pilot) {
+        if (gripped != null && PodSeats.onWatch(gripped) instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.tower_release"));
         }
         if (person != null) {
@@ -336,7 +337,7 @@ public class LamplessFigure extends PathfinderMob {
         setNoGravity(true);
         noPhysics = true;
         entityData.set(HOLDING, pod.getId());
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+        if (PodSeats.onWatch(pod) instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.grab"));
         }
     }
@@ -367,7 +368,7 @@ public class LamplessFigure extends PathfinderMob {
                         new DamageSource(level().damageSources().generic().typeHolder(), pod),
                         cling.biteDamage())
                 && !bitten
-                && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+                && PodSeats.onWatch(pod) instanceof ServerPlayer pilot) {
             bitten = true;
             pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.bitten"));
         }
@@ -471,7 +472,7 @@ public class LamplessFigure extends PathfinderMob {
         if (alreadyDead || !(level() instanceof ServerLevel level)) {
             return;
         }
-        if (grip != null && grip.getControllingPassenger() instanceof ServerPlayer pilot) {
+        if (grip != null && PodSeats.onWatch(grip) instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.dead"));
         }
         if (held != null) {

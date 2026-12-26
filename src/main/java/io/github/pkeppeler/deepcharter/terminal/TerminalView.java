@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.terminal;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -18,11 +19,35 @@ import net.minecraft.resources.Identifier;
  * @param notices the lines to show under the header ({@link TerminalNotices}): sent with the view, never saved
  * @param pods    the parked pods a pod terminal may serve and the one it serves ({@link PodPick});
  *                {@link PodChoice#NONE} for any other terminal
+ * @param answer  what the view was sent for
  */
 public record TerminalView(
-        BlockPos pos, Identifier type, Optional<TerminalFeature> feature, List<Component> notices, PodChoice pods) {
+        BlockPos pos,
+        Identifier type,
+        Optional<TerminalFeature> feature,
+        List<Component> notices,
+        PodChoice pods,
+        Answer answer) {
+    /** What a view answers. */
+    public sealed interface Answer {
+        /** The player opened the terminal: the only answer that may open its page. */
+        record Opened() implements Answer {}
+
+        /** A press that was done. */
+        record Done() implements Answer {}
+
+        /** A press that was refused, and why. */
+        record Refused(Component line) implements Answer {}
+    }
+
     private static final StreamCodec<ByteBuf, List<Component>> NOTICES_CODEC =
             ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.apply(ByteBufCodecs.list());
+
+    /** The byte that says which {@link Answer} it is; {@link #REFUSED} is followed by the line. */
+    private static final int OPENED = 0;
+
+    private static final int DONE = 1;
+    private static final int REFUSED = 2;
 
     public static final StreamCodec<ByteBuf, TerminalView> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -34,7 +59,19 @@ public record TerminalView(
                     type,
                     TerminalFeatures.codec(type).decode(buffer),
                     NOTICES_CODEC.decode(buffer),
-                    PodChoice.STREAM_CODEC.decode(buffer));
+                    PodChoice.STREAM_CODEC.decode(buffer),
+                    decodeAnswer(buffer));
+        }
+
+        private static Answer decodeAnswer(ByteBuf buffer) {
+            int answer = buffer.readByte();
+            return switch (answer) {
+                case OPENED -> new Answer.Opened();
+                case DONE -> new Answer.Done();
+                case REFUSED ->
+                    new Answer.Refused(ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buffer));
+                default -> throw new DecoderException("a terminal view answers nothing known: " + answer);
+            };
         }
 
         @Override
@@ -44,11 +81,45 @@ public record TerminalView(
             TerminalFeatures.codec(view.type).encode(buffer, view.feature);
             NOTICES_CODEC.encode(buffer, view.notices);
             PodChoice.STREAM_CODEC.encode(buffer, view.pods);
+            switch (view.answer) {
+                case Answer.Opened _ -> buffer.writeByte(OPENED);
+                case Answer.Done _ -> buffer.writeByte(DONE);
+                case Answer.Refused(Component line) -> {
+                    buffer.writeByte(REFUSED);
+                    ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buffer, line);
+                }
+            }
         }
     };
 
     public TerminalView {
         notices = List.copyOf(notices);
+    }
+
+    /** The view that opens the terminal's page. */
+    public TerminalView(
+            BlockPos pos, Identifier type, Optional<TerminalFeature> feature, List<Component> notices, PodChoice pods) {
+        this(pos, type, feature, notices, pods, new Answer.Opened());
+    }
+
+    /** This view as the answer to a press that was done. */
+    TerminalView answering() {
+        return new TerminalView(pos, type, feature, notices, pods, new Answer.Done());
+    }
+
+    /** This view as the answer to a press refused with {@code line}. */
+    public TerminalView refusing(Component line) {
+        return new TerminalView(pos, type, feature, notices, pods, new Answer.Refused(line));
+    }
+
+    /** Whether the view may open the terminal's page; the answer to a press only updates one. */
+    public boolean opens() {
+        return answer instanceof Answer.Opened;
+    }
+
+    /** Why the press this view answers was refused; empty when it answers none, or one that was done. */
+    public Optional<Component> refusal() {
+        return answer instanceof Answer.Refused(Component line) ? Optional.of(line) : Optional.empty();
     }
 
     /** The feature if the view carries one of class {@code kind}. */
