@@ -360,9 +360,8 @@ public class BalanceModelTest {
     }
 
     /**
-     * A dive under water meets limpets (#921) now and then, and they cost it some seconds, with a radiator to sprint
-     * them off and with
-     * 10 s without drilling with none, and never more than a tenth of what a minute there earns.
+     * A dive under water meets limpets (#921) now and then, and they cost it some seconds: a pilot with a radiator
+     * sprints them off, one without waits 10 s with the drill off. Never more than a tenth of what a minute there earns.
      */
     @GameTest
     public void limpetsCostADiveUnderWaterALittle(GameTestHelper helper) {

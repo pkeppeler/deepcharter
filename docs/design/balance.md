@@ -12,15 +12,15 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
    - **So ready means earning, not safe.** The wreck test never decides it today, and the average hides the worst zones: in Shift Change and Prospectors Run over 9 dives in 10 turn back early, even with the best main parts.
    - One player is ready for layer 2 after about 60 minutes and 16 dives; the range is 45 to 75. Layer 3 comes after about 150 and layer 4 after about 260: 90 minutes in layer 2 and 110 in layer 3, where the user wants 60 to 120. The model repeats to about a dive, but the play it assumes is a guess: read a pace as give or take a quarter.
    - (A) Suits are in that, each tier on the way to the first layer whose ratings ask for it: heat 1, pressure 1 and 2 and air 1 before layer 3, pressure 3 and air 2 before layer 4. The snapshot has the pace without suits beside it.
-2. **Payoff: does each upgrade do something a player notices?** At least 5% more haul (dollars a minute), reach (how deep the pod gets and comes back on its tank) or survival (how many dives' harm the hull takes), at its best in any layer where a build buys it, or alone on that layer's own pod. The range is one player's; the snapshot gives a crew's figure beside it. **None misses.** The weakest are drills 3 and 4, with 6% more haul each.
+2. **Payoff: does each upgrade do something a player notices?** At least 5% more haul (dollars a minute), reach (how deep the pod gets and comes back on its tank) or survival (how many dives' harm the hull takes), at its best in any layer where a build buys it, or alone on that layer's own pod. The range is one player's; the snapshot gives a crew's figure beside it. **None misses.** The weakest are drills 3 and 4, with 6 to 7% more haul each.
    - Haul is exact to about one point: a judgment a third off moves it by as much. So 4% and 5% read alike, and nobody should tune to a tenth.
 3. **Stakes: what does a mistake cost?** Minutes of digging for one player to earn it back, in the layer's own pod. A crew of four needs a quarter of them. The price depends on the depth of the wreck alone, for every pod (`LossTuning`):
 
    | In the middle of | Layer 1 | Layer 2 | Layer 3 | Layer 4 |
    |---|---|---|---|---|
-   | Giving up a wreck (9 to 18) | 11.3 min | 13.3 | 11.8 | 11.6 |
+   | Giving up a wreck (9 to 18) | 11.3 min | 13.3 | 11.8 | 11.8 |
    | Towing one home and restoring it (0.5 to 3) | 1.1 | 1.3 | 1.2 | 1.2 |
-   | Its main parts bought again, reported only | 35 | 27 | 26 | 21 |
+   | Its main parts bought again, reported only | 35 | 27 | 26 | 21.5 |
 
    - The model asks it in the middle of each layer and of its top and bottom zones. Near a border below layer 1 the price of giving up leaves the range, because the price grows smoothly with depth and income jumps there.
    - The first restore of a wreck that a crew finds is not in the table: it is the price of the next chassis ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)).
