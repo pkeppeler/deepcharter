@@ -7,22 +7,12 @@ it needs the repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob
 JDK 25; the build job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py sync_load
 """
+import functools
 import unittest
 
 import gate_batch
 from gate_batch import Case
 
-SERVER_TEST = """
-public class FixtureTest {
-    @GameTest
-    public void passes(GameTestHelper helper) {
-    }
-}
-"""
-CLIENT_SCENARIO = """
-public class FixtureScenario extends EvidenceScenario {
-}
-"""
 # Clean files: each must be left alone by the gate.
 CLEAN = {
     "WaitsTest.java": """
@@ -122,8 +112,7 @@ def violating(class_line: str, statement: str) -> str:
 """
 
 
-def fixture(extra: dict[str, str]) -> dict[str, str]:
-    return {"FixtureTest.java": SERVER_TEST, "FixtureScenario.java": CLIENT_SCENARIO, **CLEAN, **extra}
+fixture = functools.partial(gate_batch.fixture, CLEAN)
 
 
 CASES = {
@@ -132,10 +121,13 @@ CASES = {
 }
 
 
+outcome = functools.partial(gate_batch.outcome, __name__)
+
+
 class SyncLoadGateTest(unittest.TestCase):
     def check_fails(self, label: str):
         name, _, _, line = BAD[label]
-        result = gate_batch.result(f"{__name__}/{label}")
+        result = outcome(label)
         self.assertFalse(result.ok, f"the gate should fail the build for {label}")
         module = name.removesuffix(".java").replace("/", ".")
         self.assertIn(f"{module}:{line} loads a chunk synchronously", result.message)
@@ -146,7 +138,7 @@ class SyncLoadGateTest(unittest.TestCase):
             self.assertNotIn(clean, result.message)
 
     def test_clean_files_pass(self):
-        result = gate_batch.result(f"{__name__}/clean")
+        result = outcome("clean")
         self.assertTrue(result.ok, result.message)
 
     def test_a_synchronous_load_without_a_marker_fails(self):

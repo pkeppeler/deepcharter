@@ -12,6 +12,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -174,6 +175,44 @@ public class HangarPodReachTest {
                     "beside the derelict the console serves %s, not the pilot's Mole",
                     served(scene));
             expectRefused(helper, select(scene, derelict), "a switch to the derelict beside an own Mole");
+        });
+    }
+
+    /** #2518: a repaint names the pod the page showed; a crew mate has flown it out of the bay since. */
+    @GameTest(environment = "deepcharter-test:hangar_pod_reach", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void aRepaintThatNamedAPodNoLongerInTheBayPaintsNeitherAndChargesNothing(GameTestHelper helper) {
+        inTheHangar(helper, scene -> {
+            List<Vec3> places = places(scene.level(), scene.anchor(), Chassis.MOLE);
+            PodEntity first = scene.pod(PodRegistry.POD, places.getFirst());
+            PodEntity second = scene.pod(PodRegistry.POD, places.getLast());
+            expect(
+                    helper,
+                    TestMoney.deposit(server(helper), scene.charter(), 500).isEmpty(),
+                    "the deposit should succeed");
+            PodEntity shown = served(scene).orElseThrow();
+            PodEntity other = shown == first ? second : first;
+            // Past the first pick, so that a repaint costs money.
+            expectDone(helper, paint(scene, other(shown)), "the first coat");
+            Optional<HullPaint> shownPaint = PodCoat.paintOf(shown);
+            Optional<HullPaint> otherPaint = PodCoat.paintOf(other);
+            long account = charterOf(helper, scene.pilot()).account();
+            CompoundTag args = new CompoundTag();
+            args.putString(HangarTerminal.PAINT_KEY, other(shown).id());
+            shown.setPos(Vec3.atBottomCenterOf(scene.console().north(11)));
+
+            Optional<TerminalRefusal> refused = Terminals.press(
+                    scene.pilot().player(),
+                    scene.console(),
+                    Optional.of(shown.getUUID()),
+                    HangarTerminal.PAINT_POD,
+                    args);
+            expect(helper, refused.equals(Optional.of(TerminalRefusal.POD_CHANGED)), "got %s", refused);
+            expect(
+                    helper,
+                    PodCoat.paintOf(shown).equals(shownPaint)
+                            && PodCoat.paintOf(other).equals(otherPaint),
+                    "a pod was painted");
+            expect(helper, charterOf(helper, scene.pilot()).account() == account, "the refused repaint was charged");
         });
     }
 

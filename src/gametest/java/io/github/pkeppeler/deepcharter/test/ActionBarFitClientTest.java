@@ -89,6 +89,18 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
     }
 
     private static List<String> problems(Minecraft client, Function<Component, TextFit> fit) {
+        List<String> problems = new ArrayList<>();
+        for (Listed line : lines(client, problems)) {
+            tooWide(line.name(), line.text(), fit).ifPresent(problems::add);
+        }
+        return problems;
+    }
+
+    /** A line of the list, built with its arguments, and the key or entry it is named by. */
+    record Listed(String name, Component text) {}
+
+    /** Every line of the list as the game would send it; what cannot be built goes in {@code problems}. */
+    static List<Listed> lines(Minecraft client, List<String> problems) {
         JsonObject lang = lang(client);
         List<String[]> lines =
                 listLines().stream().map(line -> line.split("\\s+", 2)).toList();
@@ -97,7 +109,7 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
                 .flatMap(fields -> PARTS.splitToStream(fields[0]))
                 .filter(part -> !part.contains("*"))
                 .collect(Collectors.toSet());
-        List<String> problems = new ArrayList<>();
+        List<Listed> built = new ArrayList<>();
         for (String[] fields : lines) {
             List<Component> arguments = fields.length < 2
                     ? List.of()
@@ -106,7 +118,7 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
                             .map(ActionBarFitClientTest::argument)
                             .toList();
             if (fields[0].contains("+")) {
-                composite(lang, fields[0], arguments, fit).ifPresent(problems::add);
+                composite(lang, fields[0], arguments, problems).ifPresent(built::add);
                 continue;
             }
             String entry = fields[0];
@@ -126,11 +138,10 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
                     problems.add(key + ": takes " + needed + " arguments, the list gives " + arguments.size());
                     continue;
                 }
-                tooWide(key, Component.translatable(key, arguments.toArray()), fit)
-                        .ifPresent(problems::add);
+                built.add(new Listed(key, Component.translatable(key, arguments.toArray())));
             }
         }
-        return problems;
+        return built;
     }
 
     /** The keys an entry names: itself, or with each {@code *} standing for any run of characters. */
@@ -140,23 +151,25 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
     }
 
     /** {@code a+b+c}: {@code b} and {@code c} appended to {@code a}, each taking the next arguments it needs. */
-    private static Optional<String> composite(
-            JsonObject lang, String entry, List<Component> arguments, Function<Component, TextFit> fit) {
+    private static Optional<Listed> composite(
+            JsonObject lang, String entry, List<Component> arguments, List<String> problems) {
         MutableComponent text = Component.empty();
         int next = 0;
         for (String key : PARTS.split(entry)) {
             if (!lang.has(key)) {
-                return Optional.of(entry + ": no lang key " + key);
+                problems.add(entry + ": no lang key " + key);
+                return Optional.empty();
             }
             int needed = argumentsNeeded(lang.get(key).getAsString());
             if (next + needed > arguments.size()) {
-                return Optional.of(entry + ": its keys take more arguments than the list gives");
+                problems.add(entry + ": its keys take more arguments than the list gives");
+                return Optional.empty();
             }
             text.append(Component.translatable(
                     key, arguments.subList(next, next + needed).toArray()));
             next += needed;
         }
-        return tooWide(entry, text, fit);
+        return Optional.of(new Listed(entry, text));
     }
 
     private static TextFit barFit(Component text) {

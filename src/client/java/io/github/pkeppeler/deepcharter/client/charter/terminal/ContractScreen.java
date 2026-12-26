@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -18,7 +17,6 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTextField;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -280,7 +278,7 @@ public final class ContractScreen extends TerminalViewScreen {
                         columnWidth,
                         ROW_HEIGHT,
                         Component.translatable("screen.deepcharter.contract.found"),
-                        button -> send(ContractActions.FOUND, name.getValue())));
+                        button -> send(button, ContractActions.FOUND, name.getValue())));
                 rows(
                         shown.revivable(),
                         left,
@@ -332,7 +330,9 @@ public final class ContractScreen extends TerminalViewScreen {
                                         ? "screen.deepcharter.contract.approval.toggle_off"
                                         : "screen.deepcharter.contract.approval.toggle_on"),
                         button -> send(
-                                shown.open() ? ContractActions.REQUIRE_APPROVAL : ContractActions.OPEN_SIGNING, "")));
+                                button,
+                                shown.open() ? ContractActions.REQUIRE_APPROVAL : ContractActions.OPEN_SIGNING,
+                                "")));
                 if (offersRoad()) {
                     reportButton(rightX, rowsTop() + APPROVAL_Y, columnWidth);
                 }
@@ -360,6 +360,7 @@ public final class ContractScreen extends TerminalViewScreen {
                         ROW_HEIGHT,
                         share,
                         button -> send(
+                                button,
                                 shown.outpostsShared() ? ContractActions.KEEP_OUTPOSTS : ContractActions.SHARE_OUTPOSTS,
                                 "")));
             }
@@ -380,7 +381,7 @@ public final class ContractScreen extends TerminalViewScreen {
                     REQUIRE_APPROVAL_WIDTH,
                     ROW_HEIGHT,
                     Component.translatable("screen.deepcharter.contract.crew.require_approval"),
-                    button -> send(ContractActions.REQUIRE_APPROVAL, "")));
+                    button -> send(button, ContractActions.REQUIRE_APPROVAL, "")));
         }
         crewList.beginLayout();
         int barWidth = CrtTuning.current().scrollBarWidth();
@@ -403,7 +404,7 @@ public final class ContractScreen extends TerminalViewScreen {
                             member.name().toUpperCase(Locale.ROOT)),
                     // The confirming press says it is one: a plain press only ever arms.
                     pressed -> sendRemoval(
-                            confirm ? ContractActions.CONFIRM_REMOVE : ContractActions.REMOVE, member.id()));
+                            pressed, confirm ? ContractActions.CONFIRM_REMOVE : ContractActions.REMOVE, member.id()));
             button.active = !(confirm && confirmLocked);
             crewButtons.put(button, member.id());
             addRenderableWidget(crewList.shown(button));
@@ -450,13 +451,18 @@ public final class ContractScreen extends TerminalViewScreen {
                 button -> {
                     // The welcome sends them down the road, which is not where they are going.
                     TransmissionOverlay.withdraw(ROAD_WORDS);
-                    send(ContractActions.REPORT_STRAIGHT, "");
+                    send(button, ContractActions.REPORT_STRAIGHT, "");
                 }));
     }
 
     private void leaveButton(int x, int y, int width, String labelKey) {
         addRenderableWidget(new CrtButton(
-                x, y, width, ROW_HEIGHT, Component.translatable(labelKey), button -> send(ContractActions.LEAVE, "")));
+                x,
+                y,
+                width,
+                ROW_HEIGHT,
+                Component.translatable(labelKey),
+                button -> send(button, ContractActions.LEAVE, "")));
     }
 
     /** One button per name in a column, {@code offsetY} pixels below the top of the rows, each sending its action with the full name. */
@@ -474,19 +480,19 @@ public final class ContractScreen extends TerminalViewScreen {
                 columnWidth,
                 ROW_HEIGHT,
                 Component.translatable(labelKey, shownName.toUpperCase(Locale.ROOT)),
-                button -> send(action, name)));
+                button -> send(button, action, name)));
     }
 
-    private void send(Identifier action, String name) {
+    private void send(Button button, Identifier action, String name) {
         CompoundTag args = new CompoundTag();
         args.putString(ContractActions.NAME_KEY, name);
-        TerminalScreens.press(new TerminalActionPayload(view.pos(), action, args));
+        press(button, action, args);
     }
 
-    private void sendRemoval(Identifier action, UUID member) {
+    private void sendRemoval(Button button, Identifier action, UUID member) {
         CompoundTag args = new CompoundTag();
         args.putString(ContractActions.ID_KEY, member.toString());
-        TerminalScreens.press(new TerminalActionPayload(view.pos(), action, args));
+        press(button, action, args);
     }
 
     private Component status(ContractState shown) {

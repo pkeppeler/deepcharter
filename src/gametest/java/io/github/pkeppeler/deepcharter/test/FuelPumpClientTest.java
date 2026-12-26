@@ -176,8 +176,9 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                     "with an empty account no buy button is live");
             CompoundTag args = new CompoundTag();
             args.putInt(FuelPump.LITRES_KEY, 1);
-            context.runOnClient(
-                    client -> ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), FuelPump.BUY, args)));
+            Optional<UUID> shown = Optional.of(scene.pod());
+            context.runOnClient(client ->
+                    ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), shown, FuelPump.BUY, args)));
             context.waitTicks(20);
             float afterRefusal = singleplayer
                     .getServer()
@@ -256,15 +257,15 @@ public class FuelPumpClientTest implements FabricClientGameTest {
             });
         }
         context.clickScreenButton("COOLANT");
+        // The button is inactive from the press: only the rack reading full says the answer has come.
         ClientWait.until(
                 context,
                 "a full coolant rack",
-                client -> !screen.coolantButton().active,
+                client -> screen.coolantGreyed(clientPod(client, scene))
+                        .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.full")),
                 client -> "greyed " + screen.coolantGreyed(clientPod(client, scene)));
-        require(
-                context.computeOnClient(client -> screen.coolantGreyed(clientPod(client, scene))
-                        .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.full"))),
-                "a full rack greys COOLANT and says so");
+        context.waitTicks(2);
+        require(context.computeOnClient(client -> !screen.coolantButton().active), "a full rack greys COOLANT");
     }
 
     /**
