@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
@@ -41,7 +40,7 @@ public final class Scrap {
     private Scrap() {}
 
     static void register() {
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ASKED.clear());
+        ASKED.register();
     }
 
     /** Takes back the first press of {@code player}: their next is a first press again. */

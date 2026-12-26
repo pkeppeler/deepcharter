@@ -125,6 +125,7 @@ public class SoundRangeTest {
 
         LOUDER.put(DeepSound.CREATURE_DRIFTER_HISS, 1.6f); // Drifter.HISS_VOLUME_DRAWN
         LOUDER.put(DeepSound.CREATURE_DRIFTER_BURST, 1.5f); // Drifter's burst
+        LOUDER.put(DeepSound.CREATURE_LIMPET_STIR, 1.5f); // Limpets.place: the first warning of one
         LOUDER.put(DeepSound.DRILL_PLASTIC, 4f); // PodCharge.BLAST_VOLUME: heard as far as a launcher fires
         LOUDER.put(DeepSound.TOOL_WINCH, 1.2f); // PodTether: a winch that hauls is loud
         LOUDER.put(DeepSound.TOOL_DECOY, 3f); // ThrownKitEntity.DECOY_VOLUME: a decoy draws from far off

@@ -11,7 +11,6 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HoveredItemScreen;
@@ -68,7 +67,7 @@ import org.jspecify.annotations.Nullable;
  * and Page Down or the bar move the list. The screen never decides anything: it sends the press and the
  * server checks it, charges the account and answers with a new {@link TerminalView}.
  */
-public final class RepairStationScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
+public final class RepairStationScreen extends TerminalViewScreen implements HoveredItemScreen {
     private static final int MARGIN = 24;
     private static final int COLUMN_WIDTH = 190;
     private static final int BUTTON_HEIGHT = 20;
@@ -137,7 +136,6 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
      */
     private static final Map<UUID, Tab> LAST_TAB = new HashMap<>();
 
-    private TerminalView view;
     /** The terminal whose screen this is: the repair station, or the Company Store. */
     private final TerminalType type;
     /** The labels of the rows as the list was last built, so {@link #tick} rebuilds it only when one changes. */
@@ -152,8 +150,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     private final Typewriter typewriter;
 
     public RepairStationScreen(TerminalView view) {
-        super(Component.translatable(typeOf(view).block().getDescriptionId()));
-        this.view = view;
+        super(Component.translatable(typeOf(view).block().getDescriptionId()), view, MARGIN);
         this.type = typeOf(view);
         this.typewriter = typewriter(
                 () -> AccountText.greeting(Component.translatable(
@@ -197,22 +194,11 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         }
         tab = shown;
         playerId().ifPresent(id -> LAST_TAB.put(id, shown));
-        rebuildWidgets();
+        turnPage();
     }
 
     private ScrollList scroll() {
         return scrolls.get(tab.ordinal());
-    }
-
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
     }
 
     @Override

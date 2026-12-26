@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -440,7 +441,7 @@ public class TownPowerTest {
     }
 
     /** A chunk that loads is drawn as the power says, lever and all: what a chunk away at the fuse's time needs. */
-    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_POWER_CHUNK, maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void aChunkThatLoadsIsDrawnAsThePowerSays(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();

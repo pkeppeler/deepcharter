@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
@@ -36,14 +35,13 @@ import net.minecraft.network.chat.Component;
  * tuning's repaint price; the server decides every press and answers with a new view, which this screen takes in place.
  * BACK returns to the console's main screen.
  */
-public final class HangarPaintScreen extends CrtScreen implements TerminalViewScreen {
+public final class HangarPaintScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 4;
     private static final int COLUMNS = 3;
     private static final int BACK_WIDTH = 56;
 
-    private TerminalView view;
     private List<String> lines = List.of();
     /** Where the account line was last drawn, which a tip must not cover. */
     private int accountY;
@@ -51,20 +49,8 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
     private final Typewriter typewriter;
 
     public HangarPaintScreen(TerminalView view) {
-        super(Component.translatable("screen.deepcharter.hangar.paint"));
-        this.view = view;
+        super(Component.translatable("screen.deepcharter.hangar.paint"), view, MARGIN);
         this.typewriter = typewriter(Component.empty(), new TypewriterSound());
-    }
-
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
     }
 
     @Override
@@ -137,6 +123,15 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
         }
     }
 
+    /** The price of a repaint, of the status lines a refusal stands in place of. */
+    @Override
+    protected Optional<Component> keptOfGreeting() {
+        return offer() == HangarView.PaintOffer.REPAINT
+                ? Optional.of(Component.translatable(
+                        "screen.deepcharter.hangar.paint.price_kept", Money.format(HangarPrices.repaint())))
+                : Optional.empty();
+    }
+
     private HangarView.PaintOffer offer() {
         return view.feature(HangarView.class).map(HangarView::paint).orElse(HangarView.PaintOffer.NO_POD);
     }
@@ -202,7 +197,10 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
         int y = contentTop(MARGIN) + font.lineHeight + 14;
         int lineHeight = font.lineHeight + tuning.lineSpacing();
         for (String line : lines) {
-            CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
+            // They stand in the greeting's place, so they give way to a refusal as it does.
+            if (!refused()) {
+                CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
+            }
             y += lineHeight;
         }
         String account = ClientCharter.view()

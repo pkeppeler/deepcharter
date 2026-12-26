@@ -75,6 +75,9 @@ public final class HandbookScreen extends Screen {
     /** The light tower's page (#1614), which quotes its radius and how long a full tank burns. */
     private static final String TOWER_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.9";
 
+    /** The page on limpets (#921), which names the keys that get one off. */
+    private static final String LIMPET_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.10";
+
     /** The sheet is wide enough for a margin column from this width on. */
     private static final int MARGIN_MIN_PAPER_WIDTH = 220;
     /** The gap before a row's stamp (DONE, NEW). */
@@ -334,6 +337,13 @@ public final class HandbookScreen extends Screen {
         }
         if (key.equals(COOLANT_PAGE)) {
             return Component.translatable(key, PodCoolantTuning.DEFAULT.quenchesPerCanister());
+        }
+        if (key.equals(LIMPET_PAGE)) {
+            return Component.translatable(
+                    key,
+                    Component.keybind("key.attack"),
+                    Component.keybind("key.sprint"),
+                    Component.keybind("key.forward"));
         }
         if (key.equals(TOWER_PAGE)) {
             LightTowerTuning tower = LightTowerTuning.DEFAULT;

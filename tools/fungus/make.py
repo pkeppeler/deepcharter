@@ -10,7 +10,8 @@ to the dome's slope, a rim is a thin lip with a hanging skirt, a flare is a wedg
 drawn facing east, and the blockstates turn it a quarter at a time (east 0, south 90, west 180, north 270).
 
 The glow is drawn: the faces of an element with light_emission are lit on screen whatever the light round them, and cost nothing to
-generate. GLOW holds every emission; set one to 0 to take that glow away (the user's open question 1 on #1202).
+generate. GLOW holds every emission; set one to 0 to take that glow away (the user's open question 1 on #1202). A parasol's stem glows
+in dim veins down its ribs, from the cap to the ground (#1329).
 
 The rod pieces are RodPiece's (src/main/java/.../surface/RodPiece.java): the same rows, offsets and names.
 
@@ -41,6 +42,9 @@ GLOW = {
     "rim": 12,      # the hair-line along a parasol's rim
     "gills": 15,    # the gills under a cap, unshaded, so the whole underside reads in a dark cave (#1218)
     "lamp": 15,     # the gills of a gill lamp, which also gives real light
+    # The veins in the ribs of a parasol's stem (#1329): at full light, or the game tints them warm and they read green beside the gills. They
+    # are dimmer than the gills by their texture, the dark end of the same ramp.
+    "veins": 15,
     "needle": 13,   # a spire's needle
     "shaft": 9,     # the glowing cells of girth 1 under a needle
 }
@@ -50,6 +54,7 @@ GLOW = {
 STEM_WIDTH = 18
 ARM_WIDTH = 12
 ARM_OFFSET = 14
+STEM_RIBS = ("#veins", GLOW["veins"])
 SPIRE_WIDTH = {1: 5, 2: 8, 3: 11, 4: 14}
 # A rod piece's ends reach this far past its row, so two pieces overlap at a joint and no seam shows at a bend.
 JOIN = 0.4
@@ -59,6 +64,11 @@ SCALE_THICKNESS = 4
 # How far a rim's lip reaches past its cell, and how deep the skirt under it hangs, by lip: a flat brim (#1218).
 RIM_REACH = 3
 SKIRT = {"down": 3, "deep": 8, "up": 3}
+# The thickness of a rim's lip at its outer edge, in pixels: its underside rises to that from the bottom of the gills beside it.
+LIP = 3
+# The roots of a parasol's foot, by letter: how high each climbs, how wide it is, and how far it is turned aside, in pixels and degrees.
+# Each place takes one by its position, so no two feet are the same ring.
+ROOTS = {"a": (17, 9, 6), "b": (12, 6, -9), "c": (15, 7, -4)}
 FACINGS = {"east": 0, "south": 90, "west": 180, "north": 270}
 
 
@@ -102,10 +112,11 @@ def r(value: float) -> float:
 
 
 def rod(x0: float, y0: float, x1: float, y1: float, w0: float, w1: float, texture: str, *, emission: int = 0,
-        segments: int = 1, z: float = 8) -> list[dict]:
+        segments: int = 1, z: float = 8, ribs: tuple[str, int] | None = None) -> list[dict]:
     """The elements of an octagonal rod from (x0, y0) to (x1, y1) in the plane z (the middle of the cell across, unless given), leaning
     east: a square prism and the same turned 45 degrees about its own axis, as segments that narrow from w0 to w1. The side faces map the
-    texture by height, so rods tile down a spire."""
+    texture by height, so rods tile down a spire. `ribs` gives the turned prism, whose corners stand out of the square one as four ribs, a
+    texture and an emission of its own."""
     out = []
     for i in range(segments):
         a, b = i / segments, (i + 1) / segments
@@ -120,9 +131,10 @@ def rod(x0: float, y0: float, x1: float, y1: float, w0: float, w1: float, textur
         # A rod wider than the cell maps the middle of the texture.
         u0, u1 = max(0.0, 8 - w / 2), min(16.0, 8 + w / 2)
         for turn in (0, 45):
-            faces = {side: {"uv": [r(u0), r(v0), r(u1), r(v1)], "texture": texture} for side in ("north", "south", "east", "west")}
-            faces["up"] = {"uv": [r(u0), r(u0), r(u1), r(u1)], "texture": texture}
-            faces["down"] = {"uv": [r(u0), r(u0), r(u1), r(u1)], "texture": texture}
+            skin, lit = ribs if ribs and turn else (texture, emission)
+            faces = {side: {"uv": [r(u0), r(v0), r(u1), r(v1)], "texture": skin} for side in ("north", "south", "east", "west")}
+            faces["up"] = {"uv": [r(u0), r(u0), r(u1), r(u1)], "texture": skin}
+            faces["down"] = {"uv": [r(u0), r(u0), r(u1), r(u1)], "texture": skin}
             element = {
                 "from": [r(mx - w / 2), r(my - half), r(z - w / 2)],
                 "to": [r(mx + w / 2), r(my + half), r(z + w / 2)],
@@ -132,8 +144,8 @@ def rod(x0: float, y0: float, x1: float, y1: float, w0: float, w1: float, textur
                 element["rotation"] = {"origin": [r(mx), r(my), r(z)], "x": 0, "y": turn, "z": r(-lean)}
             elif turn:
                 element["rotation"] = {"origin": [r(mx), r(my), r(z)], "axis": "y", "angle": 45}
-            if emission:
-                element["light_emission"] = emission
+            if lit:
+                element["light_emission"] = lit
             out.append(element)
     return out
 
@@ -146,10 +158,12 @@ def model(elements: list[dict], textures: dict[str, str], *, ao: bool = False) -
     return body
 
 
-def rod_piece(piece: str, width: float, texture: str, *, taper_to: float | None = None, emission: int = 0) -> list[dict]:
+def rod_piece(piece: str, width: float, texture: str, *, taper_to: float | None = None, emission: int = 0,
+              ribs: tuple[str, int] | None = None) -> list[dict]:
     y0, y1, c0, c1 = PIECES[piece]
     w1 = width if taper_to is None else taper_to
-    return rod(8 + c0, y0, 8 + c1, y1, width, w1, texture, emission=emission, segments=1 if taper_to is None else 3)
+    return rod(8 + c0, y0, 8 + c1, y1, width, w1, texture, emission=emission, segments=1 if taper_to is None else 3,
+               ribs=ribs)
 
 
 def branch(width: float, texture: str) -> list[dict]:
@@ -168,19 +182,19 @@ def arm_piece(piece: str, side: str) -> list[dict]:
     """The arm of a stem's core of `piece` on `side`, drawn in the cell on that side."""
     y0, y1, c0, c1 = PIECES[piece]
     dx, z = ARMS[side]
-    return rod(8 + c0 + dx, y0, 8 + c1 + dx, y1, ARM_WIDTH, ARM_WIDTH, "#stem", z=z)
+    return rod(8 + c0 + dx, y0, 8 + c1 + dx, y1, ARM_WIDTH, ARM_WIDTH, "#stem", z=z, ribs=STEM_RIBS)
 
 
 def stem_models() -> dict[str, dict]:
     """A stem's core of each piece, and its arm on each side. Each half of a split row also draws the arm the other half's cell would
     have held: the hi half's back arm is in the lo half's cell, and the lo half's front arm in the hi half's."""
     out = {}
-    textures = {"stem": tex("parasol_stem"), "particle": tex("parasol_stem")}
+    textures = {"stem": tex("parasol_stem"), "veins": tex("parasol_stem_veins"), "particle": tex("parasol_stem")}
     halves = {lo: ("back", hi) for lo, hi in SPLITS.items()} | {hi: ("front", lo) for lo, hi in SPLITS.items()}
     for piece in PIECES:
         if piece == "fork":
             continue
-        elements = rod_piece(piece, STEM_WIDTH, "#stem")
+        elements = rod_piece(piece, STEM_WIDTH, "#stem", ribs=STEM_RIBS)
         if piece in halves:
             side, other = halves[piece]
             elements += arm_piece(other, side)
@@ -298,16 +312,23 @@ def cap_models() -> dict[str, dict]:
     return out
 
 
+def gill_faces(emission: int) -> dict:
+    """The glowing faces of a gill cell: its underside, and its sides, gills too, since beside a rim's corner a wedge of one shows under
+    the cap and a dark one reads as a hole (#1329). Between two gill cells the sides are culled."""
+    faces = {side: {"uv": [0, 0, 16, 16], "rotation": 90, "texture": "#gills", "cullface": side, "shade": False}
+             for side in ("north", "south", "east", "west")}
+    faces["down"] = {"uv": [0, 0, 16, 16], "texture": "#gills", "cullface": "down", "shade": False}
+    return {"from": [0, 0, 0], "to": [16, 16, 16], "faces": faces, "light_emission": emission}
+
+
 def gill_models() -> dict[str, dict]:
     out = {}
     for lamp in (False, True):
         for diagonal in (False, True):
             gills = tex(f"parasol_gills{'_lamp' if lamp else ''}{'_diagonal' if diagonal else ''}")
             elements = [
-                cube(16, {f: "#side" for f in ("up", "north", "south", "east", "west")}, cull=True),
-                {"from": [0, 0, 0], "to": [16, 0, 16],
-                 "faces": {"down": {"uv": [0, 0, 16, 16], "texture": "#gills", "cullface": "down", "shade": False}},
-                 "light_emission": GLOW["lamp" if lamp else "gills"]},
+                cube(16, {"up": "#side"}, cull=True),
+                gill_faces(GLOW["lamp" if lamp else "gills"]),
             ]
             out[f"gills{'_lamp' if lamp else ''}{'_diagonal' if diagonal else ''}"] = model(
                 elements, {"side": tex("parasol_cap_side"), "gills": gills, "particle": tex("parasol_cap_side")}, ao=True)
@@ -320,18 +341,28 @@ def outer(level: float, lip: str) -> float:
     return {"down": level - 5, "deep": level - 10, "up": level + 2}[lip]
 
 
+def pivot(across0: float, y0: float, across1: float, y1: float, length: float) -> tuple[float, float, float]:
+    """What a plate's top edge turns about, and where the flat plate starts: its first end, or its middle where the plate laid flat from
+    that end would reach near the 32 pixels an element may, which a turn about the cell's middle would push it past."""
+    if across0 + length <= 28:
+        return across0, y0, across0
+    middle = (across0 + across1) / 2
+    return middle, (y0 + y1) / 2, middle - length / 2
+
+
 def tilted(x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, thickness: float, faces: dict, *,
            emission: int = 0) -> dict:
     """A plate whose top edge runs from (x0, y0) to (x1, y1) along the plane of x and y, z0 to z1 across: a box turned about z."""
     length = math.hypot(x1 - x0, y1 - y0)
     angle = math.degrees(math.atan2(y1 - y0, x1 - x0))
+    px, py, start = pivot(x0, y0, x1, y1, length)
     element = {
-        "from": [r(x0), r(y0 - thickness), r(z0)],
-        "to": [r(x0 + length), r(y0), r(z1)],
+        "from": [r(start), r(py - thickness), r(z0)],
+        "to": [r(start + length), r(py), r(z1)],
         "faces": faces,
     }
     if abs(angle) > 1e-6:
-        element["rotation"] = {"origin": [r(x0), r(y0), r((z0 + z1) / 2)], "axis": "z", "angle": r(angle)}
+        element["rotation"] = {"origin": [r(px), r(py), r((z0 + z1) / 2)], "axis": "z", "angle": r(angle)}
     if emission:
         element["light_emission"] = emission
     return element
@@ -368,13 +399,14 @@ def plate_south(z0: float, y0: float, z1: float, y1: float, x0: float, x1: float
     length = math.hypot(z1 - z0, y1 - y0)
     # A positive turn about x lowers +z; this plate rises or falls toward +z by y1 - y0.
     angle = -math.degrees(math.atan2(y1 - y0, z1 - z0))
+    pz, py, start = pivot(z0, y0, z1, y1, length)
     element = {
-        "from": [r(x0), r(y0 - thickness), r(z0)],
-        "to": [r(x1), r(y0), r(z0 + length)],
+        "from": [r(x0), r(py - thickness), r(start)],
+        "to": [r(x1), r(py), r(start + length)],
         "faces": faces,
     }
     if abs(angle) > 1e-6:
-        element["rotation"] = {"origin": [r((x0 + x1) / 2), r(y0), r(z0)], "axis": "x", "angle": r(angle)}
+        element["rotation"] = {"origin": [r((x0 + x1) / 2), r(py), r(pz)], "axis": "x", "angle": r(angle)}
     if emission:
         element["light_emission"] = emission
     return element
@@ -382,10 +414,12 @@ def plate_south(z0: float, y0: float, z1: float, y1: float, x0: float, x1: float
 
 def rim_models() -> dict[str, dict]:
     """A rim facing east (the cap is to the west), or a corner facing the corner between east and south: the cap's surface falling from
-    `level` on the inner side to the lip, a skirt hanging from the lip with a hair-line of light along its edge, and the gills under it."""
+    `level` on the inner side to the lip, a skirt hanging from the lip with a hair-line of light along its edge, and the gills under it. The
+    gills rise from the bottom of the cap's own gills to the lip, so the cap thins to its edge and no bare side of a gill cell shows under
+    it (#1329)."""
     out = {}
     textures = {"top": tex("parasol_cap_top"), "side": tex("parasol_cap_side"), "skirt": tex("parasol_rim"),
-                "gills": tex("parasol_gills"), "particle": tex("parasol_cap_top")}
+                "gills": tex("parasol_gills_rim"), "particle": tex("parasol_cap_top")}
     for level in range(2, 9):
         for lip in ("down", "deep", "up"):
             inner = level * 4
@@ -393,8 +427,12 @@ def rim_models() -> dict[str, dict]:
             skirt = SKIRT[lip]
             plate_faces = {"up": {"uv": [0, 0, 16, 16], "texture": "#top"},
                            "north": {"uv": [0, 0, 16, 3], "texture": "#side"}, "south": {"uv": [0, 0, 16, 3], "texture": "#side"},
-                           "west": {"uv": [0, 0, 16, 3], "texture": "#side"}, "east": {"uv": [0, 0, 16, 3], "texture": "#side"}}
+                           "west": {"uv": [0, 0, 16, 3], "texture": "#side"}}
+            # The lip's end, behind the teeth of the skirt: the brightest of the gills, or it reads as a black bar over them (#1329).
+            end = {"uv": [13, 0, 16, 16], "rotation": 90, "texture": "#gills", "shade": False}
             under = {"down": {"uv": [0, 0, 16, 16], "texture": "#gills", "shade": False}}
+            # The gills' texture brightens toward u = 16, the lip: a corner's lip is toward +z, so its face is turned.
+            corner_under = {"down": under["down"] | {"rotation": 270}}
             # Clamped to the 48 pixels an element may span.
             skirt_low = max(-16, out_y - skirt if lip != "up" else out_y - 3)
             skirt_high = min(32, out_y if lip != "up" else out_y + skirt)
@@ -405,9 +443,11 @@ def rim_models() -> dict[str, dict]:
             reach = 16 + RIM_REACH
             straight = [
                 tilted(0, inner, reach, out_y, -0.01, 16.01, 3, plate_faces),
-                tilted(0, inner - 3, reach, out_y - 3, 0, 16, 0, under, emission=GLOW["gills"]),
+                tilted(0, 0, reach, out_y - LIP, 0, 16, 0, under, emission=GLOW["gills"]),
                 {"from": [reach - 1.5, r(skirt_low), 0], "to": [reach, r(skirt_high), 16], "faces": skirt_faces,
                  "light_emission": GLOW["rim"]},
+                {"from": [reach - 0.1, r(out_y - LIP), 0], "to": [reach - 0.1, r(min(32, out_y)), 16], "faces": {"east": end},
+                 "light_emission": GLOW["gills"]},
             ]
             out[f"rim_edge_{level}_{lip}"] = model(straight, textures)
             # Corner: drawn with the cap to the north and the lip to the south, the plate as wide as the cell's diagonal, then turned so
@@ -418,10 +458,13 @@ def rim_models() -> dict[str, dict]:
             x0, x1 = 8 - diagonal / 2, 8 + diagonal / 2
             # Its back corners reach over the cells beside it: tucked half a pixel under their scales.
             corner = [
-                plate_south(z0, inner - 0.5, z0 + depth, out_y, x0, x1, 3, plate_faces),
-                plate_south(z0, inner - 3.5, z0 + depth, out_y - 3, x0, x1, 0, under, emission=GLOW["gills"]),
+                plate_south(z0, inner - 0.5, z0 + depth, out_y, x0, x1, 3,
+                            {side: face for side, face in plate_faces.items() if side != "south"} | {"east": plate_faces["south"]}),
+                plate_south(z0, 0, z0 + depth, out_y - LIP, x0, x1, 0, corner_under, emission=GLOW["gills"]),
                 {"from": [r(x0), r(skirt_low), r(z0 + depth - 1.5)], "to": [r(x1), r(skirt_high), r(z0 + depth)], "faces": skirt_faces,
                  "light_emission": GLOW["rim"]},
+                {"from": [r(x0), r(out_y - LIP), r(z0 + depth - 0.1)], "to": [r(x1), r(min(32, out_y)), r(z0 + depth - 0.1)], "faces": {"south": end},
+                 "light_emission": GLOW["gills"]},
             ]
             out[f"rim_corner_{level}_{lip}"] = model(turned_about_y(corner, 45), textures)
     return out
@@ -429,34 +472,49 @@ def rim_models() -> dict[str, dict]:
 
 # ---------------------------------------------------------------------------------------------------------------- the rest
 
+def root(high: float, width: float, turn: float) -> dict:
+    """A root of a parasol's foot (#1329): it rises from the floor over the outer cell and runs on up over the tall flare in the cell inside
+    it, to `high` pixels at the foot of the stem, turned `turn` degrees about its own cell. Only a parasol grows a low flare."""
+    # Drawn toward south, as a corner is, then turned to face east: a thin tip out of the floor, thicker and steeper toward the stem, whose
+    # inner ends are buried in the next piece and need no face.
+    elements = []
+    for z0, y0, z1, y1, share in ((-2, -1, 8, 0.2, 0.55), (7, 0.17, 18, 0.55, 0.8), (17, 0.5, 29, 1.0, 1.0)):
+        half = width * share / 2
+        faces = {side: {"uv": [r(8 - half), 0, r(8 + half), 16], "texture": "#flare"} for side in ("up", "north")}
+        faces |= {side: {"uv": [0, 0, 16, 8], "texture": "#flare"} for side in ("east", "west")}
+        elements.append(plate_south(z0, y0 if y0 < 0 else y0 * high, z1, y1 * high, 8 - half, 8 + half, 7, faces))
+    return model(turned_about_y(elements, 90 + turn), {"flare": tex("parasol_root"), "particle": tex("parasol_root")})
+
+
 def flare_models() -> dict[str, dict]:
-    """A wedge from the floor at the cell's outer side up to the trunk on its east side (or its corner between east and south)."""
+    """A tall flare: a wedge from the floor at the cell's outer side up to the trunk on its east side (or its corner between east and
+    south). A low one, the outer ring of a parasol's foot, is a root of one of the ROOTS shapes."""
     out = {}
     textures = {"flare": tex("fungal_flare"), "particle": tex("fungal_flare")}
-    for tall in (False, True):
-        high = 14 if tall else 6
-        width = (0, 16) if tall else (2, 14)
-        faces = {side: {"uv": [0, 0, 16, 16], "texture": "#flare"} for side in ("up", "north", "south", "east", "west")}
-        edge = [tilted(-2, -1, 16, high, width[0], width[1], 8, faces)]
-        out[f"flare_edge_{'tall' if tall else 'low'}"] = model(edge, textures)
-        diagonal = 16 * math.sqrt(2)
-        z0 = 8 - diagonal / 2
-        corner = [plate_south(z0 - 2, -1, 8 + 3, high * 0.8, 8 - 5, 8 + 5, 8, faces)]
-        out[f"flare_corner_{'tall' if tall else 'low'}"] = model(turned_about_y(corner, 45), textures)
+    faces = {side: {"uv": [0, 0, 16, 16], "texture": "#flare"} for side in ("up", "north", "south", "east", "west")}
+    high = 14
+    out["flare_edge_tall"] = model([tilted(-2, -1, 16, high, 0, 16, 8, faces)], textures)
+    z0 = 8 - 8 * math.sqrt(2)
+    corner = [plate_south(z0 - 2, -1, 8 + 3, high * 0.8, 8 - 5, 8 + 5, 8, faces)]
+    out["flare_corner_tall"] = model(turned_about_y(corner, 45), textures)
+    for letter, (rise, width, turn) in ROOTS.items():
+        out[f"flare_edge_low_{letter}"] = root(rise, width, turn)
+        # A corner's root runs to the corner between east and south, and lower: no arm of the stem stands there.
+        out[f"flare_corner_low_{letter}"] = root(rise * 0.7, width, turn - 45)
     return out
 
 
 def ring_model() -> dict:
     """A straight cell of a stem's core with a drooping collar round it, outside the arms: eight panels, each tilted down and out from the
     stem. The panels end at the 32 pixels an element may reach."""
-    elements = rod_piece("straight", STEM_WIDTH, "#stem")
+    elements = rod_piece("straight", STEM_WIDTH, "#stem", ribs=STEM_RIBS)
     panel_faces = {side: {"uv": [0, 0, 16, 4], "texture": "#ring"} for side in ("north", "south", "east", "west")}
     panel_faces["up"] = {"uv": [0, 0, 16, 16], "texture": "#ring"}
     panel_faces["down"] = {"uv": [0, 0, 16, 16], "texture": "#ring"}
     for k in range(8):
         panel = [plate_south(8 + 14, 12, 8 + 22, 6, 8 - 6, 8 + 6, 1.2, panel_faces)]
         elements += turned_about_y(panel, k * 45)
-    return model(elements, {"stem": tex("parasol_stem"), "ring": tex("parasol_ring"), "particle": tex("parasol_ring")})
+    return model(elements, {"stem": tex("parasol_stem"), "veins": tex("parasol_stem_veins"), "ring": tex("parasol_ring"), "particle": tex("parasol_ring")})
 
 
 def all_models() -> dict[str, dict]:
@@ -493,6 +551,10 @@ BOOL = ["false", "true"]
 PIECE_NAMES = list(PIECES)
 
 
+def flare(shape: str, tall: bool, facing: str):
+    return ref(f"flare_{shape}_tall", facing) if tall else [ref(f"flare_{shape}_low_{letter}", facing) for letter in ROOTS]
+
+
 def blockstates() -> dict[str, dict]:
     out = {}
     facings = list(FACINGS)
@@ -513,8 +575,7 @@ def blockstates() -> dict[str, dict]:
         lambda s: ref(f"rim_{'corner' if s['corner'] == 'true' else 'edge'}_{s['level']}_{s['lip']}", s["facing"]))
     out["fungal_flare"] = variants(
         {"facing": facings, "corner": BOOL, "tall": BOOL},
-        lambda s: ref(f"flare_{'corner' if s['corner'] == 'true' else 'edge'}_{'tall' if s['tall'] == 'true' else 'low'}",
-                      s["facing"]))
+        lambda s: flare("corner" if s["corner"] == "true" else "edge", s["tall"] == "true", s["facing"]))
 
     def spire(s):
         taper = s["taper"] == "true" and s["girth"] != "1" and full_row(s["piece"])
