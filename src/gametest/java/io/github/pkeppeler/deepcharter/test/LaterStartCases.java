@@ -203,7 +203,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 aWreckOnACableStays(context, server);
             }
             if (stage == Stage.LAYER_3 && crew == StageKits.CREW) {
-                onlyDrivingAProspectorIsTheirGoal(context, server, mocks.getFirst(), mocks.getLast());
+                onlyDrivingAProspectorIsTheirGoal(context, server, mocks);
             }
             // A pod dives, and the world is saved and opened again, once for each stage: the crew's.
             if (crew == 1) {
@@ -867,12 +867,25 @@ abstract class LaterStartCases implements FabricClientGameTest {
         });
     }
 
-    /** A Mole's pilot who rides along in a crewmate's Prospector has none yet; one who drives it has. */
+    /**
+     * A Mole's pilot who rides along in a crewmate's Prospector has none yet; one who drives it has. The kits say who
+     * has which, and they move with the balance: whoever has a Prospector, any other mock may drive it.
+     */
     private void onlyDrivingAProspectorIsTheirGoal(
-            ClientGameTestContext context, TestServerContext server, MockPlayer driver, MockPlayer moles) {
+            ClientGameTestContext context, TestServerContext server, List<MockPlayer> mocks) {
+        MockPlayer moles = server.computeOnServer(running -> mocks.stream()
+                .filter(mock -> chassisOf(running, mock.player().getUUID()).equals(Chassis.MOLE))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no mock of the crew has a Mole at " + stage)));
+        MockPlayer driver =
+                mocks.stream().filter(mock -> mock != moles).findFirst().orElseThrow();
         PodEntity prospector = server.computeOnServer(running -> {
             theirGoal(running, moles, true);
-            PodEntity pod = podOf(running, driver.player().getUUID(), Chassis.PROSPECTOR);
+            UUID owner = started(running).players().stream()
+                    .filter(player -> chassisOf(running, player).equals(Chassis.PROSPECTOR))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no kit of the crew has a Prospector at " + stage));
+            PodEntity pod = podOf(running, owner, Chassis.PROSPECTOR);
             for (MockPlayer mock : List.of(driver, moles)) {
                 // arrived-ok: they are in town already, over the same chunks
                 mock.teleportTo(running.overworld(), pod.position(), 0f, 0f);
@@ -890,6 +903,12 @@ abstract class LaterStartCases implements FabricClientGameTest {
             require(
                     LaterStart.goal(running, moles.player().getUUID()).isPresent(),
                     "the Mole's pilot has their goal for riding along");
+            // A driver who came in a Mole has theirs by now; one with a Prospector of their own has further to go.
+            boolean cameInAMole = chassisOf(running, driver.player().getUUID()).equals(Chassis.MOLE);
+            require(
+                    LaterStart.goal(running, driver.player().getUUID()).isEmpty() == cameInAMole,
+                    "the driver, who came in a " + (cameInAMole ? "Mole, has not" : "Prospector, has")
+                            + " their goal for driving");
             driver.player().stopRiding();
         });
         context.waitTicks(5); // tick-wait: a goal met is noted on the next tick
@@ -897,6 +916,13 @@ abstract class LaterStartCases implements FabricClientGameTest {
             theirGoal(running, moles, false);
             moles.player().stopRiding();
         });
+    }
+
+    /** The chassis that {@code player}'s kit came on. */
+    static Chassis chassisOf(MinecraftServer server, UUID player) {
+        Started started = started(server);
+        return StageKits.rig(started.stage(), started.crew(), started.players().indexOf(player) + 1)
+                .chassis();
     }
 
     /** A block no drill breaks that a player's kit or the Company has set there. */

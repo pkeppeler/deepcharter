@@ -196,6 +196,13 @@ final class TestSiteTable {
 
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
 
+        // One room each, with the chunks round it that it waits for.
+        row("LimpetTest", 4, 26416, 26463, 64, 27, 30416, 30463);
+        // Over room 20, a flooded one in layer 3.
+        claim("LimpetTest", 3, 27706, 27718, 30426, 30438);
+
+        row("ChargeLauncherTest", 1, 41015, 41065, 64, 21, 5375, 5425);
+
         row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
 
         claim("EmptySurfaceTest", 0, 24995, 25005, 24995, 25005);
@@ -473,7 +480,7 @@ final class TestSiteTable {
         claim("OvergrowthVeneerTest", 1, 4990, 5740, 6890, 6910);
         // Each stage is an outpost hall at the floor of layer 1.
         claim("PadCommuteTest", 3, 7690, 7710, 7590, 7610);
-        row("PadTest", 1, 11990, 12010, 100, 22, 7590, 7610);
+        row("PadTest", 1, 11990, 12010, 100, 23, 7590, 7610);
 
         claim("PodAttachmentTest", 1, 1998, 2002, 1998, 2002);
         claim("PodAttachmentTest", 2, 1998, 2002, 1998, 2002);

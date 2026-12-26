@@ -132,6 +132,8 @@ public final class PodMenu extends SlottedMenu {
     public static final int PREVIOUS_PAGE = 0;
 
     public static final int NEXT_PAGE = 1;
+    /** Button id: the rider changes seats, to the operator's or from it ({@link PodSeats#swap}, #923). */
+    public static final int SWAP_SEAT = 2;
 
     /** The data slot of the hold's size, as the server sends it. */
     public static final int CAPACITY = 0;
@@ -187,7 +189,7 @@ public final class PodMenu extends SlottedMenu {
     private final Container hopper;
     private final Container rack;
     private final RuleSlot[] hopperSlots = new RuleSlot[PodLining.HOPPER_SLOTS];
-    private final RuleSlot[] rackSlots = new RuleSlot[PodLining.rackSlots()];
+    private final RuleSlot[] rackSlots = new RuleSlot[PodLining.MOST_RACK_SLOTS];
     private final Inventory pack;
     private final Slot offhandSlot;
 
@@ -220,14 +222,14 @@ public final class PodMenu extends SlottedMenu {
             this.hold = new HoldView(own);
             this.strongbox = new StrongboxView(own);
             this.hopper = new StoreView(own, false, PodLining.HOPPER_SLOTS);
-            this.rack = new StoreView(own, true, PodLining.rackSlots());
+            this.rack = new StoreView(own, true, PodLining.MOST_RACK_SLOTS);
             this.data = new ServerData(own);
         } else {
             this.fuel = new SimpleContainer(1);
             this.hold = new SimpleContainer(HOLD_WINDOW);
             this.strongbox = new SimpleContainer(PodStrongbox.SLOTS);
             this.hopper = new SimpleContainer(PodLining.HOPPER_SLOTS);
-            this.rack = new SimpleContainer(PodLining.rackSlots());
+            this.rack = new SimpleContainer(PodLining.MOST_RACK_SLOTS);
             this.data = new SimpleContainerData(DATA);
         }
         addDataSlots(data);
@@ -411,6 +413,33 @@ public final class PodMenu extends SlottedMenu {
                 || !rack.isEmpty()
                 || getCarried().is(SlagBrick.item())
                 || pack.hasAnyMatching(stack -> stack.is(SlagBrick.item()));
+    }
+
+    /**
+     * The slag bricks the pod's rack holds when full. The server counts them; the client reads the parts of the pod it
+     * tracks, and takes the stock rack while it tracks none.
+     */
+    public int rackSize() {
+        return pod.map(PodLining::rackSize).orElseGet(() -> PodLining.rackSize(0));
+    }
+
+    /**
+     * Whether the rack holds more than it takes: a larger rack was moved to another pod. As a hold over its bay's size
+     * does ({@link PodCargo#isOver(int, int)}), it keeps them all and takes none until it fits.
+     */
+    public boolean rackOver() {
+        return PodCargo.isOver(bricks(), rackSize());
+    }
+
+    /** How many of the rack's slots there are to see: its own, and any past them that hold brick from a larger one. */
+    private int shownRackSlots() {
+        int shown = PodLining.rackSlots(rackSize());
+        for (int i = shown; i < rack.getContainerSize(); i++) {
+            if (!rack.getItem(i).isEmpty()) {
+                shown = i + 1;
+            }
+        }
+        return shown;
     }
 
     private static int count(Container container) {
@@ -629,7 +658,7 @@ public final class PodMenu extends SlottedMenu {
                 .ghost(
                         new ItemStack(SlagBrick.item()),
                         Component.translatable(
-                                "screen.deepcharter.pod.rack_slot", PodLiningTuning.DEFAULT.brickCapacity()));
+                                "screen.deepcharter.pod.rack_slot", PodLiningTuning.DEFAULT.bricksPerSlot()));
     }
 
     /**
@@ -668,7 +697,10 @@ public final class PodMenu extends SlottedMenu {
         if (store.isPresent()) {
             return store;
         }
-        int limit = PodLiningTuning.DEFAULT.brickCapacity();
+        int limit = rackSize();
+        if (rackOver()) {
+            return Optional.of(PodLining.rackOverLine(bricks(), limit));
+        }
         return full(rack, index, stack, limit)
                 ? Optional.of(Component.translatable("deepcharter.pod.screen.refusal.rack_full", limit))
                 : Optional.empty();
@@ -689,9 +721,10 @@ public final class PodMenu extends SlottedMenu {
         if (!isStore(slot)) {
             return super.maxStack(slot);
         }
-        int limit = isHopper(slot) ? PodLiningTuning.DEFAULT.spoilCapacity() : PodLiningTuning.DEFAULT.brickCapacity();
         int others = count(slot.container) - slot.getItem().getCount();
-        return Math.max(0, limit - others);
+        return isHopper(slot)
+                ? Math.max(0, PodLiningTuning.DEFAULT.spoilCapacity() - others)
+                : Math.clamp(rackSize() - others, 0, PodLiningTuning.DEFAULT.bricksPerSlot());
     }
 
     private SlotRule strongboxRule() {
@@ -898,7 +931,7 @@ public final class PodMenu extends SlottedMenu {
             return hopperShown();
         }
         if (slot.container == rack) {
-            return rackShown();
+            return rackShown() && slot.getContainerSlot() < shownRackSlots();
         }
         if (isStrongbox(slot)) {
             return strongboxShown();
@@ -974,8 +1007,13 @@ public final class PodMenu extends SlottedMenu {
                 && hopperShown()
                 && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()) {
             tell(player, Component.translatable("deepcharter.pod.screen.refusal.overflow"));
-        } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= PodLiningTuning.DEFAULT.brickCapacity()) {
-            tell(player, Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
+        } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= rackSize()) {
+            // Over its size it took none and one brick out would not help, so it says how many have to go.
+            tell(
+                    player,
+                    rackOver()
+                            ? PodLining.rackOverLine(bricks(), rackSize())
+                            : Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
         }
     }
 
@@ -1050,6 +1088,11 @@ public final class PodMenu extends SlottedMenu {
 
     @Override
     public boolean clickMenuButton(Player clicker, int id) {
+        if (id == SWAP_SEAT) {
+            // The client only says it was pressed: its own seat changes when the server's assignment arrives.
+            server.ifPresent(own -> swapSeat(own.pod(), own.player()));
+            return true;
+        }
         int next = switch (id) {
             case PREVIOUS_PAGE -> page() - 1;
             case NEXT_PAGE -> page() + 1;
@@ -1060,6 +1103,22 @@ public final class PodMenu extends SlottedMenu {
         }
         page.set(next);
         return true;
+    }
+
+    /** The rider's press: they move and the screen closes on the seat's own view, or they are told why not. */
+    private static void swapSeat(PodEntity pod, ServerPlayer rider) {
+        PodSeats.Swap swap =
+                rider.getVehicle() == pod && mayOpen(rider, pod) ? PodSeats.swap(pod, rider) : PodSeats.Swap.NONE;
+        if (swap.moves()) {
+            rider.closeContainer();
+        }
+        if (swap == PodSeats.Swap.TO_LAUNCHER) {
+            rider.sendOverlayMessage(
+                    Component.translatable("deepcharter.pod.seat.at_launcher", Component.keybind("key.inventory")));
+        } else {
+            // action-bar: deepcharter.pod.seat.not_at_rest deepcharter.pod.seat.taken deepcharter.pod.seat.full
+            swap.line().ifPresent(rider::sendOverlayMessage);
+        }
     }
 
     @Override

@@ -11,7 +11,6 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
@@ -20,8 +19,11 @@ import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.market.Money;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
@@ -70,7 +72,7 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
  */
-public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen {
+public final class UpgradeScreen extends TerminalViewScreen {
     private static final int MARGIN = 16;
     /**
      * The rows are this far apart. The track list scrolls when the tracks do not fit under the header, so a part track added later never squeezes the rows: only the
@@ -98,7 +100,6 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     /** A line the screen draws itself, where the last layout put it. */
     private record Text(String text, int x, int y) {}
 
-    private TerminalView view;
     private ComponentTrack selected = ComponentTrack.values()[0];
     /** Whether a part that is of no use yet was asked for once: a second press buys it. */
     private boolean confirming;
@@ -125,23 +126,11 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     private final Typewriter typewriter;
 
     public UpgradeScreen(TerminalView view) {
-        super(Component.translatable("block.deepcharter.upgrade_terminal"));
-        this.view = view;
+        super(Component.translatable("block.deepcharter.upgrade_terminal"), view, MARGIN);
         this.typewriter = typewriter(
                 () -> AccountText.greeting(Component.translatable(
                         showsFuses ? "screen.deepcharter.upgrade.intro.fuses" : "screen.deepcharter.upgrade.intro")),
                 new TypewriterSound());
-    }
-
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
     }
 
     /**
@@ -246,7 +235,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                             showFuses ? "screen.deepcharter.upgrade.parts" : "screen.deepcharter.upgrade.fuses"),
                     button -> {
                         fusesAsked = Optional.of(!showFuses);
-                        rebuildWidgets();
+                        turnPage();
                     }));
         }
         for (UpgradeView.Slot slot : pod.slots()) {
@@ -729,7 +718,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         selected = track;
         confirming = false;
         fusesAsked = Optional.of(false);
-        rebuildWidgets();
+        turnPage();
     }
 
     /** Opens the catalogue page of the track's unit over this screen, which comes back when the console closes. */
@@ -780,7 +769,13 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 contentLeft(MARGIN),
                 contentTop(MARGIN) + font.lineHeight + 10,
                 contentWidth(MARGIN));
-        CrtDraw.glowText(graphics, font, status(), contentLeft(MARGIN), below, tuning.phosphorColor());
+        CrtDraw.glowText(
+                graphics,
+                font,
+                status(),
+                contentLeft(MARGIN),
+                Math.max(below, refusalBottom() + 1),
+                tuning.phosphorColor());
         scroll.hint()
                 .filter(_ -> upgrade().flatMap(UpgradeView::pod).isPresent())
                 .ifPresent(hint -> CrtDraw.glowText(graphics, font, hint, hintX, hintY, tuning.phosphorColor()));
@@ -814,13 +809,16 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();
         }
-        // A note may name the scanner's full view key, as bound (#1507), and the coolant's the cells a canister
-        // quenches (#1666); the other notes take no argument.
+        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666) or what
+        // a full larger slag rack holds and weighs (#2311); the other notes take no argument.
         String viewKey =
                 ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
-        return List.of(Component.translatable(key, viewKey, PodCoolantTuning.DEFAULT.quenchesPerCanister())
-                .getString()
-                .split("\n"));
+        int bricks = PodLining.rackSize(ComponentTrack.BRICK_RACK.maxTier());
+        String weight = OreEncumbrance.shown(OreEncumbrance.tenths(bricks * PodLiningTuning.DEFAULT.brickMass()));
+        return List.of(
+                Component.translatable(key, viewKey, PodCoolantTuning.DEFAULT.quenchesPerCanister(), bricks, weight)
+                        .getString()
+                        .split("\n"));
     }
 
     /** The pod, its tier cap and the account, or why there is no pod. */

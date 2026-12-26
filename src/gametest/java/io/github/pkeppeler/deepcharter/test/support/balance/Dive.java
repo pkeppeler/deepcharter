@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
+import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
@@ -43,9 +44,11 @@ import org.jspecify.annotations.Nullable;
  * @param end       what ended it
  * @param rows      rows of the zone it went down
  * @param wallsLeft ores in sight that it left for the next dive
+ * @param racked    slag bricks at hand for the next dive
  * @param spare     the share of the tank left on landing
  * @param cutShort  the chance that the pilot went home early for the hull's sake
  * @param wreck     the chance that it ended in a wreck
+ * @param limpets   limpets that come to a dive that nothing cuts short
  * @param harm      hull points that the rock takes on average from a dive that nothing cuts short
  */
 public record Dive(
@@ -58,9 +61,11 @@ public record Dive(
         End end,
         double rows,
         double wallsLeft,
+        double racked,
         double spare,
         double cutShort,
         double wreck,
+        double limpets,
         double harm) {
     private static final double TICKS_PER_SECOND = 20;
 
@@ -108,9 +113,11 @@ public record Dive(
         return 0;
     }
 
+    static final int FLOODED = PodSeals.FLOODED_LAYER;
+
     /** Layer 4, the Drowned Deep: its caverns are under water, which drags a pod's drive. */
     private static boolean flooded(int layer) {
-        return layer == 4;
+        return layer == FLOODED;
     }
 
     static double downSeconds(double rows) {
@@ -125,6 +132,7 @@ public record Dive(
      * @param rowsBefore rows of the layer already open above the pod: the zones above this one and what it dug here
      * @param rowsLeft   rows of the zone still to go down
      * @param walls      ores in sight that the last dive left
+     * @param racked     slag bricks at hand on leaving
      * @param luck       what each ore taken off a wall is; null for the average of the walls
      * @param prices     what everything costs and pays
      * @param ballast    what the pod weighs more than it does
@@ -137,6 +145,7 @@ public record Dive(
             double rowsBefore,
             double rowsLeft,
             double walls,
+            double racked,
             @Nullable Luck luck,
             Prices prices,
             double ballast) {
@@ -161,10 +170,11 @@ public record Dive(
         double leastClimb = pilot.get(Assumption.LEAST_CLIMB) * EarlyRunModel.climbSpeed(stats, 0f);
         double waste = 1 - zone.chanceInRock();
         double oreInSlab = 1 - Math.pow(waste, chassis.slabCells());
-        Hazards hazards = new Hazards(pilot, fit, ballast);
+        Hazards hazards = new Hazards(pilot, fit, racked, ballast);
         double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft), (float) hazards.extraMass());
         double turnBack = pilot.get(Assumption.TURN_BACK);
         Sum sum = new Sum(prices, layer, zone.companyRock() ? pilot.get(Assumption.CHARGES) : 0);
+        double sealed = 0;
         double cutShort = 0;
         double wreck = 0;
         End end;
@@ -238,11 +248,18 @@ public record Dive(
             double pause = hazards.takePause();
             work += pause;
             litres += pause * stats.idleLitresPerSecond();
+            double limpets = hazards.limpets(zone, part * drill);
+            if (limpets > 0) {
+                sealed += limpets;
+                Hazards.Shedding each = hazards.shedding();
+                work += limpets * each.seconds();
+                litres += limpets * each.litres();
+            }
             HullChance.Leaving hurt = hazards.hull().turnBack(turnBack);
             double lost = hazards.hull().takeWrecked();
             if (hurt.share() + lost > 0) {
                 double up = upSeconds(stats, shaft + rows, mass + hazards.extraMass());
-                Load load = new Load(ores, gross, rows, inSight, hazards.quenched());
+                Load load = new Load(ores, gross, rows, inSight, hazards.quenched(), hazards.rackedAtHome());
                 sum.home(hurt.share(), work + up, litres + up * moving, hurt.hullLost(), load);
                 // The pilot rides back, and the tow takes the place of the climb.
                 sum.home(lost, work + pilot.get(Assumption.TOW_SECONDS), litres, 0, load);
@@ -262,7 +279,7 @@ public record Dive(
                 work + up,
                 litres + up * moving,
                 whole.hullLost(),
-                new Load(ores, gross, rows, inSight, hazards.quenched()));
+                new Load(ores, gross, rows, inSight, hazards.quenched(), hazards.rackedAtHome()));
         double town = pilot.get(Assumption.TOWN_SECONDS);
         return new Dive(
                 downSeconds(shaft) + sum.seconds + town,
@@ -274,9 +291,11 @@ public record Dive(
                 end,
                 sum.rows,
                 sum.wallsLeft,
+                sum.racked,
                 1 - (litres + up * moving) / stats.tankLitres(),
                 cutShort,
                 wreck,
+                sealed,
                 hazards.harm());
     }
 
@@ -344,7 +363,7 @@ public record Dive(
     }
 
     /** What a pod comes home with, and what it leaves behind. */
-    private record Load(double ores, double gross, double rows, double wallsLeft, double quenched) {}
+    private record Load(double ores, double gross, double rows, double wallsLeft, double quenched, double racked) {}
 
     /** The average over the ways one dive can go: each adds what it brought, times its share. */
     private static final class Sum {
@@ -358,6 +377,7 @@ public record Dive(
         private double litres;
         private double rows;
         private double wallsLeft;
+        private double racked;
 
         private Sum(Prices prices, int layer, double charges) {
             this.prices = prices;
@@ -374,6 +394,7 @@ public record Dive(
             gross += share * load.gross();
             rows += share * load.rows();
             wallsLeft += share * load.wallsLeft();
+            racked += share * load.racked();
             costs += share * litres * litrePrice
                     + hullLost * prices.of(Entries.of("repair/hull_point"))
                     + share * charges * prices.of(Entries.of("item/blasting_charge"))

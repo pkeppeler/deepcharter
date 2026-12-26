@@ -29,8 +29,10 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class PadCountdown {
     private static final Map<UUID, Count> COUNTS = new HashMap<>();
-    /** Ticks between the chime and the line that counts down. */
+    /** Ticks between beats: the pad's beep and the line that counts down. */
     private static final int BEAT = 20;
+    /** The last beat's pitch: higher than the rest, so the ear knows it is now. */
+    private static final float LAST_PITCH = 1.4f;
 
     private static final class Count {
         private final Entity traveller;
@@ -67,7 +69,9 @@ public final class PadCountdown {
     static void start(ServerPlayer player, PadTravel.Plan.Trip trip, Supplier<PadTravel.Plan> again) {
         Entity traveller = trip.traveller();
         COUNTS.put(player.getUUID(), new Count(traveller, trip.departFrom(), again));
-        sound((ServerLevel) traveller.level(), traveller.position(), DeepSound.TOWN_BREAKER);
+        Vec3 at = traveller.position();
+        ((ServerLevel) traveller.level())
+                .playSound(null, at.x, at.y, at.z, DeepSound.TOWN_BREAKER.event(), SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
     /** True while {@code player} is counting. */
@@ -105,7 +109,15 @@ public final class PadCountdown {
         }
         ServerLevel level = (ServerLevel) count.traveller.level();
         if (count.left % BEAT == 0) {
-            sound(level, count.at, DeepSound.FUEL_RETURN_CHIME);
+            level.playSound(
+                    null,
+                    count.at.x,
+                    count.at.y,
+                    count.at.z,
+                    DeepSound.PAD_COUNT.event(),
+                    SoundSource.PLAYERS,
+                    1.0F,
+                    count.left == BEAT ? LAST_PITCH : 1.0F);
             tell(count, Component.translatable("message.deepcharter.pad.count", count.left / BEAT));
         }
         level.sendParticles(
@@ -169,9 +181,5 @@ public final class PadCountdown {
     private static void tell(Count count, Component line) {
         // action-bar: message.deepcharter.pad.count
         PadTravel.riders(count.traveller).toList().forEach(person -> person.sendOverlayMessage(line));
-    }
-
-    private static void sound(ServerLevel level, Vec3 at, DeepSound sound) {
-        level.playSound(null, at.x, at.y, at.z, sound.event(), SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 }

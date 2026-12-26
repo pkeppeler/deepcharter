@@ -30,12 +30,13 @@ tools/tests/test_unused_check.py  unittest
 tools/tests/test_loot_table_format.py  unittest
 tools/tests/test_json_duplicate_keys.py  unittest
 tools/tests/test_action_bar_lines.py  unittest
+tools/tests/test_director_lines.py  unittest
 tools/tests/test_money_args.py  unittest
 tools/tests/test_client_disconnect_door.py  unittest
 tools/tests/test_translatable_args.py  unittest
 tools/tests/test_shown_prices.py  unittest
 tools/tests/test_map_prices.py  unittest
-tools/tests/java_scan.py  unittest tools/tests/test_client_disconnect_door.py; unittest tools/tests/test_shown_prices.py; unittest tools/tests/test_money_args.py; unittest tools/tests/test_translatable_args.py
+tools/tests/java_scan.py  unittest tools/tests/test_client_disconnect_door.py; unittest tools/tests/test_shown_prices.py; unittest tools/tests/test_money_args.py; unittest tools/tests/test_translatable_args.py; unittest tools/tests/test_director_lines.py
 tools/tests/test_stable_floats.py  unittest
 tools/tests/no-*.test.sh  shell
 tools/tests/portable-shell.test.sh  shell
@@ -58,8 +59,11 @@ gradle/client-test-weights.txt  unittest tools/tests/test_client_weights.py
 gradle/lang.gradle.kts  script
 gradle/run-jvm.gradle.kts  script
 gradle/literals.gradle.kts  script
+gradle/log-gate.gradle.kts  unswept a scan of run logs, not of the tree: each PR meets it in its own test runs once it merges main
+gradle/log-gate-allow.txt  unittest tools/tests/test_log_gate_allow.py
 gradle/*gate*.gradle.kts  script
 gradle/*allowlist*.txt  named
+tools/director-lines.txt  unittest tools/tests/test_director_lines.py
 gradle/banned-*.txt  named
 
 tools/check-homage.py  tool

@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PanelButton;
@@ -34,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -60,7 +60,7 @@ import net.minecraft.world.level.Level;
  * <p>When not one order row fits between the account line and WITHDRAW ORE (a risk line and a wrapped intro take the room, #993), the work order
  * heading becomes a button that swaps the sheet for the orders alone, paged, with BACK.
  */
-public final class OreProcessorScreen extends CrtScreen implements TerminalViewScreen {
+public final class OreProcessorScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_WIDTH = OrderRowButton.WIDTH;
     private static final int BUTTON_HEIGHT = 20;
@@ -86,7 +86,6 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     private static final int ORDER_ROW_GAP = 2;
 
-    private TerminalView view;
     private final Typewriter typewriter;
     /** True once the sheet's line has typed out, so that a sale's longer line never blanks the prices as it types. */
     private boolean greeted;
@@ -130,29 +129,12 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private boolean shortOrders;
 
     public OreProcessorScreen(TerminalView view) {
-        super(Component.translatable(TerminalTypes.ORE_PROCESSOR.block().getDescriptionId()));
-        this.view = view;
+        super(Component.translatable(TerminalTypes.ORE_PROCESSOR.block().getDescriptionId()), view, MARGIN);
         this.typewriter = typewriter(
                 () -> saleResult()
                         .orElseGet(() ->
                                 AccountText.greeting(Component.translatable("screen.deepcharter.processor.intro"))),
                 new TypewriterSound());
-    }
-
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
-    }
-
-    // test-seam: DebtMoneyClientTest reads the sale totals the server sent
-    public TerminalView view() {
-        return view;
     }
 
     @Override
@@ -168,7 +150,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     /**
      * Where the slag brick is, as the server last sent it: the parked pods' racks against their size, and the pack.
      * MAKE SLAG BRICK changes it, so the result stays on screen after the passing line (#1649). The long form names
-     * the brick; on a screen too narrow for it beside the title, the short form. Empty while the Brickworks is shut.
+     * the brick; on a screen too narrow for it beside the title, the short form. Of several pods, one whose rack holds
+     * more than it takes is named with its own count; where its serial is too long too, only its chassis is cut, to the
+     * first letter (P-0001): each chassis counts from 1. The line below has the first two pods' serials whole. Empty
+     * while the Brickworks is shut.
      */
     public String bricksLine() {
         Optional<ProcessorView.Bricks> held = bricks();
@@ -176,12 +161,34 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             return "";
         }
         ProcessorView.Bricks bricks = held.get();
-        String full = bricksLine(bricks, "");
         int room = contentWidth(MARGIN) - CrtText.width(font, title.getString().toUpperCase(Locale.ROOT)) - GAP;
-        return CrtText.width(font, full) <= room ? full : bricksLine(bricks, "_short");
+        return Stream.of(
+                        bricksLine(bricks, "", UnaryOperator.identity()),
+                        bricksLine(bricks, "_short", UnaryOperator.identity()))
+                .filter(line -> CrtText.width(font, line) <= room)
+                .findFirst()
+                .orElseGet(() -> bricksLine(bricks, "_short", OreProcessorScreen::shortSerial));
     }
 
-    private static String bricksLine(ProcessorView.Bricks bricks, String form) {
+    private static String shortSerial(String serial) {
+        int number = serial.lastIndexOf('-');
+        return number < 1 ? serial : serial.charAt(0) + serial.substring(number);
+    }
+
+    private static String bricksLine(ProcessorView.Bricks bricks, String form, UnaryOperator<String> serial) {
+        // Beside other pods a rack over its size speaks for itself: the sum would hide which pod it is.
+        Optional<ProcessorView.OverRack> over =
+                bricks.over().filter(rack -> !rack.serial().isEmpty() && rack.size() != bricks.rackSize());
+        if (over.isPresent()) {
+            return Component.translatable(
+                            "screen.deepcharter.processor.bricks_over" + form,
+                            serial.apply(over.get().serial()),
+                            over.get().racked(),
+                            over.get().size(),
+                            bricks.carried())
+                    .getString()
+                    .toUpperCase(Locale.ROOT);
+        }
         Component line = bricks.rackSize() > 0
                 ? Component.translatable(
                         "screen.deepcharter.processor.bricks" + form,
@@ -413,12 +420,12 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     private void startWithdrawing() {
         withdrawing = true;
-        rebuildWidgets();
+        turnPage();
     }
 
     private void stopWithdrawing() {
         withdrawing = false;
-        rebuildWidgets();
+        turnPage();
     }
 
     /** The price list as drawn, top to bottom: each ore and what this terminal pays for one, dearest first (#1445). */
@@ -483,7 +490,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     private void showOrders(boolean shown) {
         showingOrders = shown;
-        rebuildWidgets();
+        turnPage();
     }
 
     /** True while the sheet is the price list alone. */
@@ -493,7 +500,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     private void showPrices(boolean shown) {
         showingPrices = shown;
-        rebuildWidgets();
+        turnPage();
     }
 
     /**
@@ -913,7 +920,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     private void turnPage(int by) {
         page += by;
-        rebuildWidgets();
+        turnPage();
     }
 
     /**
@@ -929,9 +936,20 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 + GAP * 2;
     }
 
-    /** The room the view's risk line takes under the header, which everything below it moves down by. */
-    private int noticeHeight() {
-        return TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+    /** The other sheets have a heading in the greeting's place. */
+    @Override
+    protected Optional<Component> keptOfGreeting() {
+        return onMainSheet() ? super.keptOfGreeting() : Optional.empty();
+    }
+
+    private boolean onMainSheet() {
+        return !withdrawing() && !showingOrders() && !showingPrices();
+    }
+
+    /** The view's risk line, which everything below it moves down by. The other sheets leave it out. */
+    @Override
+    protected int noticeHeight() {
+        return onMainSheet() ? TerminalNoticeLine.height(font, view, contentWidth(MARGIN)) : 0;
     }
 
     private int rightColumn() {
@@ -1084,7 +1102,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private void extractWithdrawal(GuiGraphicsExtractor graphics, CrtTuning tuning) {
         List<String> lines = withdrawLines();
         int y = underHeader();
-        for (String line : CrtText.wrap(font, lines.getFirst(), contentWidth(MARGIN))) {
+        // The heading stands in the greeting's place, so it gives way to a refusal as it does; so on the order sheet.
+        for (String line : refused() ? List.<String>of() : CrtText.wrap(font, lines.getFirst(), contentWidth(MARGIN))) {
             CrtDraw.glowText(graphics, font, line, contentLeft(MARGIN), y, tuning.phosphorColor());
             y += font.lineHeight + tuning.lineSpacing();
         }
@@ -1139,7 +1158,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         }
         if (showingOrders()) {
             List<String> lines = orderLines();
-            if (!lines.isEmpty()) {
+            if (!lines.isEmpty() && !refused()) {
                 CrtDraw.glowText(
                         graphics, font, lines.getFirst(), contentLeft(MARGIN), underHeader(), tuning.phosphorColor());
             }
@@ -1155,7 +1174,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 bricks,
                 contentRight(MARGIN) - CrtText.width(font, bricks),
                 contentTop(MARGIN),
-                tuning.phosphorColor());
+                // Amber, as on the pod screen, while a rack holds more than it takes.
+                bricks().flatMap(ProcessorView.Bricks::over).isPresent()
+                        ? tuning.refusalColor()
+                        : tuning.phosphorColor());
         drawTypewriter(graphics, typewriter, contentLeft(MARGIN), underHeader() + noticeHeight(), contentWidth(MARGIN));
         int top = accountTop();
         CrtDraw.glowText(graphics, font, accountLine(), contentLeft(MARGIN), top, tuning.phosphorColor());

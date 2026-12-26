@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -29,7 +30,9 @@ import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
@@ -100,6 +103,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     /** Narrow: the tabs' row, well under the pack's name, and the page buttons' under it. */
     private static final int TABS_Y = PodMenu.INVENTORY_Y + 40;
 
+    /** The seat button: as wide as the narrow layout's column by the pack. */
+    private static final int SEAT_WIDTH = NARROW_WIDTH - NARROW_SIDE_X;
+
+    /** Narrow: the seat button's row, between the pack's name and the tabs. */
+    private static final int SEAT_Y = TABS_Y - PAGE_BUTTON - 4;
+
     private static final int NARROW_PAGES_Y = TABS_Y + PAGE_BUTTON + 6;
     /** Narrow: the hold's left edge, over the pack's, a frame in from the content's. */
     private static final int PACK_X = 1;
@@ -126,8 +135,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private @Nullable CrtButton next;
     private @Nullable CrtButton partsTab;
     private @Nullable CrtButton cargoTab;
+    /** To the operator's seat, or from it (#923): shown aboard a pod that has one. */
+    private @Nullable CrtButton seat;
     /** What the server said a click moved, until the next click or view. */
     private @Nullable Component note;
+    /** The offer the seat button's tooltip was made for. */
+    private PodSeats.@Nullable Swap tipped;
     /** Whether {@link #note} is of a swapped part, which both layouts say; a move is said in the narrow one. */
     private boolean swapNote;
 
@@ -189,7 +202,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             place(part, View.PARTS, wide.get(part.index));
         }
         place(menu.fuelSlot(), View.PARTS, new Spot(PodMenu.FUEL_X, PodMenu.PARTS_Y));
-        for (int i = 0; i < PodLining.rackSlots(); i++) {
+        for (int i = 0; i < PodLining.MOST_RACK_SLOTS; i++) {
             place(menu.rackSlot(i), View.PARTS, new Spot(PodMenu.FUEL_X + i * SLOT, NARROW_RACK_Y));
         }
         for (int i = 0; i < PodMenu.HOLD_WINDOW; i++) {
@@ -239,7 +252,42 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 PAGE_BUTTON - 2,
                 Component.literal(">"),
                 button -> turn(PodMenu.NEXT_PAGE)));
+        // Wide: at the end of the title's line, over the hold. Narrow: in the column by the pack, over the tabs.
+        tipped = null;
+        seat = addRenderableWidget(new CrtButton(
+                narrow ? leftPos + NARROW_SIDE_X : right - SEAT_WIDTH,
+                narrow ? topPos + SEAT_Y : topPos,
+                SEAT_WIDTH,
+                PAGE_BUTTON - 2,
+                Component.empty(),
+                button -> turn(PodMenu.SWAP_SEAT)));
         showButtons();
+    }
+
+    /** What the seat button would do: nothing on foot, or in a pod with no operator's seat. */
+    private PodSeats.Swap seatOffer() {
+        LocalPlayer player = minecraft.player;
+        return menu.seated() && player != null
+                ? menu.pod().map(pod -> PodSeats.offer(pod, player)).orElse(PodSeats.Swap.NONE)
+                : PodSeats.Swap.NONE;
+    }
+
+    private void showSeat() {
+        CrtButton button = Objects.requireNonNull(seat, "<built by init()>");
+        PodSeats.Swap offer = seatOffer();
+        button.visible = offer != PodSeats.Swap.NONE;
+        button.active = offer.moves();
+        button.setMessage(Component.translatable(
+                switch (offer) {
+                    case TO_LAUNCHER, NOT_AT_REST, TAKEN, NONE -> "screen.deepcharter.pod.seat_launcher";
+                    case TO_CONTROLS, FULL -> "screen.deepcharter.pod.seat_controls";
+                    case TO_NAVIGATOR -> "screen.deepcharter.pod.seat_navigator";
+                }));
+        if (offer != tipped) {
+            tipped = offer;
+            button.setTooltip(Tooltip.create(
+                    offer.line().orElseGet(() -> Component.translatable("screen.deepcharter.pod.seat_tip"))));
+        }
     }
 
     private CrtButton addTab(View shown, int x, String label) {
@@ -267,6 +315,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         forward.visible = paged;
         back.active = menu.page() > 0;
         forward.active = menu.page() + 1 < menu.pages();
+        showSeat();
     }
 
     @Override
@@ -369,7 +418,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         // A stock pod with no hopper and no brick has no rack line: brick is the Brickworks' business (#2206). The
         // line is last, over the rack's slot.
         if (menu.rackShown()) {
-            lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
+            lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), menu.rackSize()));
         }
         return lines.stream()
                 .map(line -> line.getString().toUpperCase(Locale.ROOT))
@@ -381,8 +430,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         // Over the rack's slot in either layout: four lines end where its frame starts.
         int y = topPos + (narrow ? NARROW_RACK_Y - 1 - 4 * LINE : READOUTS_Y);
         int readoutX = leftPos + (narrow ? PodMenu.FUEL_X : READOUT_X);
-        for (String line : drawn(View.PARTS) ? readouts() : List.<String>of()) {
-            CrtDraw.glowText(graphics, font, line, readoutX, y, tuning.phosphorColor());
+        List<String> lines = drawn(View.PARTS) ? readouts() : List.of();
+        for (int i = 0; i < lines.size(); i++) {
+            // The rack's line is the last: one that holds more than it takes is in the refusals' colour.
+            boolean over = i == lines.size() - 1 && menu.rackOver();
+            int colour = over ? tuning.refusalColor() : tuning.phosphorColor();
+            CrtDraw.glowText(graphics, font, lines.get(i), readoutX, y, colour);
             y += LINE;
         }
         // Narrow: the page is said by the page buttons, so the count fits between a long serial and the hold's edge.

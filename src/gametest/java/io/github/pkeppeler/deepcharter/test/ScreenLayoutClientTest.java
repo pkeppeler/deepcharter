@@ -23,15 +23,19 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarScrapScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
+import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtMenuScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
@@ -66,6 +70,7 @@ import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairView;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatureProbe;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
@@ -107,6 +112,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
@@ -243,7 +249,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
                                 .toList(),
-                        Optional.of(new ProcessorView.Bricks(999, 999, 9999)),
+                        Optional.of(new ProcessorView.Bricks(999, 999, Optional.empty(), 9999)),
                         ProcessorView.Sales.NONE));
         features.put(RecordsTerminal.TYPE, recordsView());
         // PADS on the pump, and the Hoist House's page with more places than one of its pages holds.
@@ -541,11 +547,65 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 + screen.getClass().getSimpleName() + ", "
                 + context.computeOnClient(
                         client -> ClientChecks.visibleWidgets(screen).size()) + " widgets");
+        problems.addAll(context.computeOnClient(client -> refusalProblems(screenCase.name(), screen)));
         for (Variant variant : screenCase.variants()) {
             problems.addAll(variant.step().apply(context, screen));
             String name = screenCase.name() + " / " + variant.name();
             problems.addAll(context.computeOnClient(client -> problemsOf(name, screen, screenCase.scrollRegions())));
+            problems.addAll(context.computeOnClient(client -> refusalProblems(name, screen)));
         }
+    }
+
+    /**
+     * #2431: a terminal's page that answers a refused press, at the default window, the narrowest GUI and GUI scale 1:
+     * nothing but the refusal is in its room, no button moved, and no line but those of the hangar's questions did. A
+     * page no press can be refused on (the records) has none. Client thread.
+     */
+    private static List<String> refusalProblems(String name, Screen screen) {
+        if (!(screen instanceof TerminalViewScreen page)
+                || TerminalActions.registered(
+                                TerminalTypes.get(page.view().type()).orElseThrow())
+                        .isEmpty()) {
+            return List.of();
+        }
+        List<String> problems = new ArrayList<>();
+        TerminalView before = page.view();
+        for (int[] size : new int[][] {{NARROW_WIDTH, HEIGHT}, {2 * WIDTH, 2 * HEIGHT}, {WIDTH, HEIGHT}}) {
+            screen.resize(size[0], size[1]);
+            finishTyping(screen);
+            List<Box> widgets =
+                    ClientChecks.visibleWidgets(screen).stream().map(Box::of).toList();
+            Set<Drawn> text = Set.copyOf(DrawnText.of(screen));
+            page.take(before.refusing(Component.translatable("deepcharter.hangar.refusal.mole_wrecked")));
+            String at = name + ", refused, at " + size[0] + " x " + size[1] + ": ";
+            if (!ClientChecks.visibleWidgets(screen).stream()
+                    .map(Box::of)
+                    .toList()
+                    .equals(widgets)) {
+                problems.add(at + "a button moved");
+            }
+            AboutTip.Rect rect = page.refusalRoom();
+            Box room = new Box(rect.x(), rect.y(), rect.width(), rect.height());
+            List<Drawn> now = DrawnText.of(screen);
+            // The hangar's questions move their words down, so there the refusal is what its room holds in its colour.
+            boolean moves = screen instanceof HangarWriteOffScreen || screen instanceof HangarScrapScreen;
+            int colour = CrtTuning.current().refusalColor();
+            List<Drawn> refusal = now.stream()
+                    .filter(line -> !text.contains(line)
+                            && (!moves || (line.color() == colour && ClientChecks.overlaps(line.box(), room))))
+                    .toList();
+            if (refusal.isEmpty() || !refusal.stream().allMatch(line -> contains(room, line.box()))) {
+                problems.add(at + "not in its room " + room + " alone: " + refusal);
+            }
+            now.stream()
+                    .filter(line -> !refusal.contains(line) && ClientChecks.overlaps(line.box(), room))
+                    .forEach(line -> problems.add(at + "'" + line.shortText() + "' is in the refusal's room"));
+            widgets.stream()
+                    .filter(widget -> ClientChecks.overlaps(widget, room))
+                    .forEach(widget -> problems.add(at + "a button at " + widget + " is in the refusal's room"));
+            page.take(before);
+        }
+        return problems;
     }
 
     /**
@@ -863,10 +923,16 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 PadRegistry.HOIST_HOUSE.id(),
                 Optional.of(new PadView(
                         true, false, two, Optional.empty(), "PROSPECTOR-9999", 2, Optional.of("all_plated"))),
-                List.of(refused),
+                List.of(),
                 PodChoice.NONE);
         checkNarrow(
-                context, new Case("pads page, refused press in debt", () -> TerminalScreens.create(noticed)), problems);
+                context,
+                new Case("pads page, refused press in debt", () -> {
+                    TerminalViewScreen page = (TerminalViewScreen) TerminalScreens.create(noticed);
+                    page.take(noticed.refusing(refused));
+                    return page;
+                }),
+                problems);
     }
 
     /** A terminal of a charter in debt that draws no line saying so. Run on the client thread, typed out. */
@@ -960,7 +1026,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         false,
-                        Optional.of("screen.deepcharter.contract.refused"),
                         ContractState.Crew.NONE),
                 new ContractState(
                         ContractState.Role.APPLICANT,
@@ -973,7 +1038,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         false,
-                        Optional.empty(),
                         ContractState.Crew.NONE),
                 new ContractState(
                         ContractState.Role.CREW,
@@ -986,7 +1050,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         false,
-                        Optional.empty(),
                         ContractState.Crew.NONE),
                 new ContractState(
                         ContractState.Role.DIRECTOR,
@@ -999,7 +1062,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         total,
                         false,
                         false,
-                        Optional.empty(),
                         longCrew()));
     }
 
@@ -1027,7 +1089,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         true,
-                        Optional.of("deepcharter.charter.refusal.not_your_crew"),
                         longCrew())));
         context.clickScreenButton("CREW LIST (" + LONG_CREW + ")");
         return context.computeOnClient(client -> {
@@ -1354,6 +1415,28 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                 hangar.pos(),
                                 hangar.type(),
                                 Optional.<TerminalFeature>of(losses),
+                                hangar.notices(),
+                                hangar.pods())))));
+        // Its scrap question (#2499): nothing to scrap, and each kind of wreck at its most, asked and not.
+        HangarView.Scrap found =
+                HangarViews.scrap(Chassis.PROSPECTOR, false, HangarViews.allParts(), HangarView.Place.NONE);
+        HangarView.Scrap mole = HangarViews.withCrewPack(
+                HangarViews.scrap(Chassis.MOLE, true, HangarViews.allParts(), HangarView.Place.MEMBERS));
+        Map.of(
+                        "nothing to scrap",
+                        HangarViews.scrapping(HangarView.Scrapping.NOTHING),
+                        "a found Prospector",
+                        HangarViews.scrapping(found, 0),
+                        "a Prospector asked",
+                        HangarViews.scrapping(found, HangarView.ARM_WINDOW_TICKS),
+                        "a Mole asked",
+                        HangarViews.scrapping(mole, HangarView.ARM_WINDOW_TICKS))
+                .forEach((state, scrap) -> cases.add(new Case(
+                        "hangar scrap, " + state,
+                        () -> new HangarScrapScreen(new TerminalView(
+                                hangar.pos(),
+                                hangar.type(),
+                                Optional.<TerminalFeature>of(scrap),
                                 hangar.notices(),
                                 hangar.pods())))));
         // The longest sheet there is: a part with a stock tier and six bought ones.

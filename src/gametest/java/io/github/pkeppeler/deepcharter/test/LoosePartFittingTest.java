@@ -7,10 +7,12 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
@@ -162,6 +164,42 @@ public class LoosePartFittingTest {
                     scene.use(prospector, scene.part(ComponentTrack.HULL, 3, scene.charter()))
                             .consumesAction(),
                     "the same tier 3 part goes on a Prospector");
+        } finally {
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    /**
+     * #2311: a larger slag rack off a scrapped wreck takes in the bricks that lie over a stock rack's size, and no part
+     * makes a rack smaller: a second one is refused.
+     */
+    @GameTest
+    public void aLooseSlagRackKeepsEveryBrickAndIsNeverMadeSmaller(GameTestHelper helper) {
+        Scene scene = Scene.of(helper);
+        try {
+            PodEntity mole = scene.mole();
+            PodLining.modify(mole, state -> LiningStocks.state(0, 48, 0, false, false));
+            expect(helper, PodLining.rackSize(mole) == 24, "a stock rack takes %s", PodLining.rackSize(mole));
+            expect(
+                    helper,
+                    scene.use(mole, scene.part(ComponentTrack.BRICK_RACK, 1, scene.charter()))
+                            .consumesAction(),
+                    "the larger rack goes on a stock Mole");
+            refused(
+                    helper,
+                    scene,
+                    mole,
+                    scene.part(ComponentTrack.BRICK_RACK, 1, scene.charter()),
+                    "a second rack of the same tier",
+                    PartFitting.Refusal.NOT_BETTER);
+            int bricks = PodLining.readable(mole).orElseThrow().bricks();
+            expect(
+                    helper,
+                    bricks == 48 && PodLining.rackSize(mole) == 48,
+                    "the rack should hold its 48 bricks of 48, got %s of %s",
+                    bricks,
+                    PodLining.rackSize(mole));
         } finally {
             scene.clean();
         }

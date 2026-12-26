@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -20,7 +21,11 @@ public final class Dives {
 
     /** The typical pilot's first dive: a stock Mole into the top zone of layer 1, from the colony. */
     public static Dive first() {
-        return typical(RealPods.fit(Chassis.MOLE, Map.of()), 1, 0, BalanceFiles.read(BalanceFiles.CAVE_ORE));
+        return typical(
+                RealPods.fit(Chassis.MOLE, Map.of()),
+                1,
+                0,
+                load(EarlyRunModel.zoneNames(1).getFirst(), BalanceFiles.read(BalanceFiles.CAVE_ORE)));
     }
 
     /**
@@ -32,12 +37,20 @@ public final class Dives {
                 byZone().get(EarlyRunModel.zoneNames(layer).getFirst()), "every built zone has a dive");
     }
 
+    private static ZoneOre load(String zone, List<String> survey) {
+        return ZoneOre.load(zone, survey, Prices.AS_THEY_ARE);
+    }
+
     /** The layer's own pod with the best main parts it takes, and nothing else. */
     static RealPods.Fit bestPod(int layer) {
+        return RealPods.fit(CaveSurvey.podOf(layer), bestParts(layer));
+    }
+
+    private static Map<ComponentTrack, Integer> bestParts(int layer) {
         Chassis chassis = CaveSurvey.podOf(layer);
         Map<ComponentTrack, Integer> best = new EnumMap<>(ComponentTrack.class);
         Buy.CORE.forEach(track -> best.put(track, Math.min(track.maxTier(), chassis.tierCap())));
-        return RealPods.fit(chassis, best);
+        return best;
     }
 
     /** The typical pilot's dive into each built zone, by the zone's name. */
@@ -47,24 +60,51 @@ public final class Dives {
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             List<String> zones = EarlyRunModel.zoneNames(layer);
             for (int index = 0; index < zones.size(); index++) {
-                dives.put(zones.get(index), typical(bestPod(layer), layer, index, survey));
+                dives.put(zones.get(index), typical(bestPod(layer), layer, index, load(zones.get(index), survey)));
             }
         }
         return dives;
     }
 
+    /**
+     * The typical pilot's dive into each zone under water, in the layer's own pod with the best main parts and a
+     * radiator of tier {@code radiator}, 0 for none.
+     *
+     * @param limpets whether limpets come to the drill there (#921)
+     */
+    public static Map<String, Dive> underWater(int radiator, boolean limpets) {
+        Map<ComponentTrack, Integer> parts = new EnumMap<>(bestParts(Dive.FLOODED));
+        parts.put(ComponentTrack.RADIATOR, radiator);
+        RealPods.Fit fit = RealPods.fit(CaveSurvey.podOf(Dive.FLOODED), parts);
+        Map<String, Dive> dives = new LinkedHashMap<>();
+        List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
+        List<String> zones = EarlyRunModel.zoneNames(Dive.FLOODED);
+        for (int index = 0; index < zones.size(); index++) {
+            ZoneOre zone = load(zones.get(index), survey);
+            dives.put(
+                    zones.get(index),
+                    typical(
+                            fit,
+                            Dive.FLOODED,
+                            index,
+                            limpets ? zone : zone.withDanger(zone.danger().withoutLimpets())));
+        }
+        return dives;
+    }
+
     /** The typical pilot's dive from the top of the zone {@code index} of {@code layer}, the zones above it dug. */
-    private static Dive typical(RealPods.Fit fit, int layer, int index, List<String> survey) {
-        List<String> zones = EarlyRunModel.zoneNames(layer);
-        double rows = CampaignBands.layer(layer).height() / (double) zones.size();
+    private static Dive typical(RealPods.Fit fit, int layer, int index, ZoneOre zone) {
+        double rows = CampaignBands.layer(layer).height()
+                / (double) EarlyRunModel.zoneNames(layer).size();
         return Dive.run(
                 Pilot.TYPICAL,
                 fit,
                 layer,
-                ZoneOre.load(zones.get(index), survey, Prices.AS_THEY_ARE),
+                zone,
                 index * rows,
                 rows,
                 0,
+                PodLining.rackSize(0),
                 null,
                 Prices.AS_THEY_ARE,
                 0);

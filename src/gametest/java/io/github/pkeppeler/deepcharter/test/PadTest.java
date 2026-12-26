@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -508,6 +509,50 @@ public class PadTest {
         }
     }
 
+    /**
+     * #2512: the count beeps from the pad in its own voice, one even beat a second, and the last one higher. The
+     * test runs the steps itself and reads after each, so a beat is placed by its step, not when the mock next reads.
+     * That a step runs each server tick is {@link PadCountdown}'s handler; no case here holds it.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theCountBeepsAtThePadWithAHigherLastBeat(GameTestHelper helper) {
+        Stage stage = stage(helper, 14200);
+        Vec3 plate = onPlate(stage);
+        whenReady(helper, stage, () -> {
+            setPlate(helper, stage);
+            PodEntity pod = seat(helper, stage, stage.level(), plate);
+            Optional<Component> said = home(stage);
+            if (said.isPresent()) {
+                throw failure(helper, "the trip home should go, it said %s", key(said));
+            }
+            List<Integer> heardOn = new ArrayList<>();
+            List<Float> pitches = new ArrayList<>();
+            // Past the third beat and short of the count's end.
+            for (int step = 1; step <= PadTuning.DEFAULT.countTicks() - 10; step++) {
+                PadCountdown.step(stage.server(), stage.player().getUUID());
+                stage.mock().readSent();
+                List<MockPlayer.PlacedSound> beeps = stage.mock().soundsHeardAtPlaces().stream()
+                        .filter(sound ->
+                                sound.id().equals(DeepSound.PAD_COUNT.event().location())
+                                        && sound.at().closerThan(plate, 2))
+                        .toList();
+                while (pitches.size() < beeps.size()) {
+                    pitches.add(beeps.get(pitches.size()).pitch());
+                    heardOn.add(step);
+                }
+            }
+            if (!pitches.equals(List.of(1f, 1f, 1.4f))) {
+                throw failure(helper, "the count should beep twice and then higher: %s", pitches);
+            }
+            if (heardOn.get(1) - heardOn.get(0) != 20 || heardOn.get(2) - heardOn.get(1) != 20) {
+                throw failure(helper, "the beats should be 20 steps apart, heard on steps %s", heardOn);
+            }
+            // Calls the count off: an arrival would stand a pod on the apron the tests share.
+            pod.discard();
+            PadCountdown.step(stage.server(), stage.player().getUUID());
+        });
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodOffThePlateIsToldToParkOnIt(GameTestHelper helper) {
         Stage stage = stage(helper, 12900);
@@ -815,10 +860,10 @@ public class PadTest {
                     expectSaid(helper, guest, "off_riders");
                     expectSaid(helper, guest, "carries");
                     boolean named = stage.mock().payloadsOf(TerminalViewPayload.class).stream()
-                            .flatMap(sent -> sent.view().notices().stream())
+                            .flatMap(sent -> sent.view().refusal().stream())
                             .anyMatch(line -> key(Optional.of(line)).equals("screen.deepcharter.pad.carries_them"));
                     if (!named) {
-                        throw failure(helper, "the page should name the holder among its notices");
+                        throw failure(helper, "the page should name the holder in its refusal");
                     }
                     String held = stage.player().getDisplayName().getString() + " ("
                             + OreRegistry.stack(OreType.IRONIUM).getHoverName().getString() + ")";

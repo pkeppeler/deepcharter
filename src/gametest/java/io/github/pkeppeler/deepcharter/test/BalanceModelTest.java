@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dive;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.test.support.balance.HullChance;
@@ -34,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.slf4j.Logger;
@@ -357,6 +359,48 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /**
+     * A dive under water meets limpets (#921) now and then, and they cost it some seconds: a pilot with a
+     * radiator sprints them off, one without waits 10 s with the drill off. Never more than a tenth of what a minute
+     * there earns.
+     */
+    @GameTest
+    public void limpetsCostADiveUnderWaterALittle(GameTestHelper helper) {
+        for (int radiator : new int[] {0, 2, 4}) {
+            Map<String, Dive> without = Dives.underWater(radiator, false);
+            Dives.underWater(radiator, true).forEach((zone, dive) -> {
+                Dive clean = Objects.requireNonNull(without.get(zone), zone);
+                double seconds = dive.seconds() - clean.seconds();
+                double share = 1 - (dive.net() / dive.seconds()) / (clean.net() / clean.seconds());
+                LOGGER.info(
+                        "[balance] limpets, {}, radiator {}: {} of them, {} s and ${} a dive of {} s and ${}, {}% of a minute's pay",
+                        zone,
+                        radiator,
+                        String.format("%.2f", dive.limpets()),
+                        String.format("%.1f", seconds),
+                        Math.round(clean.net() - dive.net()),
+                        Math.round(clean.seconds()),
+                        Math.round(clean.net()),
+                        String.format("%.2f", share * 100));
+                expect(
+                        helper,
+                        dive.limpets() > 0.15 && dive.limpets() < 1.5,
+                        "in %s with radiator %s a dive meets %s limpets",
+                        zone,
+                        radiator,
+                        dive.limpets());
+                expect(
+                        helper,
+                        share > 0.005 && share < 0.1,
+                        "in %s with radiator %s limpets cost %s of a minute's pay",
+                        zone,
+                        radiator,
+                        share);
+            });
+        }
+        helper.succeed();
+    }
+
     /** Pace broken on purpose, both ways from the game as it is. */
     @GameTest
     public void aPaceOutsideItsRangeSaysWhichWay(GameTestHelper helper) {
@@ -454,6 +498,26 @@ public class BalanceModelTest {
                 regretted.isEmpty(),
                 "the model buys what no player would. Say in Buy.java when it is wanted:\n%s",
                 String.join("\n", regretted));
+        helper.succeed();
+    }
+
+    /** #2311: a tier of the rack is worth its price for the bricks in it, and not for making the pod heavy. */
+    @GameTest
+    public void aLargerRackPaysWithItsBricksAndNotWithTheirWeight(GameTestHelper helper) {
+        Questions questions = new Questions(WhatIf.AS_IT_IS);
+        for (int tier = 1; tier <= ComponentTrack.BRICK_RACK.maxTier(); tier++) {
+            double survive = questions.rackBricksSurvive(tier);
+            LOGGER.info(
+                    "with a rack of tier {} a hull lasts through {}% more harm than on a pod as heavy with the tier below",
+                    tier, survive * 100);
+            expect(
+                    helper,
+                    !Questions.isMiss(survive, 0.05),
+                    "with a rack of tier %s a hull lasts through %.1f%% more harm than on a pod as heavy with the tier"
+                            + " below: 5%% at least",
+                    tier,
+                    survive * 100);
+        }
         helper.succeed();
     }
 

@@ -27,6 +27,8 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>a light going out, {@code light.out}, and a refused charge's fuse fizzling, {@code light.fizzle}: one file, two
  *       events, so the subtitle says which (#1937). {@code continuity.lamp_out} stays apart: a switched lamp, not a
  *       flame burning down
+ *   <li>a light tower's tank running low, {@code light.low} (#2512)
+ *   <li>a pad counting a launch down, {@code pad.count} (#2512)
  *   <li>a fuse tin turning up in the dig, {@code fuse.find}: the file of {@code find_set.place}, with its own
  *       subtitle (#2193)
  *   <li>a building's shutter rolling up, {@code town.shutter}: the file of {@code town.lamps}, with its own subtitle
@@ -34,6 +36,7 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the cab starting to flood and its air running low, {@code pod.cab_leak} and {@code pod.air_low} (#2171)
  *   <li>an engine's soot scraped out, {@code repair.scrape}: the file of {@code repair.nanobots}, and the wreck
  *       locator's find, {@code scanner.locator}: the file of {@code scanner.ping}, each with its own subtitle (#1700)
+ *   <li>the limpets, {@code creature.limpet_*}, and the operator's arm, {@code pod.arm_reach} (#921)
  *   <li>the grained crust, {@code grain.*}, and the drill skating on it, {@code drill.skate} (#2448)
  *   <li>the tools in the hand, {@code tool.*}, and a stalk bursting, {@code stalk.collapse} (#2448)
  *   <li>the suit's warning as its reserve runs low, {@code suit.*} (#1700)
@@ -49,6 +52,12 @@ public enum DeepSound {
     POD_ENGINE_DRILL_SIDE("pod.engine_drill_side"),
     POD_ENGINE_DRILL_DOWN("pod.engine_drill_down"),
     POD_ROTOR("pod.rotor"),
+    /** The operator's charge launcher firing (#923). */
+    POD_LAUNCHER_FIRE("pod.launcher_fire"),
+    /** The operator's manipulator arm going out (#921). */
+    POD_ARM_REACH("pod.arm_reach"),
+    /** The seal of a person's suit cracking under a limpet (#921). */
+    SUIT_LIMPET_CRACK("suit.limpet_crack"),
     POD_CRASH("pod.crash"),
     POD_EXPLOSION("pod.explosion"),
     POD_HULL_BURNING("pod.hull_burning"),
@@ -71,6 +80,12 @@ public enum DeepSound {
     CREATURE_TALLY_BREAK("creature.tally_break"),
     CREATURE_TALLY_TAKE("creature.tally_take"),
     CREATURE_RETAINED_DREAD("creature.retained_dread"),
+    /** A limpet grinding loose from the rock (#921). */
+    CREATURE_LIMPET_STIR("creature.limpet_stir"),
+    /** A limpet settling on the hull, heard through it: three knocks. */
+    CREATURE_LIMPET_KNOCK("creature.limpet_knock"),
+    /** A limpet's seal letting go. */
+    CREATURE_LIMPET_PRY("creature.limpet_pry"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),
     DRILL_SKATE("drill.skate"),
@@ -207,6 +222,8 @@ public enum DeepSound {
     LIGHT_OUT("light.out"),
     LIGHT_FLARE("light.flare"),
     LIGHT_FIZZLE("light.fizzle"),
+    LIGHT_LOW("light.low"),
+    PAD_COUNT("pad.count"),
     FIND_SET_PLACE("find_set.place"),
     FIND_SET_COMPLETE("find_set.complete"),
     FUSE_FIND("fuse.find"),

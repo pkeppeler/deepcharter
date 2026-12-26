@@ -201,6 +201,7 @@ All item textures in one sheet (nearest-neighbour, 5 times scale; alphabetical o
 | Seep sounder part | `part_sounder` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_sounder.png` (16x16, a brass listening horn over three yellow arcs) | **(a)** `assets/deepcharter/textures/item/part_sounder.png` |
 | Passive listener part | `part_listener` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_listener.png` (16x16, a brass-rimmed hydrophone with a cold glass face and sound arcs) | **(a)** `assets/deepcharter/textures/item/part_listener.png` |
 | Return gauge part | `part_return_gauge` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_return_gauge.png` (16x16, a steel-rimmed dial with a cold face, a brass needle and a red mark at the top) | **(a)** `assets/deepcharter/textures/item/part_return_gauge.png` |
+| Slag rack part | `part_brick_rack` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_brick_rack.png` (16x16, a brass rack with three steel shelves of slag brick) | **(a)** `assets/deepcharter/textures/item/part_brick_rack.png` |
 | Colony strongbox part | `part_strongbox` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_strongbox.png` (16x16, a riveted steel box with a brass lock and a red seal) | **(a)** `assets/deepcharter/textures/item/part_strongbox.png` |
 | Colony Strongbox | `strongbox_unit` | Reward unit (#1878): from the first colony's vault, fitted by use | `main/upgrade/PartUnits.java` | `textures/item/strongbox_unit.png` (16x16, as the part) | **(a)** `assets/deepcharter/textures/item/strongbox_unit.png` |
 | Fossil sensor part | `part_fossil_sensor` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_fossil_sensor.png` (16x16, a brass-rimmed bone-white dish with a cold eye) | **(a)** `assets/deepcharter/textures/item/part_fossil_sensor.png` |
@@ -503,7 +504,7 @@ Swap **(c)**.
 
 ### Hangar Console screen
 
-Source `client/hangar/HangarScreen.java`. Sells a bare Mole to a player who has none (the first is issued free), restores or scraps the nearest wreck, and writes off the player's own wreck for debt.
+Source `client/hangar/HangarScreen.java`. Sells a bare Mole to a player who has none (the first is issued free), restores the nearest wreck or scraps one after asking (#2499), and writes off the player's own wreck for debt.
 
 ![screen-hangar-console-online](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-hangar-console-online.png?raw=true)
 
@@ -511,7 +512,7 @@ Swap **(c)**.
 
 ### Contract Terminal screen
 
-Source `client/charter/terminal/ContractScreen.java`; the one terminal that is online from the start. Refusal text colour at `ContractScreen.java:48`.
+Source `client/charter/terminal/ContractScreen.java`; the one terminal that is online from the start. A refused press is told under the header on every terminal's page, in the `refusalColor` of `theme/crt.json` (`client/terminal/TerminalViewScreen.java`).
 
 ![screen-contract-terminal](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-contract-terminal.png?raw=true)
 
@@ -625,7 +626,7 @@ Only names and uses are given here. No audio is copied, played into a recording,
   notes (`hymn.chapter`, about four seconds) play to each online member when a handbook chapter's last directive is done (`handbook/HandbookEvents.CHAPTER_COMPLETED`, fired by
   `HandbookProgress.sweep`, never for progress already held on joining). The phrase is queued: it plays on the next tick at the earliest, not
   while a repaired machine's chord rings, and not at all if that player's hymn is still playing then (#1267).
-- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and the line running down `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
+- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, the operator's launcher `pod.launcher_fire` and arm `pod.arm_reach`, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and the line running down `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
   plastic), cargo (collect, jettison, full), fuel (low, refuel), repair (nanobots), breach (rumble), the roof bolt, the crashed lander coming down (`lander.fall`, heard 64 blocks off, #471), scanner (ping), UI (typewriter, hover, select, confirm,
   purchase, sale, error, refused), terminal (power on, online chord, teleport; a repair that brings a terminal online plays the power-on and the chord in the world where the repairer stands, `main/sound/TerminalSounds.java`, #1267), transmission (incoming, menace), alarms (fuel critical, hull critical), the suit (warning).
 - Music: `deepcharter:music.layer_1` plays in layer 1 and `music.layer_2` in layer 2, each every 600 to 1800 ticks, set in the dimension types; the shipped sound is three seconds of

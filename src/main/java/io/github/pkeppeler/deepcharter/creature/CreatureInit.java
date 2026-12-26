@@ -16,5 +16,6 @@ public final class CreatureInit {
         DrawSources.init();
         FootGrips.init();
         Tallies.init();
+        Limpets.init();
     }
 }
