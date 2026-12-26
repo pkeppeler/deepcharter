@@ -156,7 +156,7 @@ More warm-up would not help: beside `tall_layer`, layer 1 is cheapest in the fir
 - It is looked at after 12 pairs. When the pairs leave out `tall_layer` by then, or `R`'s lower bound is over 1.00 (worse), that is the answer. Else it goes to 20 pairs, and a list that does not pass then stays as it is ("cannot be told").
 - 1.25 is about what 20 pairs can exclude at an `R` of 1.00.
 
-**The answer: the pairs keep `tall_layer`.** After 20 pairs `R` is 1.15, over 1.00, with bounds of 0.93 to 1.42. That is "cannot be told": the scatter without the reference is not shown to be worse, and not shown to be no worse. Leaving it out would save about 50 minutes over 10 pairs.
+**The answer: the pairs keep `tall_layer`.** After 20 pairs `R` is 1.15, over 1.00, with bounds of 0.93 to 1.42. That is "cannot be told". Leaving it out would save about 50 minutes over 10 pairs.
 
 2026-12-26, main `517660c78`, one 4 vCPU container, one session, 80 pairs of runs, none LOADED. The intervals are two-sided 90% (chi-square), so they assume normal logs.
 
@@ -174,7 +174,7 @@ After 20 pairs:
 | 12 pairs | 1.43 | 1.06 | 1.18, 0.89 to 1.56 |
 | 20 pairs | 1.24 | 1.10 | 1.15, 0.93 to 1.42 |
 
-- **The ratio and the milliseconds say different things.** Without the reference a band reads about 0.8x as dear, and its pairs scatter no more in milliseconds (0.0059 against 0.0059 in layer 1, 0.0052 against 0.0059 in layer 3). So a cost of a fixed size stands out about as well or better, while the sd of the log ratio, which sets how often an unchanged band fails 1.05x, is higher. On a normal model at 10 pairs, a band that costs the same is called over 0.5% of the time with the reference and 2.0% without in layer 1, and 2.8% against 4.2% in layer 3. The rule was written on the sd of the log ratio before this was seen, and it stands.
+- **The ratio and the milliseconds say different things.** Without the reference a band reads about 0.8x as dear, and its pairs scatter no more in milliseconds. So a cost of a fixed size stands out about as well or better, while the sd of the log ratio, which sets how often an unchanged band fails 1.05x, is higher. On a normal model at 10 pairs, a band that costs the same is called over 0.5% of the time with the reference and 2.0% without in layer 1, and 2.8% against 4.2% in layer 3. The rule was written on the sd of the log ratio before this was seen, and it stands.
 - Measure again only if a run changes, such as to more rounds.
 
 Analysis scripts and the pools are not committed: the pools are machine data, and the numbers above are what they gave.
