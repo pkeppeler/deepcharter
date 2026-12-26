@@ -89,12 +89,12 @@ public class HaulerSeatsScenario extends EvidenceScenario {
             pod.setPos(at);
             pod.setYRot(0f);
             player.level().addFreshEntity(pod); // arrived-ok: the player stands on the pad, whose chunks are forced
-            for (ComponentTrack track :
-                    List.of(ComponentTrack.LIGHTS, ComponentTrack.SCANNER, ComponentTrack.ENGINE)) {
+            for (ComponentTrack track : List.of(ComponentTrack.LIGHTS, ComponentTrack.SCANNER, ComponentTrack.ENGINE)) {
                 ScannerPods.fit(server, player, pod, track, 2);
             }
             pod.setFuel(5f);
-            List<ServerPlayer> order = new ArrayList<>(crew.stream().map(MockPlayer::player).toList());
+            List<ServerPlayer> order =
+                    new ArrayList<>(crew.stream().map(MockPlayer::player).toList());
             order.add(seat, player);
             for (ServerPlayer rider : order) {
                 if (!rider.startRiding(pod)) {

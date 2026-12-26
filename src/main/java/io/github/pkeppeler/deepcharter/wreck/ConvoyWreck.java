@@ -261,14 +261,13 @@ public final class ConvoyWreck {
     }
 
     /** Tells whoever stands at a head that somebody built on why no Hauler lies there, for as long as it holds. */
-    private static void sayWhatIsInTheWay(
-            ServerLevel level, Zones.Span road, Vec3 head, List<ServerPlayer> players) {
+    private static void sayWhatIsInTheWay(ServerLevel level, Zones.Span road, Vec3 head, List<ServerPlayer> players) {
         List<ServerPlayer> there = players.stream()
                 .filter(player -> player.position().closerThan(head, AT_THE_HEAD))
                 .toList();
         if (!there.isEmpty() && fits(level, road, head).isEmpty()) {
-            there.forEach(player ->
-                    player.sendOverlayMessage(Component.translatable("message.deepcharter.convoy.built_on")));
+            there.forEach(
+                    player -> player.sendOverlayMessage(Component.translatable("message.deepcharter.convoy.built_on")));
         }
     }
 

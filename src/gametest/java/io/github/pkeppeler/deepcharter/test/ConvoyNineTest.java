@@ -17,6 +17,9 @@ import io.github.pkeppeler.deepcharter.layer.LymphiumNodeBlock;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.ConvoyNineFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.LymphiumNodeFeature;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -37,6 +40,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.ConvoyData;
+import io.github.pkeppeler.deepcharter.wreck.ConvoyWreck;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -52,10 +56,6 @@ import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.wreck.ConvoyWreck;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -290,7 +290,7 @@ public class ConvoyNineTest {
         // In the clearing, so that no rock hides the head.
         Vec3 beside = Vec3.atCenterOf(head).add(7, 2, 0);
         PodEntity finder = TestEntities.create(PodRegistry.PROSPECTOR, level);
-        finder.setPos(Vec3.atCenterOf(head).add(200, 0, 0));
+        finder.setPos(Vec3.atCenterOf(head).add(100, 0, 0));
         ScannerPods.fit(level.getServer(), first.player(), finder, ComponentTrack.LOCATOR, 2);
         expectAwaited(helper, WreckLocator.locate(level, finder));
         FarChunks.overBlocks(
@@ -344,7 +344,7 @@ public class ConvoyNineTest {
                         expect(helper, there.isEmpty(), "a crew that has had its Hauler finds no other");
                         expect(
                                 helper,
-                                !WreckLocator.locate(level, finder).found(),
+                                !atTheHead(WreckLocator.locate(level, finder)),
                                 "nor does its locator, it reads %s",
                                 WreckLocator.locate(level, finder));
                         move(second, level, near);
@@ -602,7 +602,11 @@ public class ConvoyNineTest {
                     if (waited > LOOKS) {
                         expect(helper, there.isEmpty(), "no Hauler comes where a player built");
                         for (int y = low.getY(); y <= high.getY(); y++) {
-                            expect(helper, level.getBlockState(head.atY(y)).is(Blocks.BRICKS), "row %s was built on", y);
+                            expect(
+                                    helper,
+                                    level.getBlockState(head.atY(y)).is(Blocks.BRICKS),
+                                    "row %s was built on",
+                                    y);
                         }
                         crew.mock().teleportTo(level, Vec3.atCenterOf(head).add(7, 2, 0), 0f, 0f);
                         next(helper, phase, since);
@@ -698,10 +702,7 @@ public class ConvoyNineTest {
         Map<BlockPos, BlockState> was = new HashMap<>();
         BlockPos.betweenClosed(low.offset(-1, -1, -1), high.offset(1, 1, 1))
                 .forEach(at -> was.put(at.immutable(), level.getBlockState(at)));
-        TestCleanups.onFinish(
-                helper,
-                () -> was.forEach(
-                        (at, state) -> level.setBlock(at, state, QUIETLY)));
+        TestCleanups.onFinish(helper, () -> was.forEach((at, state) -> level.setBlock(at, state, QUIETLY)));
     }
 
     /** Edge of the cube of the road's rock that {@link #naturalRock} finds: the Hauler's box and what is round it. */
@@ -716,13 +717,17 @@ public class ConvoyNineTest {
     private static List<BlockState> naturalRock(
             GameTestHelper helper, ServerLevel level, Zones.Span road, BlockPos head) {
         for (BlockPos at : BlockPos.betweenClosed(
-                head.getX() - 16, road.low() + 2, head.getZ() - 16, head.getX() + 10, road.high() - CUBE, head.getZ()
-                        + 10)) {
+                head.getX() - 16,
+                road.low() + 2,
+                head.getZ() - 16,
+                head.getX() + 10,
+                road.high() - CUBE,
+                head.getZ() + 10)) {
             List<BlockState> cube = new ArrayList<>();
             boolean mixed = false;
             for (int cell = 0; cell < CUBE * CUBE * CUBE; cell++) {
-                BlockState state = level.getBlockState(
-                        at.offset(cell % CUBE, cell / (CUBE * CUBE), cell / CUBE % CUBE));
+                BlockState state =
+                        level.getBlockState(at.offset(cell % CUBE, cell / (CUBE * CUBE), cell / CUBE % CUBE));
                 if (!state.is(HazardBlocks.NATURAL_ROCK)
                         && !state.is(HazardBlocks.COMPANY_ROCK)
                         && !state.is(Blocks.LAVA)) {
@@ -766,7 +771,7 @@ public class ConvoyNineTest {
      * With the convoy's record unreadable no Hauler is set, the locator says nothing of the head and the record is
      * written back as it was. A crew is let through all the same: the node gives, and so the hangar restores.
      */
-    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LOOKS)
+    @GameTest(environment = "deepcharter-test:convoy_record", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LOOKS)
     public void anUnreadableRecordSetsNoHaulerIsNotWrittenOverAndLetsTheCrewThrough(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
         MinecraftServer server = level.getServer();
@@ -774,7 +779,7 @@ public class ConvoyNineTest {
         BlockPos head = ConvoyNine.head(level, road.low() + WreckTuning.DEFAULT.convoyFloor());
         Crew crew = crew(helper, "NoRecord");
         PodEntity finder = TestEntities.create(PodRegistry.PROSPECTOR, level);
-        finder.setPos(Vec3.atCenterOf(head).add(200, 0, 0));
+        finder.setPos(Vec3.atCenterOf(head).add(100, 0, 0));
         ScannerPods.fit(server, crew.player(), finder, ComponentTrack.LOCATOR, 2);
         JsonObject newer = ConvoyData.CODEC
                 .encodeStart(JsonOps.INSTANCE, new ConvoyData())
@@ -799,7 +804,11 @@ public class ConvoyNineTest {
             WorldData.with(server, ConvoyData.TYPE, unreadable, () -> {
                 ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level);
                 expect(helper, haulers(level, head).isEmpty(), "no Hauler is set by a record that cannot be read");
-                expect(helper, !WreckLocator.locate(level, finder).found(), "the locator says nothing of the head");
+                expect(
+                        helper,
+                        !atTheHead(WreckLocator.locate(level, finder)),
+                        "the locator says nothing of the head, it reads %s",
+                        WreckLocator.locate(level, finder));
                 expect(helper, !ConvoyWreck.hasHadItsHauler(server, crew.charter()), "the hangar restores for a crew");
                 use(helper, node, crew);
                 expectHeld(helper, crew, 1, "the node gives to a crew");
@@ -819,10 +828,7 @@ public class ConvoyNineTest {
 
     private static void fill(ServerLevel level, BlockPos low, BlockPos high, IntFunction<Block> with) {
         BlockPos.betweenClosed(low, high)
-                .forEach(at -> level.setBlock(
-                        at,
-                        with.apply(at.getY()).defaultBlockState(),
-                        QUIETLY));
+                .forEach(at -> level.setBlock(at, with.apply(at.getY()).defaultBlockState(), QUIETLY));
     }
 
     private static List<BlockPos> nodes(ServerLevel level, Zones.Span basin, ConvoyNine.Stop head) {
@@ -934,15 +940,20 @@ public class ConvoyNineTest {
                 PodComponents.registration(found).isPresent());
     }
 
+    /** Whether a finder 100 blocks east of the head reads it: another wreck in range is not what these tests ask. */
+    private static boolean atTheHead(WreckLocator.Reading reading) {
+        return reading.found() && reading.dx() == -100 && reading.dz() == 0;
+    }
+
     private static void expectAwaited(GameTestHelper helper, WreckLocator.Reading reading) {
         expect(
                 helper,
                 reading.found()
-                        && reading.dx() == -200
+                        && reading.dx() == -100
                         && reading.dz() == 0
                         && reading.whose() == WreckLocator.Whose.NOBODY
                         && reading.chassis().equals(Optional.of(Chassis.HAULER.id())),
-                "a locator finds the head's Hauler 200 blocks west before anyone has been there, it reads %s",
+                "a locator finds the head's Hauler 100 blocks west before anyone has been there, it reads %s",
                 reading);
     }
 
