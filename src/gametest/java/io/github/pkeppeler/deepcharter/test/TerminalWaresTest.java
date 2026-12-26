@@ -54,6 +54,9 @@ public class TerminalWaresTest {
             Map.entry(
                     "hangar_console/scrap_wreck",
                     "takes the player's own wreck apart into its parts and hold, for no money either way"),
+            Map.entry("hangar_console/cancel_scrap", "takes a first press back, nothing is bought or sold"),
+            Map.entry("hangar_console/cancel_write_off", "takes a first press back, nothing is bought or sold"),
+            Map.entry("hangar_console/confirm_scrap", "the second press of scrap_wreck, which sells nothing"),
             Map.entry(
                     "hangar_console/move_parts",
                     "moves the charter's own parts between two of its pods, for no money either way"),
