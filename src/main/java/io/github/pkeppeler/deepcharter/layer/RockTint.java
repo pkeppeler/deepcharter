@@ -53,8 +53,11 @@ public final class RockTint {
     static final int GARDEN = 0x6E84B1;
     /** The Spore Fields: a sickly spore-teal cast. */
     static final int SPORE_FIELDS = 0x70C8A8;
-    /** The Quiet: drained of colour, a grey with a cold violet edge. */
-    static final int QUIET = 0x8C8CA4;
+    /**
+     * The Quiet: drained of colour, a grey with a cold violet edge, as it reads by a lamp. The lamp is warm, so the tint
+     * itself is a good deal bluer than the rock looks (#2511).
+     */
+    static final int QUIET = 0x767CC0;
     /** The Seep's siltstone: a wet mud grey-brown, where the water first comes through; the siltstone's home colour. */
     static final int SEEP = 0x8A7E62;
     /** The Drowned Road: a dim grey-teal, the silt the convoy's road was cut through. */
@@ -154,7 +157,7 @@ public final class RockTint {
             new Profile(
                     CampaignBands.LAYER_3,
                     List.of(LayerBlocks.BASALT_CORE),
-                    new java.util.ArrayList<>(List.of(GARDEN, SPORE_FIELDS, QUIET)),
+                    List.of(GARDEN, SPORE_FIELDS, QUIET),
                     List.of(new Contact(Style.INTERBEDDED, 24, 0), new Contact(Style.LONG_GRADIENT, 64, 0))),
             new Profile(
                     CampaignBands.LAYER_4,
@@ -169,13 +172,6 @@ public final class RockTint {
     private static final int[] COLUMN_CASTS = columnCasts();
 
     private RockTint() {}
-
-    /** TEMPORARY (#2511, leaves before the PR is ready): draws the Quiet in {@code rgb}, for the pictures. */
-    // test-seam: QuietCastScenario shows the user the candidate casts
-    public static void previewQuiet(int rgb) {
-        PROFILES.get(2).colours().set(2, rgb);
-        System.arraycopy(columnCasts(), 0, COLUMN_CASTS, 0, COLUMN_CASTS.length);
-    }
 
     /** The colour of {@code rock} where no depth tells: its own, and {@link #NEUTRAL} for a rock that is not tinted. */
     public static int home(Block rock) {
