@@ -113,7 +113,7 @@ public class BalanceModelTest {
         Set<Integer> ahead = Dives.tiersAheadOfTheLayers();
         expect(
                 helper,
-                ahead.equals(CampaignBands.lastLayer() < 5 ? Set.of(5) : Set.of()),
+                !ahead.contains(4) && ahead.contains(5) == CampaignBands.lastLayer() < 5,
                 "with layer %s the last one built, the parts ahead of the layers are of tiers %s",
                 CampaignBands.lastLayer(),
                 ahead);

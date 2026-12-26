@@ -425,6 +425,8 @@ public class ConvoyNineTest {
             helper.runAfterDelay(1 + turn * 100L, () -> {
                 BlockPos.betweenClosed(under.offset(-1, 0, -1), under)
                         .forEach(at -> helper.setBlock(at, block.defaultBlockState()));
+                // The node is lower than a block, so the pod stands lower on it than on what comes next.
+                pod.setPos(helper.absoluteVec(new Vec3(3, 2, 3)));
                 pilot.setInput(new Input(false, false, false, false, false, false, true));
             });
             helper.runAfterDelay(95 + turn * 100L, () -> {
