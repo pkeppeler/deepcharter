@@ -271,19 +271,23 @@ public final class Terminals {
     }
 
     /** A press that was refused: the typed reason, and the line the page shows. */
-    private record Refused(TerminalRefusal reason, Component line) {}
+    private record Refused(TerminalRefusal reason, Component line) {
+        /** A refusal by the terminal itself, not by the action. */
+        static Refused of(TerminalType type, TerminalRefusal reason) {
+            return new Refused(reason, Terminals.line(type, reason));
+        }
+    }
 
     private static Optional<Refused> run(
             ServerPlayer player, Access.Granted access, BlockPos pos, Identifier action, CompoundTag args) {
         MinecraftServer server = player.level().getServer();
         Optional<TerminalRefusal> down = down(server, access.type(), pos);
         if (down.isPresent()) {
-            return Optional.of(new Refused(down.get(), line(access.type(), down.get())));
+            return Optional.of(Refused.of(access.type(), down.get()));
         }
         Optional<TerminalAction> handler = TerminalActions.find(access.type(), action);
         if (handler.isEmpty()) {
-            return Optional.of(
-                    new Refused(TerminalRefusal.NO_SUCH_ACTION, line(access.type(), TerminalRefusal.NO_SUCH_ACTION)));
+            return Optional.of(Refused.of(access.type(), TerminalRefusal.NO_SUCH_ACTION));
         }
         TerminalAction.Context context =
                 new TerminalAction.Context(server, player, access.charter(), access.type(), pos.immutable(), args);

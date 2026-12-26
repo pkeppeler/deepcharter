@@ -210,7 +210,11 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
 
     /** The y {@link #drawTypewriter} returns for {@code writer} as it is revealed now, without drawing it. */
     protected final int typewriterBottom(Typewriter writer, int y, int wrapWidth) {
-        int lines = CrtText.wrap(font, writer.visible(), wrapWidth).size();
+        return below(y, CrtText.wrap(font, writer.visible(), wrapWidth).size());
+    }
+
+    /** The y under a typewriter's {@code lines} from {@code y}; with nothing typed yet it holds one. */
+    private int below(int y, int lines) {
         return y + Math.max(lines, 1) * (font.lineHeight + CrtTuning.current().lineSpacing());
     }
 
@@ -247,6 +251,6 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
         if (cursorOn) {
             graphics.fill(lastX + 1, lastY, lastX + CrtText.width(font, "W"), lastY + font.lineHeight - 1, color);
         }
-        return Math.max(lineY, y + font.lineHeight + tuning.lineSpacing());
+        return below(y, entry.lines.size());
     }
 }

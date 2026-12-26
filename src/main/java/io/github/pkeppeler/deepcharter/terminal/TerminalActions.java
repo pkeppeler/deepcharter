@@ -16,8 +16,7 @@ public final class TerminalActions {
 
     /**
      * Adds {@code action} to {@code type}. An id may be registered once per type. A line {@code handler} refuses with
-     * is shown on the page the press came from ({@link TerminalView#refusal}), whatever the action: there is nothing
-     * to ask for.
+     * is shown on the page the press came from ({@link TerminalView#refusal}).
      */
     public static void register(TerminalType type, Identifier action, TerminalAction handler) {
         if (ACTIONS.computeIfAbsent(type, key -> new HashMap<>()).putIfAbsent(action, handler) != null) {
