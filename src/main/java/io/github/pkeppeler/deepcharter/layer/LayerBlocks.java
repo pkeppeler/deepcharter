@@ -242,7 +242,7 @@ public final class LayerBlocks {
             id("drowned_pod"),
             key -> new DrownedPodBlock(BlockBehaviour.Properties.of()
                     .setId(key)
-                    .strength(-1.0F, 3_600_000.0F)
+                    .strength(-1.0F, Blocks.BEDROCK.getExplosionResistance())
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(DrownedPodBlock.PART) == DrownedPodBlock.Part.HULL ? 9 : 0)
                     .noOcclusion()
@@ -252,7 +252,7 @@ public final class LayerBlocks {
             id("lymphium_node"),
             key -> new LymphiumNodeBlock(BlockBehaviour.Properties.of()
                     .setId(key)
-                    .strength(-1.0F, 3_600_000.0F)
+                    .strength(-1.0F, Blocks.BEDROCK.getExplosionResistance())
                     .sound(SoundType.HONEY_BLOCK)
                     .lightLevel(state -> 11)
                     .noOcclusion()
