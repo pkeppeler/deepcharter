@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -77,6 +78,23 @@ public record XrayMapScene(BlockPos ground, BlockPos own, BlockPos crews, MockPl
                 "the mine in 3D",
                 client -> ExploredXrayProbe.triangles(map) > 0 && !ExploredXrayProbe.isBuilding(map));
         context.waitTicks(3);
+    }
+
+    /** Turns the wheel {@code steps} notches over the middle of the map, nearer if over 0. Client thread. */
+    public static void wheel(ExploredViewScreen map, int steps) {
+        int[] middle = map.middle();
+        for (int i = 0; i < Math.abs(steps); i++) {
+            map.mouseScrolled(middle[0], middle[1], 0, Integer.signum(steps));
+        }
+    }
+
+    /** The depths that a new frame writes in the large view, with where. Client thread. */
+    public static Map<ScreenRectangle, String> depths(ExploredViewScreen map) {
+        DrawnText.frame(map, -1, -1);
+        return map.placed().entrySet().stream()
+                .filter(label -> label.getValue().text().matches("-?[0-9,]+ M"))
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey, label -> label.getValue().text()));
     }
 
     public static BlockPos[] tunnel(BlockPos middle) {
