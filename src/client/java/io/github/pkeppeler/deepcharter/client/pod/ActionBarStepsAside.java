@@ -66,8 +66,7 @@ public final class ActionBarStepsAside {
 
     static void init() {
         // hud-top-ok: the line places itself clear of the rest, HudTop's margin strip included
-        // keep-clear-ok: the line steps round the rest, the popups among them, and is gone in three seconds; a popup
-        // that
+        // keep-clear-ok: the line steps round the rest, popups among them, and is gone in three seconds; a popup that
         // comes after it moves it
         HudElementRegistry.replaceElement(VanillaHudElements.OVERLAY_MESSAGE, ActionBarStepsAside::inPlace);
         // Chat is drawn after vanilla's line and can fill the whole column, so the moved line is drawn after chat.
