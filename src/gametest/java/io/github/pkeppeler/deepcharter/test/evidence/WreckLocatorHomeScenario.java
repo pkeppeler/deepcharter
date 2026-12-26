@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -27,19 +28,19 @@ import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "wreck-locator-home" (#2573): a charter's wreck waits in the hangar, towed home, and a second one
  * of theirs lies lost 70 m east of the console. From a Mole across the bay the locator passes over the parked one and
- * reads the lost one. A second still shows the parked one on foot, since the bay is too dark from the cockpit.
+ * reads the lost one. A second still shows the parked one on foot.
  */
 public class WreckLocatorHomeScenario extends EvidenceScenario {
     /** Blocks east of the console, well past its reach. */
     private static final int LOST_EAST = 70;
+    /** Light the parked wreck needs to be seen in its still. */
+    private static final int LIT = 8;
 
     @Override
     protected String name() {
@@ -54,6 +55,8 @@ public class WreckLocatorHomeScenario extends EvidenceScenario {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setPermanentlyInvulnerable(true);
                 Charters.found(server, player.getUUID(), "Pell and Orrin");
+                // The console lights and works, and so does the bay.
+                TownPowers.switchOn(server);
                 BlockPos console = Hangar.consolePos(server).orElseThrow();
                 Vec3 stand = Vec3.atBottomCenterOf(console.west(2));
                 player.teleportTo(server.overworld(), stand.x, stand.y, stand.z, Set.of(), 90f, 10f, true);
@@ -124,7 +127,7 @@ public class WreckLocatorHomeScenario extends EvidenceScenario {
                 frame(context);
             }
             screenshot(context, "wreck-locator-parked-and-lost");
-            // The parked one, on foot: the hangar is too dark from the cockpit to show it.
+            // The parked one, on foot.
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.stopRiding();
@@ -132,7 +135,6 @@ public class WreckLocatorHomeScenario extends EvidenceScenario {
                         .getEntitiesOfClass(
                                 PodEntity.class, player.getBoundingBox().inflate(32), pod -> !Wrecks.isWreck(pod))
                         .forEach(PodEntity::discard);
-                player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1200, 0, false, false));
                 PodEntity parked = TestEntities.require(server.overworld(), parkedId[0], PodEntity.class);
                 Vec3 eye = parked.position().add(5, 2, 0);
                 player.teleportTo(server.overworld(), eye.x, eye.y - 1.6, eye.z, Set.of(), 90f, 15f, true);
@@ -142,6 +144,16 @@ public class WreckLocatorHomeScenario extends EvidenceScenario {
             ClientWait.arrived(context, singleplayer.getServer());
             context.waitTicks(40);
             context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+            int light = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> server.overworld()
+                            .getMaxLocalRawBrightness(
+                                    TestEntities.require(server.overworld(), parkedId[0], PodEntity.class)
+                                            .blockPosition()
+                                            .above()));
+            if (light < LIT) {
+                throw new AssertionError("the parked wreck is in the dark: light " + light);
+            }
             screenshot(context, "wreck-locator-parked-by-the-console");
         }
     }

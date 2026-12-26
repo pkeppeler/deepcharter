@@ -264,12 +264,12 @@ public class WreckLocatorTest {
                     wreck.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                 }
                 expectEachFinds(helper, town, seekers, lostAt);
-                WorldData.with(server, HangarData.TYPE, unreadableHangar(), () -> {
-                    WreckLocator.Reading reading = WreckLocator.locate(town, seekers.getFirst());
-                    if (reading.dx() == lostAt.getX() - seekers.getFirst().getBlockX()) {
-                        throw failure(helper, "with no readable hangar record the parked wreck is shown: %s", reading);
-                    }
-                });
+                // With no readable record nothing is home. The unowned one wins its tie with the other by its lower X.
+                WorldData.with(
+                        server,
+                        HangarData.TYPE,
+                        unreadableHangar(),
+                        () -> expectEachFinds(helper, town, seekers.subList(0, 1), console.east(21)));
 
                 WreckSightings.forget(server, parked.getUUID());
                 PodEntity towedOut = wreckAt(town, console.east(24), charterOf(helper, owner));
@@ -329,6 +329,15 @@ public class WreckLocatorTest {
             PodEntity own = wreck(level, x, towed, charterOf(helper, owner));
             made.add(own);
             PodTowing.attach(stranger, own);
+            expectFound(helper, WreckLocator.locate(level, pod), towed);
+            PodTowing.detach(own);
+            own.discard();
+            PodEntity kept = wreck(level, x, towed, null);
+            made.add(kept);
+            PodTowing.attach(stranger, kept);
+            expectFound(helper, WreckLocator.locate(level, pod), farther);
+            // A tower that dies keeps the cable and brings nothing in.
+            stranger.setHull(0f);
             expectFound(helper, WreckLocator.locate(level, pod), towed);
         });
     }

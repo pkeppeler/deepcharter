@@ -243,14 +243,16 @@ public final class WreckLocator {
     }
 
     /**
-     * Whether a pod of another crew has {@code wreck} on its cable: for an unowned wreck only that crew can take it
-     * off. A wreck that is not loaded has no cable on record, so it is not asked.
+     * Whether a pod of another crew has {@code wreck} on its cable: that crew is bringing it in. A tower that is itself
+     * a wreck brings nothing in, and may keep the cable for good. A wreck that is not loaded has no cable on record, so
+     * it is not asked.
      */
     private static boolean onAnotherCrewsCable(ServerLevel level, Optional<CharterId> own, PodEntity wreck) {
         return PodTowing.towerId(wreck)
                 // entity-query: a tower that is not loaded has no crew to read, and showing the wreck gates nothing
                 .map(level::getEntity)
                 .filter(tower -> tower instanceof PodEntity pod
+                        && !Wrecks.isWreck(pod)
                         && whose(
                                         level.getServer(),
                                         own,

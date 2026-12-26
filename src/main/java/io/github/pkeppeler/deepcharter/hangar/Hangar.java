@@ -487,6 +487,14 @@ public final class Hangar {
         return wreck.distanceTo(Vec3.atCenterOf(console)) <= HangarTuning.DEFAULT.wreckRadius();
     }
 
+    /** Whether a wreck in the block {@code pos} of {@code level} is home by the colony's console ({@link #isHome}). */
+    public static boolean isByTheColonyConsole(MinecraftServer server, ResourceKey<Level> level, BlockPos pos) {
+        return level == Level.OVERWORLD
+                && consolePos(server)
+                        .filter(console -> isHome(console, Vec3.atBottomCenterOf(pos)))
+                        .isPresent();
+    }
+
     /**
      * Where the wreck {@code pod} is: the pod's block while it is loaded, else where it was last seen. The wreck marker
      * and the objective line both ask this, so they never point at two places.
@@ -574,11 +582,7 @@ public final class Hangar {
      * or before the colony is built.
      */
     private static boolean isAtHome(MinecraftServer server, UUID pod, ResourceKey<Level> level, BlockPos pos) {
-        return level == Level.OVERWORLD
-                && HangarData.readable(server).isPresent()
-                && consolePos(server)
-                        .filter(console -> isHome(console, Vec3.atBottomCenterOf(pos)))
-                        .isPresent();
+        return HangarData.readable(server).isPresent() && isByTheColonyConsole(server, level, pos);
     }
 
     /**
