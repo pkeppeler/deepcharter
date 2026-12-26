@@ -112,9 +112,11 @@ public final class ChargeLauncher {
 
     private ChargeLauncher() {}
 
-    /** Whether {@code player} sits at a launcher. */
-    public static boolean operates(Player player) {
-        return player.getVehicle() instanceof PodEntity pod && PodSeat.isOperator(pod, player);
+    /** Whether a use of {@code charge} by {@code player} fires it: an explosive, from the operator's seat. */
+    static boolean fires(Player player, Consumable charge) {
+        return LooseCharges.isLoose(charge)
+                && player.getVehicle() instanceof PodEntity pod
+                && PodSeat.isOperator(pod, player);
     }
 
     /**
@@ -125,7 +127,7 @@ public final class ChargeLauncher {
         Level level = pod.level();
         Vec3 from = muzzle(pod, operator);
         Vec3 at = from;
-        Vec3 speed = operator.getLookAngle().scale(tuning.speed());
+        Vec3 speed = launchSpeed(operator);
         boolean wet = false;
         // Where it struck a creature on its way, or null.
         Vec3 strike = null;
@@ -143,7 +145,7 @@ public final class ChargeLauncher {
                     level.clip(new ClipContext(at, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, operator));
             boolean lands = hit.getType() == HitResult.Type.BLOCK;
             Vec3 end = lands ? hit.getLocation() : next;
-            EntityHitResult struck = strike == null ? struck(level, pod, operator, at, end, margin(tick)) : null;
+            EntityHitResult struck = strike == null ? struck(level, pod, operator, at, end, margin(tick + 1)) : null;
             if (struck != null) {
                 if (!PodCharge.isCreature(struck.getEntity())) {
                     return new Aim(struck.getLocation(), false, Optional.of(Refusal.IN_THE_WAY));
@@ -193,10 +195,12 @@ public final class ChargeLauncher {
     }
 
     /**
-     * How near a flight passes something and strikes it, {@code tick} ticks out ({@code ProjectileUtil.computeMargin}).
+     * How near a flight passes something and strikes it in its {@code age}th tick, from 1 ({@code
+     * ProjectileUtil.computeMargin}). As it grows, a step can start inside the margin of what the last one just missed,
+     * and vanilla then finds no strike: the charge flies on through, and the aim says so.
      */
-    private static float margin(int tick) {
-        return Math.clamp((tick - 2) / MARGIN_TICKS, 0f, STRIKE_MARGIN);
+    private static float margin(int age) {
+        return Math.clamp((age - 2) / MARGIN_TICKS, 0f, STRIKE_MARGIN);
     }
 
     private static ChargeSite site(Consumable charge, BlockHitResult hit) {
@@ -217,6 +221,10 @@ public final class ChargeLauncher {
     /** Whether a blast at {@code site} costs {@code pod} hull. */
     static boolean reaches(ChargeSite site, PodEntity pod) {
         return PodCharge.reachShare(site.volume(), pod.getBoundingBox(), RepairTuning.DEFAULT.chargeReach()) > 0;
+    }
+
+    private static Vec3 launchSpeed(Player operator) {
+        return operator.getLookAngle().scale(LauncherTuning.DEFAULT.speed());
     }
 
     /** Where a charge leaves the hull: on the operator's line of sight, just inside the pod's box. */
@@ -256,8 +264,7 @@ public final class ChargeLauncher {
             return refusal.get().line();
         }
         Vec3 from = muzzle(pod, operator);
-        Vec3 speed = operator.getLookAngle().scale(LauncherTuning.DEFAULT.speed());
-        level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, charge, from, speed));
+        level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, charge, from, launchSpeed(operator)));
         level.playSound(null, from.x, from.y, from.z, DeepSound.POD_LAUNCHER_FIRE.event(), SoundSource.PLAYERS, 1f, 1f);
         operator.sendOverlayMessage(Component.translatable(
                 "message.deepcharter.repair.launch_fired", PodCharge.seconds(RepairTuning.DEFAULT.dropFuseTicks())));

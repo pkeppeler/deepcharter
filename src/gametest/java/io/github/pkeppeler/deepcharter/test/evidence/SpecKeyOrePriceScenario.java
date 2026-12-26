@@ -41,7 +41,7 @@ import net.minecraft.world.item.ItemStack;
  * the cursor on the dynamite (still {@code chest-slot-hovered}), and the spec sheet key pressed there, which opens the
  * dynamite's sheet over the chest (still {@code sheet-from-hovered-slot}); Escape back to the chest (still
  * {@code escape-back-to-chest}); the key away from any slot, which opens the latest sheet offered, marked LATEST (still
- * {@code latest-away-from-any-slot}); and the repair station's shop with the cursor on the dynamite's row (still
+ * {@code latest-away-from-any-slot}); and the Company Store's shop with the cursor on the dynamite's row (still
  * {@code shop-row-hovered}) and the key pressed there (still {@code sheet-from-shop-row}).
  */
 public class SpecKeyOrePriceScenario extends EvidenceScenario {
@@ -117,12 +117,12 @@ public class SpecKeyOrePriceScenario extends EvidenceScenario {
         shopRow(context, dynamite);
     }
 
-    /** The repair station's shop, the cursor on the dynamite's row, and the key pressed there. */
+    /** The Company Store's shop, the cursor on the dynamite's row, and the key pressed there. */
     private void shopRow(ClientGameTestContext context, Item dynamite) {
         BlockPos at =
                 context.computeOnClient(client -> ClientSession.player(client).blockPosition());
         TerminalView view =
-                new TerminalView(at, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of(), PodChoice.NONE);
+                new TerminalView(at, TerminalTypes.COMPANY_STORE.id(), Optional.empty(), List.of(), PodChoice.NONE);
         context.setScreen(() -> new RepairStationScreen(view));
         ClientWait.screen(context, RepairStationScreen.class);
         RepairStationScreen screen =
@@ -141,7 +141,7 @@ public class SpecKeyOrePriceScenario extends EvidenceScenario {
                     }
                 }
             }
-            throw new AssertionError("no row of the repair station names " + name);
+            throw new AssertionError("no row of the Company Store names " + name);
         });
         CatalogueScene.hover(
                 context, new CatalogueLayout.Rect(row.getX(), row.getY(), row.getWidth(), row.getHeight()));

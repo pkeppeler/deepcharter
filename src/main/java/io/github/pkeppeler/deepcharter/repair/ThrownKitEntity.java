@@ -13,13 +13,13 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Prediction;
@@ -80,10 +80,8 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     private static final double TURN_BACK_KEEPS = 0.3;
     /** How far off the face it struck a turned back item is put, so that it does not strike it again at once. */
     private static final double OFF_THE_FACE = 0.1;
-    /** The decoy's note: a bell high enough to be a lure and loud enough to carry. */
+    /** How far the decoy's ring carries: over 1 it is heard farther off, not louder. */
     private static final float DECOY_VOLUME = 3f;
-
-    private static final float DECOY_PITCH = 1.6f;
     /**
      * How far over a flying pod's feet a dropped charge starts, inside the pod's box, so that it never starts inside
      * the block under it.
@@ -112,8 +110,11 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
      */
     private Optional<CharterId> blaster = Optional.empty();
 
-    /** The pod whose operator fired it (#923), or null for one thrown, dropped or set by hand. */
-    private @Nullable PodEntity launcher;
+    /**
+     * The pod whose operator fired it (#923), or null for one thrown, dropped or set by hand. Its UUID, not the entity:
+     * a pod that is unloaded and comes back is a new one.
+     */
+    private @Nullable UUID launcher;
     /**
      * The creature a fired charge has struck, or null: it is then spent, even when it lands on nothing it can clear.
      */
@@ -145,7 +146,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
             ServerLevel level, PodEntity pod, ServerPlayer operator, Consumable kind, Vec3 from, Vec3 speed) {
         ThrownKitEntity charge = loose(level, operator, kind, RepairTuning.DEFAULT.dropFuseTicks());
         charge.blaster = PodCharge.blasterOf(pod);
-        charge.launcher = pod;
+        charge.launcher = pod.getUUID();
         charge.setPos(from);
         charge.setDeltaMovement(speed);
         return charge;
@@ -360,9 +361,15 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                 "message.deepcharter.repair.struck." + path, creature.getName().getString());
     }
 
-    /** The pod that fired it, while it is still about in this level. */
-    private Optional<PodEntity> firedFrom() {
-        return Optional.ofNullable(launcher).filter(pod -> !pod.isRemoved() && pod.level() == level());
+    /** The pod that fired it, while it is still about in this level and in reach of a blast at {@code blastSite}. */
+    private Optional<PodEntity> launcherInReach(ChargeSite blastSite) {
+        // entity-query: only to warn those aboard: a pod that is not loaded has nobody aboard, and the blast misses it
+        return launcher != null
+                        && level() instanceof ServerLevel server
+                        && server.getEntity(launcher) instanceof PodEntity pod
+                        && ChargeLauncher.reaches(blastSite, pod)
+                ? Optional.of(pod)
+                : Optional.empty();
     }
 
     /**
@@ -374,7 +381,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         if (!PodComponents.mayAccess(pod, charter)) {
             return 0;
         }
-        return pod == launcher ? Math.min(damage, Math.max(0, pod.hull() - HULL_LEFT)) : damage;
+        return pod.getUUID().equals(launcher) ? Math.min(damage, Math.max(0, pod.hull() - HULL_LEFT)) : damage;
     }
 
     /**
@@ -382,7 +389,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
      * is, so that the operator's count does not write over the warning.
      */
     private boolean warnCrew(ChargeSite burning, int ticksLeft) {
-        Optional<PodEntity> pod = firedFrom().filter(fired -> ChargeLauncher.reaches(burning, fired));
+        Optional<PodEntity> pod = launcherInReach(burning);
         if (pod.isPresent() && ticksLeft % WARN_EVERY_TICKS == 0) {
             for (Entity rider : pod.get().getPassengers()) {
                 if (rider instanceof ServerPlayer crew) {
@@ -401,7 +408,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         int seconds = PodCharge.seconds(fuseTicks);
         if (launcher != null) {
             // In reach, the warning to the whole crew speaks instead ({@link #warnCrew}).
-            if (firedFrom().filter(pod -> ChargeLauncher.reaches(stuck, pod)).isEmpty()) {
+            if (launcherInReach(stuck).isEmpty()) {
                 setter.sendOverlayMessage(
                         Component.translatable("message.deepcharter.repair.charge_landed_clear", seconds));
             }
@@ -439,7 +446,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                         RepairRegistry.FLARE_LIGHT,
                         tuning.flare().keepOffBlocks(),
                         level.getGameTime() + tuning.flare().burnTicks());
-                level.playSound(null, spot, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1f, 0.8f);
+                level.playSound(null, spot, DeepSound.LIGHT_FLARE.event(), SoundSource.BLOCKS);
                 stood = true;
                 break;
             }
@@ -462,14 +469,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         }
         if (ticksLanded % decoy.pulseTicks() == 0) {
             level.playSound(
-                    null,
-                    getX(),
-                    getY(),
-                    getZ(),
-                    SoundEvents.BELL_BLOCK,
-                    SoundSource.NEUTRAL,
-                    DECOY_VOLUME,
-                    DECOY_PITCH);
+                    null, getX(), getY(), getZ(), DeepSound.TOOL_DECOY.event(), SoundSource.NEUTRAL, DECOY_VOLUME, 1f);
             level.sendParticles(ParticleTypes.NOTE, getX(), getY() + 0.5, getZ(), 1, 0.2, 0.1, 0.2, 1.0);
         }
     }

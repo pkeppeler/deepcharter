@@ -412,8 +412,8 @@ public final class PodLimpets {
     }
 
     /**
-     * Tells the riders who do not see the pod's gauges, but for {@code told}: the action bar lies over the gauges, which
-     * say it already.
+     * Tells the riders who do not see the pod's gauges, but for {@code told}: the action bar lies over the gauges,
+     * which say it already.
      */
     private static void tellBlind(PodEntity pod, Component line, List<ServerPlayer> told) {
         for (Entity rider : pod.getPassengers()) {

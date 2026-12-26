@@ -36,6 +36,7 @@ final class Hazards {
     private final RealPods.Fit fit;
     private final PodEntity pod;
     private final HullChance hull;
+    private final double ballast;
     private double bricks;
     private double quenches;
     private double quenched;
@@ -50,7 +51,8 @@ final class Hazards {
     /** True with a hopper and a part that takes its bricks. With no such part the pilot dumps the spoil. */
     private final boolean brickMade;
 
-    Hazards(Pilot pilot, RealPods.Fit fit) {
+    Hazards(Pilot pilot, RealPods.Fit fit, double ballast) {
+        this.ballast = ballast;
         this.pilot = pilot;
         this.fit = fit;
         this.pod = fit.pod();
@@ -67,10 +69,10 @@ final class Hazards {
         return hull;
     }
 
-    /** What the hopper's spoil and the rack's bricks weigh now. */
+    /** What the hopper's spoil and the rack's bricks weigh now, and the ballast. */
     double extraMass() {
         PodLiningTuning lining = PodLiningTuning.DEFAULT;
-        return spoil * lining.spoilMass() + bricks * lining.brickMass();
+        return ballast + spoil * lining.spoilMass() + bricks * lining.brickMass();
     }
 
     /** The drill has bored {@code blocks} of waste rock: a hopper keeps them for brick while its bay has room. */
@@ -111,8 +113,8 @@ final class Hazards {
 
     /**
      * Limpets that a dive meets on average (#921) while the drill works {@code seconds} more, by the game's own rolls:
-     * none in the first of them, then one each few seconds of drilling. Each is waited out or shed at its knock, long before it cracks a seal, so it costs time and fuel
-     * ({@link #shedding}) and no hull.
+     * none in the first of them, then one each few seconds of drilling. Each is waited out or shed at its knock, long
+     * before it cracks a seal, so it costs time and fuel ({@link #shedding}) and no hull.
      */
     double limpets(ZoneOre zone, double seconds) {
         LimpetTuning tuning = LimpetTuning.DEFAULT;

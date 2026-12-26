@@ -27,7 +27,8 @@ import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The server's seat assignment (#1088): who sits where in a pod, by UUID, in boarding order (the first is the pilot, see {@link PodSeat}). It is
+ * The server's seat assignment (#1088): who sits where in a pod, by UUID, in seat order (the first is the pilot, see
+ * {@link PodSeat}). It is
  * synced to every client that tracks the pod, so a client reads a rider's role from it and not from the riders it has loaded: a rider whose chunk is
  * still queued is missing from the client's passenger list, but still holds its seat. UUIDs, not entity ids, so a rider the client has not
  * loaded can still be matched when it arrives. The server writes it at the end of a pod tick, only when it changed.
@@ -176,12 +177,14 @@ public final class PodSeats {
         }
         List<UUID> order = order(pod);
         List<UUID> crew = crew(order, operator(pod, order));
-        return crew.isEmpty()
-                ? null
-                : pod.getPassengers().stream()
-                        .filter(rider -> rider.getUUID().equals(crew.getFirst()))
-                        .findFirst()
-                        .orElse(null);
+        return crew.isEmpty() ? null : passenger(pod, crew.getFirst()).orElse(null);
+    }
+
+    /** The passenger of {@code pod} with {@code uuid}, or empty: not aboard, or, on a client, not loaded. */
+    private static Optional<Entity> passenger(PodEntity pod, UUID uuid) {
+        return pod.getPassengers().stream()
+                .filter(rider -> rider.getUUID().equals(uuid))
+                .findFirst();
     }
 
     /**
@@ -196,11 +199,9 @@ public final class PodSeats {
         List<UUID> minding = crew.isEmpty() ? order : crew;
         return minding.isEmpty()
                 ? null
-                : pod.getPassengers().stream()
-                        .filter(rider -> rider.getUUID().equals(minding.getFirst()))
+                : passenger(pod, minding.getFirst())
                         .filter(Player.class::isInstance)
                         .map(Player.class::cast)
-                        .findFirst()
                         .orElse(null);
     }
 
@@ -266,9 +267,7 @@ public final class PodSeats {
                 .findFirst();
         // A client may not have loaded them yet; the server decides.
         return next.isPresent()
-                && pod.getPassengers().stream()
-                        .filter(rider -> rider.getUUID().equals(next.get()))
-                        .allMatch(Player.class::isInstance);
+                && passenger(pod, next.get()).map(Player.class::isInstance).orElse(true);
     }
 
     /** Server only: moves {@code rider} as {@link #offer} says, and returns it: a refusal moves nobody. */

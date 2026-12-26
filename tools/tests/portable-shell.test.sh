@@ -6,7 +6,7 @@
 #   mkfile              BSD only
 #   shasum              perl script, absent on minimal Linux; needs a sha<N>sum fallback on
 #                       the same line or the next
-#   grep '\|' or '\b'    in a basic (no -E, -P or -F) grep, checked only in the tests the pre-push hook runs ('# repo-lint'),
+#   grep '\|', '\+', '\b' in a basic (no -E, -P or -F) grep, continuation lines included, checked only in the tests the pre-push hook runs ('# repo-lint'),
 #                       which a Mac must pass
 # A line may opt out with a trailing: # portable: <reason>   (reason required)
 # Detection is line-based and errs toward over-flagging. Full-line comments are skipped.
@@ -20,9 +20,33 @@ scan() {
   local f
   for f in "$@"; do
     awk '
+      # True when a grep command in text has no -E, -P or -F and a \|, \+ or \b in a word of its own. A command ends at an
+      # unquoted | ; & < > or ) , so the words of a neighbour (a printf, say) are not judged.
+      function basic_grep(text,    rest, n, i, c, quote, word, extended, gnu) {
+        rest = text
+        while (match(rest, /(^|[^[:alnum:]_.-])grep[ \t]/)) {
+          rest = substr(rest, RSTART + RLENGTH)
+          n = length(rest); quote = ""; word = ""; extended = 0; gnu = 0
+          for (i = 1; i <= n + 1; i++) {
+            c = i <= n ? substr(rest, i, 1) : ";"
+            if (quote == "" && index(" \t|;&<>)", c)) {
+              if (word ~ /^-[A-Za-z]*[EPF]/ || word ~ /^--(extended-regexp|perl-regexp|fixed-strings)$/) extended = 1
+              if (word ~ /\\[|+b]/) gnu = 1
+              word = ""
+              if (c == " " || c == "\t") continue
+              break
+            }
+            if (c == "\\" && quote != "\047") { word = word c substr(rest, i + 1, 1); i++; continue }
+            if (quote == "" && (c == "\047" || c == "\"")) quote = c
+            else if (c == quote) quote = ""
+            word = word c
+          }
+          if (gnu && !extended) return 1
+        }
+        return 0
+      }
       function check(text, nexttext) {
         if (text ~ /# portable: [^ ]/) return 0
-        if (marked && text ~ /(^|[^[:alnum:]_.-])grep[ \t]/ && text !~ /grep([ \t]+-[A-Za-z-]+)*[ \t]+-[A-Za-z]*[EPF]/ && text ~ /\\[|b]/) return 1
         if (text ~ /(^|[^[:alnum:]_.-])stat[ \t]+-f/) return 1
         if (text ~ /(^|[^[:alnum:]_.-])sed[ \t]+(-[A-Za-z]+[ \t]+)*(-[A-Za-z]*i[ \t]*|--in-place=)(\047\047|"")/) return 1
         if (text ~ /(^|[^[:alnum:]_.-])date[ \t]+-[jv]/) return 1
@@ -39,8 +63,16 @@ scan() {
         for (i = 1; i <= FNR; i++) {
           if (lines[i] ~ /^[ \t]*#/) continue
           nxt = (i < FNR && lines[i + 1] !~ /^[ \t]*#/) ? lines[i + 1] : ""
-          if (check(lines[i], nxt)) print FILENAME ":" i
+          if (check(lines[i], nxt)) hit[i] = 1
         }
+        # grep reads a command whole, so lines joined by a trailing backslash are judged together and named by the first.
+        for (i = 1; i <= FNR; i = last + 1) {
+          last = i
+          whole = lines[i]
+          while (lines[i] !~ /^[ \t]*#/ && whole ~ /\\$/ && last < FNR) whole = substr(whole, 1, length(whole) - 1) " " lines[++last]
+          if (marked && lines[i] !~ /^[ \t]*#/ && whole !~ /# portable: [^ ]/ && basic_grep(whole)) hit[i] = 1
+        }
+        for (i = 1; i <= FNR; i++) if (i in hit) print FILENAME ":" i
       }
     ' "$f"
   done
@@ -115,8 +147,14 @@ gp="grep"
   echo "$gp -qE 'a|b' f"
   echo "$gp -rnE '\\bx' d"
   echo "$gp -q ab f"
+  echo "$gp -A 3 -E 'a|\\bx' f"
+  echo "printf 'a\\|b\\n' | $gp -q ab"
+  echo "$gp -q 'ab\\+' f"
+  echo "$gp -q \\"
+  echo "  'a\\|b' f"
+  echo "$gp -q 'a|b;\\|c' f; echo done"
 } >"$tmp/marked.sh"
-check "marked test: a basic grep with an alternation or a word boundary is caught" "$(printf '%s\n' "$tmp/marked.sh:"{2,3})" "$(scan "$tmp/marked.sh")"
+check "marked test: a basic grep with an alternation or a word boundary is caught" "$(printf '%s\n' "$tmp/marked.sh:"{2,3,9,10,12})" "$(scan "$tmp/marked.sh")"
 sed 's/^# repo-lint$/# repo-lint: not-run it is not run by the hook/' "$tmp/marked.sh" >"$tmp/unrun.sh"
 check "a test the hook does not run may use them" "" "$(scan "$tmp/unrun.sh")"
 

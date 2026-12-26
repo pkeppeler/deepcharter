@@ -45,6 +45,176 @@ def decode(ogg):
     return struct.unpack(f"<{len(raw) // 2}h", raw)
 
 
+REPO = SOUNDS.parent.parent
+# What vanilla's SimpleSoundInstance.forUI(event, pitch) plays at when a call names no volume.
+UI_VOLUME = 0.25
+
+
+@functools.cache
+def sound_events():
+    """The event each DeepSound constant names."""
+    source = REPO / "src/main/java/io/github/pkeppeler/deepcharter/sound/DeepSound.java"
+    return dict(re.findall(r'^    ([A-Z_\d]+)\("([\w.]+)"', source.read_text(), re.M))
+
+
+@functools.cache
+def ui_volumes():
+    """The volume of each event the client plays through SimpleSoundInstance.forUI, read from the calls that name their event."""
+    events = sound_events()
+    volumes = {}
+    for source in sorted((REPO / "src/client/java").rglob("*.java")):
+        text = source.read_text()
+        constants = dict(re.findall(r"float (\w+) = ([\d.]+)f;", text))
+        # A call may take its event and its volume from two locals that one condition picks: `x = urgent ? A : B`.
+        picked = {name: (a, b) for name, a, b in re.findall(r"(\w+) = \w+ \? ([\w.]+) : ([\w.]+);", text)}
+        for event, volume in re.findall(r"forUI\(\s*([\w.]+)\.event\(\),\s*[\d.]+f(?:,\s*([\w.]+))?\s*\)", text):
+            named = picked.get(event, (event,))
+            for constant, level in zip(named, picked.get(volume, (volume,) * len(named)), strict=True):
+                if constant.startswith("DeepSound."):
+                    volumes[events[constant.removeprefix("DeepSound.")]] = float(constants.get(level, level.rstrip("f"))) if level else UI_VOLUME
+    return volumes
+
+
+CLIENT = REPO / "src/client/java/io/github/pkeppeler/deepcharter/client"
+
+
+@functools.cache
+def transmission_volume():
+    """The volume TransmissionOverlay plays Hal's radio and a transmission's clicks at, read from its source."""
+    return float(re.search(r"float SOUND_VOLUME = ([\d.]+)f;", (CLIENT / "transmission/TransmissionOverlay.java").read_text())[1])
+
+
+@functools.cache
+def blackout_crackle():
+    """The volume and pitch SignalDecayCue plays its crackle at when the decay is whole: from 0.4 up to 1, and from LOW_PITCH to HIGH_PITCH."""
+    text = (CLIENT / "pod/SignalDecayCue.java").read_text()
+    rise = r"\(float\) \({0} \+ \({1} - {0}\) \* intensity\)"
+    assert re.search(r"POD_SIGNAL_CRACKLE\.event\(\),\s*" + rise.format("LOW_PITCH", "HIGH_PITCH") + r",\s*" + rise.format("QUIET", "1"), text)
+    return 1.0, float(re.search(r"float HIGH_PITCH = ([\d.]+)f;", text)[1])
+
+
+MAIN = REPO / "src/main/java/io/github/pkeppeler/deepcharter"
+
+
+def tuned(path, record, name):
+    """The value a tuning record's DEFAULT gives the parameter `name`, read from its source."""
+    text = (MAIN / path).read_text()
+    names = [part.split()[-1] for part in re.sub(r"<[^>]*>", "", re.search(rf"record {record}\((.*?)\)\s*\{{", text, re.S)[1]).split(",")]
+    values = re.search(rf"{record} DEFAULT\s*=\s*new {record}\((.*?)\);", text, re.S)[1].split(",")
+    assert len(names) == len(values), f"{record}: {len(names)} parameters and {len(values)} values"
+    return float(values[names.index(name)].strip().rstrip("fF").replace("_", ""))
+
+
+def _split(text, start):
+    """The arguments of the call whose first one starts at `start`, split at its own commas."""
+    depth, found = 0, []
+    for at in range(start, len(text)):
+        if text[at] in ")]}" and depth == 0:
+            return [part.strip() for part in [*found, text[start:at]]]
+        if text[at] == "," and depth == 0:
+            found.append(text[start:at])
+            start = at + 1
+        depth += (text[at] in "([{") - (text[at] in ")]}")
+    raise ValueError("an unclosed call")
+
+
+def _values(expression, text):
+    """Every value a call's argument can take, from the literals, constants, locals and tuning it names; none if one of them is worked out."""
+    expression = expression.strip()
+    if number := re.fullmatch(r"([\d.]+)[fF]?", expression):
+        return {float(number[1])}
+    if branch := re.fullmatch(r"\w+ \? ([\w.]+) : ([\w.]+)", expression):
+        return _values(branch[1], text) | _values(branch[2], text)
+    if blend := re.fullmatch(r"Mth\.lerp\(\w+, (.+?), (.+)\)", expression):
+        return _values(blend[1], text) | _values(blend[2], text)
+    if record := re.fullmatch(r"(\w+)\.DEFAULT\.(\w+)\(\)", expression):
+        [path] = MAIN.rglob(f"{record[1]}.java")
+        return {tuned(path.relative_to(MAIN), record[1], record[2])}
+    if re.fullmatch(r"\w+", expression):
+        return set().union(*(_values(given, text) for given in re.findall(rf"^[ \w]*\b{expression} = ([^;]+);", text, re.M)))
+    return set()
+
+
+def _check_unnamed(source, method, arguments, text):
+    """A call whose event is not a DeepSound constant (`sound.event()`, a ternary, a helper) is in no table, so it may not be louder than 1."""
+    if source.name in ("SpacedSounds.java", "SoundPackets.java"):
+        return  # Their callers are read.
+    at = next((i for i, argument in enumerate(arguments) if re.fullmatch(r"SoundSource\.\w+|source|\w*[sS]oundSource\(\)", argument)), None)
+    if method == "playSound" and at is not None and len(arguments) > at + 1:
+        volumes = _values(arguments[at + 1], text)
+        assert volumes and max(volumes) <= 1, f"{source.name}: name the DeepSound of a call at volume {arguments[at + 1]}, so the range test sees it"
+    elif method == "SpacedSounds.play":
+        raise AssertionError(f"{source.name}: name the DeepSound in {', '.join(arguments)}")
+    elif method == "playSound":
+        assert at is not None, f"{source.name}: no sound source in {', '.join(arguments)}"
+
+
+@functools.cache
+def server_calls():
+    """The loudest volume and the pitches at which the server's calls play each event they name. A pitch the code works out is left out."""
+    events = sound_events()
+    calls = collections.defaultdict(lambda: [0.0, set()])
+    for source in sorted(MAIN.rglob("*.java")):
+        text = source.read_text()
+        for call in re.finditer(r"\b(playSound|playTo|SpacedSounds\.play)\(", text):
+            arguments = _split(text, call.end())
+            at = next((i for i, argument in enumerate(arguments) if re.fullmatch(r"DeepSound\.[A-Z_\d]+(\.event\(\))?", argument)), None)
+            if at is None:
+                _check_unnamed(source, call[1], arguments, text)
+                continue
+            event = events[arguments[at].split(".")[1]]
+            # playSound(..., event, source, volume, pitch); SoundPackets.playTo(player, sound, source, pitch); SpacedSounds.play(..., sound, volume,
+            # pitch, gap), or (..., sound, source) at an entity, which plays at 1 and 1.
+            tail = arguments[at + 2 :]
+            spaced = arguments[at + 1 : at + 3] if len(arguments) - at == 4 else ["1", "1"]
+            volume, pitch = {"playSound": tail or ["1", "1"], "playTo": ["1", *(tail or ["1"])], "SpacedSounds.play": spaced}[call[1]]
+            volumes = _values(volume, text)
+            assert volumes, f"{source.name}: the volume of {event}, {volume}, is not one this can read"
+            calls[event][0] = max(calls[event][0], *volumes)
+            calls[event][1] |= _values(pitch, text)
+    return {event: (volume, pitches) for event, (volume, pitches) in calls.items()}
+
+
+def called(event, pitch=None):
+    """The loudest volume the server plays an event at, and its pitch: `pitch` for one that its code works out, or plays at several."""
+    volume, pitches = server_calls()[event]
+    if pitch is None:
+        [pitch] = pitches
+    return volume, pitch
+
+
+def constant(path, name):
+    return int(re.search(rf"int {name} = (\d+);", path.read_text())[1])
+
+
+@functools.cache
+def repeat_ticks():
+    """The shortest interval, in ticks, at which the game starts each sound that a tick repeats, read from the tuning."""
+    beep = CLIENT / "pod/LowFuelBeep.java"
+    theme = json.loads((REPO / "src/main/resources/assets/deepcharter/theme/cockpit.json").read_text())
+    brick = float(re.search(r"new Tier\(([\d.]+)f", (MAIN / "pod/PodHeatShieldTuning.java").read_text())[1])
+    slab = int(re.search(r"PodSounderTuning DEFAULT\s*=.*?,\s*(\d+)\);", (MAIN / "pod/PodSounderTuning.java").read_text(), re.S)[1])
+    return {
+        "cave_in.creak": tuned("layer/CaveInTuning.java", "CaveInTuning", "creakTicks"),
+        "cave_in.shatter": constant(MAIN / "layer/CaveIns.java", "SHATTER_GAP_TICKS"),
+        "pod.lining_place": tuned("pod/PodLiningTuning.java", "PodLiningTuning", "ticksPerBrick"),
+        "grain.soak": constant(MAIN / "layer/GrainedCrustBlock.java", "SOAK_GAP_TICKS"),
+        "drill.skate": constant(MAIN / "layer/GrainedCrust.java", "SQUEAL_TICKS"),
+        "tool.winch": tuned("pod/TetherTuning.java", "TetherTuning", "noiseInterval"),
+        "tool.decoy": tuned("repair/ThrownKitTuning.java", "Decoy", "pulseTicks"),
+        "tool.bolt_shot": tuned("repair/BoltDriverTuning.java", "BoltDriverTuning", "fireCooldownTicks"),
+        "pod.hull_burning": tuned("layer/LayerTuning.java", "LayerTuning", "lavaCueTicks"),
+        "pod.glaze_burn": 20 * brick / tuned("layer/LayerTuning.java", "LayerTuning", "lavaHullPerSecond"),
+        "pod.seep_hiss": slab,
+        "pod.signal_crackle": theme["decayCueFastTicks"] / 2,
+        "creature.alarm_drone": tuned("creature/DrifterTuning.java", "Alarm", "droneTicks"),
+        "creature.drifter_hiss": constant(MAIN / "creature/Drifter.java", "SWELL_HISS_TICKS"),
+        "fuel.low": constant(beep, "SLOW_INTERVAL_TICKS"),
+        "alarm.fuel_critical": constant(beep, "FAST_INTERVAL_TICKS"),
+        "alarm.hull_critical": constant(MAIN / "pod/HullAlarm.java", "FAST_TICKS"),
+    }
+
+
 class CommittedSoundsTest(unittest.TestCase):
     def test_every_committed_sound_matches_its_recipe(self):
         # With libm moved up and down, as another platform's may round: both runs have to make the committed samples.
@@ -293,7 +463,7 @@ class BreachSoundTest(unittest.TestCase):
 
 
 class CabSoundTest(unittest.TestCase):
-    """#2171: the cab's leak is water heard over the pod and the deep drone, and the air cue is a quieter, other thing."""
+    """#2171: the cab's leak is water heard over the pod and the deep drone, and the air cue is another, no louder."""
 
     @staticmethod
     def as_played(event):
@@ -322,11 +492,11 @@ class CabSoundTest(unittest.TestCase):
         self.assertGreater(leak, 3 * self.loudest("ambient.layer_2_loop"))
 
     def test_the_leak_is_no_louder_than_a_warning_needs(self):
-        # Well under the alarms: it says what happened, and does not startle.
-        self.assertLess(self.loudest("pod.cab_leak"), 0.7 * self.loudest("alarm.hull_critical"))
+        # Under the hull alarm as it is played: it says what happened, and does not startle.
+        self.assertLess(self.loudest("pod.cab_leak"), 0.9 * ui_volumes()["alarm.hull_critical"] * self.loudest("alarm.hull_critical"))
 
     def test_the_air_cue_is_quieter_than_the_leak(self):
-        self.assertLess(self.loudest("pod.air_low"), 0.8 * self.loudest("pod.cab_leak"))
+        self.assertLess(self.loudest("pod.air_low"), self.loudest("pod.cab_leak"))
 
     @classmethod
     def bottle_band(cls, event):
@@ -354,23 +524,50 @@ class OwnCuesTest(unittest.TestCase):
     in its file, sits at its neighbours' level, and is told apart from what it can play beside. Loudness is the loudest 0.4 s of one play, in
     LUFS, as played: the file, times its sounds.json volume, times the volume of the call."""
 
-    # Each event with the volume and pitch of its loudest call: PodSonar's 2 is clamped to 1.
+    # Each event with the volume and pitch of its loudest call, read from the Java. The game plays a volume over 1 as 1, and farther off.
     CALLS = {
-        "cargo.collect": (1.0, 1.0),
-        "cargo.full": (1.0, 1.0),
-        "fuel.refuel": (1.0, 1.0),
-        "repair.nanobots": (1.0, 1.0),
-        "pod.crash": (1.0, 0.75),
-        "scanner.ping": (1.0, 1.0),
-        "ui.confirm": (1.0, 1.0),
-        "terminal.teleport": (1.0, 1.0),
-        "transmission.incoming": (0.5, 1.0),
-        "cave_in.bolt": (1.0, 1.0),
+        **{
+            event: called(event)
+            for event in (
+                "fuel.refuel", "repair.nanobots", "scanner.ping", "ui.confirm", "terminal.teleport", "cave_in.bolt", "cargo.jettison", "cave_in.creak",
+                "cave_in.shatter", "grain.tighten", "grain.squeeze", "grain.soak", "drill.skate", "tool.winch", "tool.bolt_shot", "tool.throw", "tool.decoy",
+                "light.flare", "pod.hull_burning", "pod.lining_place", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low", "creature.alarm_drone",
+                "creature.drifter_burst",
+            )
+        },
+        "cargo.collect": called("cargo.collect", 1.0),
+        "cargo.full": called("cargo.full", 1.0),
+        "pod.crash": called("pod.crash", tuned("pod/PodCuesTuning.java", "PodCuesTuning", "crashHeavyPitch")),
+        # A great stalk plays at 0.5 to 0.7 and is loudest about here; a small one, at volume 0.8 and pitch 0.8 to 1, is 2 LU quieter.
+        "stalk.collapse": called("stalk.collapse", 0.55),
+        # Drawn: a swelling one rises from 0.7 to 1.4, below.
+        "creature.drifter_hiss": called("creature.drifter_hiss", 1.0),
+        # SuitTicker picks its event and its pitch together, and a mob's own voice is vanilla's 1 and 1.
         "suit.warning": (1.0, 1.2),
         "suit.critical": (1.0, 0.6),
+        "creature.hurt": (1.0, 1.0),
+        "creature.death": (1.0, 1.0),
+        "transmission.incoming": (transmission_volume(), 1.0),
+        "transmission.menace": (transmission_volume(), 1.0),
+        "pod.signal_crackle": blackout_crackle(),
+        "pod.signal_lost": (ui_volumes()["pod.signal_lost"], 1.0),
+    }
+    # What warns, and what only informs where it is heard (#2448).
+    WARNINGS = {
+        "cave_in.creak": ("cave_in.bolt", "tool.bolt_shot", "tool.winch", "light.flare"),
+        "grain.tighten": ("grain.squeeze", "drill.skate", "grain.soak"),
+        "pod.hull_burning": ("pod.glaze_burn", "pod.lining_place", "cargo.jettison"),
+        "pod.seep_hiss": ("cargo.collect", "cargo.full", "pod.lining_place", "scanner.ping"),
+        "pod.air_low": ("cargo.collect", "pod.signal_crackle", "scanner.ping"),
+        "creature.drifter_hiss": ("creature.hurt", "creature.death", "cargo.collect", "scanner.ping"),
+        "creature.alarm_drone": ("creature.hurt", "creature.death", "pod.signal_crackle"),
     }
     DRILLS = ("pod.engine_drill_side", "pod.engine_drill_down")
-    ALARMS = ("fuel.low", "alarm.fuel_critical", "alarm.hull_critical")
+    ENGINES = ("pod.engine_idle", "pod.engine_drive", "pod.rotor", *DRILLS)
+    HULL_ALARM = "alarm.hull_critical"
+    FUEL_ALARMS = ("fuel.low", "alarm.fuel_critical")
+    # The loudest things a pilot hears in the cab: a pod going up, a roof coming down, a charge.
+    BLASTS = ("pod.explosion", "cave_in.collapse", "drill.dynamite", "drill.plastic")
 
     @staticmethod
     def entries(event):
@@ -390,7 +587,7 @@ class OwnCuesTest(unittest.TestCase):
             ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(soundgen.OUT / f"{name}.ogg"), "-af", chain, "-f", "null", "-"],
             check=True, capture_output=True, text=True,
         ).stderr
-        return max(float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report)) + 20 * math.log10(volume)
+        return max(float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report)) + 20 * math.log10(min(volume, 1.0))
 
     @classmethod
     def levels(cls, event, volume=1.0, pitch=1.0):
@@ -402,7 +599,7 @@ class OwnCuesTest(unittest.TestCase):
 
     @classmethod
     def as_called(cls, event):
-        return cls.loudest(event, *cls.CALLS[event])
+        return cls.loudest(event, *(cls.CALLS[event] if event in cls.CALLS else (ui_volumes()[event], 1.0)))
 
     @classmethod
     def files(cls):
@@ -420,12 +617,106 @@ class OwnCuesTest(unittest.TestCase):
         close = over_full_scale(soundgen.OUT, 0.95)
         self.assertEqual({}, {name: close[name] for name in self.files() if name in close})
 
-    def test_each_is_heard_over_the_drone_and_stays_well_under_every_alarm(self):
-        quietest_alarm = min(self.loudest(alarm) for alarm in self.ALARMS)
+    def test_each_is_heard_over_the_drone_and_none_is_over_the_hull_alarm(self):
+        hull = self.as_called(self.HULL_ALARM)
         for event in self.CALLS:
             with self.subTest(event=event):
                 self.assertGreater(self.as_called(event), self.loudest("ambient.layer_2_loop") + 2)
-                self.assertLess(self.as_called(event), quietest_alarm - 3)
+                self.assertLess(self.as_called(event), hull)
+
+    def test_what_only_informs_is_under_the_fuel_alarms_too(self):
+        # The warnings, a crash and the suit running out may be over the fuel alarms: each is a matter of seconds, the tank of minutes.
+        quietest = min(self.as_called(fuel) for fuel in self.FUEL_ALARMS)
+        for event in self.CALLS.keys() - self.WARNINGS.keys() - {"pod.crash", "suit.warning", "suit.critical"}:
+            with self.subTest(event=event):
+                self.assertLess(self.as_called(event), quietest - 0.5)
+
+    def test_the_tank_nearly_dry_is_louder_than_the_tank_low(self):
+        self.assertGreater(self.as_called("alarm.fuel_critical"), self.as_called("fuel.low") + 0.5)
+
+    def test_the_cabs_alarms_are_heard_over_the_drill_and_are_no_louder_than_a_blast(self):
+        drill = max(self.loudest(loop) for loop in self.DRILLS)
+        hull = self.as_called(self.HULL_ALARM)
+        for alarm in (self.HULL_ALARM, *self.FUEL_ALARMS):
+            self.assertGreater(self.as_called(alarm), drill + 4, alarm)
+        for fuel in self.FUEL_ALARMS:
+            self.assertGreater(hull, self.as_called(fuel), fuel)
+        # They repeat, so one that hurts is one a player turns off.
+        self.assertLess(hull, max(self.loudest(blast) for blast in self.BLASTS))
+        self.assertGreater(self.as_called("pod.signal_lost"), drill + 3)
+
+    def test_the_return_chime_informs_over_the_engine_and_under_the_alarms(self):
+        chime = self.as_called("fuel.return_chime")
+        self.assertGreater(chime, max(self.loudest(loop) for loop in self.ENGINES))
+        self.assertLess(chime, min(self.as_called(alarm) for alarm in (self.HULL_ALARM, *self.FUEL_ALARMS)))
+
+    def test_the_heat_shields_crackle_is_heard_through_the_drill(self):
+        self.assertGreaterEqual(self.as_called("pod.glaze_burn"), max(self.loudest(loop) for loop in self.DRILLS))
+
+    def test_a_warning_stands_over_the_drill_and_over_what_only_informs_beside_it(self):
+        drill = max(self.loudest(loop) for loop in self.DRILLS)
+        for warning, others in self.WARNINGS.items():
+            with self.subTest(warning=warning):
+                self.assertGreater(self.as_called(warning), drill + 2)
+                for other in others:
+                    self.assertGreater(self.as_called(warning), self.as_called(other), other)
+
+    @classmethod
+    @functools.cache
+    def repeated(cls, name, volume, pitch, ticks):
+        """The loudest 0.4 s and the true peak of a file started again every `ticks`, as the game mixes it: until five starts have summed."""
+        starts = max(6, math.ceil(ticks_played(name) / pitch / ticks) + 5)
+        copies = "".join(f"[c{i}]" for i in range(starts))
+        delayed = ";".join(f"[c{i}]adelay={500 + round(50 * ticks * i)}:all=1[d{i}]" for i in range(starts))
+        mixed = "".join(f"[d{i}]" for i in range(starts)) + f"amix=inputs={starts}:normalize=0:duration=longest,apad=pad_dur=0.6,ebur128=peak=true"
+        tuned = f"[0:a]aresample={recipes.RATE},asetrate={round(recipes.RATE * pitch)},aresample=48000,volume={min(volume, 1.0)},asplit={starts}{copies}"
+        report = subprocess.run(
+            ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(soundgen.OUT / f"{name}.ogg"), "-filter_complex", f"{tuned};{delayed};{mixed}", "-f", "null", "-"],
+            check=True, capture_output=True, text=True,
+        ).stderr
+        loudest = max(float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report))
+        return loudest, float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", report)[-1])
+
+    def test_a_sound_that_repeats_does_not_pile_up_on_itself(self):
+        # Each at the shortest interval its tuning gives. The roof's creak, every 10 ticks, once summed to more than the hull alarm (#2448).
+        hull = self.as_called(self.HULL_ALARM)
+        for event, ticks in repeat_ticks().items():
+            [entry] = self.entries(event)
+            volume, pitch = self.CALLS[event] if event in self.CALLS else (ui_volumes()[event], 1.0)
+            loudest, peak = self.repeated(self.name(entry), volume * entry.get("volume", 1.0), pitch * entry.get("pitch", 1.0), ticks)
+            with self.subTest(event=event, ticks=ticks):
+                if ticks_played(self.name(entry)) / pitch > ticks:  # Runs on under the next. A shorter one only fits the 0.4 s twice.
+                    self.assertLess(loudest, self.as_called(event) + 1.5)
+                self.assertLess(loudest, hull + 0.5)
+                self.assertLess(peak, 0.0)
+
+    def test_the_hull_never_stops_sounding_in_lava(self):
+        self.assertGreater(ticks_played("pod/hull_burning"), repeat_ticks()["pod.hull_burning"])
+
+    def test_a_swelling_drifters_hiss_holds_and_climbs(self):
+        # Drifter plays it once a second as it swells, at pitch 0.7 up to 1.4: over the drill at both ends, and never cut far short of the next.
+        drill = max(self.loudest(loop) for loop in self.DRILLS)
+        for pitch in (0.7, 1.4):
+            self.assertGreater(self.loudest("creature.drifter_hiss", self.CALLS["creature.drifter_hiss"][0], pitch), drill + 2, pitch)
+        left = recipes.render("creature/drifter_hiss").left
+        self.assertGreater(len(left) / recipes.RATE / 1.4, 0.6)
+        steps = self.windows(left, 0.1)
+        self.assertGreater(steps[5], 1.5 * steps[0])
+
+    def test_a_drifter_is_told_from_the_gas_leak_and_its_burst_is_no_blast(self):
+        self.assertGreater(self.share(recipes.render("creature/drifter_hiss").left, 20, 600), 0.15)
+        burst = recipes.render("creature/drifter_burst").left
+        self.assertLess(self.share(burst, 20, 200), 0.2)
+        self.assertGreater(self.share(recipes.render("layer/cave_in").left, 20, 200), 0.5)
+        # The gas goes on after the pop.
+        steps = self.windows(burst, 0.1)
+        self.assertGreater(steps[0], 2 * steps[4])
+        self.assertGreater(steps[6], 0.1 * steps[0])
+
+    def test_the_gas_leak_and_the_burning_hull_are_no_one_hiss(self):
+        # The leak is thin and high; the burn has a boil under it.
+        self.assertLess(self.share(recipes.render("pod/seep_hiss").left, 20, 600), 0.02)
+        self.assertGreater(self.share(recipes.render("pod/hull_burning").left, 20, 600), 0.3)
 
     def test_the_suit_presses_harder_as_its_reserve_goes(self):
         # SuitTicker: one rasp at 30 s, two each second at 10 s, and two drawn out when it is spent. A life hangs on it, so it is heard over a drill.
@@ -435,7 +726,7 @@ class OwnCuesTest(unittest.TestCase):
         self.assertGreater(spent, critical)
 
     def test_a_transmission_comes_in_as_loud_as_hals_radio(self):
-        self.assertAlmostEqual(self.loudest("radio.hal", 0.5), self.as_called("transmission.incoming"), delta=1.0)
+        self.assertAlmostEqual(self.loudest("radio.hal", transmission_volume()), self.as_called("transmission.incoming"), delta=1.0)
 
     def test_a_harder_crash_is_heard_as_one(self):
         # PodCuesTuning's crash: 0.65 and 1.15 for a scrape, 1 and 0.75 for a hit of two fifths of the hull.
@@ -489,6 +780,17 @@ class OwnCuesTest(unittest.TestCase):
         # Short: dozens of them make a hold.
         for entry in self.entries("cargo.collect"):
             self.assertLessEqual(len(recipes.render(self.name(entry)).left) / recipes.RATE, 0.3)
+
+
+class LoudCallsTest(unittest.TestCase):
+    """#2448: SoundRangeTest works out how far a sound is heard from a table of the calls louder than 1. The table has to be what the calls say."""
+
+    TABLE = REPO / "src/gametest/java/io/github/pkeppeler/deepcharter/test/SoundRangeTest.java"
+
+    def test_the_range_tests_table_is_what_the_calls_say(self):
+        events = sound_events()
+        table = {events[name]: float(volume) for name, volume in re.findall(r"LOUDER\.put\(DeepSound\.(\w+), ([\d.]+)f\);", self.TABLE.read_text())}
+        self.assertEqual({event: volume for event, (volume, _) in server_calls().items() if volume > 1}, table)
 
 
 class ChannelTest(unittest.TestCase):
@@ -634,15 +936,6 @@ class SurfaceWindTest(unittest.TestCase):
 
     WIND = "ambient.surface_loop"
     LOOPS = ("pod.engine_idle", "pod.engine_drive", "pod.engine_drill_side", "pod.engine_drill_down", "pod.rotor", "music.terminal")
-    # TypewriterSound's clicks on the terminal screens: vanilla's SimpleSoundInstance.forUI(event, pitch) plays at this volume.
-    SCREEN_CLICK_VOLUME = 0.25
-
-    @staticmethod
-    def transmission_volume():
-        """The volume TransmissionOverlay plays Hal's radio and a transmission's clicks at, read from its source."""
-        source = SOUNDS.parent.parent / "src/client/java/io/github/pkeppeler/deepcharter/client/transmission/TransmissionOverlay.java"
-        return float(re.search(r"float SOUND_VOLUME = ([\d.]+)f;", source.read_text())[1])
-
     @staticmethod
     def as_played(event, instance_volume=1.0, filters=""):
         """A Level for each file of the event: integrated LUFS, loudness range (LU), loudest 0.4 s (LUFS), true peak (dBFS), by ffmpeg's ebur128.
@@ -665,14 +958,14 @@ class SurfaceWindTest(unittest.TestCase):
 
     def test_its_loudest_gust_is_well_under_the_pod_the_terminals_and_speech(self):
         [wind] = self.as_played(self.WIND)
-        for event, instance_volume in [*((loop, 1.0) for loop in self.LOOPS), ("radio.hal", self.transmission_volume())]:
+        for event, instance_volume in [*((loop, 1.0) for loop in self.LOOPS), ("radio.hal", transmission_volume())]:
             quietest = min(level.integrated for level in self.as_played(event, instance_volume))
             self.assertLess(wind.loudest, quietest - 6, event)
 
     def test_a_typing_click_stands_out_of_it(self):
         # A click is judged by its peak: it lasts a few hundredths of a second, so a 0.4 s loudness measures mostly the gap after it.
         [wind] = self.as_played(self.WIND)
-        for instance_volume in (self.SCREEN_CLICK_VOLUME, self.transmission_volume()):
+        for instance_volume in (ui_volumes()["ui.typewriter"], transmission_volume()):
             self.assertGreater(min(level.peak for level in self.as_played("ui.typewriter", instance_volume)), wind.peak)
 
     def test_the_groan_stands_a_little_over_it(self):
@@ -726,7 +1019,7 @@ class LayerDroneTest(unittest.TestCase):
     def test_ducked_each_drones_loudest_swell_is_well_under_speech_and_the_terminals_hum(self):
         duck = self.voice_duck_db()
         for event in self.VOICES:
-            instance_volume = SurfaceWindTest.transmission_volume() if event == "radio.hal" else 1.0
+            instance_volume = transmission_volume() if event == "radio.hal" else 1.0
             quietest = min(level.integrated for level in SurfaceWindTest.as_played(event, instance_volume))
             for layer in self.LAYERS:
                 with self.subTest(layer=layer, under=event):

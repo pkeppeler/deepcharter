@@ -95,6 +95,6 @@ public final class Dives {
     private static Dive typical(RealPods.Fit fit, int layer, int index, ZoneOre zone) {
         double rows = CampaignBands.layer(layer).height()
                 / (double) EarlyRunModel.zoneNames(layer).size();
-        return Dive.run(Pilot.TYPICAL, fit, layer, zone, index * rows, rows, 0, null, Prices.AS_THEY_ARE);
+        return Dive.run(Pilot.TYPICAL, fit, layer, zone, index * rows, rows, 0, null, Prices.AS_THEY_ARE, 0);
     }
 }

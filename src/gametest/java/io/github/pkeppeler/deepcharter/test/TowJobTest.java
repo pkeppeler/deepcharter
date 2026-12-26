@@ -420,6 +420,8 @@ public class TowJobTest {
     // The yard lies under the dig yard, where other tests dive, so the ground is put back when this test ends (#2334).
     private static void freshYard(GameTestHelper helper) {
         server(helper).getDataStorage().computeIfAbsent(TowJobData.TYPE).forget();
+        // Cut progress is kept by shaft, so a test that died mid-cut would leave the next one a half-cut shaft.
+        TowJob.forgetCutting();
         List<TowJobSite> sites = TowJobSite.all(server(helper));
         TowJobSite first = sites.getFirst();
         TowJobSite last = sites.getLast();
@@ -703,63 +705,103 @@ public class TowJobTest {
         look(near);
         expect(helper, !near.isRemoved(), "a wreck on a tug's cable waits for the tug to dock");
         PodEvents.AFTER_TICK.invoker().afterTick(tug);
-        steps.when(
+        steps.when(helper, "the tug to dock", tug::isRemoved, () -> {
+            look(near);
+            expect(helper, !near.isRemoved(), "the wreck's pay waits until the tug's lines are read");
+            steps.when(
+                    helper,
+                    "the wreck to be delivered",
+                    near::isRemoved,
+                    () -> delivered(helper, hauler, before, funded));
+        });
+    }
+
+    private static void delivered(GameTestHelper helper, MockPlayer hauler, Set<UUID> before, long funded) {
+        BlockPos anchor = hangarAnchor(helper);
+        expect(
                 helper,
-                "the tug to dock and the wreck to be delivered",
-                () -> near.isRemoved() && tug.isRemoved(),
-                () -> {
-                    expect(helper, tug.isRemoved(), "the tug docked and was used up");
-                    expect(
-                            helper,
-                            balance(helper, hauler) - funded == HangarTuning.DEFAULT.jobBounty(),
-                            "the pay comes once: %s to %s",
-                            funded,
-                            balance(helper, hauler));
-                    expect(helper, count(hauler.player(), Building.PAY_OFFICE.fuse()) == 1, "the hauler has the fuse");
-                    expect(
-                            helper,
-                            FuseFinds.get(server(helper)).turnedUp(Building.PAY_OFFICE),
-                            "so the upgrade terminal sells a replacement from now on");
-                    expect(
-                            helper,
-                            !server(helper)
-                                    .overworld()
-                                    .getEntitiesOfClass(
-                                            ItemEntity.class,
-                                            new AABB(anchor).inflate(12),
-                                            item -> item.getItem().is(OreRegistry.item(OreType.IRONIUM)))
-                                    .isEmpty(),
-                            "what was stowed in her is left behind, not taken with her");
-                    expect(
-                            helper,
-                            server(helper)
-                                            .overworld()
-                                            .getEntitiesOfClass(
-                                                    ItemEntity.class,
-                                                    new AABB(anchor).inflate(12),
-                                                    item -> item.getItem().is(SlagBrick.item()))
-                                            .stream()
-                                            .mapToInt(item -> item.getItem().getCount())
-                                            .sum()
-                                    == 7,
-                            "so is the brick a member put in her rack");
-                    withFreshWorld(helper, () -> {
-                        BlockPos again = console(helper, hauler);
-                        expectRefused(helper, act(hauler.player(), again, TowJob.TAKE_JOB), "the job a second time");
-                        expect(
-                                helper,
-                                job(helper, hauler, again).state() == HangarView.JobState.NONE,
-                                "done is not offered");
-                        clearFloor(helper);
-                    });
-                    discardOwn(helper, before, hauler);
-                    server(helper)
-                            .overworld()
-                            .getEntitiesOfClass(ItemEntity.class, new AABB(anchor).inflate(8))
-                            .forEach(Entity::discard);
-                    hauler.leave();
-                    helper.succeed();
-                });
+                balance(helper, hauler) - funded == HangarTuning.DEFAULT.jobBounty(),
+                "the pay comes once: %s to %s",
+                funded,
+                balance(helper, hauler));
+        expect(helper, count(hauler.player(), Building.PAY_OFFICE.fuse()) == 1, "the hauler has the fuse");
+        expect(
+                helper,
+                FuseFinds.get(server(helper)).turnedUp(Building.PAY_OFFICE),
+                "so the upgrade terminal sells a replacement from now on");
+        expect(
+                helper,
+                !server(helper)
+                        .overworld()
+                        .getEntitiesOfClass(
+                                ItemEntity.class,
+                                new AABB(anchor).inflate(12),
+                                item -> item.getItem().is(OreRegistry.item(OreType.IRONIUM)))
+                        .isEmpty(),
+                "what was stowed in her is left behind, not taken with her");
+        expect(
+                helper,
+                server(helper)
+                                .overworld()
+                                .getEntitiesOfClass(
+                                        ItemEntity.class,
+                                        new AABB(anchor).inflate(12),
+                                        item -> item.getItem().is(SlagBrick.item()))
+                                .stream()
+                                .mapToInt(item -> item.getItem().getCount())
+                                .sum()
+                        == 7,
+                "so is the brick a member put in her rack");
+        withFreshWorld(helper, () -> {
+            BlockPos again = console(helper, hauler);
+            expectRefused(helper, act(hauler.player(), again, TowJob.TAKE_JOB), "the job a second time");
+            expect(helper, job(helper, hauler, again).state() == HangarView.JobState.NONE, "done is not offered");
+            clearFloor(helper);
+        });
+        discardOwn(helper, before, hauler);
+        server(helper)
+                .overworld()
+                .getEntitiesOfClass(ItemEntity.class, new AABB(anchor).inflate(8))
+                .forEach(Entity::discard);
+        hauler.leave();
+        helper.succeed();
+    }
+
+    // Another charter's tug docking is no reason to hold this charter's pay back (#2484).
+    @GameTest(environment = "deepcharter-test:tow_job_g", maxTicks = JOB_TICKS)
+    public void anotherChartersDockingTugDoesNotHoldBackTheJobsPay(GameTestHelper helper) {
+        inHangarAndYard(
+                helper,
+                (before, steps) -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer hauler = member(helper, "JobWaiting");
+                    MockPlayer other = member(helper, "JobDocking");
+                    BlockPos console = console(helper, hauler);
+                    FoundingMoleHangarTest.stand(helper, other, console);
+                    reachLayerOne(helper, hauler);
+                    expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
+                    whenLaid(helper, steps, () -> dockThenDeliver(helper, steps, hauler, other), hauler);
+                }));
+    }
+
+    private static void dockThenDeliver(GameTestHelper helper, Steps steps, MockPlayer hauler, MockPlayer other) {
+        PodEntity tug = spawn(server(helper).overworld(), PodRegistry.TUG, Vec3.atBottomCenterOf(hangarAnchor(helper)));
+        dockEmpty(helper, steps, other, tug, () -> {
+            long start = balance(helper, hauler);
+            PodEntity home =
+                    bringToTheBay(helper, wrecksOf(helper, idOf(helper, hauler)).getFirst());
+            look(home);
+            expect(
+                    helper,
+                    home.isRemoved() && balance(helper, hauler) - start == HangarTuning.DEFAULT.jobBounty(),
+                    "the wreck is paid for at once: removed %s, paid %s",
+                    home.isRemoved(),
+                    balance(helper, hauler) - start);
+            hauler.leave();
+            other.leave();
+            clearFloor(helper);
+            helper.succeed();
+        });
     }
 
     // A tier 1 locator on the charter's own pod, up the shaft from the chamber, points down to the job's wreck.

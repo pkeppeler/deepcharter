@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.ArmPayload;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
@@ -147,8 +148,8 @@ public class LimpetTest {
         }
 
         /**
-         * Puts the pod's limpets in the state given, each {@code pastCrack} seconds past its crack (or short of it), the
-         * cab leaking for as long.
+         * Puts the pod's limpets in the state given, each {@code pastCrack} seconds past its crack (or short of it),
+         * the cab leaking for as long.
          */
         void grips(int pastCrack, HullSpot... spots) {
             List<Grip> grips = Arrays.stream(spots)
@@ -1025,6 +1026,39 @@ public class LimpetTest {
                     ServerPlayer again =
                             dive.level.getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
                     expect(helper, !SuitLimpet.on(again), "the next life starts with a clean suit");
+                    end(into).run();
+                });
+    }
+
+    /** A blast shuts one that is on its way, and does nothing to one that is sealed on, nor through it to the hull. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aBlastShutsOneOnItsWayAndMovesNoneThatIsSealedOn(GameTestHelper helper) {
+        Dive[] into = {null};
+        dive(helper, 25, PodRegistry.BADGER, Map.of(), 1, into)
+                .thenExecute(() -> into[0].pilot().setInput(SPRINT))
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    expect(helper, dive.sends(dive.pod), "one should come");
+                    PodLimpets.settle(dive.pod, HullSpot.LEFT);
+                })
+                .thenIdle(LimpetTuning.DEFAULT.stirTicks() + 5)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    Limpet coming = dive.limpets().stream()
+                            .filter(limpet -> limpet.phase() == Limpet.Phase.SWIM)
+                            .findFirst()
+                            .orElseThrow(() -> failure(helper, "one should be on its way: %s", dive.limpets()));
+                    float hull = dive.pod.hull();
+                    PodCharge.hurtCreatures(
+                            dive.level, dive.pod.getBoundingBox().inflate(8), 8);
+                    expect(
+                            helper,
+                            coming.phase() == Limpet.Phase.SHUT,
+                            "a blast shuts the one on its way: %s",
+                            coming.phase());
+                    expect(helper, dive.on() == 1 && body(dive).isAlive(), "the sealed one stays");
+                    expect(helper, dive.pod.hull() == hull, "and the hull pays nothing for it");
                     end(into).run();
                 });
     }

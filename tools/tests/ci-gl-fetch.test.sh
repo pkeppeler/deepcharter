@@ -6,7 +6,7 @@
 # Then it runs the client action's install script on a stale image index (#2157), with stub apt and dpkg.
 # Usage: tools/tests/ci-gl-fetch.test.sh
 # Linux only: its stubs use GNU stat. setsid and numfmt stand for that: macOS ships neither, so the hook skips it there aloud.
-# repo-lint: needs setsid numfmt
+# repo-lint: needs setsid numfmt mapfile
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

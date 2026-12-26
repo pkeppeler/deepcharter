@@ -147,7 +147,7 @@ record ZoneOre(
         return new Ware(prices.of(type.sale()), type.mass(), type, type.sale(), share);
     }
 
-    /** The chance that one roll of the drilling draws a limpet in {@code zone} (#921): the game's own, 0 where it is dry. */
+    /** The chance that one roll of the drilling draws a limpet in {@code zone} (#921): the game's own, 0 where dry. */
     private static double chanceOfLimpet(String zone) {
         int index = EarlyRunModel.zoneNames(Dive.FLOODED).indexOf(zone);
         return index < 0 ? 0 : LimpetTuning.DEFAULT.chance(index);

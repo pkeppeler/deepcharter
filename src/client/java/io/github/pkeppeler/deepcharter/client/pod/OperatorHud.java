@@ -237,7 +237,7 @@ public final class OperatorHud {
     }
 
     /** Every line the panel can show, each with its widest figure: its width is the widest of them. */
-    public static List<Component> everyLine() {
+    private static List<Component> everyLine() {
         List<Component> lines = new ArrayList<>(List.of(
                 line("empty"),
                 line("empty_fix"),

@@ -383,8 +383,7 @@ public final class Limpets {
             case ServerPlayer person -> SuitLimpet.pull(person, hand);
             case null, default -> false;
         };
-        limpet.playSound(
-                (off ? DeepSound.CREATURE_LIMPET_PRY : DeepSound.CREATURE_LIMPET_KNOCK).event(), 1f, off ? 1f : 1.3f);
+        limpet.cry(off ? DeepSound.CREATURE_LIMPET_PRY : DeepSound.CREATURE_LIMPET_KNOCK, off ? 1f : 1.3f);
         if (off && holder instanceof PodEntity) {
             hand.sendOverlayMessage(Component.translatable("creature.deepcharter.limpet_pried"));
         }

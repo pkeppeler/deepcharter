@@ -15,6 +15,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
@@ -361,6 +362,11 @@ public final class Limpet extends PathfinderMob {
         }
     }
 
+    /** Plays {@code sound} where it is. Server only. */
+    void cry(DeepSound sound, float pitch) {
+        level().playSound(null, getX(), getY(), getZ(), sound.event(), SoundSource.HOSTILE, 1f, pitch);
+    }
+
     private void shut(ServerLevel level) {
         entityData.set(HOLDER, NO_HOLDER);
         mark = null;
@@ -398,7 +404,7 @@ public final class Limpet extends PathfinderMob {
         if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_FALL)) {
             return false;
         }
-        playSound(DeepSound.CREATURE_LIMPET_PRY.event(), 1f, 1.2f);
+        cry(DeepSound.CREATURE_LIMPET_PRY, 1.2f);
         shut(level);
         return true;
     }

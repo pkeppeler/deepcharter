@@ -13,6 +13,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -31,7 +33,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -139,8 +140,9 @@ public final class GrainedCrust {
             return;
         }
         HullLosses.take(pod, HullCause.CRUST_SQUEEZE, LayerTuning.DEFAULT.grainSqueezeHull());
-        // PLACEHOLDER sound until the sound pass: a creak of the grain, played to the crew.
-        level.playSound(null, pod, SoundEvents.CREAKING_SWAY, SoundSource.NEUTRAL, 1.0F, 0.6F);
+        if (level instanceof ServerLevel server) {
+            squeezeSound(server, pod, SoundSource.NEUTRAL);
+        }
         if (PodSeats.onWatch(pod) instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable("deepcharter.layer.grain_squeeze_pod"));
         }
@@ -162,10 +164,15 @@ public final class GrainedCrust {
             }
             if (pulse) {
                 player.hurtServer(level, level.damageSources().cramming(), LayerTuning.DEFAULT.grainSqueezeDamage());
-                level.playSound(null, player, SoundEvents.CREAKING_SWAY, SoundSource.PLAYERS, 1.0F, 0.6F);
+                squeezeSound(level, player, SoundSource.PLAYERS);
                 player.sendOverlayMessage(Component.translatable("deepcharter.layer.grain_squeeze_foot"));
             }
         }
+    }
+
+    /** The pulse squeezes everyone in the crust in one tick: those who stand together hear it once. */
+    private static void squeezeSound(ServerLevel level, Entity squeezed, SoundSource source) {
+        SpacedSounds.play(level, squeezed, DeepSound.GRAIN_SQUEEZE, source);
     }
 
     /**
@@ -173,10 +180,8 @@ public final class GrainedCrust {
      * before it hurts. The animated texture is flavour only: it is not tied to the world clock.
      */
     private static void warn(Level level, Entity squeezed) {
-        // PLACEHOLDER sound until the sound pass: the entity's own sound packet, so that the crew or the player
-        // hears it.
-        level.playSound(null, squeezed, SoundEvents.CREAKING_TWITCH, SoundSource.NEUTRAL, 0.8F, 0.7F);
         if (level instanceof ServerLevel server) {
+            SpacedSounds.play(server, squeezed, DeepSound.GRAIN_TIGHTEN, SoundSource.NEUTRAL);
             server.sendParticles(
                     ParticleTypes.ASH,
                     squeezed.getX(),
@@ -290,8 +295,7 @@ public final class GrainedCrust {
                     0.2);
         }
         if (pod.tickCount % SQUEAL_TICKS == 0) {
-            // PLACEHOLDER sound until the sound pass.
-            level.playSound(null, pod, SoundEvents.GRINDSTONE_USE, SoundSource.NEUTRAL, 0.8F, 1.4F);
+            level.playSound(null, pod, DeepSound.DRILL_SKATE.event(), SoundSource.NEUTRAL, 1.0F, 1.0F);
         }
         if (pod.tickCount % TOLD_TICKS == 0 && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable("deepcharter.layer.grain_skates"));

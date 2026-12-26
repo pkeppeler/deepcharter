@@ -59,6 +59,9 @@ public class BalanceModelTest {
     /** About this long after their first part, the operator said that they could buy "all the upgrades". */
     private static final double PLAYED_TO_ALL_UPGRADES = 12 * 60 + 8;
 
+    /** Minutes by which one more of mass on every pod may move layer 3. */
+    private static final double MOST_FOR_ONE_OF_MASS = 25;
+
     /** What "all the upgrades" is read as: the main tracks at the best tier a Mole takes, and those before. */
     private static final List<String> A_MOLES_BEST = List.of(
             "scanner 1",
@@ -464,6 +467,53 @@ public class BalanceModelTest {
                 "the model buys what no player would. Say in Buy.java when it is wanted:\n%s",
                 String.join("\n", regretted));
         helper.succeed();
+    }
+
+    /**
+     * A little more weight on every pod is a little more time (#2488). What is left of a step is the digging that the
+     * parts a pod is short of cost: a bay, and the tank that a fuller bay asks for.
+     */
+    @GameTest
+    public void aLittleMoreWeightIsALittleMoreTime(GameTestHelper helper) {
+        double before = 0;
+        for (int mass = 0; mass <= 10; mass++) {
+            WhatIf game = WhatIf.AS_IT_IS.withBallast(mass);
+            Climb climb = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING, game);
+            double ready = climb.readyFor(3, 0).orElseThrow();
+            Questions.Beside beside = Questions.Beside.of(climb, Pilot.TYPICAL, game);
+            expect(
+                    helper,
+                    beside.bought().isEmpty(),
+                    "with %s more on every pod, part of its time went on what mends nothing: %s",
+                    mass,
+                    beside.bought());
+            LOGGER.info("[balance] {} more on every pod: ready for layer 3 at {} min", mass, ready);
+            expect(
+                    helper,
+                    mass == 0 || Math.abs(ready - before) <= MOST_FOR_ONE_OF_MASS,
+                    "with %s more on every pod layer 3 is ready at %.0f min, and with one less at %.0f",
+                    mass,
+                    ready,
+                    before);
+            before = ready;
+        }
+        helper.succeed();
+    }
+
+    /** A pod that is short of something for the next layer gets what mends it, and nothing beside it (#2488). */
+    @GameTest
+    public void aPodThatIsShortOfSomethingGetsOnlyWhatMendsIt(GameTestHelper helper) {
+        // Weight leaves the restored Prospector short of haul, and a slow pilot's short of tank.
+        expectOnlyWhatMends(helper, "a heavy pod", Pilot.TYPICAL, WhatIf.AS_IT_IS.withBallast(10));
+        expectOnlyWhatMends(helper, "a slow pilot", Pilot.SLOW, WhatIf.AS_IT_IS);
+        helper.succeed();
+    }
+
+    private static void expectOnlyWhatMends(GameTestHelper helper, String who, Pilot pilot, WhatIf game) {
+        Questions.Beside beside =
+                Questions.Beside.of(ProgressionModel.climb(1, pilot, Shopper.EVERYTHING, game), pilot, game);
+        expect(helper, beside.asked() > 0, "%s is never short of anything, so this checks nothing", who);
+        expect(helper, beside.bought().isEmpty(), "%s got what mends nothing: %s", who, beside.bought());
     }
 
     /** The case that rule was made for, and cannot see: a hopper with nothing to feed is emptied, so does no harm. */

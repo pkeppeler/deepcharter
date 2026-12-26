@@ -40,6 +40,10 @@ creature.deepcharter.limpet_suit  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_gives  2
 creature.deepcharter.limpet_suit_cracks
 creature.deepcharter.limpet_suit_off
+creature.deepcharter.spores_foot
+creature.deepcharter.swell_foot
+creature.deepcharter.swell_outpost
+creature.deepcharter.swell_pod
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten
 creature.deepcharter.tally_broken
