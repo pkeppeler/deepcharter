@@ -249,8 +249,8 @@ public enum UpgradeStat {
     }
 
     /**
-     * {@link #figure(int)} times {@code scale}: a rescue tug's tank holds a share of what the same part gives a Mole
-     * (#1627), and only the tank figure is ever scaled.
+     * {@link #figure(int)} times {@code scale}, what the pod's chassis makes of it ({@link ChassisLean#of(UpgradeStat)}):
+     * a rescue tug's tank holds a share of a Mole's (#1627), a Hauler's hull is thicker (#2550).
      */
     public String figure(int tier, float scale) {
         float number =
@@ -283,10 +283,10 @@ public enum UpgradeStat {
     }
 
     /**
-     * The gains of every figure of {@code track} from a part of {@code from} to one of {@code to}, in one line, the
-     * tank figure times {@code tankScale} (a rescue tug's share, else 1).
+     * The gains of every figure of {@code track} from a part of {@code from} to one of {@code to}, in one line, on a
+     * chassis of {@code lean}.
      */
-    public static Component gains(ComponentTrack track, int from, int to, float tankScale) {
+    public static Component gains(ComponentTrack track, int from, int to, ChassisLean lean) {
         MutableComponent line = Component.empty();
         List<UpgradeStat> stats = of(track);
         for (int i = 0; i < stats.size(); i++) {
@@ -294,7 +294,7 @@ public enum UpgradeStat {
             if (!stat.moves(from, to)) {
                 continue;
             }
-            line.append(i == 0 ? "" : ", ").append(stat.gain(from, to, stat == TANK ? tankScale : 1f));
+            line.append(i == 0 ? "" : ", ").append(stat.gain(from, to, lean.of(stat)));
         }
         return line;
     }

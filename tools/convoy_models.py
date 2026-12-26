@@ -14,6 +14,7 @@ little together, hands in their laps. Standard library only.
 """
 import argparse
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -30,33 +31,44 @@ SPRITE = "deepcharter:convoy/drowned_pod"
 # The lowest and highest coordinate a block model's box may have.
 REACH = (-16, 32)
 
-SKIN = (150, 158, 142)
-LID = (104, 112, 102)
-MOUTH = (122, 116, 106)
-HAIR = (52, 48, 42)
-COAT = (74, 72, 58)
-COAT_DARK = (58, 58, 48)
+SKIN = (214, 172, 142)
+CHEEK = (204, 150, 122)
+LID = (84, 56, 46)
+MOUTH = (158, 100, 84)
+HAIR = ((44, 30, 24), (72, 46, 30))
+COAT = ((58, 74, 92), (112, 66, 44))
+COLLAR = (206, 196, 168)
+# The cab's own lamp still burns, so the two in it are a little lighter than the water round the pod.
+CAB_LIGHT = {"crew_face": 8, "crew_coat": 5}
 
 
-def face_paint(canvas, _glow, face, rng):
-    """A face at rest: closed eyes, the corners of the mouth turned up a little. The other sides of the head are hair over skin."""
+def face_paint(canvas, face, rng, who):
+    """A face at rest: closed eyes under the hair, the corners of the mouth turned up a little. The rest of the head is hair."""
     for j in range(face.h):
         for i in range(face.w):
-            rgb = SKIN if face.kind != "top" and j >= 2 else HAIR
-            if face.kind == "back" and j < 5:
-                rgb = HAIR
-            canvas.set(face.x + i, face.y + j, pc.mix(rgb, pc.DROWNED, 0.12 * rng.random()))
+            fringe = j < 2 or (j == 2 and i in (0, face.w - 1))
+            skin = face.kind == "bottom" or (face.kind == "front" and not fringe) or (face.kind in ("left", "right") and j >= 4)
+            canvas.set(face.x + i, face.y + j, pc.mix(SKIN if skin else HAIR[who], (0, 0, 0), 0.06 * rng.random()))
     if face.kind == "front":
         for i in (1, 2, 4, 5):
             canvas.set(face.x + i, face.y + 3, LID)
-        for i, j in ((2, 5), (3, 6), (4, 5)):
-            canvas.set(face.x + i, face.y + j, MOUTH)
+        for i in (1, 5):
+            canvas.set(face.x + i, face.y + 4, CHEEK)
+        for i in (2, 3, 4):
+            canvas.set(face.x + i, face.y + 5, MOUTH)
 
 
-def coat(canvas, _glow, face, rng):
+def coat(canvas, face, rng, who):
+    """A miner's coat, buttoned, with a pale collar at the neck: a seam down the front tells the body from the seat."""
     for j in range(face.h):
         for i in range(face.w):
-            canvas.set(face.x + i, face.y + j, COAT_DARK if rng.random() < 0.25 else COAT)
+            rgb = pc.mix(COAT[who], (0, 0, 0), 0.25 if rng.random() < 0.2 else 0)
+            if face.kind == "front" and face.h > 8:
+                if j == 0 or (j == 1 and 2 <= i <= 5):
+                    rgb = COLLAR
+                elif i == face.w // 2:
+                    rgb = pc.mix(COAT[who], (0, 0, 0), 0.45)
+            canvas.set(face.x + i, face.y + j, rgb)
 
 
 CREW = {"crew_face": face_paint, "crew_coat": coat}
@@ -96,6 +108,10 @@ def paint(model):
                     r, g, b, a = lit.get(face.x + i, face.y + j)
                     if a:
                         worn.set(face.x + i, face.y + j, (r, g, b))
+    for bone, cube in model.cubes():
+        if cube.material in CREW:
+            for face in pc.faces_of(cube):
+                CREW[cube.material](worn, face, random.Random(f"{bone.name} {cube.material} {face.kind}"), int(bone.name[-1]))
     return worn
 
 
@@ -129,6 +145,8 @@ def element(cube, shift, size):
     if cube.material == "lens":
         made["light_emission"] = 15
         made["shade"] = False
+    if cube.material in CAB_LIGHT:
+        made["light_emission"] = CAB_LIGHT[cube.material]
     unit = 16 / size
     faces = {}
     for face in pc.faces_of(cube):
@@ -160,7 +178,11 @@ def files():
     }
 
 
-pc.MATERIALS.update(CREW)
+def under_the_wear(_canvas, _glow, _face, _rng):
+    """The crew are painted last (paint), over what still water did to the pod."""
+
+
+pc.MATERIALS.update({name: under_the_wear for name in CREW})
 
 
 def main(argv=None):

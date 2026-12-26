@@ -11,6 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The dives that a test holds a price or a loss against: what "a dive of layer 1" earns. One model gives them all (ADR
@@ -51,6 +53,14 @@ public final class Dives {
         Map<ComponentTrack, Integer> best = new EnumMap<>(ComponentTrack.class);
         Buy.CORE.forEach(track -> best.put(track, Math.min(track.maxTier(), chassis.tierCap())));
         return best;
+    }
+
+    /** The tiers of the parts that no built layer asks for yet ({@link Buy#isAheadOfTheLayers}). */
+    public static Set<Integer> tiersAheadOfTheLayers() {
+        return Buy.all().stream()
+                .filter(Buy::isAheadOfTheLayers)
+                .map(buy -> buy instanceof Buy.Part part ? part.tier() : 0)
+                .collect(Collectors.toSet());
     }
 
     /**

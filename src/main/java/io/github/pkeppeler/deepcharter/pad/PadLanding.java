@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.pad;
 
+import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.Comparator;
@@ -43,6 +44,14 @@ final class PadLanding {
      * half of its cells, so that it rests there. Loads the chunks it looks at.
      */
     static Optional<Vec3> inHall(ServerLevel level, Entity traveller, BlockPos plate, Outpost hall) {
+        // A hall built before the Hauler has its lamps in the way of one, so they go up when there is no spot.
+        return spotIn(level, traveller, plate, hall)
+                .or(() -> traveller instanceof PodEntity && OutpostBuilder.raiseLamps(level, hall.centre())
+                        ? spotIn(level, traveller, plate, hall)
+                        : Optional.empty());
+    }
+
+    private static Optional<Vec3> spotIn(ServerLevel level, Entity traveller, BlockPos plate, Outpost hall) {
         return near(level, traveller, plate, HALL, hall::encloses, _ -> false)
                 .or(() -> traveller instanceof PodEntity
                         ? near(level, traveller, plate, HALL, hall::encloses, hall::overWayDown)

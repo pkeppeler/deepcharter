@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -51,10 +52,12 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -256,7 +259,7 @@ public class ConvoyNineTest {
      * The whole life of the head, by its real tick. A locator finds it before anyone has been there. The first crew
      * near gets HAULER-0009, and one only while it lies there. Once it is theirs they get no other. The next crew
      * gets one with no number kept for it, gets it again when it is lost before it was restored, and never while they
-     * are near enough to see it come.
+     * look at the place.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aHaulerLiesAtTheHeadForEachCharterThatHasHadNone(GameTestHelper helper) {
@@ -267,7 +270,8 @@ public class ConvoyNineTest {
         Crew first = crew(helper, "ConvoyFirst");
         Crew second = crew(helper, "ConvoySecond");
         Vec3 near = Vec3.atCenterOf(head).add(WreckTuning.DEFAULT.convoyUnseen() + 12, 0, 0);
-        Vec3 beside = Vec3.atCenterOf(head).add(WreckTuning.DEFAULT.convoyUnseen() - 12, 0, 0);
+        // In the clearing, so that no rock hides the head.
+        Vec3 beside = Vec3.atCenterOf(head).add(7, 2, 0);
         PodEntity finder = TestEntities.create(PodRegistry.PROSPECTOR, level);
         finder.setPos(Vec3.atCenterOf(head).add(200, 0, 0));
         ScannerPods.fit(level.getServer(), first.player(), finder, ComponentTrack.LOCATOR, 2);
@@ -299,7 +303,7 @@ public class ConvoyNineTest {
                 }
                 case 1 -> {
                     if (arrived(helper, there, waited, "the first crew")) {
-                        PodEntity found = there.getFirst();
+                        PodEntity found = only(helper, there);
                         expectFound(helper, found, head);
                         expect(
                                 helper,
@@ -312,8 +316,9 @@ public class ConvoyNineTest {
                 case 2 -> {
                     if (waited > LOOKS) {
                         expect(helper, there.size() == 1, "one lies there and no more, %s do", there.size());
-                        PodComponents.registerLoreWreck(there.getFirst(), first.charter());
-                        there.getFirst().discard();
+                        PodEntity found = only(helper, there);
+                        PodComponents.registerLoreWreck(found, first.charter());
+                        found.discard();
                         next(helper, phase, since);
                     }
                 }
@@ -331,7 +336,7 @@ public class ConvoyNineTest {
                 }
                 case 4 -> {
                     if (arrived(helper, there, waited, "the second crew")) {
-                        PodEntity found = there.getFirst();
+                        PodEntity found = only(helper, there);
                         expectFound(helper, found, head);
                         expect(
                                 helper,
@@ -341,20 +346,24 @@ public class ConvoyNineTest {
                         last[0] = found.getUUID();
                         // Lost before it was ever restored, with its crew standing there.
                         found.discard();
-                        move(second, level, beside);
+                        second.mock().teleportTo(level, beside, 90f, 0f);
                         next(helper, phase, since);
                     }
                 }
                 case 5 -> {
                     if (waited > LOOKS) {
-                        expect(helper, there.isEmpty(), "none comes while somebody is near enough to see it");
-                        move(second, level, near);
+                        expect(helper, there.isEmpty(), "none comes while somebody looks at the place");
+                        // As near as before, and looking the other way: no crew has to back off for its Hauler.
+                        second.mock().teleportTo(level, beside, -90f, 0f);
                         next(helper, phase, since);
                     }
                 }
                 case 6 -> {
                     if (arrived(helper, there, waited, "the crew that lost its find")) {
-                        expect(helper, !there.getFirst().getUUID().equals(last[0]), "it is another one than was lost");
+                        expect(
+                                helper,
+                                !only(helper, there).getUUID().equals(last[0]),
+                                "it is another one than was lost");
                         next(helper, phase, since);
                         helper.succeed();
                     }
@@ -397,6 +406,45 @@ public class ConvoyNineTest {
         } finally {
             hauler.discard();
         }
+    }
+
+    /** The drill stops on what it may not take, and says why each time the pilot holds it there (#2550). */
+    @GameTest(maxTicks = 300)
+    public void theDrillSaysWhyItTakesNeitherADrownedPodNorTheNode(GameTestHelper helper) {
+        BlockPos under = new BlockPos(3, 1, 3);
+        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3, 2, 3));
+        MockPlayer pilot = MockPlayers.join(helper, "ConvoyDriller");
+        pod.setFuel(5f);
+        expect(helper, pilot.player().startRiding(pod), "the pilot boards");
+        Map<Block, String> lines = Map.of(
+                LayerBlocks.DROWNED_POD, "message.deepcharter.convoy.drill",
+                LayerBlocks.LYMPHIUM_NODE, "message.deepcharter.lymphium.drill");
+        List<Block> blocks = List.copyOf(lines.keySet());
+        for (int turn = 0; turn < blocks.size(); turn++) {
+            Block block = blocks.get(turn);
+            helper.runAfterDelay(1 + turn * 100L, () -> {
+                BlockPos.betweenClosed(under.offset(-1, 0, -1), under)
+                        .forEach(at -> helper.setBlock(at, block.defaultBlockState()));
+                pilot.setInput(new Input(false, false, false, false, false, false, true));
+            });
+            helper.runAfterDelay(95 + turn * 100L, () -> {
+                expect(
+                        helper,
+                        pilot.actionBarMessages().stream()
+                                .anyMatch(line -> line.getContents() instanceof TranslatableContents said
+                                        && said.getKey().equals(lines.get(block))),
+                        "the drill on %s says %s, the pilot read %s",
+                        block,
+                        lines.get(block),
+                        pilot.actionBarMessages());
+                helper.assertBlockPresent(block, under);
+            });
+        }
+        helper.runAfterDelay(100L * blocks.size(), () -> {
+            pod.ejectPassengers();
+            pod.discard();
+            helper.succeed();
+        });
     }
 
     /**
@@ -488,6 +536,12 @@ public class ConvoyNineTest {
     private static void next(GameTestHelper helper, int[] phase, long[] since) {
         phase[0]++;
         since[0] = helper.getTick();
+    }
+
+    /** The one Hauler at the head: with two of them there no test could say which it means. */
+    private static PodEntity only(GameTestHelper helper, List<PodEntity> there) {
+        expect(helper, there.size() == 1, "one Hauler lies at the head, %s do", there.size());
+        return there.getFirst();
     }
 
     private static boolean arrived(GameTestHelper helper, List<PodEntity> there, long waited, String who) {

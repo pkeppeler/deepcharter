@@ -52,7 +52,7 @@ final class TestSiteTable {
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
         exempt("HaulerChassisTest", "only in the test structure");
 
-        claim("PadLandingTest", 1, 8251, 8269, 9491, 9509);
+        row("PadLandingTest", 1, 8251, 8269, 40, 2, 9491, 9509);
         // The halls at the floors of layers 1, 3 and the last, and the rock a Badger bores on into.
         row("BadgerOutpostTest", 1, 7591, 7609, 60, 8, 9491, 9509);
         row("BadgerOutpostTest", 1, 8079, 8097, 64, 2, 9491, 9509);

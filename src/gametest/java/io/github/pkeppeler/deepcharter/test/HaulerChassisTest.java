@@ -20,8 +20,10 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -212,6 +214,22 @@ public class HaulerChassisTest {
                             "a refused restore spends nothing and leaves the wreck: balance %s",
                             FoundingMoleHangarTest.balance(helper, owner));
 
+                    // The one who presses has to carry it: a crewmate at the console who does is named.
+                    MockPlayer mate = MockPlayers.join(helper, "HaulerMate");
+                    TestCharters.join(
+                            helper,
+                            helper.getLevel().getServer(),
+                            FoundingMoleHangarTest.charterOf(helper, owner).id(),
+                            owner.player(),
+                            mate.player());
+                    mate.teleportTo(owner.player().level(), owner.player().position(), 0f, 0f);
+                    FoundingMoleHangarTest.give(mate.player(), LayerItems.LYMPHIUM, 1);
+                    FoundingMoleHangarTest.expectRefused(
+                            helper,
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "restoring with the Lymphium in a crewmate's pack");
+                    mate.player().getInventory().clearContent();
+
                     FoundingMoleHangarTest.give(owner.player(), LayerItems.LYMPHIUM, 2);
                     FoundingMoleHangarTest.expectDone(
                             helper,
@@ -236,7 +254,19 @@ public class HaulerChassisTest {
                             PodComponents.registration(wreck));
                     wreck.discard();
                     FoundingMoleHangarTest.clearFloor(helper);
-                    helper.succeed();
+                    // The mock reads what the console sent it on its own tick.
+                    helper.runAfterDelay(3, () -> {
+                        String line = "deepcharter.hangar.refusal.catalyst_with_crewmate";
+                        expect(
+                                helper,
+                                owner.actionBarMessages().toString().contains(line)
+                                        || owner.payloadsOf(TerminalViewPayload.class)
+                                                .toString()
+                                                .contains(line),
+                                "the refusal names the crewmate who carries the Lymphium, the player read %s",
+                                owner.actionBarMessages());
+                        helper.succeed();
+                    });
                 }));
     }
 

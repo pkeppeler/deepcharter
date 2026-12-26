@@ -158,7 +158,7 @@ final class Report {
             }
             questions.payoffs().entrySet().stream()
                     .filter(other -> other.getValue().layer() == payoff.layer()
-                            && other.getKey().track() != buy.track()
+                            && !sameTrack(other.getKey(), buy)
                             && other.getKey().entry().dollars() <= buy.entry().dollars()
                             && payoff.effect().isUnder(other.getValue().effect()))
                     .findFirst()
@@ -206,8 +206,12 @@ final class Report {
         }
     }
 
+    private static boolean sameTrack(Buy one, Buy other) {
+        return one instanceof Buy.Part first && other instanceof Buy.Part second && first.track() == second.track();
+    }
+
     private void payoff(List<String> lines, Climb crew) {
-        Map<Buy.Part, Questions.Payoff> inACrew = questions.payoffs(List.of(crew));
+        Map<Buy, Questions.Payoff> inACrew = questions.payoffs(List.of(crew));
         questions.payoffs().forEach((buy, payoff) -> {
             Questions.Payoff shared = inACrew.get(buy);
             lines.add("answer payoff %s: in layer %d, %s%s"

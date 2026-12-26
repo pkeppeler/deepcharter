@@ -277,6 +277,7 @@ message.deepcharter.terminal.in_reach.closer  Upgrades, Repairs, Ore | Fuel
 deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
+deepcharter.hangar.refusal.catalyst_with_crewmate  WWWWWWWWWWWWWWWW | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermium
 deepcharter.hangar.refusal.missing_catalyst.hauler  1 | @item.deepcharter.lymphium
 deepcharter.hangar.refusal.missing_catalyst.prospector  1 | @item.deepcharter.einsteinium
@@ -392,6 +393,8 @@ deepcharter.objective_hidden  Left Control
 
 # Convoy Nine and the Lymphium (#2550)
 message.deepcharter.convoy.answer  192 | NW
+message.deepcharter.convoy.complement  192 | NW
+message.deepcharter.convoy.drill
 message.deepcharter.convoy.sealed
 message.deepcharter.lymphium.*
 

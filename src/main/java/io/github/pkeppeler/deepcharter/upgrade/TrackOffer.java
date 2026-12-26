@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
 import io.github.pkeppeler.deepcharter.ore.FindKind;
-import io.github.pkeppeler.deepcharter.pod.TugTuning;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -18,11 +17,18 @@ import net.minecraft.network.chat.MutableComponent;
  * @param slot  the pod's part on it, as the view carries it
  * @param cap   the best tier the pod's chassis works a part at
  * @param tug   true on a rescue tug (#1627): only its fuel tank track offers anything, in the tug's own litres
+ * @param lean what the pod's chassis makes of the part's figures
  * @param navigatorSeat true when the pod has a navigator seat, without which it takes no passive listener (#1028)
  * @param hasNeeded true when the pod has the working part this one works over, or it works over none (#2264)
  */
 public record TrackOffer(
-        ComponentTrack track, UpgradeView.Slot slot, int cap, boolean tug, boolean navigatorSeat, boolean hasNeeded) {
+        ComponentTrack track,
+        UpgradeView.Slot slot,
+        ChassisLean lean,
+        int cap,
+        boolean tug,
+        boolean navigatorSeat,
+        boolean hasNeeded) {
     /** The most tier rows the terminal's panel has room for over its Close, under the longest lines of a track. */
     public static final int MOST_ROWS = 5;
 
@@ -69,7 +75,14 @@ public record TrackOffer(
     public static TrackOffer of(UpgradeView.Pod pod, ComponentTrack track) {
         boolean hasNeeded =
                 track.needs().map(needs -> slot(pod, needs).effective() > 0).orElse(true);
-        return new TrackOffer(track, slot(pod, track), pod.cap(), pod.tug(), pod.navigatorSeat(), hasNeeded);
+        return new TrackOffer(
+                track,
+                slot(pod, track),
+                ChassisLean.of(pod.chassis()),
+                pod.cap(),
+                pod.tug(),
+                pod.navigatorSeat(),
+                hasNeeded);
     }
 
     private static UpgradeView.Slot slot(UpgradeView.Pod pod, ComponentTrack track) {
@@ -85,11 +98,6 @@ public record TrackOffer(
      */
     public boolean takes() {
         return tug ? track == ComponentTrack.FUEL_TANK : !track.navigators() || navigatorSeat;
-    }
-
-    /** What the pod's tank holds against a Mole's with the same part: the tug's share (TugTuning), else 1. */
-    public float tankScale() {
-        return tug ? TugTuning.DEFAULT.tankShare() : 1f;
     }
 
     /** True when the pod has a part of the track that counts: a void part does nothing, so it unlocks nothing. */
@@ -174,9 +182,7 @@ public record TrackOffer(
             return Optional.of(Component.translatable("screen.deepcharter.upgrade.top_here", cap));
         }
         return Optional.of(Component.translatable(
-                "screen.deepcharter.upgrade.next",
-                tier,
-                UpgradeStat.gains(track, slot.effective(), tier, tankScale())));
+                "screen.deepcharter.upgrade.next", tier, UpgradeStat.gains(track, slot.effective(), tier, lean)));
     }
 
     /** Which find set gives the track's unit; empty when it is not locked. */

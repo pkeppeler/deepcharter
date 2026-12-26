@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.pad.TestPads;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -97,6 +98,53 @@ public class PadLandingTest {
                     });
         }
         sequence.thenSucceed();
+    }
+
+    /**
+     * A hall from before #2550 has its middle lamps a row lower, in the way of a Hauler, and nobody can break them: the
+     * pad has the hall hang them higher, and then it finds the spot.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aHallBuiltBeforeTheHaulerMakesRoomForIt(GameTestHelper helper) {
+        Hall hall = SuitScenes.stageHall(helper, 1, 8300, "pad-old-lamps");
+        SuitScenes.hallSequence(helper, hall)
+                .thenExecute(() -> SuitScenes.withFreshOutposts(hall, () -> {
+                    Outpost outpost = hall.build();
+                    hall.mock()
+                            .teleportTo(
+                                    hall.level(),
+                                    Vec3.atBottomCenterOf(hall.floor().above(9)),
+                                    0f,
+                                    0f);
+                    List<BlockPos> lamps = List.of(
+                            hall.floor().offset(0, 5, -4),
+                            hall.floor().offset(0, 5, 4),
+                            hall.floor().offset(-4, 5, 0),
+                            hall.floor().offset(4, 5, 0));
+                    for (BlockPos lamp : lamps) {
+                        hall.level().setBlock(lamp.below(), hall.level().getBlockState(lamp), 3);
+                        hall.level().setBlock(lamp, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                    open(hall, HOLES[HOLES.length - 1]);
+                    PodEntity hauler = TestEntities.create(PodRegistry.HAULER, hall.level());
+                    BlockPos plate = hall.floor().offset(-3, 1, 0);
+                    expect(
+                            helper,
+                            TestPads.arrival(hall.level(), hauler, plate, outpost)
+                                    .isPresent(),
+                            "a Hauler finds a spot in a hall built before it");
+                    for (BlockPos lamp : lamps) {
+                        expect(
+                                helper,
+                                hall.level().getBlockState(lamp).is(ColonyKit.WALL_LAMP)
+                                        && hall.level()
+                                                .getBlockState(lamp.below())
+                                                .isAir(),
+                                "the lamp hangs in the top row at %s",
+                                lamp.subtract(hall.floor()));
+                    }
+                }))
+                .thenSucceed();
     }
 
     /** Lays the floor whole and opens {@code hole} in it. */

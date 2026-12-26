@@ -548,7 +548,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
         }
         String amount = engine
                 ? PodLoad.shownEngineLift(Math.min(tier, offer.cap()))
-                : UpgradeStat.TANK.written(tier, offer.tankScale()).getString();
+                : UpgradeStat.TANK.written(tier, offer.lean().tank()).getString();
         String extra = engine ? "screen.deepcharter.upgrade.lifts" : "screen.deepcharter.upgrade.holds";
         if (missing > 0) {
             // The figure before the trade-in: the row keeps what it can of both.

@@ -360,6 +360,28 @@ public final class OutpostBuilder {
         LightSync.holdSendUntilLit(level, interiorMin.offset(-1, -1, -1), interiorMax.offset(1, 1, 1));
     }
 
+    /**
+     * Hangs the middle lamps of a hall built before #2550 in its top row, where {@link #furnish} hangs them now: a row
+     * lower they stood in the way of a Hauler, and nobody can break Company property. Changes nothing in a hall whose
+     * lamps hang there, or where something else does. True when it moved any.
+     */
+    public static boolean raiseLamps(ServerLevel level, BlockPos floor) {
+        boolean moved = false;
+        for (BlockPos high : List.of(
+                floor.offset(0, HEIGHT, -RADIUS_BLOCKS),
+                floor.offset(0, HEIGHT, RADIUS_BLOCKS),
+                floor.offset(-RADIUS_BLOCKS, HEIGHT, 0),
+                floor.offset(RADIUS_BLOCKS, HEIGHT, 0))) {
+            BlockState lamp = level.getBlockState(high.below());
+            if (lamp.is(ColonyKit.WALL_LAMP) && level.getBlockState(high).isAir()) {
+                level.setBlock(high, lamp, FLAGS);
+                level.setBlock(high.below(), Blocks.AIR.defaultBlockState(), FLAGS);
+                moved = true;
+            }
+        }
+        return moved;
+    }
+
     /** The posts, the lamps and the two terminals, which stand against the north wall facing into the hall. */
     private static void furnish(ServerLevel level, BlockPos floor) {
         for (int dx : new int[] {-RADIUS_BLOCKS, RADIUS_BLOCKS}) {

@@ -105,6 +105,9 @@ public final class HangarTerminal {
     public static final TerminalType TYPE =
             TerminalTypes.register(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_console"));
 
+    /** Blocks within which a crewmate counts as by the console with the player who presses. */
+    private static final double CREW_NEAR = 32;
+
     private HangarTerminal() {}
 
     static void register() {
@@ -650,6 +653,13 @@ public final class HangarTerminal {
             return refuseFunds(price.dollars());
         }
         if (rareShort) {
+            Optional<ServerPlayer> holder = crewmateWith(player, charter, rare.get());
+            if (holder.isPresent()) {
+                return refuse(
+                        "catalyst_with_crewmate",
+                        holder.get().getScoreboardName(),
+                        rare.get().title());
+            }
             return refuse(
                     hauler
                             ? "missing_catalyst.hauler"
@@ -705,6 +715,16 @@ public final class HangarTerminal {
                 .onLossPaid(server, wreck.getUUID(), HangarEvents.WayBack.RESTORED, price.dollars());
         HangarEvents.RESTORED.invoker().onRestored(server, player, wreck);
         return Optional.empty();
+    }
+
+    /** A crewmate near {@code player} who carries what a restore takes: the one who presses must have it. */
+    private static Optional<ServerPlayer> crewmateWith(ServerPlayer player, Charter charter, HangarTuning.Rare rare) {
+        return player.level().players().stream()
+                .filter(other -> other != player
+                        && other.distanceTo(player) <= CREW_NEAR
+                        && charter.onRoster(other.getUUID())
+                        && count(other.getInventory(), rare.item()) >= rare.count())
+                .findFirst();
     }
 
     private static int count(Inventory inventory, Item item) {

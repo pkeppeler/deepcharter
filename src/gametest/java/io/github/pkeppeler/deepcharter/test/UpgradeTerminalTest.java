@@ -1457,6 +1457,7 @@ public class UpgradeTerminalTest {
         UpgradeView view = new UpgradeView(
                 Optional.of(new UpgradeView.Pod(
                         "MOLE-0001",
+                        Chassis.MOLE.id(),
                         2,
                         true,
                         false,

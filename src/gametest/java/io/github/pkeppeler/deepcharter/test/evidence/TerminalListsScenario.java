@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -118,7 +119,9 @@ public class TerminalListsScenario extends EvidenceScenario {
                 at,
                 TerminalTypes.UPGRADE_TERMINAL.id(),
                 Optional.of(new UpgradeView(
-                        Optional.of(new UpgradeView.Pod("MOLE-0001", 3, false, false, slots)), false, List.of())),
+                        Optional.of(new UpgradeView.Pod("MOLE-0001", Chassis.MOLE.id(), 3, false, false, slots)),
+                        false,
+                        List.of())),
                 List.of(),
                 PodChoice.NONE);
         TerminalView processor = new TerminalView(

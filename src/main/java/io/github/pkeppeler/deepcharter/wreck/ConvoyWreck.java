@@ -30,9 +30,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -46,6 +48,12 @@ import net.minecraft.world.phys.Vec3;
  * A later one is set only while nobody is near enough to see it come.
  */
 public final class ConvoyWreck {
+    /**
+     * How far round a player's look has to turn from the head for it to be out of their view: past 100 degrees, wider
+     * than the widest view the game draws.
+     */
+    private static final double BEHIND = -0.17;
+
     private ConvoyWreck() {}
 
     static void init() {
@@ -127,9 +135,7 @@ public final class ConvoyWreck {
         }
         boolean before = data.get().set(level.dimension()).isPresent();
         if (players.stream().noneMatch(player -> player.position().closerThan(head, near) && isDue(player, data.get()))
-                || (before
-                        && players.stream()
-                                .anyMatch(player -> player.position().closerThan(head, tuning.convoyUnseen())))) {
+                || (before && players.stream().anyMatch(player -> sees(player, head, tuning.convoyUnseen())))) {
             return;
         }
         ChunkPos chunk = ChunkPos.containing(BlockPos.containing(head));
@@ -139,6 +145,28 @@ public final class ConvoyWreck {
             return;
         }
         standing(level, road, head).ifPresent(at -> set(level, data.get(), at));
+    }
+
+    /**
+     * Whether {@code player} could see a Hauler come at {@code head}: it is within {@code range}, past which the road's
+     * water hides it, in front of them, and no rock stands between; or they stand where it would.
+     */
+    private static boolean sees(ServerPlayer player, Vec3 head, double range) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 middle = head.add(0, Chassis.HAULER.height() / 2.0, 0);
+        Vec3 way = middle.subtract(eye);
+        if (way.length() > range) {
+            return false;
+        }
+        if (way.length() < Chassis.HAULER.boreWidth() + 1) {
+            return true;
+        }
+        return player.getLookAngle().dot(way.normalize()) > BEHIND
+                && player.level()
+                                .clip(new ClipContext(
+                                        eye, middle, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
+                                .getType()
+                        == HitResult.Type.MISS;
     }
 
     /**

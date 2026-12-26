@@ -51,8 +51,13 @@ final class ConvoyHymn {
                 level, BlockPos.containing(from.add(side)), DeepSound.HYMN_CONVOY, 1f, 1f, tuning.convoyHymnTicks());
         for (Entity rider : ping.pod().getPassengers()) {
             if (rider instanceof ServerPlayer player) {
+                // A crew that has the Hauler at home is told of another in the Company's words, and nobody explains it.
                 player.sendOverlayMessage(Component.translatable(
-                        "message.deepcharter.convoy.answer", way.metresAcross(), way.compassPoint()));
+                        ConvoyWreck.hasHadItsHauler(player)
+                                ? "message.deepcharter.convoy.complement"
+                                : "message.deepcharter.convoy.answer",
+                        way.metresAcross(),
+                        way.compassPoint()));
             }
         }
     }

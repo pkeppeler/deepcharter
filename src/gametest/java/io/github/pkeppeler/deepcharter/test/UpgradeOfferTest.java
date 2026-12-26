@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.upgrade.ChassisLean;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
@@ -26,13 +27,17 @@ import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for #1440: what the upgrade terminal says about each track. Every track has a description, every
@@ -251,6 +256,54 @@ public class UpgradeOfferTest {
         helper.succeed();
     }
 
+    /**
+     * #2550: the hull, the ore's weight, the tank and the slots that the terminal shows are those of the pod parked at
+     * it, a chassis' own lean included, at every tier it takes.
+     */
+    @GameTest
+    public void theFiguresAreTheParkedPodsOwn(GameTestHelper helper) {
+        Map<UpgradeStat, Function<PodStats, Float>> figures = Map.of(
+                UpgradeStat.HULL, PodStats::maxHull,
+                UpgradeStat.ORE_WEIGHT, PodStats::oreWeightShare,
+                UpgradeStat.TANK, PodStats::tankLitres,
+                UpgradeStat.CARGO, stats -> (float) stats.cargoSlots());
+        for (Chassis chassis : Chassis.drawn()) {
+            PodEntity pod = helper.spawn(PodRegistry.typeOf(chassis), new Vec3(4, 2, 4));
+            CharterId owner = CharterId.random();
+            PodComponents.register(pod, owner);
+            for (ComponentTrack track :
+                    List.of(ComponentTrack.HULL, ComponentTrack.CARGO_BAY, ComponentTrack.FUEL_TANK)) {
+                for (int tier = 0; tier <= Math.min(track.maxTier(), chassis.tierCap()); tier++) {
+                    if (!chassis.takes(track)) {
+                        continue;
+                    }
+                    if (tier > 0) {
+                        PodComponents.install(
+                                pod, ComponentItems.mint(helper.getLevel().getServer(), track, tier, owner));
+                    }
+                    for (UpgradeStat stat : UpgradeStat.of(track)) {
+                        float real = Objects.requireNonNull(figures.get(stat), stat::name)
+                                .apply(PodStats.of(pod));
+                        float shown = stat.value(tier).orElseThrow()
+                                * ChassisLean.of(chassis.id()).of(stat);
+                        if (Math.abs(real - shown) > 0.01f * Math.max(1f, real)) {
+                            throw failure(
+                                    helper,
+                                    "a %s at tier %s has %s %s, the terminal says %s",
+                                    chassis.id(),
+                                    tier,
+                                    stat,
+                                    real,
+                                    shown);
+                        }
+                    }
+                }
+            }
+            pod.discard();
+        }
+        helper.succeed();
+    }
+
     /** #2550: a bare Hauler's engine shows the five tiers it takes, and the one no pod takes once tier 1 is fitted. */
     @GameTest
     public void aBareHaulerShowsNoMoreRowsThanThePanelHolds(GameTestHelper helper) {
@@ -438,7 +491,8 @@ public class UpgradeOfferTest {
                 .map(each -> new UpgradeView.Slot(each, 0, 0))
                 .toList();
         TrackOffer prospector = TrackOffer.of(
-                new UpgradeView.Pod("PROSPECTOR-0001", Chassis.PROSPECTOR.tierCap(), false, true, slots),
+                new UpgradeView.Pod(
+                        "PROSPECTOR-0001", Chassis.PROSPECTOR.id(), Chassis.PROSPECTOR.tierCap(), false, true, slots),
                 ComponentTrack.LISTENER);
         if (prospector.findSetLocked()
                 || prospector.rows().size() != 1
@@ -452,7 +506,8 @@ public class UpgradeOfferTest {
             throw failure(helper, "the listener's line should read '%s', got '%s'", expected, line);
         }
         TrackOffer mole = TrackOffer.of(
-                new UpgradeView.Pod("MOLE-0001", Chassis.MOLE.tierCap(), false, false, slots), ComponentTrack.LISTENER);
+                new UpgradeView.Pod("MOLE-0001", Chassis.MOLE.id(), Chassis.MOLE.tierCap(), false, false, slots),
+                ComponentTrack.LISTENER);
         if (mole.takes() || !mole.rows().isEmpty() || mole.lockLine().isPresent()) {
             throw failure(helper, "a Mole takes no listener, got rows %s", mole.rows());
         }
@@ -484,6 +539,7 @@ public class UpgradeOfferTest {
                         : new UpgradeView.Slot(each, 0, 0))
                 .toList();
         // A pod with a Prospector's cap has its navigator seat, so the listener's rules are walked there too.
-        return new UpgradeView.Pod("MOLE-0001", cap, false, cap >= Chassis.PROSPECTOR.tierCap(), slots);
+        return new UpgradeView.Pod(
+                "MOLE-0001", Chassis.MOLE.id(), cap, false, cap >= Chassis.PROSPECTOR.tierCap(), slots);
     }
 }

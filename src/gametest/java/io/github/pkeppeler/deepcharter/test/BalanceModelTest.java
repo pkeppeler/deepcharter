@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
+import io.github.pkeppeler.deepcharter.test.support.balance.CaveSurvey;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dive;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
@@ -38,6 +39,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.slf4j.Logger;
@@ -100,6 +102,27 @@ public class BalanceModelTest {
                 Map.entry(OreType.SILVERIUM.sale(), 100.0),
                 Map.entry(OreType.GOLDIUM.sale(), 250.0),
                 Map.entry(OreType.PLATINIUM.sale(), 750.0)));
+    }
+
+    /**
+     * #2550: a tier 5 part is left out of what takes a crew deeper only while no built layer asks for one. The day
+     * layer 5 is in, it counts there, and a bad price for it shows.
+     */
+    @GameTest
+    public void aPartIsAheadOfTheLayersOnlyUntilTheLayerThatAsksForItIsBuilt(GameTestHelper helper) {
+        Set<Integer> ahead = Dives.tiersAheadOfTheLayers();
+        expect(
+                helper,
+                ahead.equals(CampaignBands.lastLayer() < 5 ? Set.of(5) : Set.of()),
+                "with layer %s the last one built, the parts ahead of the layers are of tiers %s",
+                CampaignBands.lastLayer(),
+                ahead);
+        expect(
+                helper,
+                CaveSurvey.podOf(5).equals(Chassis.HAULER),
+                "layer 5 is worked in a Hauler, the model says a %s",
+                CaveSurvey.podOf(5).id());
+        helper.succeed();
     }
 
     /**
