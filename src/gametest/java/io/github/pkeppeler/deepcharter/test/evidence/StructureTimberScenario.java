@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
-import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -124,14 +123,17 @@ public class StructureTimberScenario extends EvidenceScenario {
             Vec3 lamp) {
         BlockPos hung = BlockPos.containing(lamp);
         int layer = site.kind().layer();
-        world.serverDo(server -> {
-            ServerLevel level = TestLayers.level(server, layer);
-            level.setBlock(hung, TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
-            // Else the chunk may be sent before the lamp's light is computed, and the client keeps it dark.
-            LightSync.holdSendUntilLit(level, hung, hung);
-        });
         world.view(layer, eye, target, SETTLE_TICKS);
         BlockPos seen = BlockPos.containing(eye);
+        // The lamp is hung once the client has the chunk: in a chunk sent before its light is computed it stays dark.
+        ClientWait.until(
+                context,
+                "the chunk of the " + shot,
+                client -> Objects.requireNonNull(client.level)
+                        .getChunkSource()
+                        .hasChunk(seen.getX() >> 4, seen.getZ() >> 4));
+        world.serverDo(server ->
+                TestLayers.level(server, layer).setBlock(hung, TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL));
         ClientWait.until(
                 context,
                 "the lamp's light on the " + shot,
