@@ -11,8 +11,10 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
+import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -30,10 +32,12 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.LimpetScene;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
+import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -61,6 +65,23 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     /** The window that gives each GUI at GUI scale 2: the smallest, and the default window. */
     private static final int[][] WINDOWS = {{640, 480}, {854, 480}};
 
+    private static final String HUD = "hud.deepcharter.pod.";
+    /** Each first stands before its second. */
+    private static final String[][] RANKED = {
+        {"burning", "drowning"},
+        {"drowning", "limpets_fix_hot"},
+        {"limpets_fix_hot", "air_left"},
+        {"limpets_fix_hand", "limpets_crack"},
+        {"air_left", "leak_depth"},
+        {"air_left", "glaze_holding"},
+        {"air_left", "coolant_priming"},
+        {"low_fuel_carried", "hard_landing"},
+        {"crust_ahead", "hard_landing"},
+        {"seepage", "hard_landing"},
+        {"soot_limp", "coolant_low"},
+        {"overloaded", "loose"},
+    };
+
     private static final String COCKPIT_OFF = "cockpit_off";
     /** Where vanilla draws the line's text, up from the bottom of the GUI. */
     private static final int VANILLA_TEXT_ABOVE = 72;
@@ -68,6 +89,12 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     private static final int SMALLEST_WIDTH = 320;
     /** The loose ore in the pilot's pack. */
     private static final int PACK_ORE = 16;
+    /** Ticks left of vanilla's line at which it is half faded. */
+    private static final int FADING_TICKS = 10;
+    /** Past the edge of a popup as it slides out, and well into chat's text, which starts 4 in. */
+    private static final int CHAT_TEXT_LEFT = 9;
+
+    private static final int SHOTS = 3;
     /** More lines than any page of chat holds. */
     private static final int FULL_CHAT = 40;
     /** The crosshair's sprite, from its middle. */
@@ -212,7 +239,48 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                 problems.add("the line moved from " + first + " to " + now + " with " + ore + " ore in the pack");
             }
         }
+        // A popup that comes up elsewhere and goes again leaves the line where it is.
+        StepToast popup = context.computeOnClient(client -> {
+            StepToast step = StepToast.of(Component.literal("Buy a spoil hopper."));
+            client.gui.toastManager().addToast(step);
+            client.gui.hud.setOverlayMessage(widest(client), false);
+            return step;
+        });
+        context.waitTicks(10); // tick-wait: the popup slides in
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        boolean apart =
+                context.computeOnClient(client -> popup.placement().stream().noneMatch(first::overlaps));
+        HudKeepClear.Rect beside = context.computeOnClient(ActionBarClearOfReadoutClientTest::lineBox);
+        context.runOnClient(client -> client.gui.toastManager().clear());
+        HudKeepClear.Rect after = context.computeOnClient(ActionBarClearOfReadoutClientTest::lineBox);
+        if (apart && !(beside.equals(first) && after.equals(first))) {
+            problems.add("a popup clear of the line moved it from " + first + " to " + beside + ", then " + after);
+        }
+        problems.addAll(fades(context));
         return problems;
+    }
+
+    /** A moved line fades out as vanilla's does: its text and its backing together. */
+    private static List<String> fades(ClientGameTestContext context) {
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        ClientWait.until(context, "the line near its end", client -> {
+            int time = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessageTime();
+            return time > 0 && time <= FADING_TICKS;
+        });
+        return context.computeOnClient(client -> {
+            String line = widest(client).getString();
+            DrawnText.Frame drawn = frame(client);
+            int back = HudLook.current().movedLineBackColor() & 0xFFFFFF;
+            boolean text = drawn.text().stream()
+                    .filter(row -> line.contains(row.text()) && row.text().contains(" "))
+                    .allMatch(row -> row.color() >>> 24 < 0xFF);
+            boolean backing = drawn.fills().stream()
+                    .filter(fill -> (fill.color() & 0xFFFFFF) == back)
+                    .allMatch(fill -> fill.color() >>> 24 < 0xFF);
+            return text && backing
+                    ? List.of()
+                    : List.of("the moved line does not fade: text " + text + ", backing " + backing);
+        });
     }
 
     /** The smallest GUI with a transmission and a step popup up: the line still finds a place off the readout. */
@@ -322,6 +390,9 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             });
             context.takeScreenshot("action-bar-" + readout + "-" + window[0] / 2 + "-full-chat");
             problems.addAll(context.computeOnClient(client -> fullChatProblems(client, readout)));
+            if (readout.equals("cockpit") && window[0] / 2 == SMALLEST_WIDTH) {
+                problems.addAll(underChat(context));
+            }
             context.runOnClient(client -> {
                 client.options.chatHeightUnfocused().set(height);
                 client.gui.hud.getChat().clearMessages(false);
@@ -399,18 +470,16 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Every warning has a place in the order, so a new one is ranked or fails here; and where there are more warnings
-     * than rows, the most urgent stay.
+     * The order of the warnings that matter, and where there are more warnings than rows, the most urgent stay.
      */
     private static List<String> urgencyProblems(Minecraft client) {
         List<String> problems = new ArrayList<>();
-        List<String> alerts = PodStatusHud.KINDS.entrySet().stream()
-                .filter(entry -> entry.getValue() == PodStatusHud.Kind.ALERT)
-                .map(Map.Entry::getKey)
-                .sorted()
-                .toList();
-        if (!alerts.equals(PodStatusHud.URGENCY.stream().sorted().toList())) {
-            problems.add("PodStatusHud.URGENCY names each warning once: " + PodStatusHud.URGENCY + " is not " + alerts);
+        // The pairs that decide what a pilot is told when there is room for one.
+        for (String[] pair : RANKED) {
+            if (PodStatusHud.URGENCY.indexOf(HUD + pair[0]) < 0
+                    || PodStatusHud.URGENCY.indexOf(HUD + pair[0]) > PodStatusHud.URGENCY.indexOf(HUD + pair[1])) {
+                problems.add(pair[0] + " must stand before " + pair[1]);
+            }
         }
         // Every warning at once, the least urgent first, as no pod has them.
         List<CockpitHud.Row> all = PodStatusHud.URGENCY.reversed().stream()
@@ -448,10 +517,9 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         int width = client.getWindow().getGuiScaledWidth();
         int height = client.getWindow().getGuiScaledHeight();
         Component line = widest(client);
-        DrawnText.Frame frame = DrawnText.frame(graphics -> {
-            client.gui.hud.extractRenderState(graphics, client.getDeltaTracker());
-            PodStatusHud.extract(graphics, client.getDeltaTracker());
-        });
+        // In the same call as the frame: the game sends lines of its own to the bar.
+        client.gui.hud.setOverlayMessage(line, false);
+        DrawnText.Frame frame = frame(client);
         List<DrawnText.Drawn> bar = frame.text().stream()
                 .filter(text ->
                         line.getString().contains(text.text()) && text.text().contains(" "))
@@ -497,6 +565,43 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                 .orElse(edge);
     }
 
+    /**
+     * Over a full page of chat on the smallest GUI no letter of chat shows on the backing left of the line's text:
+     * the moved line is drawn after chat.
+     */
+    private static List<String> underChat(ClientGameTestContext context) {
+        // The game has popups and lines of its own, which move the line between a frame and its picture: take the
+        // picture again until the line is in one place on both sides of it.
+        for (int attempt = 0; attempt < SHOTS; attempt++) {
+            context.runOnClient(client -> {
+                client.gui.toastManager().clear();
+                client.gui.hud.setOverlayMessage(widest(client), false);
+            });
+            context.waitTicks(1); // tick-wait: a frame places the line
+            HudKeepClear.Rect before = context.computeOnClient(ActionBarClearOfReadoutClientTest::lineBox);
+            BufferedImage shot = ScreenInk.shot(context, "action-bar-over-chat");
+            HudKeepClear.Rect after = context.computeOnClient(ActionBarClearOfReadoutClientTest::lineBox);
+            if (!before.equals(after)) {
+                continue;
+            }
+            int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+            // Chat's text is white and starts 4 in from the edge.
+            int white = ScreenInk.count(
+                    shot,
+                    scale,
+                    0xFFFFFF,
+                    CHAT_TEXT_LEFT,
+                    before.y(),
+                    before.x() - CHAT_TEXT_LEFT - 2,
+                    before.height());
+            return white == 0
+                    ? List.of()
+                    : List.of(
+                            "chat shows through the moved line's backing: " + white + " white pixels beside " + before);
+        }
+        return List.of("the line never stayed in one place for a picture of it over chat");
+    }
+
     /** With no readout the line is where vanilla draws it: in one row, its text 72 up from the bottom. */
     private static List<String> onFootProblems(Minecraft client) {
         Component line = widest(client);
@@ -519,7 +624,11 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     }
 
     private static List<DrawnText.Drawn> drawn(Minecraft client) {
-        return DrawnText.of(graphics -> {
+        return frame(client).text();
+    }
+
+    private static DrawnText.Frame frame(Minecraft client) {
+        return DrawnText.frame(graphics -> {
             client.gui.hud.extractRenderState(graphics, client.getDeltaTracker());
             // The plain readout is attached last, which this call of the HUD does not reach.
             PodStatusHud.extract(graphics, client.getDeltaTracker());

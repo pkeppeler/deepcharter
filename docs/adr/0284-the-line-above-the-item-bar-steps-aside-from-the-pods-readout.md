@@ -10,14 +10,15 @@ status: accepted
 
 - **The bar moves; the readout stays.** While the plate (or the plain readout, without a cockpit) covers the row the line would be drawn in, `ActionBarStepsAside` draws the line at the nearest place clear of the HUD: the fewest rows, then the lowest. It wraps the line where it is too wide. Everywhere else vanilla draws it.
 - **A moved line goes clear of the chat rows showing now.** Where chat reaches its rows, an opaque backing (`movedLineBackColor`) fills the column from the screen's left edge to the HUD beside it, over whole rows of chat, so no piece of chat touches the line. It has a 1 px edge (`movedLineEdgeColor`) and reads as a notice of its own.
-- **A moved line keeps its place while it is up.** A place is chosen again only when something comes to cover it, or the readout goes.
-- **The line never goes back over the readout.** Where popups and panels leave no clear place, it goes clear of what the pilot flies by alone.
-- **A plate with no room gives up rows** (`CockpitHud.fitting`): the notes, then the ore tally; then short warnings share rows; then the least urgent warning (`PodStatusHud.URGENCY`) goes, and the last row counts those gone (`+1`). What is taking the hull comes first, then drowning, the limpets' cures, what holds the lava off, what the limpets have done, a blow seconds away, fuel, a blow that is over, and what only slows the pod. The order is this ADR's author's (the implementer of #2557) with the review of the pull request, not a user decision. This replaces #1457's "a warning is never dropped", the code's own rule, which let warnings leave the screen. The lamps still read every line.
+- **A moved line keeps its place while it is up.** A place is chosen again only when something new comes to cover it, or the readout goes.
+- **The line goes back over the readout only as the last resort.** Where popups and panels leave no clear place, it goes clear of what the pilot flies by alone, and where even that leaves none, vanilla draws it in its own row, over the readout.
+- **A plate with no room gives up rows** (`CockpitHud.fitting`): the notes, then the ore tally; then short warnings share rows; then the least urgent warning (`PodStatusHud.URGENCY`) goes, and the last row counts those gone (`+1`). What is taking the hull comes first, then drowning, the limpets' cures, the air left, what holds the lava off, what the limpets have done, a blow seconds away, fuel, a blow that is over, and what only slows the pod. The order is this ADR's author's (the implementer of #2557) with the review of the pull request, not a user decision. This replaces #1457's "a warning is never dropped", the code's own rule, which let warnings leave the screen. The lamps still read every line.
 - **Rejected: end the readout above the bar's row.** Only two rows fit there.
 - **Rejected: a second column.** Two columns of warnings are wider than 320.
 - **Rejected: move the plate.** The scanner's bezel is above it and the line needs 316 px of width.
 
 ## Consequences
 
-- A new warning needs a place in `URGENCY`, or the readout fails loudly and `ActionBarClearOfReadoutClientTest` names it.
-- The line is read through an accessor on vanilla's `Hud`.
+- A readout line is a warning by being in `URGENCY`, which `KINDS` takes its warnings from, so none is unranked. A key in neither list fails the readout as soon as its line shows.
+- Titles, subtitles and boss bars are not stepped round: they are vanilla's own, and its row for this line does not avoid them either.
+- The line is read through the one accessor on vanilla's `Hud`, in `client/ui/mixin`.

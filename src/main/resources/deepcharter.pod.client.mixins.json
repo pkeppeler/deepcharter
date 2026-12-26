@@ -5,7 +5,6 @@
   "client": [
     "ChaseRoomMixin",
     "ChatComponentAccess",
-    "HudOverlayAccess",
     "ChatWidthMixin",
     "SlotPositionAccess"
   ],

@@ -2,17 +2,18 @@ package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.VanillaToasts;
-import io.github.pkeppeler.deepcharter.client.pod.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
+import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -49,17 +50,25 @@ public final class ActionBarStepsAside {
     /** The place chosen for the line that is up, kept for as long as nothing covers it. */
     private static @Nullable Held held;
 
+    /** Where this frame puts the line, worked out once when vanilla's turn comes and drawn after chat. */
+    private static Optional<Placed> frame = Optional.empty();
+
     private ActionBarStepsAside() {}
 
-    /** The place chosen for {@code line} on a GUI {@code guiWidth} x {@code guiHeight}. */
-    private record Held(Component line, int guiWidth, int guiHeight, Placed placed) {}
+    /**
+     * The place chosen for {@code line} on a GUI {@code guiWidth} x {@code guiHeight}, and what it lay over when
+     * chosen, which is nothing but on a GUI with no clear place.
+     */
+    private record Held(Component line, int guiWidth, int guiHeight, Placed placed, Set<String> over) {}
 
     /** Where the moved line is drawn: its wrapped rows, the box of their backdrops, and what is filled behind. */
     private record Placed(List<Component> rows, HudKeepClear.Rect box, HudKeepClear.Rect backing) {}
 
     static void init() {
         // hud-top-ok: the line places itself clear of the rest, HudTop's margin strip included
-        // keep-clear-ok: nothing asks where the line is; it places itself after the rest and is gone in three seconds
+        // keep-clear-ok: the line steps round the rest, the popups among them, and is gone in three seconds; a popup
+        // that
+        // comes after it moves it
         HudElementRegistry.replaceElement(VanillaHudElements.OVERLAY_MESSAGE, ActionBarStepsAside::inPlace);
         // Chat is drawn after vanilla's line and can fill the whole column, so the moved line is drawn after chat.
         // keep-clear-ok: the same line as above, where it has moved to
@@ -69,8 +78,8 @@ public final class ActionBarStepsAside {
     /** The line where vanilla draws it: left to vanilla unless it has moved. */
     private static HudElement inPlace(HudElement vanilla) {
         return (graphics, deltaTracker) -> {
-            if (placed(Minecraft.getInstance(), graphics.guiWidth(), graphics.guiHeight())
-                    .isEmpty()) {
+            frame = placed(Minecraft.getInstance(), graphics.guiWidth(), graphics.guiHeight());
+            if (frame.isEmpty()) {
                 vanilla.extractRenderState(graphics, deltaTracker);
             }
         };
@@ -78,7 +87,7 @@ public final class ActionBarStepsAside {
 
     private static void moved(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
-        Optional<Placed> placed = placed(client, graphics.guiWidth(), graphics.guiHeight());
+        Optional<Placed> placed = frame;
         if (placed.isEmpty()) {
             return;
         }
@@ -140,7 +149,7 @@ public final class ActionBarStepsAside {
                 && kept.guiWidth() == guiWidth
                 && kept.guiHeight() == guiHeight
                 && kept.line().equals(line)
-                && avoid.stream().noneMatch(kept.placed().box()::overlaps)) {
+                && kept.over().containsAll(over(kept.placed().box(), avoid))) {
             return Optional.of(backed(client, guiHeight, kept.placed(), chat, avoid));
         }
         held = null;
@@ -154,8 +163,13 @@ public final class ActionBarStepsAside {
             return Optional.empty();
         }
         Optional<Placed> found = chosen(client, line, avoid, chat, readout.get(), guiWidth, guiHeight, own.bottom());
-        found.ifPresent(placed -> held = new Held(line, guiWidth, guiHeight, placed));
+        found.ifPresent(placed -> held = new Held(line, guiWidth, guiHeight, placed, over(placed.box(), avoid)));
         return found.map(placed -> backed(client, guiHeight, placed, chat, avoid));
+    }
+
+    /** The names of the parts of {@code avoid} that {@code box} lies over. */
+    private static Set<String> over(HudKeepClear.Rect box, List<HudKeepClear.Rect> avoid) {
+        return avoid.stream().filter(box::overlaps).map(HudKeepClear.Rect::what).collect(Collectors.toSet());
     }
 
     /**
