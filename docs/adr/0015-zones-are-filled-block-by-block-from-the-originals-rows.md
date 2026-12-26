@@ -8,6 +8,8 @@ Amended by [ADR 0050](0050-company-rock-can-be-blasted-and-the-drill-still-refus
 
 Amended 2026-11-24 (#972): the fill is not always at `UNDERGROUND_ORES`. A feature's random is seeded by its index in its decoration step across every biome of the generator, so a new feature in a step another band uses can shift that band's seeds and move its ore and lava. Layer 3's fill, lining and growth stand in steps 5, 7 and 8, which no other band uses; each new band's features go where no existing index shifts. `CampaignDecorationStepsTest` holds every campaign feature's step and index to a committed list. Layer 4's fill, seal and flood (#2162) stand in steps 1, 2 and 3, which no other band used; its flood writes still water with no fluid tick, as the fill writes lava.
 
+Amended by [ADR 0251](0251-each-zone-of-layer-1-pays-better-than-the-one-above-it.md): layer 1's Ironium, Bronzium, Silverium and Goldium no longer follow the original's rows.
+
 Ore and hazards (SPEC sections 4 and 10) are placed by one worldgen feature per zone, `deepcharter:zone_fill`, whose chances come from the original game's generator (REFERENCE.md section 4). #63 builds it.
 
 ## Decision

@@ -15,6 +15,9 @@ from stable_floats import stable
 IDENT = "chain"
 # The box round the middle of the string in blocks, and what of the model hangs below it (`DrifterTuning.Body`).
 BOX = kit.Box(1.2, 1.2, 1.03)
+# The wrong sign on z, which sets the second box of each link askew: the links stay as the player knows them until #1206
+# straightens them with the chain's own motion. Then this goes, and `kit.TURN` serves here too.
+ASKEW = (-1, 1, 1)
 SEED = 3301
 SIZE = 512
 BULBS = 8
@@ -180,7 +183,7 @@ def add_head(model):
 
 
 def build():
-    model = kit.Model(IDENT, SIZE, (3, 4, 1.4), BOX.hang * 16)
+    model = kit.Model(IDENT, SIZE, (3, 4, 1.4), BOX.hang * 16, ASKEW)
     # The root turns and grows about the middle of the string.
     model.bone("root", None, (0, 26.0, 0))
     model.bone(kit.GLOW, "root", (0, 0, 0))
