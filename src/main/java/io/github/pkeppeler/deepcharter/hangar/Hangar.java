@@ -55,6 +55,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -62,6 +63,7 @@ import net.minecraft.server.players.NameAndId;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -157,6 +159,7 @@ public final class Hangar {
         });
         WreckEvents.WRECKED.register(pod -> markWrecked(pod, true));
         WreckEvents.RESTORED.register(Hangar::onRestored);
+        WreckEvents.AT_HOME.register(Hangar::isDerelictInTheBay);
         // Last: a removal listener that throws then leaves the place held.
         ServerEntityEvents.ENTITY_UNLOAD.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_UNLOADS);
         ServerEntityEvents.ENTITY_UNLOAD.register(AFTER_UNLOADS, Hangar::onUnload);
@@ -560,9 +563,24 @@ public final class Hangar {
     }
 
     /** True for the derelict Mole until it is issued: it is not for sale as a wreck. */
-    static boolean isUnrepairedDerelict(HangarData data, PodEntity pod) {
+    static boolean isUnrepairedDerelict(HangarData data, UUID pod) {
         HangarData.State state = data.state();
-        return !state.founded() && state.derelict().equals(Optional.of(pod.getUUID()));
+        return !state.founded() && state.derelict().equals(Optional.of(pod));
+    }
+
+    /**
+     * Whether {@code pod}, standing at {@code pos}, is the unrepaired derelict in the bay (#2565). A tug can tow it out
+     * of the bay, and there it is a wreck like any other. False while the hangar's records cannot be read.
+     */
+    private static boolean isDerelictInTheBay(
+            MinecraftServer server, UUID pod, ResourceKey<Level> level, BlockPos pos) {
+        return HangarData.readable(server)
+                        .filter(data -> isUnrepairedDerelict(data, pod))
+                        .isPresent()
+                && level == Level.OVERWORLD
+                && Colony.anchor(server, ColonyAnchor.HANGAR)
+                        .filter(anchor -> overTheBay(anchor, Vec3.atBottomCenterOf(pos)))
+                        .isPresent();
     }
 
     /**
@@ -685,13 +703,16 @@ public final class Hangar {
      * True when the pod stands in the bay: in the overworld, within the bay's radius of the anchor and near its floor.
      */
     private static boolean inBay(ServerLevel level, MinecraftServer server, BlockPos anchor, PodEntity pod) {
+        return level == server.overworld() && overTheBay(anchor, pod.position());
+    }
+
+    /** As {@link #inBay}, for a place of the overworld. */
+    private static boolean overTheBay(BlockPos anchor, Vec3 at) {
         Vec3 floor = Vec3.atBottomCenterOf(anchor);
-        double dx = pod.getX() - floor.x;
-        double dz = pod.getZ() - floor.z;
+        double dx = at.x - floor.x;
+        double dz = at.z - floor.z;
         double reach = HangarTuning.DEFAULT.bayRadius() + BAY_EDGE;
-        return level == server.overworld()
-                && dx * dx + dz * dz <= reach * reach
-                && Math.abs(pod.getY() - floor.y) <= BAY_HEIGHT;
+        return dx * dx + dz * dz <= reach * reach && Math.abs(at.y - floor.y) <= BAY_HEIGHT;
     }
 
     /** As the docking's test: false before the colony is built. */

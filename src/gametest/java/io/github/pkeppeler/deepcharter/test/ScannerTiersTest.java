@@ -511,9 +511,12 @@ public class ScannerTiersTest {
         } catch (CommandSyntaxException e) {
             throw failure(helper, "spawn should run for an op: %s", e.getMessage());
         }
-        PodEntity pod = helper.getLevel()
-                .getEntities(PodRegistry.POD, new AABB(at, at).inflate(1), found -> !spawned.contains(found))
-                .getFirst();
+        List<? extends PodEntity> made = helper.getLevel()
+                .getEntities(PodRegistry.POD, new AABB(at, at).inflate(1), found -> !spawned.contains(found));
+        if (made.size() != 1) {
+            throw failure(helper, "spawn should make one pod at the source, made %s", made.size());
+        }
+        PodEntity pod = made.getFirst();
         spawned.add(pod);
         return pod;
     }
