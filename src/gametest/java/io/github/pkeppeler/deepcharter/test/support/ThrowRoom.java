@@ -19,10 +19,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * What the thrown kit's tests share (#985): a sealed stone room in layer 1 whose floor is at {@link #FLOOR}, a person
  * on foot at its south end who faces north-to-south along +z, and the cells round {@code (x, FLOOR, Z)}. Each test has
- * its own {@code x}. Every chunk the room lies in ticks entities, so what a test puts anywhere in the room lives; {@link
- * #cell} and {@link #add} fail the test for a place outside it. Layer 1 has no sky light, but the terrain the room is
- * cut from holds lava, whose block light outlives the carve until the light engine clears it: a test that needs the dark
- * waits for it.
+ * its own {@code x}. Every chunk the room lies in ticks entities, so what a test puts anywhere in the room lives;
+ * {@link #cell} and {@link #add} fail the test for a place outside it. Layer 1 has no sky light, but the terrain the
+ * room is cut from holds lava, whose block light outlives the carve until the light engine clears it: a test that needs
+ * the dark waits for it.
  */
 public final class ThrowRoom {
     public static final int Z = 5400;
