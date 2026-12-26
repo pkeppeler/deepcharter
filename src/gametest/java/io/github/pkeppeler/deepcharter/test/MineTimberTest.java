@@ -3,10 +3,14 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
+import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -152,6 +156,46 @@ public class MineTimberTest {
         expectMakes(helper, Items.OAK_BOAT, 3, List.of(plank, ItemStack.EMPTY, plank, plank, plank, plank));
         expectMakes(helper, Items.CRAFTING_TABLE, 2, List.of(plank, plank, plank, plank));
         helper.succeed();
+    }
+
+    /** The catalogue lists what a crew knows: oak's pieces only to one that holds oak, though a stick is in some. */
+    @GameTest(maxTicks = 100)
+    public void onlyACrewThatHoldsOakKnowsItsPieces(GameTestHelper helper) {
+        MockPlayer newcomer = holding(helper, "new-world", Items.STICK, Items.CHEST);
+        MockPlayer veteran = holding(helper, "older-world", Items.OAK_PLANKS);
+        helper.runAfterDelay(HandbookTuning.DEFAULT.progressPollTicks() + 2, () -> {
+            List<String> oak = known(helper, newcomer).stream()
+                    .map(Identifier::getPath)
+                    .filter(path -> path.startsWith("oak_"))
+                    .toList();
+            expect(helper, oak.isEmpty(), "a stick and a chest teach a crew with no oak %s", oak);
+            Set<Identifier> known = known(helper, veteran);
+            for (String piece : List.of("oak_door", "oak_fence", "oak_boat")) {
+                expect(
+                        helper,
+                        known.contains(Identifier.withDefaultNamespace(piece)),
+                        "oak planks teach %s, known: %s",
+                        piece,
+                        known);
+            }
+            newcomer.leave();
+            veteran.leave();
+            helper.succeed();
+        });
+    }
+
+    private static MockPlayer holding(GameTestHelper helper, String name, Item... items) {
+        MockPlayer mock = MockPlayers.join(helper, name);
+        mock.player().getInventory().clearContent();
+        for (Item item : items) {
+            mock.player().getInventory().add(new ItemStack(item));
+        }
+        return mock;
+    }
+
+    private static Set<Identifier> known(GameTestHelper helper, MockPlayer mock) {
+        return KnownRecipes.knownFor(
+                helper.getLevel().getServer(), mock.player().getUUID());
     }
 
     private static void expectMakes(GameTestHelper helper, Item made, int width, List<ItemStack> grid) {

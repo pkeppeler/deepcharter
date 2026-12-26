@@ -327,14 +327,19 @@ public class RecipeIngredientUnlockTest {
         /**
          * One line for each known recipe and ingredient that dead-ends in some state, sorted: the recipe, the
          * ingredient, a state where it dead-ends, what the catalogue says, and the states that teach its recipe. Every
-         * item a slot takes is checked, since the catalogue can name any of them.
+         * item a slot takes is checked, since the catalogue can name any of them, but for an older world's (#2443),
+         * which it leaves out of a slot that takes anything else.
          */
         List<String> deadEnds(List<State> states, Carried carried, Map<Item, List<Item>> unlockers) {
             Map<String, String> lines = new TreeMap<>();
             for (State state : states) {
                 for (Identifier recipe : state.known()) {
                     for (Set<Item> slot : slots.getOrDefault(recipe, List.of())) {
+                        boolean yielded = slot.stream().anyMatch(Recipes::isObtainable);
                         for (Item item : slot) {
+                            if (yielded && !isObtainable(item)) {
+                                continue;
+                            }
                             Set<Identifier> makers = producing.getOrDefault(item, Set.of());
                             List<Item> named = unlockers.getOrDefault(item, List.of());
                             if (makers.isEmpty()
@@ -362,6 +367,10 @@ public class RecipeIngredientUnlockTest {
         boolean teaches(Carried carried, Item item, Item made) {
             Set<Identifier> taught = carried.taught(item);
             return producing.getOrDefault(made, Set.of()).stream().anyMatch(taught::contains);
+        }
+
+        private static boolean isObtainable(Item item) {
+            return ObtainableItems.isObtainable(new ItemStack(item));
         }
 
         /** What the catalogue says of an unknown recipe, given the unlockers the client is sent for its item. */
