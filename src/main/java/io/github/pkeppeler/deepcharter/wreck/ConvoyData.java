@@ -126,6 +126,11 @@ public final class ConvoyData extends SavedData {
         setDirty();
     }
 
+    /** Whether the head of {@code level} had no room for a Hauler when it was last tried. */
+    boolean isCramped(ResourceKey<Level> level) {
+        return cramped.contains(level);
+    }
+
     /** Whether this is the first time since the server started that the head of {@code level} had no room. */
     boolean firstCramped(ResourceKey<Level> level) {
         return cramped.add(level);

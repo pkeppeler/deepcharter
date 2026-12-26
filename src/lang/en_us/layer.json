@@ -5,6 +5,7 @@
   "message.deepcharter.convoy.answer": "Voices answer the ping: a hymn, %s m %s",
   "readout.deepcharter.drowned_pod": "Sealed from the inside",
   "readout.deepcharter.lymphium_node": "Use it: one for each charter's Hauler",
+  "message.deepcharter.convoy.built_on": "Blocks at the convoy's head leave a Hauler no room",
   "message.deepcharter.convoy.complement": "Convoy Nine reports a full complement: %s m %s",
   "message.deepcharter.convoy.drill": "Sealed from the inside. The drill will not take it",
   "message.deepcharter.lymphium.drill": "The drill will not take Lymphium: get out and use it",

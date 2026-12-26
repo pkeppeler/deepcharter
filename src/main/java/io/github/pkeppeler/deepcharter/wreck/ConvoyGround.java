@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.layer.LymphiumNodeBlock;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.LymphiumNodeFeature;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.List;
 import java.util.Optional;
@@ -77,8 +78,8 @@ final class ConvoyGround {
     }
 
     /**
-     * Makes a box of still water in the layer's rock with a floor under it. What is not the layer's own (a block that
-     * a player set, an ore) stays. Lava and gas in the shell are sealed first.
+     * Makes a box of still water in what worldgen leaves in the layer, ores, gas and company rock included, with a
+     * floor under it. A block that a player set stays. Lava and gas in the shell are sealed first.
      */
     static void open(ServerLevel level, BlockPos from, BlockPos to) {
         for (BlockPos at : BlockPos.betweenClosed(from.offset(-1, -1, -1), to.offset(1, 1, 1))) {
@@ -97,9 +98,17 @@ final class ConvoyGround {
         }
         for (BlockPos at : BlockPos.betweenClosed(from, to)) {
             BlockState state = level.getBlockState(at);
-            if (state.is(LayerBlocks.GROUND) || state.isAir()) {
+            if (!state.is(Blocks.WATER) && isWorldgens(state)) {
                 level.setBlock(at.immutable(), Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
             }
         }
+    }
+
+    /** The zones' fill sets company rock too, which is not in {@code natural_rock}: the drill bites it slowly. */
+    private static boolean isWorldgens(BlockState state) {
+        return state.isAir()
+                || state.liquid()
+                || state.is(HazardBlocks.NATURAL_ROCK)
+                || state.is(HazardBlocks.COMPANY_ROCK);
     }
 }

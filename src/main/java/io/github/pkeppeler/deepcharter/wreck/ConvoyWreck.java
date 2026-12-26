@@ -50,6 +50,9 @@ public final class ConvoyWreck {
      */
     private static final double BEHIND = -0.17;
 
+    /** Blocks from the head within which a player is told that something built there leaves a Hauler no room. */
+    private static final double AT_THE_HEAD = 12;
+
     private ConvoyWreck() {}
 
     static void init() {
@@ -134,6 +137,9 @@ public final class ConvoyWreck {
         Optional<ConvoyData> data = ConvoyData.readable(level.getServer());
         if (data.isEmpty() || !Serials.get(level.getServer()).isReadable()) {
             return;
+        }
+        if (data.get().isCramped(level.dimension())) {
+            sayWhatIsInTheWay(level, road, head, players);
         }
         boolean before = data.get().set(level.dimension()).isPresent();
         if (players.stream().noneMatch(player -> player.position().closerThan(head, near) && isDue(player, data.get()))
@@ -253,6 +259,18 @@ public final class ConvoyWreck {
         }
         // Somebody in the way is not for the log: it waits for them.
         return found.filter(at -> isClear(level, box(at)));
+    }
+
+    /** Tells whoever stands at a head that somebody built on why no Hauler lies there, for as long as it holds. */
+    private static void sayWhatIsInTheWay(
+            ServerLevel level, Zones.Span road, Vec3 head, List<ServerPlayer> players) {
+        List<ServerPlayer> there = players.stream()
+                .filter(player -> player.position().closerThan(head, AT_THE_HEAD))
+                .toList();
+        if (!there.isEmpty() && fits(level, road, head).isEmpty()) {
+            there.forEach(player ->
+                    player.sendOverlayMessage(Component.translatable("message.deepcharter.convoy.built_on")));
+        }
     }
 
     private static Optional<Vec3> fits(ServerLevel level, Zones.Span road, Vec3 head) {

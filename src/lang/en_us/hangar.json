@@ -43,7 +43,7 @@
   "deepcharter.hangar.refusal.catalyst_with_crewmate": "%s carries the %s: they must press",
   "deepcharter.hangar.refusal.hauler_had": "Your charter has had its Hauler: leave her for the next",
   "deepcharter.hangar.refusal.missing_catalyst.badger": "Need %s %s from her shrine or the repair station",
-  "deepcharter.hangar.refusal.missing_catalyst.hauler": "Need %s %s: the Basin, straight under the convoy",
+  "deepcharter.hangar.refusal.missing_catalyst.hauler": "Need %s %s: the Basin, under the convoy's head",
   "deepcharter.hangar.refusal.missing_catalyst.prospector": "Need %s %s from her bay's locker or the repair station",
   "deepcharter.hangar.refusal.missing_money_and_catalyst.badger": "Need $%s and %s %s (her shrine holds one)",
   "deepcharter.hangar.refusal.missing_money_and_catalyst.hauler": "Need $%s and %s %s (from the Basin)",

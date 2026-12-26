@@ -53,6 +53,10 @@ import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.wreck.ConvoyWreck;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -521,7 +525,7 @@ public class ConvoyNineTest {
             expect(helper, nodes.size() == 1, "one node on %s, there are %s", ground, nodes);
             expect(
                     helper,
-                    level.getBlockState(node.below()).is(LayerBlocks.GROUND)
+                    level.getBlockState(node.below()).isCollisionShapeFullBlock(level, node.below())
                             && level.getFluidState(node).isSource()
                             && level.getFluidState(node.above()).isSource(),
                     "on %s the node stands on rock in water, it has %s under it and %s over it",
@@ -534,17 +538,20 @@ public class ConvoyNineTest {
                 helper.succeed();
                 return;
             }
-            boolean rock = turn[0] == 1;
-            fill(level, low, high, y -> rock ? LayerBlocks.groundOf(level, y) : Blocks.WATER);
+            if (turn[0] == 1) {
+                fillAsWorldgen(level, low, high);
+            } else {
+                fill(level, low, high, y -> Blocks.WATER);
+            }
         });
     }
 
     /**
-     * A head in solid rock, as in a world from before the convoy, is opened for the Hauler, once nothing stands in the
-     * way. One that is towed off and left holds the place for a while and then no longer, and the next beside it does
+     * A head in rock of the road's own fill, as in a world from before the convoy, is opened for the Hauler, once
+     * nothing stands in the way. What a player built there stays, and whoever stands there reads what is wrong. One that is towed off and left holds the place for a while and then no longer, and the next beside it does
      * not have its number.
      */
-    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 8 * LOOKS)
+    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 10 * LOOKS)
     public void aHeadInRockIsOpenedAndAFindLeftElsewhereHoldsNobodyUp(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
         MinecraftServer server = level.getServer();
@@ -553,6 +560,8 @@ public class ConvoyNineTest {
         BlockPos low = new BlockPos(head.getX() - 3, road.low() + 1, head.getZ() - 3);
         BlockPos high = new BlockPos(head.getX() + 2, road.high(), head.getZ() + 2);
         Vec3 left = Vec3.atCenterOf(head).add(WreckTuning.DEFAULT.convoyNear() + 40, 0, 0);
+        Vec3 away = Vec3.atCenterOf(head).add(WreckTuning.DEFAULT.convoyUnseen() + 12, 0, 0);
+        List<BlockState> natural = new ArrayList<>();
         Crew crew = crew(helper, "RockHead");
         Entity[] inTheWay = {null};
         PodEntity[] towed = {null};
@@ -582,23 +591,50 @@ public class ConvoyNineTest {
                     deadline.await(helper, level, ready, () -> "the head at " + head + " does not tick");
                     if (ready) {
                         keepGround(helper, level, low, high);
-                        fill(level, low, high, y -> LayerBlocks.groundOf(level, y));
-                        inTheWay[0] = TestEntities.create(EntityTypes.ARMOR_STAND, level);
-                        inTheWay[0].setNoGravity(true);
-                        inTheWay[0].setPos(Vec3.atBottomCenterOf(head));
-                        level.addFreshEntity(inTheWay[0]);
-                        move(crew, level, Vec3.atCenterOf(head).add(WreckTuning.DEFAULT.convoyUnseen() + 12, 0, 0));
+                        natural.addAll(naturalRock(helper, level, road, head));
+                        fillWith(level, low, high, natural);
+                        for (int y = low.getY(); y <= high.getY(); y++) {
+                            level.setBlock(head.atY(y), Blocks.BRICKS.defaultBlockState(), QUIETLY);
+                        }
+                        move(crew, level, away);
                         next(helper, phase, since);
                     }
                 }
                 case 0 -> {
+                    if (waited > LOOKS) {
+                        expect(helper, there.isEmpty(), "no Hauler comes where a player built");
+                        for (int y = low.getY(); y <= high.getY(); y++) {
+                            expect(helper, level.getBlockState(head.atY(y)).is(Blocks.BRICKS), "row %s was built on", y);
+                        }
+                        crew.mock().teleportTo(level, Vec3.atCenterOf(head).add(7, 2, 0), 0f, 0f);
+                        next(helper, phase, since);
+                    }
+                }
+                case 1 -> {
+                    if (waited > LOOKS) {
+                        crew.mock().readSent();
+                        expect(
+                                helper,
+                                said(crew, "message.deepcharter.convoy.built_on"),
+                                "whoever stands at a head that is built on reads why, they read %s",
+                                crew.mock().actionBarMessages());
+                        fillWith(level, low, high, natural);
+                        inTheWay[0] = TestEntities.create(EntityTypes.ARMOR_STAND, level);
+                        inTheWay[0].setNoGravity(true);
+                        inTheWay[0].setPos(Vec3.atBottomCenterOf(head));
+                        level.addFreshEntity(inTheWay[0]);
+                        move(crew, level, away);
+                        next(helper, phase, since);
+                    }
+                }
+                case 2 -> {
                     if (waited > LOOKS) {
                         expect(helper, there.isEmpty(), "no Hauler comes where somebody stands");
                         inTheWay[0].discard();
                         next(helper, phase, since);
                     }
                 }
-                case 1 -> {
+                case 3 -> {
                     if (arrived(helper, there, waited, "a head in rock")) {
                         towed[0] = only(helper, there);
                         expectFound(helper, towed[0], head);
@@ -607,7 +643,7 @@ public class ConvoyNineTest {
                         next(helper, phase, since);
                     }
                 }
-                case 2 -> {
+                case 4 -> {
                     // The head is looked at in the tick the record is swapped for, so that no other sees it.
                     if (waited > LOOKS && server.getTickCount() % WreckTuning.DEFAULT.convoyTicks() == 0) {
                         expect(helper, there.isEmpty(), "a find on its way home holds the place");
@@ -667,7 +703,120 @@ public class ConvoyNineTest {
         TestCleanups.onFinish(
                 helper,
                 () -> was.forEach(
-                        (at, state) -> level.setBlock(at, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)));
+                        (at, state) -> level.setBlock(at, state, QUIETLY)));
+    }
+
+    /** Edge of the cube of the road's rock that {@link #naturalRock} finds: the Hauler's box and what is round it. */
+    private static final int CUBE = 6;
+
+    private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    /**
+     * A cube of the Drowned Road's rock near the head as the zone's own fill left it, with no open water in it and with
+     * company rock or an ore, x first, then z, then y.
+     */
+    private static List<BlockState> naturalRock(
+            GameTestHelper helper, ServerLevel level, Zones.Span road, BlockPos head) {
+        for (BlockPos at : BlockPos.betweenClosed(
+                head.getX() - 16, road.low() + 2, head.getZ() - 16, head.getX() + 10, road.high() - CUBE, head.getZ()
+                        + 10)) {
+            List<BlockState> cube = new ArrayList<>();
+            boolean mixed = false;
+            for (int cell = 0; cell < CUBE * CUBE * CUBE; cell++) {
+                BlockState state = level.getBlockState(
+                        at.offset(cell % CUBE, cell / (CUBE * CUBE), cell / CUBE % CUBE));
+                if (!state.is(HazardBlocks.NATURAL_ROCK)
+                        && !state.is(HazardBlocks.COMPANY_ROCK)
+                        && !state.is(Blocks.LAVA)) {
+                    break;
+                }
+                // In the Hauler's own box, not only in the shell round it.
+                boolean inner = cell % CUBE % (CUBE - 1) != 0 && cell / CUBE % CUBE % (CUBE - 1) != 0;
+                mixed |= inner && !state.is(LayerBlocks.GROUND) && !state.is(Blocks.LAVA);
+                cube.add(state);
+            }
+            if (mixed && cube.size() == CUBE * CUBE * CUBE) {
+                return cube;
+            }
+        }
+        throw failure(helper, "there is no solid rock of the road's own fill near %s", head);
+    }
+
+    /** Fills a box {@link #CUBE} blocks across with {@code cube}, again and again upward. */
+    private static void fillWith(ServerLevel level, BlockPos low, BlockPos high, List<BlockState> cube) {
+        for (BlockPos at : BlockPos.betweenClosed(low, high)) {
+            int x = at.getX() - low.getX();
+            int y = (at.getY() - low.getY()) % CUBE;
+            int z = at.getZ() - low.getZ();
+            level.setBlock(at, cube.get(x + CUBE * z + CUBE * CUBE * y), QUIETLY);
+        }
+    }
+
+    /** Rock with what the zones' fill sets in it: company rock, an ore, gas and lava, in turn through the box. */
+    private static void fillAsWorldgen(ServerLevel level, BlockPos low, BlockPos high) {
+        List<Block> set = List.of(
+                HazardBlocks.COMPANY_ROCK, OreRegistry.block(OreType.PLATINIUM), HazardBlocks.GAS_POCKET, Blocks.LAVA);
+        int cell = 0;
+        for (BlockPos at : BlockPos.betweenClosed(low, high)) {
+            Block block = cell % 3 == 0 ? set.get(cell / 3 % set.size()) : LayerBlocks.groundOf(level, at.getY());
+            level.setBlock(at, block.defaultBlockState(), QUIETLY);
+            cell++;
+        }
+    }
+
+    /**
+     * With the convoy's record unreadable no Hauler is set, the locator says nothing of the head and the record is
+     * written back as it was. A crew is let through all the same: the node gives, and so the hangar restores.
+     */
+    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LOOKS)
+    public void anUnreadableRecordSetsNoHaulerIsNotWrittenOverAndLetsTheCrewThrough(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
+        MinecraftServer server = level.getServer();
+        Zones.Span road = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.ROAD_ZONE);
+        BlockPos head = ConvoyNine.head(level, road.low() + WreckTuning.DEFAULT.convoyFloor());
+        Crew crew = crew(helper, "NoRecord");
+        PodEntity finder = TestEntities.create(PodRegistry.PROSPECTOR, level);
+        finder.setPos(Vec3.atCenterOf(head).add(200, 0, 0));
+        ScannerPods.fit(server, crew.player(), finder, ComponentTrack.LOCATOR, 2);
+        JsonObject newer = ConvoyData.CODEC
+                .encodeStart(JsonOps.INSTANCE, new ConvoyData())
+                .getOrThrow()
+                .getAsJsonObject();
+        newer.addProperty("version", 99);
+        BlockPos node = new BlockPos(3, 2, 3);
+        helper.setBlock(node, LymphiumNodeBlock.underWater());
+        boolean[] ready = {false};
+        FarChunks.awaitEntityTicking(helper, level, head, () -> {
+            move(crew, level, Vec3.atCenterOf(head).add(WreckTuning.DEFAULT.convoyUnseen() + 12, 0, 0));
+            ready[0] = true;
+        });
+        TestTicks.each(helper, () -> {
+            if (!ready[0] || server.getTickCount() % WreckTuning.DEFAULT.convoyTicks() != 0) {
+                return;
+            }
+            ready[0] = false;
+            ConvoyData unreadable =
+                    ConvoyData.CODEC.parse(JsonOps.INSTANCE, newer).getOrThrow();
+            haulers(level, head).forEach(PodEntity::discard);
+            WorldData.with(server, ConvoyData.TYPE, unreadable, () -> {
+                ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level);
+                expect(helper, haulers(level, head).isEmpty(), "no Hauler is set by a record that cannot be read");
+                expect(helper, !WreckLocator.locate(level, finder).found(), "the locator says nothing of the head");
+                expect(helper, !ConvoyWreck.hasHadItsHauler(server, crew.charter()), "the hangar restores for a crew");
+                use(helper, node, crew);
+                expectHeld(helper, crew, 1, "the node gives to a crew");
+            });
+            JsonElement written =
+                    ConvoyData.CODEC.encodeStart(JsonOps.INSTANCE, unreadable).getOrThrow();
+            expect(helper, written.equals(newer), "the record is written back as it was, not as %s", written);
+            helper.succeed();
+        });
+    }
+
+    private static boolean said(Crew crew, String key) {
+        return crew.mock().actionBarMessages().stream()
+                .anyMatch(line -> line.getContents() instanceof TranslatableContents said
+                        && said.getKey().equals(key));
     }
 
     private static void fill(ServerLevel level, BlockPos low, BlockPos high, IntFunction<Block> with) {
@@ -675,7 +824,7 @@ public class ConvoyNineTest {
                 .forEach(at -> level.setBlock(
                         at,
                         with.apply(at.getY()).defaultBlockState(),
-                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+                        QUIETLY));
     }
 
     private static List<BlockPos> nodes(ServerLevel level, Zones.Span basin, ConvoyNine.Stop head) {

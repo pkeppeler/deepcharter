@@ -408,6 +408,7 @@ deepcharter.objective_hidden  Left Control
 
 # Convoy Nine and the Lymphium (#2550)
 message.deepcharter.convoy.answer  192 | NW
+message.deepcharter.convoy.built_on
 message.deepcharter.convoy.complement  192 | NW
 message.deepcharter.convoy.drill
 message.deepcharter.convoy.sealed

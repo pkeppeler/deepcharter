@@ -242,6 +242,13 @@ public class HaulerConvoyScenario extends EvidenceScenario {
             typeOut(context);
             hover(context, RESTORE);
             still(context, "hauler-restore-tooltip");
+            context.getInput().resizeWindow(640, 480);
+            context.waitTicks(SETTLE_TICKS); // tick-wait: the window takes its size and the screen lays itself out
+            hover(context, RESTORE);
+            context.waitTicks(5); // tick-wait: the row under the pointer is drawn
+            resizedStill(context, "hauler-restore-tooltip-320x240");
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(SETTLE_TICKS); // tick-wait: as above
             context.clickScreenButton(RESTORE);
             ClientWait.until(
                     context,

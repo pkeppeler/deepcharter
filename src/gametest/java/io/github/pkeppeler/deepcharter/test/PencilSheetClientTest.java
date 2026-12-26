@@ -46,10 +46,11 @@ public class PencilSheetClientTest implements FabricClientGameTest {
     /** As many chapters as ship, so the tab column is as long as a player's at the smallest window. */
     private static final int CHAPTERS = 9;
 
-    /** The shipped paths, the first still open and the second reached. */
+    /** The shipped paths, the second reached and the others still open. */
     private static final List<HandbookPage.PencilEntry> SHIPPED = List.of(
             new HandbookPage.PencilEntry(PencilPaths.ONES_BELOW, false),
-            new HandbookPage.PencilEntry(PencilPaths.OLD_SHAFT, true));
+            new HandbookPage.PencilEntry(PencilPaths.OLD_SHAFT, true),
+            new HandbookPage.PencilEntry(PencilPaths.UNDER_THE_LEAD, false));
 
     @Override
     public void runTest(ClientGameTestContext context) {
