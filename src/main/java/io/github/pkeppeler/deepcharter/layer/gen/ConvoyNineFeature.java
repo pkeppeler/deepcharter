@@ -131,7 +131,7 @@ public record ConvoyNineFeature() implements Feature {
                         .defaultBlockState()
                         .setValue(LightBlock.LEVEL, LAMP_LIGHT)
                         .setValue(LightBlock.WATERLOGGED, true));
-        FloodedFloor.set(chunk, before(head, floor.y()), NoteBlock.underWater(LOG));
+        FloodedFloor.set(chunk, before(head, floor.y()), NoteBlock.stateOf(LOG).setValue(NoteBlock.WATERLOGGED, true));
     }
 
     /**

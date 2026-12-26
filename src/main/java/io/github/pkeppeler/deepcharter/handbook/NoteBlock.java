@@ -46,11 +46,6 @@ public final class NoteBlock extends Block implements SimpleWaterloggedBlock {
         return HandbookRegistry.NOTE.defaultBlockState().setValue(NOTE, number);
     }
 
-    /** {@link #stateOf} for a Note that lies in still water (#2550): the sheet is wet and can still be read. */
-    public static BlockState underWater(int number) {
-        return stateOf(number).setValue(WATERLOGGED, true);
-    }
-
     @Override
     protected FluidState getFluidState(BlockState state) {
         return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
