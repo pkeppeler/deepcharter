@@ -27,6 +27,9 @@
     "deepcharter:company_lamp",
     "deepcharter:wall_lamp",
     "deepcharter:floodlight",
-    "deepcharter:glowcap"
+    "deepcharter:glowcap",
+    "deepcharter:lattice_crystal",
+    "deepcharter:crystal_cluster",
+    "deepcharter:crystal_thread"
   ]
 }

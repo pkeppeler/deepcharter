@@ -33,3 +33,7 @@ Amended by the user's decisions of 2026-12-22 ([#2271](https://github.com/pkeppe
 - A solo player can fetch their own wreck or dry pod: $100, a tow cable, the bores they dug, and a tank big enough for the depth.
 - A tug that runs dry is the pilot's to get home, as a Mole is. A member whose tug is stranded deep can buy another.
 - `TugTuning` and the fuel tank ladder are the knobs; `RescueTugTest` and `RescueTugHangarTest` hold them.
+
+## Amended, 2026-12-26 (#2563): the tank is 0.75 of a Mole's
+
+Layer 5's floor takes 17.1 L there and back, and a stock tug (7 L) with a full fuel can (10 L) held 17. `TugTuning.tankShare` goes from 0.7 to 0.75: 7.5 L stock, 9.8, 12.8 and 18.8 at tiers 1 to 3. Tier 3 now reaches every built layer. The figures above are those of the decision as it was made.

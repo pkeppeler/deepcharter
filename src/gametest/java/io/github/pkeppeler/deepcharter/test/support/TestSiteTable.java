@@ -58,6 +58,7 @@ final class TestSiteTable {
         row("BadgerOutpostTest", 2, 7591, 7609, 60, 8, 9491, 9509);
         row("BadgerOutpostTest", 2, 8079, 8097, 64, 2, 9491, 9509);
         claim("BadgerOutpostTest", 3, 7591, 7609, 9491, 9509);
+        claim("BadgerOutpostTest", 4, 7591, 7609, 9491, 9509);
         claim("BadgerOutpostTest", LAST, 7591, 7609, 9491, 9509);
         claim("BadgerOutpostTest", UNBUILT, 7591, 7609, 9491, 9509);
 
@@ -111,7 +112,14 @@ final class TestSiteTable {
         claim("BreachCrustMoversTest", 3, 31302, 31306, 31110, 31114);
         claim("BreachCrustMoversTest", 4, 31302, 31306, 31142, 31146);
         row("BreachCrustMoversTest", 4, 31040, 31056, 32, 10, 31168, 31184);
-        claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31174, 31178);
+        claim("BreachCrustMoversTest", 5, 31302, 31306, 31174, 31178);
+        row("BreachCrustMoversTest", 5, 31040, 31056, 32, 10, 31200, 31216);
+        claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31206, 31210);
+
+        row("BreachWaterTest", 4, 32987, 33013, 40, 6, 32987, 33013);
+        claim("BreachWaterTest", 4, 33232, 33279, 33000, 33047);
+        row("BreachWaterTest", 5, 32987, 33013, 40, 6, 32987, 33013);
+        claim("BreachWaterTest", 5, 33232, 33279, 33000, 33047);
 
         claim("CampaignCrossingTest", 1, 21395, 21404, 21395, 21404);
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
@@ -198,6 +206,9 @@ final class TestSiteTable {
         claim("DrifterTest", 4, 25992, 26015, 25992, 26015);
 
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
+        // The same chunks, one layer down.
+        claim("LatticeTest", 5, 944, 1023, 944, 1023);
+        claim("LatticeTest", 5, 1056, 1151, 1056, 1151);
 
         // One room each, with the chunks round it that it waits for.
         row("LimpetTest", 4, 26416, 26463, 64, 27, 30416, 30463);
@@ -246,6 +257,7 @@ final class TestSiteTable {
         claim("HandBreakTest", 2, 7816, 10633, 7695, 7705);
         claim("HandBreakTest", 3, 7836, 10416, 7695, 7705);
         claim("HandBreakTest", 4, 7836, 10416, 7695, 7705);
+        claim("HandBreakTest", 5, 7836, 10416, 7695, 7705);
 
         claim("HandDepthTest", 1, 41296, 41307, 41295, 41305);
         claim("HandDepthTest", 1, 41396, 41407, 41295, 41305);
@@ -420,10 +432,11 @@ final class TestSiteTable {
 
         row("OreCargoTest", 1, 3195, 3206, 64, 3, 3195, 3205);
 
-        claim("OreHostTest", 1, 7399, 7414, 3007, 3009);
-        claim("OreHostTest", 2, 7399, 7414, 3015, 3017);
-        claim("OreHostTest", 3, 7399, 7414, 3023, 3025);
-        claim("OreHostTest", 4, 7399, 7414, 3031, 3033);
+        claim("OreHostTest", 1, 7399, 7415, 3007, 3009);
+        claim("OreHostTest", 2, 7399, 7415, 3015, 3017);
+        claim("OreHostTest", 3, 7399, 7415, 3023, 3025);
+        claim("OreHostTest", 4, 7399, 7415, 3031, 3033);
+        claim("OreHostTest", 5, 7399, 7415, 3039, 3041);
         claim("OreHostTest", 1, 7024, 7135, 7040, 7135);
 
         claim("OrePlacementTest", 1, 7088, 7103, 2992, 3007);
@@ -437,6 +450,11 @@ final class TestSiteTable {
         claim("OrePlacementTest", 1, 6400, 6495, 6400, 6495);
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
+        row("HardRockTest", 1, 33593, 33607, 32, 6, 33593, 33607);
+        claim("OldChunkFloorTest", 4, 33395, 33405, 33395, 33405);
+        claim("OldChunkFloorTest", 5, 33395, 33405, 33395, 33405);
+        claim("OldChunkFloorTest", 5, 33427, 33437, 33395, 33405);
+        claim("OldChunkFloorTest", 5, 33456, 33487, 33392, 33407);
         claim("OutpostHabitabilityTest", 1, 6391, 6409, 9491, 9509);
         claim("OutpostHabitabilityTest", 1, 6451, 6469, 9491, 9509);
         claim("OutpostHabitabilityTest", UNBUILT, 6515, 6525, 7395, 7405);

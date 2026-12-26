@@ -1,12 +1,14 @@
 {
   "values": [
     "deepcharter:basalt_core",
+    "deepcharter:chalcedony",
     "deepcharter:cobaltium",
     "deepcharter:columnar_basalt",
     "deepcharter:einsteinium",
     "deepcharter:fungal_felt",
     "deepcharter:glowcap",
     "deepcharter:green_shale_rubble",
+    "deepcharter:hornfels",
     "deepcharter:light_tower",
     "deepcharter:packed_shale_rubble",
     "deepcharter:siltstone",

@@ -6,7 +6,8 @@
     "basalt_core": "basalt_core",
     "hardpan": "hardpan",
     "black_shale": "black_shale",
-    "siltstone": "siltstone"
+    "siltstone": "siltstone",
+    "hornfels": "hornfels"
   },
   "variants": 10,
   "ends": 4,
@@ -23,6 +24,8 @@
     "mendelevium_ore",
     "nobelium_ore",
     "lawrencium_ore",
+    "emerald_ore",
+    "ruby_ore",
     "cicatrium_ore",
     "claim_tools_find",
     "colony_relics_find",

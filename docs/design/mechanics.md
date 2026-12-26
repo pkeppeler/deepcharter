@@ -100,8 +100,8 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 | 3 | the Quiet | Mendelevium | 5,000 | 5 | built |
 | 4 | Black Water | Nobelium | 8,000 | 5 | built |
 | 4 | the Basin | Lawrencium | 12,500 | 6 | built |
-| 5 | Singing Halls | Emerald | 20,000 | 6 | with layer 5 |
-| 5 | the Switchboard | Ruby | 32,000 | 7 | with layer 5 |
+| 5 | Singing Halls | Emerald | 20,000 | 6 | built |
+| 5 | the Switchboard | Ruby | 32,000 | 7 | built |
 | 6 | the Arteries | Rutherfordium | 50,000 | 8 | with layer 6 |
 | 6 | Checkpoint | Dubnium | 80,000 | 9 | with layer 6 |
 | 7 | the Watching Wall | Seaborgium | 125,000 | 10 | with layer 7 |
@@ -3642,6 +3642,65 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
 
+## The Lattice (#2563, A)
+
+**Problem.** SPEC section 3 makes layer 5 crystal and geode, and LORE section 11 names its zones: the Geode Fields, the Singing Halls and the Switchboard. After four layers of dark rock and water it has to feel like another place, and each zone stranger than the one above. The band only builds the place: its creatures ([#928](https://github.com/pkeppeler/deepcharter/issues/928)), its boss ([#929](https://github.com/pkeppeler/deepcharter/issues/929)) and its notes come later.
+
+**The band.** Y -1280 to -1025 (256 blocks), under the Basin, in three zones. The rock is hornfels (`deepcharter:hornfels`), baked stone, tinted per zone (`RockTint`). Its top rows interbed with layer 4's siltstone. Unbuilt depth is Y -2032 to -1281. Its last three rows are the last crust, which no drill opens.
+
+**The breach under water (A).** The Basin's water stays over the hole ([ADR 0286](../adr/0286-no-fluid-crosses-the-top-of-layer-4s-floor-crust.md)). A pod drills out of the bottom of a flooded hall and drops into dry rock with the water hanging over it. The way back is the same hole, and nothing has to be sealed.
+
+**The shape (A), zone by zone** ([ADR 0287](../adr/0287-the-lattices-crystal-is-placed-by-features-in-a-decoration-step-of-its-own.md)):
+
+- **The Geode Fields:** solid rock that hides closed geodes, 11 to 20 blocks from the middle to the shell. A pale shell of chalcedony, a lining of lit crystal, and open space inside. Faults, narrow cracks open from under the roof down into the halls, run through the zone and break some geodes open, so a crew that finds one sees the light in the wall. The rest show nothing from outside: the scanner's caves or luck finds one.
+- **The Singing Halls:** halls about 70 blocks high with few pillars, crystal spires up to 30 long hanging from the roof and standing on the floor. One clearing of 32 by 32 blocks to every 96 by 96 has no spires, for #929's arena.
+- **The Switchboard:** wells that open in the halls' floor and run down to the last crust, joined by two galleries, at Y -1223 and Y -1251. Threads of crystal hang the length of each well, and pulses of light run down them. The threads that start in the hall above show a crew where the way down is.
+
+**No trap.** From every place a Prospector fits in the sample (66,828 of them) there is a way to the halls that never needs to break Densestone and climbs only through open space (`LatticeTest`). The Geode Fields are the one zone of the deep that is mostly rock, so they hold a third of the hazards the ladder would give: 6% Densestone, 3% lava and 3.5% gas, where 18%, 8.5% and 9.5% would come next. At those, nearly every slab a Badger bores would need its rock bite, and at this depth a tier 4 drill's bite takes 17 s and about 25 hull (before a radiator), over 84 rows, and three slabs in four would open lava. The faults are the other way down.
+
+**Ore and hazards.** The original's rows carried down (ADR 0015) and ADR 0143's neighbour rule. Emerald ($20,000, mass 6) starts in the Singing Halls and Ruby ($32,000, mass 7) in the Switchboard, where the window drops Cicatrium.
+
+| Zone | Sale ores | Company Rock | Lava | Gas |
+|---|---|---|---|---|
+| the Geode Fields | Einsteinium to Lawrencium, Cicatrium | 6% | 3% | 3.5% |
+| the Singing Halls | Einsteinium to Emerald (0.026%), Cicatrium | 19% | 9% | 10% |
+| the Switchboard | Einsteinium to Ruby (0.012%) | 20% | 9.5% | 10.5% |
+
+Lava, gas and Company Rock are kept one block off open space, so the faces of a hall are crystal, rock and ore.
+
+**Hard rock ([ADR 0289](../adr/0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)).** A drill under tier 5 cuts hornfels seven times as slowly: about 12 s a slab for a tier 4 Badger, against 1.7 s. Open space, crystal and ore are as quick as anywhere. The ladder: look round in the pod you have; carry charges, each of which opens one slab whatever its size; fit drill 5 ($50,000) and it is ordinary rock.
+
+| | Badger, tier 4 | Hauler, tier 4 | with drill 5 | Ready for layer 5 |
+|---|---|---|---|---|
+| hornfels as other rock | $8,750 a minute | $10,130 | $10,920 | 337 min |
+| x7, as built | $5,020 | $4,620 | $10,920 | 368 min, 105 after layer 4 |
+
+These are the balance model's, with the Hauler in it (#2550). Layer 4 pays the same Badger $4,660. A Badger that blasts through every dive earns about $6,800: an estimate, held by no `Assumption`, and the model's pilot does not blast. **Knobs:** `HardRockTuning`.
+
+**Ratings.** Heat 1, pressure 4, flooding 2, quake 3: the layer is dry and cold, so only pressure and quake step up. A stock suit lasts 60 s on foot, the floor `SuitPacingTest` holds every built row to. The Company's blocks and slag brick go up to pressure 4 and quake 3, so the kit and its fix still hold every built layer.
+
+**Light, fog and sound.** The crystal lights the layer: a block of it gives light 9, a cluster 7, and one block in eight of a thread 8 (`LayerTuning`), all of it tinted cold by the biome's block light. The Halls are the one place in the deep where a crew sees farther than its lamp, so their fog stands back.
+
+| Zone | Fog, distances | Ambient light | Far chime of crystal, a tick |
+|---|---|---|---|
+| the Geode Fields | `#08070f`, 4 to 48 | `#0b0c14` | 0.0003 |
+| the Singing Halls | `#0a0c18`, 8 to 112 | `#1d2638` | 0.0016 |
+| the Switchboard | `#050c12`, 6 to 80 | `#141d26` | 0.0008 |
+
+The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/recipes.py`): a low fifth with five notes of glass over it that swell and fade out of step.
+
+**Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). No creature lives in the layer yet, so nothing tells a player this today: the line that explains it comes with the first creature it matters to (#928).
+
+**The way home.** A climb from the layer's floor (1,343 m) takes a stock Badger 7.4 of its 10 L, with as much as it can lift, and the return gauge has that mark from the moment it lands. A wreck is brought up by a stock tug with a full fuel can.
+
+**What the light costs.** Nothing that shows: 25 new chunks take 2.3 to 2.4 s with the crystal lit and 2.3 s with it dark, and a bore of 145 rows through a hall has its light settled within 10 ms of the last block (one container, 2026-12-26).
+
+**An older world.** Chunks that exist keep plain shale in these rows. The Lattice is about 80 blocks past the ground a crew ever had loaded (measured, [ADR 0285](../adr/0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).
+
+**Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is what the Listeners (#928) and the Great Listener (#929) spawn by. Crystal, clusters and threads are blocks of their own, so a sonar burst or a damped head can ask what it hit.
+
+**Tuning knobs.** The layer 5 subtree of `campaign.json` and the `lattice_*` noises; `geodes.json`, `crystal_spires.json`, `crystal_threads.json`; `fill_<zone>.json`; `line_lattice.json`; each zone biome's fog and light; `LayerTuning`'s crystal, cluster and thread light; `RockTint`'s layer 5 colours; `RatingTuning`'s layer 5 row.
+
 ## Suit timer and habitable outposts (#993, A)
 
 **Problem.** SPEC section 9 gives a person on foot a suit timer and section 11 says an outpost below its depth's rating is uninhabitable: "heat leaks in, water seeps in, the suit timer keeps running inside". Until now nothing on foot read the depth and no outpost said whether its shell held. The model is ADR 0083 (`docs/adr/0083-*.md`).
@@ -4129,7 +4188,7 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows any pod a Mole can tow, wreck or working, at one fixed load whatever that pod holds (#2276), under the same rules on whose pod it is. A member may buy any number of tugs (#2271), but a tug never keeps a due Mole out: four Mole places are kept from sales, and a Mole with no place moves a parked tug off one or takes it back for its price. A working pod loaded past its own climb limit is refused, so a tug is no freight lift. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
 
-**Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $1,100), 17.5 (tier 3, $3,800, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank every built layer's (layer 3: 831 m, about 11.5 L). **A full fuel can does the same for $10:** 7 L and the can's 10 cover the round trip to every built layer's floor, and the can (8) with the tow (30) stays under the climb limit (50). So the console's write-off screen says to take one below layer 1, and the tow is the tenth it promises (`RescueTugTest`).
+**Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.75 of a Mole's at each tier: 7.5 L stock, 9.8 (tier 1, crafted), 12.8 (tier 2, $1,100), 18.8 (tier 3, $3,800, its cap). It was 0.7 until layer 5 (#2563), whose floor takes 17.1 L. Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank every built layer's (layer 3: 831 m, about 11.5 L; layer 5: 1,343 m, 17.1 L). **A full fuel can does the same for $10:** 7.5 L and the can's 10 cover the round trip to every built layer's floor, and the can (8) with the tow (30) stays under the climb limit (50). So the console's write-off screen says to take one below layer 1, and the tow is the tenth it promises (`RescueTugTest`).
 
 **The way home (#2276, A).** A tug has the tier 2 return gauge built in: its FUEL gauge marks the climb to the pad plus the drive straight across to the hangar bay, chimes as the tank nears it, and the pilot is told once in words. In the playtest a tug dropped most of the shaft with a wreck in tow. A towing tug falls only when its rotor stops, which is a dry tank or a released key: the 30 load is under the climb limit (50) and the brake limit (59). A stock tank covers the trip when flown directly: 319 m down, 100 blocks across and back and the climb with the tow leave 2.4 of 7 L (`TugTripTest`), so the tank and thrust are unchanged.
 
@@ -4139,7 +4198,7 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **Docking is told (#1941, A).** A pilot who stopped by the hangar and saw the tug vanish took docking for a fault. Each player aboard a launched tug in the bay is now told, with an action-bar line that gives the wait and the way out and a chime, on the tick it comes in or the tick they board it there. It docks only once it rests on the floor and `dockSettleTicks` (two seconds, whole seconds since the line says it) have passed since a player aboard was last told. A tug in the bay with nobody aboard waits for a player, so no one boards a tug that docks under them unwarned. A pilot who did not mean to dock lifts off or drives out in that time; leaving the bay starts the wait again on return.
 
-**Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
+**Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.75); the tug's part cap (3) in `Chassis.TUG`.
 
 **Open questions.**
 - Should a tug tow another charter's pod? Today the cable's access rule decides, as for any tow.

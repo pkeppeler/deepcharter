@@ -17,10 +17,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Layer 4 is the same whichever chunk of a pair generates first (ADR 0088, #2162): its fill reads a neighbour's cells
- * across the chunk side, and that neighbour may or may not have flooded yet. {@code campaign_full} and
- * {@code campaign_sample} generate the same blocks down to Y -1056 ({@link StrataPrefillTest}), so each pair is loaded
- * west chunk first in one and east chunk first in the other, and every block of layer 4 in both chunks is compared.
+ * Layers 4 and 5 are the same whichever chunk of a pair generates first (ADR 0088, #2162, #2563): layer 4's fill reads
+ * a neighbour's cells across the chunk side, and that neighbour may or may not have flooded yet; a geode of layer 5 is
+ * drawn by every chunk it reaches. {@code campaign_full} and {@code campaign_sample} generate the same blocks down to
+ * Y -1312 ({@link StrataPrefillTest}), so each pair is loaded
+ * west chunk first in one and east chunk first in the other, and every block of the two layers in both chunks is
+ * compared.
  * Run red: a fill that took a neighbour's water for "no way out" placed lava, or not, by the order.
  */
 public class DrownedDeepOrderTest {
@@ -32,7 +34,7 @@ public class DrownedDeepOrderTest {
     private static final List<ChunkPos> WEST = pairs();
 
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
-    public void layerFourIsTheSameWhicheverChunkOfAPairGeneratesFirst(GameTestHelper helper) {
+    public void layersFourAndFiveAreTheSameWhicheverChunkOfAPairGeneratesFirst(GameTestHelper helper) {
         ServerLevel full = TestLevels.deepcharter(helper.getLevel().getServer(), FULL);
         ServerLevel sample = TestLevels.deepcharter(helper.getLevel().getServer(), SAMPLE);
         List<String> differ = new ArrayList<>();
@@ -54,7 +56,7 @@ public class DrownedDeepOrderTest {
         expect(
                 helper,
                 differ.isEmpty(),
-                "%s blocks of layer 4 depend on which chunk generated first, the first: %s",
+                "%s blocks of layers 4 and 5 depend on which chunk generated first, the first: %s",
                 differ.size(),
                 differ.subList(0, Math.min(8, differ.size())));
         helper.succeed();
@@ -69,13 +71,13 @@ public class DrownedDeepOrderTest {
         return pairs;
     }
 
-    /** Compares every block of layer 4 in two copies of one chunk; adds each that differs to {@code differ}. */
+    /** Compares every block of layers 4 and 5 in two copies of one chunk; adds each that differs to {@code differ}. */
     private static int compare(LevelChunk one, LevelChunk other, List<String> differ) {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         int count = 0;
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                for (int y = CampaignBands.LAYER_4.minY(); y <= CampaignBands.LAYER_4.maxY(); y++) {
+                for (int y = CampaignBands.LAYER_5.minY(); y <= CampaignBands.LAYER_4.maxY(); y++) {
                     at.set(one.getPos().getBlockX(x), y, one.getPos().getBlockZ(z));
                     count++;
                     if (one.getBlockState(at) != other.getBlockState(at)) {

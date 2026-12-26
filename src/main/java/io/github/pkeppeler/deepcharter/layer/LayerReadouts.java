@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
 
@@ -20,6 +21,7 @@ final class LayerReadouts {
             Optional<HandRefusal> refusal = HandBreak.refusal(viewer, level, pos, state);
             if (refusal.isPresent()) {
                 return state.is(HazardBlocks.COMPANY_ROCK)
+                                || (state.is(LayerBlocks.HORNFELS) && viewer.getVehicle() instanceof PodEntity)
                         ? Optional.empty()
                         : Optional.of(Component.translatable(refusal.get().hint()));
             }

@@ -149,6 +149,17 @@
           "type": "minecraft:block",
           "result_state": "deepcharter:breach_crust"
         }
+      },
+      {
+        "min_y": -1277,
+        "then_run": "deepcharter:hornfels_top_strata"
+      },
+      {
+        "min_y": -1280,
+        "then_run": {
+          "type": "minecraft:block",
+          "result_state": "deepcharter:breach_crust"
+        }
       }
     ]
   },
@@ -180,7 +191,7 @@
                 "type": "minecraft:range_choice",
                 "input": "minecraft:y",
                 "min_inclusive": -2032.0,
-                "max_exclusive": -1056.0,
+                "max_exclusive": -1312.0,
                 "when_in_range": -1.0,
                 "when_out_of_range": {
                   "type": "minecraft:range_choice",
@@ -866,11 +877,265 @@
                         "outside": -1000.0
                       },
                       "right": {
-                        "type": "deepcharter:y_band",
-                        "input": 4.0,
-                        "min_inclusive": -2032,
-                        "max_exclusive": -1024,
-                        "outside": -1000.0
+                        "type": "minecraft:max",
+                        "left": {
+                          "type": "deepcharter:y_band",
+                          "input": {
+                            "type": "minecraft:max",
+                            "left": {
+                              "type": "minecraft:gradient",
+                              "axis": "y",
+                              "from_coordinate": -1040,
+                              "from_value": -4.0,
+                              "to_coordinate": -1027,
+                              "to_value": 4.0
+                            },
+                            "right": {
+                              "type": "minecraft:min",
+                              "left": {
+                                "type": "deepcharter:y_band",
+                                "input": {
+                                  "type": "minecraft:mul",
+                                  "left": {
+                                    "type": "minecraft:add",
+                                    "left": {
+                                      "type": "minecraft:abs",
+                                      "input": {
+                                        "type": "minecraft:noise",
+                                        "noise": "deepcharter:lattice_faults",
+                                        "xz_scale": 1.0,
+                                        "y_scale": 0.0
+                                      }
+                                    },
+                                    "right": -0.07
+                                  },
+                                  "right": 14.0
+                                },
+                                "min_inclusive": -1136,
+                                "max_exclusive": -1024,
+                                "outside": 4.0
+                              },
+                              "right": {
+                                "type": "minecraft:min",
+                                "left": {
+                                  "type": "deepcharter:y_band",
+                                  "input": {
+                                    "type": "minecraft:max",
+                                    "left": {
+                                      "type": "minecraft:max",
+                                      "left": {
+                                        "type": "minecraft:add",
+                                        "left": {
+                                          "type": "minecraft:gradient",
+                                          "axis": "y",
+                                          "from_coordinate": -1200,
+                                          "from_value": 6.0,
+                                          "to_coordinate": -1176,
+                                          "to_value": -6.0
+                                        },
+                                        "right": {
+                                          "type": "minecraft:mul",
+                                          "left": {
+                                            "type": "minecraft:noise",
+                                            "noise": "deepcharter:lattice_floor",
+                                            "xz_scale": 1.0,
+                                            "y_scale": 0.0
+                                          },
+                                          "right": 5.0
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "minecraft:add",
+                                        "left": {
+                                          "type": "minecraft:gradient",
+                                          "axis": "y",
+                                          "from_coordinate": -1134,
+                                          "from_value": -6.0,
+                                          "to_coordinate": -1112,
+                                          "to_value": 6.0
+                                        },
+                                        "right": {
+                                          "type": "minecraft:mul",
+                                          "left": {
+                                            "type": "minecraft:noise",
+                                            "noise": "deepcharter:lattice_roof",
+                                            "xz_scale": 1.0,
+                                            "y_scale": 0.0
+                                          },
+                                          "right": 5.0
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "minecraft:mul",
+                                      "left": {
+                                        "type": "minecraft:add",
+                                        "left": {
+                                          "type": "minecraft:noise",
+                                          "noise": "deepcharter:lattice_pillars",
+                                          "xz_scale": 1.0,
+                                          "y_scale": 0.0
+                                        },
+                                        "right": -0.62
+                                      },
+                                      "right": 6.0
+                                    }
+                                  },
+                                  "min_inclusive": -1200,
+                                  "max_exclusive": -1112,
+                                  "outside": 4.0
+                                },
+                                "right": {
+                                  "type": "deepcharter:y_band",
+                                  "input": {
+                                    "type": "minecraft:min",
+                                    "left": {
+                                      "type": "minecraft:min",
+                                      "left": {
+                                        "type": "minecraft:max",
+                                        "left": {
+                                          "type": "minecraft:max",
+                                          "left": {
+                                            "type": "minecraft:add",
+                                            "left": {
+                                              "type": "minecraft:gradient",
+                                              "axis": "y",
+                                              "from_coordinate": -1277,
+                                              "from_value": 5.0,
+                                              "to_coordinate": -1262,
+                                              "to_value": -5.0
+                                            },
+                                            "right": {
+                                              "type": "minecraft:mul",
+                                              "left": {
+                                                "type": "minecraft:noise",
+                                                "noise": "deepcharter:lattice_floor",
+                                                "xz_scale": 1.0,
+                                                "y_scale": 0.0
+                                              },
+                                              "right": 2.0
+                                            }
+                                          },
+                                          "right": {
+                                            "type": "minecraft:mul",
+                                            "left": {
+                                              "type": "minecraft:add",
+                                              "left": -0.08,
+                                              "right": {
+                                                "type": "minecraft:mul",
+                                                "left": {
+                                                  "type": "minecraft:noise",
+                                                  "noise": "deepcharter:lattice_wells",
+                                                  "xz_scale": 1.0,
+                                                  "y_scale": 0.0
+                                                },
+                                                "right": -1.0
+                                              }
+                                            },
+                                            "right": 10.0
+                                          }
+                                        },
+                                        "right": {
+                                          "type": "minecraft:gradient",
+                                          "axis": "y",
+                                          "from_coordinate": -1184,
+                                          "from_value": -4.0,
+                                          "to_coordinate": -1176,
+                                          "to_value": 4.0
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "minecraft:max",
+                                        "left": {
+                                          "type": "minecraft:mul",
+                                          "left": {
+                                            "type": "minecraft:add",
+                                            "left": {
+                                              "type": "minecraft:abs",
+                                              "input": {
+                                                "type": "minecraft:noise",
+                                                "noise": "deepcharter:lattice_exchange",
+                                                "xz_scale": 1.0,
+                                                "y_scale": 0.0
+                                              }
+                                            },
+                                            "right": -0.16
+                                          },
+                                          "right": 12.0
+                                        },
+                                        "right": {
+                                          "type": "minecraft:mul",
+                                          "left": {
+                                            "type": "minecraft:add",
+                                            "left": {
+                                              "type": "minecraft:abs",
+                                              "input": {
+                                                "type": "minecraft:add",
+                                                "left": "minecraft:y",
+                                                "right": 1223.5
+                                              }
+                                            },
+                                            "right": -4.5
+                                          },
+                                          "right": 0.6
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "minecraft:max",
+                                      "left": {
+                                        "type": "minecraft:mul",
+                                        "left": {
+                                          "type": "minecraft:add",
+                                          "left": {
+                                            "type": "minecraft:abs",
+                                            "input": {
+                                              "type": "minecraft:noise",
+                                              "noise": "deepcharter:lattice_roof",
+                                              "xz_scale": 1.0,
+                                              "y_scale": 0.0
+                                            }
+                                          },
+                                          "right": -0.16
+                                        },
+                                        "right": 12.0
+                                      },
+                                      "right": {
+                                        "type": "minecraft:mul",
+                                        "left": {
+                                          "type": "minecraft:add",
+                                          "left": {
+                                            "type": "minecraft:abs",
+                                            "input": {
+                                              "type": "minecraft:add",
+                                              "left": "minecraft:y",
+                                              "right": 1251.5
+                                            }
+                                          },
+                                          "right": -4.5
+                                        },
+                                        "right": 0.6
+                                      }
+                                    }
+                                  },
+                                  "min_inclusive": -1280,
+                                  "max_exclusive": -1176,
+                                  "outside": 4.0
+                                }
+                              }
+                            }
+                          },
+                          "min_inclusive": -1280,
+                          "max_exclusive": -1024,
+                          "outside": -1000.0
+                        },
+                        "right": {
+                          "type": "deepcharter:y_band",
+                          "input": 4.0,
+                          "min_inclusive": -2032,
+                          "max_exclusive": -1280,
+                          "outside": -1000.0
+                        }
                       }
                     }
                   }

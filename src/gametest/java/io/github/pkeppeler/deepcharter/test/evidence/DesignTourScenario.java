@@ -191,7 +191,7 @@ public class DesignTourScenario extends EvidenceScenario {
     /** A room carved by the tour, in its dimension. */
     private record LitRoom(ResourceKey<Level> dimension, Box box) {}
 
-    /** A view of a zone of a cavern layer (3 or 4): the zone's name, and where the camera stands and looks. */
+    /** A view of a zone of a cavern layer (3 to 5): the zone's name, and where the camera stands and looks. */
     private record HollowsView(String zone, Vec3 eye, Vec3 target) {}
 
     private final Arrival<CharterId> charter = new Arrival<>("charter", "setUpCamera() founds it");
@@ -211,7 +211,9 @@ public class DesignTourScenario extends EvidenceScenario {
         /** Only layer 3's caverns, after the world, the colony and the camera are set up as for the whole tour. */
         LAYER_THREE,
         /** Only layer 4's flooded caverns (#2162), set up the same way. */
-        LAYER_FOUR
+        LAYER_FOUR,
+        /** Only layer 5's crystal caverns (#2563), set up the same way. */
+        LAYER_FIVE
     }
 
     @Override
@@ -276,7 +278,7 @@ public class DesignTourScenario extends EvidenceScenario {
             if (stops != Stops.ALL) {
                 pinTheClient();
                 setUpCamera();
-                caverns(stops == Stops.LAYER_THREE ? 3 : 4);
+                caverns(stops == Stops.LAYER_THREE ? 3 : stops == Stops.LAYER_FOUR ? 4 : 5);
                 return;
             }
             // The handbook and item stills have the HUD under their screen; it is hidden from setUpCamera on.
@@ -299,6 +301,7 @@ public class DesignTourScenario extends EvidenceScenario {
             remainingTransmissions();
             caverns(3);
             caverns(4);
+            caverns(5);
         }
 
         /**
@@ -1359,10 +1362,11 @@ public class DesignTourScenario extends EvidenceScenario {
         // ------------------------------------------------------------------------------------------------ layer 3
 
         /**
-         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), or layer 4, the Drowned Deep
-         * (#2162), whose caverns are under water. From a floor in the zone, across the longest open run, as it is
-         * played and with night vision. In a run of one layer's stops each still is a frame too, since nothing else
-         * frames that run, and each zone has an air still as well.
+         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), layer 4, the Drowned Deep
+         * (#2162), whose caverns are under water, or layer 5, the Lattice (#2563), lit by its own crystal. From a
+         * floor in the zone, across the longest open run, as it is played and with night vision. In a run of one
+         * layer's stops each still is a frame too, since nothing else frames that run, and each zone has an air still
+         * as well.
          */
         private void caverns(int layer) {
             hud(false);

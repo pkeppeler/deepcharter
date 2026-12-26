@@ -1,5 +1,12 @@
 # The campaign generator's placed features by decoration step and index in it, which seed them (CampaignDecorationStepsTest, ADR 0015).
 # step	index	placed feature
+0	0	deepcharter:fill_switchboard
+0	1	deepcharter:fill_singing_halls
+0	2	deepcharter:geodes
+0	3	deepcharter:fill_geode_fields
+0	4	deepcharter:line_lattice
+0	5	deepcharter:crystal_threads
+0	6	deepcharter:crystal_spires
 1	0	deepcharter:fill_basin
 1	1	deepcharter:fill_black_water
 1	2	deepcharter:fill_drowned_road

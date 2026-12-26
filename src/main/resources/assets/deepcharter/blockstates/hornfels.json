@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deepcharter:block/hornfels_0"
+      },
+      {
+        "model": "deepcharter:block/hornfels_1"
+      },
+      {
+        "model": "deepcharter:block/hornfels_2"
+      },
+      {
+        "model": "deepcharter:block/hornfels_3"
+      },
+      {
+        "model": "deepcharter:block/hornfels_4"
+      },
+      {
+        "model": "deepcharter:block/hornfels_5"
+      },
+      {
+        "model": "deepcharter:block/hornfels_6"
+      },
+      {
+        "model": "deepcharter:block/hornfels_7"
+      },
+      {
+        "model": "deepcharter:block/hornfels_8"
+      },
+      {
+        "model": "deepcharter:block/hornfels_9"
+      }
+    ]
+  }
+}

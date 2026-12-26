@@ -191,6 +191,38 @@
       {
         "model": "deepcharter:block/mendelevium_ore_siltstone_9"
       }
+    ],
+    "host=hornfels": [
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_0"
+      },
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_1"
+      },
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_2"
+      },
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_3"
+      },
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_4"
+      },
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_5"
+      },
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_6"
+      },
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_7"
+      },
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_8"
+      },
+      {
+        "model": "deepcharter:block/mendelevium_ore_hornfels_9"
+      }
     ]
   }
 }

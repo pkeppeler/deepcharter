@@ -868,6 +868,8 @@ public class ObtainableItemsTest {
                 "goldium_ore",
                 "ironium_ore",
                 "lawrencium_ore",
+                "emerald_ore",
+                "ruby_ore",
                 "mendelevium_ore",
                 "nobelium_ore",
                 "platinium_ore",
@@ -1196,7 +1198,14 @@ public class ObtainableItemsTest {
                     LayerBlocks.KNEELING_SHAPE,
                     LayerBlocks.PRAYER_CARD,
                     LayerBlocks.GLOWCAP,
-                    BadgerShrine.offering().getBlock()));
+                    BadgerShrine.offering().getBlock()),
+            // The Lattice's crystal (#2563), in layer 5 only.
+            "deepcharter:geodes",
+            List.of(LayerBlocks.CHALCEDONY, LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER),
+            "deepcharter:crystal_spires",
+            List.of(LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER),
+            "deepcharter:crystal_threads",
+            List.of(LayerBlocks.CRYSTAL_THREAD));
 
     /**
      * The blocks the campaign world's data names, each into the band it stands in: the blocks of its material rule by

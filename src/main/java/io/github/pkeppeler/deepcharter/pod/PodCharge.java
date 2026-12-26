@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
@@ -462,7 +463,7 @@ public final class PodCharge {
 
     /**
      * The cells this fuse's blast clears: a shaped charge's runs of Company rock, or the rock of a blasting charge's or
-     * a cube's volume that may go.
+     * a cube's volume that may go, of hard rock one slab ({@link HardRock}).
      */
     private static List<BlockPos> cleared(ServerLevel level, LoadedBlocks blocks, Fuse fuse) {
         List<BlockPos> cells = new ArrayList<>();
@@ -475,8 +476,14 @@ public final class PodCharge {
                 }
             }
         } else {
+            Predicate<BlockPos> hard = at -> HardRock.is(blocks.getBlockState(at));
+            BlockPos middle = BoundingBox.fromCorners(site.low(), site.high()).getCenter();
             for (BlockPos cell : BlockPos.betweenClosed(site.low(), site.high())) {
-                if (clears(level, blocks, fuse.kind(), cell)) {
+                boolean opens = !hard.test(cell)
+                        || (fuse.kind() == Kind.CUBE
+                                ? HardRock.opensFrom(new BoundingBox(middle), cell, hard)
+                                : HardRock.opensAlong(site, cell, hard));
+                if (opens && clears(level, blocks, fuse.kind(), cell)) {
                     cells.add(cell.immutable());
                 }
             }

@@ -10,6 +10,7 @@ You get two files from the host: `deepcharter-friends-{{VERSION}}.mrpack` (the c
 
 - **A world made before layer 4 was built is not opened.** Its chunks would have air where the new layer belongs. The game changes nothing in it: singleplayer shows "This world cannot be opened", and a dedicated server logs the reason and stops. The older Deep Charter that made the world can still open it.
 - **A world that already has layer 4 opens, and you keep all you have in it.** Ground somebody has been near keeps its old ore. Only ground nobody has visited gets the new ore, so start a new world to have it everywhere.
+- **Layer 5, the Lattice, is in new ground only.** Under a chunk somebody has been near, the drill goes through layer 4's floor into plain shale. Bore sideways out of that shaft until you reach ground nobody has visited, and the Lattice starts there.
 
 To start a new world: in singleplayer, **Create New World**. On a server, delete or move the `world` folder, then start it again.
 

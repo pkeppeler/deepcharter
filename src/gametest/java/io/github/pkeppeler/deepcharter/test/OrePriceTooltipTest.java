@@ -41,7 +41,9 @@ public class OrePriceTooltipTest {
             Map.entry(OreType.FERMIUM, List.of("3,200", "2,560")),
             Map.entry(OreType.MENDELEVIUM, List.of("5,000", "4,000")),
             Map.entry(OreType.NOBELIUM, List.of("8,000", "6,400")),
-            Map.entry(OreType.LAWRENCIUM, List.of("12,500", "10,000")));
+            Map.entry(OreType.LAWRENCIUM, List.of("12,500", "10,000")),
+            Map.entry(OreType.EMERALD, List.of("20,000", "16,000")),
+            Map.entry(OreType.RUBY, List.of("32,000", "25,600")));
 
     /** The figures {@code stack}'s price line shows; fails when it has none or it is not the price line. */
     static List<String> shownPrices(GameTestHelper helper, ItemStack stack) {
@@ -62,8 +64,8 @@ public class OrePriceTooltipTest {
     /**
      * #1445: the processor lists the ores by price, dearest first, and the order is read from the values, so a price
      * change keeps it right. Every ore is in it once. Cicatrium, the user's pick for the most valuable, leads the ores
-     * of layers 1 and 2; layer 3's Fermium and Mendelevium (#1685) and layer 4's Nobelium and Lawrencium (#2162) sell
-     * for more.
+     * of layers 1 and 2; layer 3's Fermium and Mendelevium (#1685) layer 4's Nobelium and Lawrencium (#2162) and layer
+     * 5's Emerald and Ruby (#2563) sell for more.
      */
     @GameTest
     public void theOresByPriceRunFromTheDearestAndCicatriumLeadsTheUpperLayers(GameTestHelper helper) {
@@ -83,14 +85,16 @@ public class OrePriceTooltipTest {
         }
         expect(
                 helper,
-                byPrice.subList(0, 5)
+                byPrice.subList(0, 7)
                         .equals(List.of(
+                                OreType.RUBY,
+                                OreType.EMERALD,
                                 OreType.LAWRENCIUM,
                                 OreType.NOBELIUM,
                                 OreType.MENDELEVIUM,
                                 OreType.FERMIUM,
                                 OreType.CICATRIUM)),
-                "Lawrencium, Nobelium, Mendelevium, Fermium and then Cicatrium are the dearest ores, got %s",
+                "Ruby, Emerald, Lawrencium, Nobelium, Mendelevium, Fermium and then Cicatrium are the dearest ores, got %s",
                 byPrice);
         expect(
                 helper,

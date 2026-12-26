@@ -9,10 +9,10 @@ package io.github.pkeppeler.deepcharter.pod;
  *                  power, under the climb limit of a stock rotor with room to spare, so no hold pins the tug to the
  *                  floor
  * @param tankShare the tug's tank against a Mole's with the same fuel tank part: a base tug reaches layer 1's floor
- *                  and back, a tier 2 tank layer 2's, a tier 3 tank layer 3's
+ *                  and back, a tier 2 tank layer 2's, a tier 3 tank the last layer's
  */
 public record TugTuning(float towLoad, float tankShare) {
-    public static final TugTuning DEFAULT = new TugTuning(30f, 0.7f);
+    public static final TugTuning DEFAULT = new TugTuning(30f, 0.75f);
 
     public TugTuning {
         if (!(towLoad >= 0f)) {

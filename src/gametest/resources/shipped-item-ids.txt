@@ -225,3 +225,12 @@ deepcharter:shutter
 deepcharter:hoist_house
 deepcharter:hoist_house_fuse
 deepcharter:pad_plate
+deepcharter:chalcedony
+deepcharter:crystal_cluster
+deepcharter:crystal_thread
+deepcharter:emerald
+deepcharter:emerald_ore
+deepcharter:hornfels
+deepcharter:lattice_crystal
+deepcharter:ruby
+deepcharter:ruby_ore

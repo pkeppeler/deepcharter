@@ -14,6 +14,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AmethystClusterBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
@@ -161,6 +162,50 @@ public final class LayerBlocks {
      * ground with and the zone fill turns into ore and hazards. Its caverns are flooded.
      */
     public static final Block SILTSTONE = registerBlock(id("siltstone"), LayerBlocks::rock);
+    /**
+     * The hornfels of layer 5, the Lattice (#2563): fine rock baked hard, which rings when it is struck. The noise
+     * settings fill the layer's ground with it, and the zone fill turns it into ore and hazards.
+     */
+    public static final Block HORNFELS = registerBlock(id("hornfels"), LayerBlocks::rock);
+    /** The pale shell of a geode in layer 5 (#2563): the band of stone between the hornfels and the crystal inside. */
+    public static final Block CHALCEDONY = registerBlock(id("chalcedony"), LayerBlocks::rock);
+    /**
+     * The crystal of layer 5 (#2563), grown in blocks: the lining of a geode and the body of a spire. It gives the
+     * deep's own light, cold and living, which the layer has in place of lamps.
+     */
+    public static final Block LATTICE_CRYSTAL = registerBlock(
+            id("lattice_crystal"),
+            key -> new LatticeCrystalBlock(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(1.5F, 3.0F)
+                    .sound(SoundType.AMETHYST)
+                    .noOcclusion()
+                    .lightLevel(state -> LayerTuning.DEFAULT.crystalLight())
+                    .requiresCorrectToolForDrops()));
+    /** Points of the crystal on a face of rock or crystal (#2563): they go when what they grew on goes. */
+    public static final Block CRYSTAL_CLUSTER = registerBlock(
+            id("crystal_cluster"),
+            key -> new AmethystClusterBlock(
+                    11,
+                    12,
+                    BlockBehaviour.Properties.of()
+                            .setId(key)
+                            .strength(0.3F)
+                            .sound(SoundType.AMETHYST_CLUSTER)
+                            .noOcclusion()
+                            .lightLevel(state -> LayerTuning.DEFAULT.clusterLight())
+                            .pushReaction(PushReaction.POPPED)));
+    /** A thread of crystal that hangs through the wells of the Switchboard and carries pulses of light down (#2563). */
+    public static final Block CRYSTAL_THREAD = registerBlock(
+            id("crystal_thread"),
+            key -> new CrystalThreadBlock(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .instabreak()
+                    .sound(SoundType.AMETHYST_CLUSTER)
+                    .noCollision()
+                    .noOcclusion()
+                    .lightLevel(CrystalThreadBlock::light)
+                    .pushReaction(PushReaction.POPPED)));
     /**
      * The columnar basalt of layer 3 (#504): a hexagonal column that lines each face of the basalt open to the caverns
      * ({@link io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature}). It passes light, and the client
@@ -339,6 +384,7 @@ public final class LayerBlocks {
             case 2 -> GREEN_SHALE;
             case 3 -> BASALT_CORE;
             case 4 -> SILTSTONE;
+            case 5 -> HORNFELS;
             default -> throw new IllegalStateException("Layer " + layer + " has no rock block yet");
         };
     }

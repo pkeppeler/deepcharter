@@ -59,6 +59,21 @@
     "facing=west,layer=4": {
       "model": "deepcharter:block/cave_crate",
       "y": 270
+    },
+    "facing=north,layer=5": {
+      "model": "deepcharter:block/cave_crate"
+    },
+    "facing=east,layer=5": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 90
+    },
+    "facing=south,layer=5": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 180
+    },
+    "facing=west,layer=5": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 270
     }
   }
 }

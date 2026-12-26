@@ -52,7 +52,7 @@ MIN_FLECK_CLEAR_SHARE = 0.9
 QUIET_ORE_MEAN_DELTA_E = {"ironium_ore": 30.0}
 # The home tint of the rocks whose art is not tools/layer_concepts/make.py's (make.HOME_TINT holds those): layer 4's siltstone, drawn
 # from the stand-in rock of docs/design/ore-looks (#2162). RockTint.java's SEEP holds the same number, and a test holds the two equal.
-OTHER_HOME_TINT = {"siltstone": 0x8A7E62}
+OTHER_HOME_TINT = {"siltstone": 0x8A7E62, "hornfels": 0x7C7694}
 ROCK_TINT_JAVA = texgen.ROOT / "src/main/java/io/github/pkeppeler/deepcharter/layer/RockTint.java"
 # Ore and host pairs never placed together, so not held to the floor. Cicatrium places from Shift Change down, never in
 # layer 1, whose rocks include packed shale (measured 37.7 there). Fossils (#1659) place in layer 3 only, never in layer 1's

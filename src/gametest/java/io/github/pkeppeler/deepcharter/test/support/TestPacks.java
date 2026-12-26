@@ -53,6 +53,11 @@ public final class TestPacks implements ModInitializer {
     public static final String SCANNER_STONE_MISSING = "scanner_stone_missing";
     /** The block readout as low as a pack may put it ({@code readout.json}'s {@code bottomOffset} 74), for #1871. */
     public static final String READOUT_FLOOR = "readout_floor";
+    /** The three looks of layer 5 (#2563) that the user picks from. */
+    public static final String LATTICE_LOOK_FROST = "lattice_look_frost";
+
+    public static final String LATTICE_LOOK_NERVE = "lattice_look_nerve";
+    public static final String LATTICE_LOOK_GLASS = "lattice_look_glass";
 
     @Override
     public void onInitialize() {
@@ -78,7 +83,10 @@ public final class TestPacks implements ModInitializer {
             TOW_CABLE_BRAID,
             SCANNER_STONE_MAGENTA,
             SCANNER_STONE_MISSING,
-            READOUT_FLOOR
+            READOUT_FLOOR,
+            LATTICE_LOOK_FROST,
+            LATTICE_LOOK_NERVE,
+            LATTICE_LOOK_GLASS
         }) {
             ResourceLoader.registerBuiltinPack(
                     Identifier.fromNamespaceAndPath("deepcharter-test", pack),

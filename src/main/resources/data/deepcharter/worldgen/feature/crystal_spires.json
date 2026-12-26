@@ -1,0 +1,9 @@
+{
+  "type": "deepcharter:crystal_spires",
+  "layer": 5,
+  "zone": 1,
+  "hanging": 5,
+  "standing": 4,
+  "min_length": 5,
+  "max_length": 30
+}

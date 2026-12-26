@@ -1,0 +1,448 @@
+{
+  "recipes": {
+    "block/chalcedony_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_chalcedony_0.png"
+        }
+      ]
+    },
+    "block/chalcedony_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_chalcedony_1.png"
+        }
+      ]
+    },
+    "block/chalcedony_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_chalcedony_2.png"
+        }
+      ]
+    },
+    "block/chalcedony_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_chalcedony_3.png"
+        }
+      ]
+    },
+    "block/crystal_point": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_point.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    },
+    "block/crystal_thread_0": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_thread_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/crystal_thread_1": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_thread_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/crystal_thread_2": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_thread_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/crystal_thread_3": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_thread_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/crystal_thread_4": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_thread_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/crystal_thread_5": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_thread_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/crystal_thread_6": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_thread_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/crystal_thread_7": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_thread_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/glow/halo_lattice": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_halo_lattice.png"
+        }
+      ]
+    },
+    "block/glow/thread_0": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_thread_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/glow/thread_1": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_thread_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/glow/thread_2": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_thread_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/glow/thread_3": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_thread_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/glow/thread_4": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_thread_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/glow/thread_5": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_thread_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/glow/thread_6": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_thread_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/glow/thread_7": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_thread_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 32,
+        "frametime": 2
+      }
+    },
+    "block/hornfels_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_0.png"
+        }
+      ]
+    },
+    "block/hornfels_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_1.png"
+        }
+      ]
+    },
+    "block/hornfels_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_2.png"
+        }
+      ]
+    },
+    "block/hornfels_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_3.png"
+        }
+      ]
+    },
+    "block/hornfels_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_4.png"
+        }
+      ]
+    },
+    "block/hornfels_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_5.png"
+        }
+      ]
+    },
+    "block/hornfels_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_6.png"
+        }
+      ]
+    },
+    "block/hornfels_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_7.png"
+        }
+      ]
+    },
+    "block/hornfels_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_8.png"
+        }
+      ]
+    },
+    "block/hornfels_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_9.png"
+        }
+      ]
+    },
+    "block/hornfels_end_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_end_0.png"
+        }
+      ]
+    },
+    "block/hornfels_end_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_end_1.png"
+        }
+      ]
+    },
+    "block/hornfels_end_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_end_2.png"
+        }
+      ]
+    },
+    "block/hornfels_end_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_end_3.png"
+        }
+      ]
+    },
+    "block/lattice_crystal_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_lattice_crystal_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    },
+    "block/lattice_crystal_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_lattice_crystal_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    },
+    "block/lattice_crystal_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_lattice_crystal_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    },
+    "block/lattice_crystal_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_lattice_crystal_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    }
+  }
+}

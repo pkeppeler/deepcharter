@@ -67,6 +67,13 @@ public final class RockTint {
     /** The Basin: a drowned grey-green, as approved with Lawrencium. */
     static final int BASIN = 0x7C8C70;
 
+    /** The Geode Fields' hornfels: a dusk violet-grey, the darkest of the layer; the hornfels' home colour. */
+    static final int GEODE_FIELDS = 0x7C7694;
+    /** The Singing Halls: a cold lavender, the look Emerald was approved on (docs/design/ore-looks/). */
+    static final int SINGING_HALLS = 0x9090B8;
+    /** The Switchboard: a pale sea-blue, as approved with Ruby. */
+    static final int SWITCHBOARD = 0x74A4B0;
+
     /**
      * One zone contact of a layer's tint: its style, the rows it spans ({@code 0} for a sharp one) and its centre's
      * rows under the upper zone's lower edge.
@@ -166,7 +173,12 @@ public final class RockTint {
                     List.of(
                             new Contact(Style.SHORT_GRADIENT, 16, 0),
                             new Contact(Style.INTERBEDDED, 24, 0),
-                            new Contact(Style.SHORT_GRADIENT, 16, 0))));
+                            new Contact(Style.SHORT_GRADIENT, 16, 0))),
+            new Profile(
+                    CampaignBands.LAYER_5,
+                    List.of(LayerBlocks.HORNFELS),
+                    List.of(GEODE_FIELDS, SINGING_HALLS, SWITCHBOARD),
+                    List.of(new Contact(Style.SHORT_GRADIENT, 16, 0), new Contact(Style.LONG_GRADIENT, 48, 0))));
 
     /** {@link #columnCast} by row of layer 3: a section's mesh asks for it once an open block. */
     private static final int[] COLUMN_CASTS = columnCasts();

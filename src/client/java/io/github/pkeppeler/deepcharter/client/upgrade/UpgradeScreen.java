@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
@@ -806,19 +807,30 @@ public final class UpgradeScreen extends TerminalViewScreen {
 
     private static List<String> partNote(TrackOffer offer) {
         String key = "screen.deepcharter.upgrade.note." + offer.track().id();
+        // Of hard rock only a pod hears that can take the drill for it.
+        if (offer.track() == ComponentTrack.DRILL && offer.cap() < HardRockTuning.DEFAULT.drillTier()) {
+            return List.of();
+        }
         if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();
         }
-        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666) or what
-        // a full larger slag rack holds and weighs (#2311); the other notes take no argument.
+        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666) what a
+        // full larger slag rack holds and weighs (#2311), or the drill hard rock asks for and how much faster it is
+        // (#2563); the other notes take no argument.
         String viewKey =
                 ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
         int bricks = PodLining.rackSize(ComponentTrack.BRICK_RACK.maxTier());
         String weight = OreEncumbrance.shown(OreEncumbrance.tenths(bricks * PodLiningTuning.DEFAULT.brickMass()));
-        return List.of(
-                Component.translatable(key, viewKey, PodCoolantTuning.DEFAULT.quenchesPerCanister(), bricks, weight)
-                        .getString()
-                        .split("\n"));
+        return List.of(Component.translatable(
+                        key,
+                        viewKey,
+                        PodCoolantTuning.DEFAULT.quenchesPerCanister(),
+                        bricks,
+                        weight,
+                        HardRockTuning.DEFAULT.drillTier(),
+                        HardRockTuning.DEFAULT.slower())
+                .getString()
+                .split("\n"));
     }
 
     /** The pod, its tier cap and the account, or why there is no pod. */

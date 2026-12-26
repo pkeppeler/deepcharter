@@ -155,6 +155,8 @@ public enum DeepSound {
     AMBIENT_LAYER_2_LOOP("ambient.layer_2_loop"),
     AMBIENT_LAYER_2_CREAK("ambient.layer_2_creak"),
     AMBIENT_LAYER_2_KNOCK("ambient.layer_2_knock"),
+    AMBIENT_LAYER_5_LOOP("ambient.layer_5_loop"),
+    AMBIENT_LAYER_5_CHIME("ambient.layer_5_chime"),
     HYMN_COLONY("hymn.colony"),
     HYMN_LAYER_1("hymn.layer_1"),
     HYMN_LAYER_2("hymn.layer_2"),

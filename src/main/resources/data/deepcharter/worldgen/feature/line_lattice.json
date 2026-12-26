@@ -1,0 +1,12 @@
+{
+  "type": "deepcharter:air_face_lining",
+  "layer": 5,
+  "rock": "deepcharter:hornfels",
+  "lining": "deepcharter:hornfels",
+  "depth": 1,
+  "seals": [
+    "minecraft:lava",
+    "deepcharter:gas_pocket",
+    "deepcharter:company_rock"
+  ]
+}

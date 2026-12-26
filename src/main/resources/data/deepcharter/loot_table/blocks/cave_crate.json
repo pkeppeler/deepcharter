@@ -97,6 +97,30 @@
           "value": "deepcharter:crates/deep_layer_4"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:survives_explosion"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "deepcharter:cave_crate",
+            "state": {
+              "layer": "5"
+            }
+          }
+        ]
+      },
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "value": "deepcharter:crates/deep_layer_5"
+        }
+      ]
     }
   ]
 }

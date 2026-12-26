@@ -32,6 +32,7 @@ public final class WorldFormat extends SavedData {
      * with the layer dimensions beside it; 2 is the format of the 2352-tall campaign overworld (#803, ADR 0059); 3 is
      * that overworld with layer 3 built where unbuilt depth was (#972: each release that adds a layer needs a new
      * world); 4 adds layer 4, the Drowned Deep, under it (#2162). A world with a colony and a lower number is refused.
+     * Layer 5 (#2563, ADR 0285) took no new number: a world of format 4 opens, and has the Lattice in its new chunks.
      */
     public static final int CURRENT = 4;
 

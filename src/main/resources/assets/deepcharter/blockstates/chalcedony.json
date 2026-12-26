@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deepcharter:block/chalcedony_0"
+      },
+      {
+        "model": "deepcharter:block/chalcedony_1"
+      },
+      {
+        "model": "deepcharter:block/chalcedony_2"
+      },
+      {
+        "model": "deepcharter:block/chalcedony_3"
+      }
+    ]
+  }
+}
