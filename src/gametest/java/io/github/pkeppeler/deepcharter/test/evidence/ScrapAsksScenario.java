@@ -15,6 +15,8 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
@@ -22,18 +24,21 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.Objects;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "scrap-asks" for #2499: the question the hangar console asks before it scraps a wrecked Mole and a
- * wrecked Prospector, at the default window and at 320 wide, and what it says when the wreck was restored in between.
+ * Evidence scenario "scrap-asks" for #2499: the console's button and its hover, the question it asks before it scraps a
+ * wrecked Mole and a wrecked Prospector, the screen after a scrap, at the default window and at 320 wide, and what it
+ * says when the wreck was restored in between.
  */
 public class ScrapAsksScenario extends EvidenceScenario {
     private static final double OFF_SCREEN = -10_000;
@@ -94,7 +99,17 @@ public class ScrapAsksScenario extends EvidenceScenario {
             HangarScreen hangar = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             typeOut(context, () -> hangar.typewriter().done());
             context.runOnClient(client -> StepToast.dismissShown());
-            still(context, "the-console-with-a-wrecked-mole");
+            bothSizes(context, hangar, "the-console-with-a-wrecked-mole");
+            hover(context, "SCRAP WRECK");
+            still(context, "the-hover");
+            context.runOnClient(client -> hangar.resize(SMALL_WIDTH, SMALL_HEIGHT));
+            context.waitTicks(2); // tick-wait: the resized screen is drawn
+            hover(context, "SCRAP WRECK");
+            context.waitTicks(2); // tick-wait: the tip is drawn
+            still(context, "the-hover-at-320-wide");
+            context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+            context.runOnClient(client -> hangar.resize(
+                    client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
             question(context, "mole");
             String mole = singleplayer
                     .getServer()
@@ -108,7 +123,8 @@ public class ScrapAsksScenario extends EvidenceScenario {
             still(context, "mole-press-confirm");
             context.clickScreenButton("CONFIRM: SCRAP " + mole);
             context.waitTicks(10); // tick-wait: the answer reaches the client
-            still(context, "mole-scrapped");
+            context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+            bothSizes(context, moles, "after-the-scrap");
 
             // The wreck goes, and a Prospector with no parts lies where it lay.
             UUID prospector = singleplayer.getServer().computeOnServer(server -> {
@@ -120,7 +136,7 @@ public class ScrapAsksScenario extends EvidenceScenario {
                 pod.damageHull(pod.maxHull());
                 return pod.getUUID();
             });
-            context.clickScreenButton("CANCEL");
+            context.clickScreenButton("BACK");
             ClientWait.screen(context, HangarScreen.class);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             context.waitTicks(10); // tick-wait: the console's new view reaches the client
@@ -147,6 +163,22 @@ public class ScrapAsksScenario extends EvidenceScenario {
         }
     }
 
+    /** Stills of {@code screen} at the default window and at 320 wide, left at the default window. */
+    private void bothSizes(ClientGameTestContext context, Screen screen, String name) {
+        still(context, name);
+        context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
+        context.waitTicks(2); // tick-wait: the resized screen is drawn
+        still(context, name + "-at-320-wide");
+        context.runOnClient(client -> screen.resize(
+                client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
+    }
+
+    private static void hover(ClientGameTestContext context, String label) {
+        Box box = context.computeOnClient(
+                client -> Box.of(ClientChecks.button(Objects.requireNonNull(client.gui.screen()), label)));
+        ClientCursor.moveTo(context, box.x() + box.width() / 2.0, box.y() + box.height() / 2.0);
+    }
+
     /** Opens the question from the console's screen and shows it at both sizes. */
     private void question(ClientGameTestContext context, String pod) {
         context.clickScreenButton("SCRAP WRECK");
@@ -155,12 +187,7 @@ public class ScrapAsksScenario extends EvidenceScenario {
         HangarScrapScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
         clear(context);
-        still(context, pod + "-the-question");
-        context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
-        context.waitTicks(2); // tick-wait: the resized screen is drawn
-        still(context, pod + "-the-question-at-320-wide");
-        context.runOnClient(client -> screen.resize(
-                client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
+        bothSizes(context, screen, pod + "-the-question");
     }
 
     private static void awaitButton(ClientGameTestContext context, HangarScrapScreen screen, String label) {
