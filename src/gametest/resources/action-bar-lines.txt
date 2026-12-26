@@ -244,6 +244,7 @@ message.deepcharter.outpost.blocked
 message.deepcharter.outpost.built
 message.deepcharter.outpost.built_leaking
 message.deepcharter.outpost.closed
+message.deepcharter.outpost.closed_dormant
 message.deepcharter.outpost.drill_floor
 message.deepcharter.outpost.drill_plating
 message.deepcharter.outpost.has_one

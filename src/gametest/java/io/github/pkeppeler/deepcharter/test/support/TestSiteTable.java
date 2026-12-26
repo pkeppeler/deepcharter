@@ -494,6 +494,7 @@ final class TestSiteTable {
         claim("PodCoatTest", 2, 1898, 1902, 1898, 1902);
 
         claim("PodBraceTest", 1, 4095, 4105, 3795, 3805);
+        claim("PodBraceTest", 1, 4195, 4205, 3795, 3805);
 
         // Five sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
         row("PodChunkLoadTest", 0, 55984, 56031, 64, 5, 55984, 56031);

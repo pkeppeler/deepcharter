@@ -70,6 +70,12 @@ public final class OutpostAccess {
         Optional<CharterId> acting = context.charter().map(Charter::id);
         boolean served =
                 acting.map(viewer -> mayUse(server, viewer, owner.get())).orElse(false);
-        return served ? Optional.empty() : Optional.of(Component.translatable("message.deepcharter.outpost.closed"));
+        if (served) {
+            return Optional.empty();
+        }
+        boolean dormant =
+                Charters.readableFind(server, owner.get()).map(Charter::dormant).orElse(false);
+        return Optional.of(Component.translatable(
+                dormant ? "message.deepcharter.outpost.closed_dormant" : "message.deepcharter.outpost.closed"));
     }
 }
