@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.theme.BreachLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -56,6 +57,9 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
     private static final int[][] WINDOWS = {{640, 480}, {854, 480}};
 
     private static final int SMALLEST_WIDTH = 320;
+    /** A top margin past the open chat's top, 20 GUI pixels down a GUI 240 high. */
+    private static final int TALL_MARGIN = 40;
+
     private static final String MORE = "hud.deepcharter.pod.more";
     private static final int PACK_ORE = 16;
     /** The share of its hull the pod has left: a pilot must be able to read it. */
@@ -96,6 +100,7 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
                     context.waitTicks(3); // tick-wait: the open chat draws its taller page
                     ScreenInk.shot(context, "plain-readout-open-chat-" + window[0] / 2);
                     problems.addAll(context.computeOnClient(client -> overChatProblems(client, "beside an open chat")));
+                    problems.addAll(underATopMargin(context));
                     context.setScreen(() -> null);
 
                     clearChat(context);
@@ -107,6 +112,21 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
             }
         }
         require(problems.isEmpty(), "the plain readout and chat:\n  " + String.join("\n  ", problems));
+    }
+
+    /** A top margin that leaves no row above the open chat: no readout is drawn over it. */
+    private static List<String> underATopMargin(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            HudTop.pretendFullscreen(true);
+            HudTop.option().set(TALL_MARGIN);
+        });
+        List<String> drawn = context.computeOnClient(
+                client -> drawn(client).stream().map(DrawnText.Drawn::text).toList());
+        context.runOnClient(client -> {
+            HudTop.option().set(0);
+            HudTop.pretendFullscreen(null);
+        });
+        return drawn.isEmpty() ? List.of() : List.of("under a tall top margin, over an open chat, drawn: " + drawn);
     }
 
     private static void stage(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
