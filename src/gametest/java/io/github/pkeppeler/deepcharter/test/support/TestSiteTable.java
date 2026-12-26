@@ -761,6 +761,8 @@ final class TestSiteTable {
 
         claim("TowingTest", 1, 2098, 2102, 2098, 2102);
         claim("TowingTest", 1, 2198, 2202, 2198, 2202);
+        claim("TowingTest", 1, 2297, 2303, 2297, 2303);
+        claim("TowingTest", 1, 15639, 15681, 15107, 15121);
         claim("TowingTest", 1, 14999, 15041, 15007, 15019);
         claim("TowingTest", 1, 15099, 15141, 15007, 15019);
         row("TowingTest", 1, 15299, 15341, 100, 5, 15007, 15019);
@@ -769,6 +771,7 @@ final class TestSiteTable {
         claim("TowingTest", 1, 15358, 15392, 15102, 15120);
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
+        claim("TowingTest", 2, 2297, 2303, 2297, 2303);
         claim("TowRescueHintTest", 2, 120000, 120335, 120000, 120015);
 
         claim("VoidBelowTest", 1, 9096, 9104, 9146, 9154);

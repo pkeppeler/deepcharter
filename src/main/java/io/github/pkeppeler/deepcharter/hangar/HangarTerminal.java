@@ -37,6 +37,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
+import io.github.pkeppeler.deepcharter.wreck.ConvoyWreck;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Comparator;
 import java.util.List;
@@ -625,6 +626,10 @@ public final class HangarTerminal {
         }
         if (unowned && lore.filter(Serials.get(server)::isHeld).isPresent()) {
             return refuse("serial_held", lore.get());
+        }
+        // The next crew's: the head gives each charter one (ADR 0279).
+        if (unowned && wreck.chassis().equals(Chassis.HAULER) && ConvoyWreck.hasHadItsHauler(server, charter.id())) {
+            return refuse("hauler_had");
         }
         // Only a chassis that takes something rare can be short of it: a Mole restore takes money alone (#1609).
         // Short of both, the refusal names both, so a player does not learn the second only after fixing the first.

@@ -253,6 +253,20 @@ public class HaulerChassisTest {
                             "HAULER-0009 is whole and keeps its number: %s",
                             PodComponents.registration(wreck));
                     wreck.discard();
+                    // Another found one is the next crew's.
+                    PodEntity second = helper.spawn(PodRegistry.HAULER, new Vec3(6, 2, 6));
+                    second.damageHull(second.maxHull());
+                    FoundingMoleHangarTest.deposit(helper, owner, PRICE);
+                    FoundingMoleHangarTest.expectRefused(
+                            helper,
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "restoring a second found Hauler");
+                    expect(
+                            helper,
+                            Wrecks.isWreck(second)
+                                    && FoundingMoleHangarTest.count(owner.player(), LayerItems.LYMPHIUM) == 1,
+                            "a crew that has had its Hauler restores no second one, and keeps its Lymphium");
+                    second.discard();
                     FoundingMoleHangarTest.clearFloor(helper);
                     // The mock reads what the console sent it on its own tick.
                     helper.runAfterDelay(3, () -> {

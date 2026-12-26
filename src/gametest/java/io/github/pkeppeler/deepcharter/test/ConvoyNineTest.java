@@ -3,6 +3,9 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
@@ -14,6 +17,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerItems;
 import io.github.pkeppeler.deepcharter.layer.LymphiumNodeBlock;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.ConvoyNineFeature;
+import io.github.pkeppeler.deepcharter.layer.gen.LymphiumNodeFeature;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -21,6 +25,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -29,11 +34,14 @@ import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.ConvoyData;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +49,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -52,6 +62,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -59,6 +71,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -76,6 +89,8 @@ import org.slf4j.LoggerFactory;
 public class ConvoyNineTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ConvoyNineTest.class);
     private static final int SEEDS = 200;
+    /** A batch of its own: its tests change the ground that the others read. */
+    private static final String GROUND = "deepcharter-test:convoy_ground";
 
     /** The line of many worlds: twelve pods, each a pod's room from the last and none on another, the head in reach. */
     @GameTest(maxTicks = 100)
@@ -402,6 +417,21 @@ public class ConvoyNineTest {
             use(helper, at, other);
             expectHeld(helper, other, 1, "the next charter is not locked out");
             helper.assertBlockPresent(LayerBlocks.LYMPHIUM_NODE, at);
+            for (BlockState wet : List.of(
+                    LymphiumNodeBlock.underWater(),
+                    DrownedPodBlock.cell(Direction.NORTH, 0, 0, 0),
+                    NoteBlock.stateOf(ConvoyNineFeature.LOG).setValue(NoteBlock.WATERLOGGED, true))) {
+                helper.setBlock(at, wet);
+                BlockPos there = helper.absolutePos(at);
+                ItemStack scooped =
+                        ((BucketPickup) wet.getBlock()).pickupBlock(crew.player(), helper.getLevel(), there, wet);
+                expect(
+                        helper,
+                        scooped.isEmpty()
+                                && helper.getLevel().getBlockState(there).equals(wet),
+                        "a bucket takes no water out of %s",
+                        wet);
+            }
             helper.succeed();
         } finally {
             hauler.discard();
@@ -451,35 +481,199 @@ public class ConvoyNineTest {
 
     /**
      * A Basin that holds no node, as in a world from before there was one, gets it when somebody comes near its
-     * place.
+     * place: on the floor there is, in a column of solid rock, and in one that is open water down to the crust.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2 * LOOKS)
-    public void aBasinWithNoNodeGetsOne(GameTestHelper helper) {
+    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 5 * LOOKS)
+    public void aBasinWithNoNodeGetsOneWhateverItsGround(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
         Zones.Span basin = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.BASIN_ZONE);
         ConvoyNine.Stop head = ConvoyNine.line(level).head();
         ChunkPos chunk = head.chunk();
         Crew crew = crew(helper, "NodeMender");
-        boolean[] taken = {false};
+        BlockPos low = new BlockPos(head.x() - 2, basin.low() + LymphiumNodeFeature.OVER_FLOOR, head.z() - 2);
+        BlockPos high = new BlockPos(head.x() + 2, basin.high(), head.z() + 2);
+        List<String> grounds = List.of("its own floor", "solid rock", "open water");
+        int[] turn = {-1};
         long[] since = {0};
         FarChunks.whenBlocksLoaded(helper, List.of(new FarChunks.At(level, chunk.x(), chunk.z())), () -> {
+            keepGround(helper, level, low, high);
             int y = nodes(level, basin, head).getFirst().getY();
             level.setBlockAndUpdate(new BlockPos(head.x(), y, head.z()), Blocks.WATER.defaultBlockState());
             move(crew, level, new Vec3(head.x() + 3.5, y + 1, head.z() + 0.5));
-            taken[0] = true;
+            turn[0] = 0;
             since[0] = helper.getTick();
         });
         TestTicks.each(helper, () -> {
-            if (!taken[0]) {
+            if (turn[0] < 0 || turn[0] >= grounds.size()) {
                 return;
             }
+            String ground = grounds.get(turn[0]);
             List<BlockPos> nodes = nodes(level, basin, head);
-            if (nodes.size() == 1) {
+            if (nodes.isEmpty()) {
+                if (helper.getTick() - since[0] > LOOKS) {
+                    throw failure(helper, "no node came back to a column of %s", ground);
+                }
+                return;
+            }
+            BlockPos node = nodes.getFirst();
+            expect(helper, nodes.size() == 1, "one node on %s, there are %s", ground, nodes);
+            expect(
+                    helper,
+                    level.getBlockState(node.below()).is(LayerBlocks.GROUND)
+                            && level.getFluidState(node).isSource()
+                            && level.getFluidState(node.above()).isSource(),
+                    "on %s the node stands on rock in water, it has %s under it and %s over it",
+                    ground,
+                    level.getBlockState(node.below()),
+                    level.getBlockState(node.above()));
+            turn[0]++;
+            since[0] = helper.getTick();
+            if (turn[0] == grounds.size()) {
                 helper.succeed();
-            } else if (helper.getTick() - since[0] > LOOKS) {
-                throw failure(helper, "the node did not come back, there are %s", nodes);
+                return;
+            }
+            boolean rock = turn[0] == 1;
+            fill(level, low, high, y -> rock ? LayerBlocks.groundOf(level, y) : Blocks.WATER);
+        });
+    }
+
+    /**
+     * A head in solid rock, as in a world from before the convoy, is opened for the Hauler, once nothing stands in the
+     * way. One that is towed off and left holds the place for a while and then no longer, and the next beside it does
+     * not have its number.
+     */
+    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 8 * LOOKS)
+    public void aHeadInRockIsOpenedAndAFindLeftElsewhereHoldsNobodyUp(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
+        MinecraftServer server = level.getServer();
+        Zones.Span road = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.ROAD_ZONE);
+        BlockPos head = ConvoyNine.head(level, road.low() + WreckTuning.DEFAULT.convoyFloor());
+        BlockPos low = new BlockPos(head.getX() - 3, road.low() + 1, head.getZ() - 3);
+        BlockPos high = new BlockPos(head.getX() + 2, road.high(), head.getZ() + 2);
+        Vec3 left = Vec3.atCenterOf(head).add(WreckTuning.DEFAULT.convoyNear() + 40, 0, 0);
+        Crew crew = crew(helper, "RockHead");
+        Entity[] inTheWay = {null};
+        PodEntity[] towed = {null};
+        int[] phase = {-1};
+        long[] since = {0};
+        List<FarChunks.At> columns = new ArrayList<>(
+                FarChunks.overBlocks(level, head.getX() - 16, head.getZ() - 16, head.getX() + 16, head.getZ() + 16));
+        ChunkPos far = ChunkPos.containing(BlockPos.containing(left));
+        columns.add(new FarChunks.At(level, far.x(), far.z()));
+        columns.forEach(at -> FarChunks.force(helper, level, at.chunkX(), at.chunkZ()));
+        TestCleanups.onFinish(helper, () -> {
+            haulers(level, head).forEach(PodEntity::discard);
+            for (Entity made : new Entity[] {inTheWay[0], towed[0]}) {
+                if (made != null) {
+                    made.discard();
+                }
             }
         });
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        TestTicks.each(helper, () -> {
+            List<PodEntity> there = haulers(level, head);
+            long waited = helper.getTick() - since[0];
+            switch (phase[0]) {
+                case -1 -> {
+                    boolean ready = level.isPositionEntityTicking(head)
+                            && level.isPositionEntityTicking(BlockPos.containing(left));
+                    deadline.await(helper, level, ready, () -> "the head at " + head + " does not tick");
+                    if (ready) {
+                        keepGround(helper, level, low, high);
+                        fill(level, low, high, y -> LayerBlocks.groundOf(level, y));
+                        inTheWay[0] = TestEntities.create(EntityTypes.ARMOR_STAND, level);
+                        inTheWay[0].setNoGravity(true);
+                        inTheWay[0].setPos(Vec3.atBottomCenterOf(head));
+                        level.addFreshEntity(inTheWay[0]);
+                        move(crew, level, Vec3.atCenterOf(head).add(WreckTuning.DEFAULT.convoyUnseen() + 12, 0, 0));
+                        next(helper, phase, since);
+                    }
+                }
+                case 0 -> {
+                    if (waited > LOOKS) {
+                        expect(helper, there.isEmpty(), "no Hauler comes where somebody stands");
+                        inTheWay[0].discard();
+                        next(helper, phase, since);
+                    }
+                }
+                case 1 -> {
+                    if (arrived(helper, there, waited, "a head in rock")) {
+                        towed[0] = only(helper, there);
+                        expectFound(helper, towed[0], head);
+                        towed[0].setNoGravity(true);
+                        towed[0].setPos(left);
+                        next(helper, phase, since);
+                    }
+                }
+                case 2 -> {
+                    // The head is looked at in the tick the record is swapped for, so that no other sees it.
+                    if (waited > LOOKS && server.getTickCount() % WreckTuning.DEFAULT.convoyTicks() == 0) {
+                        expect(helper, there.isEmpty(), "a find on its way home holds the place");
+                        WorldData.with(
+                                server,
+                                ConvoyData.TYPE,
+                                takenLongAgo(server),
+                                () -> ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level));
+                        List<PodEntity> next = haulers(level, head);
+                        expect(helper, next.size() == 1, "a find that was left holds nobody up, %s lie", next.size());
+                        expect(helper, !towed[0].isRemoved(), "the one that was left still lies there");
+                        expect(
+                                helper,
+                                PodComponents.loreSerial(only(helper, next)).isEmpty()
+                                        || PodComponents.loreSerial(towed[0]).isEmpty(),
+                                "two wrecks never share the number HAULER-0009");
+                        next(helper, phase, since);
+                        helper.succeed();
+                    }
+                }
+                default -> {}
+            }
+        });
+    }
+
+    /** The world's record as it is once the find on its way has been gone for as long as one holds the place. */
+    private static ConvoyData takenLongAgo(MinecraftServer server) {
+        JsonObject saved = ConvoyData.CODEC
+                .encodeStart(JsonOps.INSTANCE, server.getDataStorage().computeIfAbsent(ConvoyData.TYPE))
+                .getOrThrow()
+                .getAsJsonObject();
+        List<JsonObject> finds = findsIn(saved);
+        if (finds.size() != 1) {
+            throw new IllegalStateException("one find is on its way, the data has " + saved);
+        }
+        JsonObject find = finds.getFirst();
+        find.addProperty("taken", find.get("taken").getAsLong() - WreckTuning.DEFAULT.convoyHeld());
+        return ConvoyData.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+    }
+
+    private static List<JsonObject> findsIn(JsonObject in) {
+        List<JsonObject> finds = new ArrayList<>();
+        if (in.has("taken")) {
+            finds.add(in);
+        }
+        in.asMap().values().stream()
+                .filter(JsonElement::isJsonObject)
+                .forEach(inner -> finds.addAll(findsIn(inner.getAsJsonObject())));
+        return finds;
+    }
+
+    /** Puts the blocks from {@code low} to {@code high} back when the test ends: other tests read the convoy. */
+    private static void keepGround(GameTestHelper helper, ServerLevel level, BlockPos low, BlockPos high) {
+        Map<BlockPos, BlockState> was = new HashMap<>();
+        BlockPos.betweenClosed(low.offset(-1, -1, -1), high.offset(1, 1, 1))
+                .forEach(at -> was.put(at.immutable(), level.getBlockState(at)));
+        TestCleanups.onFinish(
+                helper,
+                () -> was.forEach(
+                        (at, state) -> level.setBlock(at, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)));
+    }
+
+    private static void fill(ServerLevel level, BlockPos low, BlockPos high, IntFunction<Block> with) {
+        BlockPos.betweenClosed(low, high)
+                .forEach(at -> level.setBlock(
+                        at,
+                        with.apply(at.getY()).defaultBlockState(),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
     }
 
     private static List<BlockPos> nodes(ServerLevel level, Zones.Span basin, ConvoyNine.Stop head) {
@@ -522,6 +716,28 @@ public class ConvoyNineTest {
             pod.discard();
             helper.succeed();
         });
+    }
+
+    /** A pod that pings on the move does not lay one round of the hymn over another. */
+    @GameTest
+    public void aCrewThatPingsOnTheMoveHearsOneHymn(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
+        Zones.Span road = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.ROAD_ZONE);
+        Vec3 from = Vec3.atCenterOf(ConvoyNine.head(level, road.high())).add(100, 0, 0);
+        Crew crew = crew(helper, "HymnMover");
+        PodEntity pod = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(3, 2, 3));
+        crew.mock().teleportTo(level, from, 0f, 0f);
+        for (int ping = 0; ping < 3; ping++) {
+            ping(level, pod, from.add(-12 * ping, 0, 0));
+        }
+        // Nothing loads the chunk the crew is in, and a mock in one that is not loaded does not read by itself.
+        crew.mock().readSent();
+        long heard = crew.mock().soundsInTheWorld().stream()
+                .filter(DeepSound.HYMN_CONVOY.event().location()::equals)
+                .count();
+        expect(helper, heard == 1, "three pings on the move bring one hymn, %s were heard", heard);
+        pod.discard();
+        helper.succeed();
     }
 
     private static void ping(ServerLevel level, PodEntity pod, Vec3 from) {

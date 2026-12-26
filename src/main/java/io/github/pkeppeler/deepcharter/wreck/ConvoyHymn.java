@@ -5,12 +5,17 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
@@ -26,10 +31,14 @@ final class ConvoyHymn {
      */
     private static final double ANSWER_AT = 8;
 
+    /** The server tick until which each player is left with the round they hear. */
+    private static final Map<UUID, Integer> HEARD_UNTIL = new HashMap<>();
+
     private ConvoyHymn() {}
 
     static void init() {
         SonarEvents.PINGED.register(ConvoyHymn::answer);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> HEARD_UNTIL.clear());
     }
 
     private static void answer(SonarPing ping) {
@@ -47,8 +56,7 @@ final class ConvoyHymn {
             return;
         }
         Vec3 side = Vec3.atCenterOf(head).subtract(from).normalize().scale(ANSWER_AT);
-        SpacedSounds.play(
-                level, BlockPos.containing(from.add(side)), DeepSound.HYMN_CONVOY, 1f, 1f, tuning.convoyHymnTicks());
+        play(level, from.add(side), tuning.convoyHymnTicks());
         for (Entity rider : ping.pod().getPassengers()) {
             if (rider instanceof ServerPlayer player) {
                 // action-bar: message.deepcharter.convoy.answer message.deepcharter.convoy.complement
@@ -66,12 +74,21 @@ final class ConvoyHymn {
     /** Sings at the head for whoever is near it, with a rest between two rounds. */
     static void sing(ServerLevel level, BlockPos head) {
         WreckTuning tuning = WreckTuning.DEFAULT;
-        SpacedSounds.play(
-                level,
-                head.above(2),
-                DeepSound.HYMN_CONVOY,
-                1f,
-                1f,
-                tuning.convoyHymnTicks() + tuning.convoyRestTicks());
+        play(level, Vec3.atCenterOf(head.above(2)), tuning.convoyHymnTicks() + tuning.convoyRestTicks());
+    }
+
+    /**
+     * Plays it at {@code at} for each player in reach who does not hear it already: a pod that pings on the move would
+     * lay round over round, each from another place.
+     */
+    private static void play(ServerLevel level, Vec3 at, int gap) {
+        int now = level.getServer().getTickCount();
+        HEARD_UNTIL.values().removeIf(until -> now >= until);
+        for (ServerPlayer player : level.players()) {
+            if (player.position().closerThan(at, WreckTuning.DEFAULT.convoyHymnNear())
+                    && HEARD_UNTIL.putIfAbsent(player.getUUID(), now + gap) == null) {
+                SoundPackets.playAt(player, DeepSound.HYMN_CONVOY, SoundSource.BLOCKS, at);
+            }
+        }
     }
 }

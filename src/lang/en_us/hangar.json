@@ -41,6 +41,7 @@
   "deepcharter.hangar.refusal.job_not_yet": "The job is for crews that have drilled down to layer 1",
   "deepcharter.hangar.refusal.job_taken": "Your charter has the job: the wreck is down the railed shaft",
   "deepcharter.hangar.refusal.catalyst_with_crewmate": "%s carries the %s: they must press",
+  "deepcharter.hangar.refusal.hauler_had": "Your charter has had its Hauler: leave her for the next",
   "deepcharter.hangar.refusal.missing_catalyst.badger": "Need %s %s from her shrine or the repair station",
   "deepcharter.hangar.refusal.missing_catalyst.hauler": "Need %s %s: the Basin, straight under the convoy",
   "deepcharter.hangar.refusal.missing_catalyst.prospector": "Need %s %s from her bay's locker or the repair station",

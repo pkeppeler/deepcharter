@@ -13,6 +13,8 @@ import java.util.List;
  * @param convoyTicks ticks between two looks at the head of Convoy Nine (#2550)
  * @param convoyNear a player this near the head, in blocks, has the Hauler set there: past the locator's first tier
  * @param convoyUnseen a later Hauler is set only with nobody this near the head, past where the road's water hides it
+ * @param convoyHeld ticks for which a find that was towed from the head, and is not restored yet, keeps the next from
+ *     being set: 20 minutes, a tow home and a stop on the way
  * @param convoyFloor rows of the Drowned Road's floor over the zone's lowest, about: what a locator says of a head
  *     nobody has been to
  * @param convoyAnswers a ping this near the head, in blocks across, is answered with the hymn
@@ -27,13 +29,14 @@ public record WreckTuning(
         int convoyTicks,
         double convoyNear,
         double convoyUnseen,
+        int convoyHeld,
         int convoyFloor,
         int convoyAnswers,
         double convoyHymnNear,
         int convoyHymnTicks,
         int convoyRestTicks) {
     public static final WreckTuning DEFAULT =
-            new WreckTuning(List.of(128, 256), 1, 20, 20, 128, 48, 10, 192, 48, 332, 200);
+            new WreckTuning(List.of(128, 256), 1, 20, 20, 128, 48, 24_000, 10, 192, 48, 332, 200);
 
     public WreckTuning {
         locatorRanges = List.copyOf(locatorRanges);

@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -74,6 +75,11 @@ public class HangarHatchTest {
 
     /** How far from the anchor's middle a Mole tower drives before it lands, clear of what it set down. */
     private static final double ASIDE = 3.5;
+
+    /** Blocks east of the anchor at which a pod stands on the street, clear of the bay's door. */
+    private static final double STREET = 13;
+
+    private static final int DOOR_TICKS = 200;
 
     private enum Leg {
         LOWER,
@@ -204,6 +210,56 @@ public class HangarHatchTest {
             maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
     public void theWidestAndTallestWreckPassesTheHatchUnderATug(GameTestHelper helper) {
         lower(helper, PodRegistry.TUG, PodRegistry.HAULER, "hatch-hauler");
+    }
+
+    /**
+     * The tallest and widest pod drives out of the bay by its door, 4 x 4, onto the street (#2550): by its pilot's
+     * keys, along the door's middle, without a scratch.
+     */
+    @GameTest(
+            environment = "deepcharter-test:hangar_hatch_badger",
+            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
+    public void aHaulerDrivesOutOfTheBaysDoor(GameTestHelper helper) {
+        ServerLevel level = server(helper).overworld();
+        BlockPos anchor = hangarAnchor(helper);
+        Vec3 floor = Vec3.atBottomCenterOf(anchor);
+        double middle = floor.z + (DOOR_FROM + DOOR_TO) / 2;
+        PodEntity[] pod = {null};
+        float[] hull = {0};
+        long[] started = {0};
+        FarChunks.awaitEntityTicking(helper, level, anchor, () -> {
+            MockPlayer pilot = member(helper, "door-hauler");
+            pod[0] = TestEntities.create(PodRegistry.HAULER, level);
+            pod[0].setPos(floor.x, floor.y, middle);
+            pod[0].setYRot(-90);
+            level.addFreshEntity(pod[0]);
+            TestCleanups.onFinish(helper, () -> {
+                pilot.leave();
+                pod[0].discard();
+            });
+            PodComponents.register(pod[0], charterOf(helper, pilot).id());
+            pod[0].setFuel(5f);
+            pilot.teleportTo(level, floor, -90, 0);
+            expect(helper, pilot.player().startRiding(pod[0], true, false), "the pilot boards the Hauler");
+            pilot.setInput(new Input(true, false, false, false, false, false, false));
+            hull[0] = pod[0].hull();
+            started[0] = helper.getTick();
+        });
+        TestTicks.each(helper, () -> {
+            if (pod[0] == null || started[0] < 0) {
+                return;
+            }
+            if (pod[0].getX() - floor.x > STREET) {
+                expect(helper, pod[0].hull() == hull[0], "the door cost it hull: %s", pod[0].hull());
+                started[0] = -1;
+                helper.succeed();
+            } else if (helper.getTick() - started[0] > DOOR_TICKS) {
+                throw failure(
+                        helper,
+                        "the Hauler did not get out of the door, it is at %s from the anchor",
+                        pod[0].position().subtract(floor));
+            }
+        });
     }
 
     /**
