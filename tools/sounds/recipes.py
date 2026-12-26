@@ -725,7 +725,7 @@ def undertow_draw():
     """It lies still and breathes the water in (#922): a rush that climbs and thickens over a low hum."""
     rng = random.Random(9221)
     count = dsp.seconds(4.5)
-    rise = [min(1.0, i / (RATE * 3.2)) ** 1.5 for i in range(count)]
+    rise = [math.pow(min(1.0, i / (RATE * 3.2)), 1.5) for i in range(count)]
     out = dsp.plus(
         dsp.times(_rush(rng, count, 160, 520), rise),
         dsp.scale(dsp.times(_bulk(count, 46, 52, 0.3), rise), 0.5),
@@ -797,7 +797,7 @@ def undertow_sink():
     """It goes down into the deep water (#922): the groan of its waking, falling until there is only the water."""
     rng = random.Random(9226)
     count = dsp.seconds(6.0)
-    falling = dsp.times(_bulk(count, 66, 28, 0.6), [min(1.0, i / (RATE * 0.5)) * (1 - i / count) ** 1.6 for i in range(count)])
+    falling = dsp.times(_bulk(count, 66, 28, 0.6), [min(1.0, i / (RATE * 0.5)) * math.pow(1 - i / count, 1.6) for i in range(count)])
     water = dsp.times(_rush(rng, count, 420, 110), dsp.swell(count, 1.4))
     return _world(dsp.plus(falling, dsp.scale(water, 0.45)), 2.0, 0.5)
 
