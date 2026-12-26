@@ -360,10 +360,10 @@ public class TugDockingTest {
             }
             int overBay = lines(stuck.pilot(), OVER_BAY);
             if (toldAt[0] < 0) {
-                if (overBay == 1 && now - overBayAt[0] >= SETTLE / 2) {
-                    toldAt[0] = now;
-                } else if (overBay == 1 && overBayAt[0] < 0) {
+                if (overBay == 1 && overBayAt[0] < 0) {
                     overBayAt[0] = now;
+                } else if (overBay == 1 && now - overBayAt[0] >= SETTLE / 2) {
+                    toldAt[0] = now;
                 }
                 return false;
             }
@@ -525,7 +525,15 @@ public class TugDockingTest {
                 return;
             }
             lastTick[0] = level.getGameTime();
-            if (step.test(Objects.requireNonNull(stuck[0], "built with the bay"), ++age[0])) {
+            boolean finished;
+            try {
+                finished = step.test(Objects.requireNonNull(stuck[0], "built with the bay"), ++age[0]);
+            } catch (RuntimeException failed) {
+                // A later tick's failure would take the place of this one's.
+                done[0] = true;
+                throw failed;
+            }
+            if (finished) {
                 done[0] = true;
                 end(pilot, bay);
                 helper.succeed();
