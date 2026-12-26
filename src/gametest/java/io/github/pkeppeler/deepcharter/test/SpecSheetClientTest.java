@@ -181,7 +181,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
 
     /**
      * Each thrown kit's own rows, the charge's CLEARS and FUSE (#1119), the flare's BURNS and NO GRABS and the decoy's
-     * RINGS and PULLS (#2130), are drawn whole at every size, the smallest GUI included: a row past the glass's bottom
+     * RINGS and LURES (#2130), are drawn whole at every size, the smallest GUI included: a row past the glass's bottom
      * is left out and a label or figure with no room is cut short, and either fails here by name. The figures are the
      * default tuning's, written out.
      */

@@ -94,9 +94,9 @@ public final class ChargeLauncher {
                             : Component.translatable(key));
         }
 
-        /** Whether it refuses a shot for its reach, and {@code reach} is the shorter one, the water's. */
+        /** Whether it refuses a shot for its reach, and {@code reach} is shorter than dry air's: the water's. */
         public boolean cutByWater(long reach) {
-            return (this == NO_TARGET || this == NO_FLOOR) && reach == Math.round(LauncherTuning.DEFAULT.waterReach());
+            return (this == NO_TARGET || this == NO_FLOOR) && reach < Math.round(LauncherTuning.DEFAULT.reachBlocks());
         }
 
         /** The panel's word for it, the last part of a {@code hud.deepcharter.operator.} key. */

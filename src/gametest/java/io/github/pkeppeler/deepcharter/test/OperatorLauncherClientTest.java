@@ -99,14 +99,14 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                     singleplayer,
                     Consumable.THROWN_FLARE,
                     "1 FLARE: NO GRABS IN 10 M",
-                    "burns 90 s",
+                    "90 s burn",
                     "operator-launcher-flare");
             aRoundSaysWhatItDoesAndLandsAtTheMark(
                     context,
                     singleplayer,
                     Consumable.THROWN_DECOY,
                     "1 DECOY: LURES 40 M",
-                    "rings 45 s",
+                    "45 s ring",
                     "operator-launcher-decoy");
             underWaterTheClientFliesAsTheServerDoes(context, singleplayer);
 

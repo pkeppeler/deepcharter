@@ -71,7 +71,7 @@
   "hud.deepcharter.cockpit.load": "LOAD",
   "hud.deepcharter.cockpit.sink": "SINK",
   "hud.deepcharter.operator.empty": "NOTHING LOADED",
-  "hud.deepcharter.operator.empty_fix": "Hold a charge, flare or decoy",
+  "hud.deepcharter.operator.empty_fix": "Hold explosive, flare, decoy",
   "hud.deepcharter.operator.fire": "%s fires",
   "hud.deepcharter.operator.fire_decoy": "%s fires: %s s ring",
   "hud.deepcharter.operator.fire_flare": "%s fires: %s s burn",

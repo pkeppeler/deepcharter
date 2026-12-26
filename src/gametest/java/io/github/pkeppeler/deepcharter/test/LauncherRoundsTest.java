@@ -460,7 +460,10 @@ public class LauncherRoundsTest {
                         "it lies in the water"));
     }
 
-    /** A dry muzzle shooting into water, and a submerged one shooting out of it, both land on the mark. */
+    /**
+     * A submerged muzzle shooting out through the surface lands on the mark. A dry one shooting into water is held by
+     * {@code ChargeLauncherTest.aShotThroughWaterLandsWhereTheAimSaid}.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void aRoundThroughTheSurfaceLandsAtTheMark(GameTestHelper helper) {
         landsAtTheMark(
