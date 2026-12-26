@@ -177,7 +177,7 @@ public class PodListeningTest {
                 for (HeardContact contact : heard) {
                     LOGGER.info(
                             "[listening] heard a {} {} blocks out",
-                            EntityType.getKey(contact.type()),
+                            contact.kind(),
                             String.format("%.2f", contact.distanceBlocks()));
                 }
                 List<UUID> expected = List.of(
@@ -190,7 +190,7 @@ public class PodListeningTest {
                 expect(
                         helper,
                         heard.stream()
-                                .allMatch(contact -> contact.type() == EntityTypes.ARMOR_STAND
+                                .allMatch(contact -> contact.kind().equals(EntityType.getKey(EntityTypes.ARMOR_STAND))
                                         && contact.distanceBlocks() <= TUNING.rangeBlocks()),
                         "a contact names its kind and lies within the range: %s",
                         heard);
@@ -451,9 +451,9 @@ public class PodListeningTest {
                                         .toList());
                         expect(
                                 helper,
-                                contact.get().type() == CreatureRegistry.DRIFTER,
+                                contact.get().kind().equals(EntityType.getKey(CreatureRegistry.DRIFTER)),
                                 "the contact should name a Drifter, named %s",
-                                contact.get().type());
+                                contact.get().kind());
                         expect(
                                 helper,
                                 heardFrom[0] <= TUNING.rangeBlocks()

@@ -32,6 +32,9 @@ public final class BreachVoidCover {
      * plane is at least four times the render distance, and a cover under the drawn sections lies at most two sections past it).
      */
     private static final float REACH_OF_FAR = 0.6f;
+    /** Before anything that is seen through and writes no depth: what lies behind it all is drawn first (#920). */
+    public static final int ORDER = -3;
+
     /** The cover is a disc of rings, each cut into this many quads round the camera. */
     private static final int SEGMENTS = 64;
 
@@ -83,6 +86,7 @@ public final class BreachVoidCover {
             colours[i] = fogged(fog, Math.max(radii[i], -y));
         }
         context.submitNodeCollector()
+                .order(ORDER)
                 .submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(), (pose, vertices) -> {
                     for (int i = 0; i + 1 < radii.length; i++) {
                         for (int k = 0; k < SEGMENTS; k++) {
