@@ -302,9 +302,12 @@ public final class PodStatusHud {
         if (air.isPresent()) {
             return Component.translatable("hud.deepcharter.pod.limpets_fix_dry", air.getAsInt());
         }
-        return PodLimpets.inReach(pod)
-                ? Component.translatable("hud.deepcharter.pod.limpets_fix_hand", Component.keybind("key.attack"))
-                : Component.translatable("hud.deepcharter.pod.limpets_fix_room");
+        if (PodLimpets.inReach(pod)) {
+            return Component.translatable("hud.deepcharter.pod.limpets_fix_hand", Component.keybind("key.attack"));
+        }
+        // It cannot back out dry either: the pod's fuel lines say how to feed it.
+        return Component.translatable(
+                powered ? "hud.deepcharter.pod.limpets_fix_room" : "hud.deepcharter.pod.limpets_fix_refuel");
     }
 
     /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
@@ -551,6 +554,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.limpets_heating", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_arm", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_room", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_fix_refuel", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_hot", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_hand", Kind.ALERT),

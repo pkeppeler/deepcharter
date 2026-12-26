@@ -11,7 +11,9 @@ import io.github.pkeppeler.deepcharter.creature.Limpet;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -205,7 +207,8 @@ public class LimpetClientTest implements FabricClientGameTest {
                         pod + "fix_hot", hot, Component.keybind("key.sprint"), Component.keybind("key.forward")),
                 Component.translatable(pod + "fix_dry", PodLimpetTuning.DEFAULT.airRows()),
                 Component.translatable(pod + "fix_hand", Component.keybind("key.attack")),
-                Component.translatable(pod + "fix_room"));
+                Component.translatable(pod + "fix_room"),
+                Component.translatable(pod + "fix_refuel"));
         return lines.stream()
                 .filter(line -> margin + client.font.width(line) > width)
                 .map(Component::getString)
@@ -341,8 +344,8 @@ public class LimpetClientTest implements FabricClientGameTest {
 
     /**
      * The pod out of fuel in a bore as wide as itself, one on its side: a click from the edge of the roof over it does
-     * not have it off, and the gauges say so. With the rock gone they say to pull. The pod has a radiator, which is no
-     * use to it with an empty tank.
+     * not have it off, and the gauges say to refuel, then with fuel to back out, and with the rock gone to pull. Its
+     * radiator is no use to it with an empty tank.
      */
     private static void aBoresWallKeepsAHandOff(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, int podId) {
@@ -358,6 +361,11 @@ public class LimpetClientTest implements FabricClientGameTest {
             PodEntity pod = (PodEntity) Objects.requireNonNull(level.getEntity(podId));
             pod.setFuel(0f);
             pod.setStranded(true);
+        });
+        awaitFix(context, podId, "limpets_fix_hand");
+        singleplayer.getServer().runOnServer(server -> {
+            ServerLevel level = LimpetScene.level(server);
+            PodEntity pod = (PodEntity) Objects.requireNonNull(level.getEntity(podId));
             wallIn(level, LayerBlocks.SILTSTONE);
             Vec3 at = HullSpot.LEFT.hold(pod);
             // arrived-ok: a few blocks inside the room the client already holds
@@ -366,7 +374,7 @@ public class LimpetClientTest implements FabricClientGameTest {
                     .getFirst()
                     .teleportTo(level, at.x - 0.4, pod.getBoundingBox().maxY, at.z, Set.of(), 0f, 0f, true);
         });
-        awaitFix(context, podId, "limpets_fix_room");
+        awaitFix(context, podId, "limpets_fix_refuel");
         lookAtTheOneOn(context, podId);
         context.takeScreenshot("limpet-shut-in-by-rock");
         context.getInput().pressKey(options -> options.keyAttack);
@@ -374,6 +382,14 @@ public class LimpetClientTest implements FabricClientGameTest {
         require(
                 context.computeOnClient(client -> onHull(client, podId) != null),
                 "a hand cannot get at one between the hull and the rock");
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod =
+                    (PodEntity) Objects.requireNonNull(LimpetScene.level(server).getEntity(podId));
+            // With no radiator, so that room is all it lacks.
+            PodComponents.dropParts(pod);
+            PodFuel.fillTank(pod);
+        });
+        awaitFix(context, podId, "limpets_fix_room");
         singleplayer.getServer().runOnServer(server -> wallIn(LimpetScene.level(server), Blocks.WATER));
         awaitFix(context, podId, "limpets_fix_hand");
     }
