@@ -568,11 +568,11 @@ class EngineShape(unittest.TestCase):
                     for cube, held in zip(bone["cubes"], written[name], strict=True)
                     for meant, drawn in zip(corners(cube), engine_corners(held, model.drop))
                 )
-                self.assertLess(worst, 0.01, "pixels between the shape built here and the one in the game")
+                self.assertLess(worst, 0.001, "pixels between the shape built here and the one in the game")
 
 
 # How thick a plane with a skin is written, in pixels, and the alpha a texel of the skin needs for the game to draw it.
-LEAF = 0.05
+LEAF = 0.005
 ALPHA_CUT = 25
 # The corners of each face of a cube, in the order `engine_corners` gives them, one after the other round it.
 SIDES = {"east": (0, 1, 3, 2), "west": (4, 5, 7, 6), "down": (0, 1, 5, 4), "up": (2, 3, 7, 6), "north": (0, 2, 6, 4), "south": (1, 3, 7, 5)}
@@ -659,7 +659,7 @@ class NoFlicker(unittest.TestCase):
             for i, one in enumerate(held):
                 for other in held[:i]:
                     facing = dot(one.normal, other.normal)
-                    if abs(facing) < 0.9999 or max(abs(dot(one.normal, kit.sub(p, one.corners[0]))) for p in other.corners) > 0.02:
+                    if abs(facing) < 0.9999 or max(abs(dot(one.normal, kit.sub(p, one.corners[0]))) for p in other.corners) > 0.002:
                         continue
                     if other.cube is not one.cube and facing < 0 and 0 not in one.cube.size + other.cube.size:
                         # Two solids that touch: what they share is shut in between them.

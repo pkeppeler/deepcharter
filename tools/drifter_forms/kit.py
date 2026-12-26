@@ -23,7 +23,7 @@ from stable_floats import dumps, stable
 TURN = (-1, 1, -1)
 # How thick a plane is written that has a skin (`Cube.leaf`), in pixels: enough for the depth test to tell its two faces
 # apart, and too thin for the edge of the far one, whose light is not drawn, to be seen beside the near one.
-LEAF = 0.05
+LEAF = 0.005
 # The game leaves out a texel of the skin with less alpha than this.
 ALPHA_CUT = 25
 FACES = ("north", "south", "east", "west", "up", "down")

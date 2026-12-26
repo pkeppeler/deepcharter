@@ -61,8 +61,8 @@ public class DrifterTest {
     private static final int MEASURE_TICKS = 20;
     /**
      * Ticks after which a chain has turned to the noise or away, whichever way it faced and turned before, and those it
-     * is watched for from then on. It never turns more than 9.1 degrees in a tick: a half turn, begun while it still
-     * turned the other way.
+     * is watched for from then on. It never turns more than about 9.4 degrees in a tick: a half turn, begun while it
+     * still turned the other way.
      */
     private static final int SETTLE_TICKS = 50;
 

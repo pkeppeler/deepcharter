@@ -80,6 +80,10 @@ final class DrifterMotion {
         }
         List<Puff> held = new ArrayList<>();
         effects.asMap().forEach((moment, value) -> {
+            if (!value.isJsonObject()) {
+                throw new IllegalStateException(
+                        "The particle effect at " + moment + " of " + name + " is not one effect: " + value);
+            }
             JsonObject effect = value.getAsJsonObject();
             if (effect.has("effect") && effect.get("effect").getAsString().equals("puff")) {
                 if (!effect.has("locator")) {
