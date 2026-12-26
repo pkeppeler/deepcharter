@@ -20,11 +20,11 @@ import net.minecraft.network.chat.Component;
  * position in it survives the server's answer to an action.
  *
  * <p>It draws what the server says of a press, since the page covers the action bar: why it was refused
- * ({@link TerminalView#refusal}, #2431) in the refusal colour, or what it did ({@link TerminalView#said}, #2534) in the
- * page's own. The line stands on up to {@link #REFUSAL_ROWS} rows right under the header, in place of the greeting, so
- * that nothing moves, until the next answer or until the page turns ({@link #turnPage}). Every page keeps that room:
- * what it draws under the greeting starts at {@link #refusalBottom} or lower, and what it draws itself in the greeting's
- * place gives way while {@link #saying}.
+ * ({@link TerminalView#refusal}, #2431) in the refusal colour, or what it did ({@link TerminalView#said}, #2534) in
+ * the page's own. The line stands on up to {@link #REFUSAL_ROWS} rows right under the header, in place of the greeting,
+ * so that nothing moves, until the next answer or until the page turns ({@link #turnPage}). Every page keeps that room:
+ * what it draws under the greeting starts at {@link #refusalBottom} or lower, and what it draws itself in the
+ * greeting's place gives way while {@link #saying}.
  */
 public abstract class TerminalViewScreen extends CrtScreen {
     /** The rows a refusal may take. */

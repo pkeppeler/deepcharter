@@ -42,8 +42,8 @@ public record TerminalView(
 
     /**
      * What a press that was done says (#2534). The page says {@code page}, or {@code bar} where {@code page} does not
-     * fit its two rows. A page that was closed before the answer came has {@code bar} on the action bar, which holds one
-     * line.
+     * fit its two rows. A page that was closed before the answer came has {@code bar} on the action bar, which holds
+     * one line.
      */
     public record Said(Component page, Component bar) {}
 
