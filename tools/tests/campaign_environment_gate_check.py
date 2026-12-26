@@ -3,22 +3,12 @@
 Needs the repo's Gradle wrapper on JDK 25, so the name misses the test_*.py glob (see gate_checks.py).
 Usage: tools/py tools/tests/gate_checks.py campaign_environment
 """
+import functools
 import unittest
 
 import gate_batch
 from gate_batch import Case
 
-SERVER_TEST = """
-public class FixtureTest {
-    @GameTest
-    public void passes(GameTestHelper helper) {
-    }
-}
-"""
-CLIENT_SCENARIO = """
-public class FixtureScenario extends EvidenceScenario {
-}
-"""
 # The gate takes the allowed names from this file, so the fixture names four and the bad cases name a fifth.
 ENVIRONMENTS = """
 public final class CampaignEnvironments {
@@ -113,8 +103,7 @@ def violating(annotation: str) -> str:
 """
 
 
-def fixture(extra: dict[str, str]) -> dict[str, str]:
-    return {"FixtureTest.java": SERVER_TEST, "FixtureScenario.java": CLIENT_SCENARIO, **CLEAN, **extra}
+fixture = functools.partial(gate_batch.fixture, CLEAN)
 
 
 def without_environments(extra: dict[str, str]) -> dict[str, str]:
@@ -135,15 +124,18 @@ CASES = {
 }
 
 
+outcome = functools.partial(gate_batch.outcome, __name__)
+
+
 class CampaignEnvironmentGateTest(unittest.TestCase):
     def test_clean_files_pass(self):
-        result = gate_batch.result(f"{__name__}/clean")
+        result = outcome("clean")
         self.assertTrue(result.ok, result.message)
 
     def test_a_campaign_test_without_a_defined_environment_fails(self):
         for label, (_, line) in BAD.items():
             with self.subTest(label):
-                result = gate_batch.result(f"{__name__}/{label}")
+                result = outcome(label)
                 self.assertFalse(result.ok, f"the gate should fail the build for {label}")
                 self.assertIn(f"CampaignTest:{line} runs in the campaign world (SAMPLE) without an environment", result.message)
                 self.assertIn("CampaignEnvironments.<one of A, B, C, D>", result.message)
@@ -153,7 +145,7 @@ class CampaignEnvironmentGateTest(unittest.TestCase):
     def test_a_dimension_spelled_as_a_literal_fails(self):
         for label in LITERAL:
             with self.subTest(label):
-                result = gate_batch.result(f"{__name__}/{label}")
+                result = outcome(label)
                 self.assertFalse(result.ok, f"the gate should fail the build for {label}")
                 self.assertIn("CampaignTest:5 names its dimension as a string literal", result.message)
                 self.assertIn("private static final String constant", result.message)
@@ -161,6 +153,6 @@ class CampaignEnvironmentGateTest(unittest.TestCase):
     def test_a_missing_or_empty_environments_file_fails_closed(self):
         for label in ("environments file missing", "environments file without constants"):
             with self.subTest(label):
-                result = gate_batch.result(f"{__name__}/{label}")
+                result = outcome(label)
                 self.assertFalse(result.ok, f"the gate should fail the build for {label}")
                 self.assertIn("CampaignTest names the campaign world but test/support/CampaignEnvironments.java is missing or defines no String constant", result.message)

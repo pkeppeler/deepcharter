@@ -59,7 +59,11 @@ public final class HangarViews {
         return new HangarView.Scrap(
                 UUID.randomUUID(),
                 new HangarView.Restore(
-                        chassis, Optional.of(chassis.id().toUpperCase(Locale.ROOT) + "-0001"), own, DEEP),
+                        UUID.randomUUID(),
+                        chassis,
+                        Optional.of(chassis.id().toUpperCase(Locale.ROOT) + "-0001"),
+                        own,
+                        DEEP),
                 parts,
                 place,
                 DEEP,

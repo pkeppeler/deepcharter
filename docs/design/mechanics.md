@@ -2732,7 +2732,7 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 | The bank | rubble 3 high just ahead of the pod, falling away | what stopped it |
 | The lamps | four of the Prospector's caged lamps (the Company's lamp, breakable here) at the pod's corners, dark | what the crash shook loose |
 | The hold | the pod's +v side: goldium and platinium ore spilled (7 spots, each on a 60% roll, a third platinium), one Company steel crate always and a second on a roll | its cargo; each crate breaks into layer 2's deep crate table |
-| The camp | the pod's -v side: an oak prop to the cracked roof with the foreman's notice (N11) on a plank at its foot (timber taken from the rail line), a lunch pail on the scorch of a cold fire, two bedrolls, the locker | the crew who waited |
+| The camp | the pod's -v side: a timber-beam prop to the cracked roof with the foreman's notice (N11) on a plank at its foot (timber taken from the rail line), a lunch pail on the scorch of a cold fire, two bedrolls, the locker | the crew who waited |
 | Plating | torn riveted plate and bent grating (the colony's plate and grating by look, breakable) on 5% of the free floor | the hull it shed |
 
 Only PROSPECTOR-0002's site is lit: one of the four lamps is lit, and it keeps Ines's log (N10) on a plank and the cabin phonograph (#861) at u 5, v 5, as before. An ordinary site is dark until a lamp comes in, after the art direction: dread is absence, a camp with nobody in it.
@@ -3298,7 +3298,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 
 **Problem.** Slice A ([the shell's exposure rule](#the-shells-exposure-rule-1239-a)) made a closed shell keep creatures out, but nothing yet drew a creature to an outpost or broke a block while the crew was there, and the CREATURES promise of damping had no block. Rule: [ADR 0179](../adr/0179-a-creature-hears-through-the-same-open-space-it-reaches-and-felt-is-a-seal-pods-pass.md).
 
-**The rule.** A machine (a terminal or a furnace), a parked pod's engine or a pad is heard when the shell's rule reaches it: it faces outside air. In the Hollows, while a player is within 48 blocks, the loudest heard source draws Drifters as a drill does (24 blocks). An armed drifter that reaches it bursts, and the gas breaks the nearest two blocks it reaches that the depth does not rate, from a closed set of what players build with (`deepcharter:burst_breaks`), never a worldgen or structure block. Fungal felt, pressed from glowcaps, has no collision for a pod or a person and is a full block to everything else, so a curtain of it closes a pocket for reach and sound without stopping the pod.
+**The rule.** A machine (a terminal or a furnace), a parked pod's engine or a pad is heard when the shell's rule reaches it: it faces outside air. In the Hollows, while a player is within 48 blocks, the loudest heard source draws Drifters as a drill does (24 blocks). An armed drifter that reaches it bursts, and the gas breaks the nearest two blocks it reaches that the depth does not rate, from a closed set of what players build with (`deepcharter:burst_breaks`), never the world's own rock, landmarks or crates. The mine's timbering is of that building wood too (#2443), and stands in layers 1 and 2 alone, where nothing is rated and so a burst breaks nothing. Fungal felt, pressed from glowcaps, has no collision for a pod or a person and is a full block to everything else, so a curtain of it closes a pocket for reach and sound without stopping the pod.
 
 **What the player sees.**
 - A drifter drawn to the hall: "Machines lure a pale glow. Seal up, or hang felt in rated walls." in the action bar of the nearest player, with the hiss.
@@ -3421,7 +3421,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Problem.** CREATURES section 8 gives the operator flares, decoys and charge rounds, and a crew on foot has nothing: the Hush's solo answer is "fused charges and thrown decoys on timers", the Great Listener's is "set a decoy, plant, retreat", and the Retained on foot are kept off by a light in hand, which is also the thing a person needs both hands for. The kit is the operator's rounds by hand, and every throw is bought (pillar 1).
 
-**The three.** Each is a consumable the repair station sells, used from the hand on foot. A throw from a seat is refused and kept. It flies like a snowball. A flare or a decoy lands on the top face of a block; a wall or a creature turns it back and it drops. A charge sticks to the face it hits, wall or floor, and blasts into it ([#1656](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)); a ceiling or a creature turns it back.
+**The three.** Each is a consumable the repair station sells, used from the hand on foot. A throw from a seat is refused and kept; a Badger's operator fires the flare and the decoy instead ([Flare and decoy rounds](#flare-and-decoy-rounds-2469-a)). It flies like a snowball. A flare or a decoy lands on the top face of a block; a wall or a creature turns it back and it drops. A charge sticks to the face it hits, wall or floor, and blasts into it ([#1656](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)); a ceiling or a creature turns it back.
 
 | Item | Lands, then | Reads as | Costs |
 |---|---|---|---|
@@ -3429,7 +3429,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 | Decoy | rings a tin gong every second for 45 s | a noise source: `DrawSources.noiseTarget` hands a creature within 40 blocks the decoy instead of the drill. Drifters (#918) steer at it, and it is on sale | $25 |
 | Charge | burns a 3 second fuse, then blasts | the pod's blasting charge, through `PodCharge.detonate`: the 3 x 3 column under it, 1 row deep (2 before [#1458](#explosive-tiers-1458-a), when it shared the seated charge's depth), clears Densestone and natural rock only where the column holds Densestone, spares what is built, bedrock and fluids, hurts a pod in reach by distance | $65 ($55 before #1458) |
 
-**Ladder.** By hand: the kit is the hand stage of the operator's flare rounds, decoy rounds and charge launcher (layer 4 and the Badger), which fire the same three from a seat at range. A crew with the operator throws less; a solo player on foot throws more.
+**Ladder.** By hand: the kit is the hand stage of the operator's charge launcher (the Badger), which fires the flare and the decoy from a seat at range (#2469); a thrown charge stays in the hand. A crew with the operator throws less; a solo player on foot throws more.
 
 **Counterplay and its limits.** A flare keeps a Retained off a dark pod or a person on foot, and frees no one already held: the cutter or a blow still ends a grip (CREATURES section 3). A charge hurts a person at the blast, but never kills: it leaves half a heart at worst, so the cost of a bad throw is health and a lesson, not a run. Who is hurt is a rule (below). A decoy does nothing to Moloch's things: they are drawn to the dark.
 
@@ -4127,7 +4127,7 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig and tows only a wreck (reversed 2026-12-22: any pod, and no cap), with tiered fuel tanks and fuel managed as in any pod (2026-11-30).
 
-**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows any pod a Mole can tow, wreck or working, at one fixed load whatever that pod holds (#2276), under the same rules on whose pod it is. A member may buy any number of tugs (#2271), but a tug never keeps a due Mole out: four Mole places are kept from sales, and a Mole with no place moves a parked tug off one or takes it back for its price. A working pod loaded past its own climb limit is refused, so a tug is no freight lift. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
+**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows any pod a Mole can tow, wreck or working, at one fixed load whatever that pod holds (#2276), under the same rules on whose pod it is. A member may buy any number of tugs (#2271), but a tug never keeps a due Mole out: four Mole places are kept from sales, and a Mole with no place moves a parked tug off one or takes it back for its price. A working pod loaded past its own climb limit is refused, so a tug is no freight lift. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place. A tow falls behind only where it does not fit: while a loaded tow in the tug's own level is out of the cable's reach, the tug does not dock. It waits in the bay, and once it is on the ground it says how far back the tow is, with a chime and then again every ten seconds, until the pilot flies back for it or gets out and takes the cable off it (#2578). So a wide wreck never comes home through a bore only the tug fits.
 
 **Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $1,100), 17.5 (tier 3, $3,800, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank every built layer's (layer 3: 831 m, about 11.5 L). **A full fuel can does the same for $10:** 7 L and the can's 10 cover the round trip to every built layer's floor, and the can (8) with the tow (30) stays under the climb limit (50). So the console's write-off screen says to take one below layer 1, and the tow is the tenth it promises (`RescueTugTest`).
 
@@ -4263,9 +4263,11 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 |---|---|---|
 | TOO CLOSE TO THE POD | the blast would reach the pod | aim farther off |
 | WON'T STICK TO A ROOF | it would hit the underside of a block | a wall or a floor |
-| NOTHING WITHIN 48 M | nothing to stick to within the launcher's reach | nearer rock |
+| NOTHING WITHIN 48 M (30 M from under water) | nothing to stick to within the launcher's reach | nearer rock |
 | SOMEONE IS IN THE WAY | a crewmate, an animal or another pod is in the line of fire, and would turn the charge back | past them |
-| THROWN BY HAND ONLY | a flare, a decoy or a thrown charge is in hand | dynamite, plastic, a blasting or a shaped charge |
+| THROWN BY HAND ONLY | a thrown charge is in hand | a flare, a decoy or an explosive |
+| NO FLOOR WITHIN 48 M (30 M) | a flare or a decoy reaches no floor in reach | aim lower or nearer |
+| NO DRY FOOTING THERE | a flare would land with no dry room to stand | open, dry floor |
 | NO DENSESTONE THERE | a blasting or shaped charge at plain rock | dynamite |
 | NO ROCK TO CLEAR | dynamite or plastic where no natural rock lies | natural rock only |
 | LAVA BEHIND IT | a shaped charge whose run ends on lava | a blasting charge |
@@ -4291,11 +4293,11 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger's slab of 16 blocks that takes as long as 30 s costs 2 litres, $2 at the pump and $4 at an outpost, 12 to 25 cents a block. The cheapest shot at plain rock is 30 times that, and the two cheaper ones work only on Densestone, which the drill refuses. (Worked out from `PodTuning.Fuel` and the prices, not measured.) Every blast destroys the ore in it, so a shot gathers nothing: $0 of ore for a dollar of charge in every zone, where the balance model's dives bring home $0.60 (Prospector's Run) to $73 (the Topsoil Claims) for each dollar spent. What the launcher sells is reach.
 
-**Under water** a charge slows as a thrown thing does and carries about 9 blocks. The panel's sum counts the water.
+**Under water** (#2469) a fired round, charge, flare or decoy, keeps 0.95 of its speed each tick, against a thrown one's 0.8, and carries about 30 blocks where a throw carries 9: layer 4 is flooded, and the seat has to work there. A shot from a submerged muzzle reaches 30 blocks, and the refusal names that figure; a dry muzzle's reaches 48 whatever water the shot then crosses. No current moves a fired round. The panel's sum is the flight's, through the surface both ways. A decoy rings where it lies under water; a flare would drown there and is refused. What a thrown thing does is unchanged.
 
-**Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
+**Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, in water 0.95 a tick and 30 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
 
-**Open question.** Whether water should be kinder to a charge in the Drowned Deep, once the limpets and the Undertow are there to fire at.
+**Closed (#2469, A).** Water is kinder to a fired round than to a thrown one: it carries about 30 blocks, above.
 
 ## Limpets and the operator's arm (#921, A)
 
@@ -4378,6 +4380,34 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 **Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.
 
 **Open questions.** Whether a sprint should heat a hull at all with the stock radiator, slowly; whether the arm should be aimed once the Undertow (#922) gives it more to take.
+
+## Flare and decoy rounds (#2469, A)
+
+**Problem.** The launcher cleared rock and hurt what it struck, and did nothing about what a charge is the wrong answer to: the Retained and the Tallies, which want the dark, and what comes to the drill.
+
+**What it does.** From the operator's seat a right click with a flare or a decoy in hand fires it (`ChargeLauncher`). The rounds are the thrown items at the thrown prices ($12, $25): no new item, recipe or price, so the balance model reads the same. From the muzzle on it is the thrown one (`ThrownKitEntity`): it lands on the top face of a block, a wall, a roof or anyone in its way turns it back and it drops, and it lights or rings for the thrown time with the thrown reach. So everything that reacts to a thrown one reacts to a fired one, through `DrawSources` and the flare's block light, and a creature added later needs no launcher code.
+
+| Family | Flare round | Decoy round |
+|---|---|---|
+| Moloch's: the Retained, Tallies | none takes hold of a pod or person within 10 blocks of it; it frees no one already held | nothing: they want the dark |
+| The Sleeper's: drifters | nothing | they head for it instead of the drill, within 40 blocks |
+| The Sleeper's: the Hush | the shot itself is a report it hears | the shot, then the decoy: it comes down on the noise |
+
+**The aim.** The panel names what is loaded and what it does where it lands (NO GRABS IN 10 M, LURES 40 M), the distance to the landing with the turns counted, and how long it burns or rings. A shot that would be wasted is refused and keeps the round: no floor within the launcher's 48 blocks, or a flare with no dry footing. A decoy rings under water. There is no blast, so nothing is too close, and a flare at the pod's own feet is a fair shot.
+
+**Against a tower.** A tower turns Moloch's things away; a flare only means that none takes a new hold near it, and frees nobody already held. The difference is what a tower is for.
+
+**Under water** the refusals for reach say that the water cut it.
+
+**Your own pod.** A fired flare or decoy never strikes the pod that fired it, so a round turned back by a wall beside the pod still lands on the mark. The Retained and the Tallies test the light at the pod, so the panel says whether a flare's landing COVERS POD or leaves the POD OUTSIDE its 10 blocks. That is a warning, never a refusal: a far flare can cover a friend on foot.
+
+**A chunk still loading** takes no shot; only the server knows it, and says so.
+
+**The reload** is the launcher's: one shot of anything holds up everything it takes for 1.5 s.
+
+**A choice made (A).** A thrown charge stays a thing for the hand: the launcher's explosives already do its work, and a third kind of charge in the seat would only be a worse blasting charge.
+
+**Tests:** `LauncherRoundsTest`, `OperatorLauncherClientTest`.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
 

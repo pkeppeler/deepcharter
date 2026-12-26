@@ -19,8 +19,13 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.outpost.BurstBreaks;
+import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
+import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.sound.ambience.AmbienceRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.test.support.Failures;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -59,6 +64,7 @@ import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,7 +105,10 @@ public class LayerStructuresTest {
     private static final int DISK_CELL = 6;
     private static final int CASING_CELL = 7;
     private static final int SEAM_CELL = 8;
-    /** A cell of its own for the Kells' shaft, which no other test draws. */
+    /** How far the gas of a burst reaches: the widest drifter's. */
+    private static final double BURST_RADIUS = 5.5;
+
+    /** A cell of its own for the Kells' shaft, which only its own tests read. */
     private static final int KELLS_CELL = 9;
     /** The rail line is 65 blocks long and 5 wide (ADR 0025). */
     private static final int RAILS_HALF_U = 32;
@@ -108,12 +117,45 @@ public class LayerStructuresTest {
     /** A Conduit in no cell a test draws. */
     private static final BlockPos FAR_CONDUIT = TestLayers.pos(TestLayers.SURFACE, -100_000, 64, -100_000);
 
+    /**
+     * The boards of a layer 1 shaft {@code height} blocks deep: a collar on row 3 and every 8 above it, each the 16
+     * cells of the ring round the 3 x 3 hollow, less the 2 the Note's niche takes from a collar on one of its rows.
+     * The niche is 2 wide and 2 high at half the depth, with a course of stone brick under and over it.
+     */
+    private static int shaftTimber(int height) {
+        int niche = height / 2;
+        int boards = 0;
+        for (int row = 3; row < height; row += 8) {
+            boards += row >= niche - 1 && row <= niche + 2 ? 14 : 16;
+        }
+        return boards;
+    }
+
     /** What a generated site must hold at least: each block is checked for presence, not for a count the blueprint happens to give. */
     private static Map<Block, Integer> minimum(StructureKind kind, int height) {
         return switch (kind) {
             case TOPSOIL_SHAFT, BENCHES_SHAFT, DEEP_SHAFT ->
-                Map.of(Blocks.LADDER, height, Blocks.CANDLE, 1, HandbookRegistry.NOTE, 1);
-            case GALLERY -> Map.of(Blocks.CONCRETE.black(), 1, Blocks.RAW_IRON_BLOCK, 1, HandbookRegistry.NOTE, 1);
+                Map.of(
+                        SurfaceBlocks.SALVAGE_TIMBER,
+                        shaftTimber(height),
+                        Blocks.LADDER,
+                        height,
+                        Blocks.CANDLE,
+                        1,
+                        HandbookRegistry.NOTE,
+                        1);
+            case GALLERY ->
+                Map.of(
+                        SurfaceBlocks.TIMBER_POST,
+                        1,
+                        SurfaceBlocks.SALVAGE_TIMBER,
+                        1,
+                        Blocks.CONCRETE.black(),
+                        1,
+                        Blocks.RAW_IRON_BLOCK,
+                        1,
+                        HandbookRegistry.NOTE,
+                        1);
             case PUNCH_CLOCK ->
                 Map.of(
                         Blocks.BOOKSHELF,
@@ -128,8 +170,9 @@ public class LayerStructuresTest {
                         1,
                         AmbienceRegistry.COMPANY_CLOCK,
                         1);
-            case RAILS -> Map.of(Blocks.OAK_PLANKS, 1, Blocks.OAK_LOG, 1, Blocks.RAIL, 1);
-            case KELLS_SHAFT -> Map.of(SlagBrick.BLOCK, 12, Blocks.OAK_PLANKS, 1, Blocks.RAIL, 1, Blocks.LAVA, 2);
+            case RAILS -> Map.of(SurfaceBlocks.SALVAGE_TIMBER, 1, SurfaceBlocks.TIMBER_BEAM, 1, Blocks.RAIL, 1);
+            case KELLS_SHAFT ->
+                Map.of(SlagBrick.BLOCK, 12, SurfaceBlocks.SALVAGE_TIMBER, 1, Blocks.RAIL, 1, Blocks.LAVA, 2);
             case WRECK ->
                 Map.of(
                         Blocks.BLACKSTONE,
@@ -148,7 +191,7 @@ public class LayerStructuresTest {
                         3,
                         LayerBlocks.LUNCH_PAIL,
                         1,
-                        Blocks.OAK_LOG,
+                        SurfaceBlocks.TIMBER_BEAM,
                         3);
         };
     }
@@ -420,6 +463,12 @@ public class LayerStructuresTest {
             int count = found.getOrDefault(expected.getKey(), 0);
             if (count < expected.getValue()) {
                 unmet.add(BuiltInRegistries.BLOCK.getKey(expected.getKey()) + " " + count + "/" + expected.getValue());
+            }
+        }
+        // The timbering is the Company's own wood (#2443), and the new blocks standing says nothing of an old one left.
+        for (Block oldWood : List.of(Blocks.OAK_PLANKS, Blocks.OAK_LOG, Blocks.OAK_FENCE, Blocks.SPRUCE_PLANKS)) {
+            if (found.containsKey(oldWood)) {
+                unmet.add("vanilla's " + BuiltInRegistries.BLOCK.getKey(oldWood) + " " + found.get(oldWood));
             }
         }
         String fluid = fluidOrGasAt(level, site, null);
@@ -1095,7 +1144,7 @@ public class LayerStructuresTest {
                 if (Math.floorMod(u, 8) == 0) {
                     for (int v : new int[] {-2, 2}) {
                         for (int y = 0; y <= 2; y++) {
-                            expect(helper, level, at(site, u, y, v), Blocks.OAK_LOG);
+                            expect(helper, level, at(site, u, y, v), SurfaceBlocks.TIMBER_BEAM);
                         }
                     }
                 }
@@ -1485,6 +1534,48 @@ public class LayerStructuresTest {
     private static BlockPos conduit(GameTestHelper helper) {
         return Colony.anchor(server(helper), ColonyAnchor.CONDUIT)
                 .orElseThrow(() -> failure(helper, "the colony was not built"));
+    }
+
+    /**
+     * #2443: a drifter can float up out of layer 3 through the Kells' shaft, whose sets are the boards players build
+     * with, so the set {@link BurstBreaks#EATS} names them. A burst there breaks nothing all the same: layers 1 and 2,
+     * where every timbered structure stands, ask no rating of a block, and what a depth holds no burst eats.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aBurstInTheKellsShaftLeavesItsTimberSets(GameTestHelper helper) {
+        Arrays.stream(StructureKind.values())
+                .forEach(kind -> Failures.expect(
+                        helper,
+                        DepthRatings.forLayer(kind.layer()).equals(Optional.of(Ratings.NONE)),
+                        "%s stands in layer %s, where a burst eats salvage timber",
+                        kind,
+                        kind.layer()));
+        ServerLevel level = TestLayers.level(helper, StructureKind.KELLS_SHAFT.layer());
+        LayerChain.Band band = TestLayers.band(level, StructureKind.KELLS_SHAFT.layer());
+        StructureSite shaft = StructureSite.in(
+                level.getSeed(),
+                StructureKind.KELLS_SHAFT,
+                band.minY(),
+                band.height(),
+                KELLS_CELL,
+                KELLS_CELL,
+                conduit(helper));
+        BoundingBox box = shaft.bounds();
+        FarChunks.whenBlocksLoaded(
+                helper, FarChunks.overBlocks(level, box.minX(), box.minZ(), box.maxX(), box.maxZ()), () -> {
+                    int row = 1;
+                    while (!level.getBlockState(at(shaft, -2, row, -1)).is(BurstBreaks.EATS)
+                            || !level.getBlockState(at(shaft, -1, row, -1)).isAir()) {
+                        row++;
+                        if (row >= shaft.height()) {
+                            throw failure(helper, "no set of the shaft at %s has a board to test", shaft.origin());
+                        }
+                    }
+                    Vec3 centre = Vec3.atCenterOf(at(shaft, -1, row, -1));
+                    List<BlockPos> eaten = BurstBreaks.apply(level, centre, BURST_RADIUS, 100);
+                    Failures.expect(helper, eaten.isEmpty(), "a burst in the shaft broke its timber at %s", eaten);
+                    helper.succeed();
+                });
     }
 
     /** The world position of a block given in the structure's own axes (see {@code StructurePlan}). */

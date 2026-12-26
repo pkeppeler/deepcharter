@@ -55,6 +55,8 @@ import net.minecraft.world.item.ItemStack;
  * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
+ * @param tugStuckRepeatTicks the game ticks between two lines that tell a player aboard a tug waiting in the bay that
+ *                         its tow is stuck, ten seconds (#2578)
  * @param spareBiofuel     biofuel put in a player's pack with their first issued Mole (#2254); a road player's comes
  *                         when their Mole first stands in the lit town
  * @param motorPoolReach   a Mole due to a player this near the motor pool of the Haul Road is issued there, in blocks
@@ -85,6 +87,7 @@ public record HangarTuning(
         int molePlacesKeptFromTugs,
         long repaintPrice,
         int dockSettleTicks,
+        int tugStuckRepeatTicks,
         double deliveryRadius,
         int spareBiofuel,
         double motorPoolReach,
@@ -119,6 +122,7 @@ public record HangarTuning(
             4,
             25,
             40,
+            200,
             64,
             4,
             96,
@@ -212,6 +216,10 @@ public record HangarTuning(
             throw new IllegalArgumentException(
                     "a tug docks a whole number of seconds after its pilot is told, at least one, not "
                             + dockSettleTicks + " ticks");
+        }
+        if (tugStuckRepeatTicks <= 0) {
+            throw new IllegalArgumentException(
+                    "a stuck tow is said again after some ticks, not " + tugStuckRepeatTicks);
         }
         if (tugPrice <= 0) {
             throw new IllegalArgumentException("a rescue tug is a real cost, got $" + tugPrice);

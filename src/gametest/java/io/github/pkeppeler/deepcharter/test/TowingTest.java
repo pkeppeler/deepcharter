@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -95,6 +96,7 @@ public class TowingTest {
     private static final int RELOAD_X = 15500;
     private static final int PILLAR_X = 15700;
     private static final int CHUNK_X = 15600;
+    private static final int WEDGE_X = 16100;
     /** Blocks that the floor of a shaft's gallery is above the floor of its shaft. */
     private static final int GALLERY_FLOOR = 10; // fixed-pos: a height above the shaft floor, not a world Y
 
@@ -889,6 +891,75 @@ public class TowingTest {
                     }
                     return true;
                 });
+    }
+
+    /**
+     * A tow wedged where it does not fit falls out of its tower's reach and stays there; once the tower is back within
+     * reach it follows again (#2578).
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 700)
+    public void aWedgedTowFollowsAgainOnceItsTowerIsBackInReach(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int x = WEDGE_X;
+        double z = TOW_Z + 5.5;
+        List<BlockPos> columns = new ArrayList<>();
+        for (int column = x; column <= x + 64; column += 16) {
+            columns.add(new BlockPos(column, TOW_FLOOR, TOW_Z + 5));
+        }
+        PodEntity[] pods = {null, null};
+        int[] ready = {0};
+        int[] stage = {0};
+        double[] wedged = {0};
+        FarChunks.awaitEntityTicking(helper, level, columns, index -> {
+            if (++ready[0] < columns.size()) {
+                return;
+            }
+            // A room the Badger fits, and a bore east of it that only the tug does.
+            RoomCarver.carve(level, x, x + 64, TOW_FLOOR - 2, TOW_FLOOR + 4, TOW_Z + 2, TOW_Z + 8, Blocks.STONE);
+            RoomCarver.carve(level, x + 2, x + 22, TOW_FLOOR, TOW_FLOOR + 3, TOW_Z + 3, TOW_Z + 7, Blocks.AIR);
+            RoomCarver.carve(level, x + 23, x + 62, TOW_FLOOR, TOW_FLOOR + 1, TOW_Z + 5, TOW_Z + 5, Blocks.AIR);
+            pods[1] = spawn(level, PodRegistry.BADGER, x + 5.5, TOW_FLOOR, z);
+            pods[0] = spawn(level, PodRegistry.TUG, x + 13.5, TOW_FLOOR, z);
+            TestCleanups.onFinish(helper, pods[0]::discard);
+            TestCleanups.onFinish(helper, pods[1]::discard);
+            PodTowing.attach(pods[0], pods[1]);
+        });
+        TestTicks.each(helper, () -> {
+            PodEntity tug = pods[0];
+            PodEntity towed = pods[1];
+            if (tug == null || stage[0] > 2) {
+                return;
+            }
+            // The tug flies where the test says: east up the bore, back to the tow, then west across the room.
+            double to = stage[0] == 0 ? x + 58.5 : stage[0] == 1 ? towed.getX() + 8 : x + 4.5;
+            tug.setPos(tug.getX() + Mth.clamp(to - tug.getX(), -0.15, 0.15), TOW_FLOOR, z);
+            tug.setDeltaMovement(Vec3.ZERO);
+            if (Math.abs(to - tug.getX()) > EPSILON) {
+                return;
+            }
+            boolean inReach = PodTowing.towed(tug).contains(towed);
+            if (stage[0] == 0) {
+                if (inReach) {
+                    throw failure(helper, "the tow did not wedge: it is at %s", towed.position());
+                }
+                wedged[0] = towed.getX();
+            } else if (stage[0] == 1) {
+                if (!inReach) {
+                    throw failure(helper, "the tow is not back in reach at %s", towed.position());
+                }
+            } else {
+                if (!inReach || towed.getX() > wedged[0] - 5) {
+                    throw failure(
+                            helper,
+                            "the tow did not follow west from %s: it is at %s, its tower at %s",
+                            wedged[0],
+                            towed.position(),
+                            tug.position());
+                }
+                helper.succeed();
+            }
+            stage[0]++;
+        });
     }
 
     /** The pod's chunk is kept ticking by its tower: at a chunk's edge the long line leaves the pod across the border. */

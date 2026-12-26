@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "deepcharter:block/timber_beam_end",
+    "side": "deepcharter:block/timber_beam_side"
+  }
+}

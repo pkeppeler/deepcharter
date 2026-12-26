@@ -274,15 +274,15 @@ public class ObtainableItemsTest {
         expect(
                 helper,
                 loaded(server, "chest"),
-                "the chest takes any planks and oak planks are listed, so it is loaded");
+                "the chest takes any planks and spruce planks are listed, so it is loaded");
         ServerPlayer player = MockPlayers.join(helper, "Carpenter").player();
 
-        ItemStack result = craftInHand(player, List.of(new ItemStack(Items.OAK_LOG)));
+        ItemStack result = craftInHand(player, List.of(new ItemStack(SurfaceBlocks.TIMBER_BEAM)));
 
         expect(
                 helper,
-                result.is(Items.OAK_PLANKS),
-                "an oak log in the grid offers %s, should offer oak planks",
+                result.is(SurfaceBlocks.SALVAGE_TIMBER.asItem()) && result.getCount() == 4,
+                "a timber beam in the grid offers %s, should offer 4 salvage timber",
                 result);
         helper.succeed();
     }

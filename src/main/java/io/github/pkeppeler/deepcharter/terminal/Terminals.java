@@ -11,8 +11,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -99,9 +101,22 @@ public final class Terminals {
      * #canServe}) and a handler from {@link TerminalActions#register}. A refusal is told on the page it was made on,
      * which covers the action bar; one that leaves the page nothing to show closes it.
      */
-    // test-seam: as open
+    // test-seam: a press on a page drawn this tick, which so shows the pod the action would act on
     public static Optional<TerminalRefusal> act(
             ServerPlayer player, BlockPos pos, Identifier action, CompoundTag args) {
+        return act(player, pos, target -> true, action, args);
+    }
+
+    /** As {@link #act}, for a press on a page that showed the pod {@code shown}, or no pod. */
+    // test-seam: as open
+    public static Optional<TerminalRefusal> press(
+            ServerPlayer player, BlockPos pos, Optional<UUID> shown, Identifier action, CompoundTag args) {
+        return act(player, pos, target -> shown.equals(Optional.of(target.getUUID())), action, args);
+    }
+
+    /** {@code showed} is true of the pod the press's page showed. */
+    private static Optional<TerminalRefusal> act(
+            ServerPlayer player, BlockPos pos, Predicate<PodEntity> showed, Identifier action, CompoundTag args) {
         return switch (access(player, pos)) {
             case Access.Denied denied -> {
                 if (ServerPlayNetworking.canSend(player, TerminalClosedPayload.TYPE)) {
@@ -111,7 +126,19 @@ public final class Terminals {
             }
             case Access.Granted granted -> {
                 SAID.remove(player);
-                Optional<Refused> refused = run(player, granted, pos, action, args);
+                Optional<Refused> refused;
+                try {
+                    refused = run(player, granted, pos, showed, action, args);
+                } catch (RuntimeException failed) {
+                    SAID.remove(player);
+                    // A page holds a button until its press is answered, so a press that failed is answered too.
+                    try {
+                        sendView(player, pos, granted, view -> view.answering(Optional.empty()));
+                    } catch (RuntimeException unsent) {
+                        failed.addSuppressed(unsent);
+                    }
+                    throw failed;
+                }
                 Optional<TerminalView.Said> said = Optional.ofNullable(SAID.remove(player));
                 if (refused.isPresent()) {
                     Component line = refused.get().line();
@@ -306,19 +333,36 @@ public final class Terminals {
     }
 
     private static Optional<Refused> run(
-            ServerPlayer player, Access.Granted access, BlockPos pos, Identifier action, CompoundTag args) {
+            ServerPlayer player,
+            Access.Granted access,
+            BlockPos pos,
+            Predicate<PodEntity> showed,
+            Identifier action,
+            CompoundTag args) {
         MinecraftServer server = player.level().getServer();
         Optional<TerminalRefusal> down = down(server, access.type(), pos);
         if (down.isPresent()) {
             return Optional.of(Refused.of(access.type(), down.get()));
         }
-        Optional<TerminalAction> handler = TerminalActions.find(access.type(), action);
-        if (handler.isEmpty()) {
+        Optional<TerminalActions.Registered> registered = TerminalActions.find(access.type(), action);
+        if (registered.isEmpty()) {
             return Optional.of(Refused.of(access.type(), TerminalRefusal.NO_SUCH_ACTION));
         }
-        TerminalAction.Context context =
+        TerminalAction handler = registered.get().handler();
+        TerminalAction.Context unaimed =
                 new TerminalAction.Context(server, player, access.charter(), access.type(), pos.immutable(), args);
-        Optional<Component> refusal = PlayLog.acting(player, () -> handler.get().run(context));
+        Optional<Component> refusal;
+        if (registered.get().target().isPresent()) {
+            Optional<PodEntity> pod = registered.get().target().get().apply(unaimed);
+            // With no pod to act on, the action words its own refusal: another crew's pod parked here is no change.
+            if (pod.isPresent() && !showed.test(pod.get())) {
+                return Optional.of(Refused.of(access.type(), TerminalRefusal.POD_CHANGED));
+            }
+            TerminalAction.Context aimed = unaimed.on(pod);
+            refusal = PlayLog.acting(player, () -> handler.run(aimed));
+        } else {
+            refusal = PodPick.withoutPod(action, () -> PlayLog.acting(player, () -> handler.run(unaimed)));
+        }
         if (refusal.isPresent()) {
             // action-bar: deepcharter.charter.refusal.* deepcharter.hangar.refusal.* deepcharter.upgrade.refusal.*
             // action-bar: deepcharter.market.refusal.* message.deepcharter.outpost.unreadable
@@ -343,8 +387,7 @@ public final class Terminals {
             // action-bar: message.deepcharter.fuel.can_unreadable
             // action-bar: message.deepcharter.pad.desk.*
             player.sendOverlayMessage(refusal.get());
-            return Optional.of(
-                    new Refused(TerminalRefusal.ACTION_REFUSED, handler.get().pageLine(player, refusal.get())));
+            return Optional.of(new Refused(TerminalRefusal.ACTION_REFUSED, handler.pageLine(player, refusal.get())));
         }
         return Optional.empty();
     }

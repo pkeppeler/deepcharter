@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleSc
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -27,7 +26,6 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
@@ -49,6 +47,7 @@ import java.util.OptionalLong;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
@@ -283,8 +282,8 @@ public final class UpgradeScreen extends TerminalViewScreen {
             long missing = buyable ? Math.max(0, price - balance) : 0;
             Row wording = row(offer, shown, price, missing, tierWidth);
             ComponentTrack track = selected;
-            CrtButton button = addRenderableWidget(
-                    new CrtButton(tierX, row, tierWidth, rowHeight, wording.label(), pressed -> buy(track, tier)));
+            CrtButton button = addRenderableWidget(new CrtButton(
+                    tierX, row, tierWidth, rowHeight, wording.label(), pressed -> buy(pressed, track, tier)));
             wording.tip().ifPresent(tip -> button.setTooltip(Tooltip.create(tip)));
             // An unregistered pod (no serial) takes no parts: they would be void.
             button.active = shown.forSale() && balance >= price && !pod.serial().isEmpty();
@@ -348,8 +347,8 @@ public final class UpgradeScreen extends TerminalViewScreen {
         y += TEXT_GAP;
         for (FuseRow row : shut) {
             Building building = row.building();
-            CrtButton button =
-                    new CrtButton(tierX, y, tierWidth, rowHeight, fuseLabel(row), pressed -> buyFuse(building));
+            CrtButton button = new CrtButton(
+                    tierX, y, tierWidth, rowHeight, fuseLabel(row), pressed -> buyFuse(pressed, building));
             button.setTooltip(Tooltip.create(
                     row.forSale()
                             ? TerminalWares.about(TerminalTypes.UPGRADE_TERMINAL, FuseSale.ware(building))
@@ -399,10 +398,10 @@ public final class UpgradeScreen extends TerminalViewScreen {
         }
     }
 
-    private void buyFuse(Building building) {
+    private void buyFuse(Button button, Building building) {
         CompoundTag args = new CompoundTag();
         args.putString(FuseSale.BUILDING_KEY, building.id());
-        TerminalScreens.press(new TerminalActionPayload(view.pos(), FuseSale.BUY, args));
+        press(button, FuseSale.BUY, args);
     }
 
     /**
@@ -734,9 +733,10 @@ public final class UpgradeScreen extends TerminalViewScreen {
                 && ClientCharter.view().filter(charter -> charter.people() <= 1).isPresent();
     }
 
-    private void buy(ComponentTrack track, int tier) {
+    private void buy(Button button, ComponentTrack track, int tier) {
         if (!confirming && isOfNoUseYet(track)) {
             confirming = true;
+            spend(button);
             rebuildWidgets();
             return;
         }
@@ -745,7 +745,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
         CompoundTag args = new CompoundTag();
         args.putString(UpgradeTerminal.TRACK_KEY, track.id());
         args.putInt(UpgradeTerminal.TIER_KEY, tier);
-        TerminalScreens.press(new TerminalActionPayload(view.pos(), UpgradeTerminal.BUY, args));
+        press(button, UpgradeTerminal.BUY, args);
     }
 
     @Override

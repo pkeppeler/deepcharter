@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.ArmPayload;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
@@ -16,7 +17,7 @@ import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.ConsumableItem;
 import io.github.pkeppeler.deepcharter.repair.LauncherTuning;
-import io.github.pkeppeler.deepcharter.repair.LooseCharges;
+import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -36,13 +37,14 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The operator's panel (#2164, #923), at the left of the screen, and the mark where a charge would land, both drawn
- * only for the player in a Badger's operator seat. The panel says which charge the launcher holds and how many are left
- * in the pack, whether it is ready, reloading or would refuse the shot and why ({@link ChargeLauncher#aim}, the sum the
- * server makes), and what to press or where to aim instead. The mark stands at the landing place, since the chase view
- * has no crosshair and a charge falls as it flies. The panel stands where the navigator's sonar scope does, a seat the
- * same rider cannot hold at once, and wears the scope's look ({@link SonarLook}). It is as wide as the widest line it
- * can show, so it never changes size as the aim moves.
+ * The operator's panel (#2164, #923), at the left of the screen, and the mark where a shot lands, both drawn only
+ * for the player in a Badger's operator seat. The panel says which charge, flare or decoy the launcher holds, how
+ * many are left in the pack and what a flare or a decoy does, whether it is ready, reloading or would refuse the
+ * shot and why ({@link ChargeLauncher#aim}, the sum the server makes), and what to press or where to aim instead.
+ * The mark stands at the landing place, since the chase view has no crosshair and a shot falls as it flies. The
+ * panel stands where the navigator's sonar scope does, a seat the same rider cannot hold at once, and wears the
+ * scope's look ({@link SonarLook}). It is as wide as the widest line it can show, so it never changes size as the
+ * aim moves.
  *
  * <p>While limpets are on the hull (#921) the panel and the mark are the manipulator arm's instead: how many there are,
  * which one it takes next, and the attack button that sends it ({@link HullArm}).
@@ -62,6 +64,8 @@ public final class OperatorHud {
 
     /** The widest pack count the panel keeps room for: every slot of the pack full. */
     private static final int MOST_LEFT = 999;
+    /** The widest distance it keeps room for: past the launcher's reach, from the pod's feet to the landing. */
+    private static final int MOST_METRES = 99;
 
     private OperatorHud() {}
 
@@ -98,7 +102,7 @@ public final class OperatorHud {
     /**
      * What the launcher would do now.
      *
-     * @param charge    the explosive the use button fires, empty when it fires none
+     * @param charge    the explosive, flare or decoy the use button fires, empty when it fires none
      * @param thrown    whether what the hand holds instead is thrown by hand, which no launcher takes
      * @param left      how many of the charge are in the whole pack
      * @param reloading whether the wait after the last shot still runs
@@ -118,7 +122,7 @@ public final class OperatorHud {
             if (!(held.getItem() instanceof ConsumableItem item)) {
                 return new Reading(Optional.empty(), false, 0, false, Optional.empty());
             }
-            if (!LooseCharges.isLoose(item.consumable())) {
+            if (!ChargeLauncher.takes(item.consumable())) {
                 boolean thrown = item.consumable().use() == Consumable.Use.THROWN;
                 return new Reading(Optional.empty(), thrown, 0, false, Optional.empty());
             }
@@ -166,29 +170,46 @@ public final class OperatorHud {
             }
             Component next = aim.get()
                     .refusal()
-                    .map(refusal -> line(refusal.key() + CURE))
-                    .orElseGet(() -> reloading ? Component.empty() : Component.translatable(FIRE, USE));
-            return List.of(loaded(charge.get(), left), status(pod, aim.get()), next);
+                    .map(refusal -> line(refusal.key()
+                            + (refusal.cutByWater(ChargeLauncher.reachBlocks(pod, player)) ? WATER_CURE : CURE)))
+                    .orElseGet(() -> reloading ? Component.empty() : fire(charge.get()));
+            return List.of(loaded(charge.get(), left), status(pod, player, aim.get()), next);
         }
 
-        private Component status(PodEntity pod, ChargeLauncher.Aim aimed) {
+        private Component status(PodEntity pod, LocalPlayer player, ChargeLauncher.Aim aimed) {
             if (aimed.refusal().isPresent()) {
-                return why(aimed.refusal().get());
+                return why(aimed.refusal().get(), ChargeLauncher.reachBlocks(pod, player));
             }
             if (reloading) {
                 return line("reloading");
             }
             long metres = Math.round(aimed.at().distanceTo(pod.position()));
+            if (charge.equals(Optional.of(Consumable.THROWN_FLARE))) {
+                return Component.translatable(ChargeLauncher.coversPod(pod, aimed) ? COVERS : OUTSIDE, metres);
+            }
             return Component.translatable(aimed.strikes() ? STRIKES : LANDS, metres);
+        }
+
+        /** Whether a flare would fire and land where it leaves the pod in the dark: said, never refused. */
+        boolean leavesPodDark(PodEntity pod) {
+            return charge.equals(Optional.of(Consumable.THROWN_FLARE))
+                    && aim.filter(aimed -> aimed.refusal().isEmpty() && !ChargeLauncher.coversPod(pod, aimed))
+                            .isPresent();
         }
     }
 
     /** What a refusal's cure adds to its key. */
     private static final String CURE = "_fix";
+    /** The cure where water cuts the reach short, which says so. */
+    private static final String WATER_CURE = "_fix_water";
 
     private static final String LANDS = "hud.deepcharter.operator.lands";
     private static final String STRIKES = "hud.deepcharter.operator.strikes";
+    private static final String COVERS = "hud.deepcharter.operator.lands_covers";
+    private static final String OUTSIDE = "hud.deepcharter.operator.lands_outside";
     private static final String FIRE = "hud.deepcharter.operator.fire";
+    private static final String FIRE_FLARE = "hud.deepcharter.operator.fire_flare";
+    private static final String FIRE_DECOY = "hud.deepcharter.operator.fire_decoy";
     private static final String LIMPETS = "hud.deepcharter.operator.limpets";
     private static final String LIMPETS_NEXT = "hud.deepcharter.operator.limpets_next";
     private static final String ARM = "hud.deepcharter.operator.arm";
@@ -196,10 +217,23 @@ public final class OperatorHud {
     private static final Component USE = Component.keybind("key.use");
     private static final Component INVENTORY = Component.keybind("key.inventory");
 
+    /** What to press, and for a flare or a decoy how long it lasts from where it lands. */
+    private static Component fire(Consumable item) {
+        ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
+        if (item == Consumable.THROWN_FLARE) {
+            return Component.translatable(
+                    FIRE_FLARE, USE, PodCharge.seconds(tuning.flare().burnTicks()));
+        }
+        if (item == Consumable.THROWN_DECOY) {
+            return Component.translatable(
+                    FIRE_DECOY, USE, PodCharge.seconds(tuning.decoy().noiseTicks()));
+        }
+        return Component.translatable(FIRE, USE);
+    }
+
     /** The panel's word for a refusal: out of range names the range. */
-    private static Component why(ChargeLauncher.Refusal refusal) {
-        return Component.translatable(
-                "hud.deepcharter.operator." + refusal.key(), Math.round(LauncherTuning.DEFAULT.reachBlocks()));
+    private static Component why(ChargeLauncher.Refusal refusal, long reach) {
+        return Component.translatable("hud.deepcharter.operator." + refusal.key(), reach);
     }
 
     /** Where the arm goes next: "ARM READY: LEFT SIDE". */
@@ -211,9 +245,17 @@ public final class OperatorHud {
         return Component.translatable("hud.deepcharter.operator." + key);
     }
 
-    private static Component loaded(Consumable charge, int left) {
-        return Component.translatable(
-                "hud.deepcharter.operator.loaded." + charge.itemId().getPath(), left);
+    /** What is loaded and how many; for a flare or a decoy, how far what it does reaches from where it lands. */
+    private static Component loaded(Consumable item, int left) {
+        String key = "hud.deepcharter.operator.loaded." + item.itemId().getPath();
+        ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
+        if (item == Consumable.THROWN_FLARE) {
+            return Component.translatable(key, left, Math.round(tuning.flare().keepOffBlocks()));
+        }
+        if (item == Consumable.THROWN_DECOY) {
+            return Component.translatable(key, left, Math.round(tuning.decoy().pullBlocks()));
+        }
+        return Component.translatable(key, left);
     }
 
     /** The reading of the last tick, for whom and which tick: a flight is worked out once a tick, not once a frame. */
@@ -246,9 +288,10 @@ public final class OperatorHud {
                 line("thrown_takes_too"),
                 Component.translatable("hud.deepcharter.operator.seat", INVENTORY),
                 line("reloading"),
-                Component.translatable(LANDS, MOST_LEFT),
-                Component.translatable(STRIKES, MOST_LEFT),
-                Component.translatable(FIRE, USE)));
+                Component.translatable(LANDS, MOST_METRES),
+                Component.translatable(STRIKES, MOST_METRES),
+                Component.translatable(COVERS, MOST_METRES),
+                Component.translatable(OUTSIDE, MOST_METRES)));
         lines.add(Component.translatable(LIMPETS, PodLimpetTuning.DEFAULT.most()));
         lines.add(Component.translatable(
                 LIMPETS_NEXT, PodLimpetTuning.DEFAULT.most(), PodLimpetTuning.DEFAULT.firstCrackSeconds()));
@@ -258,12 +301,17 @@ public final class OperatorHud {
             lines.add(armOn(spot));
         }
         for (ChargeLauncher.Refusal refusal : ChargeLauncher.Refusal.values()) {
-            lines.add(why(refusal));
+            // The longer reach is the wider figure.
+            lines.add(why(refusal, Math.round(LauncherTuning.DEFAULT.reachBlocks())));
             lines.add(line(refusal.key() + CURE));
+            if (refusal.cutByWater(Math.round(LauncherTuning.DEFAULT.waterReach()))) {
+                lines.add(line(refusal.key() + WATER_CURE));
+            }
         }
-        for (Consumable charge : Consumable.values()) {
-            if (LooseCharges.isLoose(charge)) {
-                lines.add(loaded(charge, MOST_LEFT));
+        for (Consumable item : Consumable.values()) {
+            if (ChargeLauncher.takes(item)) {
+                lines.add(loaded(item, MOST_LEFT));
+                lines.add(fire(item));
             }
         }
         return lines;
@@ -314,7 +362,11 @@ public final class OperatorHud {
         List<Component> lines = reading.lines(pod, client.player);
         int status = limpet.isPresent()
                 ? HullArm.swing(pod).isPresent() ? look.hintColor() : look.titleColor()
-                : reading.refused() ? refused : reading.reloading() ? look.hintColor() : look.titleColor();
+                : reading.refused()
+                        ? refused
+                        : reading.reloading()
+                                ? look.hintColor()
+                                : reading.leavesPodDark(pod) ? refused : look.titleColor();
         int[] colours = {
             look.titleColor(),
             limpet.isPresent() || reading.charge().isPresent() ? status : look.hintColor(),

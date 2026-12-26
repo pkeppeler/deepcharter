@@ -60,14 +60,14 @@ public final class RepairStation {
     private RepairStation() {}
 
     static void register() {
-        TerminalActions.register(
+        TerminalActions.registerOnPod(
                 TerminalTypes.REPAIR_STATION,
                 REPAIR,
                 context -> repair(context, context.args().getInt(HP_KEY)));
-        TerminalActions.register(
+        TerminalActions.registerOnPod(
                 TerminalTypes.REPAIR_STATION, REPAIR_TOTAL, context -> repair(context, Optional.of(Integer.MAX_VALUE)));
-        TerminalActions.register(TerminalTypes.REPAIR_STATION, SERVICE_ENGINE, RepairStation::serviceEngine);
-        TerminalActions.register(TerminalTypes.REPAIR_STATION, SCRAPE_FLUE, RepairStation::scrapeFlue);
+        TerminalActions.registerOnPod(TerminalTypes.REPAIR_STATION, SERVICE_ENGINE, RepairStation::serviceEngine);
+        TerminalActions.registerOnPod(TerminalTypes.REPAIR_STATION, SCRAPE_FLUE, RepairStation::scrapeFlue);
         TerminalActions.register(TerminalTypes.REPAIR_STATION, BUY, RepairStation::buy);
         TerminalActions.register(TerminalTypes.COMPANY_STORE, BUY, RepairStation::buy);
         TerminalActions.register(TerminalTypes.FUEL_PUMP, BUY, OutpostAccess.guarded(RepairStation::buy));
@@ -115,7 +115,7 @@ public final class RepairStation {
         if (requested.isEmpty() || requested.get() <= 0) {
             return Consumables.refusal("bad_amount");
         }
-        Optional<PodEntity> parked = parkedPod(context);
+        Optional<PodEntity> parked = context.pod();
         if (parked.isEmpty()) {
             return Consumables.refusal("no_pod");
         }
@@ -155,7 +155,7 @@ public final class RepairStation {
      * a wreck, unreadable soot, and an account short of one litre.
      */
     private static Optional<Component> serviceEngine(TerminalAction.Context context) {
-        Optional<PodEntity> parked = parkedPod(context);
+        Optional<PodEntity> parked = context.pod();
         Optional<Component> refused = engineRefusal(parked);
         if (refused.isPresent()) {
             return refused;
@@ -191,7 +191,7 @@ public final class RepairStation {
      * (the only place limp mode holds a pod), with no scrape already running.
      */
     private static Optional<Component> scrapeFlue(TerminalAction.Context context) {
-        Optional<PodEntity> parked = parkedPod(context);
+        Optional<PodEntity> parked = context.pod();
         Optional<Component> refused = engineRefusal(parked);
         if (refused.isPresent()) {
             return refused;
@@ -269,10 +269,5 @@ public final class RepairStation {
             room += Math.max(0, offhand.getMaxStackSize() - offhand.getCount());
         }
         return room;
-    }
-
-    /** The pod parked at the station that it serves the player ({@link PodPick#served}). */
-    private static Optional<PodEntity> parkedPod(TerminalAction.Context context) {
-        return PodPick.served(context.player(), context.pos(), context.charter());
     }
 }

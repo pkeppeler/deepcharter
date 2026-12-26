@@ -35,6 +35,7 @@ import net.minecraft.resources.Identifier;
  * @param scannerTitleGap the space between the scanner window and its title under it
  * @param lampGap the space between two warning lamps
  * @param tallyGap the space between two numbers of the plate's tally
+ * @param warningGap the space between two short warnings that share a row of a full plate
  * @param titleGap the space between the inside of a gauge title's tab border and its icon and text, on each side
  * @param titleTextHeight how tall the font's capitals are drawn, which a gauge title's tab holds and a gauge's icon is
  * @param iconWidth how wide a gauge's icon is, which its title and its number on the plate's tally both carry (#1436)
@@ -66,6 +67,7 @@ public record CockpitLook(
         int scannerTitleGap,
         int lampGap,
         int tallyGap,
+        int warningGap,
         int titleGap,
         int titleTextHeight,
         int iconWidth,
@@ -490,6 +492,7 @@ public record CockpitLook(
                 d.integer("scannerTitleGap", 0, 16),
                 d.integer("lampGap", 0, 8),
                 d.integer("tallyGap", 0, 16),
+                d.integer("warningGap", 0, 32),
                 d.integer("titleGap", 0, 8),
                 d.integer("titleTextHeight", 1, 32),
                 d.integer("iconWidth", 1, 32),
