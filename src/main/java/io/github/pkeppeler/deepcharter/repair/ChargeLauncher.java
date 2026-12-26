@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.repair;
 
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.pod.ChargeSite;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -266,6 +267,7 @@ public final class ChargeLauncher {
         Vec3 from = muzzle(pod, operator);
         level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, charge, from, launchSpeed(operator)));
         level.playSound(null, from.x, from.y, from.z, DeepSound.POD_LAUNCHER_FIRE.event(), SoundSource.PLAYERS, 1f, 1f);
+        DrawSources.BANG.invoker().onBang(level, from);
         operator.sendOverlayMessage(Component.translatable(
                 "message.deepcharter.repair.launch_fired", PodCharge.seconds(RepairTuning.DEFAULT.dropFuseTicks())));
         return Optional.empty();

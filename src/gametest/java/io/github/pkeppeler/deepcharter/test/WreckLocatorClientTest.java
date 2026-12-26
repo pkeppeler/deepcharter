@@ -20,7 +20,10 @@ import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -48,6 +51,7 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
+        AtomicReference<UUID> wreckId = new AtomicReference<>();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -68,16 +72,17 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                                 .id());
                 wreck.setHull(0f);
                 player.level().addFreshEntity(wreck);
+                wreckId.set(wreck.getUUID());
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the new pod");
                 }
             });
             ClientWait.until(
                     context,
-                    "the locator's reading of the wreck",
+                    "the locator's reading of the charter's own wreck",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
                             && WreckLocator.reading(pod)
-                                    .map(WreckLocator.Reading::found)
+                                    .map(reading -> reading.found() && reading.whose() == WreckLocator.Whose.OWN)
                                     .orElse(false));
             context.waitTicks(5);
 
@@ -111,10 +116,9 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
 
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                player.level()
-                        .getEntitiesOfClass(
-                                PodEntity.class, player.getBoundingBox().inflate(64), pod -> pod != player.getVehicle())
-                        .forEach(PodEntity::discard);
+                // Its own wreck only: the town's derelict may stand near the start, and the locator leaves it out.
+                Objects.requireNonNull(player.level().getEntity(wreckId.get()), "the charter's wreck")
+                        .discard();
             });
             ClientWait.until(
                     context,
