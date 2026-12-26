@@ -251,6 +251,20 @@ public class UpgradeOfferTest {
         helper.succeed();
     }
 
+    /** #2550: a bare Hauler's engine shows the five tiers it takes, and the one no pod takes once tier 1 is fitted. */
+    @GameTest
+    public void aBareHaulerShowsNoMoreRowsThanThePanelHolds(GameTestHelper helper) {
+        int cap = Chassis.HAULER.tierCap();
+        List<List<Integer>> shown = Stream.of(0, 1)
+                .map(held -> TrackOffer.of(pod(ComponentTrack.ENGINE, held, held, cap), ComponentTrack.ENGINE))
+                .map(offer -> offer.rows().stream().map(TrackOffer.Row::tier).toList())
+                .toList();
+        if (!shown.equals(List.of(List.of(1, 2, 3, 4, 5), List.of(2, 3, 4, 5, 6)))) {
+            throw failure(helper, "a Hauler with no engine part, then with tier 1, shows the tiers %s", shown);
+        }
+        helper.succeed();
+    }
+
     /** A tier past the cap is priced over the tier below it, which the player holds by the time they can buy it. */
     @GameTest
     public void aTierPastTheCapIsPricedOverTheTierBelowIt(GameTestHelper helper) {

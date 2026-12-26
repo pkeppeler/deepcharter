@@ -23,6 +23,9 @@ import net.minecraft.network.chat.MutableComponent;
  */
 public record TrackOffer(
         ComponentTrack track, UpgradeView.Slot slot, int cap, boolean tug, boolean navigatorSeat, boolean hasNeeded) {
+    /** The most tier rows the terminal's panel has room for over its Close, under the longest lines of a track. */
+    public static final int MOST_ROWS = 5;
+
     /**
      * A tier the screen shows above what is fitted: for sale, or not and why.
      *
@@ -118,13 +121,14 @@ public record TrackOffer(
 
     /**
      * A row for each tier above the one held, up to the first one over the cap: that one names the chassis that takes
-     * it, and the tiers past it would say no more. A find set's track has none.
+     * it, and the tiers past it would say no more. At most {@link #MOST_ROWS}, so that a pod of the tallest cap with
+     * nothing fitted (#2550) shows its last tier once it holds the first. A find set's track has none.
      */
     public List<Row> rows() {
         if (!takes() || track.source() == ComponentTrack.Source.FIND_SET) {
             return List.of();
         }
-        int last = Math.min(track.maxTier(), cap + 1);
+        int last = Math.min(Math.min(track.maxTier(), cap + 1), held() + MOST_ROWS);
         return IntStream.rangeClosed(held() + 1, last)
                 .mapToObj(tier -> new Row(tier, TierRefusal.of(track, tier, held(), cap, hasNeeded)))
                 .toList();
