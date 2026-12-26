@@ -43,13 +43,12 @@ public final class ThrowRoom {
     }
 
     /**
-     * Carves the room, joins a person on foot (survival) and, once the room's chunk ticks, runs {@code each} every tick with the room, after
-     * {@code first} has run once. Both may throw to fail the test.
+     * Once the room's middle column ticks, carves the room, joins a person on foot (survival) and runs
+     * {@code first} once, then {@code each} every tick with the room. Both may throw to fail the test.
      */
     public static void start(GameTestHelper helper, int x, Consumer<ThrowRoom> first, Consumer<ThrowRoom> each) {
         ServerLevel level = TestLayers.level(helper, 1);
-        boolean[] ready = {false};
-        ThrowRoom[] built = new ThrowRoom[1];
+        @Nullable ThrowRoom[] built = {null};
         // A flying item stops in a chunk that does not tick, so every chunk of the room's column must.
         List<BlockPos> column = new ArrayList<>();
         for (int z = Z - HALF; z <= Z + HALF; z += CHUNK) {
@@ -62,14 +61,14 @@ public final class ThrowRoom {
             thrower.player().setGameMode(GameType.SURVIVAL);
             ThrowRoom room = new ThrowRoom(level, x, thrower);
             thrower.teleportTo(level, room.throwingSpot(), 0f, 0f);
-            built[0] = room;
             first.accept(room);
-            ready[0] = true;
+            built[0] = room;
         });
         TestTicks.each(helper, () -> {
-            if (ready[0]) {
-                built[0].ticks++;
-                each.accept(built[0]);
+            ThrowRoom room = built[0];
+            if (room != null) {
+                room.ticks++;
+                each.accept(room);
             }
         });
     }
