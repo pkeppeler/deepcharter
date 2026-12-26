@@ -33,6 +33,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -118,6 +119,7 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
             requireSays(context, cloth, fromLine, "under NOT CRAFTED, a second line says where cloth is found (#1984)");
 
             context.setScreen(() -> null);
+            salvageTimberIsPlacedWhetherItsRecipeIsKnownOrNot(context, singleplayer);
             theLongestLinesKeepTheirCell(context);
             theLongestSourceLinesFit(context);
             aRecipeOnlyItsResultTeachesSaysToCarryOne(context);
@@ -141,6 +143,67 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
 
     private static String carryLine(ClientGameTestContext context, Item item) {
         return context.computeOnClient(client -> CatalogueScene.carryLine(item));
+    }
+
+    /**
+     * #2443: salvage timber is cut from a beam, which stands in the mine alone, and lies in the first crate. A crew
+     * that holds neither reads the crate and no beam, and one that knows the recipe reads both. Oak planks, which only
+     * a crew of an older world meets, have a recipe the server does not name, so they do not read "not crafted".
+     */
+    private static void salvageTimberIsPlacedWhetherItsRecipeIsKnownOrNot(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        Item timber = SurfaceBlocks.SALVAGE_TIMBER.asItem();
+        Item beam = SurfaceBlocks.TIMBER_BEAM.asItem();
+        String from = context.computeOnClient(
+                client -> CatalogueScene.fromLine(RecipeUnlocks.sent().sources().getOrDefault(timber, List.of())));
+        String crate = context.computeOnClient(
+                client -> SurfaceBlocks.SALVAGE_CRATE.getName().getString().toUpperCase(Locale.ROOT));
+        // The boat it makes is vanilla's dark oak boat under a name of ours, afloat too: the chest's screen takes that.
+        for (Component name : List.of(
+                new ItemStack(Items.DARK_OAK_BOAT).getHoverName(), EntityTypes.DARK_OAK_BOAT.getDescription())) {
+            require(name.getString().equals("Salvage Boat"), "the boat is named " + name.getString());
+        }
+        for (Component name : List.of(
+                new ItemStack(Items.DARK_OAK_CHEST_BOAT).getHoverName(),
+                EntityTypes.DARK_OAK_CHEST_BOAT.getDescription())) {
+            require(name.getString().equals("Salvage Boat with Chest"), "the chest boat is named " + name.getString());
+        }
+        require(from.contains(crate), "salvage timber's line names the " + crate + ", is '" + from + "'");
+
+        RecipeConsoleScreen unknown = consoleOn(context, timber);
+        requireSays(context, unknown, from, "a crew that holds nothing reads where the timber lies");
+        require(!shows(context, unknown, beam), "and no beam to carry");
+
+        RecipeConsoleScreen oak = consoleOn(context, Items.OAK_PLANKS);
+        requireSays(
+                context,
+                oak,
+                context.computeOnClient(client -> Component.translatable("deepcharter.catalogue.none.recipes")
+                        .getString()),
+                "oak planks have a recipe that is not known");
+
+        singleplayer.getServer().runCommand("give @p deepcharter:timber_beam 1");
+        ClientWait.until(
+                context,
+                "the timber's recipe, once a beam is carried",
+                client -> !known(client).recipesFor(timber).isEmpty());
+        RecipeConsoleScreen taught = consoleOn(context, timber);
+        requireSays(context, taught, from, "a crew that knows the recipe still reads where the timber lies");
+        require(shows(context, taught, beam), "beside the beam it is cut from");
+        requireSays(context, taught, "1/1", "and how many of the one beam it takes the crew holds");
+        context.setScreen(() -> null);
+    }
+
+    private static RecipeConsoleScreen consoleOn(ClientGameTestContext context, Item item) {
+        context.setScreen(() -> new RecipeConsoleScreen(null, item, CatalogueState.Mode.RECIPES));
+        ClientWait.screen(context, RecipeConsoleScreen.class);
+        context.waitTicks(2);
+        return context.computeOnClient(client -> (RecipeConsoleScreen) Objects.requireNonNull(client.gui.screen()));
+    }
+
+    private static boolean shows(ClientGameTestContext context, RecipeConsoleScreen console, Item item) {
+        Rect glass = CatalogueScene.centredConsole(context, console).glass();
+        return context.computeOnClient(client -> find(console, glass, item) != null);
     }
 
     /**

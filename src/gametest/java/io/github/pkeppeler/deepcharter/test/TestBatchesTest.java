@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestBatches;
 import java.util.Arrays;
 import java.util.List;
@@ -24,6 +25,12 @@ public class TestBatchesTest {
     @GameTest
     public void noBatchHoldsMoreThanItsCap(GameTestHelper helper) {
         Map<String, Integer> largest = TestBatches.largest();
+        // A literal: the loop below compares each batch with the cap itself, so it cannot see the cap go.
+        expect(
+                helper,
+                TestBatches.limit(SharedEnvironments.TOWN_BAY) == 1,
+                "a town-bay batch may hold %s tests, not 1",
+                TestBatches.limit(SharedEnvironments.TOWN_BAY));
         expect(helper, !largest.isEmpty(), "the batching recorded no batch");
         largest.forEach((environment, size) -> expect(
                 helper,

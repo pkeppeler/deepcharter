@@ -32,3 +32,11 @@ Issue [#1263](https://github.com/pkeppeler/deepcharter/issues/1263), a user deci
 - The creative tabs are rebuilt when the creative screen's parameters change; after a `/reload` that edits the tag, a client may show the old tabs until it rejoins.
 - `FabricRecipeManager.getSynchronizedRecipes()` (Fabric's recipe API) still holds the left-out recipes, as it copies the map before the filter. Nothing in this mod reads it, and the client's recipe sync reads the live map. Refreshing it would mean building Fabric's internal `SynchronizedRecipesImpl`, so it is left as is.
 - `/reload` with a pack that edits the tag reloads the recipes against the new list, since the recipe manager is built anew.
+
+## Amendment (2026-12-26, #2443)
+
+The mine's timbering is no longer oak, so the world yields none and the oak items left `deepcharter:obtainable`. A crew of an older world still holds oak and has built with it, so a second item tag, **`deepcharter:older_worlds`**, lists what the world stopped yielding. A recipe loads when each item it needs or makes is in either tag, so held oak still makes planks, doors and boats. The catalogue and the creative tabs show the first tag only: "any planks" no longer offers oak, and a search does not name it. A recipe only an older world's crew can know (an oak door, once they hold oak planks) still shows its oak cells. Oak a player holds counts in the materials list and the fill ghost, though no cell shows it. Such a recipe is learnt only by holding an item of the older world: a stick teaches no oak fence (`RecipeIndex`). An item that leaves the world later goes in the same tag.
+
+The same change gave salvage timber a recipe, from a beam no line can place. An item with a recipe is now sent with its places too when nothing its recipes take has a place or a recipe of its own (`RecipeUnlocksPayload`), so a new crew still reads the crate.
+
+The derivation does not read `older_worlds`, so an entry there hides nothing the world lacks.

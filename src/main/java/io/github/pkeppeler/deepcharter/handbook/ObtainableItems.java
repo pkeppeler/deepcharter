@@ -33,6 +33,14 @@ public final class ObtainableItems {
             TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "obtainable"));
 
     /**
+     * Vanilla items the world stopped yielding, which a crew of an older world may still hold or have built with
+     * (#2443: the mine's timbering was oak). Their recipes stay loaded, so what is held keeps working; the catalogue
+     * and the creative tabs leave them out as they do any item that is not {@link #LISTED}.
+     */
+    public static final TagKey<Item> OLDER_WORLDS =
+            TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "older_worlds"));
+
+    /**
      * Items from below layer 1, which the catalogue does not bring up unasked (#2261, ADR 0066): a search shows none
      * of them greyed, and one is named as the thing to carry only when the charter knows its own recipe or nothing
      * nearer teaches the recipe. The tag is synced, so the client reads it.
@@ -62,24 +70,29 @@ public final class ObtainableItems {
                 || item.is(LISTED);
     }
 
+    /** Obtainable, or held by a crew of an older world. */
+    private static boolean isUsable(Holder<Item> item) {
+        return isObtainable(item) || item.is(OLDER_WORLDS);
+    }
+
     /** Whether the stack's item is obtainable, by the tags bound to it: on the client, the ones the server sent. */
     public static boolean isObtainable(ItemStack stack) {
         return isObtainable(stack.typeHolder());
     }
 
     /**
-     * {@code recipes} without the ones that need or make an item that is not obtainable. Call once the reloaded tags
-     * are bound to the items, which is after the recipes load.
+     * {@code recipes} without the ones that need or make an item that is neither obtainable nor of {@link
+     * #OLDER_WORLDS}. Call once the reloaded tags are bound to the items, which is after the recipes load.
      */
     public static HolderLookup<Recipe<?>> loadable(HolderLookup<Recipe<?>> recipes) {
-        List<Holder.Reference<Item>> obtainable = BuiltInRegistries.ITEM
+        List<Holder.Reference<Item>> usable = BuiltInRegistries.ITEM
                 .listElements()
-                .filter(ObtainableItems::isObtainable)
+                .filter(ObtainableItems::isUsable)
                 .toList();
         return new HolderLookup<>() {
             @Override
             public Stream<Holder.Reference<Recipe<?>>> listElements() {
-                return recipes.listElements().filter(holder -> keeps(holder.value(), obtainable));
+                return recipes.listElements().filter(holder -> keeps(holder.value(), usable));
             }
 
             @Override
@@ -100,21 +113,21 @@ public final class ObtainableItems {
     }
 
     /**
-     * Whether every ingredient of {@code recipe} takes an obtainable item (a tag needs one member, not all) and every
-     * item it makes is obtainable. A special recipe (map cloning, dyeing) names neither and is kept: what it takes is
+     * Whether every ingredient of {@code recipe} takes a usable item (a tag needs one member, not all) and every item
+     * it makes is usable. A special recipe (map cloning, dyeing) names neither and is kept: what it takes is
      * not obtainable either. The station is not checked: a kept recipe whose station the world lacks crafts nothing,
      * and the gate's derivation, which does need the station, lists no item that only such a recipe makes.
      */
-    private static boolean keeps(Recipe<?> recipe, List<Holder.Reference<Item>> obtainable) {
+    private static boolean keeps(Recipe<?> recipe, List<Holder.Reference<Item>> usable) {
         for (Ingredient ingredient : recipe.placementInfo().ingredients()) {
-            if (obtainable.stream().noneMatch(ingredient::acceptsItem)) {
+            if (usable.stream().noneMatch(ingredient::acceptsItem)) {
                 return false;
             }
         }
         for (RecipeDisplay display : recipe.display()) {
             // A result is an item, never a tag, so it resolves with no registries.
             for (ItemStack result : display.result().resolveForStacks(ContextMap.EMPTY)) {
-                if (!result.isEmpty() && !isObtainable(result)) {
+                if (!result.isEmpty() && !isUsable(result.typeHolder())) {
                     return false;
                 }
             }

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -354,26 +355,28 @@ public class MaterialsTreeTest {
     public void aTagTakesTheMemberHeldMost(GameTestHelper helper) {
         SlotDisplay anyPlanks = new SlotDisplay.TagSlotDisplay(BuiltInRegistries.ITEM.getOrThrow(ItemTags.PLANKS));
         KnownRecipe chest = recipe(helper, Items.CHEST, 1, times(anyPlanks, 8));
+        Item stalkPlanks =
+                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "stalk_planks"));
         expect(
                 helper,
                 chest.cells().getFirst().size() > 1
-                        && chest.cells().getFirst().getFirst().is(Items.OAK_PLANKS),
-                "the tag cell offers oak first and more besides, got %s",
+                        && chest.cells().getFirst().getFirst().is(Items.SPRUCE_PLANKS),
+                "the tag cell offers spruce first and more besides, got %s",
                 chest.cells().getFirst());
 
         expectMaterials(
                 helper,
-                MaterialsTree.of(chest, known(chest), stock(Items.OAK_PLANKS, 2, Items.SPRUCE_PLANKS, 5)),
+                MaterialsTree.of(chest, known(chest), stock(stalkPlanks, 2, Items.SPRUCE_PLANKS, 5)),
                 "spruce, held most",
                 Items.SPRUCE_PLANKS,
                 8,
                 5);
-        // Oak is first in the cell and a layer 1 item, spruce next and the town's: the surface plank of our own wins.
+        // Spruce, the town's, is first in the cell: the surface plank of our own wins.
         expectMaterials(
                 helper,
                 MaterialsTree.of(chest, known(chest), stock()),
                 "none held: the shallowest, our own first",
-                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "stalk_planks")),
+                stalkPlanks,
                 8,
                 0);
         // None held, and only spruce has a known recipe: spruce, which can be broken down.
@@ -385,6 +388,41 @@ public class MaterialsTreeTest {
                 Items.OAK_LOG,
                 2,
                 0);
+        helper.succeed();
+    }
+
+    /** Oak of an older world counts for "any planks" when it is held, and is asked of no one else (#2443). */
+    @GameTest
+    public void oakOfAnOlderWorldCountsWhenHeldAndIsNeverAskedFor(GameTestHelper helper) {
+        KnownRecipe chest = shipped(helper, "minecraft:chest");
+        expectMaterials(
+                helper,
+                MaterialsTree.of(chest, known(chest), stock(Items.OAK_PLANKS, 64)),
+                "64 oak planks held",
+                Items.OAK_PLANKS,
+                8,
+                64);
+        expect(
+                helper,
+                chest.needs().getFirst().older().stream().anyMatch(stack -> stack.is(Items.OAK_PLANKS)),
+                "the chest's cells take oak planks a player holds");
+        expect(
+                helper,
+                !chest.ingredientItems().contains(Items.OAK_PLANKS),
+                "no cell shows oak planks: %s",
+                chest.ingredientItems());
+        KnownRecipe door = shipped(helper, "minecraft:oak_door");
+        expect(
+                helper,
+                door.ingredientItems().equals(Set.of(Items.OAK_PLANKS)),
+                "a recipe that takes oak alone names oak: %s",
+                door.ingredientItems());
+        MaterialsTree empty = MaterialsTree.of(chest, known(chest), stock());
+        expect(
+                helper,
+                empty.materials().stream().noneMatch(row -> row.item() == Items.OAK_PLANKS),
+                "with nothing held the list asks for no oak: %s",
+                describe(empty.materials()));
         helper.succeed();
     }
 

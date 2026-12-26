@@ -81,6 +81,8 @@ public class LootTableDropsTest {
             Map.entry("silverium_ore", "silverium"),
             Map.entry("slag_brick", "slag_brick"),
             Map.entry("salvage_timber", "salvage_timber"),
+            Map.entry("timber_beam", "timber_beam"),
+            Map.entry("timber_post", "timber_post"),
             Map.entry("stalk_planks", "stalk_planks"),
             Map.entry("stalk_button", "stalk_button"),
             Map.entry("stalk_door", "stalk_door"),
