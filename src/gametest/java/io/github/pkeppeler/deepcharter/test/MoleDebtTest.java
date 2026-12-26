@@ -112,11 +112,13 @@ public class MoleDebtTest {
     /** Stands {@code mock} in town and issues their free Mole, which must work; returns it. */
     private static PodEntity issue(GameTestHelper helper, Set<UUID> before, MockPlayer mock) {
         stand(helper, mock, hangarAnchor(helper));
-        int made = madeSince(helper, before).size();
+        List<PodEntity> had = madeSince(helper, before);
         expect(helper, MoleIssue.issue(server(helper), mock.player()), "a Mole should be issued");
-        List<PodEntity> pods = madeSince(helper, before);
-        expect(helper, pods.size() == made + 1, "one new pod, got %s", pods.size() - made);
-        return Hangar.moleOf(server(helper), mock.player().getUUID()).orElseThrow();
+        List<PodEntity> fresh = madeSince(helper, before).stream()
+                .filter(pod -> !had.contains(pod))
+                .toList();
+        expect(helper, fresh.size() == 1, "one new pod, got %s", fresh.size());
+        return fresh.getFirst();
     }
 
     @GameTest(maxTicks = MAX_TICKS)

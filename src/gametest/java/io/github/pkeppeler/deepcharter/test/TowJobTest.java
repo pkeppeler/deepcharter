@@ -550,6 +550,14 @@ public class TowJobTest {
         return wrecks;
     }
 
+    private static PodEntity wreckOf(GameTestHelper helper, CharterId charter) {
+        List<PodEntity> wrecks = wrecksOf(helper, charter);
+        if (wrecks.size() != 1) {
+            throw failure(helper, "one wreck of the charter lies in the shafts, found %s", wrecks.size());
+        }
+        return wrecks.getFirst();
+    }
+
     private static boolean ownedBy(PodEntity pod, CharterId charter) {
         return PodComponents.registration(pod)
                 .map(registration -> registration.owner().equals(charter))
@@ -672,8 +680,8 @@ public class TowJobTest {
     private static void towHome(GameTestHelper helper, Steps steps, MockPlayer hauler, Set<UUID> before) {
         foundTheHangar(helper);
         BlockPos console = console(helper, hauler);
-        PodEntity wreck = wrecksOf(helper, idOf(helper, hauler)).getFirst();
-        expect(helper, wrecksOf(helper, idOf(helper, hauler)).size() == 1 && Wrecks.isWreck(wreck), "one wreck");
+        PodEntity wreck = wreckOf(helper, idOf(helper, hauler));
+        expect(helper, Wrecks.isWreck(wreck), "it is a wreck");
         expectLocated(helper, hauler);
         use(hauler, wreck);
 
@@ -798,8 +806,7 @@ public class TowJobTest {
         PodEntity tug = spawn(server(helper).overworld(), PodRegistry.TUG, Vec3.atBottomCenterOf(hangarAnchor(helper)));
         dockEmpty(helper, steps, other, tug, () -> {
             long start = balance(helper, hauler);
-            PodEntity home =
-                    bringToTheBay(helper, wrecksOf(helper, idOf(helper, hauler)).getFirst());
+            PodEntity home = bringToTheBay(helper, wreckOf(helper, idOf(helper, hauler)));
             // #2482: a part a member fitted to her on the way is theirs, and stays when she is taken.
             CharterId charter = idOf(helper, hauler);
             PodComponents.install(home, ComponentItems.mint(server(helper), ComponentTrack.DRILL, 1, charter));
@@ -891,20 +898,20 @@ public class TowJobTest {
         foundTheHangar(helper);
         BlockPos console = console(helper, first);
         FoundingMoleHangarTest.stand(helper, second, console);
-        PodEntity mine = wrecksOf(helper, idOf(helper, first)).getFirst();
-        PodEntity theirs = wrecksOf(helper, idOf(helper, second)).getFirst();
+        PodEntity mine = wreckOf(helper, idOf(helper, first));
+        PodEntity theirs = wreckOf(helper, idOf(helper, second));
         expect(helper, !mine.getBoundingBox().intersects(theirs.getBoundingBox()), "each has a shaft of its own");
         expectDone(helper, act(first.player(), console, HangarTerminal.BUY_TUG), "the free tug");
         discardOwn(helper, before, first);
 
         // Unloaded with its chunk, a wreck is only away.
         FoundingMoleHangarTest.stand(helper, away, console);
-        wrecksOf(helper, idOf(helper, away)).getFirst().setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        wreckOf(helper, idOf(helper, away)).setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
         expectRefused(helper, act(away.player(), console, TowJob.TAKE_JOB), "the job while the wreck is away");
         away.leave();
 
         // Destroyed, it opens the job again, and the free tug stays used.
-        PodEntity third = wrecksOf(helper, idOf(helper, second)).getFirst();
+        PodEntity third = wreckOf(helper, idOf(helper, second));
         third.discard();
         expectDone(helper, act(second.player(), console, TowJob.TAKE_JOB), "the job again after a lost wreck");
 
@@ -916,7 +923,7 @@ public class TowJobTest {
                 helper,
                 steps,
                 () -> {
-                    PodEntity laid = wrecksOf(helper, idOf(helper, first)).getFirst();
+                    PodEntity laid = wreckOf(helper, idOf(helper, first));
                     PodEntity inBay = bringToTheBay(helper, laid);
                     PodEntity mole = spawn(
                             server(helper).overworld(),
@@ -942,7 +949,7 @@ public class TowJobTest {
     // Delivered with no member there, the fuse is owed, and handed to the next member in the hangar. A cable to a tug
     // that is gone holds nothing.
     private static void owedFuse(GameTestHelper helper, Steps steps, MockPlayer member) {
-        PodEntity laid = wrecksOf(helper, idOf(helper, member)).getFirst();
+        PodEntity laid = wreckOf(helper, idOf(helper, member));
         // Down in the chamber's level, the member is not where the wreck is delivered.
         member.teleportTo((ServerLevel) laid.level(), laid.position(), 0, 0);
         PodEntity inBay = bringToTheBay(helper, laid);
@@ -1030,8 +1037,7 @@ public class TowJobTest {
     private static void wakeWithIt(GameTestHelper helper, MockPlayer hauler) {
         MinecraftServer server = server(helper);
         BlockPos breaker = breaker(helper);
-        PodEntity home =
-                bringToTheBay(helper, wrecksOf(helper, idOf(helper, hauler)).getFirst());
+        PodEntity home = bringToTheBay(helper, wreckOf(helper, idOf(helper, hauler)));
         notTurnedUp(helper);
         try {
             WorldData.swap(server)
@@ -1532,7 +1538,7 @@ public class TowJobTest {
         MinecraftServer server = server(helper);
         BlockPos console = console(helper, hauler);
         TowJobSite site = firstSite(helper);
-        PodEntity wreck = wrecksOf(helper, idOf(helper, hauler)).getFirst();
+        PodEntity wreck = wreckOf(helper, idOf(helper, hauler));
         expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "the free tug");
         PodEntity tug = tugOf(helper, before, hauler);
         line(helper, hauler, "board", "the tug is in the bay");
@@ -1597,7 +1603,7 @@ public class TowJobTest {
         PodEntity next =
                 moved(helper, tugOf(helper, before, hauler), site.level(), Vec3.atBottomCenterOf(site.floor()));
         hauler.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 0)), 0, 0);
-        PodEntity back = wrecksOf(helper, idOf(helper, hauler)).getFirst();
+        PodEntity back = wreckOf(helper, idOf(helper, hauler));
         data(helper)
                 .put(new TowJobData.Job(
                         idOf(helper, hauler),

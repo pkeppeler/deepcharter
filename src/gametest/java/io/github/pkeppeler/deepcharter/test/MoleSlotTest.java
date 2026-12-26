@@ -165,11 +165,13 @@ public class MoleSlotTest {
     /** Takes a Mole at the console, free or bought, which must work; returns it. */
     private static PodEntity take(
             GameTestHelper helper, Set<UUID> before, MockPlayer mock, BlockPos console, String what) {
-        int made = madeSince(helper, before).size();
+        List<PodEntity> had = madeSince(helper, before);
         expectDone(helper, act(mock.player(), console, HangarTerminal.TAKE_MOLE), what);
-        List<PodEntity> pods = madeSince(helper, before);
-        expect(helper, pods.size() == made + 1, "%s makes one pod, the hangar holds %s new", what, pods.size());
-        return Hangar.moleOf(server(helper), mock.player().getUUID()).orElseThrow();
+        List<PodEntity> fresh = madeSince(helper, before).stream()
+                .filter(pod -> !had.contains(pod))
+                .toList();
+        expect(helper, fresh.size() == 1, "%s makes one new pod, got %s", what, fresh.size());
+        return fresh.getFirst();
     }
 
     /** Moves a Mole from the bay to the floor of the test, so the console at the test's floor has it in reach. */

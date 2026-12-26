@@ -746,6 +746,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         List<PodEntity> wrecks = level.getEntitiesOfClass(
                 PodEntity.class, new AABB(at).inflate(4), pod -> pod.chassis().equals(Chassis.PROSPECTOR));
         if (wrecks.size() != 1) {
+            require(wrecks.isEmpty(), "one Prospector wreck lies there, found " + wrecks.size());
             return Optional.empty();
         }
         return Optional.of(wrecks.getFirst());

@@ -13,9 +13,11 @@ It passes a variable whose size was just asserted to be one, by the statement be
 ending in `throw`, `return`, `continue` or `break`, or `expect(...)`/`require(...)` with `pods.size() == 1`. Any other site
 takes `// first-pod-ok: <reason>` on its statement or the comment lines above it.
 
-What it cannot see: a list from `getEntities` with a null or plain-`Entity` type narrowed by `instanceof`, or from
-`getAllEntities`; one filled through `getEntities`' output-list argument; one that leaves a lambda's block, passes through a
-parameter, a field assigned in another method, a record, a `map` or a wrapper (`new ArrayList<>(...)`); a pick by `for` loop, by
+What it cannot see: a list from `getEntities` with a null or plain-`Entity` type narrowed by `instanceof`, from
+`getAllEntities`, or of a type held in a variable; `GameTestHelper.findOneEntity`; one filled through `getEntities`'
+output-list argument; an alias of a list, a stream kept in a local, or an assignment in an inner block used outside it;
+one that leaves a lambda's block, passes through a parameter, a field assigned in another method, a record, a `map` or a
+wrapper (`new ArrayList<>(...)`); a query in parentheses; a pick after `reversed()` or `subList()`, by `for` loop, by
 `get(n)` or `get(i)`, by method reference, `toArray`, `min` or `max`. A helper of another file is seen when called as
 `Class.name(...)` or by static import.
 
@@ -26,7 +28,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from java_scan import arguments, skip_quoted
+from java_scan import arguments, skip_quoted, strip_comments
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -44,38 +46,27 @@ NOT_METHODS = {"if", "for", "while", "switch", "catch", "synchronized", "try"}
 INTERMEDIATE = {"filter", "map", "flatMap", "sorted", "peek", "distinct", "limit", "skip", "parallel", "sequential", "takeWhile", "dropWhile"}
 ADVICE = (
     "takes a pod of a level's list unseen, and it may be the town's derelict Mole, a worn one or a wreck. Look the test's own"
-    " pod up by identity: TestEntities.require(level, id, PodEntity.class) or TestEntities.vehicle(player, PodEntity.class)."
-    " A site that is right for a stated reason ends with '// first-pod-ok: <reason>'."
+    " pod up by identity: TestEntities.require(level, id, PodEntity.class), TestEntities.vehicle(player, PodEntity.class)"
+    " or Hangar.moleOf(server, player). Where no identity exists, put expect(helper, pods.size() == 1, ...) (or"
+    " if (pods.size() != 1) throw ...) in the statement just before. A site that is right for a stated reason ends with"
+    " '// first-pod-ok: <reason>'."
 )
 
 
 def split(text: str) -> tuple[str, str]:
     """`text` twice over, newlines and offsets kept: with comments and literals blanked, and with all but comments blanked."""
-    code = list(text)
-    comments = [c if c == "\n" else " " for c in text]
+    stripped = strip_comments(text)
+    comments = "".join(was if was != now else "\n" if was == "\n" else " " for was, now in zip(text, stripped))
+    code = list(stripped)
     index = 0
-    while index < len(text):
-        comment = False
-        if text.startswith("//", index):
-            end = text.find("\n", index)
-            end = len(text) if end < 0 else end
-            comment = True
-        elif text.startswith("/*", index):
-            end = text.find("*/", index + 2)
-            end = len(text) if end < 0 else end + 2
-            comment = True
-        elif text[index] in "\"'":
-            end = skip_quoted(text, index)
-        else:
+    while index < len(stripped):
+        if stripped[index] not in "\"'":
             index += 1
             continue
-        for at in range(index, min(end, len(text))):
-            if comment:
-                comments[at] = text[at]
-            if text[at] != "\n":
-                code[at] = " "
+        end = skip_quoted(stripped, index)
+        code[index:end] = [c if c == "\n" else " " for c in stripped[index:end]]
         index = end
-    return "".join(code), "".join(comments)
+    return "".join(code), comments
 
 
 class Source:
@@ -286,6 +277,11 @@ def scan(source: Source, helpers: set[tuple[str, str]]) -> tuple[set[int], set[t
                 seen.add((name, start, block_end))
                 for use in re.finditer(rf"(?<![\w$.]){name}(?![\w$])(?=\s*\.)", source.code[at:block_end]):
                     todo.append((at + use.start(), at + use.end(), name, False))
+                # A helper may end in the bare local, which no chain of calls follows.
+                for bare in re.finditer(rf"(?<![\w$.])return\s+{name}\s*;", source.code[at:block_end]):
+                    method = source.method_around(at + bare.start())
+                    if method:
+                        returned.add((source.name, method))
         elif RETURNED.search(head):
             method = source.method_around(start)
             if method:
@@ -358,6 +354,9 @@ ALLOWED = {
     "a mention": "// level.getEntities(PodRegistry.POD, box, p).getFirst()\n        return \"getEntitiesOfClass(PodEntity.class, box).getFirst()\";",
     "size checked and thrown": f"var pods = {POD_LIST};\n        if (pods.size() != 1) {{\n            throw failure(helper, \"one\");\n        }}\n        return pods.getFirst();",
     "size checked and returned": f"var pods = {POD_LIST};\n        if (pods.size() != 1) {{\n            unmet.add(\"one\");\n            return;\n        }}\n        var pod = pods.getFirst();",
+    "size required": f"var pods = {POD_LIST};\n        require(pods.size() == 1, \"one\");\n        return pods.getFirst();",
+    "size checked and continued": f"for (var box : boxes) {{\n            var pods = {POD_LIST};\n            if (pods.size() != 1) {{\n                continue;\n            }}\n            pods.getFirst().discard();\n        }}",
+    "size checked and broken": f"for (var box : boxes) {{\n            var pods = {POD_LIST};\n            if (pods.size() != 1) {{\n                break;\n            }}\n            pods.getFirst().discard();\n        }}",
     "size expected": f"var pods = {POD_LIST};\n        expect(helper, pods.size() == 1, \"one, %s\", pods.size());\n        return pods.getFirst();",
     "a marker above": f"// first-pod-ok: the level is this test's alone\n        return {POD_LIST}.getFirst();",
     "a marker on the line": f"return {POD_LIST}.getFirst(); // first-pod-ok: the level is this test's alone",
@@ -411,6 +410,8 @@ class PodPickTest(unittest.TestCase):
             "same file": {"Picks.java": method(f"return mine(level).getFirst();\n    }}\n    List<PodEntity> mine(ServerLevel level) {{\n        return {POD_LIST};")},
             "by class": {"Helpers.java": HELPER, "Picks.java": method("return Helpers.podsHere(level).getFirst();")},
             "by static import": {"Helpers.java": HELPER, "Picks.java": "import static a.b.Helpers.newPods;\n" + method("return newPods(level).getFirst();")},
+            "a helper that returns its local": {"Picks.java": method(f"return mine().getFirst();\n    }}\n    Object mine() {{\n        var pods = {POD_LIST};\n        return pods;")},
+            "a helper that returns what it gathered": {"Picks.java": method(f"return mine().getFirst();\n    }}\n    Object mine() {{\n        var pods = new ArrayList<PodEntity>();\n        for (var box : boxes) {{\n            pods.addAll({POD_LIST});\n        }}\n        return pods;")},
             "through a local": {"Helpers.java": HELPER, "Picks.java": method("var pods = Helpers.newPods(level);\n        return pods.getFirst();")},
         }
         for label, files in uses.items():
@@ -423,7 +424,13 @@ class PodPickTest(unittest.TestCase):
         self.assertEqual([], tree({"Helpers.java": HELPER, "Picks.java": method("return podsHere(level).getFirst();")}))
 
     def test_the_advice_names_the_lookups_and_the_marker(self):
-        for wanted in ("TestEntities.require(level, id, PodEntity.class)", "TestEntities.vehicle(player, PodEntity.class)", "// first-pod-ok: <reason>"):
+        for wanted in (
+            "TestEntities.require(level, id, PodEntity.class)",
+            "TestEntities.vehicle(player, PodEntity.class)",
+            "Hangar.moleOf",
+            "pods.size() == 1",
+            "// first-pod-ok: <reason>",
+        ):
             self.assertIn(wanted, ADVICE)
 
 
