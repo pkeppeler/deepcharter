@@ -366,7 +366,7 @@ public final class OperatorHud {
                         ? refused
                         : reading.reloading()
                                 ? look.hintColor()
-                                : reading.leavesPodDark(pod) ? look.chargeColor() : look.titleColor();
+                                : reading.leavesPodDark(pod) ? refused : look.titleColor();
         int[] colours = {
             look.titleColor(),
             limpet.isPresent() || reading.charge().isPresent() ? status : look.hintColor(),

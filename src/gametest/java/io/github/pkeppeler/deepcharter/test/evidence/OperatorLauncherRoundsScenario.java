@@ -146,8 +146,16 @@ public class OperatorLauncherRoundsScenario extends EvidenceScenario {
                     ServerLevel level = server.overworld();
                     level.getEntities(CreatureRegistry.LAMPLESS_FIGURE, figure -> true)
                             .forEach(Entity::discard);
+                    // The dry shots' rounds, so that the only one seen under water is the one fired there.
+                    level.getEntities(RepairRegistry.THROWN_KIT, kit -> true).forEach(Entity::discard);
                     pitFilled(level);
                     LauncherScene.flood(level);
+                    // Lamps in the floor, under the water.
+                    for (int dz = 2; dz <= 26; dz += 4) {
+                        for (int dx : new int[] {-5, -1, 3, 7}) {
+                            fill(level, dx, dx, dz, dz, -1, -1, Blocks.SEA_LANTERN);
+                        }
+                    }
                     real(server, two)
                             .addEffect(new MobEffectInstance(
                                     MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false));
@@ -156,9 +164,13 @@ public class OperatorLauncherRoundsScenario extends EvidenceScenario {
                 load(context, two, Consumable.THROWN_DECOY);
                 aimUntil(context, Consumable.THROWN_DECOY, Optional.of(ChargeLauncher.Refusal.NO_FLOOR), false);
                 still(context, "rounds-under-water-30-m");
-                aim(context, LauncherScene.floor(1, 24));
-                fireAt(context, LauncherScene.floor(1, 24));
+                aim(context, LauncherScene.floor(1, 14));
+                still(context, "rounds-under-water-mark");
+                fireAt(context, LauncherScene.floor(1, 14));
                 framesWithinTicks(context, 30, FRAMES_PER_TICK);
+                // The view aside, so that the mark does not lie over the round that now lies where it stood.
+                aim(context, LauncherScene.floor(3, 14));
+                still(context, "rounds-under-water-landed");
             } finally {
                 PodChase.setAutomatic(false);
                 EvidencePins.reset();
@@ -179,6 +191,8 @@ public class OperatorLauncherRoundsScenario extends EvidenceScenario {
     private static void pitAndPool(ServerLevel level) {
         fill(level, 4, 6, 8, 10, -6, -1, Blocks.AIR);
         fill(level, -8, -2, 9, 24, -2, -1, Blocks.WATER);
+        // Lit from under, so that the pool reads as water.
+        fill(level, -8, -2, 9, 24, -3, -3, Blocks.SEA_LANTERN);
     }
 
     private static void fill(

@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodChase;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
@@ -168,6 +169,18 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                 says(context, round == Consumable.THROWN_FLARE ? "M: POD OUTSIDE" : "READY: LANDS AT"),
                 "the panel says where, and whether a flare there lights the pod: " + panel(context));
         require(says(context, lasts), "the panel says how long it lasts: " + panel(context));
+        if (round == Consumable.THROWN_FLARE) {
+            int drawn = context.computeOnClient(client ->
+                    DrawnText.of(graphics -> OperatorHud.extract(graphics, client.getDeltaTracker())).stream()
+                            .filter(line -> line.text().endsWith("POD OUTSIDE"))
+                            .findFirst()
+                            .orElseThrow()
+                            .color());
+            int warning = context.computeOnClient(client -> CrtTuning.current().refusalColor());
+            require(
+                    drawn == warning,
+                    "a flare that leaves the pod dark is said in amber, %08x, not %08x".formatted(warning, drawn));
+        }
         context.takeScreenshot(still);
         context.getInput().resizeWindow(640, 480);
         try {
