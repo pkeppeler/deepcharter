@@ -390,6 +390,35 @@ public class MaterialsTreeTest {
         helper.succeed();
     }
 
+    /** Oak of an older world counts for "any planks" when it is held, and is asked of no one else (#2443). */
+    @GameTest
+    public void oakOfAnOlderWorldCountsWhenHeldAndIsNeverAskedFor(GameTestHelper helper) {
+        KnownRecipe chest = shipped(helper, "minecraft:chest");
+        expectMaterials(
+                helper,
+                MaterialsTree.of(chest, known(chest), stock(Items.OAK_PLANKS, 64)),
+                "64 oak planks held",
+                Items.OAK_PLANKS,
+                8,
+                64);
+        expect(
+                helper,
+                chest.needs().getFirst().older().stream().anyMatch(stack -> stack.is(Items.OAK_PLANKS)),
+                "the chest's cells take oak planks a player holds");
+        expect(
+                helper,
+                !chest.ingredientItems().contains(Items.OAK_PLANKS),
+                "no cell shows oak planks: %s",
+                chest.ingredientItems());
+        MaterialsTree empty = MaterialsTree.of(chest, known(chest), stock());
+        expect(
+                helper,
+                empty.materials().stream().noneMatch(row -> row.item() == Items.OAK_PLANKS),
+                "with nothing held the list asks for no oak: %s",
+                describe(empty.materials()));
+        helper.succeed();
+    }
+
     @GameTest
     public void aHeldIntermediateIsTakenBeforeItIsBrokenDown(GameTestHelper helper) {
         KnownRecipe ladder = recipe(helper, Items.LADDER, 3, times(STICK, 6));

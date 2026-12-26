@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,6 +28,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -155,6 +157,20 @@ public class MineTimberTest {
         expectMakes(helper, Items.OAK_SLAB, 3, List.of(plank, plank, plank));
         expectMakes(helper, Items.OAK_BOAT, 3, List.of(plank, ItemStack.EMPTY, plank, plank, plank, plank));
         expectMakes(helper, Items.CRAFTING_TABLE, 2, List.of(plank, plank, plank, plank));
+        helper.succeed();
+    }
+
+    /** The boat of salvage timber is vanilla's dark oak boat under a name of ours, afloat and picked up again too. */
+    @GameTest
+    public void theBoatKeepsItsNameWhenItIsPlacedAndPickedUp(GameTestHelper helper) {
+        List<String> names = Stream.of(
+                        new ItemStack(Items.DARK_OAK_BOAT),
+                        helper.spawn(EntityTypes.DARK_OAK_BOAT, FEET).getPickResult())
+                .map(stack -> Objects.requireNonNull(stack, "a boat is picked up as its item"))
+                .map(stack -> stack.getHoverName().getString())
+                .distinct()
+                .toList();
+        expect(helper, names.equals(List.of("Salvage Boat")), "the boat is named %s", names);
         helper.succeed();
     }
 

@@ -25,9 +25,10 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Clientbound (#1955, ADR 0070's amendment): for each item a recipe makes, up to {@link #MAX_UNLOCKERS} obtainable
  * ingredients whose carrying teaches one of its recipes, so the catalogue can name what unlocks a recipe it cannot
- * show. An empty list means only carrying the item itself teaches it; an item not listed is made by no recipe. For an
- * item no recipe makes, {@code sources} names up to {@link #MAX_PLACES} places it is found ({@link ItemSources},
- * #1984); an item with no known place is not in it.
+ * show. An empty list means only carrying the item itself teaches it; an item not listed is made by no recipe.
+ * {@code sources} names up to {@link #MAX_PLACES} places an item is found ({@link ItemSources}, #1984), for an item no
+ * recipe makes and for one whose recipes a crew cannot start from what is named here ({@link #isFoundFirst}, #2443);
+ * an item with no known place is not in it.
  */
 public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, List<Component>> sources)
         implements CustomPacketPayload {
@@ -75,8 +76,7 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, Li
 
     /**
      * Refuses sources {@link #build} never makes, so a decoded payload is one the server could send: an item with no
-     * places, more than {@link #MAX_PLACES} places or more than {@link #MAX_SOURCED_ITEMS} items, and an item that a
-     * recipe makes (it is in {@code unlockers}) sent with places as well.
+     * places, more than {@link #MAX_PLACES} places or more than {@link #MAX_SOURCED_ITEMS} items.
      */
     public RecipeUnlocksPayload {
         unlockers = Map.copyOf(unlockers);
@@ -89,9 +89,6 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, Li
             if (entry.getValue().isEmpty() || entry.getValue().size() > MAX_PLACES) {
                 throw new IllegalArgumentException(
                         item + " is sent with " + entry.getValue().size() + " places, not 1 to " + MAX_PLACES);
-            }
-            if (unlockers.containsKey(entry.getKey())) {
-                throw new IllegalArgumentException(item + " is made by a recipe and sent with places");
             }
         }
     }
@@ -107,10 +104,24 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, Li
     }
 
     /**
+     * Whether a crew finds {@code item} before it makes any: no recipe makes it, or it has a place and nothing its
+     * recipes take has a place or a recipe of its own. Salvage timber is cut from a beam, which stands in the mine
+     * alone and which no line can place, and lies in every salvage crate (#2443).
+     */
+    private static boolean isFoundFirst(Item item, RecipeIndex index, Map<Item, List<ItemSources.Place>> places) {
+        return index.producing(item).isEmpty()
+                || (places.containsKey(item)
+                        && index.unlockers().getOrDefault(item, Set.of()).stream()
+                                .filter(each -> each != item)
+                                .allMatch(each -> index.producing(each).isEmpty() && !places.containsKey(each)));
+    }
+
+    /**
      * Built from {@code index}: each obtainable made item's ingredients, less itself and what the world does not
-     * yield, the shallowest first ({@link ObtainableItems#catalogueDepth}), then those no recipe makes (they end a
-     * chain), then by id, cut to {@link #MAX_UNLOCKERS}; and the first places of each item in {@code places} that no
-     * recipe makes, cut to {@link #MAX_PLACES}, for the first {@link #MAX_SOURCED_ITEMS} such items by id.
+     * yield, the shallowest first ({@link ObtainableItems#catalogueDepth}), then those found first ({@link
+     * #isFoundFirst}: they end a chain), then by id, cut to {@link #MAX_UNLOCKERS}; and the first places of each item
+     * in {@code places} that is found first, cut to {@link #MAX_PLACES}, for the first {@link #MAX_SOURCED_ITEMS} such
+     * items by id.
      */
     static RecipeUnlocksPayload build(RecipeIndex index, Map<Item, List<ItemSources.Place>> places) {
         Map<Item, List<Item>> unlockers = new HashMap<>();
@@ -125,22 +136,21 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, Li
                             .filter(each -> each != made && ObtainableItems.isObtainable(new ItemStack(each)))
                             .sorted(Comparator.<Item>comparingInt(
                                             each -> ObtainableItems.catalogueDepth(new ItemStack(each)))
-                                    .thenComparingInt(
-                                            each -> index.producing(each).isEmpty() ? 0 : 1)
+                                    .thenComparingInt(each -> isFoundFirst(each, index, places) ? 0 : 1)
                                     .thenComparing(each ->
                                             BuiltInRegistries.ITEM.getKey(each).toString()))
                             .limit(MAX_UNLOCKERS)
                             .toList());
         }
         List<Map.Entry<Item, List<ItemSources.Place>>> unmade = places.entrySet().stream()
-                .filter(entry -> index.producing(entry.getKey()).isEmpty()
+                .filter(entry -> isFoundFirst(entry.getKey(), index, places)
                         && !entry.getValue().isEmpty())
                 .sorted(Comparator.comparing(
                         entry -> BuiltInRegistries.ITEM.getKey(entry.getKey()).toString()))
                 .toList();
         if (unmade.size() > MAX_SOURCED_ITEMS) {
             DeepCharter.LOGGER.warn(
-                    "{} items no recipe makes have places; the catalogue names those of the first {}",
+                    "{} items found before they are made have places; the catalogue names those of the first {}",
                     unmade.size(),
                     MAX_SOURCED_ITEMS);
         }

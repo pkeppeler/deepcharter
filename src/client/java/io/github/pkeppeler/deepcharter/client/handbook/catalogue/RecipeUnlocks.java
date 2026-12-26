@@ -27,7 +27,10 @@ public final class RecipeUnlocks {
         /** No recipe makes it; it is found at {@code places}, which is empty when the server named none. */
         record NotCrafted(List<Component> places) implements Unlock {}
 
-        /** The server has not said. */
+        /** A recipe makes it, but it is found first, at {@code places}: nothing names a way to what the recipe takes. */
+        record Found(List<Component> places) implements Unlock {}
+
+        /** The server has not said: it knows no more yet, or the item is of an older world. */
         record Unsaid() implements Unlock {}
     }
 
@@ -68,8 +71,14 @@ public final class RecipeUnlocks {
             return new Unlock.Unsaid();
         }
         List<Item> candidates = unlockers.get(item);
+        if (candidates == null && new ItemStack(item).is(ObtainableItems.OLDER_WORLDS)) {
+            return new Unlock.Unsaid(); // a recipe may make it, which the server names to no one (#2443)
+        }
         if (candidates == null) {
-            return new Unlock.NotCrafted(sent.sources().getOrDefault(item, List.of()));
+            return new Unlock.NotCrafted(places(item));
+        }
+        if (!places(item).isEmpty()) {
+            return new Unlock.Found(places(item));
         }
         return candidates.stream()
                 .min(Comparator.comparingInt(each -> rank(each, catalogue)))
@@ -77,15 +86,22 @@ public final class RecipeUnlocks {
                 .orElseGet(Unlock.CarryItself::new);
     }
 
+    /** Where {@code item} is found, as the server said; empty for one it named no place for. */
+    static List<Component> places(Item item) {
+        return sent.sources().getOrDefault(item, List.of());
+    }
+
     /**
      * Whether a search may name {@code item} while the charter knows no recipe of it (#2261): a recipe makes it, it is
-     * not {@link ObtainableItems#CATALOGUE_UNNAMED}, and what it says to carry is not only items that are.
+     * not {@link ObtainableItems#CATALOGUE_UNNAMED}, and it says where it is found or to carry more than items that are.
      */
     static boolean nameable(Item item) {
         List<Item> candidates = sent.unlockers().get(item);
         return candidates != null
                 && !unnamed(item)
-                && (candidates.isEmpty() || candidates.stream().anyMatch(each -> !unnamed(each)));
+                && (candidates.isEmpty()
+                        || !places(item).isEmpty()
+                        || candidates.stream().anyMatch(each -> !unnamed(each)));
     }
 
     /** Every item {@link #nameable} may name. */
@@ -116,13 +132,13 @@ public final class RecipeUnlocks {
 
     /**
      * 0 for an item whose own recipe is known; then by how deep it is ({@link ObtainableItems#catalogueDepth}), one no
-     * recipe makes before another.
+     * recipe makes, or that is found first, before another.
      */
     private static int rank(Item item, PartsCatalogue catalogue) {
         if (!catalogue.recipesFor(item).isEmpty()) {
             return 0;
         }
-        int made = sent.unlockers().containsKey(item) ? 1 : 0;
+        int made = sent.unlockers().containsKey(item) && places(item).isEmpty() ? 1 : 0;
         return 1 + 2 * ObtainableItems.catalogueDepth(new ItemStack(item)) + made;
     }
 }

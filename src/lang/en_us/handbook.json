@@ -366,7 +366,7 @@
   "deepcharter.spec.item.riveted_plate_red": "Riveted plate in Company red. Same plate, bolder opinions.",
   "deepcharter.spec.item.rock_drill": "Cuts rock to layer 3, faster. Not crust or Densestone.",
   "deepcharter.spec.item.salvage_cloth": "Salvage cloth. Sew it, patch it, count it.",
-  "deepcharter.spec.item.salvage_timber": "Crate and mine boards: chests, tools, a boat. Doors need stalk planks.",
+  "deepcharter.spec.item.salvage_timber": "Crate boards: chests, tools, a boat. Doors and stairs need stalk planks.",
   "deepcharter.spec.item.timber_beam": "A beam from the old workings. Cuts into four salvage timber.",
   "deepcharter.spec.item.timber_post": "A slim mine prop. Too high to jump, like any fence.",
   "deepcharter.spec.item.salvage_crate": "A salvage crate from the yard. Contents as found.",

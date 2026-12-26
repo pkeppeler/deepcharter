@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -159,9 +160,13 @@ final class RecipeConsole {
                         base.titleRight() - base.left());
     }
 
-    /** {@code base} moved down by each line the title takes beyond the first. */
+    /**
+     * {@code base} moved down by each line the title takes beyond the first, and by the lines over a known recipe that
+     * say where its item is found.
+     */
     Card card(Card base) {
-        int lines = titleLines(base).size();
+        int found = state.shownRecipe(catalogue) == null ? 0 : sourceLines(base).size();
+        int lines = Math.max(1, titleLines(base).size()) + found;
         return lines <= 1
                 ? base
                 : base.lowered(
@@ -283,8 +288,10 @@ final class RecipeConsole {
         if (recipe == null) {
             drawNoRecipe(graphics, card, look, hit, crt);
         } else if (state.materials()) {
+            drawFound(graphics, card);
             drawMaterials(graphics, card, look, materials(recipe));
         } else {
+            drawFound(graphics, card);
             dim(graphics, font, fit(font, recipe.station(), width), card.left(), card.stationY());
             drawRecipe(graphics, card, look, lookup, recipe, hit, crt);
         }
@@ -358,6 +365,7 @@ final class RecipeConsole {
                             .toUpperCase(Locale.ROOT);
                 case RecipeUnlocks.Unlock.CarryItself _ -> text("unlock.carry_itself");
                 case RecipeUnlocks.Unlock.NotCrafted _ -> text("none.crafted");
+                case RecipeUnlocks.Unlock.Found _ -> text("none.recipes");
                 case RecipeUnlocks.Unlock.Unsaid _ -> text("none.recipes");
             };
         }
@@ -365,11 +373,16 @@ final class RecipeConsole {
     }
 
     /**
-     * Where an item no recipe makes is found, under {@link #noRecipeLines}, as many lines as {@code card}'s width
-     * needs; none when the server named no place.
+     * Where the item looked up is found, as many lines as {@code card}'s width needs: under {@link #noRecipeLines}, or
+     * over the station of its recipe for an item found before it is made (#2443). None when the server named no place.
      */
     private List<String> sourceLines(Card card) {
-        if (!(unlock() instanceof RecipeUnlocks.Unlock.NotCrafted(List<Component> places)) || places.isEmpty()) {
+        CatalogueState.Lookup lookup = state.lookup();
+        if (lookup == null || lookup.mode() != CatalogueState.Mode.RECIPES) {
+            return List.of();
+        }
+        List<Component> places = RecipeUnlocks.places(lookup.item());
+        if (places.isEmpty()) {
             return List.of();
         }
         return TextWrap.lines(text -> termWidth(font, text), fromLine(places), card.right() - card.left());
@@ -426,6 +439,14 @@ final class RecipeConsole {
             Rect cell = unlocker.cell();
             CatalogueHardware.slot(graphics, cell, hit != null && hit.cell().equals(cell), crt);
             graphics.item(new ItemStack(unlocker.item()), cell.x() + look.iconInset(), cell.y() + look.iconInset());
+        }
+    }
+
+    /** Where the shown recipe's item is found, over its station. */
+    private void drawFound(GuiGraphicsExtractor graphics, Card card) {
+        List<String> found = sourceLines(card);
+        for (int i = 0; i < found.size(); i++) {
+            dim(graphics, font, found.get(i), card.left(), card.stationY() - (found.size() - i) * font.lineHeight);
         }
     }
 
@@ -600,9 +621,9 @@ final class RecipeConsole {
         }
     }
 
-    /** How many of what {@code need} takes the player holds, by {@link #stock}, any of a tag counted. */
+    /** How many of what {@code need} takes the player holds, by {@link #stock}, any of a tag counted, an older world's too. */
     private static int held(Map<Item, Integer> stock, KnownRecipe.Need need) {
-        return need.choices().stream()
+        return Stream.concat(need.choices().stream(), need.older().stream())
                 .map(ItemStack::getItem)
                 .distinct()
                 .mapToInt(item -> stock.getOrDefault(item, 0))
