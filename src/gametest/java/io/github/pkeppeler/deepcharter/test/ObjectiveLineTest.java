@@ -65,6 +65,7 @@ import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -269,6 +270,8 @@ public class ObjectiveLineTest {
                             pilot,
                             Hangar.moleOf(server, pilot.player().getUUID()).orElseThrow(),
                             charter);
+                    // A case moves her out of the bay, where inTheHangar does not look for what to discard (#2610).
+                    TestCleanups.onFinish(helper, scene.mole()::discard);
                     sampleDone(server, charter);
                     scene.done("back_online/power_town", "meet_the_mole/board_mole");
                     // Without the spare biofuel of a first issue: each case puts in the pack what it needs.
@@ -2114,7 +2117,9 @@ public class ObjectiveLineTest {
                 .tugOf(scene.player().getUUID())
                 .orElseThrow()
                 .pod();
-        return Hangar.podOf(scene.server(), tug).orElseThrow();
+        PodEntity bought = Hangar.podOf(scene.server(), tug).orElseThrow();
+        TestCleanups.onFinish(helper, bought::discard);
+        return bought;
     }
 
     @GameTest(maxTicks = TICKS)
