@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.test.support.BlockingLoads;
 import io.github.pkeppeler.deepcharter.test.support.ColumnCost;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.ItemSpawns;
+import io.github.pkeppeler.deepcharter.test.support.PendingSequences;
 import io.github.pkeppeler.deepcharter.test.support.PendingWork;
 import io.github.pkeppeler.deepcharter.test.support.SlowTests;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
@@ -66,8 +67,9 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
 
     /**
      * Judges a test that has succeeded in this tick for blocks left changed outside its structure ({@link
-     * AbsoluteWrites#afterTick}): after the tick's test code, so its {@code finally} blocks and its cleanups have run,
-     * and before the runner reports the result, which then reports the failure.
+     * AbsoluteWrites#afterTick}), then for a sequence left unfinished ({@link PendingSequences#judge}): after the
+     * tick's test code, so its {@code finally} blocks, its cleanups and every sequence have run, and before the runner
+     * reports the result, which then reports the failure.
      */
     @Inject(
             method = "tick",
@@ -76,8 +78,9 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
                             value = "INVOKE",
                             target = "Lnet/minecraft/gametest/framework/GameTestInfo;tickInternal()V",
                             shift = At.Shift.AFTER))
-    private void deepcharter$judgeWrites(GameTestRunner runner, CallbackInfo ci) {
+    private void deepcharter$judgeSuccess(GameTestRunner runner, CallbackInfo ci) {
         AbsoluteWrites.afterTick((GameTestInfo) (Object) this);
+        PendingSequences.judge((GameTestInfo) (Object) this);
     }
 
     @Inject(method = "finish", at = @At("TAIL"))
@@ -104,6 +107,11 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
         BlockingLoads.release(bounds);
         ItemSpawns.release(bounds);
         ColumnCost.release(bounds);
+    }
+
+    @Override
+    public Collection<GameTestSequence> deepcharter$sequences() {
+        return sequences;
     }
 
     @Override
