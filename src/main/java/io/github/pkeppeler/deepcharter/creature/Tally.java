@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import net.minecraft.core.BlockPos;
@@ -127,9 +128,10 @@ public final class Tally extends PathfinderMob {
      * ({@link TowerLight}) draws none, and a Tally there lets go.
      */
     public static boolean draws(PodEntity pod) {
-        return pod.getFirstPassenger() instanceof Player pilot
-                && !pilot.isCreative()
-                && !pilot.isSpectator()
+        Player minding = PodSeats.onWatch(pod);
+        return minding != null
+                && !minding.isCreative()
+                && !minding.isSpectator()
                 && PodEvents.isPowered(pod)
                 && !PodLights.isLit(pod)
                 && !(pod.level() instanceof ServerLevel level

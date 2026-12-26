@@ -67,7 +67,7 @@ public record HushTuning(
      * @param dig        a block broken by hand
      * @param cut        a cut at the Badger's growth
      * @param pod        a pod under its pilot's hand
-     * @param bang       a bolt driven or fired, a pod that crashes ({@code DrawSources.BANG})
+     * @param bang       a bolt or a launcher fired, a pod that crashes ({@code DrawSources.BANG})
      * @param tow        a pod that tows
      * @param drill      a pod's drill
      * @param decoy      a decoy or a winch ({@code DrawSources}), which it goes to before all of these

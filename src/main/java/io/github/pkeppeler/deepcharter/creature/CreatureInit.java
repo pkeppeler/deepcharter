@@ -19,5 +19,6 @@ public final class CreatureInit {
         FootGrips.init();
         Tallies.init();
         Hush.init();
+        Limpets.init();
     }
 }

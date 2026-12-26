@@ -21,24 +21,30 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCues;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.ThrownKit;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
+import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HushArena;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
@@ -48,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -64,6 +71,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -1130,6 +1138,8 @@ public class HushTest {
         MockPlayer[] shooter = {null};
         MockPlayer[] pilot = {null};
         PodEntity[] pod = {null};
+        PodEntity[] launcher = {null};
+        MockPlayer[] operator = {null};
         HushArena.start(
                 helper,
                 27,
@@ -1139,6 +1149,12 @@ public class HushTest {
                     pod[0] = arena.pod(PodRegistry.POD, -9, 0);
                     pilot[0] = arena.person("HushBlaster", -9, 4);
                     expect(helper, pilot[0].player().startRiding(pod[0]), "the pilot boards");
+                    launcher[0] = arena.pod(PodRegistry.BADGER, 9, -10);
+                    operator[0] = arena.person("HushOperator", 4, -10);
+                    expect(helper, operator[0].player().startRiding(launcher[0]), "the operator boards");
+                    launcher[0].setOnGround(true);
+                    PodSeats.Swap swap = PodSeats.swap(launcher[0], operator[0].player());
+                    expect(helper, swap == PodSeats.Swap.TO_LAUNCHER, "they take the operator's seat: %s", swap);
                 },
                 arena -> {
                     double bang = TUNING.noise().bang();
@@ -1161,7 +1177,19 @@ public class HushTest {
                                     1);
                         case 35 -> expectRipples(helper, arena, shooter[0], bang, 2, "a crash");
                         case 40 -> GasHazard.vent(arena.level(), arena.floor().offset(0, 6, 9));
-                        case 45 -> expectRipples(helper, arena, shooter[0], blast, 1, "a gas pocket");
+                        case 45 -> {
+                            expectRipples(helper, arena, shooter[0], blast, 1, "a gas pocket");
+                            ServerPlayer player = operator[0].player();
+                            Vec3 far = arena.at(1, 10);
+                            player.lookAt(EntityAnchorArgument.Anchor.EYES, far);
+                            expect(
+                                    helper,
+                                    ChargeUse.use(player, Consumable.BLASTING_CHARGE)
+                                            .consumesAction(),
+                                    "the launcher should fire: %s",
+                                    ChargeLauncher.aim(launcher[0], player, Consumable.BLASTING_CHARGE));
+                        }
+                        case 49 -> expectRipples(helper, arena, shooter[0], bang, 3, "a launched charge");
                         case 50 -> {
                             expect(helper, pod[0].onGround(), "the pod is parked");
                             use(pilot[0].player(), Consumable.DYNAMITE);
@@ -1331,6 +1359,88 @@ public class HushTest {
                     }
                     expect(helper, backAt[0] < 0 || arena.ticks() - backAt[0] < 400, "it should be down by now");
                 });
+    }
+
+    /**
+     * Limpets on a pod that the Hush holds: neither keeps the other on. Silence frees the pod with them on it, under
+     * water; and out of the water they let go of a pod that is still held.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void limpetsAndTheHushLetGoEachOnItsOwn(GameTestHelper helper) {
+        MockPlayer[] pilot = {null};
+        PodEntity[] pod = {null};
+        int[] step = {0};
+        HushArena.start(
+                helper,
+                31,
+                arena -> {
+                    flood(arena, Blocks.WATER);
+                    pod[0] = arena.pod(PodRegistry.PROSPECTOR, 9, 0);
+                    pilot[0] = arena.person("HushEncrusted", 9, 4);
+                    expect(helper, pilot[0].player().startRiding(pod[0]), "the pilot boards");
+                    pod[0].setAttached(
+                            PodLimpets.STATE,
+                            Versioned.of(new PodLimpets.State(
+                                    List.of(new PodLimpets.Grip(HullSpot.LEFT, 0, 10_000)), 0, 0, 0)));
+                    arena.wake();
+                },
+                arena -> {
+                    boolean held = Hush.isHeld(pod[0]);
+                    boolean on = !PodLimpets.of(pod[0]).grips().isEmpty();
+                    // The crush is another test's.
+                    pod[0].setHull(pod[0].maxHull());
+                    switch (step[0]) {
+                        case 0 -> {
+                            pilot[0].setInput(LEFT);
+                            if (held) {
+                                pilot[0].releaseInput();
+                                step[0] = 1;
+                            }
+                        }
+                        case 1 -> {
+                            expect(helper, on, "under water the limpet stays on");
+                            if (!held) {
+                                step[0] = 2;
+                            }
+                        }
+                        case 2 -> {
+                            pilot[0].setInput(LEFT);
+                            if (held) {
+                                expect(helper, on, "the limpet is on as it is held again");
+                                flood(arena, Blocks.AIR);
+                                step[0] = 3;
+                            }
+                        }
+                        case 3 -> {
+                            pilot[0].setInput(RIGHT);
+                            expect(helper, held, "a pod that strains stays held");
+                            if (!on) {
+                                pilot[0].releaseInput();
+                                step[0] = 4;
+                            }
+                        }
+                        default -> {
+                            if (!held) {
+                                arena.succeed();
+                            }
+                        }
+                    }
+                    expect(helper, arena.ticks() < 2 * DOWN_TICKS, "it hangs at step %d: %s", step[0], arena.lobe());
+                });
+    }
+
+    /** Fills the hall five blocks deep, from wall to wall. */
+    private static void flood(HushArena arena, Block fill) {
+        BlockPos floor = arena.floor();
+        RoomCarver.carve(
+                arena.level(),
+                floor.getX() - HushArena.HALF,
+                floor.getX() + HushArena.HALF,
+                floor.getY(),
+                floor.getY() + 4,
+                floor.getZ() - HushArena.HALF,
+                floor.getZ() + HushArena.HALF,
+                fill);
     }
 
     @FunctionalInterface

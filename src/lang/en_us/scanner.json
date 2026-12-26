@@ -3,6 +3,7 @@
   "deepcharter.scanner.heard_kind.drifter": "DRIFTER",
   "deepcharter.scanner.heard_kind.hush": "HUSH",
   "deepcharter.scanner.heard_kind.lampless_figure": "FIGURE",
+  "deepcharter.scanner.heard_kind.limpet": "LIMPET",
   "deepcharter.scanner.heard_kind.tally": "TALLY",
   "deepcharter.scanner.survey_slip.full": "Your scanner holds %s marks. Dig one, then read this. Kept.",
   "deepcharter.scanner.survey_slip.left": "%s M left",

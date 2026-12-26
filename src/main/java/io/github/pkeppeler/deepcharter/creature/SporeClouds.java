@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.creature;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -188,7 +189,7 @@ public final class SporeClouds {
             // The line stays for as long as the hull falls.
             Long last = cloud.warned().get(pod.getUUID());
             if ((last == null || level.getGameTime() - last >= WARN_EVERY_TICKS)
-                    && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+                    && PodSeats.onWatch(pod) instanceof ServerPlayer pilot) {
                 cloud.warned().put(pod.getUUID(), level.getGameTime());
                 pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.spores"));
             }

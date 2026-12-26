@@ -25,7 +25,8 @@ import net.minecraft.world.phys.AABB;
  * What each item does (SPEC sections 10 and 11). All of them but the thrown kit work on the pod the player is piloting,
  * and on no other: an item used on foot, or in a wreck, is refused and kept. The explosives are the exception (ADR
  * 0126): on foot they are set by hand on a floor or a wall ({@link LooseCharges}, through the item's use on a block),
- * so one used at nothing is refused with a line saying where to aim; from the seat of a flying pod they drop. The
+ * so one used at nothing is refused with a line saying where to aim; from the seat of a flying pod they drop; and from
+ * the operator's seat they are fired ({@link ChargeLauncher}, #923). The
  * thrown kit (#985) is the other way round: it is thrown on foot and refused from a seat, and {@link ThrownKit} does
  * it. The air canister (#1194) is neither: it tops up the suit, on foot or in a seat that does not refill it.
  */
@@ -43,7 +44,8 @@ final class Consumables {
     }
 
     private static Optional<Component> pilot(ServerPlayer player, Consumable consumable) {
-        if (!(player.getVehicle() instanceof PodEntity pod) || pod.getControllingPassenger() != player) {
+        boolean fires = ChargeLauncher.fires(player, consumable);
+        if (!(player.getVehicle() instanceof PodEntity pod) || (!fires && pod.getControllingPassenger() != player)) {
             return refusal(
                     !player.isPassenger() && LooseCharges.isLoose(consumable) ? "charge_hand_aim" : "not_piloting");
         }
@@ -53,6 +55,9 @@ final class Consumables {
         }
         if (pod.hull() <= 0f || Wrecks.isWreck(pod)) {
             return refusal("wreck");
+        }
+        if (fires) {
+            return ChargeLauncher.fire(pod, player, consumable);
         }
         RepairTuning tuning = RepairTuning.DEFAULT;
         return switch (consumable) {
@@ -145,6 +150,7 @@ final class Consumables {
             }
         }
         play(pod, sound);
+        PodCharge.hurtCreatures(level, AABB.encapsulatingFullBlocks(low, high), RepairTuning.DEFAULT.chargeReach());
         // The blast shakes the roof over anyone on foot near the cube it cleared, from its edge (#987, #1458).
         CaveIns.blasted(level, AABB.encapsulatingFullBlocks(low, high), PodCharge.blasterOf(pod));
         PodCharge.BLASTED.invoker().onBlasted(level, AABB.encapsulatingFullBlocks(low, high));

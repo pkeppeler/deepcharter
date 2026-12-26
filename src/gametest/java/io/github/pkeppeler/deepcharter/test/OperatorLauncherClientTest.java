@@ -1,0 +1,423 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
+import io.github.pkeppeler.deepcharter.client.pod.PodChase;
+import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.LauncherScene;
+import io.github.pkeppeler.deepcharter.test.support.RealInput;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Client GameTest for #923, a player alone in a Badger and only real keys and clicks: the pod screen's button takes the
+ * operator's seat; the panel says no charge is loaded, then what is and how many; the use button fires, one leaves the
+ * pack and it lands where the panel's mark stood; aimed at the pod's own feet the panel says why not and nothing is
+ * fired; the view stays on its mark while the pod turns under it; and the button gives the controls back.
+ */
+public class OperatorLauncherClientTest implements FabricClientGameTest {
+    private static final int CHARGES = 3;
+    private static final float TURN = 60f;
+    private static final int SETTLE_TICKS = 5;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            singleplayer.getServer().runOnServer(server -> {
+                LauncherScene.build(server.overworld());
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                LauncherScene.prepare(player);
+                Vec3 at = LauncherScene.beside();
+                player.teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), 0f, 0f, true);
+            });
+            ClientWait.lightSettled(
+                    context,
+                    singleplayer.getServer(),
+                    TestLayers.SURFACE,
+                    LauncherScene.X,
+                    LauncherScene.Z,
+                    LauncherScene.HALF);
+            ClientWait.arrived(context, singleplayer.getServer());
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> LauncherScene.badger(
+                            server.overworld(),
+                            server.getPlayerList().getPlayers().getFirst()));
+            awaitSeat(context, PodSeat.PILOT);
+            theButtonSaysWhyItIsGreyInFlight(context, singleplayer);
+            pressSeatButton(context, "TAKE LAUNCHER");
+            awaitSeat(context, PodSeat.OPERATOR);
+            require(says(context, "NO CHARGE LOADED"), "the panel says nothing is loaded: " + panel(context));
+            aloneTheyHaveTheGaugesClearOfThePanel(context);
+            theOffHandFiresNothingPastAFullMainHand(context, singleplayer);
+            hold(context, singleplayer, Consumable.THROWN_CHARGE);
+            require(says(context, "THROWN BY HAND ONLY"), "the panel says why not: " + panel(context));
+
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getPlayerList()
+                            .getPlayers()
+                            .getFirst()
+                            .getInventory()
+                            .setItem(0, new ItemStack(RepairRegistry.item(Consumable.DYNAMITE), CHARGES)));
+            ClientWait.until(
+                    context,
+                    "the dynamite in the client's hand",
+                    client -> OperatorHud.reading(client)
+                            .filter(reading -> reading.left() == CHARGES)
+                            .isPresent());
+            Vec3 marked = fires(context);
+            Vec3 landed = singleplayer.getServer().computeOnServer(server -> {
+                List<? extends ThrownKitEntity> kits =
+                        server.overworld().getEntities(RepairRegistry.THROWN_KIT, ThrownKitEntity::landed);
+                return kits.isEmpty() ? null : kits.getFirst().position();
+            });
+            require(
+                    landed != null && landed.distanceTo(marked) < 0.5,
+                    "the charge should land at the mark " + marked + ", it landed at " + landed);
+
+            refusesItsOwnFeet(context);
+            theViewStaysOnItsMarkWhileThePodTurns(context, singleplayer);
+
+            theTargetShowsUnder(context, singleplayer, 5, "operator-launcher-low-roof-5");
+            theTargetShowsUnder(context, singleplayer, 4, "operator-launcher-low-roof-4");
+            theTargetShowsUnder(context, singleplayer, 0, "operator-launcher-in-a-bore");
+
+            pressSeatButton(context, "TAKE CONTROLS");
+            awaitSeat(context, PodSeat.PILOT);
+        }
+    }
+
+    /** With a stick in the main hand the panel says nothing is loaded, and the off hand's dynamite is not fired. */
+    private static void theOffHandFiresNothingPastAFullMainHand(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+            player.setItemInHand(
+                    InteractionHand.OFF_HAND, new ItemStack(RepairRegistry.item(Consumable.DYNAMITE), CHARGES));
+        });
+        ClientWait.until(
+                context,
+                "a stick and the off hand's dynamite on the client",
+                client -> ClientSession.player(client).getMainHandItem().is(Items.STICK)
+                        && ClientSession.player(client).getOffhandItem().getCount() == CHARGES);
+        aimAt(context, LauncherScene.floor(3, 16));
+        require(says(context, "NO CHARGE LOADED"), "the stick is no charge: " + panel(context));
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: a press that fires nothing changes nothing to wait on
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            int left = player.getOffhandItem().getCount();
+            require(left == CHARGES, "nothing loaded, nothing fired: " + left + " of " + CHARGES + " are left");
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        });
+    }
+
+    /** With the pod held off the ground, the button is grey and its tooltip tells the lone pilot to land first. */
+    private static void theButtonSaysWhyItIsGreyInFlight(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        hold(singleplayer, 3);
+        ClientWait.until(
+                context,
+                "the pod off the ground on the client",
+                client -> atHeight(client, 3) && !podOf(client).onGround());
+        context.getInput().pressKey(options -> options.keyInventory);
+        ClientWait.screen(context, PodScreen.class);
+        Box box = context.computeOnClient(client -> {
+            var button = ClientChecks.button(ClientSession.screen(client, PodScreen.class), "TAKE LAUNCHER");
+            require(!button.active, "the seat button should be grey in flight");
+            return Box.of(button);
+        });
+        ClientCursor.moveTo(context, box.x() + box.width() / 2.0, box.y() + box.height() / 2.0);
+        String why = Component.translatable("deepcharter.pod.seat.not_at_rest").getString();
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the tooltip shows on the frames after the cursor rests
+        context.takeScreenshot("operator-seat-button-in-flight");
+        List<String> drawn = context.computeOnClient(
+                client -> DrawnText.atCursor(ClientSession.screen(client, PodScreen.class)).stream()
+                        .map(DrawnText.Drawn::text)
+                        .toList());
+        require(
+                String.join(" ", drawn).contains(why),
+                "the grey button's tooltip should say '" + why + "', the screen drew " + drawn);
+        context.getInput().pressKey(options -> options.keyInventory);
+        ClientWait.until(context, "the pod screen closed", client -> client.gui.screen() == null);
+        hold(singleplayer, 0);
+        ClientWait.until(
+                context,
+                "the pod at rest on the client",
+                client -> atHeight(client, 0) && podOf(client).onGround());
+    }
+
+    private static PodEntity podOf(Minecraft client) {
+        return TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+    }
+
+    /** Whether the client's pod has glided to {@code rows} over the floor, where the server put it. */
+    private static boolean atHeight(Minecraft client, int rows) {
+        return Math.abs(podOf(client).getY() - LauncherScene.FLOOR_Y - rows) < 0.1;
+    }
+
+    /** Holds the pod {@code rows} over the floor, or sets it down on it. */
+    private static void hold(TestSingleplayerContext singleplayer, int rows) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod =
+                    TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+            pod.setNoGravity(rows > 0);
+            pod.setPos(LauncherScene.floor(0, 0).add(0, rows, 0));
+        });
+    }
+
+    private static void hold(ClientGameTestContext context, TestSingleplayerContext singleplayer, Consumable item) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .setItem(0, new ItemStack(RepairRegistry.item(item))));
+        ClientWait.until(
+                context,
+                item + " in the client's hand",
+                client -> ClientSession.player(client).getMainHandItem().is(RepairRegistry.item(item)));
+        context.waitTicks(1); // tick-wait: the panel reads the hand once a tick
+    }
+
+    /** A lone operator reads the pod's own gauges, and at both sizes nothing of the cockpit lies on the panel. */
+    private static void aloneTheyHaveTheGaugesClearOfThePanel(ClientGameTestContext context) {
+        try {
+            for (int[] window : new int[][] {{854, 480}, {640, 480}}) {
+                context.getInput().resizeWindow(window[0], window[1]);
+                context.waitTicks(2); // tick-wait: the GUI takes the new window size on the next frame
+                context.runOnClient(client -> {
+                    require(CockpitHud.showsReadout(client), "a lone operator should see the pod's gauges");
+                    int width = client.getWindow().getGuiScaledWidth();
+                    int height = client.getWindow().getGuiScaledHeight();
+                    HudKeepClear.Rect panel = OperatorHud.Layout.of(client.font, SonarLook.current(), height)
+                            .box(client.font);
+                    for (HudKeepClear.Rect other : HudKeepClear.rects(client, width, height)) {
+                        require(
+                                other.what().equals(panel.what()) || !panel.overlaps(other),
+                                "the panel " + panel + " lies on the " + other + " at " + width + " x " + height);
+                    }
+                });
+                context.takeScreenshot("operator-alone-gauges-" + window[0]);
+            }
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(2); // tick-wait: the GUI takes the window's size on the next frame
+        }
+    }
+
+    /**
+     * Under a roof {@code rows} over the floor, or with 0 in a bore of the pod's own size, the landing place still
+     * shows in the shipped view: the pod is not in front of it and neither is rock.
+     */
+    private static void theTargetShowsUnder(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, int rows, String still) {
+        singleplayer.getServer().runOnServer(server -> LauncherScene.lowerRoof(server.overworld(), rows));
+        hold(context, singleplayer, Consumable.DYNAMITE);
+        aimAt(context, LauncherScene.floor(0, 18).add(0, 1.5, 0));
+        PodChase.setAutomatic(true);
+        try {
+            context.waitTicks(4 * SETTLE_TICKS); // tick-wait: the camera takes the seat and the new rock is drawn
+            theTargetShowsOverThePod(context, still);
+        } finally {
+            PodChase.setAutomatic(false);
+        }
+    }
+
+    /** Fires at the floor down the hall with the use button, and gives where the mark stood. */
+    private static Vec3 fires(ClientGameTestContext context) {
+        aimAt(context, LauncherScene.floor(3, 16));
+        require(says(context, CHARGES + " DYNAMITE"), "the panel names the charge and how many: " + panel(context));
+        require(says(context, "READY: LANDS AT"), "the panel says it is ready and where: " + panel(context));
+        context.takeScreenshot("operator-launcher-ready");
+        Vec3 marked = context.computeOnClient(client ->
+                OperatorHud.reading(client).orElseThrow().aim().orElseThrow().at());
+        context.getInput().pressKey(options -> options.keyUse);
+        ClientWait.until(
+                context,
+                "one charge gone and the launcher reloading",
+                client -> OperatorHud.reading(client)
+                        .filter(reading -> reading.left() == CHARGES - 1 && reading.reloading())
+                        .isPresent(),
+                client -> OperatorHud.reading(client) + ", aimed at " + client.hitResult);
+        ClientWait.until(
+                context,
+                "the charge landed",
+                client -> ClientSession.player(client)
+                                .level()
+                                .getEntitiesOfClass(
+                                        ThrownKitEntity.class,
+                                        ClientSession.player(client)
+                                                .getBoundingBox()
+                                                .inflate(40),
+                                        kit -> kit.position().distanceTo(marked) < 1)
+                                .size()
+                        == 1);
+        return marked;
+    }
+
+    private static void refusesItsOwnFeet(ClientGameTestContext context) {
+        ClientWait.until(
+                context,
+                "the reload over",
+                client -> OperatorHud.reading(client)
+                        .filter(reading -> !reading.reloading())
+                        .isPresent());
+        aimAt(context, LauncherScene.floor(0, 1));
+        Optional<ChargeLauncher.Refusal> refusal = context.computeOnClient(client ->
+                OperatorHud.reading(client).orElseThrow().aim().orElseThrow().refusal());
+        require(
+                refusal.equals(Optional.of(ChargeLauncher.Refusal.TOO_CLOSE)),
+                "a shot at the pod's own feet is too close, it is " + refusal);
+        require(says(context, "TOO CLOSE TO THE POD"), "the panel says why: " + panel(context));
+        require(says(context, "Aim farther off"), "the panel says what to do: " + panel(context));
+        context.takeScreenshot("operator-launcher-too-close");
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: a refusal changes nothing to wait on
+        require(
+                context.computeOnClient(client ->
+                                OperatorHud.reading(client).orElseThrow().left())
+                        == CHARGES - 1,
+                "a refused shot keeps the charge");
+    }
+
+    /** The shipped camera on, the pod is turned by the server: the operator's view does not turn with it. */
+    private static void theViewStaysOnItsMarkWhileThePodTurns(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        aimAt(context, LauncherScene.floor(-3, 18));
+        PodChase.setAutomatic(true);
+        try {
+            context.waitTicks(SETTLE_TICKS); // tick-wait: the camera takes the seat
+            theTargetShowsOverThePod(context, "operator-launcher-over-the-pod");
+            float before = context.computeOnClient(
+                    client -> ClientSession.player(client).getYRot());
+            for (int step = 0; step < 10; step++) {
+                singleplayer.getServer().runOnServer(server -> {
+                    PodEntity pod = TestEntities.vehicle(
+                            server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+                    pod.setYRot(pod.getYRot() + TURN / 10);
+                });
+                context.waitTicks(1); // tick-wait: one step of the turn a tick
+            }
+            ClientWait.until(
+                    context,
+                    "the turned pod on the client",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && Math.abs(pod.getYRot() - TURN) < 2f);
+            float after = context.computeOnClient(
+                    client -> ClientSession.player(client).getYRot());
+            require(
+                    Math.abs(after - before) < 0.5f,
+                    "the view should hold its yaw while the pod turns " + TURN + " degrees, it went from " + before
+                            + " to " + after);
+        } finally {
+            PodChase.setAutomatic(false);
+        }
+    }
+
+    /** In the shipped chase view the pod is not between the camera and where the charge would land. */
+    private static void theTargetShowsOverThePod(ClientGameTestContext context, String still) {
+        String hidden = context.computeOnClient(client -> {
+            Vec3 camera = client.gameRenderer.mainCamera().position();
+            Vec3 at = OperatorHud.reading(client)
+                    .orElseThrow()
+                    .aim()
+                    .orElseThrow()
+                    .at();
+            PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+            return pod.getBoundingBox().clip(camera, at).isPresent()
+                    ? "from " + camera + " the pod hides the landing place " + at
+                    : pod.level()
+                                            .clip(new ClipContext(
+                                                    camera, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, pod))
+                                            .getLocation()
+                                            .distanceTo(at)
+                                    > 0.5
+                            ? "from " + camera + " rock hides the landing place " + at
+                            : "";
+        });
+        require(hidden.isEmpty(), hidden);
+        context.takeScreenshot(still);
+    }
+
+    /** Opens the pod screen with the inventory key and clicks the button labelled {@code label} with the mouse. */
+    private static void pressSeatButton(ClientGameTestContext context, String label) {
+        context.getInput().pressKey(options -> options.keyInventory);
+        ClientWait.screen(context, PodScreen.class);
+        context.takeScreenshot(
+                "operator-seat-button-" + label.toLowerCase(Locale.ROOT).replace(' ', '-'));
+        Box box = context.computeOnClient(
+                client -> Box.of(ClientChecks.button(ClientSession.screen(client, PodScreen.class), label)));
+        ClientCursor.moveTo(context, box.x() + box.width() / 2.0, box.y() + box.height() / 2.0);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+        ClientWait.until(context, "the pod screen closed", client -> client.gui.screen() == null);
+    }
+
+    private static void awaitSeat(ClientGameTestContext context, PodSeat seat) {
+        ClientWait.until(
+                context,
+                "the client in the seat " + seat,
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && PodSeat.find(pod, client.player).equals(Optional.of(seat)));
+    }
+
+    /** Turns the player's view to {@code target}, as the mouse does. */
+    private static void aimAt(ClientGameTestContext context, Vec3 target) {
+        context.runOnClient(client -> {
+            LocalPlayer player = ClientSession.player(client);
+            float[] look = LauncherScene.look(player.getEyePosition(), target);
+            player.setYRot(look[0]);
+            player.setXRot(look[1]);
+        });
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the look reaches the server with the player's next moves
+    }
+
+    private static List<String> panel(ClientGameTestContext context) {
+        return context.computeOnClient(client ->
+                DrawnText.of(graphics -> OperatorHud.extract(graphics, client.getDeltaTracker())).stream()
+                        .map(DrawnText.Drawn::shortText)
+                        .toList());
+    }
+
+    private static boolean says(ClientGameTestContext context, String words) {
+        return panel(context).stream().anyMatch(line -> line.contains(words));
+    }
+}

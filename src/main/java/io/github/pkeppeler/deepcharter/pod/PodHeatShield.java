@@ -98,7 +98,7 @@ public final class PodHeatShield {
 
     /** The pilot, if the pod has a seated one who may use its stores and carries a brick. */
     private static Optional<ServerPlayer> pilotWithPack(PodEntity pod) {
-        return Optional.ofNullable(pod.getControllingPassenger())
+        return Optional.ofNullable(PodSeats.onWatch(pod))
                 .filter(ServerPlayer.class::isInstance)
                 .map(ServerPlayer.class::cast)
                 .filter(pilot -> PodLining.mayUseStores(pod, pilot) && PodLining.carried(pilot.getInventory()) > 0);
@@ -111,7 +111,7 @@ public final class PodHeatShield {
             pod.setGlazeBricks(0);
             return;
         }
-        int pack = pod.getControllingPassenger() instanceof ServerPlayer pilot && PodLining.mayUseStores(pod, pilot)
+        int pack = PodSeats.onWatch(pod) instanceof ServerPlayer pilot && PodLining.mayUseStores(pod, pilot)
                 ? PodLining.carried(pilot.getInventory())
                 : 0;
         pod.setGlazeBricks(PodLining.of(pod).bricks() + pack);

@@ -128,6 +128,8 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.CREATURE_HUSH_RIPPLE, 3f); // HushSync.OVERHEAD: the skin hangs 30 blocks up
         LOUDER.put(DeepSound.CREATURE_HUSH_LOWER, 3f); // HushSync.OVERHEAD
         LOUDER.put(DeepSound.CREATURE_HUSH_RECOIL, 3f); // HushSync.OVERHEAD
+        LOUDER.put(DeepSound.CREATURE_LIMPET_STIR, 1.5f); // Limpets.place: the first warning of one
+        LOUDER.put(DeepSound.DRILL_PLASTIC, 4f); // PodCharge.BLAST_VOLUME: heard as far as a launcher fires
         LOUDER.put(DeepSound.TOOL_WINCH, 1.2f); // PodTether: a winch that hauls is loud
         LOUDER.put(DeepSound.TOOL_DECOY, 3f); // ThrownKitEntity.DECOY_VOLUME: a decoy draws from far off
         LOUDER.put(DeepSound.STALK_COLLAPSE, 1.2f); // StalkCollapse: a great stalk

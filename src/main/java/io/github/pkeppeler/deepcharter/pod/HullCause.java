@@ -15,7 +15,8 @@ public enum HullCause {
     SPORES("drifter spores"),
     CHARGE("charge blast"),
     HUSH("the Hush's grip"),
-    COLLISION("collision with a pod of its charter");
+    COLLISION("collision with a pod of its charter"),
+    LIMPETS("water pressing in at limpets");
 
     private final String words;
 

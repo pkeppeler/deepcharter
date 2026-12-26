@@ -52,7 +52,8 @@ public final class DrawSources {
     private static final Map<ResourceKey<Level>, Map<BlockPos, Tower>> TOWERS = new HashMap<>();
 
     /**
-     * A person or a pod has made a noise that is over at once and carries: a bolt driven or fired, a pod that crashes.
+     * A person or a pod has made a noise that is over at once and carries: a bolt driven or fired, a charge
+     * launched, a pod that crashes.
      * Fires on the server thread. The Hush hears it; what goes to the drill does not.
      */
     public static final Event<Bang> BANG = EventFactory.createArrayBacked(Bang.class, listeners -> (level, at) -> {
