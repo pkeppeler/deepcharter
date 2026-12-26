@@ -156,8 +156,7 @@ public final class ActionBarStepsAside {
             held = null;
             return Optional.empty();
         }
-        // Whether the line's own place is taken goes by the whole readout: where the readout has given way, chat is
-        // there.
+        // Whether the line's place is taken goes by the whole readout: where it has given way, chat is there.
         HudKeepClear.Rect taken = CockpitHud.plate(client, guiWidth, guiHeight)
                 .or(() -> PodStatusHud.wholeBox(client, guiWidth, guiHeight))
                 .orElseThrow();
