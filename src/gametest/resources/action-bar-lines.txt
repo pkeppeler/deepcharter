@@ -284,8 +284,7 @@ deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
 deepcharter.hangar.restored  100
 deepcharter.hangar.restored_with  2,500 | 1 | @item.deepcharter.einsteinium
-deepcharter.hangar.scrapped
-deepcharter.hangar.scrapped_bare
+deepcharter.hangar.scrapped  PROSPECTOR-0042
 deepcharter.hangar.write_off_armed  30
 deepcharter.hangar.written_off  2,000
 message.deepcharter.repair.bad_amount

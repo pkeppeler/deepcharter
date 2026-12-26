@@ -23,11 +23,9 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
-import io.github.pkeppeler.deepcharter.pod.PodStores;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
@@ -62,11 +60,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The hangar console: a terminal that needs the town's power, the place to buy a bare Mole when a player has none
  * ({@link #TAKE_MOLE}; the first is free, {@link MoleIssue}), to restore a wreck ({@link #RESTORE_WRECK}) or scrap one
- * ({@link #SCRAP_WRECK}), to give up a lost pod ({@link WriteOff}), to move a charter's parts to its bigger pod ({@link
- * #MOVE_PARTS}), and to paint a parked pod ({@link #PAINT_POD}, #1601). Only the paint and the write-off take an
- * argument, the paint's id and the pod's, which the server checks; every other action takes none, so the client sends
- * nothing else the server must trust. The console is a pod terminal ({@link PodPick}): the pod it paints is the one its
- * pod switch names.
+ * ({@link Scrap}), to give up a lost pod ({@link WriteOff}), to move a charter's parts to its bigger pod ({@link
+ * #MOVE_PARTS}), and to paint a parked pod ({@link #PAINT_POD}, #1601). Only the paint, the scrap and the
+ * write-off take an argument, the paint's id and the pod's, which the server checks; every other action takes none, so
+ * the client sends nothing else the server must trust. The console is a pod terminal ({@link PodPick}): the pod it
+ * paints is the one its pod switch names.
  *
  * <p>An action does every check, and everything that can throw or refuse, before it takes money or the catalyst: a
  * refusal changes nothing. The catalyst and money go last.
@@ -78,7 +76,18 @@ import net.minecraft.world.phys.Vec3;
 public final class HangarTerminal {
     public static final Identifier TAKE_MOLE = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "take_mole");
     public static final Identifier RESTORE_WRECK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "restore_wreck");
+    /** Asks to scrap the wreck named by {@link #POD_KEY}: the first press, which scraps nothing (#2499). */
     public static final Identifier SCRAP_WRECK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_wreck");
+    /** The second press of a scrap. */
+    public static final Identifier CONFIRM_SCRAP = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "confirm_scrap");
+    /** Takes back a scrap's first press, sent when its question is left (#2499). */
+    public static final Identifier CANCEL_SCRAP = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "cancel_scrap");
+    /** Takes back a write-off's first press, sent when its question is left. */
+    public static final Identifier CANCEL_WRITE_OFF =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "cancel_write_off");
+    /** The pod a press of a scrap or a write-off is for. */
+    public static final String POD_KEY = "pod";
+
     public static final Identifier WRITE_OFF = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "write_off");
     /** The second press of a write-off, sent only by a screen that shows the confirm label (#2217). */
     public static final Identifier CONFIRM_WRITE_OFF =
@@ -102,11 +111,16 @@ public final class HangarTerminal {
     static void register() {
         TerminalActions.register(TYPE, TAKE_MOLE, HangarTerminal::takeMole);
         TerminalActions.register(TYPE, RESTORE_WRECK, HangarTerminal::restoreWreck);
-        TerminalActions.register(TYPE, SCRAP_WRECK, HangarTerminal::scrapWreck);
+        TerminalActions.registerRefreshing(
+                TYPE, SCRAP_WRECK, context -> Scrap.press(context, false), (player, refusal) -> refusal);
+        TerminalActions.registerRefreshing(
+                TYPE, CONFIRM_SCRAP, context -> Scrap.press(context, true), (player, refusal) -> refusal);
         TerminalActions.registerRefreshing(
                 TYPE, WRITE_OFF, context -> WriteOff.press(context, false), (player, refusal) -> refusal);
         TerminalActions.registerRefreshing(
                 TYPE, CONFIRM_WRITE_OFF, context -> WriteOff.press(context, true), (player, refusal) -> refusal);
+        TerminalActions.registerUnanswered(TYPE, CANCEL_SCRAP, context -> Scrap.cancel(context.player()));
+        TerminalActions.registerUnanswered(TYPE, CANCEL_WRITE_OFF, context -> WriteOff.cancel(context.player()));
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
@@ -143,6 +157,7 @@ public final class HangarTerminal {
         if (data.isEmpty() || charter.isEmpty()) {
             return HangarView.noMole(paint);
         }
+        HangarView.Scrapping scrap = Scrap.view(server, player, charter.get(), pos, data.get());
         Optional<LostPods> lost = LostPods.readable(server);
         List<LostPods.Lost> open = lost.map(pods ->
                         WriteOff.open(server, data.get(), pods, charter.get().id(), player.getUUID()))
@@ -164,13 +179,19 @@ public final class HangarTerminal {
                 wrecksInReach(server, player, pos, data.get()).stream()
                         .filter(pod -> PodComponents.mayAccess(pod, charter))
                         .findFirst()
-                        .map(pod -> new HangarView.Restore(
-                                pod.chassis(),
-                                PodComponents.registration(pod).map(PodComponents.Registration::serial),
-                                isOwn(pod, charter.get()),
-                                WriteOff.depthOf(server, pod))),
+                        .map(pod -> restoreOf(server, charter.get(), pod)),
                 paint,
-                TowJob.view(server, charter.get()));
+                TowJob.view(server, charter.get()),
+                scrap);
+    }
+
+    /** What restoring the wreck {@code pod} would be for {@code charter}: what prices it. */
+    static HangarView.Restore restoreOf(MinecraftServer server, Charter charter, PodEntity pod) {
+        return new HangarView.Restore(
+                pod.chassis(),
+                PodComponents.registration(pod).map(PodComponents.Registration::serial),
+                isOwn(pod, charter),
+                WriteOff.depthOf(server, pod));
     }
 
     /** How deep {@code player}'s last Mole was lost, which prices the next. */
@@ -404,12 +425,10 @@ public final class HangarTerminal {
     }
 
     /**
-     * Every wreck in reach of the console, the nearest first, except the founding Mole before it is repaired. Scrap and
-     * restore both take the first one the charter may use: the player names no wreck, so the client sends nothing the
-     * server must trust.
+     * Every wreck in reach of the console, the nearest first, except the founding Mole before it is repaired. Restore
+     * takes the first one the charter may use; a scrap picks among them ({@link Scrap}).
      */
-    private static List<PodEntity> wrecksInReach(
-            MinecraftServer server, ServerPlayer player, BlockPos pos, HangarData data) {
+    static List<PodEntity> wrecksInReach(MinecraftServer server, ServerPlayer player, BlockPos pos, HangarData data) {
         Vec3 console = Vec3.atCenterOf(pos);
         // entity-query: wreckRadius round the console the player stands within reach of is within 30 blocks of the
         // player, which tick at the lowest simulation distance (EntityQueryAuditTest measures it); a miss refuses
@@ -428,7 +447,7 @@ public final class HangarTerminal {
     }
 
     /** The reason, as a refusal, that none of {@code inReach} is the charter's to use; empty when one is. */
-    private static Optional<Component> unusable(List<PodEntity> inReach, Optional<Charter> charter) {
+    static Optional<Component> unusable(List<PodEntity> inReach, Optional<Charter> charter) {
         if (inReach.isEmpty()) {
             return refuse("no_wreck");
         }
@@ -437,88 +456,6 @@ public final class HangarTerminal {
                     .map(registration -> refuse("not_your_wreck", registration.serial()))
                     .orElseGet(() -> refuse("wreck_unreadable"));
         }
-        return Optional.empty();
-    }
-
-    /**
-     * Scraps the nearest wreck of the charter in reach of the console, for no money: the hold's contents, and what its
-     * strongbox kept (#1878), go to the player's pack (what does not fit drops at their feet), the fitted parts drop
-     * as items at the wreck, to be fitted by hand ({@code PartFitting}), and the pod is gone. If it held a player's
-     * Mole place, the place is free. Only a wreck the charter owns can be scrapped, so a wreck nobody owns is restored
-     * first.
-     */
-    private static Optional<Component> scrapWreck(TerminalAction.Context context) {
-        MinecraftServer server = context.server();
-        Optional<HangarData> data = HangarData.readable(server);
-        if (data.isEmpty()) {
-            return refuse("unreadable");
-        }
-        Charter charter = context.charter()
-                .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
-        List<PodEntity> inReach = wrecksInReach(server, context.player(), context.pos(), data.get());
-        Optional<Component> refusal = unusable(inReach, Optional.of(charter));
-        if (refusal.isPresent()) {
-            return refusal;
-        }
-        // Only registered wrecks the charter may use count, so a nearer wreck nobody owns never blocks the scrap of one
-        // that is owned.
-        List<PodEntity> owned = inReach.stream()
-                .filter(pod -> PodComponents.registration(pod).isPresent()
-                        && PodComponents.mayAccess(pod, Optional.of(charter)))
-                .toList();
-        if (owned.isEmpty()) {
-            return refuse("no_scrappable_wreck");
-        }
-        UUID caller = context.player().getUUID();
-        // The caller's own Mole first, wherever it lies among the wrecks in reach; otherwise the nearest wreck that
-        // holds no member's place, or that the Director may scrap as a fallback.
-        PodEntity wreck = owned.stream()
-                .filter(pod -> data.get()
-                        .slotHolding(pod.getUUID())
-                        .map(held -> held.player().equals(caller))
-                        .orElse(false))
-                .findFirst()
-                .or(() -> owned.stream()
-                        .filter(pod -> data.get()
-                                .slotHolding(pod.getUUID())
-                                .map(held -> charter.isDirector(caller))
-                                .orElse(true))
-                        .findFirst())
-                .orElse(null);
-        if (wreck == null) {
-            return refuse("not_your_place");
-        }
-        // The scrap ends the wreck with whatever it still holds, so a hold, strongbox or pack it cannot read waits.
-        if (Wrecks.holdsUnreadable(wreck)) {
-            return refuse("wreck_unreadable");
-        }
-        // The pack stays in the wreck until its pilot or the Mole's owner is online to be handed it.
-        Optional<UUID> holder = data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player);
-        if (Wrecks.packHasNoRecipient(server, wreck, holder)) {
-            return refuse("pack_owner_away");
-        }
-        // A void part drops too, but the line promises only what this charter can fit.
-        boolean dropped = PodComponents.dropParts(wreck).stream()
-                .anyMatch(label -> label.charter().equals(charter.id()));
-        handBackPack(server, wreck, holder);
-        Wrecks.salvage(context.player(), wreck);
-        // The salvage took the hold, hopper and rack. What is left goes to the scrapper too: the fuel slot, and what a
-        // strongbox kept (its pod had no owner when it went down, #1878).
-        for (ItemStack kept : PodStores.takeAll(wreck, HoldReason.SCRAPPED)) {
-            if (!context.player().getInventory().add(kept)) {
-                context.player().spawnAtLocation(context.player().level(), kept);
-            }
-        }
-        Optional<HangarData.Slot> place = data.get().slotHolding(wreck.getUUID());
-        LostPods.readable(server).ifPresent(lost -> place.ifPresent(slot -> WriteOff.scrapped(lost, slot)));
-        data.get().release(wreck.getUUID());
-        Pods.remove(wreck, PodReason.SCRAPPED);
-        Records.salvaged(server, charter.id());
-        String line = dropped ? "deepcharter.hangar.scrapped" : "deepcharter.hangar.scrapped_bare";
-        // action-bar: deepcharter.hangar.scrapped deepcharter.hangar.scrapped_bare
-        context.player().sendOverlayMessage(Component.translatable(line));
-        // The console stays open over the action bar, so its page says it too.
-        WriteOff.say(server, context.player(), Component.translatable(line));
         return Optional.empty();
     }
 

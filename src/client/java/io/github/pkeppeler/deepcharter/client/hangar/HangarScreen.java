@@ -39,7 +39,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The online screen of the hangar console: buy a bare Mole for a player who has none (free when one is due), restore or
- * scrap the wreck nearest the console, give up a lost pod ({@link HangarWriteOffScreen}), move the charter's parts to
+ * scrap a wreck by the console ({@link HangarScrapScreen}), give up a lost pod ({@link
+ * HangarWriteOffScreen}), move the charter's parts to
  * its bigger parked pod, or open the paint shop ({@link HangarPaintScreen}) for the parked pod the header's switch
  * names. The prices are the tuning's, and the server decides every press. A line under the prices says where the
  * player's Mole stands. The server's answer to an action is a new view, which this screen takes in place.
@@ -233,7 +234,12 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         int scrapText = CrtText.width(font, scrap.getString());
         int scrapWidth = scrapText + (BUTTON_WIDTH - GAP - scrapText - CrtText.width(font, off.getString())) / 2;
         addRenderableWidget(new CrtButton(
-                        left, lowerY, scrapWidth, BUTTON_HEIGHT, scrap, button -> send(HangarTerminal.SCRAP_WRECK))
+                        left,
+                        lowerY,
+                        scrapWidth,
+                        BUTTON_HEIGHT,
+                        scrap,
+                        button -> minecraft.gui.setScreen(new HangarScrapScreen(asking())))
                 // Scrap pays nothing and costs nothing, so it is no ware; the row still says what it does.
                 .about(Component.translatable("screen.deepcharter.hangar.about.scrap_wreck")));
         addRenderableWidget(new CrtButton(
@@ -242,8 +248,16 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         BUTTON_WIDTH - scrapWidth - GAP,
                         BUTTON_HEIGHT,
                         off,
-                        button -> minecraft.gui.setScreen(new HangarWriteOffScreen(view)))
+                        button -> minecraft.gui.setScreen(new HangarWriteOffScreen(asking())))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF))));
+    }
+
+    /**
+     * The view a question opens with: without the console's lines, so that what an earlier scrap or write-off did does
+     * not stand over the next one.
+     */
+    private TerminalView asking() {
+        return new TerminalView(view.pos(), view.type(), view.feature(), List.of(), view.pods());
     }
 
     /** Keeps the keys on the button with the same label, which vanilla drops on a rebuild. */
