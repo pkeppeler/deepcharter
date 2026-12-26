@@ -16,13 +16,15 @@
 #   tool [file]       run `tools/py <file>` (default: the changed file)
 #   unittest [file]   run `tools/py -m unittest discover -s tools/tests -p <file's name>` (default: the changed file)
 #   shell [file]      run `bash <file>` (default: the changed file)
+#   slot [file]       run `tools/py <file>` (default: the changed file) as the Gradle tasks run: under the Gradle slot lock, with
+#                     their environment, and on the base alone first; files naming the same command run it once
 #   unswept <text>    nothing to run: reported as UNSWEPT with <text> as the manual step
 # A gate path whose actions yield nothing runnable is reported UNSWEPT too. tools/tests/gate-sweep.test.sh fails when a Gradle
 # script registers a `check*` task that no rule covers.
 
 tools/tests/*_gate_check.py  ignore
-tools/tests/gate_checks.py  unswept run tools/py tools/tests/gate_checks.py under the Gradle slot lock on each open PR merged with this one
-tools/tests/gate_batch.py  unswept run tools/py tools/tests/gate_checks.py under the Gradle slot lock on each open PR merged with this one
+tools/tests/gate_checks.py  slot tools/tests/gate_checks.py
+tools/tests/gate_batch.py  slot tools/tests/gate_checks.py
 tools/tests/conflict_markers.py  tool
 tools/tests/test_conflict_markers.py  unittest
 tools/tests/test_docs.py  unittest
@@ -56,7 +58,7 @@ settings.gradle.kts  unswept settings change: run ./gradlew check -x runGameTest
 config/checkstyle/*  tasks checkstyleMain checkstyleClient checkstyleGametest
 config/*  named
 gradle/gametest.gradle.kts  script; skip checkGametestFixtures; tasks scanGametestSources generateGametestModJson
-gradle/server-test-weights.txt  unswept the server shard gate: run tools/py tools/tests/gate_checks.py under the Gradle slot lock
+gradle/server-test-weights.txt  slot tools/tests/gate_checks.py
 gradle/client-test-weights.txt  unittest tools/tests/test_client_weights.py
 gradle/lang.gradle.kts  script
 gradle/run-jvm.gradle.kts  script

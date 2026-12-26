@@ -111,8 +111,10 @@ real=$("$sweep" --map --root "$repo" gradle/gametest.gradle.kts | tr '\n' ';')
 if [[ $real == "gradle${tab}scanGametestSources;gradle${tab}generateGametestModJson;" ]]; then pass "gametest.gradle.kts runs its scan and generateGametestModJson, not the fixture harness"; else fail "gametest.gradle.kts mapping (got: $real)"; fi
 real=$("$sweep" --map --root "$repo" tools/tests/test_docs.py tools/tests/no-pipe-grep-q.test.sh tools/check-homage.py | tr '\n' ';')
 if [[ $real == "unittest${tab}tools/tests/test_docs.py;shell${tab}tools/tests/no-pipe-grep-q.test.sh;py${tab}tools/check-homage.py;" ]]; then pass "repo-wide lints and tests map to what runs them"; else fail "repo-wide lints (got: $real)"; fi
-real=$("$sweep" --map --root "$repo" .github/workflows/ci.yml gradle/server-test-weights.txt | cut -f1,2 | tr '\n' ';')
-if [[ $real == "unswept${tab}.github/workflows/ci.yml;unswept${tab}gradle/server-test-weights.txt;" ]]; then pass "what cannot run is UNSWEPT with a manual step"; else fail "UNSWEPT mapping (got: $real)"; fi
+real=$("$sweep" --map --root "$repo" .github/workflows/ci.yml | cut -f1,2 | tr '\n' ';')
+if [[ $real == "unswept${tab}.github/workflows/ci.yml;" ]]; then pass "what cannot run is UNSWEPT with a manual step"; else fail "UNSWEPT mapping (got: $real)"; fi
+real=$("$sweep" --map --root "$repo" tools/tests/gate_checks.py tools/tests/gate_batch.py gradle/server-test-weights.txt | tr '\n' ';')
+if [[ $real == "slot${tab}tools/tests/gate_checks.py;" ]]; then pass "the fixture harness and the server weights run gate_checks.py in the slot, once"; else fail "slot mapping (got: $real)"; fi
 
 # The real tree: the shipped gates the incidents came from.
 real=$("$sweep" --map --root "$repo" gradle/keybind-allowlist.txt | tr '\n' ';')
@@ -188,7 +190,11 @@ git -C "$c" config commit.gpgsign false
 mkdir -p "$c/tools/lib" "$c/gradle" "$e2e/bin"
 cp "$sweep" "$c/tools/"
 cp "$tools/lib/gate-paths.sh" "$tools/lib/gradle-failure.sh" "$tools/lib/gh-rest.sh" "$c/tools/lib/"
-printf 'gradle/*gate*.gradle.kts  script\n' >"$c/tools/gate-map.txt"
+printf 'gradle/*gate*.gradle.kts  script\ntools/slot_check.py  slot\n' >"$c/tools/gate-map.txt"
+# A slot check, and a tools/py that runs it with bash.
+printf '#!/usr/bin/env bash\nexec bash "$@"\n' >"$c/tools/py"
+printf '[[ ! -f slot-bad.txt ]] || { echo "slot-bad.txt breaks the slot check"; exit 1; }\n' >"$c/tools/slot_check.py"
+chmod +x "$c/tools/py"
 printf 'tasks.register("checkRealGate") { }\ntasks.register("checkNeedsArgs") { }\n' >"$c/gradle/fix-gate.gradle.kts"
 printf 'tasks.register("checkOwnGate") { }\n' >"$c/gradle/own-gate.gradle.kts"
 printf 'tasks.register("checkScan") { }\ntasks.register("checkDependent") { }\n' >"$c/gradle/dep-gate.gradle.kts"
@@ -247,10 +253,23 @@ printf '// tightened\n' >>"$c/gradle/dep-gate.gradle.kts"
 printf 'x\n' >"$c/scan-bad.txt"
 g add -A
 g commit -qm gate-dep
+# pr10 fails the slot check; gate-slot changes that check; gate-slot-red fails it on the base.
+g checkout -q -b pr10 main
+printf 'x\n' >"$c/slot-bad.txt"
+g add -A
+g commit -qm pr10
+g push -q origin HEAD:refs/pull/10/head
+g checkout -q -b gate-slot main
+printf '# tightened\n' >>"$c/tools/slot_check.py"
+g commit -qam gate-slot
+g checkout -q -b gate-slot-red
+printf 'x\n' >"$c/slot-bad.txt"
+g add -A
+g commit -qm gate-slot-red
 g checkout -q gate
 cat >"$e2e/bin/gh" <<SH
 #!/usr/bin/env bash
-printf '7\t%s\tfalse\n8\t%s\tfalse\n9\t%s\ttrue\n' "$(g rev-parse pr7)" "$(g rev-parse pr8)" "$(g rev-parse pr8)"
+printf '7\t%s\tfalse\n8\t%s\tfalse\n9\t%s\ttrue\n10\t%s\tfalse\n' "$(g rev-parse pr7)" "$(g rev-parse pr8)" "$(g rev-parse pr8)" "$(g rev-parse pr10)"
 SH
 chmod +x "$e2e/bin/gh"
 rc=0
@@ -292,6 +311,43 @@ if [[ $rc -eq 2 && $out == *"gradle checkScan fails on the base"*"and checkDepen
   pass "a base failure that skips a dependent gate task stops once, naming both, before any PR"
 else
   fail "a base failure that skips a dependent gate task (rc=$rc, got: $out)"
+fi
+
+# A slot check. The stub flock runs the first FLOCK_GRANTS commands and then times out, as `flock -w` does.
+cat >"$e2e/bin/flock" <<'SH'
+#!/usr/bin/env bash
+calls=$(($(cat "$FLOCK_CALLS" 2>/dev/null || echo 0) + 1))
+echo "$calls" >"$FLOCK_CALLS"
+[[ $calls -le $FLOCK_GRANTS ]] || exit 1
+shift 4 # -o -w <seconds> <lock>
+exec "$@"
+SH
+chmod +x "$e2e/bin/flock"
+# slot_sweep <grants> <branch>: sets $out and $rc.
+slot_sweep() {
+  rm -f "$e2e/flock-calls"
+  rc=0
+  out=$(PATH="$e2e/bin:$PATH" FLOCK_CALLS=$e2e/flock-calls FLOCK_GRANTS=$1 DEEPCHARTER_GRADLE_LOCK=$e2e/lock \
+    GATE_SWEEP_ONLY="7 10" "$c/tools/gate-sweep.sh" --local "$2" 2>&1) || rc=$?
+}
+slot_sweep 9 gate-slot
+if [[ $rc -eq 1 && $out == *"--- PR #7"$'\n'"  ok"* && $out == *"WOULD FAIL"*"tools/slot_check.py: slot-bad.txt breaks the slot check"* \
+  && $out == *"would fail: #10"$'\n'* && $(cat "$e2e/flock-calls") == 3 ]]; then
+  pass "a slot check runs under the lock, on the base first, and its failure is the open PR's"
+else
+  fail "a slot check that fails on one open PR (rc=$rc, got: $out)"
+fi
+slot_sweep 9 gate-slot-red
+if [[ $rc -eq 2 && $out == *"base: tools/slot_check.py fails"* && $out == *"Sweep incomplete: no body line."* && $out != *"--- PR #"* ]]; then
+  pass "a slot check that fails on the base is a sweep error, blamed on no PR"
+else
+  fail "a slot check that fails on the base (rc=$rc, got: $out)"
+fi
+slot_sweep 1 gate-slot
+if [[ $rc -eq 2 && $out == *"#10: tools/slot_check.py did not get the Gradle slot lock"* && $out != *"would fail:"* && $out != *"Body line:"* ]]; then
+  pass "a slot check that never got the lock is a sweep error, blamed on no PR"
+else
+  fail "a slot check that never got the lock (rc=$rc, got: $out)"
 fi
 
 # Every `skip` in the shipped map names a task its rule's script registers: a mistyped one would skip nothing, silently.
