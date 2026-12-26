@@ -42,7 +42,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -144,46 +143,14 @@ public class ColumnarZonesScenario extends EvidenceScenario {
         server.runOnServer(minecraftServer -> TestLayers.level(minecraftServer, ColumnarScene.LAYER)
                 .setBlock(cave.eye(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL));
         BlockPos seat = cave.eye().relative(cave.way(), 3).below();
-        server.runOnServer(minecraftServer -> {
-            ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
-            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
-            player.setGameMode(GameType.CREATIVE);
-            Vec3 at = Vec3.atBottomCenterOf(seat);
-            player.teleportTo(level, at.x, at.y, at.z, Set.of(), cave.way().toYRot(), 0f, true);
-        });
-        ClientWait.arrived(context, server);
-        server.runOnServer(minecraftServer -> {
-            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
-            PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
-            pod.setPos(Vec3.atBottomCenterOf(seat));
-            pod.setYRot(cave.way().toYRot());
-            pod.setNoGravity(true);
-            pod.setFuel(100f);
-            player.level().addFreshEntity(pod);
-            ScannerPods.fit(minecraftServer, player, pod, ComponentTrack.LIGHTS, LIGHTS_TIER);
-            if (!player.startRiding(pod)) {
-                throw new AssertionError("the player could not mount the pod");
-            }
-        });
-        ClientWait.until(
-                context,
-                "the client riding a pod",
-                client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
+        board(context, server, seat, cave.way(), ComponentTrack.LIGHTS, LIGHTS_TIER);
         ScanMarksScenario.quiet(context);
         ClientWait.lightSettled(context, server, ColumnarScene.LAYER, seat.getX(), seat.getZ(), 8);
         ClientWait.worldDrawn(context);
         shoot(context, "seat-quiet");
         ScannerHudTest.leavePod(context, server);
-        server.runOnServer(minecraftServer -> {
-            ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
-            level.getEntitiesOfClass(PodEntity.class, new AABB(seat).inflate(4)).forEach(PodEntity::discard);
-            for (BlockPos pos : BlockPos.betweenClosed(seat.offset(-3, -3, -3), seat.offset(3, 5, 3))) {
-                if (level.getBlockState(pos).is(Blocks.LIGHT)) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                }
-            }
-            level.setBlock(cave.eye(), ColumnarScene.lamp(), Block.UPDATE_ALL);
-        });
+        server.runOnServer(minecraftServer -> TestLayers.level(minecraftServer, ColumnarScene.LAYER)
+                .setBlock(cave.eye(), ColumnarScene.lamp(), Block.UPDATE_ALL));
     }
 
     /** A dug face with each ore that the Quiet's zone fill places: four in the upper row, the rest under them. */
@@ -231,21 +198,43 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 level.setBlock(
                         cave.wall().relative(cave.way(), along).below(2), ColumnarScene.ore(), Block.UPDATE_CLIENTS);
             }
+        });
+        board(context, server, seat, cave.way(), ComponentTrack.SCANNER, SCANNER_TIER);
+        context.waitTicks(4 * ScannerTuning.DEFAULT.rescanTicks());
+        if (name.equals(ZONES.get(ColumnarScene.QUIET))) {
+            narrowHud(context, server);
+        }
+        screen(context, "scanner-" + name, ScannerViewScreen.class);
+        ScanMarksScenario.fitMapParts(context, singleplayer);
+        screen(context, "map-" + name, ExploredViewScreen.class);
+        ScannerHudTest.leavePod(context, server);
+    }
+
+    /** Seats the player in a new hovering pod at {@code seat}, facing {@code way}, with a {@code track} part fitted. */
+    private void board(
+            ClientGameTestContext context,
+            TestServerContext server,
+            BlockPos seat,
+            Direction way,
+            ComponentTrack track,
+            int tier) {
+        server.runOnServer(minecraftServer -> {
+            ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
             player.setGameMode(GameType.CREATIVE);
             Vec3 at = Vec3.atBottomCenterOf(seat);
-            player.teleportTo(level, at.x, at.y, at.z, Set.of(), cave.way().toYRot(), 0f, true);
+            player.teleportTo(level, at.x, at.y, at.z, Set.of(), way.toYRot(), 0f, true);
         });
         ClientWait.arrived(context, server);
         server.runOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
             PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
             pod.setPos(Vec3.atBottomCenterOf(seat));
-            pod.setYRot(cave.way().toYRot());
+            pod.setYRot(way.toYRot());
             pod.setNoGravity(true);
             pod.setFuel(100f);
             player.level().addFreshEntity(pod);
-            ScannerPods.fit(minecraftServer, player, pod, SCANNER_TIER);
+            ScannerPods.fit(minecraftServer, player, pod, track, tier);
             if (!player.startRiding(pod)) {
                 throw new AssertionError("the player could not mount the pod");
             }
@@ -254,18 +243,10 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 context,
                 "the client riding a pod",
                 client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
-        context.waitTicks(4 * ScannerTuning.DEFAULT.rescanTicks());
-        if (name.equals(ZONES.get(ColumnarScene.QUIET))) {
-            narrowHud(context, server, "hud-" + name);
-        }
-        screen(context, "scanner-" + name, ScannerViewScreen.class);
-        ScanMarksScenario.fitMapParts(context, singleplayer);
-        screen(context, "map-" + name, ExploredViewScreen.class);
-        ScannerHudTest.leavePod(context, server);
     }
 
     /** The HUD's small map from the pod in its bore, at the narrowest GUI. */
-    private void narrowHud(ClientGameTestContext context, TestServerContext server, String name) {
+    private void narrowHud(ClientGameTestContext context, TestServerContext server) {
         ScanMarksScenario.quiet(context);
         int[] window = context.computeOnClient(client ->
                 new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
@@ -285,7 +266,7 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 server.runCommand("tick step 1");
                 context.waitTicks(3); // tick-wait: the one stepped tick reaches the client
             }
-            resizedStill(context, name);
+            resizedStill(context, "hud-quiet");
             server.runCommand("tick unfreeze");
             context.getInput().resizeWindow(window[0], window[1]);
             context.runOnClient(client -> client.options.guiScale().set(scale));
