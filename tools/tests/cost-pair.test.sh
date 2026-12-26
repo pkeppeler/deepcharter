@@ -18,7 +18,8 @@
 # a dead run (#2184); the status file records the start time where there is a /proc. The bands (#2451): only the reached
 # windows and the reference run, the judge gets the reach, the body line names the bands, a dirty tree asks for no
 # narrower reach, a run whose every pair is kept is judged again with nothing built, from another commit too, a resume
-# takes the recorded worlds, and a reach that cannot be worked out stops the session. It runs in a temp git repo whose
+# takes the recorded worlds, and a reach that cannot be worked out stops the session. The full-list runs (#2516): a short
+# list ends with those the judge says are missing, a LOADED one taken again, and a resume keeps the ones it finds. It runs in a temp git repo whose
 # tools/cost-run.sh, gradlew, cost_pair.py and cost_reach.py are stubs (no JVM, no Python judge; the reach is
 # test_cost_reach.py's).
 # Usage: tools/tests/cost-pair.test.sh
@@ -82,11 +83,21 @@ cat >"$repo/gradlew" <<'S'
 #!/usr/bin/env bash
 echo "build $(cat side) $*" >> "$STUB_LOG"
 S
+# The judge: STUB_FULL is how many full-list runs it wants in full.tsv, one line each (negative: pairs it cannot judge),
+# and STUB_FULL_MORE how many once it has those.
 cat >"$repo/tools/cost_pair.py" <<'S'
-import sys
+import os, sys
 PAIRS = 4
-if __name__ == "__main__":
-    print("judge", *[p.rsplit("/", 1)[1] for p in sys.argv[1:]])
+def lines(path):
+    return len(open(path).readlines()) if os.path.exists(path) else 0
+if sys.argv[1:2] == ["--missing"]:
+    wanted = int(os.environ.get("STUB_FULL", "0"))
+    if wanted < 0:
+        sys.exit("cannot be judged")
+    had = lines(sys.argv[5])
+    print(max(0, (wanted if had < wanted else int(os.environ.get("STUB_FULL_MORE", "0"))) - had))
+elif __name__ == "__main__":
+    print("judge", *[p.rsplit("/", 1)[1] for p in sys.argv[1:]], "full", lines(sys.argv[4]))
     sys.exit(int(open(sys.argv[1].rsplit("/", 1)[0] + "/judge-status").read()))
 S
 # The reach: every window, or the lines of the file STUB_REACH names; its two commits go to the log's reach file.
@@ -154,6 +165,11 @@ rerun() { # rerun: a run into the pools dir as it stands, with no reset; sets st
   status=0
   STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
 }
+resume() { # resume <args...>: --resume the pools dir (or $dir) as it stands, against $ref (default later); sets status
+  status=0
+  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base "${ref:-later}" --resume "${dir:-$work/pools}" "$@" \
+    >"$work/out" 2>&1 || status=$?
+}
 
 STUB_STATUS_SEEN=$work/seen run 0 --rounds 4 --pairs 2 campaign_layer_1 campaign_layer_1_floor
 same "within: exit 0" "$status" 0
@@ -179,7 +195,7 @@ same "each run takes the rounds and worlds" "$(sed -n 3p "$work/log")" \
   "base 4 campaign_layer_1 campaign_layer_1_floor base.tsv wait=600"
 same "the branch's pool is its own" "$(sed -n 4p "$work/log" | cut -d' ' -f5)" "branch.tsv"
 same "two readings in each pool" "$(wc -l <"$work/pools/base.tsv" | tr -d ' ') $(wc -l <"$work/pools/branch.tsv" | tr -d ' ')" "2 2"
-has "the judge reads base then branch" "judge base.tsv branch.tsv"
+has "the judge reads base then branch, the reach and the full-list runs" "judge base.tsv branch.tsv reach full.tsv full 0"
 has "a clean tree gets the body line" "Body line: Cost pair (${branch_sha:0:12}): every band within, 2 pairs against ${base_sha:0:12}, judged $all_bands"
 has "a reached band left out of the worlds given is said before the runs" "campaign_layer_2 is reached and not among the worlds measured"
 same "the base worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
@@ -205,10 +221,62 @@ STUB_REACH=$work/layer1 run 0 --pairs 2
 same "only the reached band and the reference run" "$(sed -n 4p "$work/log")" \
   "branch 6 campaign_layer_1 campaign_layer_1_floor tall_layer tall_layer_floor branch.tsv wait=600"
 same "the reach is asked of the base and the branch commit" "$(cat "$work/log.reach")" "$base_sha $branch_sha"
-has "the judge gets the reach" "judge base.tsv branch.tsv reach"
 same "which is the tool's answer" "$(cat "$work/pools/reach")" "$(cat "$work/layer1")"
 has "each band's reach is printed with why" "campaign_surface: not reached: nothing of it"
 has "the body line names the band judged" "2 pairs against ${base_sha:0:12}, judged layer_1"
+
+# The full-list runs (#2516): a short list ends with the runs of every world that the judge says are missing.
+every="campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor tall_layer tall_layer_floor"
+export STUB_FULL=3 STUB_REACH=$work/layer1
+STUB_LOADED="6" run 0 --pairs 2
+same "a short list ends with the missing full-list runs of the branch, a LOADED one again" "$(runs)" \
+  "base branch branch base branch branch branch branch "
+same "each of every world, in the list's order" "$(tail -n 4 "$work/log" | sort -u)" "branch 6 $every full-run.tsv wait=600"
+same "the LOADED one's reading is not kept, and the pairs' pools hold none" \
+  "$(tr '\n' ' ' <"$work/pools/full.tsv")|$(tr '\n' ' ' <"$work/pools/branch.tsv")" "reading 5 reading 7 reading 8 |reading 2 reading 3 "
+if [[ -e $work/pools/full-run.tsv ]]; then check "no half-kept run is left" 1; else check "no half-kept run is left" 0; fi
+has "and the judge reads them" "judge base.tsv branch.tsv reach full.tsv full 3"
+has "to the usual body line" "2 pairs against ${base_sha:0:12}, judged layer_1"
+same "they run in a worktree of the branch sha, built after the pairs" "$(grep -n '^build' "$work/log" | cut -d' ' -f1-2 | tr '\n' '|')" \
+  "1:build base|2:build branch|7:build branch|"
+same "which is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
+STUB_FULL_MORE=5 run 0 --pairs 2
+same "when the judge asks for more after the third, they are taken too" "$(wc -l <"$work/pools/full.tsv" | tr -d ' ')" 5
+STUB_LOADED="5 6 7" run 0 --pairs 2
+same "a full-list run LOADED three times stops the session" "$status" 3
+has "and says so" "a full-list run was LOADED three times"
+STUB_FULL=-1 run 2 --pairs 2
+same "pairs that cannot be judged get no full-list run" "$(runs)" "base branch branch base "
+same "and the judge says why" "$status" 2
+
+# A run that dies in its second full-list run resumes with the first one kept, on a worktree of the measured commit, from
+# any checkout; runs an earlier session took are placed as full.tsv, and then nothing is built or run.
+STUB_KILL_AT=6 run 0 --pairs 2
+same "a run killed in its full-list runs" "$status|$(cat "$work/pools/full.tsv")" "137|reading 5"
+git -C "$repo" worktree remove --force "$work/pools/base-tree"
+gitc commit --quiet --allow-empty -m "main merged"
+echo later >"$repo/side"
+before=$(wc -l <"$work/log")
+resume --pairs 2
+same "resumes with only the missing ones, of the measured commit" "$status|$(tail -n +$((before + 1)) "$work/log" | cut -d' ' -f1-2 | tr '\n' '|')" \
+  "0|build branch|branch 6|branch 6|"
+same "beside the one kept" "$(tr '\n' ' ' <"$work/pools/full.tsv")" "reading 5 reading 7 reading 8 "
+has "to the measured commit's body line" "Cost pair (${branch_sha:0:12}): every band within, 2 pairs"
+same "and its worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
+before=$(wc -l <"$work/log")
+printf 'a\nb\nc\n' >"$work/pools/full.tsv"
+resume --pairs 2
+same "runs of an earlier session are judged, with nothing built or run" "$status|$(tail -n +$((before + 1)) "$work/log")" "0|"
+has "all of them" "full.tsv full 3"
+rm "$work/pools/full.tsv"
+ln -s "$work/escaped" "$work/pools/full.tsv"
+resume --pairs 2
+same "a planted symlink at full.tsv is refused" "$status" 2
+has "and named" "full.tsv is a symlink"
+echo branch >"$repo/side"
+gitc reset --quiet --hard HEAD~1
+unset STUB_FULL STUB_REACH
+
 : >"$work/none"
 STUB_REACH=$work/none run 0 --pairs 2
 same "a reach that cannot be worked out stops the session" "$status" 2
@@ -283,11 +351,6 @@ printf '3 3 1' >>"$work/pools/pairs"
 git -C "$repo" worktree remove --force "$work/pools/base-tree"
 mkdir -p "$work/pools/base-tree"
 echo stale >"$work/pools/base-tree/stale"
-resume() { # resume <args...>: --resume the pools dir (or $dir) as it stands, against $ref (default later); sets status
-  status=0
-  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base "${ref:-later}" --resume "${dir:-$work/pools}" "$@" \
-    >"$work/out" 2>&1 || status=$?
-}
 snapshot() { cat "$1/base.tsv" "$1/branch.tsv" "$1/status" "$1/pairs" | cksum; }
 refused() { # refused <description> <text the refusal names>: the last resume refused, and the pools are as they were
   same "$1: refused" "$status" 2
@@ -487,7 +550,7 @@ rerun
 same "a used status file is refused" "$status" 2
 same "and is left as it was" "$(ended)" "running 1 earlier"
 # A dangling symlink is not -e, so a planted one must still be refused, or a later write would follow it out of <dir>.
-for f in status base.tsv; do
+for f in status base.tsv full.tsv; do
   fresh 0
   ln -s "$work/escaped" "$work/pools/$f"
   rerun

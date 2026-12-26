@@ -6,6 +6,8 @@ import static io.github.pkeppeler.deepcharter.test.support.TestSites.claim;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.exempt;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.row;
 
+import io.github.pkeppeler.deepcharter.test.support.balance.CaveSurvey;
+
 /**
  * The table of {@link TestSites}: every server test class that stages at a fixed place of the shared worlds, with the
  * block columns it takes in each layer (layer 0 is the surface). {@code LAST} is the last built layer and {@code
@@ -115,7 +117,10 @@ final class TestSiteTable {
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
 
         for (int layer = 1; layer <= LAST; layer++) {
-            row("CaveOreSurveyTest", layer, 44800, 44863, 640, 5, 44800, 44863);
+            for (int ground : CaveSurvey.GROUNDS) {
+                int first = ground * 16;
+                row("CaveOreSurveyTest", layer, first, first + 63, 640, 5, first, first + 63);
+            }
         }
 
         claim("ColonyTest", 0, 9484, 9516, 9484, 9516);
