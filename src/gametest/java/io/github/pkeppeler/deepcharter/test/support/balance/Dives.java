@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -95,6 +96,17 @@ public final class Dives {
     private static Dive typical(RealPods.Fit fit, int layer, int index, ZoneOre zone) {
         double rows = CampaignBands.layer(layer).height()
                 / (double) EarlyRunModel.zoneNames(layer).size();
-        return Dive.run(Pilot.TYPICAL, fit, layer, zone, index * rows, rows, 0, null, Prices.AS_THEY_ARE, 0);
+        return Dive.run(
+                Pilot.TYPICAL,
+                fit,
+                layer,
+                zone,
+                index * rows,
+                rows,
+                0,
+                PodLining.rackSize(0),
+                null,
+                Prices.AS_THEY_ARE,
+                0);
     }
 }

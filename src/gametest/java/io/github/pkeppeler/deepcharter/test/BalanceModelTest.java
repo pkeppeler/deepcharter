@@ -501,6 +501,26 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /** #2311: a tier of the rack is worth its price for the bricks in it, and not for making the pod heavy. */
+    @GameTest
+    public void aLargerRackPaysWithItsBricksAndNotWithTheirWeight(GameTestHelper helper) {
+        Questions questions = new Questions(WhatIf.AS_IT_IS);
+        for (int tier = 1; tier <= ComponentTrack.BRICK_RACK.maxTier(); tier++) {
+            double survive = questions.rackBricksSurvive(tier);
+            LOGGER.info(
+                    "with a rack of tier {} a hull lasts through {}% more harm than on a pod as heavy with the tier below",
+                    tier, survive * 100);
+            expect(
+                    helper,
+                    !Questions.isMiss(survive, 0.05),
+                    "with a rack of tier %s a hull lasts through %.1f%% more harm than on a pod as heavy with the tier"
+                            + " below: 5%% at least",
+                    tier,
+                    survive * 100);
+        }
+        helper.succeed();
+    }
+
     /**
      * A little more weight on every pod is a little more time (#2488). What is left of a step is the digging that the
      * parts a pod is short of cost: a bay, and the tank that a fuller bay asks for.

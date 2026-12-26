@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -168,7 +169,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     /**
      * Where the slag brick is, as the server last sent it: the parked pods' racks against their size, and the pack.
      * MAKE SLAG BRICK changes it, so the result stays on screen after the passing line (#1649). The long form names
-     * the brick; on a screen too narrow for it beside the title, the short form. Empty while the Brickworks is shut.
+     * the brick; on a screen too narrow for it beside the title, the short form. Of several pods, one whose rack holds
+     * more than it takes is named with its own count; where its serial is too long too, only its chassis is cut, to the
+     * first letter (P-0001): each chassis counts from 1. The line below has the first two pods' serials whole. Empty
+     * while the Brickworks is shut.
      */
     public String bricksLine() {
         Optional<ProcessorView.Bricks> held = bricks();
@@ -176,12 +180,34 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             return "";
         }
         ProcessorView.Bricks bricks = held.get();
-        String full = bricksLine(bricks, "");
         int room = contentWidth(MARGIN) - CrtText.width(font, title.getString().toUpperCase(Locale.ROOT)) - GAP;
-        return CrtText.width(font, full) <= room ? full : bricksLine(bricks, "_short");
+        return Stream.of(
+                        bricksLine(bricks, "", UnaryOperator.identity()),
+                        bricksLine(bricks, "_short", UnaryOperator.identity()))
+                .filter(line -> CrtText.width(font, line) <= room)
+                .findFirst()
+                .orElseGet(() -> bricksLine(bricks, "_short", OreProcessorScreen::shortSerial));
     }
 
-    private static String bricksLine(ProcessorView.Bricks bricks, String form) {
+    private static String shortSerial(String serial) {
+        int number = serial.lastIndexOf('-');
+        return number < 1 ? serial : serial.charAt(0) + serial.substring(number);
+    }
+
+    private static String bricksLine(ProcessorView.Bricks bricks, String form, UnaryOperator<String> serial) {
+        // Beside other pods a rack over its size speaks for itself: the sum would hide which pod it is.
+        Optional<ProcessorView.OverRack> over =
+                bricks.over().filter(rack -> !rack.serial().isEmpty() && rack.size() != bricks.rackSize());
+        if (over.isPresent()) {
+            return Component.translatable(
+                            "screen.deepcharter.processor.bricks_over" + form,
+                            serial.apply(over.get().serial()),
+                            over.get().racked(),
+                            over.get().size(),
+                            bricks.carried())
+                    .getString()
+                    .toUpperCase(Locale.ROOT);
+        }
         Component line = bricks.rackSize() > 0
                 ? Component.translatable(
                         "screen.deepcharter.processor.bricks" + form,
@@ -1155,7 +1181,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 bricks,
                 contentRight(MARGIN) - CrtText.width(font, bricks),
                 contentTop(MARGIN),
-                tuning.phosphorColor());
+                // Amber, as on the pod screen, while a rack holds more than it takes.
+                bricks().flatMap(ProcessorView.Bricks::over).isPresent()
+                        ? tuning.refusalColor()
+                        : tuning.phosphorColor());
         drawTypewriter(graphics, typewriter, contentLeft(MARGIN), underHeader() + noticeHeight(), contentWidth(MARGIN));
         int top = accountTop();
         CrtDraw.glowText(graphics, font, accountLine(), contentLeft(MARGIN), top, tuning.phosphorColor());

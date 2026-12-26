@@ -161,6 +161,7 @@ public final class PodLoops {
         private int ageTicks;
 
         private Loop(PodEntity pod, Key key) {
+            // sound-events: POD_ENGINE_* POD_ROTOR
             super(key.sound().event(), SoundSource.NEUTRAL, RandomSource.create());
             this.pod = pod;
             this.key = key;

@@ -4,9 +4,11 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.start.Stage;
+import io.github.pkeppeler.deepcharter.start.StageKits;
 import io.github.pkeppeler.deepcharter.start.StartData;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -85,8 +87,12 @@ record LaterStartStills(EvidenceScenario scenario) {
         }
         scenario.screenshot(context, stage.getSerializedName() + "-pods");
         if (stage == Stage.LAYER_3) {
-            // Player 3 of the crew is in a Mole still, and one more joins now. They are mocks and have no screen.
-            chatOf(context, server, mocks.get(1), "layer_3-chat-in-a-mole");
+            // Somebody of the crew is in a Mole still, and one more joins now. They are mocks and have no screen.
+            MockPlayer inAMole = server.computeOnServer(running -> mocks.stream()
+                    .filter(mock -> kitOf(running, mock).chassis().equals(Chassis.MOLE))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("nobody of the crew is in a Mole at " + stage)));
+            chatOf(context, server, inAMole, "layer_3-chat-in-a-mole");
             MockPlayer late = server.computeOnServer(running -> joinAt(
                     running,
                     "Late",
@@ -110,6 +116,14 @@ record LaterStartStills(EvidenceScenario scenario) {
         ClientWait.screen(context, PodScreen.class);
         scenario.still(context, stage.getSerializedName() + "-pod");
         context.runOnClient(client -> client.gui.setScreen(null));
+    }
+
+    private static StageKits.Rig kitOf(MinecraftServer server, MockPlayer mock) {
+        StartData.Started started = StartData.get(server).started().orElseThrow();
+        return StageKits.rig(
+                started.stage(),
+                started.crew(),
+                started.players().indexOf(mock.player().getUUID()) + 1);
     }
 
     private static MockPlayer joinAt(MinecraftServer server, String name, BlockPos at) {
