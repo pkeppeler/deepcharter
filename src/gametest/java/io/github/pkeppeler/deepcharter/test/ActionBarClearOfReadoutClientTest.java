@@ -58,7 +58,7 @@ import net.minecraft.world.item.Items;
 /**
  * #2557: the pod's readout and the line above the item bar never cover each other, on the two smallest GUIs, in the
  * cockpit and with the plain readout. The readout is as long as a real dive makes it: a Badger under water with limpets
- * on, a low hull and tank, more ore than it can lift and ore loose in the pack. The line is the widest the mod sends to
+ * on, a low tank, more ore than it can lift and ore loose in the pack. The line is the widest the mod sends to
  * the bar. Both are read from what the HUD draws.
  */
 public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
@@ -75,9 +75,9 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         {"air_left", "leak_depth"},
         {"air_left", "glaze_holding"},
         {"air_left", "coolant_priming"},
-        {"low_fuel_carried", "hard_landing"},
-        {"crust_ahead", "hard_landing"},
-        {"seepage", "hard_landing"},
+        {"hard_landing", "void_below"},
+        {"crust_ahead", "limpets_hold"},
+        {"limpets_hold", "seepage"},
         {"soot_limp", "coolant_low"},
         {"overloaded", "loose"},
     };
@@ -393,6 +393,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             if (readout.equals("cockpit") && window[0] / 2 == SMALLEST_WIDTH) {
                 problems.addAll(underChat(context));
             }
+            // Last: it moves every line about.
+            problems.addAll(context.computeOnClient(client -> backingProblems(client, readout)));
             context.runOnClient(client -> {
                 client.options.chatHeightUnfocused().set(height);
                 client.gui.hud.getChat().clearMessages(false);
@@ -492,11 +494,13 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                 problems.add(pair[0] + " must stand before " + pair[1]);
             }
         }
-        // Every warning at once, the least urgent first, as no pod has them.
-        List<CockpitHud.Row> all = PodStatusHud.URGENCY.reversed().stream()
+        // Every warning at once, the least urgent first, as no pod has them, under the ore tally.
+        int warnings = PodStatusHud.URGENCY.size();
+        List<CockpitHud.Row> all = new ArrayList<>(PodStatusHud.URGENCY.reversed().stream()
                 .map(key -> CockpitHud.Row.of(new PodStatusHud.Line(Component.translatable(key), 0)))
-                .toList();
-        for (int room = 1; room <= all.size(); room++) {
+                .toList());
+        all.addFirst(CockpitHud.Row.of(new PodStatusHud.Line(Component.translatable(HUD + "tally_cargo", 1, 2), 0)));
+        for (int room = 1; room <= warnings; room++) {
             List<CockpitHud.Row> kept = CockpitHud.fitting(all, room, client.font, CockpitLook.current());
             List<Component> texts = kept.stream()
                     .flatMap(row -> row.cells().stream())
@@ -504,16 +508,21 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                     .toList();
             List<String> shown = texts.stream()
                     .map(ActionBarClearOfReadoutClientTest::key)
-                    .filter(key -> !key.isEmpty())
+                    .filter(key -> !key.equals(HUD + "more"))
                     .toList();
-            int gone = all.size() - shown.size();
-            boolean counted = texts.getLast().getString().equals("+" + gone);
+            int gone = warnings - shown.size();
+            List<String> counters = texts.stream()
+                    .filter(text -> key(text).equals(HUD + "more"))
+                    .map(Component::getString)
+                    .toList();
+            boolean counted = counters.equals(gone > 0 ? List.of("+" + gone + " MORE") : List.of());
+            // No tally among them: it gives way before any warning.
             if (kept.size() > room
                     || shown.size() < room
                     || !Set.copyOf(shown).equals(Set.copyOf(PodStatusHud.URGENCY.subList(0, shown.size())))
-                    || (gone > 0) != counted) {
+                    || !counted) {
                 problems.add("in " + room + " rows, " + kept.size() + " rows with " + shown + " and " + gone
-                        + " gone, counted: " + counted);
+                        + " gone, counted as " + counters);
                 break;
             }
         }
@@ -553,6 +562,61 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                                 && fill.box().bottom() >= row.box().bottom()))
                 .map(row -> where + "chat shows beside " + rect(row))
                 .toList();
+    }
+
+    /**
+     * A full page of chat at single line spacing comes up under a line already in its place: the backing of no line the
+     * mod sends then lies over a part of the HUD, and each still covers its own text.
+     */
+    private static List<String> backingProblems(Minecraft client, String mode) {
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        double spacing = client.options.chatLineSpacing().get();
+        double scale = client.options.chatScale().get();
+        client.options.chatLineSpacing().set(1.0);
+        int back = HudLook.current().movedLineBackColor() & 0xFFFFFF;
+        List<String> missing = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        for (ActionBarFitClientTest.Listed listed : ActionBarFitClientTest.lines(client, missing)) {
+            client.gui.toastManager().clear();
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
+            client.gui.hud.setOverlayMessage(listed.text(), false);
+            // Chat at scale 0 is not drawn: the line takes its place, and keeps it as chat comes back under it.
+            client.options.chatScale().set(0.0);
+            frame(client);
+            client.options.chatScale().set(scale);
+            DrawnText.Frame frame = frame(client);
+            List<HudKeepClear.Rect> parts = HudKeepClear.rects(client, width, height);
+            List<DrawnText.Fill> fills = frame.fills().stream()
+                    .filter(fill -> (fill.color() & 0xFFFFFF) == back)
+                    .toList();
+            String where = mode + " readout on " + width + " x " + height + ", " + listed.name() + ": ";
+            for (DrawnText.Fill fill : fills) {
+                HudKeepClear.Rect box = new HudKeepClear.Rect(
+                        "backing",
+                        fill.box().x(),
+                        fill.box().y(),
+                        fill.box().width(),
+                        fill.box().height());
+                parts.stream()
+                        .filter(box::overlaps)
+                        .forEach(part -> problems.add(where + "the " + box + " is over " + part));
+            }
+            if (!fills.isEmpty()) {
+                rowsOf(listed.text().getString(), frame.text()).stream()
+                        .filter(row -> fills.stream()
+                                .noneMatch(fill -> fill.box().y() <= row.box().y()
+                                        && fill.box().bottom() >= row.box().bottom()
+                                        && fill.box().x() <= row.box().x()
+                                        && fill.box().right()
+                                                >= row.box().x() + row.box().width()))
+                        .forEach(row -> problems.add(where + "the backing does not cover " + rect(row)));
+            }
+        }
+        client.options.chatLineSpacing().set(spacing);
+        require(missing.isEmpty(), "every line of the action bar's list builds: " + missing);
+        // One part is enough to show the fault: the rest of the lines would say it again.
+        return problems.stream().limit(5).toList();
     }
 
     /** The right edge of the HUD left of {@code row} on its height, or {@code edge} where there is none. */

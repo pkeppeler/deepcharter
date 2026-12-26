@@ -1004,7 +1004,7 @@ public final class CockpitHud {
      * The rows that fit in {@code maxRows}. When there are more, the calm ones give first: the notes
      * ({@link Kind#INFO}) from the last up, then the tally. Then short warnings share rows, none wider than the widest
      * was. Then the least urgent warning goes, one at a time ({@link PodStatusHud#URGENCY}), and the last row counts
-     * those gone, as {@code +2}. So the warning that says what to do about the worst danger is the last to go, and
+     * those gone, as {@code +2 MORE}. So the warning that says what to do about the worst danger is the last to go, and
      * everything comes back as soon as there is room.
      */
     public static List<Row> fitting(List<Row> rows, int maxRows, Font font, CockpitLook look) {
@@ -1036,8 +1036,8 @@ public final class CockpitHud {
         if (gone > 0) {
             Row last = packed.getLast();
             List<Cell> counted = new ArrayList<>(last.cells());
-            counted.add(new Cell(
-                    new Line(Component.literal("+" + gone), last.first().color()), null));
+            Component more = Component.translatable("hud.deepcharter.pod.more", gone);
+            counted.add(new Cell(new Line(more, HudLook.current().podStatusColor()), null));
             packed.set(packed.size() - 1, new Row(counted));
         }
         return packed;

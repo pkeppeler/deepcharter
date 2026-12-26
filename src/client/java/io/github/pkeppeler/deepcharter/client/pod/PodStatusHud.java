@@ -518,8 +518,8 @@ public final class PodStatusHud {
      * The warnings, the most urgent first: where a cockpit's plate has no room for them all, the last ones here give
      * way ({@link CockpitHud#fitting}). What is taking the hull comes first, then drowning, the limpets' cures, which
      * say how to get out of it, the air left, what holds the lava off, what the limpets have done, the leaks' causes,
-     * a blow that is seconds away, a tank that is running out, a blow that is over, and what only slows the pod. A
-     * line is a warning ({@link Kind#ALERT}) by being here, so none is without a place in the order.
+     * a blow that slowing down still saves the hull from, the ground ahead, a tank that is running out, and what only
+     * slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is without a place in the order.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
@@ -545,13 +545,14 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.leak_limpets",
             "hud.deepcharter.pod.limpets_crack",
             "hud.deepcharter.pod.limpets_next",
-            "hud.deepcharter.pod.limpets_hold",
+            "hud.deepcharter.pod.hard_landing",
             "hud.deepcharter.pod.void_below",
             "hud.deepcharter.pod.void_below_heavy",
             "hud.deepcharter.pod.crust_in_drop",
             "hud.deepcharter.pod.crust_in",
             "hud.deepcharter.pod.crust_ahead_drop",
             "hud.deepcharter.pod.crust_ahead",
+            "hud.deepcharter.pod.limpets_hold",
             "hud.deepcharter.pod.seepage_bleeding",
             "hud.deepcharter.pod.seepage",
             "hud.deepcharter.pod.seepage_beside",
@@ -561,7 +562,6 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.stranded",
             "hud.deepcharter.pod.low_fuel_carried",
             "hud.deepcharter.pod.low_fuel_can",
-            "hud.deepcharter.pod.hard_landing",
             "hud.deepcharter.pod.drifter_alarm",
             "hud.deepcharter.pod.overloaded_falls",
             "hud.deepcharter.pod.overloaded",
@@ -594,13 +594,17 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),
             Map.entry("hud.deepcharter.pod.water_drag", Kind.INFO),
             Map.entry("hud.deepcharter.pod.brace_working", Kind.INFO),
-            Map.entry("hud.deepcharter.pod.coolant", Kind.INFO)));
+            Map.entry("hud.deepcharter.pod.coolant", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.more", Kind.INFO)));
 
     private static Map<String, Kind> kinds(Map<String, Kind> calm) {
         Map<String, Kind> kinds = new HashMap<>(calm);
         for (String warning : URGENCY) {
-            if (kinds.put(warning, Kind.ALERT) != null) {
+            if (calm.containsKey(warning)) {
                 throw new IllegalStateException(warning + " is in URGENCY and among the calm lines");
+            }
+            if (kinds.put(warning, Kind.ALERT) != null) {
+                throw new IllegalStateException(warning + " is in URGENCY twice");
             }
         }
         if (calm.containsValue(Kind.ALERT)) {

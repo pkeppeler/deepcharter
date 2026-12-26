@@ -50,6 +50,9 @@ public final class ActionBarStepsAside {
     /** The place chosen for the line that is up, kept for as long as nothing covers it. */
     private static @Nullable Held held;
 
+    /** The last search that found no place: it is not run again until something it looked at changes. */
+    private static @Nullable Search nowhere;
+
     /** Where this frame puts the line, worked out once when vanilla's turn comes and drawn after chat. */
     private static Optional<Placed> frame = Optional.empty();
 
@@ -60,6 +63,15 @@ public final class ActionBarStepsAside {
      * chosen, which is nothing but on a GUI with no clear place.
      */
     private record Held(Component line, int guiWidth, int guiHeight, Placed placed, Set<String> over) {}
+
+    /** What a search for a place looks at. */
+    private record Search(
+            Component line,
+            int guiWidth,
+            int guiHeight,
+            List<HudKeepClear.Rect> avoid,
+            Optional<HudKeepClear.Rect> chat,
+            HudKeepClear.Rect readout) {}
 
     /** Where the moved line is drawn: its wrapped rows, the box of their backdrops, and what is filled behind. */
     private record Placed(List<Component> rows, HudKeepClear.Rect box, HudKeepClear.Rect backing) {}
@@ -137,33 +149,46 @@ public final class ActionBarStepsAside {
      * chosen again only when something comes to cover it.
      */
     private static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight, Component line) {
-        List<HudKeepClear.Rect> avoid = PlaceMarker.gauges(client, guiWidth, guiHeight, NONE);
-        avoid.addAll(VanillaToasts.stepPopups(client));
-        Optional<HudKeepClear.Rect> chat = ChatKeepsClear.showing(client, guiHeight);
+        // The readout first: with none, which is every line on foot, there is nothing more to work out.
         Optional<HudKeepClear.Rect> readout =
                 CockpitHud.plate(client, guiWidth, guiHeight).or(() -> PodStatusHud.box(client, guiWidth, guiHeight));
-        Held kept = held;
-        if (readout.isPresent()
-                && kept != null
-                && kept.guiWidth() == guiWidth
-                && kept.guiHeight() == guiHeight
-                && kept.line().equals(line)
-                && kept.over().containsAll(over(kept.placed().box(), avoid))) {
-            return Optional.of(backed(client, guiHeight, kept.placed(), chat, avoid));
+        if (readout.isEmpty()) {
+            held = null;
+            return Optional.empty();
         }
-        held = null;
         HudKeepClear.Rect own = new HudKeepClear.Rect(
                 "action bar",
                 (guiWidth - client.font.width(line)) / 2 - BACKDROP,
                 guiHeight - TEXT_ABOVE - BACKDROP,
                 client.font.width(line) + 2 * BACKDROP,
                 rowPitch(client.font));
-        if (readout.filter(own::overlaps).isEmpty()) {
+        Held kept = held;
+        boolean same = kept != null
+                && kept.guiWidth() == guiWidth
+                && kept.guiHeight() == guiHeight
+                && kept.line().equals(line);
+        if (!same && !own.overlaps(readout.get())) {
+            held = null;
+            return Optional.empty();
+        }
+        List<HudKeepClear.Rect> avoid = PlaceMarker.gauges(client, guiWidth, guiHeight, NONE);
+        avoid.addAll(VanillaToasts.stepPopups(client));
+        Optional<HudKeepClear.Rect> chat = ChatKeepsClear.showing(client, guiHeight);
+        if (kept != null && same && kept.over().containsAll(over(kept.placed().box(), avoid))) {
+            return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), chat, avoid));
+        }
+        held = null;
+        if (!own.overlaps(readout.get())) {
+            return Optional.empty();
+        }
+        Search search = new Search(line, guiWidth, guiHeight, List.copyOf(avoid), chat, readout.get());
+        if (search.equals(nowhere)) {
             return Optional.empty();
         }
         Optional<Placed> found = chosen(client, line, avoid, chat, readout.get(), guiWidth, guiHeight, own.bottom());
+        nowhere = found.isEmpty() ? search : null;
         found.ifPresent(placed -> held = new Held(line, guiWidth, guiHeight, placed, over(placed.box(), avoid)));
-        return found.map(placed -> backed(client, guiHeight, placed, chat, avoid));
+        return found.map(placed -> backed(client, guiWidth, guiHeight, placed, chat, avoid));
     }
 
     /** The names of the parts of {@code avoid} that {@code box} lies over. */
@@ -205,9 +230,11 @@ public final class ActionBarStepsAside {
     /**
      * {@code placed} with what is filled behind it: its own box, or, where chat reaches its rows, the whole column
      * from the screen's left edge to the HUD beside it, over whole rows of chat, so no piece of chat touches the line.
+     * It stops short of the HUD above and below the line, where that cuts a row of chat.
      */
     private static Placed backed(
             Minecraft client,
+            int guiWidth,
             int guiHeight,
             Placed placed,
             Optional<HudKeepClear.Rect> chat,
@@ -235,6 +262,20 @@ public final class ActionBarStepsAside {
         }
         if (right == Integer.MAX_VALUE) {
             right = Math.max(box.right(), chat.get().right());
+        }
+        // A part over or under the line that the column has come to reach ends the fill at its edge.
+        // The held item's name is not stepped round, the line being over it always, but the fill stops short of it.
+        List<HudKeepClear.Rect> overAndUnder = new ArrayList<>(avoid);
+        SeatedHotbar.drawnName(client, guiWidth, guiHeight).ifPresent(overAndUnder::add);
+        for (HudKeepClear.Rect part : overAndUnder) {
+            if (part.x() >= right || left >= part.right()) {
+                continue;
+            }
+            if (part.y() >= box.bottom()) {
+                under = Math.min(under, part.y());
+            } else if (part.bottom() <= box.y()) {
+                top = Math.max(top, part.bottom());
+            }
         }
         return new Placed(
                 placed.rows(), box, new HudKeepClear.Rect("action bar backing", left, top, right - left, under - top));
