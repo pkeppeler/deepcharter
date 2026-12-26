@@ -126,14 +126,8 @@ public record TerminalView(
     }
 
     /** This view as the answer to a press that was done. */
-    TerminalView answering(Optional<Said> said) {
+    public TerminalView answering(Optional<Said> said) {
         return new TerminalView(pos, type, feature, notices, pods, new Answer.Done(said));
-    }
-
-    /** This view as the answer to a press that was done and says {@code said}. */
-    // test-seam: the layout test answers every page with a done line, as a server would
-    public TerminalView answeringWith(Said said) {
-        return answering(Optional.of(said));
     }
 
     /** This view with nothing said of the press: for a page other than the one that was pressed. */

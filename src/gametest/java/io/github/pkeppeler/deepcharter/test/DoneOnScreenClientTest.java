@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
+import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
@@ -58,12 +59,12 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             DoneScene.open(context, places.console());
             pressSays(context, "RESTORE: ", mole + " restored for $");
 
-            DoneScene.place(context, server, places.processor(), TerminalTypes.ORE_PROCESSOR.block());
+            RefusalScene.open(
+                    context, server, places.processor(), TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
             pressSays(context, "PRESS CRATE", "Salvage crates made: ");
             require(line(context).contains("Left: "), "the line should say what spoil is left: " + line(context));
 
-            DoneScene.place(context, server, places.pump(), TerminalTypes.FUEL_PUMP.block());
-            require(context.computeOnClient(client -> client.gui.screen() instanceof FuelPumpScreen), "a pump's page");
+            RefusalScene.open(context, server, places.pump(), TerminalTypes.FUEL_PUMP, FuelPumpScreen.class);
             pressSays(context, "TANK $", "Reserve Fuel Tank packed");
 
             aClosedPageLeavesItToTheActionBar(context, places);
@@ -97,12 +98,16 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
             client.gui.setScreen(TerminalScreens.create(pressed.view()));
         });
+        awaitTugOnTheActionBar(context);
+        require(line(context).isEmpty(), "the page opened since says " + line(context));
+    }
+
+    private static void awaitTugOnTheActionBar(ClientGameTestContext context) {
         ClientWait.until(
                 context,
                 "the tug's line on the action bar",
                 client -> actionBar(client).startsWith("Tug "),
                 client -> "the action bar says '" + actionBar(client) + "'");
-        require(line(context).isEmpty(), "the page opened since says " + line(context));
     }
 
     /** Presses {@code button}, and waits for {@code words} on the page, which the action bar does not get too. */
@@ -132,11 +137,7 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
                     new TerminalActionPayload(places.console(), HangarTerminal.BUY_TUG, new CompoundTag()));
             client.gui.setScreen(null);
         });
-        ClientWait.until(
-                context,
-                "the tug's line on the action bar",
-                client -> actionBar(client).startsWith("Tug "),
-                client -> "the action bar says '" + actionBar(client) + "'");
+        awaitTugOnTheActionBar(context);
         require(context.computeOnClient(client -> client.gui.screen() == null), "no answer to a press opens a page");
     }
 
