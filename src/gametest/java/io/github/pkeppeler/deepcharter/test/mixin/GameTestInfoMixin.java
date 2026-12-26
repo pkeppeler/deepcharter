@@ -66,8 +66,9 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     }
 
     /**
-     * Vanilla finishes a failed test on its next tick and then ticks it once more, so a body that runs every tick ran
-     * again on what its own cleanup had discarded, and that second failure was the one reported (#2610).
+     * Vanilla's {@code GameTestInfo.tick} calls {@code finish} for a failed test on its next tick and then still calls
+     * {@code tickInternal}: a body that runs every tick ran again on what its own cleanup had discarded, and that
+     * second failure was the one reported (#2610).
      */
     @WrapOperation(
             method = "tick",
