@@ -1101,7 +1101,12 @@ public class UndertowTest {
                 },
                 pool -> {
                     int down = pool.floor().getY() - pod[0].getBlockY();
-                    expect(helper, pool.ticks() < LONGEST, "the Mole should be down, it is %s rows down", down);
+                    expect(
+                            helper,
+                            pool.ticks() < LONGEST,
+                            "the Mole is %s rows down, and the pod in the open was coiled: %s",
+                            down,
+                            took[0]);
                     expect(helper, does(pod[0]) != Does.PULLS && does(pod[0]) != Does.COILS, "the bore shelters it");
                     took[0] |= does(open[0]) == Does.COILS;
                     if (down >= UndertowPool.BED - 1) {

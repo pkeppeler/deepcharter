@@ -117,6 +117,7 @@ public final class UndertowPool {
         TestTicks.each(helper, () -> {
             if (made[0] != null) {
                 made[0].ticks++;
+                made[0].breathe();
                 each.accept(made[0]);
                 return;
             }
@@ -241,6 +242,14 @@ public final class UndertowPool {
         Vec3 place = at(dx, dz);
         DrawSources.addDecoy(level, place, 2 * HALF, level.getGameTime() + lasting);
         return place;
+    }
+
+    /**
+     * Fills everyone's lungs: a stock cab leaks here, and its crew drown after about a minute. With them gone it goes to
+     * sleep, and a test whose first draw missed the pod would wait for nothing.
+     */
+    private void breathe() {
+        people.forEach(person -> person.player().setAirSupply(person.player().getMaxAirSupply()));
     }
 
     /** Takes everyone and every pod out and ends the test. */
