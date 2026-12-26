@@ -93,11 +93,7 @@ public class TerminalWaresTest {
                 seen.add(key);
                 boolean sold = wares.stream().anyMatch(ware -> ware.action().equals(action));
                 if (NOT_A_SALE.containsKey(key)) {
-                    expect(
-                            helper,
-                            !sold,
-                            "%s is named as no sale but is a ware: drop it from the list",
-                            key);
+                    expect(helper, !sold, "%s is named as no sale but is a ware: drop it from the list", key);
                 } else {
                     expect(
                             helper,
@@ -178,8 +174,8 @@ public class TerminalWaresTest {
             expect(
                     helper,
                     TerminalWares.of(TerminalTypes.UPGRADE_TERMINAL).stream()
-                            .anyMatch(known -> known.id().equals(ware)
-                                    && known.action().equals(UpgradeTerminal.BUY)),
+                            .anyMatch(known ->
+                                    known.id().equals(ware) && known.action().equals(UpgradeTerminal.BUY)),
                     "the upgrade terminal sells the %s track with no line",
                     track.id());
         }

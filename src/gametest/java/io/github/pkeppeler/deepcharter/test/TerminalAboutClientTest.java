@@ -7,8 +7,12 @@ import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
@@ -24,25 +28,21 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
-import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
-import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
-import io.github.pkeppeler.deepcharter.colony.Building;
-import io.github.pkeppeler.deepcharter.colony.FuseSale;
-import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
-import java.util.stream.Stream;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -155,21 +155,18 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 BlockPos.ZERO,
                 TerminalTypes.UPGRADE_TERMINAL.id(),
                 Optional.<TerminalFeature>of(new UpgradeView(
-                        Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)),
-                        false,
-                        List.of())),
+                        Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)), false, List.of())),
                 List.of(),
                 PodChoice.NONE);
         context.setScreen(() -> new UpgradeScreen(terminal));
-        UpgradeScreen screen =
-                context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+        UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
         context.runOnClient(client -> screen.resize(size[0], size[1]));
         Set<String> seen = new HashSet<>();
         for (ComponentTrack track : ComponentTrack.values()) {
             context.runOnClient(client -> UpgradeShown.reveal(screen, track));
-            String name = context.computeOnClient(client -> Component.translatable(
-                            "deepcharter.upgrade.track." + track.id())
-                    .getString());
+            String name =
+                    context.computeOnClient(client -> Component.translatable("deepcharter.upgrade.track." + track.id())
+                            .getString());
             context.clickScreenButton(name + "  T0");
             ClientChecks.requireNone(
                     "the upgrade terminal, " + track.id() + at,
@@ -197,9 +194,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         if (saying < 2) {
             return Optional.of("only " + saying + " rows say '" + line + "'");
         }
-        List<String> drawn = DrawnText.of(screen).stream()
-                .map(DrawnText.Drawn::text)
-                .toList();
+        List<String> drawn =
+                DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
         String first = line.substring(0, Math.min(20, line.length()));
         if (drawn.stream().anyMatch(text -> text.startsWith(first))) {
             return Optional.of("the page still draws the line '" + first + "' with no row pointed at");
