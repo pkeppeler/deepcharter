@@ -222,8 +222,10 @@ public class HaulerFoundScenario extends EvidenceScenario {
         for (int i = 0; i < TOW_FRAMES; i++) {
             singleplayer.getServer().runOnServer(server -> {
                 Vec3 towed = podOnServer(server, found).position();
-                aim(server, GameType.SPECTATOR, towed.add(9, 5, 9), towed.add(0, 3.5, 0));
+                // arrived-ok: follows the towed pod block by block, in chunks the player already holds
+                aim(server, GameType.SPECTATOR, towed.add(10, 9, 10), towed.add(0, 7, 0));
             });
+            context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
             frames(context, 1);
             if (i == TOW_FRAMES / 2) {
                 screenshot(context, "hauler-under-tow");
@@ -278,7 +280,7 @@ public class HaulerFoundScenario extends EvidenceScenario {
                     .getEntitiesOfClass(PodEntity.class, new AABB(scene.upgrade()).inflate(24))
                     .forEach(PodEntity::discard);
             PodEntity pod = TestEntities.create(type, player.level());
-            pod.setPos(player.position().add(0, 0, 6));
+            pod.setPos(player.position().add(0, 0, 5));
             player.level().addFreshEntity(pod); // arrived-ok: nobody has moved
             ScannerPods.fit(server, player, pod, ComponentTrack.LIGHTS, 1);
             if (tier > 0) {
@@ -326,7 +328,15 @@ public class HaulerFoundScenario extends EvidenceScenario {
         }
     }
 
+    /** Clears the screen of what is not the find's, twice: hiding the objective says so on the action bar. */
     private static void settle(ClientGameTestContext context) {
+        quiet(context);
+        context.waitTicks(LINE_TICKS); // tick-wait: the line fades and a slip slides out
+        quiet(context);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the view settles
+    }
+
+    private static void quiet(ClientGameTestContext context) {
         context.runOnClient(client -> {
             TransmissionOverlay.reset();
             client.gui.hud.getChat().clearMessages(false);
@@ -337,7 +347,6 @@ public class HaulerFoundScenario extends EvidenceScenario {
                 ObjectiveHud.toggle();
             }
         });
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the view settles
     }
 
     private static ServerPlayer player(MinecraftServer server) {
