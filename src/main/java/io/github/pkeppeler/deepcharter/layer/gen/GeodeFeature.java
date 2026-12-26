@@ -34,10 +34,10 @@ import org.jspecify.annotations.Nullable;
  * The geodes of layer 5's Geode Fields (#2563): closed hollow balls in the rock, a pale shell round a lining of crystal
  * round open space. Nothing of one shows from outside, so a crew finds them by the scanner's caves or by chance.
  *
- * <p>The zone is cut into cells of {@code spacing} by {@code spacing} columns and {@code level_rows} rows, and each cell
- * holds at most one geode, drawn from the world's seed and the cell alone. A chunk draws every geode that can reach it
- * and writes the part that lies in it, so a geode is whole across chunk sides while every chunk still writes only its
- * own blocks, in whatever order they come (ADR 0088).
+ * <p>The zone is cut into cells of {@code spacing} by {@code spacing} columns and {@code level_rows} rows, and each
+ * cell holds at most one geode, drawn from the world's seed and the cell alone. A chunk draws every geode that can
+ * reach it and writes the part that lies in it, so a geode is whole across chunk sides while every chunk still writes
+ * only its own blocks, in whatever order they come (ADR 0088).
  *
  * <p>It runs before the zone fill, so ore and hazards roll in the rock that is left. It changes only the layer's rock.
  *

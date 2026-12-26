@@ -64,8 +64,8 @@ public class OrePriceTooltipTest {
     /**
      * #1445: the processor lists the ores by price, dearest first, and the order is read from the values, so a price
      * change keeps it right. Every ore is in it once. Cicatrium, the user's pick for the most valuable, leads the ores
-     * of layers 1 and 2; layer 3's Fermium and Mendelevium (#1685) layer 4's Nobelium and Lawrencium (#2162) and layer 5's
-     * Emerald and Ruby (#2563) sell for more.
+     * of layers 1 and 2; layer 3's Fermium and Mendelevium (#1685) layer 4's Nobelium and Lawrencium (#2162) and layer
+     * 5's Emerald and Ruby (#2563) sell for more.
      */
     @GameTest
     public void theOresByPriceRunFromTheDearestAndCicatriumLeadsTheUpperLayers(GameTestHelper helper) {

@@ -153,6 +153,7 @@ src/main/resources/data/deepcharter/worldgen/noise/hollows_floor.json	surface la
 src/main/resources/data/deepcharter/worldgen/noise/hollows_shelf_lower.json	surface layer_1 layer_2 layer_3 layer_4 layer_5
 src/main/resources/data/deepcharter/worldgen/noise/hollows_shelf_upper.json	surface layer_1 layer_2 layer_3 layer_4 layer_5
 src/main/resources/data/deepcharter/worldgen/noise/lattice_exchange.json	surface layer_1 layer_2 layer_3 layer_4 layer_5
+src/main/resources/data/deepcharter/worldgen/noise/lattice_faults.json	surface layer_1 layer_2 layer_3 layer_4 layer_5
 src/main/resources/data/deepcharter/worldgen/noise/lattice_floor.json	surface layer_1 layer_2 layer_3 layer_4 layer_5
 src/main/resources/data/deepcharter/worldgen/noise/lattice_pillars.json	surface layer_1 layer_2 layer_3 layer_4 layer_5
 src/main/resources/data/deepcharter/worldgen/noise/lattice_roof.json	surface layer_1 layer_2 layer_3 layer_4 layer_5

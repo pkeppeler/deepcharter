@@ -52,8 +52,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
- * Evidence scenario "lattice-looks" (#2563): the looks of layer 5's rock and crystal that the user picks from, each in the
- * same place of each zone of a world as it generates, once with a lit pod and once by the crystal's own light.
+ * Evidence scenario "lattice-looks" (#2563): the looks of layer 5's rock and crystal that the user picks from, each in
+ * the same place of each zone of a world as it generates, once with a lit pod and once by the crystal's own light.
  */
 public class LatticeLooksScenario extends EvidenceScenario {
     private static final int LAYER = 5;

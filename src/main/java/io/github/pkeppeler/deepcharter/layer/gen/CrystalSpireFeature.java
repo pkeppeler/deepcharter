@@ -25,9 +25,9 @@ import net.minecraft.world.level.levelgen.RandomSupport;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
 /**
- * The spires of layer 5's Singing Halls (#2563): tapered shafts of crystal, a little out of true, that stand on a hall's
- * floor or hang from its roof, with points round the foot of each. It looks up or down a column of the zone for the
- * hall's floor or roof, so it places nothing where there is no hall.
+ * The spires of layer 5's Singing Halls (#2563): tapered shafts of crystal, a little out of true, that stand on a
+ * hall's floor or hang from its roof, with points round the foot of each. It looks up or down a column of the zone for
+ * the hall's floor or roof, so it places nothing where there is no hall.
  *
  * <p>A spire is cut off at its chunk's sides, and its middle keeps clear of them, so a chunk writes and reads only its
  * own blocks (ADR 0088).

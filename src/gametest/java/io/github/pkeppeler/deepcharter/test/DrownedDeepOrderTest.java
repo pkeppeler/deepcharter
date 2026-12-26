@@ -21,7 +21,8 @@ import org.slf4j.LoggerFactory;
  * a neighbour's cells across the chunk side, and that neighbour may or may not have flooded yet; a geode of layer 5 is
  * drawn by every chunk it reaches. {@code campaign_full} and {@code campaign_sample} generate the same blocks down to
  * Y -1312 ({@link StrataPrefillTest}), so each pair is loaded
- * west chunk first in one and east chunk first in the other, and every block of the two layers in both chunks is compared.
+ * west chunk first in one and east chunk first in the other, and every block of the two layers in both chunks is
+ * compared.
  * Run red: a fill that took a neighbour's water for "no way out" placed lava, or not, by the order.
  */
 public class DrownedDeepOrderTest {

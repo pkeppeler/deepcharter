@@ -140,7 +140,8 @@ public class BreachWaterTest {
 
     /**
      * Pods drill the crust of one pool, a column each by {@code across}, all but the first {@code wait} ticks after the
-     * one before; once every pod is through, the first flies back up into the pool. The shaft is dry on every tick of it.
+     * one before; once every pod is through, the first flies back up into the pool. The shaft is dry on every tick of
+     * it.
      */
     private static void dive(GameTestHelper helper, int x, Block crust, int[] across, int wait) {
         Pool pool = new Pool(helper.getLevel(), x, crust);

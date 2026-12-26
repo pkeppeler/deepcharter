@@ -89,7 +89,8 @@ public class OreHostTest {
 
     /**
      * The rocks of {@code layer} that hold most of its ore, so ore must be found in each: the rows of green shale at
-     * layer 1's floor and layer 3's top, of basalt at layer 4's top and of siltstone at layer 5's, are few, so a sample may hold none.
+     * layer 1's floor and layer 3's top, of basalt at layer 4's top and of siltstone at layer 5's, are few, so a
+     * sample may hold none.
      */
     private static Set<Host> mainHosts(int layer) {
         return layer == 1 ? Set.of(Host.HARDPAN, Host.PACKED_SHALE, Host.BLACK_SHALE) : Set.of(expectedHost(layer));

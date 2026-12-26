@@ -12,9 +12,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Keeps the Basin's water over its breach ({@link BreachWater}, ADR 0286). Every step a fluid takes, looks for or is fed
- * by asks this one method whether the two cells are joined, so a wall there is a wall to all of it. The row is asked
- * first, so anywhere else a fluid pays two comparisons.
+ * Keeps the Basin's water over its breach ({@link BreachWater}, ADR 0286). Every step a fluid takes, looks for or is
+ * fed by asks this one method whether the two cells are joined, so a wall there is a wall to all of it. The row is
+ * asked first, so anywhere else a fluid pays two comparisons.
  */
 @Mixin(FlowingFluid.class)
 abstract class FlowingFluidMixin {

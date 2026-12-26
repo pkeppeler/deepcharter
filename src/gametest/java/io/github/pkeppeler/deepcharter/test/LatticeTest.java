@@ -66,7 +66,10 @@ public class LatticeTest {
     private static final class Cells {
         final int low;
         final int rows;
-        /** Cells with nothing in them to stop a pod, and cells no stock drill opens. Lava is neither: a bore crosses it. */
+        /**
+         * Cells with nothing in them to stop a pod, and cells no stock drill opens. Lava is neither: a bore crosses
+         * it.
+         */
         final BitSet open = new BitSet();
 
         final BitSet shut = new BitSet();
@@ -206,8 +209,8 @@ public class LatticeTest {
     }
 
     /**
-     * The Singing Halls have room for #929's arena: in the clearing of a cell of chunks, where no spire grows, a box with
-     * nothing solid in it.
+     * The Singing Halls have room for #929's arena: in the clearing of a cell of chunks, where no spire grows, a box
+     * with nothing solid in it.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aClearingHasRoomForAnArena(GameTestHelper helper) {
@@ -307,7 +310,9 @@ public class LatticeTest {
         });
     }
 
-    /** No lava, gas or Company Rock stands on a face of the open space, so none runs down a well or hides the crystal. */
+    /**
+     * No lava, gas or Company Rock stands on a face of the open space, so none runs down a well or hides the crystal.
+     */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void noHazardStandsOnAFace(GameTestHelper helper) {
         whenLoaded(helper, () -> {
