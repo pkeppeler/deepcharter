@@ -250,6 +250,8 @@ public final class PodTowing {
         TOWED_TOWS,
         ALREADY_TOWING,
         TOO_HEAVY_FOR_TUG,
+        /** Growth holds it to the ground ({@link PodGrowth}). */
+        GROWN_IN,
         UNREADABLE;
 
         /** The refusal's line, with the figures of {@code towed} where it names them. */
@@ -406,6 +408,9 @@ public final class PodTowing {
         // A written-off wreck is kept only for what cannot be read, so it says the same.
         if (!towerReadable || !towedReadable || PodEvents.WRITTEN_OFF.invoker().isWrittenOff(towed)) {
             return Optional.of(Refusal.UNREADABLE);
+        }
+        if (PodGrowth.holds(towed)) {
+            return Optional.of(Refusal.GROWN_IN);
         }
         if (isTowed(towed)) {
             return Optional.of(Refusal.ALREADY_TOWED);

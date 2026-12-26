@@ -103,6 +103,30 @@
     "ogg_sha256": "7d1c071db1d595861fdad7a09a57a8a7577637d6d50e43369e78b9ca66c1ff66",
     "pcm_sha256": "6e4af9872de6af0fdd72d41b4849514e27330671a7fdffac50e989f3c144c1d9"
   },
+  "creature/hush_hold": {
+    "ogg_sha256": "9f5d03ba74668b6615be4e9291e0b64e03ba057de0b182b412589fdd353b6217",
+    "pcm_sha256": "a60dc11a6fe9f655503a67cb960f8816295d215ecc9108898cd5da64800d6350"
+  },
+  "creature/hush_let_go": {
+    "ogg_sha256": "a5430ebf9476e5d80c8080c6dd18908da05801a2b41c0cf5712e9ac44f1494ba",
+    "pcm_sha256": "fd6fef2022255f0f12d32a6770e4da8d27bc0045b8aa1992d796b6b39c9585bb"
+  },
+  "creature/hush_lower": {
+    "ogg_sha256": "5b7d3059b6073e8dfaa5ea741a0ddc60480f2d690ed253a5b14b150a616e842f",
+    "pcm_sha256": "8b975c6d17440eb29fac7526914a3acf8b3b08595748890d7a7ac380e762b64d"
+  },
+  "creature/hush_recoil": {
+    "ogg_sha256": "dc4b4ab56d75c5731c0fffc005c00893659ece786fa9e497861cf10a7222a0e1",
+    "pcm_sha256": "3b3784321f1d751cf0ec852953bf15ee0809afc89fc26b2701500e628fc86186"
+  },
+  "creature/hush_ripple": {
+    "ogg_sha256": "026df0edcdc14aacf222efa928973ce2d105bc5b683d695c0d90e05ef831cebe",
+    "pcm_sha256": "576e1722737607251254fddd4c676b5e4f5eabb138ee61aa96c9782becdeafa9"
+  },
+  "creature/hush_strand": {
+    "ogg_sha256": "9668553403f454a53b4eb2cba5b0f081850478e787917c5642281134a21ed002",
+    "pcm_sha256": "ec6acc6e3be19eef6dc216ec8425b805cac7d728259ca8bd1ac95caf31a209bc"
+  },
   "creature/lampless_death": {
     "ogg_sha256": "792d50ab3c1380388832dd9cf88419b5f77d5979a5180770e782562382f3aa2c",
     "pcm_sha256": "90f986b3735978f0dcb72058e3b41ed01e9a31de093ce90b07c6008f2773f32b"
