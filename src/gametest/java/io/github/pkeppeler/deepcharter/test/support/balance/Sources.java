@@ -79,7 +79,8 @@ public final class Sources {
             return dug(ware, source.substring(FILL.length())) ? new Rule.Counted() : null;
         }
         return switch (source) {
-            case FEATURE + "deepcharter:claim_cave_ores" -> onWalls(ware) ? new Rule.Counted() : null;
+            case FEATURE + "deepcharter:claim_cave_ores", FEATURE + "deepcharter:deep_claim_cave_ores" ->
+                onWalls(ware) ? new Rule.Counted() : null;
             // Each wreck bay has one locker, and the Badger's shrine one block. The restore takes the catalyst.
             case "the loot table deepcharter:chests/wreck_locker" -> lyingAtTheWreck(2, Chassis.PROSPECTOR, ware, most);
             case FEATURE + "deepcharter:badger_shrine" -> lyingAtTheWreck(3, Chassis.BADGER, ware, most);

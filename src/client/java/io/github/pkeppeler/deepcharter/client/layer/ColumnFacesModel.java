@@ -13,6 +13,8 @@ import net.fabricmc.fabric.api.client.model.loading.v1.CustomUnbakedBlockStateMo
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.util.TriState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -25,7 +27,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
@@ -40,8 +44,9 @@ import org.jspecify.annotations.Nullable;
  * touches and a wall one block thick is as closed as a cube. A groove goes on into the next block's where that is open
  * to the same side, and ends at a wall otherwise: the neighbour there leaves out the face it has towards a full cube.
  * Where two open sides meet at an edge that more rock stands across, a post fills the groove's corner, or the two would
- * part along that edge. The columns keep only the faces that look towards an open side, and rock with no open side
- * and no lava beside it draws nothing.
+ * part along that edge. A block that fills only part of its cell, as a slab does, leaves out its face against the
+ * rock: the rock draws it, or the groove would show into that block. The columns keep only the faces that look towards
+ * an open side, and rock with no open side and no lava beside it draws nothing.
  */
 final class ColumnFacesModel implements BlockStateModel {
     private static final Direction[] SIDES = Direction.values();
@@ -138,12 +143,18 @@ final class ColumnFacesModel implements BlockStateModel {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         int open = 0;
         int lava = 0;
+        int partial = 0;
         for (Direction side : SIDES) {
             BlockState beside = level.getBlockState(at.setWithOffset(pos, side));
             if (isLava(beside)) {
                 lava |= bit(side);
             } else if (isOpen(beside, at)) {
                 open |= bit(side);
+                // Air, water and what a block entity draws have no model to take a face from.
+                if (beside.getRenderShape() == RenderShape.MODEL
+                        && !Block.shouldRenderFace(beside, state, side.getOpposite())) {
+                    partial |= bit(side);
+                }
             }
         }
         if ((open | lava) == 0) {
@@ -155,7 +166,12 @@ final class ColumnFacesModel implements BlockStateModel {
                 light[side.ordinal()] = LightCoordsUtil.getLightCoords(level, at.setWithOffset(pos, side));
             }
         }
-        int cast = zoneCast(RockTint.of(state, pos.getY()), RockTint.homeOf(state));
+        for (Direction side : SIDES) {
+            if (has(partial, side)) {
+                neighboursFace(emitter, level, pos, side, random, light[side.ordinal()]);
+            }
+        }
+        int cast = ARGB.opaque(RockTint.columnCast(pos.getY())); // colour-ok: a rock tint
         emitter.pushTransform(quad -> {
             quad.multiplyColor(cast);
             return true;
@@ -189,17 +205,43 @@ final class ColumnFacesModel implements BlockStateModel {
                         && pos.getY() <= CampaignBands.LAYER_3.maxY());
     }
 
-    /**
-     * The colour that turns the columns' own, the Garden's basalt, into that of the zone a rock's height is in: the
-     * zone's tint over the rock's home tint, its brightest channel left whole, so the core keeps the cast its cubes
-     * have (#1551). White for a rock with no tint, the lining.
-     */
-    private static int zoneCast(int zone, int home) {
-        float red = (float) ARGB.red(zone) / ARGB.red(home);
-        float green = (float) ARGB.green(zone) / ARGB.green(home);
-        float blue = (float) ARGB.blue(zone) / ARGB.blue(home);
-        float most = Math.max(red, Math.max(green, blue));
-        return ARGB.colorFromFloat(1f, red / most, green / most, blue / most); // colour-ok: a ratio of two rock tints
+    /** Draws the face that the block at {@code side} of {@code pos} leaves out against this rock (#2494). */
+    private static void neighboursFace(
+            QuadEmitter emitter,
+            BlockAndTintGetter level,
+            BlockPos pos,
+            Direction side,
+            RandomSource random,
+            int light) {
+        BlockPos next = pos.relative(side);
+        BlockState beside = level.getBlockState(next);
+        Direction towards = side.getOpposite();
+        Minecraft client = Minecraft.getInstance();
+        emitter.pushTransform(quad -> {
+            if (quad.cullFace() != towards) {
+                return false;
+            }
+            if (quad.tintIndex() >= 0) {
+                // Left to the game, the index would be read as this rock's tint.
+                BlockTintSource tint = client.getBlockColors().getTintSource(beside, quad.tintIndex());
+                if (tint != null) {
+                    int own = tint.colorInWorld(beside, level, next);
+                    quad.multiplyColor(ARGB.opaque(own)); // colour-ok: the block's own tint
+                }
+                quad.tintIndex(-1);
+            }
+            quad.translate(side.getStepX(), side.getStepY(), side.getStepZ())
+                    .cullFace(null)
+                    .ambientOcclusion(TriState.FALSE)
+                    .minLightmap(light);
+            return true;
+        });
+        random.setSeed(beside.getSeed(next));
+        client.getModelManager()
+                .getBlockStateModelSet()
+                .get(beside)
+                .emitQuads(emitter, level, next, beside, random, face -> face != towards);
+        emitter.popTransform();
     }
 
     /** Whether a rock's side towards {@code pos} can be seen from there. */

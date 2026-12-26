@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.hangar.WriteOff;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -194,13 +196,15 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         List<String> tow = pod.gone() ? List.of() : wrap(tow(pod));
         List<String> place = pod.lies()
                 .filter(at -> !at.home())
-                .map(at -> wrap(tow(pod).append(" ")
-                        .append(Component.translatable(
-                                "screen.deepcharter.hangar.write_off.lies", at.x(), at.z(), at.depth()))))
+                .map(at -> wrap(tow(pod).append(" ").append(lies(at))))
                 .orElse(tow);
+        List<String> price = pod.gone() ? List.of() : wrap(towPrice(pod));
         int room = (bottom - top()) / lineHeight();
-        for (List<List<String>> all :
-                List.of(List.of(needed, place, account()), List.of(needed, place), List.of(needed, tow))) {
+        for (List<List<String>> all : List.of(
+                List.of(needed, place, account()),
+                List.of(needed, place),
+                List.of(needed, tow),
+                List.of(needed, price))) {
             List<String> lines = all.stream().flatMap(List::stream).toList();
             if (lines.size() <= room) {
                 return lines;
@@ -227,14 +231,42 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     }
 
     /** What the tow costs instead, or at the console the restore alone. */
-    private static MutableComponent tow(HangarView.Lost pod) {
+    private MutableComponent tow(HangarView.Lost pod) {
+        if (isHome(pod)) {
+            return Component.translatable(
+                    "screen.deepcharter.hangar.write_off.home", Money.format(HangarPrices.restoringOwn(pod.depth())));
+        }
+        MutableComponent tow =
+                Component.translatable("screen.deepcharter.hangar.write_off.tow", Money.format(towedCost(pod)));
+        return belowLayerOne(pod)
+                ? tow.append(" ").append(Component.translatable("screen.deepcharter.hangar.write_off.tow_fuel"))
+                : tow;
+    }
+
+    /** {@link #tow} as its price alone, for where the whole line has no room (#2439). */
+    private static Component towPrice(HangarView.Lost pod) {
         return isHome(pod)
                 ? Component.translatable(
-                        "screen.deepcharter.hangar.write_off.home",
+                        "screen.deepcharter.hangar.write_off.home_price",
                         Money.format(HangarPrices.restoringOwn(pod.depth())))
-                : Component.translatable(
-                        "screen.deepcharter.hangar.write_off.tow",
-                        Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(pod.depth())));
+                : Component.translatable("screen.deepcharter.hangar.write_off.tow_price", Money.format(towedCost(pod)));
+    }
+
+    private static long towedCost(HangarView.Lost pod) {
+        return HangarPrices.tug() + HangarPrices.restoringOwn(pod.depth());
+    }
+
+    /** Whether the wreck lies, as far as is known, below layer 1's floor. */
+    private boolean belowLayerOne(HangarView.Lost pod) {
+        int lies = pod.lies().map(HangarView.Lies::depth).orElse(pod.depth());
+        return lies > LayerChain.topDepth(Objects.requireNonNull(minecraft.level, "a console is used in a world"), 2);
+    }
+
+    /** Where the wreck lies now. */
+    private static Component lies(HangarView.Lies at) {
+        return at.depth() == 0
+                ? Component.translatable("screen.deepcharter.hangar.write_off.lies_above_ground", at.x(), at.z())
+                : Component.translatable("screen.deepcharter.hangar.write_off.lies", at.x(), at.z(), at.depth());
     }
 
     /** The account and the debt; none without a charter. */
