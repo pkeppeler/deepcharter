@@ -35,6 +35,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -92,19 +93,28 @@ public final class Undertow {
     }
 
     /** The lairs that were awake when the server stopped are awake again. */
-    private static void wakeAgain(MinecraftServer server) {
+    // test-seam: a test stops one lair as a server does and wakes it so again
+    public static void wakeAgain(MinecraftServer server) {
         for (GlobalPos lair : UndertowData.awake(server)) {
             ServerLevel level = server.getLevel(lair.dimension());
-            if (level != null) {
+            if (level != null && near(level, Vec3.atCenterOf(lair.pos())).isEmpty()) {
                 rouse(level, lair.pos());
             }
         }
     }
 
-    /** Wakes it at {@code at}, unless it is awake there already. */
+    /**
+     * Wakes it at {@code at}, unless it is awake so near that the two would share water: it is one creature, and a pod
+     * between two lairs would be in both.
+     */
     // test-seam: the tests of the fight wake it without a crew's hand on what it guards
     public static void wake(ServerLevel level, BlockPos at) {
-        if (near(level, Vec3.atCenterOf(at)).isEmpty() && rouse(level, at)) {
+        double apart = 2 * UndertowTuning.DEFAULT.lairBlocks();
+        boolean taken = awake(level).stream()
+                .anyMatch(fight -> Mth.square(fight.lair().getX() - at.getX())
+                                + Mth.square(fight.lair().getZ() - at.getZ())
+                        < apart * apart);
+        if (!taken && rouse(level, at)) {
             UndertowData.setAwake(level.getServer(), GlobalPos.of(level.dimension(), at), true);
             DeepCharter.LOGGER.info(
                     "The Undertow wakes at {} in {}", at, level.dimension().identifier());
@@ -123,13 +133,31 @@ public final class Undertow {
     }
 
     /** One tick of every lair of {@code level}. */
-    // test-seam: a test measures what it costs
-    public static void tick(ServerLevel level) {
+    private static void tick(ServerLevel level) {
         for (UndertowFight fight : List.copyOf(awake(level))) {
-            if (!fight.tick(level)) {
-                end(level, fight);
-            }
+            tick(level, fight);
         }
+    }
+
+    private static void tick(ServerLevel level, UndertowFight fight) {
+        if (!fight.tick(level)) {
+            end(level, fight);
+        }
+    }
+
+    /** One tick of the lair near {@code at}, and of no other. */
+    // test-seam: a test measures what it costs
+    public static void tick(ServerLevel level, Vec3 at) {
+        near(level, at).ifPresent(fight -> tick(level, fight));
+    }
+
+    /** Forgets the lair near {@code at} as a server that stops does: it stays saved as awake. */
+    // test-seam: a server stops only once in a run
+    public static void forget(ServerLevel level, Vec3 at) {
+        near(level, at).ifPresent(fight -> {
+            fight.vanish();
+            AWAKE.getOrDefault(level.dimension(), new ArrayList<>()).remove(fight);
+        });
     }
 
     /**
@@ -149,16 +177,20 @@ public final class Undertow {
         Charters.readableCharterOf(server, pilot.getUUID()).map(Charter::id).ifPresent(charter -> {
             UndertowData.Record record = UndertowData.of(server, charter);
             if (!record.heard() && !record.isBeaten()) {
-                UndertowData.update(server, charter, was -> new UndertowData.Record(was.driven(), true));
                 wake(level, pod.blockPosition());
+                // Heard only where it came: awake a little way off, it has not heard this charter's drill.
+                if (stirsRound(pod)) {
+                    UndertowData.update(server, charter, was -> new UndertowData.Record(was.driven(), true));
+                }
             }
         });
     }
 
     /**
      * Whether what lies at {@code at} is not yet {@code taker}'s to take: their charter has not driven the Undertow
-     * down. Asking wakes it there and tells them why. What lies in the Basin and gates the upgrade ladder asks this
-     * before it is broken or picked up.
+     * down. Asking wakes it there and tells them why; where it is awake a little way off, that is where they must go.
+     * Nobody without a charter can take it, and it does not wake for them. What lies in the Basin and gates the upgrade
+     * ladder asks this before it is broken or picked up.
      */
     // test-seam: the Lymphium that it guards comes with the Hauler (#2550), whose PR calls this
     public static boolean guards(ServerPlayer taker, BlockPos at) {
@@ -171,7 +203,15 @@ public final class Undertow {
                 || charter.filter(id -> UndertowData.of(server, id).isBeaten()).isPresent()) {
             return false;
         }
+        if (charter.isEmpty()) {
+            UndertowFight.tell(taker, Component.translatable("creature.deepcharter.undertow_no_charter"));
+            return true;
+        }
         wake(level, at);
+        if (near(level, Vec3.atCenterOf(at)).isEmpty()) {
+            UndertowFight.tell(taker, Component.translatable("creature.deepcharter.undertow_elsewhere"));
+            return true;
+        }
         int pressure = DepthRatings.forLayer(LAYER).orElseThrow().of(RatingAxis.PRESSURE);
         UndertowFight.tell(
                 taker,

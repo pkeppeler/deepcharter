@@ -12,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.GlobalPos;
@@ -25,7 +24,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 /**
  * How far each charter has driven the Undertow down, and where it is awake (#922), saved with the world, so that a crew
  * that dies, leaves or stops the server finds it as far down as it was. A charter with no record has not met it. Data
- * of another version loads as unreadable and is written back unchanged.
+ * of another version loads as unreadable and is written back unchanged: what is done meanwhile counts until the server
+ * stops, so that the fight can be won, and is then forgotten.
  */
 public final class UndertowData extends SavedData {
     public static final int VERSION = 1;
@@ -81,6 +81,8 @@ public final class UndertowData extends SavedData {
             new SavedDataType<>(ID, UndertowData::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     private final SavedState<Live> state;
+    /** What counts while the saved data cannot be read. */
+    private final Live meanwhile = new Live(new LinkedHashMap<>(), new LinkedHashSet<>());
 
     public UndertowData() {
         this.state = SavedState.fresh(ID, VERSION, new Live(new LinkedHashMap<>(), new LinkedHashSet<>()));
@@ -102,52 +104,50 @@ public final class UndertowData extends SavedData {
         });
     }
 
-    /** The world's record if it can be read; otherwise empty, after logging that once. Never throws. */
-    private static Optional<UndertowData> readable(MinecraftServer server) {
-        UndertowData data = server.getDataStorage().computeIfAbsent(TYPE);
-        return data.state.isReadable() ? Optional.of(data) : Optional.empty();
+    /** The world's record. Never throws. */
+    private static UndertowData in(MinecraftServer server) {
+        return server.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    /** What {@code charter} has done. Data that cannot be read says nothing yet: it wakes, and can be driven down. */
+    /** What counts now: what is saved, or, when that cannot be read (logged once), what was done since. */
+    private Live live() {
+        return state.isReadable() ? state.orThrow() : meanwhile;
+    }
+
+    /** What {@code charter} has done. */
     public static Record of(MinecraftServer server, CharterId charter) {
-        return readable(server)
-                .map(data -> data.state.orThrow().records().getOrDefault(charter, Record.NONE))
-                .orElse(Record.NONE);
+        return in(server).live().records().getOrDefault(charter, Record.NONE);
     }
 
     /** Changes what {@code charter} has done. */
     // test-seam: a test of the end of a fight begins near it
     public static void update(MinecraftServer server, CharterId charter, UnaryOperator<Record> change) {
-        readable(server).ifPresent(data -> {
-            Map<CharterId, Record> records = data.state.orThrow().records();
-            Record before = records.getOrDefault(charter, Record.NONE);
-            Record after = change.apply(before);
-            if (!after.equals(before)) {
-                records.put(charter, after);
-                data.setDirty();
-            }
-        });
+        UndertowData data = in(server);
+        Map<CharterId, Record> records = data.live().records();
+        Record before = records.getOrDefault(charter, Record.NONE);
+        Record after = change.apply(before);
+        if (!after.equals(before)) {
+            records.put(charter, after);
+            data.setDirty();
+        }
     }
 
     /** Whether it is awake in the lair at {@code lair}. */
     // test-seam: what a restart reads is a copy of this record, which no server holds
     public boolean isAwakeAt(GlobalPos lair) {
-        return state.orThrow().awake().contains(lair);
+        return live().awake().contains(lair);
     }
 
     /** The lairs in which it is awake. */
     static List<GlobalPos> awake(MinecraftServer server) {
-        return readable(server)
-                .map(data -> List.copyOf(data.state.orThrow().awake()))
-                .orElse(List.of());
+        return List.copyOf(in(server).live().awake());
     }
 
     static void setAwake(MinecraftServer server, GlobalPos lair, boolean awake) {
-        readable(server).ifPresent(data -> {
-            Set<GlobalPos> lairs = data.state.orThrow().awake();
-            if (awake ? lairs.add(lair) : lairs.remove(lair)) {
-                data.setDirty();
-            }
-        });
+        UndertowData data = in(server);
+        Set<GlobalPos> lairs = data.live().awake();
+        if (awake ? lairs.add(lair) : lairs.remove(lair)) {
+            data.setDirty();
+        }
     }
 }

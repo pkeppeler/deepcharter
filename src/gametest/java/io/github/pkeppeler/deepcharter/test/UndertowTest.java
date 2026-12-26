@@ -3,6 +3,9 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
+import io.github.pkeppeler.deepcharter.creature.Limpets;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
@@ -19,23 +22,31 @@ import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarTuning;
+import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.UndertowPool;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.ToIntBiFunction;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -46,8 +57,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -191,6 +205,13 @@ public class UndertowTest {
                                 "cutting out is one blow, it is %s down",
                                 record(pool, charter[0]).driven());
                         expect(helper, voiced[0], "a listener hears it swim");
+                        expect(
+                                helper,
+                                pilot[0].actionBarMessages().stream()
+                                        .map(Component::getContents)
+                                        .anyMatch(line -> line instanceof TranslatableContents contents
+                                                && contents.getKey().equals("creature.deepcharter.undertow_pulls_pod")),
+                                "with a stock console, which the depth has blinded, the action bar warns the pilot");
                         expect(helper, told(pilot[0], "undertow_wakes"), "the crew is told what wakes");
                         pool.succeed();
                     }
@@ -290,6 +311,8 @@ public class UndertowTest {
         int[] struck = {-1};
         boolean[] warned = {false};
         boolean[] thrown = {false};
+        Vec3[] from = {Vec3.ZERO};
+        float[] hullBefore = {0};
         UndertowPool.start(
                 helper,
                 3,
@@ -317,6 +340,17 @@ public class UndertowTest {
                     warned[0] |= does(pod[0]) == Does.GATHERS;
                     if (does(pod[0]) == Does.THROWS && !thrown[0]) {
                         thrown[0] = true;
+                        // Rock for it to strike, a long run off, the way it is thrown.
+                        from[0] = pod[0].position();
+                        hullBefore[0] = pod[0].hull();
+                        Vec3 at = from[0].add(UndertowSigns.of(pod[0])
+                                        .flow()
+                                        .normalize()
+                                        .scale(9))
+                                .subtract(Vec3.atLowerCornerOf(pool.floor()));
+                        int x = (int) Math.floor(at.x);
+                        int z = (int) Math.floor(at.z);
+                        pool.pillar(x - 1, z - 1, x + 1, z + 1);
                         expect(helper, warned[0], "the throw is warned of");
                         expect(
                                 helper,
@@ -327,6 +361,10 @@ public class UndertowTest {
                     if (thrown[0] && does(pod[0]) == Does.NOTHING) {
                         float hull = pod[0].hull() / pod[0].maxHull();
                         float most = TUNING.thrash().hullShare();
+                        double run = pod[0].position().distanceTo(from[0]);
+                        expect(helper, run > TUNING.thrash().freeRun(), "it is thrown a long way, %.1f blocks", run);
+                        float lost = (hullBefore[0] - pod[0].hull()) / pod[0].maxHull();
+                        expect(helper, lost > 0.01f, "rock at the end of it costs hull, it lost %s", lost);
                         expect(helper, hull >= 1 - most - 0.001f, "the throw costs at most %s, %s is left", most, hull);
                         pool.succeed();
                     }
@@ -598,6 +636,214 @@ public class UndertowTest {
                 });
     }
 
+    /** A seed whose first roll sends a limpet, whatever the zone. */
+    private static long luckySeed() {
+        for (long seed = 0; seed < 10_000; seed++) {
+            if (RandomSource.create(seed).nextDouble() < LimpetTuning.DEFAULT.chance(0)) {
+                return seed;
+            }
+        }
+        throw new IllegalStateException("no seed rolls under " + LimpetTuning.DEFAULT.chance(0));
+    }
+
+    /**
+     * Driven down is for good: a pilot who is away for a moment while it sinks does not find it again, and a server
+     * that stops then does not save it as awake.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void onceDrivenDownItNeverComesBackAtACrewThatWasAway(GameTestHelper helper) {
+        MockPlayer[] pilot = {null};
+        CharterId[] charter = {null};
+        PodEntity[] pod = {null};
+        int[] over = {-1};
+        UndertowPool.start(
+                helper,
+                20,
+                pool -> {
+                    pilot[0] = pool.person("UndertowVictor", 0, 0);
+                    charter[0] = pool.found(pilot[0]);
+                    UndertowData.update(
+                            pool.level().getServer(), charter[0], record -> new UndertowData.Record(0.95f, false));
+                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pilot[0]);
+                    pool.wake();
+                },
+                pool -> {
+                    expect(helper, pool.ticks() < LONGEST, "it should be over by now");
+                    if (over[0] < 0 && does(pod[0]) == Does.PULLS) {
+                        over[0] = pool.ticks();
+                        blast(pool, pool.mouth().orElseThrow());
+                        expect(helper, record(pool, charter[0]).isBeaten(), "the last blow drives it down");
+                        expect(
+                                helper,
+                                !pool.level()
+                                        .getServer()
+                                        .getDataStorage()
+                                        .computeIfAbsent(UndertowData.TYPE)
+                                        .isAwakeAt(GlobalPos.of(pool.level().dimension(), pool.floor())),
+                                "from then on it is not saved as awake");
+                        pilot[0].player().setGameMode(GameType.SPECTATOR);
+                    }
+                    if (over[0] < 0) {
+                        return;
+                    }
+                    int since = pool.ticks() - over[0];
+                    if (since == 10) {
+                        pilot[0].player().setGameMode(GameType.SURVIVAL);
+                    }
+                    Does does = does(pod[0]);
+                    expect(helper, does == Does.NOTHING, "nothing of it is left for the pod, it %s", does);
+                    if (since > TUNING.sinkTicks() + 5) {
+                        expect(helper, pool.body().isEmpty(), "and it is gone");
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /**
+     * A server that stops while it is awake finds it awake, and it warns first. It is one creature: a second lair never
+     * opens so near that the two would share water.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRestartFindsItAwakeAndNoSecondOneOpensBesideIt(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        UndertowPool.start(
+                helper,
+                21,
+                pool -> {
+                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pool.person("UndertowRestart", 0, 0));
+                    pool.wake();
+                },
+                pool -> {
+                    Vec3 middle = Vec3.atCenterOf(pool.floor());
+                    if (pool.ticks() == 3) {
+                        BlockPos beside = pool.floor().offset((int) (1.5 * TUNING.lairBlocks()), 0, 0);
+                        Undertow.wake(pool.level(), beside);
+                        expect(
+                                helper,
+                                Undertow.body(pool.level(), Vec3.atCenterOf(beside))
+                                        .isEmpty(),
+                                "none wakes a lair and a half off");
+                        expect(helper, does(pod[0]) == Does.STIRS, "it stirs, it %s", does(pod[0]));
+                        Undertow.forget(pool.level(), middle);
+                        expect(helper, pool.body().isEmpty() && does(pod[0]) == Does.NOTHING, "the server stops");
+                        Undertow.wakeAgain(pool.level().getServer());
+                        expect(helper, !pool.body().isEmpty(), "and starts again with it awake");
+                    }
+                    if (pool.ticks() == 6) {
+                        expect(helper, does(pod[0]) == Does.STIRS, "it warns first, it %s", does(pod[0]));
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /** Whoever has no charter cannot take what it guards: they are told so, and it does not wake for them. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void whoHasNoCharterIsToldToSignOn(GameTestHelper helper) {
+        MockPlayer[] stray = {null};
+        UndertowPool.start(
+                helper,
+                22,
+                pool -> {
+                    stray[0] = pool.person("UndertowStray", 0, 0);
+                    expect(helper, Undertow.guards(stray[0].player(), pool.floor()), "it is not theirs to take");
+                    expect(helper, pool.body().isEmpty(), "and it does not wake");
+                },
+                pool -> {
+                    if (pool.ticks() == 3) {
+                        expect(helper, told(stray[0], "undertow_no_charter"), "they are told that it takes a charter");
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /**
+     * The operator's own shot, from the seat and under water, at the mark on its mouth: it is fired as soon as the
+     * launcher's aim reaches there, and is a blow.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theOperatorsShotAtTheMarkIsABlow(GameTestHelper helper) {
+        MockPlayer[] crew = {null, null};
+        CharterId[] charter = {null};
+        PodEntity[] pod = {null};
+        int[] fired = {-1};
+        int[] struck = {-1};
+        UndertowPool.start(
+                helper,
+                23,
+                pool -> {
+                    crew[0] = pool.person("UndertowFlies", 0, 0);
+                    crew[1] = pool.person("UndertowFires", 0, 1);
+                    charter[0] = pool.found(crew[0]);
+                    pod[0] = pool.pod(PodRegistry.BADGER, 0.5, 0.5, crew[0], crew[1]);
+                    pool.wake();
+                },
+                pool -> {
+                    ServerPlayer operator = crew[1].player();
+                    if (pool.ticks() == 5) {
+                        PodSeats.Swap swap = PodSeats.swap(pod[0], operator);
+                        expect(helper, PodSeat.isOperator(pod[0], operator), "they take the launcher, got %s", swap);
+                    }
+                    expect(helper, pool.ticks() < LONGEST, "a shot should have been a blow by now");
+                    if (fired[0] < 0 && (does(pod[0]) == Does.DRIFTS || does(pod[0]) == Does.PULLS)) {
+                        Vec3 mouth = pool.mouth().orElseThrow();
+                        if (aimsAt(pod[0], operator, mouth)) {
+                            fired[0] = pool.ticks();
+                            expect(
+                                    helper,
+                                    ChargeUse.use(operator, Consumable.DYNAMITE).consumesAction(),
+                                    "the charge is fired, the bar says %s",
+                                    crew[1].actionBarMessages());
+                        }
+                    }
+                    if (struck[0] < 0
+                            && fired[0] >= 0
+                            && record(pool, charter[0]).driven() > 0) {
+                        struck[0] = pool.ticks();
+                    }
+                    if (struck[0] >= 0 && pool.ticks() == struck[0] + 3) {
+                        expect(helper, told(crew[1], "undertow_struck"), "the operator is told of the blow");
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /** Turns {@code operator} until the launcher's own aim lands at {@code mark}; false when it reaches it nowhere. */
+    private static boolean aimsAt(PodEntity pod, ServerPlayer operator, Vec3 mark) {
+        Aim to = Aim.from(operator.getEyePosition(), mark);
+        operator.setYRot(to.yaw());
+        for (float up = 0; up < 60; up += 2) {
+            operator.setXRot(to.pitch() - up);
+            ChargeLauncher.Aim aim = ChargeLauncher.aim(pod, operator, Consumable.DYNAMITE);
+            if (aim.refusal().isEmpty()
+                    && aim.at().distanceTo(mark) < TUNING.will().blastReach() - 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Data that cannot be read never throws and is kept as it was, and the fight can be won until the server stops. */
+    @GameTest
+    public void unreadableDataIsKeptAndTheFightCanBeWon(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        CharterId charter = new CharterId(UUID.randomUUID());
+        int[] blows = {0};
+        Map<String, Runnable> paths = new LinkedHashMap<>();
+        paths.put(
+                "a blow",
+                () -> UndertowData.update(
+                        server, charter, was -> new UndertowData.Record(Math.min(1, was.driven() + 0.5f), true)));
+        paths.put("the end", () -> {
+            boolean beaten = UndertowData.of(server, charter).isBeaten();
+            blows[0]++;
+            expect(helper, beaten == blows[0] > 1, "two blows of a half drive it down, after %s: %s", blows[0], beaten);
+        });
+        paths.put("a restart", () -> Undertow.wakeAgain(server));
+        UnreadableChecks.assertSavedDataNoThrow(helper, "the Undertow", server, UndertowData.TYPE, paths);
+        expect(helper, !UndertowData.of(server, charter).isBeaten(), "the world's own data knows nothing of it");
+        helper.succeed();
+    }
+
     /** A pilot who logs off in its coils loses nothing of what is done: who comes back is warned before it acts. */
     @GameTest(maxTicks = MAX_TICKS)
     public void whoComesBackIsWarnedAgainAndItIsAsFarDownAsItWas(GameTestHelper helper) {
@@ -704,6 +950,8 @@ public class UndertowTest {
                     pilot[0] = pool.person("UndertowCrosser", 0, 0);
                     pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pilot[0]);
                     hull[0] = pod[0].hull();
+                    // The first roll would send a limpet to this drill.
+                    Limpets.seed(pod[0], RandomSource.create(luckySeed()));
                     open[0] = pool.pod(PodRegistry.POD, 6.5, 0.5, pool.person("UndertowOpen", 6, 0));
                     pool.wake();
                     pilot[0].setInput(Inputs.SPRINT);
@@ -719,6 +967,17 @@ public class UndertowTest {
                     if (took[0] && down >= UndertowPool.BED - 1) {
                         LOGGER.info("[undertow] a stock Mole is {} rows down in {} ticks", down, pool.ticks());
                         expect(helper, pod[0].hull() >= hull[0], "it costs no hull, %s is left", pod[0].hull());
+                        int limpets = pool.level()
+                                .getEntities(
+                                        CreatureRegistry.LIMPET,
+                                        pod[0].getBoundingBox().inflate(UndertowPool.HALF),
+                                        limpet -> true)
+                                .size();
+                        expect(
+                                helper,
+                                limpets == 0 && PodLimpets.of(pod[0]).grips().isEmpty(),
+                                "no limpet comes to a drill while it is awake, %s came",
+                                limpets);
                         pool.succeed();
                     }
                 });
@@ -907,12 +1166,12 @@ public class UndertowTest {
                 });
     }
 
-    /** Microseconds a tick of every lair of the level takes, over the ticks of a draw that do not move its end on. */
+    /** Microseconds a tick of the lair of this hall takes, over the ticks of a draw that do not move its end on. */
     private static double cost(UndertowPool pool) {
         int rounds = 12;
         long start = System.nanoTime();
         for (int i = 0; i < rounds; i++) {
-            Undertow.tick(pool.level());
+            Undertow.tick(pool.level(), Vec3.atCenterOf(pool.floor()));
         }
         return (System.nanoTime() - start) / 1000.0 / rounds;
     }
@@ -956,13 +1215,13 @@ public class UndertowTest {
     }
 
     /**
-     * And so does one who only uses charges: they let the water take them, and set off a stick of dynamite where they
-     * stand as they come near its mouth. It costs them what its throw does.
+     * And so does one with charges: they let the water take them, and set off a stick of dynamite where they stand as
+     * they come near its mouth. One who was too slow, and is coiled, cuts themselves out.
      */
     @GameTest(maxTicks = LONG_MAX_TICKS)
-    public void aLonePilotWithChargesAloneDrivesItDown(GameTestHelper helper) {
+    public void aLonePilotWithChargesDrivesItDown(GameTestHelper helper) {
         int[] charges = {0};
-        wholeFight(helper, 14, PodRegistry.PROSPECTOR, "a lone pilot with charges alone", false, (pool, pod) -> {
+        wholeFight(helper, 14, PodRegistry.PROSPECTOR, "a lone pilot with charges", true, (pool, pod) -> {
             boolean near = pool.mouth()
                     .filter(at -> at.distanceTo(pod.position()) < CHARGE_BLOCKS)
                     .isPresent();

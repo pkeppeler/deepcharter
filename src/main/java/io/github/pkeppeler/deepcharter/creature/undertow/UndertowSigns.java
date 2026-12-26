@@ -70,12 +70,29 @@ public final class UndertowSigns {
                 ByteBufCodecs.VAR_INT,
                 Signs::seconds,
                 Signs::new);
+
+        public Signs {
+            if (!isFinite(flow)
+                    || coils < 0
+                    || coils > UndertowTuning.DEFAULT.coil().coils()
+                    || seconds < 0) {
+                throw new IllegalArgumentException(
+                        "no sign of the Undertow's: flow " + flow + ", " + coils + " coils, " + seconds + " s");
+            }
+        }
+    }
+
+    private static boolean isFinite(Vec3 at) {
+        return Double.isFinite(at.x) && Double.isFinite(at.y) && Double.isFinite(at.z);
     }
 
     public static final AttachmentType<Versioned<Signs>> SIGNS = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "undertow_signs"),
             builder -> builder.initializer(() -> Versioned.of(Signs.NONE))
                     .syncWith(Versioned.streamCodec(VERSION, Signs.STREAM), AttachmentSyncPredicate.all()));
+
+    /** Lairs a ping can reach into at most: they lie two lairs' width apart, farther than a ping goes. */
+    private static final int MOST_BODIES = 2;
 
     /**
      * What the last two pings of a pod showed of the body: the parts of its middle line within the ping's range.
@@ -101,6 +118,11 @@ public final class UndertowSigns {
         public Picture {
             body = List.copyOf(body);
             before = List.copyOf(before);
+            int most = UndertowTuning.DEFAULT.body().points();
+            if (body.size() > MOST_BODIES * most || before.size() > MOST_BODIES * most) {
+                throw new IllegalArgumentException("a ping shows " + body.size() + " and " + before.size()
+                        + " parts, of " + most + " each at most");
+            }
         }
     }
 
@@ -120,6 +142,12 @@ public final class UndertowSigns {
                 ByteBufCodecs.BOOL,
                 Part::joined,
                 Part::new);
+
+        public Part {
+            if (!isFinite(at) || !Float.isFinite(girth) || girth < 0) {
+                throw new IllegalArgumentException("no part of its body: " + girth + " wide at " + at);
+            }
+        }
     }
 
     public static final AttachmentType<Versioned<Picture>> PICTURE = AttachmentRegistry.create(

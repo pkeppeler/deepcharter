@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.creature.undertow;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.theme.UndertowLook;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Part;
@@ -46,6 +47,15 @@ public final class UndertowScope {
     private record Drawing(Key key, DynamicTexture texture) {}
 
     private UndertowScope() {}
+
+    public static void init() {
+        ClientDisconnect.onLeave("undertow scope", () -> {
+            if (drawn != null) {
+                Minecraft.getInstance().getTextureManager().release(PICTURE);
+                drawn = null;
+            }
+        });
+    }
 
     /** One part of the body in the scope's pixels, right of and below its middle. */
     private record Spot(double x, double y, double girth, boolean joined) {}

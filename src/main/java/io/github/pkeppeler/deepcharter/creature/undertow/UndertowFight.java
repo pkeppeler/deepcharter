@@ -33,6 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -96,9 +97,17 @@ final class UndertowFight {
         SINKS
     }
 
-    /** A pod in its coils: where it is held, the coils left, the ticks of drilling at this one, the ticks held, and
-     * the ticks since it last felt anything in it. */
-    private record Held(UUID pod, Vec3 at, int coils, int cut, int ticks, int numb) {}
+    /**
+     * A pod in its coils.
+     *
+     * @param at    where it is held
+     * @param coils the coils left
+     * @param cut   ticks of drilling at this one
+     * @param ticks ticks held
+     * @param numb  ticks since it last felt anything in the pod
+     * @param pried whether the operator's arm has hold of this coil: the next tick takes it off
+     */
+    private record Held(UUID pod, Vec3 at, int coils, int cut, int ticks, int numb, boolean pried) {}
 
     /** What the fossil sensor names it by. */
     static final Identifier KIND = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "undertow");
@@ -127,7 +136,7 @@ final class UndertowFight {
     private final Map<UUID, Double> thrown = new HashMap<>();
 
     private final Set<UUID> struckRock = new HashSet<>();
-    /** How far down people of no charter have driven it, for as long as this fight lasts. */
+    /** How far down people of no charter have driven it, for as long as this fight lasts: it is kept nowhere. */
     private float strangers;
 
     /** Those who carry a sign of this fight. */
@@ -209,6 +218,11 @@ final class UndertowFight {
 
     /** One tick. False once it is over: it has been driven down, or has slept. */
     boolean tick(ServerLevel level) {
+        if (phase == Phase.SINKS) {
+            // It is over, whoever is there to see it: nobody who comes back finds it again.
+            body.sink();
+            return ++since < UndertowTuning.DEFAULT.sinkTicks();
+        }
         List<ServerPlayer> crew = crew(level);
         if (crew.isEmpty()) {
             vanish();
@@ -271,10 +285,8 @@ final class UndertowFight {
                 }
             }
             case THRASHES -> thrash(level, crew, pods, signs);
-            case SINKS -> {
-                body.sink();
-                return since < tuning.sinkTicks();
-            }
+            // Its own way down is not of the crew's making: see tick.
+            case SINKS -> {}
         }
         return true;
     }
@@ -467,7 +479,7 @@ final class UndertowFight {
     /**
      * Carries {@code pod} by {@code flow}, one axis at a time, as far as rock lets it: {@code Entity.move} would forget
      * that the pod stands on the ground. Never into lava or a chunk that is not loaded: there the water leaves it. True
-     * when rock stopped it.
+     * when rock stopped it; another pod in the way stops it too, and is no rock.
      */
     private static boolean carry(ServerLevel level, PodEntity pod, Vec3 flow) {
         boolean stopped = false;
@@ -482,7 +494,7 @@ final class UndertowFight {
             if (level.noCollision(pod, there)) {
                 pod.setPos(pod.position().add(step));
             } else {
-                stopped = true;
+                stopped |= !level.noBlockCollision(pod, there);
             }
         }
         return stopped;
@@ -504,7 +516,7 @@ final class UndertowFight {
                 ? pod.position().add(up)
                 : pod.position();
         begin(Phase.COILS);
-        held = new Held(pod.getUUID(), at, UndertowTuning.DEFAULT.coil().coils(), 0, 0, 0);
+        held = new Held(pod.getUUID(), at, UndertowTuning.DEFAULT.coil().coils(), 0, 0, 0, false);
         body.coil(pod.getBoundingBox(), held.coils());
         UndertowSound.coil(level, pod.position());
     }
@@ -529,13 +541,16 @@ final class UndertowFight {
         pod.setPos(grip.at());
         int cut = drills(pod) ? grip.cut() + 1 : grip.cut();
         int coils = grip.coils();
-        if (cut >= tuning.cutTicks()) {
+        if (grip.pried() || cut >= tuning.cutTicks()) {
             cut = 0;
             coils--;
-            PodFuel.drain(pod, tuning.cutLitres(), PodTuning.DEFAULT.fuel().urgentFuelPercent());
+            if (!grip.pried()) {
+                // The drill's work costs what drilling does; the arm's does not.
+                PodFuel.drain(pod, tuning.cutLitres(), PodTuning.DEFAULT.fuel().urgentFuelPercent());
+            }
             UndertowSound.cut(level, pod.position());
         }
-        held = new Held(grip.pod(), grip.at(), coils, cut, grip.ticks() + 1, numb);
+        held = new Held(grip.pod(), grip.at(), coils, cut, grip.ticks() + 1, numb, false);
         if (coils <= 0) {
             blow(level, crew, "undertow_cut_free");
             if (phase != Phase.SINKS) {
@@ -565,14 +580,8 @@ final class UndertowFight {
         if (held == null || !held.pod().equals(pod.getUUID())) {
             return false;
         }
-        // The next tick cuts it, with what follows from the last of them.
-        held = new Held(
-                held.pod(),
-                held.at(),
-                held.coils(),
-                UndertowTuning.DEFAULT.coil().cutTicks(),
-                held.ticks(),
-                held.numb());
+        // The next tick takes it off, with what follows from the last of them.
+        held = new Held(held.pod(), held.at(), held.coils(), held.cut(), held.ticks(), held.numb(), true);
         return true;
     }
 
@@ -703,6 +712,10 @@ final class UndertowFight {
         }
     }
 
+    static boolean isSigned(MinecraftServer server, ServerPlayer player) {
+        return Charters.readableCharterOf(server, player.getUUID()).isPresent();
+    }
+
     private static float add(float driven, float share) {
         float sum = driven + share;
         return sum >= WHOLE ? 1f : sum;
@@ -723,9 +736,12 @@ final class UndertowFight {
 
     private void finish(ServerLevel level, List<ServerPlayer> crew) {
         begin(Phase.SINKS);
+        vanish();
+        // Not only at the end of its sinking: a server that stops meanwhile must not find it awake.
+        UndertowData.setAwake(level.getServer(), GlobalPos.of(level.dimension(), lair), false);
         UndertowSound.sink(level, body.centre());
         for (ServerPlayer player : crew) {
-            player.sendSystemMessage(Component.translatable("creature.deepcharter.undertow_over"));
+            player.sendSystemMessage(line(isSigned(level.getServer(), player) ? "over" : "over_no_charter"));
         }
     }
 
@@ -800,6 +816,7 @@ final class UndertowFight {
             // action-bar: creature.deepcharter.undertow_struck creature.deepcharter.undertow_cut_free
             // action-bar: creature.deepcharter.undertow_circles creature.deepcharter.undertow_swims
             // action-bar: creature.deepcharter.undertow_wall creature.deepcharter.undertow_guards
+            // action-bar: creature.deepcharter.undertow_no_charter creature.deepcharter.undertow_elsewhere
             player.sendOverlayMessage(line);
         }
     }

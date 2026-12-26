@@ -38,7 +38,7 @@ public final class UndertowPool {
     /** Blocks between two halls: more than the lairs' reach from one to the next. */
     public static final int APART = 192;
 
-    public static final int HALLS = 4;
+    public static final int HALLS = 5;
     /** The most tests that share a hall, for a test's {@code maxTicks}. */
     public static final int MOST_TURNS = 5;
 

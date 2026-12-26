@@ -4339,16 +4339,16 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 
 | It | For | What happens | What the pod's gauges say |
 |---|---|---|---|
-| stirs | 10 s, on waking and when a crew comes back | nothing | THE DEEP WATER STIRS: 8 S |
+| stirs | 10 s, on waking and when a crew comes back | nothing | UNDERTOW IN 8 S: GET BEHIND ROCK |
 | circles | 8 s | it swims round the crew, about 20 blocks off, and slides off any charge | nothing |
-| lies still | 3 s | it lies down on the floor, 12 blocks or more from any pod, and the silt drifts toward it | PULL IN 3 S: GET BEHIND ROCK |
-| draws | 10 s | the water carries every pod with open water between it and the mouth, at 1.8 blocks a second, within 26 blocks | PULLED IN: SPRINT AWAY, with its keys |
-| coils | until cut | a pod that reached its mouth is held; after 3 s it loses 2.5% of its hull a second | CRUSHED IN 3 S: HOLD (the drill key), then CUT THE COILS, 2 LEFT |
+| lies still | 3 s | it lies down on the floor, 12 blocks or more from any pod, and the silt drifts toward it | IT PULLS IN 3 S: GET BEHIND ROCK |
+| draws | 10 s | the water carries every pod with open water between it and the mouth, at 1.8 blocks a second, within 26 blocks | IT PULLS: SPRINT AWAY, with its keys |
+| coils | until cut | a pod that reached its mouth is held; after 3 s it loses 2.5% of its hull a second | COILED, CRUSH IN 3 S: HOLD (the drill key), then CUT THE COILS, 2 LEFT |
 | thrashes | 3 s and 1.5 s | a charge has hurt it: a warning, then the water throws pods outward at 9 blocks a second | THROWN IN 3 S: GET BEHIND ROCK |
 
 In water a pod cruises at 2.4 blocks a second and sprints at 4.8, so hands off is a coil within 10 seconds, driving away wins slowly and a sprint wins fast.
 
-**Two rules answer all of it.** Rock between a pod and its mouth keeps the water off: a pillar, or the pod's own bore. And a drill that bites rock holds the pod fast. A pod whose middle is out of the water, as in a dry hole of the floor, feels nothing at all. The gauges say HELD FAST: THE WATER GOES BY behind rock and at the drill. A hollow that the pod can see out of, such as a charge's own crater, is no shelter: the water lifts it over the lip. While rock hides every pod it only circles, and says so: "Rock hides you, so it circles. Open water brings it in."
+**Two rules answer all of it.** Rock between a pod and its mouth keeps the water off: a pillar, or the pod's own bore. And a drill that bites rock holds the pod fast. A pod whose middle is out of the water, as in a dry hole of the floor, feels nothing at all. The gauges say HELD FAST: THE WATER GOES BY behind rock and at the drill, and the silt goes by too, so that a pilot who did as told still sees where it lies. A hollow that the pod can see out of, such as a charge's own crater, is no shelter: the water lifts it over the lip. While rock hides every pod it only circles, and says so: "Rock hides you, so it circles. Open water brings it in."
 
 **Blows.** What drives it down is a blow, and there are two:
 - **A charge that bursts within 5 blocks of its body while it lies still,** of any kind and from anyone. One that bursts by it as it swims does nothing, and the crew is told to wait. It then throws the water, so each hit asks the pilot to brace. Thrown more than 4 blocks into rock, a pod loses up to 8% of its hull; after a shorter run nothing.
@@ -4362,27 +4362,37 @@ It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8
 - **Operator:** fires at the mark. A charge bursts where it lands, so it lies on the floor when it can be hit. In a coil the arm takes one coil off.
 - **Alone,** in any pod whose hull holds the Basin's water (tier 3, from a Prospector up; below that the cab leaks there, Undertow or not): nobody pings, and nobody needs to. The silt shows where it lies. A lone pilot lets it coil and cuts out, or sets off a charge as the water brings them near.
 
-**No cheap way out.** A coiled pod that is dry, switched off or left goes on being crushed for 6 seconds, longer than the 4.5 that cutting takes, and its release is no blow. Before a coil such a pod is dead to it: it draws and coils only a working pod with a player minding it. A person on foot is carried by the water and never coiled or hurt.
+**No cheap way out.** A coiled pod that is dry, switched off or left goes on being crushed for 6 seconds, longer than the 4.5 that cutting takes, and its release is no blow. Before a coil such a pod is dead to it: it draws and coils only a working pod with a player minding it. A person on foot is carried by the water and never coiled or hurt. A lone pilot who logs off in its coils does go free. That gains them nothing: the count of blows stays as it was, and it warns again when they are back.
 
-**One danger at a time.** While it is awake no limpet comes to a drill in its waters, and one on the hull waits.
+**One danger at a time.** While it is awake no limpet comes to a drill in its waters, and one on the hull waits: the panels then say LIMPETS 2: THEY HOLD STILL, with no count and no cure.
+
+**Who is told what.** Everyone is told once what it is, what it guards, that nobody has to fight it, what to do and how many blows it takes: at the waking, or at the first warning or draw they are in, so a late joiner, a second crew and one that is back after a restart get it too. After that each waking says how many blows are left. A pilot who reads the gauges gets all its lines in the chat, since the action bar would lie across the plate; everyone else gets them on the action bar.
+
+**What a listener hears.** Its head while it swims, as UNDERTOW with a fossil sensor. Once it lies still there is nothing to hear: then it takes a ping. A mark on its body is called UNDERTOW, not MOVED, for as long as the last ping shows it there.
+
+**Losing.** A pod it crushes is a wreck where it lay, by the rules every wreck follows ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)). It does not feel a wreck. The count of blows is saved. A minute after the last of the crew has gone it sleeps, and nothing wakes it again but a hand on the Lymphium or another charter's first drilling of the crust, so a tug or a tower goes in and brings the wreck out in peace. The wreck report in the chat, which every loss sends, names both ways home.
 
 **A tower and its tow.** It carries and coils the tower. What hangs on the cable follows on the line and is not taken itself.
 
 **What wakes it.**
-- **The Lymphium.** Whoever reaches for it before their charter has driven the Undertow down is refused, told why, and wakes it (`Undertow.guards`). It gates the ladder, not the descent.
-- **The breach.** A charter's first drilling of the Basin's crust wakes it, once ever. The bore shelters the pod, so it can always cross. No pod can bore that crust until a layer is built under it, so today only the Lymphium wakes it.
+- **The Lymphium.** Whoever reaches for it before their charter has driven the Undertow down is refused, told why, and wakes it (`Undertow.guards`). The refusal says what hull the fight takes. It gates the ladder, not the descent.
+- **The breach.** A charter's first drilling of the Basin's crust wakes it, once ever. The bore shelters the pod, so it can always cross. It has no fixed place: any column of the floor will do.
+- **Today nothing in play does.** The Lymphium comes with the Hauler (#2550), and no pod can bore the Basin's crust before a layer is built under it.
+- Where it is awake within 144 blocks no second one wakes: it is one creature. Whoever reaches for the Lymphium then is told that it is awake near there.
 - With nobody of a crew within 72 blocks in the Basin for a minute it sleeps, as far down as it was.
 
 **Once for a charter.** How far down it is, is saved for each charter (`UndertowData`), and so are the lairs in which it is awake. A crew that dies, leaves or stops the server finds both as they were, and is warned for 10 seconds before it does anything. Where two crews meet in one lair, a blow counts for each charter that is not done with it, on its own count, and it goes down when the last of them is done. A crew that is done with it is still carried and coiled there: that is co-op.
 
-**Decoys.** It hunts by noise: a decoy that sounds draws it off the pods, and it lies round the decoy, still, for 8 seconds, then smothers it.
+**Without a charter** nobody can take what it guards, so it does not wake for them, and whoever helps to drive it down is told to sign on.
+
+**Decoys.** It hunts by noise: while it circles, a decoy that sounds draws it off the pods, and it lies round the decoy, still, for 8 seconds, then smothers it.
 
 **Measured** (`UndertowTest`): a tick of its draw costs the server 10 to 50 microseconds with one pod and 18 to 72 with four, over several runs, of the tick's 50,000. A pod whose pilot only starts to cut as the crush begins keeps over 85% of its hull. Three whole fights in a flooded hall:
 
 | Who | How | Took | Coiled | Hull left |
 |---|---|---|---|---|
 | three seats, each played by a robot's rule | 18 charges, at the marks | 110 s | never | all of it |
-| one pilot | 6 to 10 sticks of dynamite ($720 to $1,200), set off as the water brings them near | 125 to 145 s | at most once | 88 to 100% |
+| one pilot, and the drill key when they were too slow | 6 to 10 sticks of dynamite ($720 to $1,200), set off as the water brings them near | 120 to 160 s | at most once | 88 to 100% |
 | one pilot | the drill key alone | 110 to 155 s | 6 times | 70% |
 
 The hall is flat, and a robot's rule never misreads a mark: a crew in the real Basin takes longer.
