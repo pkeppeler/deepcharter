@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.handbook.VanillaToasts;
+import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
@@ -53,6 +55,10 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     private static final String COCKPIT_OFF = "cockpit_off";
     /** Where vanilla draws the line's text, up from the bottom of the GUI. */
     private static final int VANILLA_TEXT_ABOVE = 72;
+
+    private static final int SMALLEST_WIDTH = 320;
+    /** More lines than any page of chat holds. */
+    private static final int FULL_CHAT = 40;
     /** The crosshair's sprite, from its middle. */
     private static final int CROSSHAIR = 8;
     /** The limpets' line that says what to do, the air left, the leak and the tank: never dropped here. */
@@ -162,6 +168,23 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
             context.takeScreenshot("action-bar-" + readout + "-" + window[0] / 2);
             problems.addAll(context.computeOnClient(client -> problems(client, readout)));
+            // A full page of the tallest chat leaves the line no place clear of it: its backing then hides the rows it
+            // cuts.
+            double height = context.computeOnClient(
+                    client -> client.options.chatHeightUnfocused().get());
+            context.runOnClient(client -> {
+                client.options.chatHeightUnfocused().set(1.0);
+                for (int i = 0; i < FULL_CHAT; i++) {
+                    client.gui.hud.getChat().addClientSystemMessage(Component.literal("M".repeat(60)));
+                }
+                client.gui.hud.setOverlayMessage(widest(client), false);
+            });
+            context.takeScreenshot("action-bar-" + readout + "-" + window[0] / 2 + "-full-chat");
+            problems.addAll(context.computeOnClient(client -> fullChatProblems(client, readout)));
+            context.runOnClient(client -> {
+                client.options.chatHeightUnfocused().set(height);
+                client.gui.hud.getChat().clearMessages(false);
+            });
         }
         return problems;
     }
@@ -199,6 +222,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         if (rects.stream().noneMatch(rect -> rect.what().equals(plate))) {
             problems.add(where + "no " + plate + " in " + rects);
         }
+        ChatKeepsClear.showing(client, height).ifPresent(rects::add);
+        rects.addAll(VanillaToasts.stepPopups(client));
         rects.add(new HudKeepClear.Rect(
                 "crosshair", width / 2 - CROSSHAIR, height / 2 - CROSSHAIR, 2 * CROSSHAIR, 2 * CROSSHAIR));
         for (DrawnText.Drawn row : bar) {
@@ -261,6 +286,43 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             }
         }
         return problems;
+    }
+
+    /**
+     * Over a full page of chat the line's rows lie on an opaque fill that runs from the left edge as far as chat does.
+     */
+    private static List<String> fullChatProblems(Minecraft client, String mode) {
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        Component line = widest(client);
+        DrawnText.Frame frame = DrawnText.frame(graphics -> {
+            client.gui.hud.extractRenderState(graphics, client.getDeltaTracker());
+            PodStatusHud.extract(graphics, client.getDeltaTracker());
+        });
+        List<DrawnText.Drawn> bar = frame.text().stream()
+                .filter(text ->
+                        line.getString().contains(text.text()) && text.text().contains(" "))
+                .toList();
+        String where = mode + " readout over full chat on " + width + " x " + height + ": ";
+        if (bar.isEmpty()) {
+            return List.of(where + "the line is not drawn");
+        }
+        HudKeepClear.Rect chat = ChatKeepsClear.showing(client, height).orElseThrow();
+        List<DrawnText.Drawn> over =
+                bar.stream().filter(row -> rect(row).overlaps(chat)).toList();
+        // A wider GUI has room beside the chat the plate has narrowed; the smallest has none, so the backing is tried.
+        if (over.isEmpty() && width == SMALLEST_WIDTH) {
+            return List.of(where + "the line found a place clear of " + chat + ", so its backing is not tried");
+        }
+        return over.stream()
+                .filter(row -> frame.fills().stream()
+                        .noneMatch(fill -> fill.color() >>> 24 == 0xFF
+                                && fill.box().x() <= 0
+                                && fill.box().right() >= Math.min(chat.right(), width)
+                                && fill.box().y() <= row.box().y()
+                                && fill.box().bottom() >= row.box().bottom()))
+                .map(row -> where + "chat shows beside " + rect(row))
+                .toList();
     }
 
     /** With no readout the line is where vanilla draws it: in one row, its text 72 up from the bottom. */

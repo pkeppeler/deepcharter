@@ -290,7 +290,7 @@ public class ThemeLooksTest {
                         0x70FFB000,
                         0xFFFFE9A8,
                         // #2557: the backing of the line above the item bar where it is moved.
-                        0xE0101010),
+                        0xFF101010),
                 HudLook.of(area("hud", null)));
         expect(
                 helper,
