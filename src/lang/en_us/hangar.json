@@ -19,7 +19,7 @@
   "deepcharter.hangar.mole_came_unnamed": "Your Mole is on your charter's books now, where it stands. Parts another charter bought work only for that charter.",
   "deepcharter.hangar.mole_waits": "Your Mole waits at the HANGAR.",
   "deepcharter.hangar.moved": "Moved %s to %s",
-  "deepcharter.hangar.moved.back": "; %s went back",
+  "deepcharter.hangar.moved.back": "; %s back",
   "deepcharter.hangar.moved.capped": "; %s over cap",
   "screen.deepcharter.hangar.moved": "Moved to %s: %s",
   "screen.deepcharter.hangar.moved.back": ". Back to %s: %s",
