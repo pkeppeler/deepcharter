@@ -54,11 +54,12 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Client GameTest for #1645: every row a terminal sells says what it does before the player buys it. On the repair
- * station, the fuel pump, the upgrade terminal (#1693) and the hangar console, at the GUI size of an 854 by 480 window (about 427 by 240) and at
- * 320 by 240, the smallest GUI, each row carries the line {@code TerminalWares} holds for its ware, the tip shows it
- * for the row the pointer is on and for the row with the focus, and it wraps to a few rows inside the content area,
- * clear of the row it belongs to. Between them the rows show every line of the terminal's wares (the soot rows,
- * which need a pod parked at the station, are covered by {@code TerminalWaresTest} and the evidence scenario).
+ * station, the fuel pump, the upgrade terminal (#1693) and the hangar console, at the GUI size of an 854 by 480 window
+ * (about 427 by 240) and at 320 by 240, the smallest GUI, each row carries the line {@code TerminalWares} holds for its
+ * ware, the tip shows it for the row the pointer is on and for the row with the focus, and it wraps to a few rows
+ * inside the content area, clear of the row it belongs to. Between them the rows show every line of the terminal's
+ * wares (the soot rows, which need a pod parked at the station, are covered by {@code TerminalWaresTest} and the
+ * evidence scenario).
  */
 public class TerminalAboutClientTest implements FabricClientGameTest {
     private static final int[][] SIZES = {{427, 240}, {320, 240}};
