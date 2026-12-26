@@ -181,8 +181,9 @@ public class PodCollisionTest {
                 throw e;
             }
         });
-        // The poll's sequence ticks first and its pass is final, so the deadline stands down once the poll has passed.
-        helper.startSequence().thenExecuteAfter(DROP_TICKS, () -> {
+        // Not a sequence: a test that succeeds drops this timer, as meant. A tick past DROP_TICKS, since a tick's timers
+        // run before its sequences and the poll has that many ticks.
+        helper.runAfterDelay(DROP_TICKS + 1, () -> {
             if (!passed[0]) {
                 throw failure(helper, "%s ticks after the pods spawned: %s", DROP_TICKS, last[0]);
             }
