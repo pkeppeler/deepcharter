@@ -95,7 +95,9 @@ public final class Terminals {
                     }
                     yield refuse(player, granted.type(), refusal.get());
                 }
-                sendView(player, pos, granted);
+                if (TerminalActions.answers(action)) {
+                    sendView(player, pos, granted);
+                }
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);
                 yield Optional.empty();
             }
