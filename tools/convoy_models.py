@@ -140,7 +140,7 @@ def element(cube, shift, size):
 
 
 def model_file(elements):
-    head = {"ambientocclusion": False, "textures": {"pod": SPRITE, "particle": "deepcharter:block/siltstone"}}
+    head = {"ambientocclusion": False, "textures": {"pod": SPRITE, "particle": "deepcharter:block/siltstone_0"}}
     lines = ["{"]
     lines += [f'\t"{key}": {json.dumps(value)},' for key, value in head.items()]
     lines += ['\t"elements": [', ",\n".join("\t\t" + json.dumps(e) for e in elements), "\t]", "}", ""]
@@ -152,7 +152,7 @@ def files():
     texture = paint(model)
     # The middle cell's floor is the pod's 16.
     hull = [element(cube, (8, -16, 8), model.texture) for _, cube in model.cubes()]
-    shell = {"textures": {"particle": "deepcharter:block/siltstone"}}
+    shell = {"textures": {"particle": "deepcharter:block/siltstone_0"}}
     return {
         MODELS / "drowned_pod_hull.json": model_file(hull).encode(),
         MODELS / "drowned_pod_shell.json": (json.dumps(shell, indent="\t") + "\n").encode(),

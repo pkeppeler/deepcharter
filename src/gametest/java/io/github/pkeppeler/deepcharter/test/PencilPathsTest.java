@@ -100,7 +100,7 @@ public class PencilPathsTest {
             throw Failures.failure(helper, "the shipped path ids changed: %s", ids);
         }
         List<Integer> notes = PencilPaths.ALL.stream().map(PencilPath::fromNote).toList();
-        if (!notes.equals(List.of(7, 10))) {
+        if (!notes.equals(List.of(7, 10, 16))) {
             throw Failures.failure(helper, "the Notes that draw the shipped paths changed: %s", notes);
         }
         if (!(PencilPaths.ONES_BELOW.place() instanceof PencilPlace.Wreck)

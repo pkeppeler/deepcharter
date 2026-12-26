@@ -61,15 +61,16 @@
     [
       "deepcharter:flood_drowned_deep"
     ],
-    [],
+    [
+      "deepcharter:convoy_nine"
+    ],
     [],
     [],
     [],
     [],
     [],
     [
-      "deepcharter:crate_caves",
-      "deepcharter:convoy_nine"
+      "deepcharter:crate_caves"
     ]
   ],
   "has_precipitation": false,

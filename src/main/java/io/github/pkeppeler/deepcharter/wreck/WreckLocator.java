@@ -36,7 +36,8 @@ import net.minecraft.world.phys.AABB;
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
  * were last seen, and the wreck sites and the Badger's shrine in ground nobody has visited, which the world's seed
- * places ({@link UnvisitedWrecks}), and the head of Convoy Nine while a Hauler is due there ({@link ConvoyWreck}). A reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
+ * places ({@link UnvisitedWrecks}), and the head of Convoy Nine while a Hauler is due there ({@link ConvoyWreck}). A
+ * reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
  * cockpit's panel reads it on the client.

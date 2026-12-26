@@ -26,10 +26,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The Lymphium node on the Basin's floor (#2550): the one place in a world that gives {@link LayerItems#LYMPHIUM}, which
- * restores a Hauler. Nothing breaks it and it never runs dry: it gives one to anyone who carries none, until their
- * charter has had its Hauler. So a vial lost on the way is fetched again, and the crew that comes second finds what the
- * first did. Lymphium sells for nothing, so there is no gain in taking more.
+ * The Lymphium node on the Basin's floor (#2550): the one place in a world that gives {@link LayerItems#LYMPHIUM},
+ * which restores a Hauler. Nothing breaks it and it never runs dry: it gives one to anyone who carries none, until
+ * their charter has had its Hauler. So a vial lost on the way is fetched again, and the crew that comes second finds
+ * what the first did. Lymphium sells for nothing, so there is no gain in taking more.
  */
 public final class LymphiumNodeBlock extends Block implements SimpleWaterloggedBlock, DrillProof {
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;

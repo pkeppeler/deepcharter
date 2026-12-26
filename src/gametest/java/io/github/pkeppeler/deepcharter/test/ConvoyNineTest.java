@@ -252,10 +252,10 @@ public class ConvoyNineTest {
     private static final int MAX_TICKS = 2 * FarChunks.AWAIT_BUDGET_TICKS + 20 * LOOKS;
 
     /**
-     * The whole life of the head, by its real tick. A locator finds it before anyone has been there. The first crew near
-     * gets HAULER-0009, and one only while it lies there. Once it is theirs they get no other. The next crew gets one
-     * with no number kept for it, gets it again when it is lost before it was restored, and never while they are near
-     * enough to see it come.
+     * The whole life of the head, by its real tick. A locator finds it before anyone has been there. The first crew
+     * near gets HAULER-0009, and one only while it lies there. Once it is theirs they get no other. The next crew
+     * gets one with no number kept for it, gets it again when it is lost before it was restored, and never while they
+     * are near enough to see it come.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aHaulerLiesAtTheHeadForEachCharterThatHasHadNone(GameTestHelper helper) {
@@ -398,7 +398,10 @@ public class ConvoyNineTest {
         }
     }
 
-    /** A Basin that holds no node, as in a world from before there was one, gets it when somebody comes near its place. */
+    /**
+     * A Basin that holds no node, as in a world from before there was one, gets it when somebody comes near its
+     * place.
+     */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2 * LOOKS)
     public void aBasinWithNoNodeGetsOne(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
@@ -447,13 +450,16 @@ public class ConvoyNineTest {
         BlockPos head = ConvoyNine.head(level, road.high());
         Crew crew = crew(helper, "HymnNavigator");
         PodEntity pod = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(3, 2, 3));
-        try {
-            expect(helper, crew.player().startRiding(pod), "the crew boards");
-            int reach = WreckTuning.DEFAULT.convoyAnswers();
-            ping(level, pod, Vec3.atCenterOf(head).add(reach + 10, 0, 0));
-            expect(helper, answers(crew).isEmpty(), "a ping too far off is answered: %s", answers(crew));
-            ping(level, pod, Vec3.atCenterOf(head).add(100, 0, 0));
-            expect(helper, answers(crew).size() == 1, "one answer to one ping near it: %s", answers(crew));
+        expect(helper, crew.player().startRiding(pod), "the crew boards");
+        ping(level, pod, Vec3.atCenterOf(head).add(WreckTuning.DEFAULT.convoyAnswers() + 10, 0, 0));
+        ping(level, pod, Vec3.atCenterOf(head).add(100, 0, 0));
+        // The mock reads its messages on its own tick, so they lag by one.
+        helper.runAfterDelay(5, () -> {
+            expect(
+                    helper,
+                    answers(crew).size() == 1,
+                    "one answer to a ping near the head and none to one too far off: %s",
+                    answers(crew));
             Object[] said = ((TranslatableContents) answers(crew).getFirst().getContents()).getArgs();
             expect(
                     helper,
@@ -461,11 +467,10 @@ public class ConvoyNineTest {
                     "the head lies 100 m to the west, the line says %s m %s",
                     said[0],
                     said[1]);
-            helper.succeed();
-        } finally {
             pod.ejectPassengers();
             pod.discard();
-        }
+            helper.succeed();
+        });
     }
 
     private static void ping(ServerLevel level, PodEntity pod, Vec3 from) {

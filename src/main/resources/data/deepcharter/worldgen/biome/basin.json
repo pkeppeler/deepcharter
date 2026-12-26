@@ -61,15 +61,16 @@
     [
       "deepcharter:flood_drowned_deep"
     ],
-    [],
+    [
+      "deepcharter:lymphium_node"
+    ],
     [],
     [],
     [],
     [],
     [],
     [
-      "deepcharter:crate_caves",
-      "deepcharter:lymphium_node"
+      "deepcharter:crate_caves"
     ]
   ],
   "has_precipitation": false,

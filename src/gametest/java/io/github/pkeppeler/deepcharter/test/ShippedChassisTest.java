@@ -8,9 +8,9 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 /**
- * Server GameTests for #400: the {@link ChassisChecks} of #399 run on every chassis the game ships, from the Mole (1.9 wide, 2.9 tall: a
- * 2-wide, 3-tall bore) to the Hauler (3.9 by 3.9: a 4 by 4 bore), so a change to either size is checked against every behaviour that
- * reads it. The first test pins the sizes and the ladder between them.
+ * Server GameTests for #400: the {@link ChassisChecks} of #399 run on every chassis the game ships, from the Mole
+ * (1.9 wide, 2.9 tall: a 2-wide, 3-tall bore) to the Hauler (3.9 by 3.9: a 4 by 4 bore), so a change to either size
+ * is checked against every behaviour that reads it. The first test pins the sizes and the ladder between them.
  */
 public class ShippedChassisTest {
     private static final ChassisChecks MOLE = new ChassisChecks(Chassis.MOLE, PodRegistry.typeOf(Chassis.MOLE), 2000);
@@ -26,8 +26,8 @@ public class ShippedChassisTest {
 
     /**
      * The sizes are literals, so a change to one is a change to this test and to the table in mechanics.md. The ladder (ADR 0043): each
-     * chassis of {@link Chassis#all()} is wider than the one before it, and so has more cells in a slab and in the bore a sideways step cuts;
-     * at the width of the colony's doors it is taller instead (#2550).
+     * chassis of {@link Chassis#all()} is wider than the one before it, and so has more cells in a slab and in the
+     * bore a sideways step cuts; at the width of the colony's doors it is taller instead (#2550).
      */
     @GameTest
     public void eachChassisHasItsSizeOnTheLadder(GameTestHelper helper) {

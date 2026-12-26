@@ -12,8 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 
 /**
- * A square of a flooded cavern's floor in layer 4, for a feature to stand something on (#2550): found in a chunk that is
- * being generated, made level, and cleared to still water when it has to be.
+ * A square of a flooded cavern's floor in layer 4, for a feature to stand something on (#2550): found in a chunk that
+ * is being generated, made level, and cleared to still water when it has to be.
  *
  * @param x    the square's lowest column
  * @param z    likewise
@@ -22,9 +22,9 @@ import net.minecraft.world.level.chunk.ChunkAccess;
  */
 record FloodedFloor(int x, int z, int side, int y) {
     /**
-     * The floor under the open water of the square: the middle of the rows where its columns first meet rock, going down
-     * from {@code from} to {@code to}. A column that is rock at the start (a pillar) says nothing, and a square of such
-     * columns gets {@code fallback}.
+     * The floor under the open water of the square: the middle of the rows where its columns first meet rock, going
+     * down from {@code from} to {@code to}. A column that is rock at the start (a pillar) says nothing, and a square
+     * of such columns gets {@code fallback}.
      */
     static FloodedFloor below(ChunkAccess chunk, int x, int z, int side, int from, int to, int fallback) {
         List<Integer> floors = new ArrayList<>();
@@ -57,7 +57,10 @@ record FloodedFloor(int x, int z, int side, int y) {
         }
     }
 
-    /** Clears {@code rows} rows over the floor to still water, after the shell round them is sealed against lava and gas. */
+    /**
+     * Clears {@code rows} rows over the floor to still water, after the shell round them is sealed against lava and
+     * gas.
+     */
     void clear(ChunkAccess chunk, Band band, int rows) {
         for (BlockPos at : BlockPos.betweenClosed(x - 1, y - 1, z - 1, x + side, y + rows, z + side)) {
             BlockState state = chunk.getBlockState(at);

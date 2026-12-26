@@ -54,7 +54,10 @@ import net.minecraft.world.phys.Vec3;
  * Only PROSPECTOR-0002's site is lit ({@link #light}): an ordinary site is dark until a lamp comes in.
  */
 final class ProspectorWrecks {
-    /** The name the nearest wreck carries for display; the lore mark ({@link PodComponents#markLore}) is what the restore reads. */
+    /**
+     * The name the nearest wreck carries for display; the lore mark ({@link PodComponents#markLore}) is what the
+     * restore reads.
+     */
     static final String FAMOUS_NAME = Serials.FAMOUS_PROSPECTOR;
 
     /** Blocks from the pod to the end of the scar along the skid. */

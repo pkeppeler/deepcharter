@@ -109,7 +109,9 @@ public class HaulerChassisTest {
         }
     }
 
-    /** The lean (SPEC section 7), weighed: the same ore in the same bay puts its share on a Hauler's rotor, any tier. */
+    /**
+     * The lean (SPEC section 7), weighed: the same ore in the same bay puts its share on a Hauler's rotor, any tier.
+     */
     @GameTest
     public void theSameOreInTheSameBayWeighsLessOnAHauler(GameTestHelper helper) {
         CharterId charter = charter(helper);
@@ -219,7 +221,9 @@ public class HaulerChassisTest {
         helper.succeed();
     }
 
-    /** A mark saved before a Hauler could have one (version 1) still tells the story Prospector, and is written as 2. */
+    /**
+     * A mark saved before a Hauler could have one (version 1) still tells the story Prospector, and is written as 2.
+     */
     @GameTest
     public void aLoreMarkOfVersionOneStillTellsTheProspector(GameTestHelper helper) {
         for (boolean famous : new boolean[] {true, false}) {

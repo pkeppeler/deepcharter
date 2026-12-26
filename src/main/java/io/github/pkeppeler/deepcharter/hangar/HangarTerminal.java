@@ -639,10 +639,15 @@ public final class HangarTerminal {
         // Each chassis says where its own free one lies: the Prospector's bay's locker, the Badger's shrine (#2164),
         // the
         // Basin's node (#2550).
-        String chassis = wreck.chassis().id();
+        boolean hauler = wreck.chassis().equals(Chassis.HAULER);
+        boolean badger = wreck.chassis().equals(Chassis.BADGER);
         if (moneyShort && rareShort) {
             return Optional.of(Component.translatable(
-                    "deepcharter.hangar.refusal.missing_money_and_catalyst." + chassis,
+                    hauler
+                            ? "deepcharter.hangar.refusal.missing_money_and_catalyst.hauler"
+                            : badger
+                                    ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
+                                    : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
                     Money.format(price.dollars()),
                     rare.get().count(),
                     rare.get().title()));
@@ -652,7 +657,9 @@ public final class HangarTerminal {
         }
         if (rareShort) {
             return refuse(
-                    "missing_catalyst." + chassis,
+                    hauler
+                            ? "missing_catalyst.hauler"
+                            : badger ? "missing_catalyst.badger" : "missing_catalyst.prospector",
                     rare.get().count(),
                     rare.get().title());
         }

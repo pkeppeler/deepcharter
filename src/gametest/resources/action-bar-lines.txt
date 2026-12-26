@@ -261,8 +261,10 @@ deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
 deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_catalyst.hauler  1 | @item.deepcharter.lymphium
 deepcharter.hangar.refusal.missing_catalyst.prospector  1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.missing_money_and_catalyst.badger  8,000 | 1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_money_and_catalyst.hauler  25,000 | 1 | @item.deepcharter.lymphium
 deepcharter.hangar.refusal.missing_money_and_catalyst.prospector  2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 2 | 2
 deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | MOLE-0042
@@ -370,6 +372,11 @@ message.deepcharter.haul_road.topped_up_fuse
 message.deepcharter.haul_road.supplied_no_fuse
 message.deepcharter.haul_road.took_fuse
 deepcharter.objective_hidden  Left Control
+
+# Convoy Nine and the Lymphium (#2550)
+message.deepcharter.convoy.answer  192 | NW
+message.deepcharter.convoy.sealed
+message.deepcharter.lymphium.*
 
 # Pads (#2208)
 message.deepcharter.pad.*

@@ -33,6 +33,7 @@ import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
 import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.LayerItems;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
@@ -401,6 +402,10 @@ public class ObtainableItemsTest {
             bands.get(colony).blocks().addAll(colonyBlocks(server));
             bands.get(colony).blocks().add(ColonyBuilder.FILL);
             bands.get(colony).items().addAll(codeSources());
+            // The node hands Lymphium to a pack that holds none (ConvoyNineTest); it drops nothing.
+            bands.stream()
+                    .filter(band -> band.blocks().contains(LayerBlocks.LYMPHIUM_NODE))
+                    .forEach(band -> band.items().add(LayerItems.LYMPHIUM));
             placeTheRest(server, bands);
             Derivation derivation = new Derivation(helper, placers);
             for (int layer = LayerChain.SURFACE; layer <= deepest; layer++) {

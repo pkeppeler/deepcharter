@@ -29,7 +29,10 @@ public final class Serials extends SavedData {
      */
     public static final String FAMOUS_PROSPECTOR = "PROSPECTOR-0002";
 
-    /** The number of the first Hauler at the head of Convoy Nine (#2550), kept for it as {@link #FAMOUS_PROSPECTOR} is. */
+    /**
+     * The number of the first Hauler at the head of Convoy Nine (#2550), kept for it as {@link #FAMOUS_PROSPECTOR}
+     * is.
+     */
     public static final String FAMOUS_HAULER = "HAULER-0009";
 
     /** The serials of lore, which {@link #next} never issues. */

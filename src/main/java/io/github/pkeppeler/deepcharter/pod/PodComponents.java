@@ -219,15 +219,18 @@ public final class PodComponents {
     }
 
     /**
-     * Server only: marks the pod as the wreck of lore that {@code serial} is kept for ({@link Serials#FAMOUS_PROSPECTOR},
-     * {@link Serials#FAMOUS_HAULER}), for {@link #registerLoreWreck}.
+     * Server only: marks the pod as the wreck of lore that {@code serial} is kept for ({@link
+     * Serials#FAMOUS_PROSPECTOR}, {@link Serials#FAMOUS_HAULER}), for {@link #registerLoreWreck}.
      */
     public static void markLore(PodEntity pod, String serial) {
         requireServer(pod);
         Versioned.modifyOrThrow(pod, LORE, lore -> new PodLore(Optional.of(serial)));
     }
 
-    /** The serial kept for a wreck marked by {@link #markLore} that no restore has registered yet. Unreadable lore reads as none (logged once). */
+    /**
+     * The serial kept for a wreck marked by {@link #markLore} that no restore has registered yet. Unreadable lore
+     * reads as none (logged once).
+     */
     public static Optional<String> loreSerial(PodEntity pod) {
         return Versioned.readable(pod, LORE).flatMap(PodLore::serial);
     }

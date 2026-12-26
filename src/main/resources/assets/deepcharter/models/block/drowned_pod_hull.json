@@ -1,6 +1,6 @@
 {
 	"ambientocclusion": false,
-	"textures": {"pod": "deepcharter:convoy/drowned_pod", "particle": "deepcharter:block/siltstone"},
+	"textures": {"pod": "deepcharter:convoy/drowned_pod", "particle": "deepcharter:block/siltstone_0"},
 	"elements": [
 		{"from": [-6, -7, 7], "to": [22, -3, 26], "faces": {"up": {"uv": [5.4375, 1.7188, 4.5625, 1.125], "texture": "#pod"}, "down": {"uv": [6.3125, 1.7188, 5.4375, 1.125], "texture": "#pod"}, "east": {"uv": [3.9688, 1.7188, 4.5625, 1.8438], "texture": "#pod"}, "north": {"uv": [4.5625, 1.7188, 5.4375, 1.8438], "texture": "#pod"}, "west": {"uv": [5.4375, 1.7188, 6.0312, 1.8438], "texture": "#pod"}, "south": {"uv": [6.0312, 1.7188, 6.9062, 1.8438], "texture": "#pod"}}},
 		{"from": [-9, -4, 7], "to": [-6, -3, 26], "faces": {"up": {"uv": [8.5625, 2.625, 8.4688, 2.0312], "texture": "#pod"}, "down": {"uv": [8.6562, 2.625, 8.5625, 2.0312], "texture": "#pod"}, "east": {"uv": [7.875, 2.625, 8.4688, 2.6562], "texture": "#pod"}, "north": {"uv": [8.4688, 2.625, 8.5625, 2.6562], "texture": "#pod"}, "west": {"uv": [8.5625, 2.625, 9.1562, 2.6562], "texture": "#pod"}, "south": {"uv": [9.1562, 2.625, 9.25, 2.6562], "texture": "#pod"}}},

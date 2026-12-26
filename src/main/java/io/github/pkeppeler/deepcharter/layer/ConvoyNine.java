@@ -30,8 +30,8 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
  * straight under the head ({@code LymphiumNodeFeature}), so a crew that has found the one can find the other.
  *
  * <p>Every place is worked out from the seed and the noise alone, never from a chunk, so a worldgen thread, the wreck
- * locator and the server agree on it. A pod's cells keep {@link CrateCaveFeature#EDGE} blocks clear of its chunk's sides
- * (ADR 0088).
+ * locator and the server agree on it. A pod's cells keep {@link CrateCaveFeature#EDGE} blocks clear of its chunk's
+ * sides (ADR 0088).
  */
 public final class ConvoyNine {
     /** The layer the convoy and the Lymphium are in. */

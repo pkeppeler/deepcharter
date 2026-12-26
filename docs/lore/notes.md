@@ -97,7 +97,7 @@ A Note is found in the world. When any member of a charter picks one up, it goes
 
 ## Layer 4: the Drowned Deep
 
-**N16 · Captain Okoro's log** · the Drowned Road, in HAULER-0009
+**N16 · Captain Okoro's log** · the Drowned Road, on the floor before HAULER-0009
 > CY 23, Fri, 23:40. Convoy Nine underway. Twelve pods, forty souls. Hal's coming down behind us in his Mole. I told him not to, on his last night. He never listens.
 >
 > Fri, later. Water in the shaft, ahead and behind. All pods sealed. We're singing.

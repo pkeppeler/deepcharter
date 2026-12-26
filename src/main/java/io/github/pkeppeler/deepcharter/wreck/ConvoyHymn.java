@@ -16,12 +16,14 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Convoy Nine's hymn (#2550, LORE section 4): the pods' beacons still loop it. A ping in layer 4 within {@link
- * WreckTuning#convoyAnswers} blocks of the head brings it back: the crew hears it from the head's side, and a line gives
- * the way and the metres across. Near the head it is heard with no sonar, so a lone pilot is led the last stretch too.
- * It tells where the convoy lies and nothing that moves.
+ * WreckTuning#convoyAnswers} blocks of the head brings it back: the crew hears it from the head's side, and a line
+ * gives the way and the metres across. Near the head it is heard with no sonar, so a lone pilot is led the last
+ * stretch too. It tells where the convoy lies and nothing that moves.
  */
 final class ConvoyHymn {
-    /** Blocks from the pod, toward the head, that an answer is heard at: near enough to be clear, and to have a side. */
+    /**
+     * Blocks from the pod, toward the head, that an answer is heard at: near enough to be clear, and to have a side.
+     */
     private static final double ANSWER_AT = 8;
 
     private ConvoyHymn() {}
