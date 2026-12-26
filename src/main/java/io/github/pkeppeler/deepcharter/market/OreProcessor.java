@@ -281,14 +281,24 @@ public final class OreProcessor {
     private static ProcessorView.Bricks bricks(ServerPlayer player, List<PodEntity> parked) {
         int racked = 0;
         int rackSize = 0;
+        Optional<ProcessorView.OverRack> over = Optional.empty();
         for (PodEntity pod : parked) {
             Optional<PodLining.State> state = PodLining.readable(pod);
             if (state.isPresent()) {
+                int size = PodLining.rackSize(pod);
                 racked += state.get().bricks();
-                rackSize += PodLiningTuning.DEFAULT.brickCapacity();
+                rackSize += size;
+                if (over.isEmpty() && PodCargo.isOver(state.get().bricks(), size)) {
+                    String serial = PodComponents.registration(pod)
+                            .map(PodComponents.Registration::serial)
+                            .orElse("");
+                    over = Optional.of(
+                            new ProcessorView.OverRack(serial, state.get().bricks(), size));
+                }
             }
         }
-        return new ProcessorView.Bricks(racked, rackSize, player.getInventory().countItem(SlagBrick.item()));
+        return new ProcessorView.Bricks(
+                racked, rackSize, over, player.getInventory().countItem(SlagBrick.item()));
     }
 
     /** What the fuse does for one pod: the bricks it can make from the pod's spoil, and where each goes. */
@@ -326,7 +336,7 @@ public final class OreProcessor {
                 int makeable = state.get().spoil() / tuning.spoilPerBrick();
                 int toRack = Math.min(
                         makeable,
-                        Math.max(0, tuning.brickCapacity() - state.get().bricks()));
+                        Math.max(0, PodLining.rackSize(pod) - state.get().bricks()));
                 racked.add(new Fusion(pod, makeable, toRack, 0));
             }
         }

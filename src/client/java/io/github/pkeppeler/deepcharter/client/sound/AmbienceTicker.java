@@ -183,8 +183,10 @@ public final class AmbienceTicker {
         if (pick.get().source() == AmbienceScheduler.Source.HORN && horn.isPresent()) {
             Vec3 at = Vec3.atCenterOf(horn.get());
             sounds.play(at(DeepSound.AMBIENCE_HORN_WARMUP.event(), at));
+            // sound-events: AMBIENCE_*
             sounds.playDelayed(at(fragment, at), tuning.hornWarmupTicks());
         } else {
+            // sound-events: AMBIENCE_*
             SpotPicker.pick(level, client.player.getEyePosition(), tuning, RANDOM)
                     .ifPresent(spot -> sounds.play(at(fragment, spot)));
         }
@@ -214,8 +216,10 @@ public final class AmbienceTicker {
         for (ClockCaller.Chime chime : called.get().call().chimes()) {
             SoundEvent strike = AmbienceFragments.clockHour(chime.hour());
             if (chime.delayTicks() == 0) {
+                // sound-events: AMBIENCE_CLOCK_*
                 sounds.play(at(strike, at));
             } else {
+                // sound-events: AMBIENCE_CLOCK_*
                 sounds.playDelayed(at(strike, at), chime.delayTicks());
             }
         }

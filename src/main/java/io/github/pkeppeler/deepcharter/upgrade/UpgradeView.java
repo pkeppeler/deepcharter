@@ -35,7 +35,7 @@ public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<Fuse> fuse
     public Optional<Building> shutBuildingFor(ComponentTrack track) {
         Optional<Building> needed = switch (track) {
             // What brick is made from and burned by (#2206).
-            case SPOIL_HOPPER, LINER, HEAT_SHIELD -> Optional.of(Building.BRICKWORKS);
+            case SPOIL_HOPPER, BRICK_RACK, LINER, HEAT_SHIELD -> Optional.of(Building.BRICKWORKS);
             default -> Optional.empty(); // enum-default: every other part works with the gate fuse alone
         };
         return needed.filter(

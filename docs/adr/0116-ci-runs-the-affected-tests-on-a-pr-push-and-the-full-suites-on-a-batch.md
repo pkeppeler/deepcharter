@@ -23,7 +23,7 @@ Issue #1592, part 2 of #1574. [ADR 0115](0115-no-ci-job-runs-longer-than-five-mi
 
 ## Decision
 
-- **Two tiers.** A PR push runs the build (compile, Spotless and the gates in `build-checks`), the tool tests and only the GameTest classes its change can affect. A batch PR (head ref `batch/*`), a PR labelled `full-ci` when it is pushed, and a change that can reach every test run the full suites.
+- **Two tiers.** A PR push runs the build (compile and the gates in `build-checks`, Spotless in `build-style` (#2524)), the tool tests and only the GameTest classes its change can affect. A batch PR (head ref `batch/*`), a PR labelled `full-ci` when it is pushed, and a change that can reach every test run the full suites.
 - **The mapping is `tools/ci_affected.py`.** Run by the `ci-plan` job (server suite) and the `client-changes` job (client suite) on the PR's changed paths, it prints the classes, the shard count and the matrix. A class is affected when it is a changed file or mentions, by name, a class that is, transitively through main, client and test-support code (a test class is a leaf). Docs, tools and the shard weights affect no test. It falls back to the whole suite for build files, workflows and actions, mixins, data and lang resources, a file that reaches a mod entry point (`DeepCharter` runs both suites whole, `DeepCharterClient` the client's; nothing in the code names an entry point, so a chain that ends there has no test to select), a file that reaches a mixin (the suites it applies to), a change under `src/` it does not understand, any `src/` path it does not understand, and an affected set over half the suite's weight. Textures, models and sounds run the whole client suite and the server classes that name an asset path.
 - **A partial run is the same machinery.** `-PgametestClasses=<names>` (new) and `-PclientTests` select the classes, `-PgametestShard` and `-PclientShard` split them, and the count is the fewest shards whose heaviest holds the budget of `gradle/ci-budget.txt`. With no class selected the shard jobs and the compile job are skipped.
 - **Each aggregate says which tier ran.** `build` and `client-gametest` record a `ci-tier` notice, `full` or `pr` (none, from before the tiers, counts as `full`). `tools/lib/ci-gate.sh` reads it, accepts a head with no shard only when the notice says `pr`, and, when landing, refuses a PR-tier head with `[pr-tier]`.
@@ -63,12 +63,12 @@ GitHub's usage-limits table allows 20 concurrent jobs on the Free plan, 40 on Pr
 
 | Run | Jobs | Peak at once |
 | --- | --- | --- |
-| Full `CI` (batch) | plan, compile, 8 tool parts and 3 gate-check jobs, 16 server shards, checks, aggregates | about 10 (shards in waves of 6) |
+| Full `CI` (batch) | plan, compile, 9 tool parts and 3 gate-check jobs, 16 server shards, the 3 checks jobs, aggregates | about 10 (shards in waves of 6) |
 | Full `Client tests` (batch) | changes, compile, 36 client shards, aggregate | 10 (waves of 10) |
-| PR tier, one class changed | plan, 8 tool parts, 3 gate-check jobs, `build-checks` and 1 server shard, each compiling for itself (no compile job), aggregates; the client suite's changes job and the shards its classes reach | about 14 |
-| PR tier, docs or tools only | plan and the 8 tool parts, aggregates: no Gradle job | about 8 |
+| PR tier, one class changed | plan, 9 tool parts, 3 gate-check jobs, `build-checks`, `build-style` (#2524), `build-health` and 1 server shard, each compiling for itself (no compile job), aggregates; the client suite's changes job and the shards its classes reach | about 17 |
+| PR tier, docs or tools only | plan and the 9 tool parts, aggregates: no Gradle job | about 9 |
 
-A batch holds about 20 of the 40 and a PR run 8 to 14, so a batch leaves room for one to two PR runs, and a batch CI takes about 15 minutes (three waves of five-minute client shards). Were the plan Free (20), one batch fills it and the rest queue.
+A batch holds about 20 of the 40 and a PR run 9 to 17, so a batch leaves room for one to two PR runs, and a batch CI takes about 15 minutes (three waves of five-minute client shards). Were the plan Free (20), one batch fills it and the rest queue.
 
 ## Why
 
