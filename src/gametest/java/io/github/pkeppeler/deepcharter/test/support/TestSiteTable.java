@@ -445,6 +445,7 @@ final class TestSiteTable {
         claim("OldChunkFloorTest", 4, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33427, 33437, 33395, 33405);
+        claim("OldChunkFloorTest", 5, 33456, 33487, 33392, 33407);
         claim("OutpostHabitabilityTest", 1, 6391, 6409, 9491, 9509);
         claim("OutpostHabitabilityTest", 1, 6451, 6469, 9491, 9509);
         claim("OutpostHabitabilityTest", UNBUILT, 6515, 6525, 7395, 7405);

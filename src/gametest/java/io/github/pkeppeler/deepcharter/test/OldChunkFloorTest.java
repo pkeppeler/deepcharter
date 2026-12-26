@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -45,6 +46,54 @@ public class OldChunkFloorTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1500)
     public void theDrillStopsAtTheLastFloorsRowsWithNoCrustInThem(GameTestHelper helper) {
         shaft(helper, X + 32, FLOOR + 5, FLOOR, false);
+    }
+
+    /** Coming down into a chunk with no zone of the layer tells the crew where the layer is; a new one says nothing. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void theCrewIsToldWhereTheLayerIs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int layer = CampaignBands.lastLayer();
+        MockPlayer person = MockPlayers.join(helper, "old-chunk-told");
+        person.player().setPermanentlyInvulnerable(true);
+        BlockPos at = new BlockPos(X + 72, CampaignBands.LAYER_5.maxY(), Z);
+        person.teleportTo(level, Vec3.atBottomCenterOf(at), 0f, 0f);
+        FarChunks.whenBlocksLoaded(
+                helper, FarChunks.overBlocks(level, at.getX(), at.getZ(), at.getX(), at.getZ()), () -> {
+                    Runnable cross = () ->
+                            BreachEvents.CROSSED.invoker().onCrossed(person.player(), level, level, layer - 1, layer);
+                    helper.startSequence()
+                            .thenExecute(cross)
+                            // A mock reads its chat a tick late.
+                            .thenIdle(3)
+                            .thenExecute(() -> {
+                                expect(helper, !told(person), "a crew in new ground is sent to look for the layer");
+                                makeOld(level, at);
+                                cross.run();
+                            })
+                            .thenIdle(3)
+                            .thenExecute(() -> expect(
+                                    helper, told(person), "a crew in an old chunk is not told where the layer is"))
+                            .thenSucceed();
+                });
+    }
+
+    /** Gives the column's cell at {@code at} the biome a chunk from before the layer has there. */
+    private static void makeOld(ServerLevel level, BlockPos at) {
+        level.getServer()
+                .getCommands()
+                .performPrefixedCommand(
+                        level.getServer()
+                                .createCommandSourceStack()
+                                .withLevel(level)
+                                .withSuppressedOutput(),
+                        "fillbiome %1$d %2$d %3$d %1$d %2$d %3$d deepcharter:unbuilt_depth"
+                                .formatted(at.getX(), at.getY(), at.getZ()));
+    }
+
+    private static boolean told(MockPlayer person) {
+        return person.chatMessages().stream()
+                .anyMatch(line -> line.getContents() instanceof TranslatableContents text
+                        && text.getKey().equals("deepcharter.layer.old_ground"));
     }
 
     /** Drops a Prospector on rock whose top row is under {@code top}, holds the drill on, and expects it to get to

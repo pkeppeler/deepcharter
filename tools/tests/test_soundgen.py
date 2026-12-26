@@ -1059,6 +1059,7 @@ class LayerDroneTest(unittest.TestCase):
     terminal's hum it sits under those too. Levels are measured as SurfaceWindTest measures them."""
 
     LAYERS = (1, 2, 5)
+    SHOTS = {5: ("chime",)}
     VOICES = ("radio.hal", "music.terminal")
     SMALL_SPEAKERS = "highpass=f=120,"
 
@@ -1116,7 +1117,7 @@ class LayerDroneTest(unittest.TestCase):
     def test_the_creak_and_the_knock_stand_a_little_over_their_drone(self):
         for layer in self.LAYERS:
             drone = self.level(f"ambient.layer_{layer}_loop")
-            for shot in ("creak", "knock"):
+            for shot in self.SHOTS.get(layer, ("creak", "knock")):
                 with self.subTest(layer=layer, shot=shot):
                     over = self.level(f"ambient.layer_{layer}_{shot}").loudest - drone.loudest
                     self.assertTrue(0 < over <= 6, over)
