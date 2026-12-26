@@ -46,7 +46,7 @@ public final class Notes {
      * Drowned Road's two, at the head of Convoy Nine (#2550). The Notes between are not placed anywhere yet, so they do
      * not ship.
      */
-    private static final List<Integer> LATER = List.of(14, 15, 16, 17);
+    private static final List<Integer> LATER = List.of(14, 15, 16);
 
     private static final String PATH_PREFIX = "note/n";
     private static final String SET_PREFIX = "note/set_";

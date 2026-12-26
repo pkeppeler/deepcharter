@@ -258,13 +258,15 @@ public class HaulerConvoyScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
             singleplayer.getServer().runOnServer(server -> {
-                room(server.overworld(), FLOOR_Y - 3, FLOOR_Y - 1, Blocks.STONE);
-                room(server.overworld(), FLOOR_Y, FLOOR_Y + ROOM_HEIGHT, Blocks.AIR);
+                // Walls round it, so the pod stands before rock and not the sky.
+                room(server.overworld(), ROOM_RADIUS, FLOOR_Y - 3, FLOOR_Y + ROOM_HEIGHT + 2, Blocks.STONE);
+                room(server.overworld(), ROOM_RADIUS - 2, FLOOR_Y, FLOOR_Y + ROOM_HEIGHT, Blocks.AIR);
             });
             ClientWait.lightSettled(context, singleplayer.getServer(), TestLayers.SURFACE, X, Z, ROOM_RADIUS);
             Vec3 middle = new Vec3(X, FLOOR_Y + MIDDLE, Z);
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                prepare(player);
                 player.setGameMode(GameType.SPECTATOR);
             });
             teleportLooking(singleplayer, middle.add(6, 0, 6), middle.add(6, EYE, 6), middle);
@@ -291,7 +293,7 @@ public class HaulerConvoyScenario extends EvidenceScenario {
                             }
                         }
                     });
-                    view(context, singleplayer, middle.add(3.5, 1.2, 6), middle, "hauler-three-aboard");
+                    view(context, singleplayer, middle.add(2.6, 0.8, 4.6), middle, "hauler-three-aboard");
                     view(context, singleplayer, middle.add(-3.5, 4.5, -5), middle, "hauler-three-aboard-behind");
                 } finally {
                     // Out first: a player who leaves the game takes the pod they ride with them.
@@ -310,12 +312,12 @@ public class HaulerConvoyScenario extends EvidenceScenario {
                                     .orElseThrow()
                                     .id());
                 });
-                view(context, singleplayer, middle.add(0, 0.4, 8), middle, "hauler-front");
-                view(context, singleplayer, middle.add(8.5, 0.4, 0), middle, "hauler-side");
-                view(context, singleplayer, middle.add(5.5, 2.4, 5.5), middle, "hauler-three-quarters");
+                view(context, singleplayer, middle.add(0, 0.4, 6.5), middle, "hauler-front");
+                view(context, singleplayer, middle.add(7, 0.4, 0), middle, "hauler-side");
+                view(context, singleplayer, middle.add(4.6, 2, 4.6), middle, "hauler-three-quarters");
                 singleplayer.getServer().runOnServer(server -> stand(server.overworld(), PodRegistry.BADGER, X - 5));
                 Vec3 between = middle.add(-2.5, 0, 0);
-                view(context, singleplayer, between.add(3, 2, 10), between, "hauler-beside-a-badger");
+                view(context, singleplayer, between.add(2.5, 1.5, 7.5), between, "hauler-beside-a-badger");
             });
         }
     }
@@ -328,8 +330,8 @@ public class HaulerConvoyScenario extends EvidenceScenario {
         return pod;
     }
 
-    private static void room(ServerLevel level, int from, int to, Block fill) {
-        RoomCarver.carve(level, X - ROOM_RADIUS, X + ROOM_RADIUS, from, to, Z - ROOM_RADIUS, Z + ROOM_RADIUS, fill);
+    private static void room(ServerLevel level, int radius, int from, int to, Block fill) {
+        RoomCarver.carve(level, X - radius, X + radius, from, to, Z - radius, Z + radius, fill);
     }
 
     /** One still under water from {@code eye}, once the world round it is drawn. */

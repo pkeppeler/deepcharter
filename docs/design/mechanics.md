@@ -4224,7 +4224,7 @@ With the main parts alone the hull ends most dives before the weight does, and t
 
 **Convoy Nine.** One line in each world, on the Drowned Road (`ConvoyNine`): the head 96 to 192 blocks from the world's origin and eleven drowned pods behind it, 7 to 18 blocks apart, traced along the noise that shapes the road, so the line bends as the road does. Two hundred seeds each give a whole line (`ConvoyNineTest`). The pods are blocks (`DrownedPodBlock`): a Prospector with no drill, for the Hauler bored for all of them, its lamps lit under the water and two of its crew at rest behind the glass. Nothing breaks one, by hand, drill or charge, and none gives anything. A click says that it is sealed from the inside.
 
-**The head.** A clearing of still water eight blocks across with the Hauler in it, Captain Okoro's log (N16) before its nose and the hymn sheet (N17) behind it. The Hauler's lamps light the water there, and that light stays when it is gone. Its cab is empty, and nothing says why. There is always one for a charter that has had none ([ADR 0279](../adr/0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)).
+**The head.** A clearing of still water eight blocks across with the Hauler in it, Captain Okoro's log (N16) before its nose. The hymn sheet (N17) is not placed: the handbook is at its word limit, and the hymn itself is heard there. The Hauler's lamps light the water there, and that light stays when it is gone. Its cab is empty, and nothing says why. There is always one for a charter that has had none ([ADR 0279](../adr/0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)).
 
 **How a crew finds it.**
 

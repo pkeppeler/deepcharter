@@ -26,7 +26,7 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 /**
  * Convoy Nine (#2550) on the Drowned Road, in the few chunks of a world that {@link ConvoyNine#line} runs through: the
  * drowned pods, each on the road's floor and nosed toward the one before it, and at the line's head a clearing for the
- * Hauler, with Captain Okoro's log on the floor before it and the hymn sheet behind it. The Hauler itself is no block:
+ * Hauler, with Captain Okoro's log on the floor before it. The Hauler itself is no block:
  * {@code wreck/ConvoyWreck} sets it there.
  *
  * <p>It stands in a decoration step of its own, after the flood and before the crate caves, so it lays its pods in
@@ -38,9 +38,6 @@ public record ConvoyNineFeature() implements Feature {
 
     /** Note N16, Captain Okoro's log. */
     public static final int LOG = 16;
-
-    /** Note N17, the hymn sheet. */
-    public static final int HYMN_SHEET = 17;
 
     /** The head's clearing, in blocks from its middle corner: four each way, eight across. */
     static final int HALF = 4;
@@ -134,16 +131,15 @@ public record ConvoyNineFeature() implements Feature {
                         .defaultBlockState()
                         .setValue(LightBlock.LEVEL, LAMP_LIGHT)
                         .setValue(LightBlock.WATERLOGGED, true));
-        FloodedFloor.set(chunk, beside(head, floor.y(), true), NoteBlock.underWater(LOG));
-        FloodedFloor.set(chunk, beside(head, floor.y(), false), NoteBlock.underWater(HYMN_SHEET));
+        FloodedFloor.set(chunk, before(head, floor.y()), NoteBlock.underWater(LOG));
     }
 
     /**
-     * A block on the floor one clear of the Hauler, on its middle line: before its nose, or behind it. The head is a
-     * corner, so west and north of it start a block further out.
+     * The block on the floor before the Hauler's nose, one clear of it, on its middle line. The head is a corner, so
+     * west and north of it start a block further out.
      */
-    public static BlockPos beside(ConvoyNine.Stop head, int y, boolean before) {
-        Direction way = before ? head.facing() : head.facing().getOpposite();
+    public static BlockPos before(ConvoyNine.Stop head, int y) {
+        Direction way = head.facing();
         int out = way.getAxisDirection() == Direction.AxisDirection.POSITIVE ? HALF - 1 : HALF;
         return new BlockPos(head.x() + way.getStepX() * out, y, head.z() + way.getStepZ() * out);
     }

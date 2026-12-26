@@ -195,11 +195,11 @@ public class ConvoyNineTest {
         return middle.getY() - 1 - road.low();
     }
 
-    /** Checks the clearing at the head and its Notes, and returns the row over its floor. */
+    /** Checks the clearing at the head and its Note, and returns the row over its floor. */
     private static int checkHead(GameTestHelper helper, ServerLevel level, Zones.Span road, ConvoyNine.Stop head) {
         List<BlockPos> logs = new ArrayList<>();
         for (int y = road.low(); y <= road.high(); y++) {
-            BlockPos at = ConvoyNineFeature.beside(head, y, true);
+            BlockPos at = ConvoyNineFeature.before(head, y);
             BlockState state = level.getBlockState(at);
             if (state.getBlock() instanceof NoteBlock
                     && state.getValue(NoteBlock.NOTE) == ConvoyNineFeature.LOG
@@ -209,12 +209,6 @@ public class ConvoyNineTest {
         }
         expect(helper, logs.size() == 1, "Okoro's log lies before the head once, at %s", logs);
         int y = logs.getFirst().getY();
-        BlockState sheet = level.getBlockState(ConvoyNineFeature.beside(head, y, false));
-        expect(
-                helper,
-                sheet.getBlock() instanceof NoteBlock && sheet.getValue(NoteBlock.NOTE) == ConvoyNineFeature.HYMN_SHEET,
-                "the hymn sheet lies behind the head, not %s",
-                sheet);
         BlockState lamp = level.getBlockState(new BlockPos(head.x(), y + 2, head.z()));
         expect(
                 helper,

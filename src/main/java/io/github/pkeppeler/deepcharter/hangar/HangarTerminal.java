@@ -623,18 +623,16 @@ public final class HangarTerminal {
         if (unowned && lore.filter(Serials.get(server)::isHeld).isPresent()) {
             return refuse("serial_held", lore.get());
         }
-        // Only a chassis that takes something rare can be short of it: a Mole restore takes money alone (#1609). Short
-        // of
-        // both, the refusal names both, so a player does not learn the second only after fixing the first.
+        // Only a chassis that takes something rare can be short of it: a Mole restore takes money alone (#1609).
+        // Short of both, the refusal names both, so a player does not learn the second only after fixing the first.
         Optional<HangarTuning.Rare> rare = own ? Optional.empty() : cost.rare();
         // Only the first restore of a bigger chassis is a purchase that can be short of money.
         boolean onDebt = own || wreck.chassis().equals(Chassis.MOLE);
         boolean moneyShort = !onDebt && charter.account() < price.dollars();
         boolean rareShort = rare.isPresent()
                 && count(player.getInventory(), rare.get().item()) < rare.get().count();
-        // Each chassis says where its own free one lies: the Prospector's bay's locker, the Badger's shrine (#2164),
-        // the
-        // Basin's node (#2550).
+        // Each chassis says where its own free one lies: the Prospector's bay's locker, the Badger's shrine
+        // (#2164), the Basin's node (#2550).
         boolean hauler = wreck.chassis().equals(Chassis.HAULER);
         boolean badger = wreck.chassis().equals(Chassis.BADGER);
         if (moneyShort && rareShort) {
