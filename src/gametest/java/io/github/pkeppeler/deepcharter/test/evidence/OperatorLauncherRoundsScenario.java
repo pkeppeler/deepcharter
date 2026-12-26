@@ -26,7 +26,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -138,6 +140,25 @@ public class OperatorLauncherRoundsScenario extends EvidenceScenario {
                 fireAt(context, LauncherScene.floor(2, 7));
                 framesWithinTicks(context, 120, FRAMES_PER_TICK);
                 still(context, "rounds-retained-kept-off");
+
+                // Under water: the reach the panel names there, and a round flying in it.
+                two.server().runOnServer(server -> {
+                    ServerLevel level = server.overworld();
+                    level.getEntities(CreatureRegistry.LAMPLESS_FIGURE, figure -> true)
+                            .forEach(Entity::discard);
+                    pitFilled(level);
+                    LauncherScene.flood(level);
+                    real(server, two)
+                            .addEffect(new MobEffectInstance(
+                                    MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false));
+                });
+                context.waitTicks(2 * SETTLE_TICKS); // tick-wait: the water reaches the client and is drawn
+                load(context, two, Consumable.THROWN_DECOY);
+                aimUntil(context, Consumable.THROWN_DECOY, Optional.of(ChargeLauncher.Refusal.NO_FLOOR), false);
+                still(context, "rounds-under-water-30-m");
+                aim(context, LauncherScene.floor(1, 24));
+                fireAt(context, LauncherScene.floor(1, 24));
+                framesWithinTicks(context, 30, FRAMES_PER_TICK);
             } finally {
                 PodChase.setAutomatic(false);
                 EvidencePins.reset();
@@ -148,6 +169,10 @@ public class OperatorLauncherRoundsScenario extends EvidenceScenario {
                 });
             }
         }
+    }
+
+    private static void pitFilled(ServerLevel level) {
+        fill(level, 4, 6, 8, 10, -6, -1, Blocks.STONE);
     }
 
     /** A hole through the floor's slab to the open sky under it, and a pool two deep sunk in the floor. */
@@ -205,9 +230,11 @@ public class OperatorLauncherRoundsScenario extends EvidenceScenario {
         context.runOnClient(client -> {
             LocalPlayer player = ClientSession.player(client);
             PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
-            for (int turn = 0; turn <= 50; turn += 2) {
-                for (int side : new int[] {-1, 1}) {
-                    for (int down = -10; down <= 60; down++) {
+            // Shallowest first, at every turn, so that a still looks down the hall and not at its roof.
+            for (int step = 0; step <= 120; step++) {
+                int down = step % 2 == 0 ? step / 2 : -(step + 1) / 2;
+                for (int turn = 0; turn <= 50; turn += 2) {
+                    for (int side : new int[] {-1, 1}) {
                         player.setYRot(side * turn);
                         player.setXRot(down);
                         ChargeLauncher.Aim aim = ChargeLauncher.aim(pod, player, round);

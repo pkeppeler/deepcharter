@@ -26,8 +26,10 @@ import io.github.pkeppeler.deepcharter.test.support.LauncherScene;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -53,6 +55,9 @@ import net.minecraft.world.phys.Vec3;
 public class OperatorLauncherClientTest implements FabricClientGameTest {
     private static final int CHARGES = 3;
     private static final float TURN = 60f;
+    /** Ticks a round's flight under water is watched: longer than it takes to land. */
+    private static final int FLIGHT_TICKS = 70;
+
     private static final int SETTLE_TICKS = 5;
 
     @Override
@@ -102,6 +107,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                     "1 DECOY: LURES 40 M",
                     "rings 45 s",
                     "operator-launcher-decoy");
+            underWaterTheClientFliesAsTheServerDoes(context, singleplayer);
 
             singleplayer
                     .getServer()
@@ -190,6 +196,94 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                 client -> ClientSession.player(client).getMainHandItem().isEmpty());
         ClientWait.until(context, "the " + round + " at the mark", client -> landedAt(client, round, marked));
         context.takeScreenshot(still + "-landed");
+    }
+
+    /**
+     * In the flooded hall the panel names the water's reach, and the client's own flight of a fired round, tick for
+     * tick of the round's age, stays with the server's until it lands.
+     */
+    private static void underWaterTheClientFliesAsTheServerDoes(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> LauncherScene.flood(server.overworld()));
+        hold(context, singleplayer, Consumable.THROWN_DECOY);
+        ClientWait.until(
+                context,
+                "the water round the pod on the client, and the reload over",
+                client -> podOf(client).isInWater()
+                        && OperatorHud.reading(client)
+                                .filter(reading -> !reading.reloading())
+                                .isPresent());
+        aimAtWhatIsRefused(context);
+        require(says(context, "NO FLOOR WITHIN 30 M"), "the panel names the water's reach: " + panel(context));
+        context.takeScreenshot("operator-launcher-under-water-out-of-reach");
+
+        context.runOnClient(client -> {
+            ClientSession.player(client).setYRot(0f);
+            ClientSession.player(client).setXRot(-6f);
+        });
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the look reaches the server with the player's next moves
+        Vec3 marked = context.computeOnClient(client ->
+                OperatorHud.reading(client).orElseThrow().aim().orElseThrow().at());
+        context.getInput().pressKey(options -> options.keyUse);
+        Map<Integer, Vec3> served = new HashMap<>();
+        Map<Integer, Vec3> seen = new HashMap<>();
+        for (int tick = 0; tick < FLIGHT_TICKS; tick++) {
+            context.waitTick();
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.overworld()
+                            .getEntities(RepairRegistry.THROWN_KIT, kit -> !kit.landed())
+                            .forEach(kit -> served.put(kit.tickCount, kit.position())));
+            context.runOnClient(client -> ClientSession.player(client)
+                    .level()
+                    .getEntitiesOfClass(
+                            ThrownKitEntity.class,
+                            ClientSession.player(client).getBoundingBox().inflate(48))
+                    .stream()
+                    .filter(kit -> kit.position().distanceTo(marked) > 1)
+                    .forEach(kit -> seen.put(kit.tickCount, kit.position())));
+        }
+        int compared = 0;
+        for (Map.Entry<Integer, Vec3> at : seen.entrySet()) {
+            Vec3 server = served.get(at.getKey());
+            if (server != null) {
+                compared++;
+                require(
+                        server.distanceTo(at.getValue()) < 1,
+                        "at age " + at.getKey() + " the client's round is at " + at.getValue() + ", the server's at "
+                                + server);
+            }
+        }
+        require(compared >= 10, "the flight should be compared over its length, it was over " + compared + " ticks");
+        ClientWait.until(
+                context, "the client's round at the mark", client -> landedAt(client, Consumable.THROWN_DECOY, marked));
+        singleplayer.getServer().runOnServer(server -> {
+            server.overworld()
+                    .getEntities(RepairRegistry.THROWN_KIT, kit -> true)
+                    .forEach(ThrownKitEntity::discard);
+            LauncherScene.drain(server.overworld());
+        });
+        ClientWait.until(
+                context, "the hall dry on the client", client -> !podOf(client).isInWater());
+    }
+
+    /** Turns the view to the first pitch straight down the hall that the launcher refuses for want of a floor. */
+    private static void aimAtWhatIsRefused(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            LocalPlayer player = ClientSession.player(client);
+            player.setYRot(0f);
+            for (int down = -5; down >= -60; down--) {
+                player.setXRot(down);
+                Optional<ChargeLauncher.Refusal> refusal = ChargeLauncher.aim(
+                                podOf(client), player, Consumable.THROWN_DECOY)
+                        .refusal();
+                if (refusal.equals(Optional.of(ChargeLauncher.Refusal.NO_FLOOR))) {
+                    return;
+                }
+            }
+            require(false, "no pitch down the flooded hall outruns the water's reach");
+        });
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the panel reads the look once a tick
     }
 
     /** Whether the client sees the {@code round} lying at {@code marked}: a flare stands there, a decoy lies there. */

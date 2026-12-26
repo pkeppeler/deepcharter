@@ -493,15 +493,29 @@ public class LauncherRoundsTest {
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aRoundTurnedBackByAWallBesideThePodLandsAtTheMark(GameTestHelper helper) {
+        turnedBackByAWall(helper, 9, false);
+    }
+
+    /** The same under water, where only a decoy goes: a flare would drown there. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void underWaterARoundTurnedBackByAWallBesideThePodLandsAtTheMark(GameTestHelper helper) {
+        turnedBackByAWall(helper, 11, true);
+    }
+
+    private static void turnedBackByAWall(GameTestHelper helper, int index, boolean wet) {
         double[] gaps = {0.3, 0.5, 0.9};
-        List<Consumable> rounds = List.of(Consumable.THROWN_FLARE, Consumable.THROWN_DECOY);
+        List<Consumable> rounds =
+                wet ? List.of(Consumable.THROWN_DECOY) : List.of(Consumable.THROWN_FLARE, Consumable.THROWN_DECOY);
         PodEntity[] pod = {null};
         ChargeLauncher.Aim[] aim = {null};
         boolean[] landed = {false};
         ThrowRoom.start(
                 helper,
-                room(9),
+                room(index),
                 room -> {
+                    if (wet) {
+                        flood(room, POD_Z - 6, POD_Z + 8, 6);
+                    }
                     pod[0] = operate(helper, room);
                     for (int dx = -5; dx <= 5; dx++) {
                         for (int dy = 0; dy <= 8; dy++) {
@@ -540,7 +554,8 @@ public class LauncherRoundsTest {
                             // A flare stands in the middle of its cell, so it is held to the mark across that cell.
                             double off = at.distanceTo(aim[0].at());
                             LOGGER.info(
-                                    "[rounds] gap {} {}: mark {} landing {}, {} apart",
+                                    "[rounds] wet {} gap {} {}: mark {} landing {}, {} apart",
+                                    wet,
                                     gap,
                                     round,
                                     aim[0].at(),
