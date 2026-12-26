@@ -43,32 +43,30 @@ public final class ThrowRoom {
     }
 
     /**
-     * Carves the room, joins a person on foot (survival) and, once the room's chunk ticks, runs {@code each} every tick with the room, after
-     * {@code first} has run once. Both may throw to fail the test.
+     * Once the room's middle column ticks, carves the room, joins a person on foot (survival) and runs
+     * {@code first} once, then {@code each} every tick with the room. Both may throw to fail the test.
      */
     public static void start(GameTestHelper helper, int x, Consumer<ThrowRoom> first, Consumer<ThrowRoom> each) {
         ServerLevel level = TestLayers.level(helper, 1);
-        RoomCarver.carve(level, x - HALF, x + HALF, FLOOR - 8, FLOOR - 1, Z - HALF, Z + HALF, Blocks.STONE);
-        RoomCarver.carve(level, x - HALF, x + HALF, FLOOR, FLOOR + 10, Z - HALF, Z + HALF, Blocks.AIR);
-        MockPlayer thrower = MockPlayers.join(helper, "thrower-" + x);
-        thrower.player().setGameMode(GameType.SURVIVAL);
-        ThrowRoom room = new ThrowRoom(level, x, thrower);
-        thrower.teleportTo(level, room.throwingSpot(), 0f, 0f);
-        boolean[] ready = {false};
+        @Nullable ThrowRoom[] built = {null};
         // A flying item stops in a chunk that does not tick, so every chunk of the room's column must.
         List<BlockPos> column = new ArrayList<>();
         for (int z = Z - HALF; z <= Z + HALF; z += CHUNK) {
             column.add(new BlockPos(x, FLOOR, z));
         }
-        int[] waiting = {column.size()};
-        FarChunks.awaitEntityTicking(helper, level, column, index -> {
-            if (--waiting[0] == 0) {
-                first.accept(room);
-                ready[0] = true;
-            }
+        FarChunks.awaitAllEntityTicking(helper, level, column, () -> {
+            RoomCarver.carve(level, x - HALF, x + HALF, FLOOR - 8, FLOOR - 1, Z - HALF, Z + HALF, Blocks.STONE);
+            RoomCarver.carve(level, x - HALF, x + HALF, FLOOR, FLOOR + 10, Z - HALF, Z + HALF, Blocks.AIR);
+            MockPlayer thrower = MockPlayers.join(helper, "thrower-" + x);
+            thrower.player().setGameMode(GameType.SURVIVAL);
+            ThrowRoom room = new ThrowRoom(level, x, thrower);
+            thrower.teleportTo(level, room.throwingSpot(), 0f, 0f);
+            first.accept(room);
+            built[0] = room;
         });
         TestTicks.each(helper, () -> {
-            if (ready[0]) {
+            ThrowRoom room = built[0];
+            if (room != null) {
                 room.ticks++;
                 each.accept(room);
             }
