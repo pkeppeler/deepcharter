@@ -150,6 +150,8 @@
   "screen.deepcharter.upgrade.note.coolant": "A CANISTER QUENCHES %2$s LAVA CELLS.\nBUY CANISTERS AT THE FUEL PUMP.",
   "screen.deepcharter.upgrade.needs_power": "NEEDS THE %s POWERED",
   "screen.deepcharter.upgrade.note.heat_shield": "TIER 3 BURNS THE PACK'S BRICKS FIRST,\nSO THE RACK STAYS FOR LINING.",
+  "screen.deepcharter.upgrade.note.map_crew": "THEY SHARE WITHOUT IT.\nSEEN FROM THE POD'S SEATS;\nSHARED WAYPOINTS ON FOOT TOO.",
+  "screen.deepcharter.upgrade.note.map_memory": "SEEN ALONG THE WAY THE POD FACES.",
   "screen.deepcharter.upgrade.note.locator": "TIER 1: YOURS AND UNOWNED.\nTIER 2: ANY, AND ITS HOLD.\nTOW AN UNOWNED ONE HOME, RESTORE IT: IT IS YOURS.",
   "screen.deepcharter.upgrade.note.scanner": "FULL VIEW (%s): THE WHOLE SLICE.",
   "screen.deepcharter.upgrade.over_cap": "TIER %s  $%s  %s",
@@ -224,7 +226,7 @@
   "screen.deepcharter.upgrade.note.return_gauge": "PRICED STRAIGHT UP ON THE ROTOR.\nA SPRINT, DRILL OR CAVE-IN COSTS MORE.",
   "deepcharter.upgrade.track.map_memory": "MAP MEMORY",
   "item.deepcharter.part_map_memory": "Map memory part",
-  "screen.deepcharter.upgrade.about.map_memory": "PRESS %s: ALL YOU EVER EXPLORED, SEEN ALONG THE WAY THE POD FACES. ALSO WAYPOINTS: MARK YOUR OWN PLACES.",
+  "screen.deepcharter.upgrade.about.map_memory": "PRESS %s FOR ALL YOU EVER EXPLORED, WITH WAYPOINTS TO MARK YOUR OWN PLACES.",
   "deepcharter.upgrade.track.map_above": "MAP ABOVE",
   "item.deepcharter.part_map_above": "Map above part",
   "screen.deepcharter.upgrade.about.map_above": "VIEW FROM ABOVE AND BOTH SIDES. NEEDS MAP MEMORY.",
@@ -238,7 +240,7 @@
   "item.deepcharter.part_map_crew": "Crew map part",
   "deepcharter.upgrade.track.map_xray": "MAP X-RAY",
   "item.deepcharter.part_map_xray": "Map x-ray part",
-  "screen.deepcharter.upgrade.about.map_xray": "YOUR EXPLORED MINE IN 3D ON THE MAP, TO TURN AND ZOOM. NOTHING NEW IS SCANNED. NEEDS MAP ABOVE.",
-  "screen.deepcharter.upgrade.about.map_crew": "SHOWS CREWMATES, THEIR GROUND AND SHARED WAYPOINTS. THEY SHARE WITHOUT IT. SEEN FROM ITS SEATS; SHARED WAYPOINTS ON FOOT TOO. NEEDS MAP OUTLINES.",
+  "screen.deepcharter.upgrade.about.map_xray": "YOUR EXPLORED MINE IN 3D ON THE MAP, TO TURN AND ZOOM. SCANS NOTHING NEW. NEEDS MAP ABOVE.",
+  "screen.deepcharter.upgrade.about.map_crew": "SHOWS CREWMATES, THEIR GROUND AND SHARED WAYPOINTS. NEEDS MAP OUTLINES.",
   "screen.deepcharter.upgrade.stat.return_warning": "CHIMES AHEAD OF THE MARK BY"
 }
