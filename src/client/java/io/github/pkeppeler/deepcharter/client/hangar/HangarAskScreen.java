@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
@@ -33,7 +32,7 @@ import net.minecraft.resources.Identifier;
  * second inside the window ({@link HangarView#ARM_WINDOW_TICKS}). The button left of them, and Escape, go back to the
  * console with nothing done. The server holds the first press; the screen only shows it.
  */
-abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
+abstract class HangarAskScreen extends TerminalViewScreen {
     static final int MARGIN = 24;
     static final int BUTTON_HEIGHT = 20;
     static final int GAP = 4;
@@ -47,7 +46,6 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
         AFTER
     }
 
-    TerminalView view;
     private List<String> lines = List.of();
     /** The wall-clock time at which the first press lapses, 0 when there is none. */
     private long askedUntilMillis;
@@ -55,6 +53,8 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
     private Optional<UUID> asking = Optional.empty();
 
     private boolean confirmLocked;
+    /** True from a press until its answer: a double click asks or confirms once. */
+    private boolean pressed;
     /** True when the server may hold a first press from this screen. */
     private boolean mayBeArmed;
     /** Where the line that says how long the second press may still come stands, over the buttons. */
@@ -64,8 +64,7 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
     private final Typewriter typewriter;
 
     HangarAskScreen(Component title, TerminalView view) {
-        super(title);
-        this.view = view;
+        super(title, view, MARGIN);
         this.typewriter = typewriter(Component.empty(), new TypewriterSound());
     }
 
@@ -75,9 +74,8 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
     /** The press that takes this question's first press back. */
     abstract Identifier cancel();
 
-    /** Takes a newer view: a subclass calls this at the end of its constructor. */
-    void take(TerminalView newer) {
-        view = newer;
+    /** Reads the first press the view holds: a subclass calls this at the end of its constructor. */
+    void readAsked() {
         askedUntilMillis = asked(hangar())
                 .map(press -> System.currentTimeMillis() + press.ticksLeft() * (long) MILLIS_PER_TICK)
                 .orElse(0L);
@@ -109,13 +107,10 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
     }
 
     @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
-        take(newer);
+    protected void update(TerminalView newer) {
+        view = newer;
+        pressed = false;
+        readAsked();
         rebuildWidgets();
     }
 
@@ -131,11 +126,14 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
         minecraft.gui.setScreen(new HangarScreen(left));
     }
 
-    /** However the question is left, nothing stays asked: the next one starts at the first press. */
+    /**
+     * However the question is left, nothing stays asked: the next one starts at the first press. Where the server has
+     * closed it, it would refuse the cancel for the reason it closed it, and tell the player twice.
+     */
     @Override
     public void removed() {
         super.removed();
-        if (mayBeArmed && ClientPlayNetworking.canSend(TerminalActionPayload.TYPE)) {
+        if (mayBeArmed && !closedByServer() && ClientPlayNetworking.canSend(TerminalActionPayload.TYPE)) {
             mayBeArmed = false;
             ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), cancel(), new CompoundTag()));
         }
@@ -168,11 +166,13 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
         boolean confirms = asks(pod);
         confirmLocked = confirms && locked();
         CrtButton button =
-                new CrtButton(x, y, contentRight(MARGIN) - x, BUTTON_HEIGHT, confirms ? confirm : ask, pressed -> {
+                new CrtButton(x, y, contentRight(MARGIN) - x, BUTTON_HEIGHT, confirms ? confirm : ask, self -> {
                     mayBeArmed = true;
+                    pressed = true;
+                    self.active = false;
                     send(confirms ? second : first, pod);
                 });
-        button.active = !confirmLocked;
+        button.active = !confirmLocked && !pressed;
         keep(Kept.ASK, button);
     }
 
@@ -190,9 +190,18 @@ abstract class HangarAskScreen extends CrtScreen implements TerminalViewScreen {
         return font.lineHeight + CrtTuning.current().lineSpacing();
     }
 
-    /** Where the words start: under the header and the console's answer. */
+    /** The console's answer to a press that was done. */
+    @Override
+    protected int noticeHeight() {
+        return TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+    }
+
+    /**
+     * Where the words start: under the header and the console's answer. They are no greeting to give way to a refusal,
+     * so they start under it.
+     */
     int top() {
-        return contentTop(MARGIN) + font.lineHeight + 14 + TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+        return refused() ? refusalBottom() + GAP : contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight();
     }
 
     static String kind(Chassis chassis) {

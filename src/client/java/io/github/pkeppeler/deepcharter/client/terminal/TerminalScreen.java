@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -19,37 +18,25 @@ import net.minecraft.network.chat.Component;
  * The generic online terminal screen: it greets the charter and shows its account. A terminal feature replaces it with
  * its own through {@link TerminalScreens#register}.
  */
-public final class TerminalScreen extends CrtScreen implements TerminalViewScreen {
+public final class TerminalScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 6;
     private static final int CLOSE_WIDTH = 90;
 
-    private TerminalView view;
     private final Typewriter typewriter;
 
     public TerminalScreen(TerminalView view) {
-        super(Component.translatable(TerminalTypes.get(view.type())
-                .orElseThrow(() -> new IllegalStateException("unknown terminal type " + view.type()))
-                .block()
-                .getDescriptionId()));
-        this.view = view;
+        super(
+                Component.translatable(TerminalTypes.get(view.type())
+                        .orElseThrow(() -> new IllegalStateException("unknown terminal type " + view.type()))
+                        .block()
+                        .getDescriptionId()),
+                view,
+                MARGIN);
         this.typewriter = typewriter(
                 () -> AccountText.greeting(Component.translatable("screen.deepcharter.terminal.online")),
                 new TypewriterSound());
-    }
-
-    /** True when {@code other} is the same terminal, so this screen can take it with {@link #update}. */
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    /** Shows a newer view of the same terminal, keeping the typewriter where it is. */
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
     }
 
     @Override

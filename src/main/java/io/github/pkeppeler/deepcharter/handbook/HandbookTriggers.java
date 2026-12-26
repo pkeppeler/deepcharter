@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -121,6 +122,7 @@ public final class HandbookTriggers {
     static final Identifier MET_LISTENING = directive("met/listening");
     static final Identifier MET_LIGHT_TOWER = directive("met/light_tower");
     static final Identifier MET_RECOVERY = directive("met/recovery");
+    static final Identifier MET_LIMPET = directive("met/limpet");
 
     /** The steps done at a terminal in town, which the objective line names to nobody below (#2202). */
     static final Set<Identifier> DONE_IN_TOWN =
@@ -306,6 +308,7 @@ public final class HandbookTriggers {
         });
         meetOnce(player, done, MET_LIGHT_TOWER, () -> holdsTowerPart(player, riding));
         meetOnce(player, done, MET_RECOVERY, () -> inTrouble(server, player));
+        meetOnce(player, done, MET_LIMPET, () -> ReadMarks.isRead(player, PodLimpets.FIRST_LIMPET_MARK));
     }
 
     private static void meetOnce(ServerPlayer player, Set<Identifier> done, Identifier event, BooleanSupplier met) {
