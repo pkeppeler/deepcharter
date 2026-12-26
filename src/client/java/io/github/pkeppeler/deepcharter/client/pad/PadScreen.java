@@ -166,7 +166,7 @@ public final class PadScreen extends TerminalViewScreen {
                     Component.translatable("screen.deepcharter.pad.more", page + 1, pages),
                     button -> {
                         page = (page + 1) % pages;
-                        turnPage();
+                        stepPage();
                     }));
         }
         int columnWidth = (contentWidth(MARGIN) - (columns - 1) * GAP) / columns;

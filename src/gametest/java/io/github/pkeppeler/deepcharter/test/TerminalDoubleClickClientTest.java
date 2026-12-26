@@ -4,7 +4,10 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
@@ -25,9 +28,11 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
+import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
@@ -40,6 +45,7 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -48,11 +54,13 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -64,6 +72,9 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>A double click is given to the screen with the flag vanilla sets on a click inside its 250 ms, which a test that
  * waits for ticks cannot keep to with the real mouse: a tick, and so the answer, may come between two of its clicks.
+ *
+ * <p>#2596: a double click on a button that opens a page or turns a sheet presses nothing on what it opens. Those cases
+ * give both clicks to the mouse handler in one client task, so vanilla times them itself and no tick is waited between.
  */
 public class TerminalDoubleClickClientTest implements FabricClientGameTest {
     /** Long enough for every press sent to have been answered. */
@@ -93,6 +104,9 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             aDoubleClickOnDeliverHandsInOneRound(context, server, at);
             aDoubleClickOnTheFreeTugBuysNoSecond(context, server, at);
             aDoubleClickBuysOneKeptToolAndTwoOfWhatIsUsedUp(context, server, at);
+            aDoubleClickOnThePaintShopsBackStopsAtTheConsole(context, server, at);
+            aDoubleClickOnTheCrewListsBackLeavesItShut(context, server, at);
+            aDoubleClickOnWithdrawOreTakesNoneAtTheNarrowestGui(context, server, at);
             context.setScreen(() -> null);
         }
     }
@@ -300,6 +314,144 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             context.waitTicks(1);
         }
         return spot(context, name);
+    }
+
+    /**
+     * The console's CLOSE is under the paint shop's BACK. A single click still closes a page just opened, and one on
+     * another spot works at once after a page turns.
+     */
+    private static void aDoubleClickOnThePaintShopsBackStopsAtTheConsole(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
+        realClick(context, spot(context, "CLOSE"));
+        require(
+                context.computeOnClient(client -> client.gui.screen() == null),
+                "a click on CLOSE as the console opened should close it");
+
+        RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
+        Spot paint = spot(context, "PAINT POD");
+        realClick(context, paint);
+        Spot back = spot(context, "BACK");
+        realDoubleClick(context, back);
+        require(
+                context.computeOnClient(client -> client.gui.screen() instanceof HangarScreen),
+                "a double click on the paint shop's BACK should leave the console open");
+
+        realClick(context, paint);
+        ClientWait.screen(context, HangarPaintScreen.class);
+        realClick(context, back);
+        realClick(context, paint);
+        require(
+                context.computeOnClient(client -> client.gui.screen() instanceof HangarPaintScreen),
+                "a click on another spot should work as soon as the page has turned");
+
+        realClick(context, back);
+        waitPastADoubleClick(context);
+        realClick(context, spot(context, "CLOSE"));
+        require(
+                context.computeOnClient(client -> client.gui.screen() == null),
+                "a later click on CLOSE, where BACK was, should close the console");
+    }
+
+    /** The crew list's BACK stands where the button that opened it does. */
+    private static void aDoubleClickOnTheCrewListsBackLeavesItShut(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        server.runOnServer(world -> {
+            UUID mate = UUID.randomUUID();
+            require(
+                    Charters.apply(world, mate, RefusalScene.charter(world)).isEmpty(),
+                    "applying to the charter should succeed");
+            // An open charter signs an applicant on at once, and then has none to approve.
+            Charters.approve(world, RefusalScene.player(world).getUUID(), mate);
+        });
+        RefusalScene.open(context, server, at, ContractTerminal.TYPE, ContractScreen.class);
+        realClick(context, spot(context, "CREW LIST"));
+        // BACK is where CREW LIST was: sooner than this, the two clicks are one double click.
+        waitPastADoubleClick(context);
+        realDoubleClick(context, spot(context, "BACK"));
+        require(
+                context.computeOnClient(
+                        client -> RefusalScene.button(client, "CREW LIST").isPresent()),
+                "a double click on the crew list's BACK should not open it again");
+    }
+
+    /** At 320 x 240 the second ore's ONE lies under the right end of WITHDRAW ORE. */
+    private static void aDoubleClickOnWithdrawOreTakesNoneAtTheNarrowestGui(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        List<OreType> ores = List.of(OreType.IRONIUM, OreType.BRONZIUM);
+        UUID pod = server.computeOnServer(world -> {
+            PodEntity made = parked(world, PodRegistry.POD);
+            ores.forEach(ore -> made.cargo().tryAdd(made, HoldReason.MINED, OreRegistry.stack(ore)));
+            RefusalScene.player(world).getInventory().clearContent();
+            return made.getUUID();
+        });
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(1);
+        RefusalScene.open(context, server, at, TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
+        require(
+                context.computeOnClient(client -> RefusalScene.screen(client).width) == 320,
+                "the case is for the narrowest GUI");
+        Spot withdraw = spot(context, "WITHDRAW ORE");
+        ScreenRectangle pressed = context.computeOnClient(client ->
+                RefusalScene.button(client, "WITHDRAW ORE").orElseThrow().getRectangle());
+        realClick(context, withdraw);
+        ScreenRectangle under =
+                context.computeOnClient(client -> ClientChecks.buttons(RefusalScene.screen(client)).stream()
+                        .map(Button::getRectangle)
+                        .filter(button -> button.overlaps(pressed))
+                        .findFirst()
+                        .orElseThrow(
+                                () -> new AssertionError("no button of the withdraw list lies under WITHDRAW ORE")));
+        realClick(context, spot(context, "BACK"));
+        waitPastADoubleClick(context);
+        ScreenRectangle both = Objects.requireNonNull(pressed.intersection(under), "they overlap");
+        realDoubleClick(context, new Spot(both.left() + both.width() / 2.0, both.top() + both.height() / 2.0));
+        int left = server.computeOnServer(world -> ores.stream()
+                .mapToInt(ore -> RefusalScene.pod(world, pod).cargo().count(ore))
+                .sum());
+        require(
+                context.computeOnClient(client -> ((OreProcessorScreen) RefusalScene.screen(client)).withdrawing()),
+                "a double click on WITHDRAW ORE should open the list");
+        require(left == 2, "a double click on WITHDRAW ORE should take no ore, " + left + " left in the hold");
+        server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(1);
+    }
+
+    /** One click of the real mouse, and whatever it opens laid out. */
+    private static void realClick(ClientGameTestContext context, Spot at) {
+        ClientCursor.moveTo(context, at.x(), at.y());
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    /**
+     * Two clicks of the real mouse in one client task, which vanilla times as a double click. A screen change reads the
+     * system's pointer again, which in a test is not where the cursor was put, so it is put back before the second.
+     */
+    private static void realDoubleClick(ClientGameTestContext context, Spot at) {
+        ClientCursor.moveTo(context, at.x(), at.y());
+        context.runOnClient(client -> {
+            long window = client.getWindow().handle();
+            double x = client.mouseHandler.xpos();
+            double y = client.mouseHandler.ypos();
+            MouseButtonInfo left = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
+            for (int click = 0; click < 2; click++) {
+                client.mouseHandler.onMove(window, x, y, 0, 0);
+                client.mouseHandler.onButton(window, left, InputConstants.PRESS);
+                client.mouseHandler.onButton(window, left, InputConstants.RELEASE);
+            }
+        });
+        context.waitTicks(ANSWERED_TICKS);
+    }
+
+    /** Waits until a click can no longer be the second of a double click with the one before it. */
+    private static void waitPastADoubleClick(ClientGameTestContext context) {
+        long from = context.computeOnClient(client -> Util.getMillis());
+        ClientWait.until(
+                context,
+                "the time of a double click to pass",
+                client -> Util.getMillis() - from > 300,
+                client -> "waiting");
     }
 
     private static long account(MinecraftServer server) {
