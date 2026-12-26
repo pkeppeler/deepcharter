@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Fault;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Instrument;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -992,8 +993,10 @@ public final class CockpitHud {
     }
 
     /**
-     * The rows that fit in {@code maxRows}: when there are more, the notes ({@link Kind#INFO}) go from the last up, and a warning is never dropped, so a short GUI loses the
-     * slag count before it loses a crust warning.
+     * The rows that fit in {@code maxRows}. When there are more, the calm ones give first: the notes
+     * ({@link Kind#INFO}) from the last up, then the tally. Then the least urgent warning, one at a time
+     * ({@link PodStatusHud#URGENCY}), so the warning that says what to do about the worst danger is the last to go.
+     * A row comes back as soon as there is room.
      */
     public static List<Row> fitting(List<Row> rows, int maxRows) {
         List<Row> kept = new ArrayList<>(rows);
@@ -1001,6 +1004,15 @@ public final class CockpitHud {
             if (kept.get(i).first().kind() == Kind.INFO) {
                 kept.remove(i);
             }
+        }
+        if (kept.size() > maxRows && kept.getFirst().first().kind() == Kind.BASE) {
+            kept.removeFirst();
+        }
+        while (kept.size() > maxRows && kept.size() > 1) {
+            Row least = kept.stream()
+                    .max(Comparator.comparingInt((Row row) -> row.first().urgencyRank()))
+                    .orElseThrow();
+            kept.remove(least);
         }
         return kept;
     }
@@ -1054,7 +1066,8 @@ public final class CockpitHud {
     /**
      * The rows of {@code all} the plate shows on a GUI {@code guiWidth} x {@code guiHeight}: as many as fit under its anchor ({@link #fitting}), and fewer when the plate
      * would then reach down into one of {@code hotbar}, what vanilla draws along the bottom edge ({@link SeatedHotbar#slots}), which a narrow GUI puts under the plate's
-     * columns (#1457). A warning is never dropped, so a pile of warnings can still reach it.
+     * columns (#1457). The plate never runs off the screen or under the bar: what has no room gives way
+     * ({@link #fitting}).
      */
     public static List<Row> plateRows(
             Font font,

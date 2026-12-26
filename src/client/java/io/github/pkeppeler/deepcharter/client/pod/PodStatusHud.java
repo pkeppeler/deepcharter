@@ -583,6 +583,64 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.hard_landing", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.drifter_alarm", Kind.ALERT));
 
+    /**
+     * The warnings, the most urgent first: where a cockpit's plate has no room for them all, the last ones here give
+     * way ({@link CockpitHud#fitting}). What is taking the hull comes first, then what drowns the pilot, the limpets
+     * (what to do before what they have done), a blow that is seconds away, a tank that is running out, and what only
+     * slows the pod. Every {@link Kind#ALERT} of {@link #KINDS} is here, once.
+     */
+    public static final List<String> URGENCY = List.of(
+            "hud.deepcharter.pod.burning",
+            "hud.deepcharter.pod.glaze_spent",
+            "hud.deepcharter.pod.glaze_holding",
+            "hud.deepcharter.pod.coolant_dry",
+            "hud.deepcharter.pod.coolant_priming",
+            "hud.deepcharter.pod.drowning",
+            "hud.deepcharter.pod.air_left",
+            "hud.deepcharter.pod.limpets_fix_hot",
+            "hud.deepcharter.pod.limpets_fix_dry",
+            "hud.deepcharter.pod.limpets_fix_hand",
+            "hud.deepcharter.pod.limpets_fix_arm",
+            "hud.deepcharter.pod.limpets_fix_room",
+            "hud.deepcharter.pod.limpets_fix_refuel",
+            "hud.deepcharter.pod.limpets_heating",
+            "hud.deepcharter.pod.limpets_dry",
+            "hud.deepcharter.pod.limpets_press",
+            "hud.deepcharter.pod.limpets_eaten",
+            "hud.deepcharter.pod.leak_hull",
+            "hud.deepcharter.pod.leak_depth",
+            "hud.deepcharter.pod.leak_too_deep",
+            "hud.deepcharter.pod.leak_limpets",
+            "hud.deepcharter.pod.limpets_crack",
+            "hud.deepcharter.pod.limpets_next",
+            "hud.deepcharter.pod.limpets_hold",
+            "hud.deepcharter.pod.hard_landing",
+            "hud.deepcharter.pod.void_below",
+            "hud.deepcharter.pod.void_below_heavy",
+            "hud.deepcharter.pod.crust_in_drop",
+            "hud.deepcharter.pod.crust_in",
+            "hud.deepcharter.pod.crust_ahead_drop",
+            "hud.deepcharter.pod.crust_ahead",
+            "hud.deepcharter.pod.seepage_bleeding",
+            "hud.deepcharter.pod.seepage",
+            "hud.deepcharter.pod.seepage_beside",
+            "hud.deepcharter.pod.no_fuel_carried",
+            "hud.deepcharter.pod.no_fuel_can",
+            "hud.deepcharter.pod.no_fuel_bring",
+            "hud.deepcharter.pod.stranded",
+            "hud.deepcharter.pod.low_fuel_carried",
+            "hud.deepcharter.pod.low_fuel_can",
+            "hud.deepcharter.pod.drifter_alarm",
+            "hud.deepcharter.pod.overloaded_falls",
+            "hud.deepcharter.pod.overloaded",
+            "hud.deepcharter.pod.loose",
+            "hud.deepcharter.pod.brace_dry",
+            "hud.deepcharter.pod.brace_dear",
+            "hud.deepcharter.pod.brace_waits",
+            "hud.deepcharter.pod.coolant_low",
+            "hud.deepcharter.pod.lining_dry",
+            "hud.deepcharter.pod.soot_limp");
+
     /** A line of the readout and the colour it is drawn in. */
     public record Line(Component text, int color) {
         /**
@@ -600,6 +658,19 @@ public final class PodStatusHud {
                         "The readout line " + contents.getKey() + " has no kind in PodStatusHud.KINDS");
             }
             return kind;
+        }
+
+        /** Where the line stands in {@link #URGENCY}, 0 the most urgent; a line that is no warning comes after all. */
+        public int urgencyRank() {
+            if (kind() != Kind.ALERT) {
+                return URGENCY.size();
+            }
+            String key = ((TranslatableContents) text.getContents()).getKey();
+            int rank = URGENCY.indexOf(key);
+            if (rank < 0) {
+                throw new IllegalStateException("The warning " + key + " has no place in PodStatusHud.URGENCY");
+            }
+            return rank;
         }
     }
 
@@ -665,8 +736,13 @@ public final class PodStatusHud {
                         lines.size() * pitch - look.podStatusLineGap())));
     }
 
+    /** The box the plain readout covers on a GUI {@code guiWidth} x {@code guiHeight} now; empty when it is not drawn. */
+    public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
+        return block(client, guiWidth, guiHeight).map(Block::box);
+    }
+
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        block(client, guiWidth, guiHeight).ifPresent(block -> into.add(block.box()));
+        box(client, guiWidth, guiHeight).ifPresent(into::add);
     }
 
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {

@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param objectivePad space between the objective line's backing and its text, and between it and the HUD above
  * @param objectiveColor its text
  * @param objectiveBackColor the backing behind it
+ * @param movedLineBackColor the backing of the line above the item bar where it is moved off the pod's readout
  */
 public record HudLook(
         int podStatusMargin,
@@ -49,7 +50,8 @@ public record HudLook(
         int objectiveColor,
         int objectiveBackColor,
         int topMarginBandColor,
-        int topMarginEdgeColor) {
+        int topMarginEdgeColor,
+        int movedLineBackColor) {
     public static HudLook current() {
         return UiTheme.current().hud();
     }
@@ -77,6 +79,7 @@ public record HudLook(
                 d.color("objectiveColor"),
                 d.color("objectiveBackColor"),
                 d.color("topMarginBandColor"),
-                d.color("topMarginEdgeColor"));
+                d.color("topMarginEdgeColor"),
+                d.color("movedLineBackColor"));
     }
 }
