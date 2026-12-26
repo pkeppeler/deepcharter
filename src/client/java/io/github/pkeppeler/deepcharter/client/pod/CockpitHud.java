@@ -1010,14 +1010,14 @@ public final class CockpitHud {
      * those gone, as {@code +2 MORE}. So the warning that says what to do about the worst danger is the last to go, and
      * everything comes back as soon as there is room.
      *
-     * <p>The plain readout gives way by the same rule beside chat ({@link PodStatusHud}). Its standing values are rows too:
-     * they share rows like short warnings, and go before any warning, the hull last.
+     * <p>The plain readout gives way by the same rule beside chat ({@link PodStatusHud}). Its standing values are rows
+     * too: they share rows like short warnings, and go before any warning, the hull last.
      */
     public static List<Row> fitting(List<Row> rows, int maxRows, Font font, CockpitLook look) {
         return fitting(rows, maxRows, font, look, row -> Integer.MAX_VALUE);
     }
 
-    /** {@link #fitting}, where no cells are put side by side on row {@code i} past {@code room.applyAsInt(i)} pixels. */
+    /** {@link #fitting}, with cells side by side on row {@code i} no wider than {@code room.applyAsInt(i)} pixels. */
     static List<Row> fitting(List<Row> rows, int maxRows, Font font, CockpitLook look, IntUnaryOperator room) {
         List<Row> kept = new ArrayList<>(rows);
         for (int i = kept.size() - 1; i > 0 && kept.size() > maxRows; i--) {

@@ -522,11 +522,11 @@ public final class PodStatusHud {
 
     /**
      * The warnings, the most urgent first: where the readout has no room for them all, on the cockpit's plate or plain
-     * beside chat, the last ones here give way ({@link CockpitHud#fitting}). What is taking the hull comes first, then drowning, the limpets' cures, which
-     * say how to get out of it, the air left, what holds the lava off, what the limpets have done, the leaks' causes,
-     * a blow that slowing down still saves the hull from, the ground ahead, a cracked seal that holds, gas, a tank that
-     * is running out, and what only slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is
-     * without a place in the order.
+     * beside chat, the last ones here give way ({@link CockpitHud#fitting}). What is taking the hull comes first, then
+     * drowning, the limpets' cures, which say how to get out of it, the air left, what holds the lava off, what the
+     * limpets have done, the leaks' causes, a blow that slowing down still saves the hull from, the ground ahead, a
+     * cracked seal that holds, gas, a tank that is running out, and what only slows the pod. A line is a warning
+     * ({@link Kind#ALERT}) by being here, so none is without a place in the order.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
@@ -705,9 +705,9 @@ public final class PodStatusHud {
     }
 
     /**
-     * {@code rows} fitted to the room above {@code chat}. The altimeter hangs at the top centre: no rows are put side by
-     * side under it, and where the first row is still too long to pass it, as the one row an open chat leaves may be, the
-     * readout starts below it if chat leaves a row there.
+     * {@code rows} fitted to the room above {@code chat}. The altimeter hangs at the top centre: no rows are put side
+     * by side under it. Where the first row is still too long to pass it, as the one row an open chat leaves may be,
+     * the readout starts below it if chat leaves a row there.
      */
     private static Block aboveChat(
             Minecraft client, List<CockpitHud.Row> rows, HudKeepClear.Rect chat, int guiWidth, int guiHeight) {

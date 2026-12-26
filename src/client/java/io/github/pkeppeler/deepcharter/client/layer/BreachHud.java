@@ -77,7 +77,7 @@ public final class BreachHud {
                 });
     }
 
-    /** Where the altimeter stands on a GUI {@code guiWidth} x {@code guiHeight}, unshaken; empty when it is not drawn. */
+    /** Where the altimeter stands, unshaken, on a GUI {@code guiWidth} x {@code guiHeight}; empty when not drawn. */
     public static Optional<HudKeepClear.Rect> altimeterBox(Minecraft client, int guiWidth, int guiHeight) {
         return reading(client, guiWidth, guiHeight, new BreachEffects.Offset(0, 0))
                 .map(Reading::box);
