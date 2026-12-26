@@ -450,7 +450,7 @@ public class HangarClientTest implements FabricClientGameTest {
                         HangarViews.scrap(Chassis.BADGER, true, HangarViews.allParts(), HangarView.Place.NONE),
                         List.of("BADGER-0001", all, restore, "NO BADGER", "GONE FOR GOOD")));
         Component answer = Component.translatable("deepcharter.hangar.refusal.scrap_not_asked");
-        for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+        for (int[] size : new int[][] {{854, 480}, {427, 240}, {320, 240}}) {
             for (Shown one : shown) {
                 for (int ticks : new int[] {0, HangarView.ARM_WINDOW_TICKS}) {
                     for (List<Component> notices : List.of(List.<Component>of(), List.of(answer))) {
