@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.VanillaToasts;
 import io.github.pkeppeler.deepcharter.client.pod.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
+import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Vanilla's line above the item bar, moved while the pod's readout is where it would be drawn (#2557, ADR 0284): the
@@ -44,7 +46,13 @@ public final class ActionBarStepsAside {
     /** Asks {@link PlaceMarker#gauges} for all of the HUD: the line registers no part of its own. */
     private static final HudKeepClear.Source NONE = (client, guiWidth, guiHeight, into) -> {};
 
+    /** The place chosen for the line that is up, kept for as long as nothing covers it. */
+    private static @Nullable Held held;
+
     private ActionBarStepsAside() {}
+
+    /** The place chosen for {@code line} on a GUI {@code guiWidth} x {@code guiHeight}. */
+    private record Held(Component line, int guiWidth, int guiHeight, Placed placed) {}
 
     /** Where the moved line is drawn: its wrapped rows, the box of their backdrops, and what is filled behind. */
     private record Placed(List<Component> rows, HudKeepClear.Rect box, HudKeepClear.Rect backing) {}
@@ -90,6 +98,8 @@ public final class ActionBarStepsAside {
         // Opaque until vanilla's fade, so no letter of chat reads through it.
         HudKeepClear.Rect band = placed.get().backing();
         graphics.fill(band.x(), band.y(), band.right(), band.bottom(), ARGB.multiplyAlpha(back, alpha / 255f));
+        int edge = ARGB.multiplyAlpha(HudLook.current().movedLineEdgeColor(), alpha / 255f);
+        CrtDraw.border(graphics, band.x(), band.y(), band.right(), band.bottom(), edge);
         int y = box.y() + BACKDROP;
         for (Component row : placed.get().rows()) {
             int width = client.font.width(row);
@@ -98,13 +108,15 @@ public final class ActionBarStepsAside {
         }
     }
 
-    /** Where the line vanilla holds now is moved to; empty while it holds none, or vanilla's place is clear. */
+    /** Where the line vanilla holds now is moved to; empty while it holds none, or vanilla draws it. */
     private static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight) {
         HudOverlayAccess hud = (HudOverlayAccess) client.gui.hud;
         Component line = hud.deepcharter$overlayMessage();
-        return line == null || hud.deepcharter$overlayMessageTime() <= 0
-                ? Optional.empty()
-                : placed(client, guiWidth, guiHeight, line);
+        if (line == null || hud.deepcharter$overlayMessageTime() <= 0) {
+            held = null;
+            return Optional.empty();
+        }
+        return placed(client, guiWidth, guiHeight, line);
     }
 
     private static int rowPitch(Font font) {
@@ -112,63 +124,107 @@ public final class ActionBarStepsAside {
     }
 
     /**
-     * Where {@code line} goes on a GUI {@code guiWidth} x {@code guiHeight}; empty where vanilla's place is clear
-     * of the readout, or nowhere else is.
+     * Where {@code line} goes on a GUI {@code guiWidth} x {@code guiHeight}; empty where vanilla's place is clear of
+     * the readout. A moved line stays where it was put while it is up, so it never jumps under the eye: a place is
+     * chosen again only when something comes to cover it.
      */
     private static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight, Component line) {
-        int textWidth = client.font.width(line);
-        HudKeepClear.Rect own = new HudKeepClear.Rect(
-                "action bar",
-                (guiWidth - textWidth) / 2 - BACKDROP,
-                guiHeight - TEXT_ABOVE - BACKDROP,
-                textWidth + 2 * BACKDROP,
-                rowPitch(client.font));
-        boolean covered = CockpitHud.plate(client, guiWidth, guiHeight)
-                .or(() -> PodStatusHud.box(client, guiWidth, guiHeight))
-                .filter(own::overlaps)
-                .isPresent();
-        if (!covered) {
-            return Optional.empty();
-        }
         List<HudKeepClear.Rect> avoid = PlaceMarker.gauges(client, guiWidth, guiHeight, NONE);
         avoid.addAll(VanillaToasts.stepPopups(client));
         Optional<HudKeepClear.Rect> chat = ChatKeepsClear.showing(client, guiHeight);
+        Optional<HudKeepClear.Rect> readout =
+                CockpitHud.plate(client, guiWidth, guiHeight).or(() -> PodStatusHud.box(client, guiWidth, guiHeight));
+        Held kept = held;
+        if (readout.isPresent()
+                && kept != null
+                && kept.guiWidth() == guiWidth
+                && kept.guiHeight() == guiHeight
+                && kept.line().equals(line)
+                && avoid.stream().noneMatch(kept.placed().box()::overlaps)) {
+            return Optional.of(backed(client, guiHeight, kept.placed(), chat, avoid));
+        }
+        held = null;
+        HudKeepClear.Rect own = new HudKeepClear.Rect(
+                "action bar",
+                (guiWidth - client.font.width(line)) / 2 - BACKDROP,
+                guiHeight - TEXT_ABOVE - BACKDROP,
+                client.font.width(line) + 2 * BACKDROP,
+                rowPitch(client.font));
+        if (readout.filter(own::overlaps).isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<Placed> found = chosen(client, line, avoid, chat, readout.get(), guiWidth, guiHeight, own.bottom());
+        found.ifPresent(placed -> held = new Held(line, guiWidth, guiHeight, placed));
+        return found.map(placed -> backed(client, guiHeight, placed, chat, avoid));
+    }
+
+    /**
+     * The best place there is: clear of the HUD and chat; else clear of the HUD, over chat; else, on a small GUI full
+     * of popups and panels, clear of what the pilot flies by alone, which the line may then lie over for its three
+     * seconds. Never back over the readout.
+     */
+    private static Optional<Placed> chosen(
+            Minecraft client,
+            Component line,
+            List<HudKeepClear.Rect> avoid,
+            Optional<HudKeepClear.Rect> chat,
+            HudKeepClear.Rect readout,
+            int guiWidth,
+            int guiHeight,
+            int lowest) {
         if (chat.isPresent()) {
-            // Clear of chat first; over it only where chat leaves no room.
             List<HudKeepClear.Rect> andChat = new ArrayList<>(avoid);
-            andChat.add(chat.get());
-            Optional<Placed> clear = best(client.font, line, andChat, guiWidth, own.bottom());
+            andChat.add(chat.get().grow(BACKDROP));
+            Optional<Placed> clear = best(client.font, line, andChat, guiWidth, lowest);
             if (clear.isPresent()) {
                 return clear;
             }
         }
-        return best(client.font, line, avoid, guiWidth, own.bottom())
-                .map(placed -> chat.map(rows -> overChat(client, guiHeight, placed, rows, avoid))
-                        .orElse(placed));
+        Optional<Placed> overChat = best(client.font, line, avoid, guiWidth, lowest);
+        if (overChat.isPresent()) {
+            return overChat;
+        }
+        List<HudKeepClear.Rect> flownBy = new ArrayList<>(CockpitHud.covers(client, guiWidth, guiHeight));
+        flownBy.add(readout);
+        return best(client.font, line, flownBy, guiWidth, lowest);
     }
 
     /**
-     * {@code placed} with a backing that cuts chat cleanly: whole rows of it, across all of chat's width, and no
-     * further than the HUD beside it.
+     * {@code placed} with what is filled behind it: its own box, or, where chat reaches its rows, the whole column
+     * from the screen's left edge to the HUD beside it, over whole rows of chat, so no piece of chat touches the line.
      */
-    private static Placed overChat(
-            Minecraft client, int guiHeight, Placed placed, HudKeepClear.Rect chat, List<HudKeepClear.Rect> avoid) {
+    private static Placed backed(
+            Minecraft client,
+            int guiHeight,
+            Placed placed,
+            Optional<HudKeepClear.Rect> chat,
+            List<HudKeepClear.Rect> avoid) {
         HudKeepClear.Rect box = placed.box();
-        if (!box.overlaps(chat)) {
-            return placed;
+        if (chat.isEmpty() || !box.grow(BACKDROP).overlaps(chat.get())) {
+            return new Placed(placed.rows(), box, box);
         }
         double pitch = ChatKeepsClear.rowPitch(client);
         int bottom = ChatKeepsClear.bottom(guiHeight);
         int top = Math.min(box.y(), (int) Math.floor(bottom - Math.ceil((bottom - box.y()) / pitch) * pitch));
         int under =
                 Math.max(box.bottom(), (int) Math.ceil(bottom - Math.floor((bottom - box.bottom()) / pitch) * pitch));
-        int right = Math.max(box.right(), chat.right());
+        int left = 0;
+        int right = Integer.MAX_VALUE;
         for (HudKeepClear.Rect part : avoid) {
-            if (part.x() >= box.right() && part.y() < under && top < part.bottom()) {
+            if (part.y() >= under || top >= part.bottom()) {
+                continue;
+            }
+            if (part.x() >= box.right()) {
                 right = Math.min(right, part.x());
+            } else if (part.right() <= box.x()) {
+                left = Math.max(left, part.right());
             }
         }
-        return new Placed(placed.rows(), box, new HudKeepClear.Rect("action bar backing", 0, top, right, under - top));
+        if (right == Integer.MAX_VALUE) {
+            right = Math.max(box.right(), chat.get().right());
+        }
+        return new Placed(
+                placed.rows(), box, new HudKeepClear.Rect("action bar backing", left, top, right - left, under - top));
     }
 
     private static Optional<Placed> best(
@@ -176,6 +232,7 @@ public final class ActionBarStepsAside {
         int textWidth = font.width(line);
         Set<Integer> widths = new TreeSet<>(Comparator.reverseOrder());
         widths.add(textWidth);
+        widths.add(Math.min(textWidth, LEAST_WIDTH));
         for (HudKeepClear.Rect rect : avoid) {
             for (int beside : new int[] {rect.x() - 2 * BACKDROP, guiWidth - rect.right() - 2 * BACKDROP}) {
                 if (beside >= LEAST_WIDTH && beside < textWidth) {

@@ -2,12 +2,16 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.handbook.VanillaToasts;
 import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -17,14 +21,18 @@ import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.LimpetScene;
+import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,6 +46,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -57,6 +66,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     private static final int VANILLA_TEXT_ABOVE = 72;
 
     private static final int SMALLEST_WIDTH = 320;
+    /** The loose ore in the pilot's pack. */
+    private static final int PACK_ORE = 16;
     /** More lines than any page of chat holds. */
     private static final int FULL_CHAT = 40;
     /** The crosshair's sprite, from its middle. */
@@ -64,6 +75,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     /** The limpets' line that says what to do, the air left, the leak and the tank: never dropped here. */
     private static final List<String> MUST_SHOW = List.of(
             "hud.deepcharter.pod.limpets_fix_hot",
+            "hud.deepcharter.pod.soot_limp",
+            "hud.deepcharter.pod.loose",
             "hud.deepcharter.pod.air_left",
             "hud.deepcharter.pod.low_fuel_carried",
             "hud.deepcharter.pod.leak_depth");
@@ -115,14 +128,14 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                                 ComponentTrack.SCANNER,
                                 1),
                         player);
-                pod.setHull(pod.maxHull() * 0.15f);
+                pod.setHull(pod.maxHull());
                 pod.setFuel(5f);
                 pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(40f, 0f, 0f, Optional.empty())));
                 for (int i = 0; i < PodStats.of(pod).cargoSlots(); i++) {
                     pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
                 }
                 player.getInventory().add(new ItemStack(Items.COAL, 8));
-                player.getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), 16));
+                player.getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), PACK_ORE));
                 PodLimpets.settle(pod, HullSpot.LEFT);
                 PodLimpets.settle(pod, HullSpot.RIGHT);
             });
@@ -136,12 +149,21 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             try {
                 problems.addAll(context.computeOnClient(ActionBarClearOfReadoutClientTest::urgencyProblems));
                 problems.addAll(atEachSize(context, "cockpit"));
+                mend(singleplayer);
+                problems.addAll(holdsItsPlace(context, singleplayer));
+                mend(singleplayer);
+                try (var _ = QuietTransmissions.shown()) {
+                    problems.addAll(crowded(context));
+                }
+                mend(singleplayer);
                 ClientPacks.enable(context, COCKPIT_OFF);
                 try {
                     problems.addAll(atEachSize(context, "plain"));
+                    mend(singleplayer);
                 } finally {
                     ClientPacks.disable(context, COCKPIT_OFF);
                 }
+                problems.addAll(operatorsSeat(context, singleplayer));
                 singleplayer
                         .getServer()
                         .runOnServer(server ->
@@ -158,6 +180,125 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                     problems.isEmpty(),
                     "the readout and the line above the item bar: " + String.join("\n  ", problems));
         }
+    }
+
+    /**
+     * A line that is up stays where it was put while the plate under it changes: a warning goes and comes back, and the
+     * plate's rows and width change with the ore in the pack.
+     */
+    private static List<String> holdsItsPlace(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        List<String> problems = new ArrayList<>();
+        HudKeepClear.Rect first = context.computeOnClient(ActionBarClearOfReadoutClientTest::lineBox);
+        for (int ore : new int[] {0, PACK_ORE}) {
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.getInventory().clearContent();
+                player.getInventory().add(new ItemStack(Items.COAL, 8));
+                if (ore > 0) {
+                    player.getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), ore));
+                }
+            });
+            ClientWait.until(
+                    context,
+                    "the loose ore's warning " + (ore > 0 ? "back" : "gone"),
+                    client -> keys(client).contains("hud.deepcharter.pod.loose") == (ore > 0));
+            // The same line sent again, as a repeated cue is, keeps it up without choosing anew.
+            context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+            HudKeepClear.Rect now = context.computeOnClient(ActionBarClearOfReadoutClientTest::lineBox);
+            if (!now.equals(first)) {
+                problems.add("the line moved from " + first + " to " + now + " with " + ore + " ore in the pack");
+            }
+        }
+        return problems;
+    }
+
+    /** The smallest GUI with a transmission and a step popup up: the line still finds a place off the readout. */
+    private static List<String> crowded(ClientGameTestContext context) {
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        context.runOnClient(client -> {
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
+            TransmissionOverlay.enqueue(new TransmissionPayload(
+                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director"));
+            client.gui.toastManager().addToast(StepToast.of(Component.literal("Buy a spoil hopper.")));
+        });
+        ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
+        context.waitTicks(20); // tick-wait: the popup slides in
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        context.takeScreenshot("action-bar-transmission-and-popup-320");
+        List<String> problems =
+                context.computeOnClient(client -> overHud(client, "with a transmission and a popup up,"));
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.toastManager().clear();
+        });
+        return problems;
+    }
+
+    /** An ordinary short line, then the pilot's seat left for the operator's, who reads the same plate. */
+    private static List<String> operatorsSeat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(shortLine(), false));
+        context.takeScreenshot("action-bar-short-line-427");
+        ClientWait.until(context, "the pod at rest", client -> pod(client).onGround());
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodSeats.swap(TestEntities.vehicle(player, PodEntity.class), player);
+        });
+        ClientWait.until(
+                context,
+                "the operator's seat",
+                client -> PodSeat.find(pod(client), ClientSession.player(client))
+                        .filter(seat -> seat == PodSeat.OPERATOR)
+                        .isPresent());
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(widest(client), false));
+        context.takeScreenshot("action-bar-operator-427");
+        return context.computeOnClient(client -> overHud(client, "in the operator's seat"));
+    }
+
+    /** The parts of the HUD the drawn line is over, popups among them. */
+    private static List<String> overHud(Minecraft client, String when) {
+        HudKeepClear.Rect line = lineBox(client);
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        List<HudKeepClear.Rect> parts = new ArrayList<>(HudKeepClear.rects(client, width, height));
+        parts.addAll(VanillaToasts.stepPopups(client));
+        return parts.stream()
+                .filter(line::overlaps)
+                .map(part -> when + " the line " + line + " is over " + part)
+                .toList();
+    }
+
+    private static Component shortLine() {
+        return Component.translatable("creature.deepcharter.limpet_pried");
+    }
+
+    /** The box round what the HUD draws of the widest line. */
+    private static HudKeepClear.Rect lineBox(Minecraft client) {
+        String line = widest(client).getString();
+        List<HudKeepClear.Rect> rows = drawn(client).stream()
+                .filter(text -> line.contains(text.text()) && text.text().contains(" "))
+                .map(ActionBarClearOfReadoutClientTest::rect)
+                .toList();
+        require(!rows.isEmpty(), "the line is drawn");
+        int left = rows.stream().mapToInt(HudKeepClear.Rect::x).min().orElseThrow();
+        int top = rows.stream().mapToInt(HudKeepClear.Rect::y).min().orElseThrow();
+        int right = rows.stream().mapToInt(HudKeepClear.Rect::right).max().orElseThrow();
+        int bottom = rows.stream().mapToInt(HudKeepClear.Rect::bottom).max().orElseThrow();
+        return new HudKeepClear.Rect("line", left, top, right - left, bottom - top);
+    }
+
+    /** The limpets eat the hull while the test runs: it is made whole between stages, so the pod is not lost. */
+    private static void mend(TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod =
+                    TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+            pod.setHull(pod.maxHull());
+        });
     }
 
     private static List<String> atEachSize(ClientGameTestContext context, String readout) {
@@ -276,12 +417,23 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                 .map(key -> CockpitHud.Row.of(new PodStatusHud.Line(Component.translatable(key), 0)))
                 .toList();
         for (int room = 1; room <= all.size(); room++) {
-            List<String> kept = CockpitHud.fitting(all, room).stream()
-                    .map(row -> key(row.first().text()))
+            List<CockpitHud.Row> kept = CockpitHud.fitting(all, room, client.font, CockpitLook.current());
+            List<Component> texts = kept.stream()
+                    .flatMap(row -> row.cells().stream())
+                    .map(cell -> cell.line().text())
                     .toList();
-            List<String> want = PodStatusHud.URGENCY.subList(0, room).reversed();
-            if (!kept.equals(want)) {
-                problems.add("in " + room + " rows: " + kept + ", not " + want);
+            List<String> shown = texts.stream()
+                    .map(ActionBarClearOfReadoutClientTest::key)
+                    .filter(key -> !key.isEmpty())
+                    .toList();
+            int gone = all.size() - shown.size();
+            boolean counted = texts.getLast().getString().equals("+" + gone);
+            if (kept.size() > room
+                    || shown.size() < room
+                    || !Set.copyOf(shown).equals(Set.copyOf(PodStatusHud.URGENCY.subList(0, shown.size())))
+                    || (gone > 0) != counted) {
+                problems.add("in " + room + " rows, " + kept.size() + " rows with " + shown + " and " + gone
+                        + " gone, counted: " + counted);
                 break;
             }
         }
@@ -289,7 +441,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Over a full page of chat the line's rows lie on an opaque fill that runs from the left edge as far as chat does.
+     * Over a full page of chat the line's rows lie on an opaque fill that runs from the left edge, or the readout beside the line, as far as chat does.
      */
     private static List<String> fullChatProblems(Minecraft client, String mode) {
         int width = client.getWindow().getGuiScaledWidth();
@@ -314,15 +466,34 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         if (over.isEmpty() && width == SMALLEST_WIDTH) {
             return List.of(where + "the line found a place clear of " + chat + ", so its backing is not tried");
         }
+        List<HudKeepClear.Rect> rects = HudKeepClear.rects(client, width, height);
         return over.stream()
                 .filter(row -> frame.fills().stream()
                         .noneMatch(fill -> fill.color() >>> 24 == 0xFF
-                                && fill.box().x() <= 0
-                                && fill.box().right() >= Math.min(chat.right(), width)
+                                && fill.box().x() <= beside(rects, rect(row), 0)
+                                && fill.box().right() >= Math.min(chat.right(), before(rects, rect(row), width))
                                 && fill.box().y() <= row.box().y()
                                 && fill.box().bottom() >= row.box().bottom()))
                 .map(row -> where + "chat shows beside " + rect(row))
                 .toList();
+    }
+
+    /** The right edge of the HUD left of {@code row} on its height, or {@code edge} where there is none. */
+    private static int beside(List<HudKeepClear.Rect> rects, HudKeepClear.Rect row, int edge) {
+        return rects.stream()
+                .filter(part -> part.y() < row.bottom() && row.y() < part.bottom() && part.right() <= row.x())
+                .mapToInt(HudKeepClear.Rect::right)
+                .max()
+                .orElse(edge);
+    }
+
+    /** The left edge of the HUD right of {@code row} on its height, or {@code edge} where there is none. */
+    private static int before(List<HudKeepClear.Rect> rects, HudKeepClear.Rect row, int edge) {
+        return rects.stream()
+                .filter(part -> part.y() < row.bottom() && row.y() < part.bottom() && part.x() >= row.right())
+                .mapToInt(HudKeepClear.Rect::x)
+                .min()
+                .orElse(edge);
     }
 
     /** With no readout the line is where vanilla draws it: in one row, its text 72 up from the bottom. */

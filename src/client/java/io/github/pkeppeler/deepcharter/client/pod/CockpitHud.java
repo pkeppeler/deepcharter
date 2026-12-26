@@ -954,7 +954,10 @@ public final class CockpitHud {
         }
     }
 
-    /** One row of the plate: cells drawn side by side, {@link CockpitLook#tallyGap} apart. Only the tally's cells carry icons. */
+    /**
+     * One row of the plate: cells drawn side by side, {@link #gap} apart. Only the tally's cells carry icons; a full
+     * plate puts short warnings side by side ({@link #fitting}).
+     */
     public record Row(List<Cell> cells) {
         public static Row of(Line line) {
             return new Row(List.of(new Cell(line, null)));
@@ -965,8 +968,13 @@ public final class CockpitHud {
             return cells.getFirst().line();
         }
 
+        /** The space between two cells of this row. */
+        int gap(CockpitLook look) {
+            return cells.getFirst().icon() == null ? look.warningGap() : look.tallyGap();
+        }
+
         public int width(Font font, CockpitLook look) {
-            int width = look.tallyGap() * (cells.size() - 1);
+            int width = gap(look) * (cells.size() - 1);
             for (Cell cell : cells) {
                 width += cell.width(font, look);
             }
@@ -994,11 +1002,12 @@ public final class CockpitHud {
 
     /**
      * The rows that fit in {@code maxRows}. When there are more, the calm ones give first: the notes
-     * ({@link Kind#INFO}) from the last up, then the tally. Then the least urgent warning, one at a time
-     * ({@link PodStatusHud#URGENCY}), so the warning that says what to do about the worst danger is the last to go.
-     * A row comes back as soon as there is room.
+     * ({@link Kind#INFO}) from the last up, then the tally. Then short warnings share rows, none wider than the widest
+     * was. Then the least urgent warning goes, one at a time ({@link PodStatusHud#URGENCY}), and the last row counts
+     * those gone, as {@code +2}. So the warning that says what to do about the worst danger is the last to go, and
+     * everything comes back as soon as there is room.
      */
-    public static List<Row> fitting(List<Row> rows, int maxRows) {
+    public static List<Row> fitting(List<Row> rows, int maxRows, Font font, CockpitLook look) {
         List<Row> kept = new ArrayList<>(rows);
         for (int i = kept.size() - 1; i > 0 && kept.size() > maxRows; i--) {
             if (kept.get(i).first().kind() == Kind.INFO) {
@@ -1008,13 +1017,67 @@ public final class CockpitHud {
         if (kept.size() > maxRows && kept.getFirst().first().kind() == Kind.BASE) {
             kept.removeFirst();
         }
-        while (kept.size() > maxRows && kept.size() > 1) {
-            Row least = kept.stream()
-                    .max(Comparator.comparingInt((Row row) -> row.first().urgencyRank()))
-                    .orElseThrow();
-            kept.remove(least);
+        if (kept.size() <= maxRows) {
+            return kept;
         }
-        return kept;
+        int widest = kept.stream().mapToInt(row -> row.width(font, look)).max().orElse(0);
+        List<Cell> cells =
+                new ArrayList<>(kept.stream().map(row -> row.cells().getFirst()).toList());
+        List<Row> packed = packed(cells, maxRows, widest, font, look);
+        int gone = 0;
+        while (packed.size() > maxRows && cells.size() > 1) {
+            Cell least = cells.stream()
+                    .max(Comparator.comparingInt((Cell cell) -> cell.line().urgencyRank()))
+                    .orElseThrow();
+            cells.remove(least);
+            gone++;
+            packed = packed(cells, maxRows, widest, font, look);
+        }
+        if (gone > 0) {
+            Row last = packed.getLast();
+            List<Cell> counted = new ArrayList<>(last.cells());
+            counted.add(new Cell(
+                    new Line(Component.literal("+" + gone), last.first().color()), null));
+            packed.set(packed.size() - 1, new Row(counted));
+        }
+        return packed;
+    }
+
+    /** A row for each of {@code cells}, the shortest moved beside another until there are no more than {@code maxRows}. */
+    private static List<Row> packed(List<Cell> cells, int maxRows, int widest, Font font, CockpitLook look) {
+        List<Row> rows = new ArrayList<>(
+                cells.stream().map(cell -> new Row(List.of(cell))).toList());
+        while (rows.size() > maxRows) {
+            List<Row> shortest = rows.stream()
+                    .filter(row -> row.cells().size() == 1)
+                    .sorted(Comparator.comparingInt((Row row) -> row.width(font, look)))
+                    .toList();
+            if (!shareOne(rows, shortest, widest, font, look)) {
+                break;
+            }
+        }
+        return rows;
+    }
+
+    /** Moves the first of {@code movable} that fits beside another row there; false when none does. */
+    private static boolean shareOne(List<Row> rows, List<Row> movable, int widest, Font font, CockpitLook look) {
+        for (Row moved : movable) {
+            for (int i = 0; i < rows.size(); i++) {
+                Row host = rows.get(i);
+                if (host == moved) {
+                    continue;
+                }
+                List<Cell> both = new ArrayList<>(host.cells());
+                both.addAll(moved.cells());
+                Row shared = new Row(both);
+                if (shared.width(font, look) <= widest) {
+                    rows.set(i, shared);
+                    rows.remove(moved);
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Where the plate is on the screen. */
@@ -1077,14 +1140,16 @@ public final class CockpitHud {
             List<HudKeepClear.Rect> hotbar,
             int guiWidth,
             int guiHeight) {
-        List<Row> rows = fitting(all, roomForRows(font, layout, look, guiHeight, guiHeight));
+        List<Row> rows = fitting(all, roomForRows(font, layout, look, guiHeight, guiHeight), font, look);
         HudKeepClear.Rect plate =
                 plateBox(font, layout, look, rows, guiWidth, guiHeight).rect("plate");
         OptionalInt floor = hotbar.stream()
                 .filter(plate::overlaps)
                 .mapToInt(HudKeepClear.Rect::y)
                 .min();
-        return floor.isEmpty() ? rows : fitting(all, roomForRows(font, layout, look, guiHeight, floor.getAsInt()));
+        return floor.isEmpty()
+                ? rows
+                : fitting(all, roomForRows(font, layout, look, guiHeight, floor.getAsInt()), font, look);
     }
 
     /** How many rows the plate has room for between its anchor on a GUI {@code guiHeight} high and {@code bottom}. */
@@ -1140,7 +1205,7 @@ public final class CockpitHud {
                     x += look.iconWidth() + look.iconGap();
                 }
                 graphics.text(font, line.text(), x, y, line.color());
-                x += font.width(line.text()) + look.tallyGap();
+                x += font.width(line.text()) + row.gap(look);
             }
             y += rowPitch(font);
         }

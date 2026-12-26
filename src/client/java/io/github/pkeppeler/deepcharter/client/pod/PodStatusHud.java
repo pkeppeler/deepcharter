@@ -585,16 +585,15 @@ public final class PodStatusHud {
 
     /**
      * The warnings, the most urgent first: where a cockpit's plate has no room for them all, the last ones here give
-     * way ({@link CockpitHud#fitting}). What is taking the hull comes first, then what drowns the pilot, the limpets
-     * (what to do before what they have done), a blow that is seconds away, a tank that is running out, and what only
-     * slows the pod. Every {@link Kind#ALERT} of {@link #KINDS} is here, once.
+     * way ({@link CockpitHud#fitting}). What is taking the hull comes first, then what drowns the pilot, the limpets'
+     * cures, what holds the lava off, what the limpets have done, a blow that is seconds away, a tank that is running
+     * out, a blow that is over, and what only slows the pod. Every {@link Kind#ALERT} of {@link #KINDS} is here,
+     * once.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
             "hud.deepcharter.pod.glaze_spent",
-            "hud.deepcharter.pod.glaze_holding",
             "hud.deepcharter.pod.coolant_dry",
-            "hud.deepcharter.pod.coolant_priming",
             "hud.deepcharter.pod.drowning",
             "hud.deepcharter.pod.air_left",
             "hud.deepcharter.pod.limpets_fix_hot",
@@ -605,6 +604,8 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.limpets_fix_refuel",
             "hud.deepcharter.pod.limpets_heating",
             "hud.deepcharter.pod.limpets_dry",
+            "hud.deepcharter.pod.glaze_holding",
+            "hud.deepcharter.pod.coolant_priming",
             "hud.deepcharter.pod.limpets_press",
             "hud.deepcharter.pod.limpets_eaten",
             "hud.deepcharter.pod.leak_hull",
@@ -614,7 +615,6 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.limpets_crack",
             "hud.deepcharter.pod.limpets_next",
             "hud.deepcharter.pod.limpets_hold",
-            "hud.deepcharter.pod.hard_landing",
             "hud.deepcharter.pod.void_below",
             "hud.deepcharter.pod.void_below_heavy",
             "hud.deepcharter.pod.crust_in_drop",
@@ -630,16 +630,17 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.stranded",
             "hud.deepcharter.pod.low_fuel_carried",
             "hud.deepcharter.pod.low_fuel_can",
+            "hud.deepcharter.pod.hard_landing",
             "hud.deepcharter.pod.drifter_alarm",
             "hud.deepcharter.pod.overloaded_falls",
             "hud.deepcharter.pod.overloaded",
             "hud.deepcharter.pod.loose",
+            "hud.deepcharter.pod.soot_limp",
             "hud.deepcharter.pod.brace_dry",
             "hud.deepcharter.pod.brace_dear",
             "hud.deepcharter.pod.brace_waits",
             "hud.deepcharter.pod.coolant_low",
-            "hud.deepcharter.pod.lining_dry",
-            "hud.deepcharter.pod.soot_limp");
+            "hud.deepcharter.pod.lining_dry");
 
     /** A line of the readout and the colour it is drawn in. */
     public record Line(Component text, int color) {
