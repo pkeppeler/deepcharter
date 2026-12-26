@@ -27,46 +27,6 @@
           ],
           "texture": "#side",
           "cullface": "up"
-        },
-        "north": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#side",
-          "cullface": "north"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#side",
-          "cullface": "south"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#side",
-          "cullface": "east"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#side",
-          "cullface": "west"
         }
       }
     },
@@ -78,10 +38,58 @@
       ],
       "to": [
         16,
-        0,
+        16,
         16
       ],
       "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "rotation": 90,
+          "texture": "#gills",
+          "cullface": "north",
+          "shade": false
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "rotation": 90,
+          "texture": "#gills",
+          "cullface": "south",
+          "shade": false
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "rotation": 90,
+          "texture": "#gills",
+          "cullface": "east",
+          "shade": false
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "rotation": 90,
+          "texture": "#gills",
+          "cullface": "west",
+          "shade": false
+        },
         "down": {
           "uv": [
             0,
