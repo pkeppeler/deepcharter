@@ -15,8 +15,10 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangar
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.recordedTug;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.theOneMadeBy;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.data;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.fileWriteOff;
@@ -111,11 +113,11 @@ public class MoleDebtTest {
     /** Stands {@code mock} in town and issues their free Mole, which must work; returns it. */
     private static PodEntity issue(GameTestHelper helper, Set<UUID> before, MockPlayer mock) {
         stand(helper, mock, hangarAnchor(helper));
-        int made = madeSince(helper, before).size();
-        expect(helper, MoleIssue.issue(server(helper), mock.player()), "a Mole should be issued");
-        List<PodEntity> pods = madeSince(helper, before);
-        expect(helper, pods.size() == made + 1, "one new pod, got %s", pods.size() - made);
-        return pods.getLast();
+        return theOneMadeBy(
+                helper,
+                before,
+                "an issue",
+                () -> expect(helper, MoleIssue.issue(server(helper), mock.player()), "a Mole should be issued"));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -242,10 +244,7 @@ public class MoleDebtTest {
                     long restore = HangarPrices.newMole(0);
 
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "a tug with $0");
-                    PodEntity tug = madeSince(helper, before).stream()
-                            .filter(made -> made.chassis().isTug())
-                            .findFirst()
-                            .orElseThrow();
+                    PodEntity tug = recordedTug(helper, pilot);
                     expect(
                             helper,
                             tug.cargo().takeAll(tug, HoldReason.DUMPED).stream()
@@ -331,9 +330,8 @@ public class MoleDebtTest {
 
                     fileWriteOff(helper, pilot, console);
 
-                    PodEntity next = madeSince(helper, before).stream()
-                            .filter(made -> !made.isRemoved())
-                            .findFirst()
+                    PodEntity next = Hangar.moleOf(
+                                    server(helper), pilot.player().getUUID())
                             .orElseThrow();
                     expect(
                             helper,
