@@ -235,11 +235,11 @@ Zones: **the Garden → Spore Fields → the Quiet.**
 
 Zones: **the Seep → the Drowned Road → Black Water → the Basin.**
 
-- **The Drowned Road:** Convoy Nine lies in a line like a funeral procession, hatches sealed and lamps lit, HAULER-0009 at its head. The hymn plays on the sonar.
+- **The Drowned Road:** Convoy Nine lies in a line like a funeral procession, hatches sealed and lamps lit, HAULER-0009 at its head. The hymn plays on the sonar. The Hauler's cab is empty, and a Hauler lies there again for the next crew: neither is explained.
 - **Black Water:** pressure, dark, and Hal's Mole. Its log ends on the Friday of the Night Shift. Hal has been dead for 38 years.
 - **The Basin:** the breach is underwater.
 - Personnel: *"Pressure readings are within acceptable limits!"* and *"Company altimeters are certified to Layer 5."*
-- Catalyst (proposal): Lymphium.
+- Catalyst: Lymphium, from one node on the Basin's floor under the convoy's head.
 
 ### 5 · The Lattice (nerve)
 

@@ -203,7 +203,7 @@ public final class SuitScenes {
                         .defaultBlockState()
                         .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH),
                 Block.UPDATE_CLIENTS);
-        for (BlockPos lamp : List.of(north.offset(-2, 3, 0), north.offset(2, 3, 0), north.offset(0, 4, 0))) {
+        for (BlockPos lamp : List.of(north.offset(-2, 3, 0), north.offset(2, 3, 0), north.offset(0, 5, 0))) {
             level.setBlock(
                     lamp,
                     ColonyKit.WALL_LAMP
@@ -212,7 +212,7 @@ public final class SuitScenes {
                     Block.UPDATE_CLIENTS);
         }
         level.setBlock(
-                floor.offset(0, 4, 4),
+                floor.offset(0, 5, 4),
                 ColonyKit.WALL_LAMP
                         .defaultBlockState()
                         .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH),

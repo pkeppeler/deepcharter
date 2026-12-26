@@ -56,10 +56,10 @@ public class OutpostSettlingSweepTest {
     private static final List<BlockPos> LAMPS = List.of(
             new BlockPos(-2, 3, -4),
             new BlockPos(2, 3, -4),
-            new BlockPos(0, 4, -4),
-            new BlockPos(0, 4, 4),
-            new BlockPos(-4, 4, 0),
-            new BlockPos(4, 4, 0));
+            new BlockPos(0, 5, -4),
+            new BlockPos(0, 5, 4),
+            new BlockPos(-4, 5, 0),
+            new BlockPos(4, 5, 0));
 
     @GameTest(environment = CampaignEnvironments.B, maxTicks = MAX_TICKS)
     public void theServerTickSettlesAnOverdueDarkOutpostWithoutAnyoneCalling(GameTestHelper helper) {

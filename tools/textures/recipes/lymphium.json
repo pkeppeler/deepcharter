@@ -1,0 +1,101 @@
+{
+  "recipes": {
+    "block/lymphium_node": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "noise",
+          "ramp": [
+            "fungus.2",
+            "fungus.3",
+            "fungus.3",
+            "fungus.4",
+            "warm.2",
+            "warm.3"
+          ],
+          "seed": 2550,
+          "cell": 4,
+          "octaves": 2,
+          "dither": 0.6
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "mold.3",
+            "mold.4"
+          ],
+          "density": 0.16,
+          "seed": 2551
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "warm.3"
+          ],
+          "density": 0.08,
+          "seed": 2552
+        }
+      ]
+    },
+    "block/lymphium_root": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "noise",
+          "ramp": [
+            "mold.0",
+            "mold.1",
+            "mold.1",
+            "mold.2",
+            "mold.3"
+          ],
+          "seed": 2553,
+          "cell": 4,
+          "octaves": 2,
+          "dither": 0.8
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "fungus.3"
+          ],
+          "density": 0.05,
+          "seed": 2554
+        }
+      ]
+    },
+    "item/lymphium": {
+      "template": "sprite",
+      "args": {
+        "legend": {
+          "o": "fungus.0",
+          "d": "fungus.1",
+          "m": "fungus.2",
+          "l": "fungus.3",
+          "p": "fungus.4",
+          "w": "warm.3",
+          "y": "warm.2",
+          "r": "mold.1",
+          "s": "mold.2"
+        },
+        "rows": [
+          "",
+          ".......rr",
+          ".......rs",
+          "......rrs.",
+          "....oodddoo",
+          "...odmmllmdo",
+          "..odmlllpplmo",
+          "..omllpwwpplo",
+          "..omlpwwwpplo",
+          "..omlppwppylo",
+          "..odllppppylo",
+          "..odmlppyylmo",
+          "...odmllllmo",
+          "....ooddddo",
+          "......oooo"
+        ]
+      }
+    }
+  }
+}

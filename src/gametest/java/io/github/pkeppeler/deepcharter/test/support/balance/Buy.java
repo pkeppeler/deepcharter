@@ -126,6 +126,22 @@ sealed interface Buy {
         }
     }
 
+    /**
+     * (A) Sticks of dynamite that a charter's fight with the Undertow takes, once, before the Lymphium is theirs: a
+     * lone pilot who wins with charges used 6 to 10 ({@code UndertowTest}). The drill key wins too and costs hull and
+     * time, so this is the dearer way. In a crew each who restores a Hauler pays it here, more than they would.
+     */
+    int FIGHT_STICKS = 8;
+
+    /** What has to be used up before the hangar takes {@code buy}, in dollars. */
+    static double usedUpFor(Buy buy, Prices prices) {
+        return buy instanceof Restore restore && restore.chassis().equals(Chassis.HAULER)
+                ? FIGHT_STICKS
+                        * prices.of(Entries.of(
+                                "item/" + Consumable.DYNAMITE.itemId().getPath()))
+                : 0;
+    }
+
     record Restore(Chassis chassis) implements Buy {
         @Override
         public String id() {
@@ -137,10 +153,10 @@ sealed interface Buy {
             return Entries.of("restore/" + chassis.id());
         }
 
-        /** Where its wreck lies (SPEC section 7). */
+        /** Where its wreck lies (SPEC section 7): in the layer the chassis before it is built for. */
         @Override
         public int fromLayer() {
-            return chassis.equals(Chassis.PROSPECTOR) ? 2 : 3;
+            return chassis.tierCap() - 1;
         }
     }
 
@@ -178,16 +194,41 @@ sealed interface Buy {
     /** The main parts: a layer's best pod has each at the best tier that its chassis takes. */
     List<ComponentTrack> CORE = FIRST;
 
-    /** True when a pilot who works {@code layer} in its own pod can want it. */
+    /**
+     * True when a pilot who works {@code layer} can want it: a part for its own pod, or in the last built layer for the
+     * pod whose wreck lies there too, since nobody takes that one deeper yet (#2550).
+     */
     default boolean buyableIn(int layer) {
         Chassis pod = CaveSurvey.podOf(layer);
+        Chassis best = layer < CampaignBands.lastLayer() ? pod : bestThere();
         return layer >= fromLayer()
                 && switch (this) {
-                    case Part part -> pod.takes(part.track()) && pod.tierCap() >= part.tier();
+                    case Part part -> best.takes(part.track()) && best.tierCap() >= part.tier();
                     case Suit suit -> true;
                     case Tool tool -> true;
                     case Restore restore -> restore.chassis().tierCap() == pod.tierCap() + 1;
                 };
+    }
+
+    /** The best pod of the last built layer: the one whose wreck lies in it, or its own when none does. */
+    static Chassis bestThere() {
+        Chassis pod = CaveSurvey.podOf(CampaignBands.lastLayer());
+        return Chassis.all().stream()
+                .filter(chassis -> chassis.tierCap() == pod.tierCap() + 1)
+                .findFirst()
+                .orElse(pod);
+    }
+
+    /**
+     * (A) True for a part over the tier that the pod of the last built layer takes. The Hauler takes tier 5 and is
+     * built, but nobody needs it to go deeper until there is a layer 5, so a pilot who buys only what takes them deeper
+     * leaves its parts: with the main ones alone a tier 5 cargo bay adds 0.1% of haul to their dives in layer 4 and
+     * takes 22% of survival. One who buys everything wants them, and there each has to pay for itself (ADR 0279). It
+     * ends by itself when the last built layer's pod is the Hauler.
+     */
+    default boolean isAheadOfTheLayers() {
+        return this instanceof Part part
+                && part.tier() > CaveSurvey.podOf(CampaignBands.lastLayer()).tierCap();
     }
 
     /** True when a pilot in any built layer can want it. */

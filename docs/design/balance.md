@@ -23,7 +23,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
    | Its main parts bought again, reported only | 35 | 27 | 26 | 21.5 |
 
    - The model asks it in the middle of each layer and of its top and bottom zones. Near a border below layer 1 the price of giving up leaves the range, because the price grows smoothly with depth and income jumps there.
-   - The first restore of a wreck that a crew finds is not in the table: it is the price of the next chassis ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)).
+   - The first restore of a wreck that a crew finds is not in the table: it is the price of the next chassis, and for a Hauler the charges of the fight for its Lymphium with it ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)).
 4. **Choice: are different builds about as quick?** A warning when one takes over 1.5 times as long. A pilot who guards the pod first is ready for layer 2 after about 140 minutes, because the parts that guard are priced for layer 2's income, where haul first and reach first take 48 and 50.
 5. **Crew: does the last player wait long?** A warning, on the same measure. In a crew of four the first pod is ready for layer 2 after about 46 minutes and the last after 70. That is luck as much as balance: layer 1's prices moved by a few percent put the last one anywhere from 56 to 86 minutes, for no more than who buys what on which landing.
 6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 340 to 350 minutes; the tools a pilot carries and the suit tiers that no built layer asks for take up to 20 more.
@@ -67,4 +67,4 @@ Each judgment is a line of `Assumption` with its reason, and the `assumption` li
 - **What it states and does not measure:** sight (the scanner map's three parts too), time on foot, tools, slag brick (the hopper), the breach crust (the brace) and lava past the next slab (coolant 3).
 - **What is used up by choice** (nanobots, explosives, teleporters), a repaint, pads and the First Colony vault. `Rules.java` gives each its place, and `balance/limits.txt` says how much may be left out ([ADR 0229](../adr/0229-every-price-is-a-registered-entry-and-the-balance-model-has-to-place-it.md)).
 - **The ore of the opening's road,** which pays the first repair and scanner: the model's pilots start with nothing.
-- **What is not built:** layers 5 to 8 and the bigger chassis.
+- **What is not built:** layers 5 to 8, and the Crawler and the Behemoth.

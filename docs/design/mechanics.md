@@ -54,7 +54,7 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 - Cicatrium has no use but sale now, and since #1445 it is the dearest ore ([Ore prices and their order](#ore-prices-and-their-order-1445-user-decision)). It stays in the ore tables for SPEC's later catalysts (every couple of component tiers).
 - Saved hangars keep an `advanced` list from before; it is ignored on load and dropped on the next save (a GameTest pins it).
 
-**What the player is told.** The console lists every restore's price ("RESTORE PRICES: MOLE $100, PROSPECTOR $2,500 AND 1 EINSTEINIUM, BADGER $8,000 AND 1 FERMIUM"). A refusal short of the ore names where the wreck's own free one lies ("Need 1 Einsteinium from her bay's locker or the repair station"; for a Badger, "Need 1 Fermium from her shrine or the repair station"); short of the money and the ore together, one line names both ("Need $2,500 and 1 Einsteinium (her bay's locker has one)"; "Need $8,000 and 1 Fermium (her shrine holds one)"). Each fits the action bar with its widest arguments (`ActionBarFitClientTest`). The confirmation names what it took ("Wreck restored for $2,500 and 1 Einsteinium").
+**What the player is told.** The console lists every restore's price ("RESTORE PRICES: MOLE $100, PROSPECTOR $2,500 AND 1 EINSTEINIUM, BADGER $8,000 AND 1 FERMIUM, HAULER $25,000 AND 1 LYMPHIUM"). A refusal short of the ore names where the wreck's own free one lies ("Need 1 Einsteinium from her bay's locker or the repair station"; for a Badger, "Need 1 Fermium from her shrine or the repair station"); short of the money and the ore together, one line names both ("Need $2,500 and 1 Einsteinium (her bay's locker has one)"; "Need $8,000 and 1 Fermium (her shrine holds one)"). Each fits the action bar with its widest arguments (`ActionBarFitClientTest`). The confirmation names what it took ("Wreck restored for $2,500 and 1 Einsteinium").
 
 **Knobs.** `HangarTuning.RestoreCost` (money, an optional `Catalyst` of ore, count and the station's price, the transmission). The locker's Einsteinium pool in `wreck_locker.json`. `LootTableDropsTest` fails if the locker's Einsteinium stops matching the Prospector restore's catalyst; `EconomyAffordabilityTest` if the station's price falls to the ore's value.
 
@@ -823,7 +823,7 @@ So a broke pilot scrapes once, makes one slow trip, and pays for a near-full ser
 **Problem.** The layer 2 runs of `EarlyRunModel` started at the surface: the pod drove down the 192-block shaft, bored, and climbed the whole shaft back to the pump and the processor in the colony. The shaft's climb ate most of the tank (a Mole with tier 2 parts bored 31 slabs a run) and there was no pump or buyer underground. SPEC section 11 puts player-built outposts at depth with a sell, fuel and repair terminal.
 
 **What it does.** A charter crafts an **outpost kit** (four Bronzium, two Ironium, a pump motor, an ore feeder and redstone: $300 of ore, under one layer 2 run) and uses it on the top of a block at the layer 1 floor (and, since #1063, at layer 3's: [Outposts at the deeper floors](#outposts-at-the-deeper-floors-1063-a)), within 8 blocks of the top of the breach crust (`OutpostTuning.floorBand`). It unfolds a lit steel hall cut into the rock round that block, in the colony kit:
-- 9 by 9 inside and 5 high, plated walls and ceiling, a concrete floor, corner posts, six wall lamps (the same sodium lamps as the colony).
+- 9 by 9 inside and 5 high, plated walls and ceiling, a concrete floor, corner posts, six wall lamps (the same sodium lamps as the colony), four of them in the top row, over a Hauler parked against a wall ([#2550](#the-hauler-and-convoy-nine-2550-a)).
 - The colony's own **fuel pump** and **ore processor** (the sell terminal) stand against the north wall. They are the same blocks, so they work once the town has power (the power is world-wide) and a pod parked in the hall is served as it is at the colony.
 - The middle 3 by 3 of the floor is left as it was, ringed with a hazard band: a pod drills down to layer 2 from the hall. It is the breach crust when the kit is used on the crust top, and plain rock when it is used higher (up to the floor band), which the drill still bores. A pod wider than the pit takes the band too: [A Badger through an outpost](#a-badger-through-an-outpost-2355-a). The middle 5 by 5 of the ceiling is left as it was too, so a shaft that ends over the hall stays open and a pod drops in. A pod that climbs out of layer 2 arrives in the hall (the crossing keeps the column).
 - A charter has one outpost a layer. The kit is refused off a floor that takes it (layer 1's, and layer 3's and deeper since #1063), on a side face, without a charter, with a block entity (a terminal) in the way, with anything but a loose item or orb (and the builder) in the hall (`occupied`, which names the first: a mob, another player, a pod; `occupied_items` names the player whose items they are, see below), within 10 blocks of another outpost's middle (`overlaps`: the halls would cut into each other), and a second time. A refusal is made before the first block and keeps the kit, so the cut never deletes a build or buries an entity. A refused kit stays in the hand. The hall's blocks are Company property, unbreakable in survival like the colony's, so an outpost is never destroyed (SPEC section 11).
@@ -3638,7 +3638,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **Crate caves.** Each zone tries for crate caves, with more places the more of it is water, since a cave needs solid rock round it, so each zone holds about as many as layers 2 and 3 do (21, 21, 17 and 23 deep crates in 36 chunks, `OrePlacementTest`). A crate cave is carved only in solid rock, and water is not, so every one is a dry, sealed room in the drowned rock until a bore opens it. Its crates roll `deep_layer_4.json`: layer 3's table with a survey slip in 50% and a tier 3 unit in 12%, since the unit ladders stop at tier 3.
 
-**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and one creature, the [limpets](#limpets-and-the-operators-arm-921-a): they key, as the Undertow (#922) will, on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
+**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and two creatures: the [limpets](#limpets-and-the-operators-arm-921-a), which key on the `deepcharter:drowned_deep` biome tag that holds the four zones, and [the Undertow](#the-undertow-922-a) in the Basin. Convoy Nine came with the Hauler ([#2550](#the-hauler-and-convoy-nine-2550-a)); Hal's Mole is a later issue.
 
 **Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
 
@@ -4201,6 +4201,56 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 **Open questions.**
 - No Note leads to the shrine yet: a lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat. Until then the wreck locator is what finds it ([The wreck locator](#the-wreck-locator-1676-user-decision-and-a)).
 
+## The Hauler and Convoy Nine (#2550, A)
+
+**Problem.** The ladder of pods ended at the Badger. Layer 4 had ore and nothing to work toward, and the parts above tier 4 were on no pod.
+
+**The chassis.** `Chassis.HAULER`: 3 seats, parts up to tier 5, 3.9 wide and 3.9 tall, so a 4 x 4 bore. It cannot be wider than the Badger, because the colony's doors are 4 x 4, so it is a row taller: 16 cells a sideways step against 12, and a hand lining ring of 80 bricks against 64. The slab, and so the ore of a shaft, is the Badger's. It takes the last size that fits through the town: the Crawler and the Behemoth can have no bigger bore until the town grows ([ADR 0043](../adr/0043-the-mole-is-tall-for-an-upright-pilot-and-the-ladder-is-the-bore-width.md)).
+
+**The lean.** Ore weighs `HaulerTuning.oreWeightShare` (0.6) of what it would on another chassis with the same cargo bay. It is a multiplier on a stat of its own, `PodStats.oreWeightShare`, which the bay's tier sets first ([ADR 0010](../adr/0010-pod-stats-are-a-modifier-pipeline.md)). The lean is weight and not slots: in layer 4 every pod leaves on weight long before its hold is full, and half as many slots again moved nothing in the model. `HaulerChassisTest` weighs the same ore on both pods.
+
+**The hull.** A Hauler has 1.55 times the hull of another pod with the same hull part (`HaulerTuning.hullTimes`). With the main parts alone the hull ends most dives in layer 4, long before the hold is heavy, so the lean gave a new Hauler nothing: it earned 3% less than the Badger it was bought with. At 1.4 times the haul paid, but its longer dives used up 11% more of the hull than a Badger's do. At 1.6 times the hull outlasts the dive and the tier 5 engine falls under the 5% each part has to add. At 1.55 it is within 2% of the Badger. The price is the repair: at $1 a hull point, a wreck with a tier 4 hull costs $2,170 to mend, and a Badger $1,400.
+
+**What it is worth** (modelled, layer 4, by the [balance model](balance.md); `BalanceModelTest.aHaulerPaysFromTheDayItIsBought` holds both rows to 5%):
+
+| Parts, at tier 4 | Badger, dollars a minute | Hauler |
+|---|---|---|
+| The main ones | 4,070 | 4,560 (+12%) |
+| Every one | 4,660 | 5,220 (+12%) |
+
+**Tier 5 (A).** It has a pod now, so each part has to pay for itself by 5% like the ones below. Two did not, and were raised: the tier 5 cargo bay bears 50% of the ore's weight (it was 40%), and the tier 5 engine lifts 4.4 times the stock one (it was 4). Tier 6's engine went up with it, and no chassis takes it. No price moved.
+
+**In a small space.** It is as wide as the Badger, so it passes the hangar's hatch, and it opens an outpost's floor as the Badger does ([#2355](#a-badger-through-an-outpost-2355-a)). It takes the hall's fourth row too, where the lamps hung, so in a new outpost those hang a row higher. A hall built before hangs them higher itself, the first time a pad finds no spot there for a pod.
+
+**Convoy Nine.** One line in each world, on the Drowned Road (`ConvoyNine`): the head 96 to 192 blocks from the world's origin and eleven drowned pods behind it, 7 to 18 blocks apart, traced along the noise that shapes the road, so the line bends as the road does. Two hundred seeds each give a whole line (`ConvoyNineTest`). The pods are blocks (`DrownedPodBlock`): a Prospector with no drill, for the Hauler bored for all of them, its lamps lit under the water and two of its crew at rest behind the glass. Nothing breaks one, by hand, drill or charge, and none gives anything. A click says that it is sealed from the inside.
+
+**The head.** A clearing of still water eight blocks across with the Hauler in it, Captain Okoro's log (N16) before its nose. The hymn sheet (N17) is not placed: the handbook is at its word limit, and the hymn itself is heard there. The Hauler's lamps light the water there, and that light stays when it is gone. Its cab is empty, and nothing says why. There is always one for a charter that has had none, and a find that is towed off and left holds the next one up for 20 minutes, or, left within 128 blocks of the head, until somebody moves it ([ADR 0279](../adr/0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)).
+
+**How a crew finds it.**
+
+| With | What it gives |
+|---|---|
+| The navigator's ping, within 192 blocks across | The hymn, heard from the head's side, and a line with the metres and the compass point |
+| No sonar, within 48 blocks | The hymn from the head itself, every 27 seconds or so |
+| The wreck locator, 128 or 256 blocks | The Hauler, before anyone has been there |
+| The eye | Two lamps on each pod |
+
+**The Lymphium.** One node on the Basin's floor, in the column under the head, lit, on a mound in a clearing. Okoro's log draws a pencil path to it: straight down under the lead pod. Using it gives one Lymphium to a pack that holds none, until the charter has had its Hauler. In a world whose layer 4 exists already its floor, or the Hauler's room on the road, is made when somebody comes near and there is none. [The Undertow](#the-undertow-922-a) guards it: it gives none to a charter that has not driven the Undertow down yet. Once it has, a lost vial is fetched again with no fight.
+
+**Restoring it.** $25,000 and 1 Lymphium, once; after that a loss is priced by its depth. That is 1.3 dives of a Badger with every part, and three times the Badger's price, as the Badger's was three times the Prospector's.
+
+**A crew of one** can do all of it but ping: the locator or the ear finds the line, a Badger with a tow cable or a rescue tug with a full can brings the wreck home (up a shaft of the Badger's; in a drift, a row too low for it, the wreck waits at the mouth and comes back to the line when the Badger is where it fits), and the node is worked by hand, once the Undertow is down.
+
+**The look.** `tools/pod_concepts.py`'s `hauler`: the Badger's cab further forward, and behind it a closed hold as wide as the hull that runs on over the cab's roof, with a hazard lip, two hatches and a stack at each rear corner. Its cutters are smaller than the Badger's. Its wreck is worn by still water, with every lamp lit. The drowned pods are `tools/convoy_models.py`'s.
+
+**Trade-offs.** The restore's price, the trip to two places in the dark, a bigger ring of lining, a drill no faster than a Prospector's, and with every part fitted dives half as long again, so more harm a dive.
+
+**Knobs.** `Chassis.HAULER`, `HaulerTuning`, `HangarTuning.restoreCosts` ("hauler"), `ConvoyNine` (radius, spacing), `WreckTuning` (`convoy...`), `UpgradeTuning`'s tier 5.
+
+**Open questions.**
+- Is an hour and a half of tier 5 parts in layer 4 too long, once layer 5 is there to go on to?
+- Should Captain Okoro's fate be told, in layer 5 or below?
+
 ## The charge launcher (#923, A)
 
 **Problem.** The Badger's third seat had nothing to work, and a pod could blast only under itself, on the face ahead or where a charge fell. A caved-in passage, a Densestone wall across a cavern or a drifter hanging in the way meant driving up to it or climbing out.
@@ -4329,7 +4379,85 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 
 **Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.
 
-**Open questions.** Whether a sprint should heat a hull at all with the stock radiator, slowly; whether the arm should be aimed once the Undertow (#922) gives it more to take.
+**Open questions.** Whether a sprint should heat a hull at all with the stock radiator, slowly.
+
+## The Undertow (#922, A)
+
+**Problem.** Layer 4 had three crew seats and nothing that needed all three. CREATURES section 6 sets the Basin's boss there: a shape as wide as the cavern, seen only on sonar, that drags pods with its current and coils round them. It is the first fight for a whole crew, and it has to be one that a lone pilot can win as well.
+
+**What it is.** A line of 25 points, 60 blocks long, on the server and nowhere else: no entity, no blocks and nothing drawn in the world, as [ADR 0262](../adr/0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md) decides for the Hush. What a player has of it is the navigator's scope, the silt that goes with its water, its sounds and one line on the gauges.
+
+**It breathes.** One pass takes about 25 seconds, and goes on until it is driven down:
+
+| It | For | What happens | What the pod's gauges say |
+|---|---|---|---|
+| stirs | 10 s, on waking and when a crew comes back | nothing | UNDERTOW IN 8 S: GET BEHIND ROCK |
+| circles | 8 s | it swims round the crew, about 20 blocks off, and slides off any charge | nothing |
+| lies still | 3 s | it lies down on the floor, 12 blocks or more from any pod, and the silt drifts toward it | IT PULLS IN 3 S: GET BEHIND ROCK |
+| draws | 10 s | the water carries every pod with open water between it and the mouth, at 1.8 blocks a second, within 26 blocks | IT PULLS: SPRINT AWAY, with its keys |
+| coils | until cut | a pod that reached its mouth is held; after 3 s it loses 2.5% of its hull a second | COILED, CRUSH IN 3 S: HOLD (the drill key), then CUT THE COILS, 2 LEFT |
+| thrashes | 3 s and 1.5 s | a charge has hurt it: a warning, then the water throws pods outward at 9 blocks a second | THROWN IN 3 S: GET BEHIND ROCK |
+
+In water a pod cruises at 2.4 blocks a second and sprints at 4.8, so hands off is a coil within 10 seconds, driving away wins slowly and a sprint wins fast.
+
+**Two rules answer all of it.** Rock between a pod and its mouth keeps the water off: a pillar, or the pod's own bore. And a drill that bites rock holds the pod fast. A pod whose middle is out of the water, as in a dry hole of the floor, feels nothing at all. The gauges say HELD FAST: THE WATER GOES BY behind rock and at the drill, and the silt goes by too, so that a pilot who did as told still sees where it lies. A hollow that the pod can see out of, such as a charge's own crater, is no shelter: the water lifts it over the lip. While rock hides every pod it only circles, and says so: "Rock hides you, so it circles. Open water brings it in."
+
+**Blows.** What drives it down is a blow, and there are two:
+- **A charge that bursts within 5 blocks of its body while it lies still,** of any kind and from anyone. One that bursts by it as it swims does nothing, and the crew is told to wait. One that bursts within 26 blocks of any part of its body, but not within 5, is said to be too far from it. It then throws the water, so each hit asks the pilot to brace. Thrown more than 4 blocks into rock, a pod loses up to 8% of its hull; after a shorter run nothing.
+- **A pod that cuts itself out.** Three coils, 1.5 seconds of the drill key and 0.2 L each.
+
+It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8.
+
+**The seats.**
+- **Pilot:** reads the silt and the marks, keeps rock between, holds the drill key in a coil.
+- **Navigator:** a ping shows the body, with the last ping's outline faint behind it, so that two pings tell which way it goes. While it lies still, brackets beat round its mouth, and the one echo it gives is on the floor under it: a flat shot at the mouth itself flies past, one at the mark lands there.
+- **Operator:** fires at the mark. A charge bursts where it lands, so it lies on the floor when it can be hit. In a coil the arm takes one coil off.
+- **Alone,** in any pod whose hull holds the Basin's water (tier 3, from a Prospector up; below that the cab leaks there, Undertow or not): nobody pings, and nobody needs to. The silt shows where it lies. A lone pilot lets it coil and cuts out, or sets off a charge as the water brings them near.
+
+**No cheap way out.** A coiled pod that is dry, switched off or left goes on being crushed for 6 seconds, longer than the 4.5 that cutting takes, and its release is no blow. Before a coil such a pod is dead to it: it draws and coils only a working pod with a player minding it. A person on foot is carried by the water and never coiled or hurt. A lone pilot who logs off in its coils does go free. That gains them nothing: the count of blows stays as it was, and it warns again when they are back.
+
+**One danger at a time.** While it is awake no limpet comes to a drill in its waters, and one on the hull waits: the panels then say LIMPETS 2: THEY HOLD STILL, with no count and no cure.
+
+**Who is told what.** Everyone reads once: "The Undertow wakes. It guards what lies here. You need not fight it: rock stops its pull. To drive it down, set dynamite or plastic explosives where the silt goes, or drill its coils. Blows needed: 6". They read it at the waking, or at the first warning or draw they are in, so a late joiner, a second crew and one that is back after a restart get it too. After that each waking says how many blows are left. A pilot who reads the gauges gets all its lines in the chat, which keeps the count of blows while the action bar has their own charge's countdown; everyone else gets them on the action bar.
+
+**What a listener hears.** Its head while it swims, as UNDERTOW with a fossil sensor. Once it lies still there is nothing to hear: then it takes a ping. A mark on its body is called UNDERTOW, not MOVED, for as long as the last ping shows it there.
+
+**Losing.** A pod it crushes is a wreck where it lay, by the rules every wreck follows ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)). It does not feel a wreck. The count of blows is saved. A minute after the last of the crew has gone it sleeps, and nothing wakes it again but a hand on the Lymphium or another charter's first drilling of the crust, so a tug or a tower goes in and brings the wreck out in peace. The wreck report in the chat, which every loss sends, names both ways home.
+
+**A tower and its tow.** It carries and coils the tower. What hangs on the cable follows on the line and is not taken itself.
+
+**What wakes it.**
+- **The Lymphium.** Whoever reaches for it before their charter has driven the Undertow down is refused, told why, and wakes it (`Undertow.guards`, which the node asks last, so nobody wakes it for a vial they could not have had). The refusal says what hull the fight takes, and is not said again for 3 seconds however often they press. It gates the ladder, not the descent.
+- **The breach.** A charter's first drilling of the Basin's crust wakes it, once ever. The bore shelters the pod, so it can always cross. It has no fixed place: any column of the floor will do.
+- No pod can bore the Basin's crust before a layer is built under it, so until then only the Lymphium wakes it.
+- Where it is awake within 144 blocks no second one wakes: it is one creature. Whoever reaches for the Lymphium then is told how far off it is awake and which way. While one is going down they are told so, and the next to ask wakes it.
+- With nobody of a crew within 72 blocks in the Basin for a minute it sleeps, as far down as it was.
+
+**Once for a charter.** How far down it is, is saved for each charter (`UndertowData`), and so are the lairs in which it is awake. A crew that dies, leaves or stops the server finds both as they were, and is warned for 10 seconds before it does anything. Where two crews meet in one lair, a blow counts for each charter that is not done with it, on its own count, and it goes down when the last of them is done. A crew that is done with it is still carried and coiled there: that is co-op.
+
+**Without a charter** nobody can take what it guards, so it does not wake for them, and whoever helps to drive it down is told to sign on.
+
+**Decoys.** It hunts by noise: while it circles, a decoy that sounds draws it off the pods, and it lies round the decoy, still, for 8 seconds, then smothers it.
+
+**Measured** (`UndertowTest`): a tick of its draw costs the server 10 to 50 microseconds with one pod and 18 to 72 with four, over several runs, of the tick's 50,000. A pod whose pilot only starts to cut as the crush begins keeps over 85% of its hull. Three whole fights in a flooded hall:
+
+| Who | How | Took | Coiled | Hull left |
+|---|---|---|---|---|
+| three seats, each played by a robot's rule | 18 blasts placed at the marks | 110 s | never | all of it |
+| one pilot, and the drill key when they were too slow | 6 to 10 sticks of dynamite ($720 to $1,200), set off as the water brings them near | 120 to 160 s | at most once | 88 to 100% |
+| one pilot | the drill key alone | 110 to 155 s | 6 times | 70% |
+
+The hall is flat, and a robot's rule never misreads a mark. Its blasts are set off at the mark with no launcher, range or flight, and its pilot does not steer, so that run shows that the marks are enough, not that robots do worse than people. One test fires the real launcher from the operator's seat, for one blow. A crew in the real Basin takes longer.
+
+**In the balance model** a Hauler's restore costs 8 sticks of dynamite ($960) over its $25,000: what a lone pilot who wins with charges uses, between the 6 and 10 measured. The drill key wins for nothing but hull and time, so it is the dearer way.
+
+**Knobs.** `UndertowTuning`; the look in `theme/undertow.json` and `tools/undertow.py`; the sounds in `tools/sounds/recipes.py` (`undertow_*`).
+
+**Decisions (A).**
+- The breach wakes it once ever, not on every crossing, so it is no toll on the way down.
+- It lies still while it draws. A moving target nobody can see would be luck; a still one makes the navigator's mark true.
+- The silt shows at every particle setting, Minimal too: for a lone pilot it is the only thing that says where it lies.
+- Where a weak console has lost its warning plate that deep ([HUD signal decay](#hud-signal-decay-502-a)), the action bar says what the plate would.
 
 ## Flare and decoy rounds (#2469, A)
 

@@ -161,7 +161,8 @@ public class HandbookChaptersSixToNineTest {
                 "Restoring the Prospector the first time costs $%s and one Einsteinium, from the locker in her bay: take it first.");
         CANON.put(
                 base + "company_property.text.2",
-                "MOVE PARTS at the HANGAR swaps the better parts over. The Badger waits in the Fungal Hollows.");
+                "MOVE PARTS at the HANGAR swaps the better parts over. The Badger waits in the Fungal Hollows. "
+                        + "A Hauler waits on the Drowned Road.");
         CANON.put(base + "company_property.text.1.margin", "If you hear the song and there's no radio, leave. —R.");
         CANON.put(
                 base + "company_property.margin",

@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
@@ -343,7 +344,9 @@ public final class PodLimpets {
             shed(pod, state, dry >= tuning.drySeconds() ? Shed.DRY : Shed.HOT);
             return;
         }
-        boolean works = wet && pod.getPassengers().stream().anyMatch(Player.class::isInstance);
+        // Those on the hull lie still while the Undertow is awake round it.
+        boolean works =
+                wet && !Undertow.stirsRound(pod) && pod.getPassengers().stream().anyMatch(Player.class::isInstance);
         List<Grip> grips = works
                 ? state.grips().stream()
                         .map(grip -> new Grip(grip.spot(), grip.held() + 1, grip.cracksAt()))

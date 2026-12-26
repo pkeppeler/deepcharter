@@ -14,8 +14,6 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -549,7 +547,7 @@ public final class PodCargo {
 
     /** The share of the hold's weight that is on the pod's rotor: its cargo bay's frame bears the rest. */
     public static float oreWeightShare(PodEntity pod) {
-        return UpgradeTuning.DEFAULT.oreWeightShare(PodComponents.effectiveTier(pod, ComponentTrack.CARGO_BAY));
+        return PodStats.of(pod).oreWeightShare();
     }
 
     private void requireReadable(PodEntity pod) {

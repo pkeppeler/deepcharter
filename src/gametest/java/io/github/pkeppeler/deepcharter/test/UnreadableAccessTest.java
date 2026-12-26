@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -208,7 +209,7 @@ public class UnreadableAccessTest {
     public void unreadablePodLoreReadsAsNotTheFamousProspectorAndNeverThrows(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.PROSPECTOR, 2, 2, 2);
         try {
-            PodComponents.markFamousProspector(pod);
+            PodComponents.markLore(pod, Serials.FAMOUS_PROSPECTOR);
             UnreadableChecks.makeUnreadable(pod, PodComponents.LORE);
             UnreadableChecks.assertNoThrow(
                     helper, "pod lore", Map.of("famous prospector", () -> PodComponents.isFamousProspector(pod)));

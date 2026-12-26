@@ -244,12 +244,12 @@ Layer 3, the Quiet. The Sleeper's. On foot, then a tow. **Guards:** the Badger w
 
 #### The Undertow
 
-Layer 4, the Basin. The Sleeper's. In pods. **Guards:** the Lymphium.
+Layer 4, the Basin. The Sleeper's. In pods. **Guards:** the Lymphium, whose node lies on the Basin's floor straight under the head of Convoy Nine (#2550). Built ([#922](https://github.com/pkeppeler/deepcharter/issues/922), numbers and decisions in [mechanics.md](design/mechanics.md#the-undertow-922-a)).
 
-- A shape the size of the cavern, seen only on sonar. It drags pods with current into the walls and coils around them: a grip the drill cuts, the Retained's rule at boss scale.
-- The navigator marks it, the pilot flies blind by the marks, and the operator lands charges on the mark. The first true crew fight.
-- The breach lies in the Basin too. Drilling it is loud enough to wake the Undertow, but it never follows through, so a pod can always cross: it is never a gate.
-- **Ends:** driven down into the deep water. **Reward:** the Basin's Lymphium is safe for that charter.
+- A shape the size of the cavern, seen only on sonar. It breathes the water in and out: it circles, lies still and draws pods to its mouth, and coils round one that reaches it, a grip the drill cuts, the Retained's rule at boss scale. Hurt, it throws the water, and pods with it, into the walls. Rock between a pod and its mouth stops the current.
+- The navigator marks it while it lies still, the pilot flies by the marks and the silt, and the operator lands charges on the mark. The first true crew fight. A lone pilot follows the silt, lets it coil, and cuts out.
+- The breach lies in the Basin too. Drilling it wakes the Undertow, once for each charter, but it never follows through, so a pod can always cross: it is never a gate.
+- **Ends:** driven down into the deep water. **Reward:** the Basin's Lymphium is that charter's to take.
 
 #### The Great Listener
 

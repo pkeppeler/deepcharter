@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.fuel.CarriedFuel;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
@@ -259,6 +260,10 @@ public final class PodStatusHud {
         if (on == 0) {
             return List.of();
         }
+        if (UndertowSigns.isNear(pod)) {
+            // They count nothing while it is awake (#922), so there is no count and no cure to show.
+            return List.of(Component.translatable("hud.deepcharter.pod.limpets_still", on));
+        }
         OptionalInt crack = state.nextCrack();
         int eaten = PodLimpetTuning.DEFAULT.pressSeconds() - state.leaked();
         boolean leaks = PodLimpets.leaks(pod);
@@ -346,6 +351,33 @@ public final class PodStatusHud {
                 ? Optional.of(Component.translatable(
                         "hud.deepcharter.pod.water_drag", Math.round(PodWaterTuning.DEFAULT.driveShare() * 100)))
                 : Optional.empty();
+    }
+
+    /** What the Undertow (#922) does to the pod now, and what the one at the controls can do about it. */
+    public static Optional<Component> undertowLine(PodEntity pod) {
+        UndertowSigns.Signs signs = UndertowSigns.of(pod);
+        String line = "hud.deepcharter.pod.undertow_";
+        return switch (signs.does()) {
+            case NOTHING -> Optional.empty();
+            case STIRS -> Optional.of(Component.translatable(line + "stirs", signs.seconds()));
+            case DRIFTS -> Optional.of(Component.translatable(line + "drifts", signs.seconds()));
+            case PULLS ->
+                Optional.of(Component.translatable(
+                        line + "pulls", Component.keybind("key.sprint"), Component.keybind("key.forward")));
+            case SHELTERED -> Optional.of(Component.translatable(line + "sheltered"));
+            case COILS -> {
+                Component drill = Component.keybind("key.sprint");
+                if (!PodEvents.isPowered(pod)) {
+                    yield Optional.of(Component.translatable(line + "dry"));
+                }
+                yield Optional.of(
+                        signs.seconds() > 0
+                                ? Component.translatable(line + "coils", signs.seconds(), drill)
+                                : Component.translatable(line + "crushes", signs.coils(), drill));
+            }
+            case GATHERS -> Optional.of(Component.translatable(line + "gathers", signs.seconds()));
+            case THROWS -> Optional.of(Component.translatable(line + "throws"));
+        };
     }
 
     /** The warning line shown while the alarm of the pod's zone rings (#973, {@link DrifterAlarm}): the seconds it has left. */
@@ -516,16 +548,19 @@ public final class PodStatusHud {
 
     /**
      * The warnings, the most urgent first: where a cockpit's plate has no room for them all, the last ones here give
-     * way ({@link CockpitHud#fitting}). What is taking the hull comes first, then drowning, the limpets' cures, which
-     * say how to get out of it, the air left, what holds the lava off, what the limpets have done, the leaks' causes,
-     * a blow that slowing down still saves the hull from, the ground ahead, a cracked seal that holds, gas, a tank that
-     * is running out, and what only slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is
-     * without a place in the order.
+     * way ({@link CockpitHud#fitting}). What is taking the hull comes first, the Undertow's coils (#922) among it,
+     * then drowning, the limpets' cures, which say how to get out of it, the air left, what holds the lava off, what
+     * the limpets have done, the leaks' causes, a blow that slowing down still saves the hull from, the Undertow's
+     * throw and its pull, the ground ahead, a cracked seal that holds, gas, a tank that is running out, and what only
+     * slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is without a place in the order.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
             "hud.deepcharter.pod.glaze_spent",
             "hud.deepcharter.pod.coolant_dry",
+            "hud.deepcharter.pod.undertow_crushes",
+            "hud.deepcharter.pod.undertow_dry",
+            "hud.deepcharter.pod.undertow_coils",
             "hud.deepcharter.pod.drowning",
             "hud.deepcharter.pod.limpets_fix_hot",
             "hud.deepcharter.pod.limpets_fix_dry",
@@ -547,6 +582,11 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.limpets_crack",
             "hud.deepcharter.pod.limpets_next",
             "hud.deepcharter.pod.hard_landing",
+            "hud.deepcharter.pod.undertow_gathers",
+            "hud.deepcharter.pod.undertow_throws",
+            "hud.deepcharter.pod.undertow_pulls",
+            "hud.deepcharter.pod.undertow_drifts",
+            "hud.deepcharter.pod.undertow_stirs",
             "hud.deepcharter.pod.void_below",
             "hud.deepcharter.pod.void_below_heavy",
             "hud.deepcharter.pod.crust_in_drop",
@@ -596,6 +636,8 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.water_drag", Kind.INFO),
             Map.entry("hud.deepcharter.pod.brace_working", Kind.INFO),
             Map.entry("hud.deepcharter.pod.coolant", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.limpets_still", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.undertow_sheltered", Kind.INFO),
             Map.entry("hud.deepcharter.pod.more", Kind.INFO)));
 
     private static Map<String, Kind> kinds(Map<String, Kind> calm) {
@@ -652,6 +694,10 @@ public final class PodStatusHud {
         refuelLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        undertowLine(pod)
+                .ifPresent(line -> readout.add(new Line(
+                        line,
+                        new Line(line, 0).kind() == Kind.ALERT ? look.podHardLandingColor() : look.podLinerColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         limpetLines(pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         airLine(player, pod).ifPresent(line -> readout.add(new Line(line, airColor(player, look))));

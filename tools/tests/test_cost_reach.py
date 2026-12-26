@@ -426,6 +426,7 @@ CODE = {"BLOCK", "ITEM", "ENTITY_TYPE"}
 NAMED = {
     ("StrataPrefill", "NOISE_SETTINGS"): "the campaign's own settings, which every window's generator names",
     ("StrataRule", "NOISE"): "the codec of a noise that the rule's data names",
+    ("ConvoyNine", "NOISE"): "the noise of the Drowned Road, which the generator's own settings name, so the walk has it",
     ("LayerChain", "DIMENSION"): "a level's key: which layer a level is",
     ("LayerChain", "DIMENSION_TYPE"): "a level's rows: a window has a type of its own, and a shipped type reaches every band",
     ("PendingStructures", "DIMENSION"): "a level's key, read from saved data",

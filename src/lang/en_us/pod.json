@@ -1,4 +1,5 @@
 {
+  "hud.deepcharter.pod.limpets_still": "LIMPETS %s: THEY HOLD STILL",
   "deepcharter.pod.seat.theirs": "%s has the controls now",
   "deepcharter.pod.seat.yours": "You have the controls: you fly the pod now",
   "hud.deepcharter.operator.limpets": "LIMPETS ON HULL: %s",
@@ -14,6 +15,7 @@
   "commands.deepcharter.pod.spawn.success": "Spawned a pod",
   "commands.deepcharter.pod.spawn.success_scanner": "Spawned a pod for your charter, with a tier 1 scanner",
   "deepcharter.chassis.badger": "Badger",
+  "deepcharter.chassis.hauler": "Hauler",
   "deepcharter.chassis.mole": "Mole",
   "deepcharter.chassis.prospector": "Prospector",
   "deepcharter.pod.collision": "Crew pod hit at %s m/s (safe %s): hull took %s. Keep apart",
@@ -61,6 +63,7 @@
   "deepcharter.pod.seat.taken": "The operator's seat is taken",
   "deepcharter.pod.tug.no_drill": "The tug has no drill: it uses the bores you dug",
   "entity.deepcharter.badger": "Badger",
+  "entity.deepcharter.hauler": "Hauler",
   "entity.deepcharter.pod": "Pod",
   "entity.deepcharter.prospector": "Prospector",
   "entity.deepcharter.rescue_tug": "Rescue Tug",
@@ -187,5 +190,15 @@
   "hud.deepcharter.pod.leak_limpets": "SEAL CRACKED: CAB LEAKS",
   "key.deepcharter.line_slab": "Line the slab with slag brick",
   "label.deepcharter.pod.theirs": "%1$s, %2$s's",
-  "label.deepcharter.pod.yours": "%s, yours"
+  "label.deepcharter.pod.yours": "%s, yours",
+  "hud.deepcharter.pod.undertow_stirs": "UNDERTOW IN %s S: GET BEHIND ROCK",
+  "hud.deepcharter.pod.undertow_drifts": "IT PULLS IN %s S: GET BEHIND ROCK",
+  "hud.deepcharter.pod.undertow_pulls": "IT PULLS: SPRINT AWAY, %s + %s",
+  "hud.deepcharter.pod.undertow_sheltered": "HELD FAST: THE WATER GOES BY",
+  "hud.deepcharter.pod.undertow_coils": "COILED, CRUSH IN %s S: HOLD %s",
+  "hud.deepcharter.pod.undertow_crushes": "CUT THE COILS, %s LEFT: HOLD %s",
+  "hud.deepcharter.pod.undertow_dry": "NO POWER: CRUSHED TILL IT LETS GO",
+  "hud.deepcharter.pod.undertow_gathers": "THROWN IN %s S: GET BEHIND ROCK",
+  "hud.deepcharter.pod.undertow_throws": "THE WATER THROWS THE POD",
+  "hud.deepcharter.operator.coils": "COILS ON THE HULL: %s"
 }

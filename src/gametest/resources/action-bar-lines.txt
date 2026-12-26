@@ -56,6 +56,25 @@ creature.deepcharter.spores_foot
 creature.deepcharter.swell_foot
 creature.deepcharter.swell_outpost
 creature.deepcharter.swell_pod
+creature.deepcharter.undertow_arm  Left Button
+creature.deepcharter.undertow_circles
+creature.deepcharter.undertow_coils
+creature.deepcharter.undertow_cut  Left Control
+creature.deepcharter.undertow_cut_free  27
+creature.deepcharter.undertow_elsewhere  144 | NW
+creature.deepcharter.undertow_fire
+creature.deepcharter.undertow_gathers
+creature.deepcharter.undertow_guards  3
+creature.deepcharter.undertow_no_charter
+creature.deepcharter.undertow_ping
+creature.deepcharter.undertow_pulls
+creature.deepcharter.undertow_pulls_pod
+creature.deepcharter.undertow_short
+creature.deepcharter.undertow_sinking
+creature.deepcharter.undertow_stirs
+creature.deepcharter.undertow_struck  27
+creature.deepcharter.undertow_swims
+creature.deepcharter.undertow_wall
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten
 creature.deepcharter.tally_broken
@@ -299,9 +318,13 @@ message.deepcharter.terminal.in_reach.closer  Upgrades, Repairs, Ore | Fuel
 deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
+deepcharter.hangar.refusal.catalyst_with_crewmate  WWWWWWWWWWWWWWWW | @item.deepcharter.einsteinium
+deepcharter.hangar.refusal.hauler_had
 deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_catalyst.hauler  1 | @item.deepcharter.lymphium
 deepcharter.hangar.refusal.missing_catalyst.prospector  1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.missing_money_and_catalyst.badger  8,000 | 1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_money_and_catalyst.hauler  25,000 | 1 | @item.deepcharter.lymphium
 deepcharter.hangar.refusal.missing_money_and_catalyst.prospector  2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 2 | 2
 deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | MOLE-0042
@@ -324,7 +347,7 @@ deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
 deepcharter.hangar.refusal.write_off_gone_named  PROSPECTOR-0042
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
 deepcharter.hangar.restored  PROSPECTOR-0042 | 100
-deepcharter.hangar.restored_with  PROSPECTOR-0042 | 2,500 | 1 | @item.deepcharter.einsteinium
+deepcharter.hangar.restored_with  PROSPECTOR-0042 | 25,000 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.scrapped  PROSPECTOR-0042
 deepcharter.hangar.write_off_armed  30
 deepcharter.hangar.written_off  2,000
@@ -412,6 +435,14 @@ message.deepcharter.haul_road.topped_up_fuse
 message.deepcharter.haul_road.supplied_no_fuse
 message.deepcharter.haul_road.took_fuse
 deepcharter.objective_hidden  Left Control
+
+# Convoy Nine and the Lymphium (#2550)
+message.deepcharter.convoy.answer  192 | NW
+message.deepcharter.convoy.built_on
+message.deepcharter.convoy.complement  192 | NW
+message.deepcharter.convoy.drill
+message.deepcharter.convoy.sealed
+message.deepcharter.lymphium.*
 
 # Pads (#2208)
 message.deepcharter.pad.*

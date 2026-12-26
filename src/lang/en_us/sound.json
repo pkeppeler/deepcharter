@@ -1,4 +1,5 @@
 {
+  "subtitles.deepcharter.creature.undertow_crush": "Plates groan in the coils",
   "subtitles.deepcharter.transmission.menace": "A transmission from nowhere",
   "subtitles.deepcharter.creature.alarm_drone": "Alarm: the hollows are awake",
   "subtitles.deepcharter.creature.death": "Something dies",
@@ -51,6 +52,7 @@
   "subtitles.deepcharter.cave_in.collapse": "Rock falls",
   "subtitles.deepcharter.lander.fall": "Wreckage crashes down",
   "subtitles.deepcharter.hymn": "A lone reed plays the Lamp Hymn",
+  "subtitles.deepcharter.hymn_convoy": "Many voices sing the Lamp Hymn",
   "subtitles.deepcharter.phonograph": "A voice, crackling",
   "subtitles.deepcharter.ambience.voice": "A voice, far off",
   "subtitles.deepcharter.ambience.static": "Static",
@@ -99,5 +101,13 @@
   "subtitles.deepcharter.creature.hush_let_go": "The Hush lets go",
   "subtitles.deepcharter.creature.hush_recoil": "The Hush recoils",
   "subtitles.deepcharter.creature.hush_strand": "Growth is cut",
-  "subtitles.deepcharter.creature.retained_dread": "Something holds on"
+  "subtitles.deepcharter.creature.retained_dread": "Something holds on",
+  "subtitles.deepcharter.creature.undertow_stir": "The deep water turns over",
+  "subtitles.deepcharter.creature.undertow_draw": "Water rushes toward something still",
+  "subtitles.deepcharter.creature.undertow_coil": "Something coils round the hull",
+  "subtitles.deepcharter.creature.undertow_cut": "A coil is cut",
+  "subtitles.deepcharter.creature.undertow_hurt": "Something vast bellows",
+  "subtitles.deepcharter.creature.undertow_throw": "Water is thrown outward",
+  "subtitles.deepcharter.creature.undertow_wall": "A pod strikes rock",
+  "subtitles.deepcharter.creature.undertow_sink": "Something vast sinks"
 }

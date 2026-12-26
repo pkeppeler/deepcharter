@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.UnvisitedWrecks;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -36,7 +37,8 @@ import net.minecraft.world.phys.AABB;
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
  * were last seen, and the wreck sites and the Badger's shrine in ground nobody has visited, which the world's seed
- * places ({@link UnvisitedWrecks}). A reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
+ * places ({@link UnvisitedWrecks}), and the head of Convoy Nine while a Hauler is due there ({@link ConvoyWreck}). A
+ * reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
  * cockpit's panel reads it on the client.
@@ -104,6 +106,19 @@ public final class WreckLocator {
                 Reading::chassis,
                 Reading::new);
 
+        /** The way from {@code from} to {@code to}, with nothing said of what lies there. */
+        static Reading towards(BlockPos from, BlockPos to) {
+            return new Reading(
+                    true,
+                    to.getX() - from.getX(),
+                    to.getY() - from.getY(),
+                    to.getZ() - from.getZ(),
+                    false,
+                    Whose.NOBODY,
+                    Optional.empty(),
+                    Optional.empty());
+        }
+
         /** Metres across the ground to the wreck, one block to one metre (#1604). */
         public int metresAcross() {
             return (int) Math.round(Math.sqrt((double) dx * dx + (double) dz * dz));
@@ -119,15 +134,18 @@ public final class WreckLocator {
             return Math.max(0, dy);
         }
 
-        /** The compass bearing to the wreck in whole degrees, clockwise from north (-z), 0 to 359. */
-        public int bearingDegrees() {
-            return Math.floorMod((int) Math.round(bearing()), 360);
+        /** The compass bearing in whole degrees, clockwise from north (-z), 0 to 359. */
+        private static int bearingDegrees(int dx, int dz) {
+            return Math.floorMod((int) Math.round(bearing(dx, dz)), 360);
         }
 
-        /** The point of the eight-point compass the wreck bears on: N, NE, E, SE, S, SW, W or NW. */
-        public String compassPoint() {
+        /**
+         * The point of the eight-point compass that lies {@code dx} blocks east and {@code dz} south: N, NE, E, SE, S,
+         * SW, W or NW.
+         */
+        public static String compassPoint(int dx, int dz) {
             // Each point holds the 45 degrees centred on it: N from 338 to 22, NE from 23 to 67.
-            return POINTS[(bearingDegrees() * 2 + 45) / 90 % POINTS.length];
+            return POINTS[(bearingDegrees(dx, dz) * 2 + 45) / 90 % POINTS.length];
         }
 
         /**
@@ -136,10 +154,10 @@ public final class WreckLocator {
          */
         public double relativeDegrees(float yawDegrees) {
             double facing = yawDegrees + 180.0;
-            return Math.IEEEremainder(bearing() - facing, 360.0);
+            return Math.IEEEremainder(bearing(dx, dz) - facing, 360.0);
         }
 
-        private double bearing() {
+        private static double bearing(int dx, int dz) {
             return Math.toDegrees(Math.atan2(dx, -dz));
         }
     }
@@ -239,6 +257,9 @@ public final class WreckLocator {
         for (UnvisitedWrecks.Site site : UnvisitedWrecks.within(level, from, range)) {
             nearest.consider(site.at(), Whose.NOBODY, Optional.of(site.chassis().id()), () -> WreckHold.UNKNOWN);
         }
+        ConvoyWreck.awaited(level, own, from, range)
+                .ifPresent(at ->
+                        nearest.consider(at, Whose.NOBODY, Optional.of(Chassis.HAULER.id()), () -> WreckHold.UNKNOWN));
         return nearest.reading();
     }
 

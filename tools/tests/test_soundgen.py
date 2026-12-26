@@ -258,6 +258,14 @@ class HymnLengthTest(unittest.TestCase):
         made = [ticks_played(f"hymn/{name}") for name in ("colony", "layer_1", "layer_2")]
         self.assertEqual(made, ticks)
 
+    def test_the_game_knows_how_long_the_convoys_hymn_plays(self):
+        # ConvoyHymn sings the next round only once this one is over (#2550): it counts WreckTuning.convoyHymnTicks.
+        java = (SOUND_TUNING.parents[1] / "wreck/WreckTuning.java").read_text()
+        fields = re.search(r"record WreckTuning\((.*?)\)\s*\{", java, re.S).group(1)
+        names = [part.split()[-1] for part in fields.split(",")]
+        values = re.split(r",(?![^(]*\))", re.search(r"new WreckTuning\((.*?)\);", java, re.S).group(1))
+        self.assertEqual(ticks_played("hymn/convoy"), int(values[names.index("convoyHymnTicks")]))
+
     def test_the_game_knows_how_long_the_chapter_phrase_plays(self):
         # The chapter phrase follows the hymns' rule (#1267): HymnMoments counts SoundTuning.chapterPhraseTicks, which must match the file.
         ticks = tuning("chapterPhraseTicks")
@@ -1060,6 +1068,48 @@ class PadCountTest(unittest.TestCase):
         volume = called(self.EVENT, 1.0)[0]
         self.assertLessEqual(OwnCuesTest.fade_blocks(self.EVENT, volume), 48)
         self.assertLessEqual(16 * max(volume, 1), 48)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class UndertowTest(unittest.TestCase):
+    """#922: its warnings are heard through the drill from where it makes them, and by one who plays on a laptop's speakers."""
+
+    # The file's volume is in sounds.json; a call volume over 1 is only heard farther off.
+    VOLUMES = {
+        name: float(volume)
+        for name, volume in re.findall(r"float (\w+) = ([\d.]+)f;", (MAIN / "creature/undertow/UndertowSound.java").read_text())
+    }
+    # Blocks from the pod at which it circles and lies: UndertowTuning's Body.circle.
+    AWAY = 20
+    LAPTOP = "highpass=f=150,"
+
+    def loudest(self, event, filters=""):
+        [level] = SurfaceWindTest.as_played(event, filters=filters)
+        return level.loudest
+
+    def far(self, event, volume, blocks, filters=""):
+        reach = OwnCuesTest.fade_blocks(event, volume)
+        return self.loudest(event, filters) + 20 * math.log10(1 - blocks / reach)
+
+    def test_a_small_speaker_plays_most_of_each(self):
+        for part in ("stir", "draw", "coil", "crush", "cut", "hurt", "throw", "wall", "sink"):
+            event = f"creature.undertow_{part}"
+            with self.subTest(event=event):
+                self.assertGreater(self.loudest(event, self.LAPTOP), self.loudest(event) - 9)
+
+    def test_its_warnings_carry_from_where_it_lies_to_the_pod(self):
+        drill = max(self.loudest(loop) for loop in OwnCuesTest.DRILLS)
+        drone = self.loudest("ambient.layer_2_loop")  # The Basin's own.
+        for event, volume in (("creature.undertow_stir", "LAIR"), ("creature.undertow_draw", "SHAPE")):
+            with self.subTest(event=event):
+                there = self.far(event, self.VOLUMES[volume], self.AWAY)
+                self.assertGreater(there, drill - 1)
+                self.assertGreater(there, drone + 6)
+
+    def test_its_crush_is_heard_through_the_drill_that_cuts_it_and_under_the_hull_alarm(self):
+        crush = self.loudest("creature.undertow_crush")
+        self.assertGreater(crush, max(self.loudest(loop) for loop in OwnCuesTest.DRILLS))
+        self.assertLess(crush, OwnCuesTest.loudest(OwnCuesTest.HULL_ALARM) - 1)
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")

@@ -96,6 +96,15 @@ public final class CreatureRegistry {
     /** A speck of what a spore sac breathes out (#1205): it harms nothing. Only the client makes one. */
     public static final SimpleParticleType SPORE_PUFF = particle("spore_puff");
 
+    /**
+     * A mote of the silt that goes with the Undertow's water (#922). It says where the water goes, so it shows at every
+     * setting of the particles, Minimal too. Only the client makes one.
+     */
+    public static final SimpleParticleType SILT = Registry.register(
+            BuiltInRegistries.PARTICLE_TYPE,
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "silt"),
+            FabricParticleTypes.simple(true));
+
     private static SimpleParticleType particle(String name) {
         return Registry.register(
                 BuiltInRegistries.PARTICLE_TYPE,

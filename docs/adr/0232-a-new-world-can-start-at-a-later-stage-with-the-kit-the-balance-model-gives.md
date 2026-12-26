@@ -44,10 +44,11 @@ Every saved record and attachment. A new one belongs in this table.
 |---|---|
 | `ColonySite`, `WorldFormat`, `PendingStructures`, `ColonyDisplays`, `CrashSiteData` | the world's build |
 | `FuseFinds` | asked only of a shut building |
-| `WreckSightings`, `LostPods` | note wrecks by themselves |
+| `WreckSightings`, `LostPods`, `ConvoyData` | note wrecks, and a Hauler that is handed out, by themselves |
 | `PadData`, `FindSetData`, `WorkOrderData`, `RecordsData` | by choice, outside the model |
 | `SharedWaypoints` | a crew shares its own, once it has any |
 | `NotesData`, `PencilPathsData`, `KnownRecipesData`, `PersonalHandbookData` | found by looking |
+| `UndertowData` | no charter has met the Undertow |
 | the explored maps ([ADR 0219](0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md)) | what a player has seen, and nobody has seen the shafts: the full view is dark below the town until they drive down |
 | `HushData` | no charter has met the Hush; a Badger handed out by a stage wakes nothing |
 | `OutpostVisits`, `Overgrowth`, `PodLightLedger` | begin with a first look |

@@ -70,6 +70,15 @@ public class SoundEventsTest {
             "creature.tally_clamp",
             "creature.tally_break",
             "creature.tally_take",
+            "creature.undertow_stir",
+            "creature.undertow_draw",
+            "creature.undertow_coil",
+            "creature.undertow_crush",
+            "creature.undertow_cut",
+            "creature.undertow_hurt",
+            "creature.undertow_throw",
+            "creature.undertow_wall",
+            "creature.undertow_sink",
             "creature.retained_dread",
             "creature.hush_ripple",
             "creature.hush_lower",
@@ -278,6 +287,7 @@ public class SoundEventsTest {
                 || path.equals("terminal.online")
                 || path.startsWith("town.")
                 || path.equals("creature.tally_take")
+                || path.startsWith("creature.undertow_")
                 || path.startsWith("creature.limpet_")
                 || path.equals("pod.arm_reach")
                 || path.equals("creature.retained_dread")

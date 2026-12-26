@@ -113,7 +113,8 @@ public final class CaveSurvey {
         return switch (layer) {
             case 1, 2 -> Chassis.MOLE;
             case 3 -> Chassis.PROSPECTOR;
-            default -> Chassis.BADGER;
+            case 4 -> Chassis.BADGER;
+            default -> Chassis.HAULER;
         };
     }
 

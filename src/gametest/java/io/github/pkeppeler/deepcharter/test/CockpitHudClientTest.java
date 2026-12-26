@@ -316,6 +316,14 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "coolant_priming",
                         "drifter_alarm",
                         "soot_limp",
+                        "undertow_stirs",
+                        "undertow_drifts",
+                        "undertow_pulls",
+                        "undertow_coils",
+                        "undertow_crushes",
+                        "undertow_dry",
+                        "undertow_gathers",
+                        "undertow_throws",
                         "loose",
                         "leak_depth",
                         "leak_hull",
@@ -348,7 +356,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
                             + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
-                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull and fuel to put in: got "
+                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow and fuel to put in: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.spoil", 0, 0), 0);
@@ -1679,6 +1687,15 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("glaze_spent"),
                 line("drifter_alarm", alarmSeconds),
                 line("soot_limp"),
+                line("undertow_stirs", 10),
+                line("undertow_drifts", 3),
+                line("undertow_pulls", "Left Control", "W"),
+                // A rebound drill key with a long name.
+                line("undertow_coils", 3, "Right Control"),
+                line("undertow_crushes", 3, "Right Control"),
+                line("undertow_dry"),
+                line("undertow_gathers", 3),
+                line("undertow_throws"),
                 line("crust_ahead_drop", reach, 136, 24, deepest),
                 line("crust_in_drop", 136, 24, deepest),
                 // The widest cavity line: the deepest fall the probe prices.
@@ -1717,6 +1734,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("limpets_fix_refuel"));
         List<PodStatusHud.Line> notes = List.of(
                 line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
+                line("limpets_still", limpets),
+                line("undertow_sheltered"),
                 line("liner", 3),
                 line("lining_lava", PodLining.rackSize(0)),
                 line("brace_working"),
@@ -1755,6 +1774,21 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                                         alerts.get(8),
                                         alerts.get(11)),
                                 notes.stream())
+                        .toList()));
+        // A pod the Undertow crushes (#922), with all that goes wrong beside it in the Basin.
+        cases.add(rowsOf(
+                head,
+                Stream.concat(
+                                Stream.of(
+                                        line("undertow_crushes", 3, "Right Control"),
+                                        line("leak_depth", ComponentTrack.HULL.maxTier()),
+                                        line("air_left", 30),
+                                        line("low_fuel_carried", "Right Shift"),
+                                        line("limpets_still", limpets)),
+                                notes.stream()
+                                        .filter(note -> !note.text()
+                                                .equals(line("limpets_still", limpets)
+                                                        .text())))
                         .toList()));
         return cases;
     }

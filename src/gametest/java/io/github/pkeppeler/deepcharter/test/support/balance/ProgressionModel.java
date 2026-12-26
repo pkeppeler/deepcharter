@@ -71,13 +71,13 @@ public final class ProgressionModel {
 
         /** True for what this pilot buys before anything else. */
         boolean leads(Buy buy) {
-            return buy instanceof Buy.Part part && leads.contains(part.track());
+            return buy instanceof Buy.Part part && leads.contains(part.track()) && !buy.isAheadOfTheLayers();
         }
 
         private boolean wants(Buy buy) {
             return this == EVERYTHING
                     || (this == NO_SUITS && !(buy instanceof Buy.Suit))
-                    || buy.takesDeeper()
+                    || (buy.takesDeeper() && !buy.isAheadOfTheLayers())
                     || leads(buy);
         }
     }
@@ -163,7 +163,7 @@ public final class ProgressionModel {
                     && part.fromLayer() == 1
                     && part.tier() <= Chassis.MOLE.tierCap()
                     && !(part.track() == ComponentTrack.SCANNER && part.tier() == 1);
-            double price = prices.of(buy.entry());
+            double price = prices.of(buy.entry()) + Buy.usedUpFor(buy, prices);
             return raised ? Math.round(price * layerOnePrices) : price;
         }
     }
@@ -378,7 +378,7 @@ public final class ProgressionModel {
                         .withLayers(layer)
                         .withPrices(prices));
         Pod pod = new Pod(0, new Digging(model.layers.get(layer - 1), PodLining.rackSize(0)));
-        pod.chassis = CaveSurvey.podOf(layer);
+        pod.chassis = goal.filter(Buy::isAheadOfTheLayers).isPresent() ? Buy.bestThere() : CaveSurvey.podOf(layer);
         int cap = layer == 1 ? 0 : CaveSurvey.podOf(layer - 1).tierCap();
         Buy.CORE.forEach(track -> pod.tiers.put(track, Math.min(track.maxTier(), cap)));
         goal.ifPresent(buy -> fitWhatComesBefore(pod, buy));

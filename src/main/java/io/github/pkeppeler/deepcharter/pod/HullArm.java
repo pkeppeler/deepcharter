@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
@@ -58,8 +59,14 @@ public final class HullArm {
                         && now - swing.since() < PodLimpetTuning.DEFAULT.armReloadTicks());
     }
 
-    /** The limpet the arm would take now: the one on the hull longest. Either side. */
+    /**
+     * What the arm would take now: a coil of the Undertow's, over the roof, before anything else (#922), or the limpet
+     * on the hull longest. Either side.
+     */
     public static Optional<HullSpot> next(PodEntity pod) {
+        if (Undertow.coils(pod) > 0) {
+            return Optional.of(HullSpot.TOP);
+        }
         return PodLimpets.of(pod).grips().stream().findFirst().map(PodLimpets.Grip::spot);
     }
 
@@ -86,7 +93,8 @@ public final class HullArm {
             return;
         }
         HullSpot spot = swing.get().spot().orElseThrow();
-        if (PodLimpets.pry(pod, spot)) {
+        // A coil's own end has its own sound.
+        if (!Undertow.pry(pod) && PodLimpets.pry(pod, spot)) {
             play(pod, spot, DeepSound.CREATURE_LIMPET_PRY);
         }
     }

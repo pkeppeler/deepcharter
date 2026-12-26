@@ -10,9 +10,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookPages;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
-import io.github.pkeppeler.deepcharter.handbook.PencilPath;
 import io.github.pkeppeler.deepcharter.handbook.PencilPaths;
-import io.github.pkeppeler.deepcharter.handbook.PencilPlace;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
@@ -46,10 +44,11 @@ public class PencilSheetClientTest implements FabricClientGameTest {
     /** As many chapters as ship, so the tab column is as long as a player's at the smallest window. */
     private static final int CHAPTERS = 9;
 
-    /** The shipped paths, the first still open and the second reached. */
+    /** The shipped paths, the second reached and the others still open. */
     private static final List<HandbookPage.PencilEntry> SHIPPED = List.of(
             new HandbookPage.PencilEntry(PencilPaths.ONES_BELOW, false),
-            new HandbookPage.PencilEntry(PencilPaths.OLD_SHAFT, true));
+            new HandbookPage.PencilEntry(PencilPaths.OLD_SHAFT, true),
+            new HandbookPage.PencilEntry(PencilPaths.UNDER_THE_LEAD, false));
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -111,8 +110,13 @@ public class PencilSheetClientTest implements FabricClientGameTest {
 
     /** A screen on the pencil sheet, its page flip over. */
     private static HandbookScreen sheet(HandbookMemory memory, int width, int height) {
+        return sheet(memory, width, height, 0);
+    }
+
+    /** As {@link #sheet(HandbookMemory, int, int)}, on the sheet {@code further} on from the first. */
+    private static HandbookScreen sheet(HandbookMemory memory, int width, int height, int further) {
         HandbookScreen screen = screen(memory, width, height);
-        screen.goTo(pencilPage(pages(SHIPPED)));
+        screen.goTo(pencilPage(pages(SHIPPED)) + further);
         settle(screen);
         return screen;
     }
@@ -167,23 +171,17 @@ public class PencilSheetClientTest implements FabricClientGameTest {
         require(
                 pages.get(sheet - 1) instanceof HandbookPage.Chapter last && last.number() == CHAPTERS,
                 "the sheet is bound right after the last chapter's map, page " + sheet);
-        require(pages.get(sheet + 1) instanceof HandbookPage.Controls, "and before the controls pages");
-        require(pages.size() == plain.size() + 1, "one sheet holds both shipped paths");
-
-        PencilPath third = new PencilPath("test_third", 5, new PencilPlace.Note(6));
-        List<HandbookPage.PencilEntry> three = new ArrayList<>(SHIPPED);
-        three.add(new HandbookPage.PencilEntry(third, false));
-        List<HandbookPage> split = pages(three);
         require(
-                split.size() == plain.size() + 2
-                        && split.get(sheet) instanceof HandbookPage.Pencil first
+                pages.size() == plain.size() + 2
+                        && pages.get(sheet) instanceof HandbookPage.Pencil first
                         && first.part() == 1
                         && first.parts() == 2
                         && first.entries().size() == HandbookPages.PENCILS_PER_PAGE
-                        && split.get(sheet + 1) instanceof HandbookPage.Pencil second
+                        && pages.get(sheet + 1) instanceof HandbookPage.Pencil second
                         && second.part() == 2
-                        && second.entries().equals(List.of(three.getLast())),
-                "more paths than a sheet holds flow onto the next sheet: " + split.subList(sheet, sheet + 2));
+                        && second.entries().equals(List.of(SHIPPED.getLast())),
+                "more paths than a sheet holds flow onto the next sheet: " + pages.subList(sheet, sheet + 2));
+        require(pages.get(sheet + 2) instanceof HandbookPage.Controls, "and before the controls pages");
     }
 
     private static void theSheetDrawsTheNotesTheHintsAndTheReachedPlaces() {
@@ -244,12 +242,17 @@ public class PencilSheetClientTest implements FabricClientGameTest {
     }
 
     private static void everythingFitsTheSheetAtTheDefaultWindowAndTheSmallest() {
-        int[][] windows = {{WIDTH, HEIGHT}, {MIN_WIDTH, MIN_HEIGHT}};
+        // The window, and which of the two sheets.
+        int[][] windows = {
+            {WIDTH, HEIGHT, 0}, {MIN_WIDTH, MIN_HEIGHT, 0}, {WIDTH, HEIGHT, 1}, {MIN_WIDTH, MIN_HEIGHT, 1}
+        };
         for (int[] window : windows) {
-            HandbookScreen screen = sheet(new HandbookMemory(), window[0], window[1]);
-            String where = "the pencil sheet at " + window[0] + " x " + window[1];
+            HandbookScreen screen = sheet(new HandbookMemory(), window[0], window[1], window[2]);
+            String where = "pencil sheet " + (window[2] + 1) + " at " + window[0] + " x " + window[1];
             List<Drawn> drawn = DrawnText.of(screen);
-            require(drawn.size() >= 6, where + " draws its heading and both rows: " + texts(screen));
+            require(
+                    drawn.size() >= (window[2] == 0 ? 6 : 4),
+                    where + " draws its heading and its rows: " + texts(screen));
             List<AbstractWidget> buttons = new ArrayList<>();
             for (String key : List.of("deepcharter.handbook.screen.back", "deepcharter.handbook.screen.next")) {
                 buttons.addAll(
