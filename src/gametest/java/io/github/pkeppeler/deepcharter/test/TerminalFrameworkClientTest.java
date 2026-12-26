@@ -144,7 +144,7 @@ public class TerminalFrameworkClientTest implements FabricClientGameTest {
                         + screen.view().type());
         context.runOnClient(client -> screen.field().setValue("RIGGS"));
         context.runOnClient(client -> ClientPlayNetworking.send(
-                new TerminalActionPayload(scene.open(), TerminalTestTypes.PING, new CompoundTag())));
+                new TerminalActionPayload(scene.open(), Optional.empty(), TerminalTestTypes.PING, new CompoundTag())));
         ClientWait.until(
                 context,
                 "one in-place update",
@@ -164,12 +164,12 @@ public class TerminalFrameworkClientTest implements FabricClientGameTest {
         int pings = TerminalTestTypes.pings();
         context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
         // The pump sells whole litres only, so this is refused by its handler.
-        context.runOnClient(client ->
-                ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), FuelPump.BUY, new CompoundTag())));
+        context.runOnClient(client -> ClientPlayNetworking.send(
+                new TerminalActionPayload(scene.pump(), Optional.empty(), FuelPump.BUY, new CompoundTag())));
         awaitBar(context, "message.deepcharter.fuel.bad_amount");
         // One that works, answered as late: the same.
         context.runOnClient(client -> ClientPlayNetworking.send(
-                new TerminalActionPayload(scene.open(), TerminalTestTypes.PING, new CompoundTag())));
+                new TerminalActionPayload(scene.open(), Optional.empty(), TerminalTestTypes.PING, new CompoundTag())));
         ClientWait.until(context, "the ping run", () -> TerminalTestTypes.pings() > pings, () -> "no ping");
         context.waitTicks(REFUSAL_TICKS);
         require(
@@ -185,8 +185,8 @@ public class TerminalFrameworkClientTest implements FabricClientGameTest {
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.overworld().setBlock(scene.pump(), Blocks.AIR.defaultBlockState(), 3));
-        context.runOnClient(client ->
-                ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), FuelPump.FILL, new CompoundTag())));
+        context.runOnClient(client -> ClientPlayNetworking.send(
+                new TerminalActionPayload(scene.pump(), Optional.empty(), FuelPump.FILL, new CompoundTag())));
         ClientWait.until(context, "the page closed", client -> client.gui.screen() == null);
         awaitBar(context, TerminalRefusal.NO_SUCH_TERMINAL.translationKey());
     }

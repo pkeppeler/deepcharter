@@ -24,7 +24,6 @@ import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
@@ -35,7 +34,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
@@ -299,12 +297,23 @@ public final class OreProcessorScreen extends TerminalViewScreen {
     private void addSellButton(int y, String key, List<String> lines, Identifier action) {
         Component label = Component.translatable(key);
         if (lines.size() == 1) {
-            addRenderableWidget(
-                    new CrtButton(contentLeft(MARGIN), y, leftWidth, BUTTON_HEIGHT, label, button -> sell(action)));
+            addRenderableWidget(new CrtButton(
+                    contentLeft(MARGIN),
+                    y,
+                    leftWidth,
+                    BUTTON_HEIGHT,
+                    label,
+                    button -> press(button, action, new CompoundTag())));
             return;
         }
-        addRenderableWidget(
-                new LinesButton(contentLeft(MARGIN), y, leftWidth, label, lines, 1, button -> sell(action)));
+        addRenderableWidget(new LinesButton(
+                contentLeft(MARGIN),
+                y,
+                leftWidth,
+                label,
+                lines,
+                1,
+                button -> press(button, action, new CompoundTag())));
     }
 
     /** The room a sell button needs for its best wording, or for its narrowest; 0 when neither shows a split. */
@@ -405,7 +414,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 contentRight(MARGIN) - rightColumn(),
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.fuse"),
-                button -> sell(OreProcessor.FUSE_SPOIL)));
+                button -> press(button, OreProcessor.FUSE_SPOIL, new CompoundTag())));
         // On the close button's row, between the two: the right column above it holds the prices, the heading and
         // the pager.
         int pressLeft = left + closeWidth + GAP;
@@ -415,7 +424,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 rightColumn() - GAP - pressLeft,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.press"),
-                button -> sell(OreProcessor.PRESS_CRATES)));
+                button -> press(button, OreProcessor.PRESS_CRATES, new CompoundTag())));
     }
 
     private void startWithdrawing() {
@@ -753,7 +762,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
         CompoundTag args = new CompoundTag();
         args.putString(OreProcessor.ORE_KEY, ore.itemId().getPath());
         args.putInt(OreProcessor.COUNT_KEY, count);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), OreProcessor.WITHDRAW_ORE, args));
+        pressForEach(OreProcessor.WITHDRAW_ORE, args);
     }
 
     /**
@@ -1067,14 +1076,10 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                         .getString();
     }
 
-    private void sell(Identifier action) {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, new CompoundTag()));
-    }
-
     private void deliver(WorkOrder order) {
         CompoundTag args = new CompoundTag();
         args.putString(WorkOrders.ORDER_KEY, order.id().toString());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), WorkOrders.DELIVER, args));
+        pressForEach(WorkOrders.DELIVER, args);
     }
 
     /**

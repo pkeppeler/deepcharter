@@ -59,14 +59,14 @@ public final class RepairStation {
     private RepairStation() {}
 
     static void register() {
-        TerminalActions.register(
+        TerminalActions.registerOnPod(
                 TerminalTypes.REPAIR_STATION,
                 REPAIR,
                 context -> repair(context, context.args().getInt(HP_KEY)));
-        TerminalActions.register(
+        TerminalActions.registerOnPod(
                 TerminalTypes.REPAIR_STATION, REPAIR_TOTAL, context -> repair(context, Optional.of(Integer.MAX_VALUE)));
-        TerminalActions.register(TerminalTypes.REPAIR_STATION, SERVICE_ENGINE, RepairStation::serviceEngine);
-        TerminalActions.register(TerminalTypes.REPAIR_STATION, SCRAPE_FLUE, RepairStation::scrapeFlue);
+        TerminalActions.registerOnPod(TerminalTypes.REPAIR_STATION, SERVICE_ENGINE, RepairStation::serviceEngine);
+        TerminalActions.registerOnPod(TerminalTypes.REPAIR_STATION, SCRAPE_FLUE, RepairStation::scrapeFlue);
         TerminalActions.register(TerminalTypes.REPAIR_STATION, BUY, RepairStation::buy);
         TerminalActions.register(TerminalTypes.COMPANY_STORE, BUY, RepairStation::buy);
         TerminalActions.register(TerminalTypes.FUEL_PUMP, BUY, OutpostAccess.guarded(RepairStation::buy));
@@ -266,8 +266,8 @@ public final class RepairStation {
         return room;
     }
 
-    /** The pod parked at the station that it serves the player ({@link PodPick#served}). */
+    /** The pod parked at the station that the page showed. */
     private static Optional<PodEntity> parkedPod(TerminalAction.Context context) {
-        return PodPick.served(context.player(), context.pos(), context.charter());
+        return context.pod();
     }
 }

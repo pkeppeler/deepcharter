@@ -110,7 +110,7 @@ public final class HangarTerminal {
 
     static void register() {
         TerminalActions.register(TYPE, TAKE_MOLE, HangarTerminal::takeMole);
-        TerminalActions.register(TYPE, RESTORE_WRECK, HangarTerminal::restoreWreck);
+        TerminalActions.registerOnPod(TYPE, RESTORE_WRECK, HangarTerminal::restorable, HangarTerminal::restoreWreck);
         TerminalActions.register(TYPE, SCRAP_WRECK, context -> Scrap.press(context, false));
         TerminalActions.register(TYPE, CONFIRM_SCRAP, context -> Scrap.press(context, true));
         TerminalActions.register(TYPE, WRITE_OFF, context -> WriteOff.press(context, false));
@@ -119,7 +119,7 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, CANCEL_WRITE_OFF, context -> WriteOff.cancel(context.player()));
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
-        TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
+        TerminalActions.registerOnPod(TYPE, PAINT_POD, HangarTerminal::paintPod);
         TerminalActions.register(TYPE, TowJob.TAKE_JOB, TowJob::take);
         PodPick.registerWithBay(TYPE, Hangar::podsAtBay, HangarTerminal::isCharters);
         TerminalWares.register(TYPE, TAKE_MOLE, ware(TAKE_MOLE), "screen.deepcharter.hangar.about.take_mole");
@@ -172,18 +172,31 @@ public final class HangarTerminal {
                                 pod.gone() ? Optional.empty() : WriteOff.lies(server, pod.pod(), pos)))
                         .toList(),
                 WriteOff.asked(player.getUUID(), open, server.overworld().getGameTime()),
-                wrecksInReach(server, player, pos, data.get()).stream()
-                        .filter(pod -> PodComponents.mayAccess(pod, charter))
-                        .findFirst()
-                        .map(pod -> restoreOf(server, charter.get(), pod)),
+                restorable(server, player, pos, charter, data.get()).map(pod -> restoreOf(server, charter.get(), pod)),
                 paint,
                 TowJob.view(server, charter.get()),
                 scrap);
     }
 
+    /** The wreck a restore would take: the nearest in reach that {@code charter} may use. */
+    private static Optional<PodEntity> restorable(
+            MinecraftServer server, ServerPlayer player, BlockPos pos, Optional<Charter> charter, HangarData data) {
+        return wrecksInReach(server, player, pos, data).stream()
+                .filter(pod -> PodComponents.mayAccess(pod, charter))
+                .findFirst();
+    }
+
+    /** The wreck the RESTORE button names: none while the records cannot be read, which the press says itself. */
+    private static Optional<PodEntity> restorable(TerminalAction.Context context) {
+        return HangarData.readable(context.server())
+                .flatMap(
+                        data -> restorable(context.server(), context.player(), context.pos(), context.charter(), data));
+    }
+
     /** What restoring the wreck {@code pod} would be for {@code charter}: what prices it. */
     static HangarView.Restore restoreOf(MinecraftServer server, Charter charter, PodEntity pod) {
         return new HangarView.Restore(
+                pod.getUUID(),
                 pod.chassis(),
                 PodComponents.registration(pod).map(PodComponents.Registration::serial),
                 isOwn(pod, charter),
@@ -358,7 +371,7 @@ public final class HangarTerminal {
         }
         Charter charter = context.charter()
                 .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
-        Optional<PodEntity> served = PodPick.served(context.player(), context.pos(), context.charter());
+        Optional<PodEntity> served = context.pod();
         if (served.isEmpty()) {
             return refuse("paint_no_pod");
         }
@@ -605,10 +618,7 @@ public final class HangarTerminal {
         if (unusable.isPresent()) {
             return unusable;
         }
-        PodEntity wreck = inReach.stream()
-                .filter(pod -> PodComponents.mayAccess(pod, Optional.of(charter)))
-                .findFirst()
-                .orElseThrow();
+        PodEntity wreck = context.pod().orElseThrow();
         HangarTuning.RestoreCost cost = tuning.restoreCost(wreck.chassis());
         boolean own = isOwn(wreck, charter);
         Price price = own

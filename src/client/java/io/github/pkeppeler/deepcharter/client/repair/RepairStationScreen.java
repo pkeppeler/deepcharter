@@ -34,7 +34,6 @@ import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitShop;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -46,7 +45,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
@@ -528,8 +526,13 @@ public final class RepairStationScreen extends TerminalViewScreen implements Hov
                     COLUMN_WIDTH,
                     buttonHeight(),
                     row.label(),
-                    pressed ->
-                            ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), row.action(), row.args())));
+                    pressed -> {
+                        if (soldByThePiece(row.action())) {
+                            pressForEach(row.action(), row.args());
+                        } else {
+                            press(pressed, row.action(), row.args());
+                        }
+                    });
             row.about().ifPresent(button::about);
             button.active = row.active();
             addRenderableWidget(scroll.shown(button));
@@ -545,6 +548,13 @@ public final class RepairStationScreen extends TerminalViewScreen implements Hov
                 buttonHeight(),
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
+    }
+
+    /** Whether a second press of a row of {@code action} is a second purchase of the same thing. */
+    private static boolean soldByThePiece(Identifier action) {
+        return action.equals(RepairStation.REPAIR)
+                || action.equals(RepairStation.BUY)
+                || action.equals(CatalystShop.BUY_CATALYST);
     }
 
     @Override

@@ -50,6 +50,7 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -175,8 +176,11 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                     "with an empty account no buy button is live");
             CompoundTag args = new CompoundTag();
             args.putInt(FuelPump.LITRES_KEY, 1);
-            context.runOnClient(
-                    client -> ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), FuelPump.BUY, args)));
+            Optional<UUID> shown = Optional.of(singleplayer
+                    .getServer()
+                    .computeOnServer(server -> pod(server).getUUID()));
+            context.runOnClient(client ->
+                    ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), shown, FuelPump.BUY, args)));
             context.waitTicks(20);
             float afterRefusal = singleplayer
                     .getServer()

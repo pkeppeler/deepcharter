@@ -11,6 +11,7 @@
   "deepcharter.terminal.refusal.no_such_terminal": "There is no terminal there",
   "deepcharter.terminal.refusal.none_in_reach": "No terminal in reach",
   "deepcharter.terminal.refusal.not_on_a_charter": "Only a charter can use a terminal",
+  "deepcharter.terminal.refusal.pod_changed": "The pod here changed: nothing was done",
   "deepcharter.terminal.refusal.pod_not_parked": "That pod is not parked here for you",
   "deepcharter.terminal.refusal.state_unreadable": "This world has terminal data from another version of the mod",
   "deepcharter.terminal.refusal.too_far": "You are too far from the terminal",

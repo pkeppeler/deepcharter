@@ -18,14 +18,13 @@ import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 
@@ -95,7 +94,7 @@ public final class HangarPaintScreen extends TerminalViewScreen {
                             buttonWidth,
                             BUTTON_HEIGHT,
                             Component.literal(paintName(paint)),
-                            pressed -> paint(paint))
+                            pressed -> paint(pressed, paint))
                     .swatch(look.colorOf(paint), look.swatchBorderColor());
             boolean worn = takesPaint
                     && pod.flatMap(PodChoice.Option::paint)
@@ -172,10 +171,10 @@ public final class HangarPaintScreen extends TerminalViewScreen {
         };
     }
 
-    private void paint(HullPaint paint) {
+    private void paint(Button button, HullPaint paint) {
         CompoundTag args = new CompoundTag();
         args.putString(HangarTerminal.PAINT_KEY, paint.id());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), HangarTerminal.PAINT_POD, args));
+        press(button, HangarTerminal.PAINT_POD, args);
     }
 
     @Override
