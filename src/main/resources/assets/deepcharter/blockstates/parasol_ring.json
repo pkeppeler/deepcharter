@@ -1,13 +1,7 @@
 {
   "variants": {
     "": {
-      "fabric:type": "deepcharter:cap_lit",
-      "look": {
-        "model": "deepcharter:block/giant/ring"
-      },
-      "light": 13,
-      "reach": 13,
-      "cast": "#66c4ff"
+      "model": "deepcharter:block/giant/ring"
     }
   }
 }

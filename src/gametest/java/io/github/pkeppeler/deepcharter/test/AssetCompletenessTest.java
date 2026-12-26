@@ -39,8 +39,7 @@ import org.jspecify.annotations.Nullable;
  * <p>A block needs a blockstate with a variant for each of its states; an item needs an item definition; each model
  * they name must exist, so must its parent, and so must every texture the models list, glow layers included. A
  * connected casing ({@code "fabric:type": "deepcharter:connected"}, ADR 0037) needs its five tiles, and rock in
- * columns ({@code "deepcharter:column_faces"}, ADR 0259) its two looks and its body, and a parasol's stem ({@code
- * "deepcharter:cap_lit"}, #1329) its look. A texture taller than it is wide
+ * columns ({@code "deepcharter:column_faces"}, ADR 0259) its two looks and its body. A texture taller than it is wide
  * is an animation: it needs a {@code .png.mcmeta} with an {@code animation}, and a whole number of square frames.
  * Vanilla ids (the {@code minecraft} namespace) are not ours to check.
  */
@@ -56,7 +55,6 @@ public class AssetCompletenessTest {
 
     private static final String CONNECTED = DeepCharter.MOD_ID + ":connected";
     private static final String COLUMN_FACES = DeepCharter.MOD_ID + ":column_faces";
-    private static final String CAP_LIT = DeepCharter.MOD_ID + ":cap_lit";
     private static final List<String> CONNECTED_TILES = List.of("alone", "horizontal", "vertical", "corner", "centre");
     private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 
@@ -185,14 +183,6 @@ public class AssetCompletenessTest {
                         textures.add(object.get("body").getAsString());
                     } else {
                         problems.add(owner + ": the column-faces model has no body texture");
-                    }
-                    return;
-                }
-                if (type.equals(CAP_LIT)) {
-                    if (object.has("look")) {
-                        collectRefs(problems, owner, object.get("look"), models, textures);
-                    } else {
-                        problems.add(owner + ": the cap-lit model has no look");
                     }
                     return;
                 }

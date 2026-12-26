@@ -38,15 +38,6 @@
           ],
           "texture": "#side"
         },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            3
-          ],
-          "texture": "#side"
-        },
         "west": {
           "uv": [
             0,
@@ -167,6 +158,42 @@
         "origin": [
           8.0,
           2,
+          8.0
+        ],
+        "x": 0.0,
+        "y": 45,
+        "z": 0
+      }
+    },
+    {
+      "from": [
+        -3.3137,
+        7,
+        11.9
+      ],
+      "to": [
+        19.3137,
+        10,
+        11.9
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            13,
+            0,
+            16,
+            16
+          ],
+          "rotation": 90,
+          "texture": "#gills",
+          "shade": false
+        }
+      },
+      "light_emission": 15,
+      "rotation": {
+        "origin": [
+          8.0,
+          7,
           8.0
         ],
         "x": 0.0,

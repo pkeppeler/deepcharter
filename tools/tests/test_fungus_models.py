@@ -49,8 +49,8 @@ def corners(element: dict, height: str) -> list[tuple[float, float, float]]:
 
 
 def looks(variant) -> list[dict]:
-    """The models a blockstate's variant draws: one, or a list to pick from, or the look of a cap_lit stem."""
-    return [entry.get("look", entry) for entry in (variant if isinstance(variant, list) else [variant])]
+    """The models a blockstate's variant draws: one, or a list to pick from."""
+    return variant if isinstance(variant, list) else [variant]
 
 
 def column_lumas(texture: str) -> list[float]:
@@ -86,13 +86,13 @@ class FungusModelsTest(unittest.TestCase):
                     with self.subTest(block=block, state=key):
                         self.assertIn(look["model"].removeprefix("deepcharter:block/giant/"), models)
 
-    def test_the_glow_is_drawn_on_the_rims_gills_and_tips_and_nowhere_else(self):
+    def test_the_glow_is_drawn_on_the_rims_gills_tips_and_stems_and_nowhere_else(self):
         glowing = {name for name, body in make.all_models().items()
                    if any(element.get("light_emission") for element in body.get("elements", []))}
         self.assertTrue(glowing)
         for name in glowing:
             with self.subTest(model=name):
-                self.assertTrue(name.startswith(("rim_", "gills", "tip_")), name)
+                self.assertTrue(name.startswith(("rim_", "gills", "tip_", "stem_")) or name == "ring", name)
         for name in make.all_models():
             if name.startswith(("rim_", "tip_")):
                 self.assertIn(name, glowing)
@@ -113,7 +113,7 @@ class FungusModelsTest(unittest.TestCase):
         self.assertGreater(faces, 0)
         for texture in ("parasol_gills", "parasol_gills_diagonal"):
             with self.subTest(texture=texture):
-                self.assertGreaterEqual(mean_luma(texture), 0.20)
+                self.assertGreaterEqual(mean_luma(texture), 0.25)
                 # Every gill glows at full light, so a gill lamp stands out by its brighter gills (and its real light).
                 self.assertGreater(mean_luma(texture.replace("gills", "gills_lamp")), mean_luma(texture))
 
@@ -160,6 +160,15 @@ class FungusModelsTest(unittest.TestCase):
                     with self.subTest(model=name, side=side):
                         self.assertEqual(("#gills", 15), drawn[side])
 
+    def test_the_end_of_a_rims_lip_is_lit(self):
+        """#1329: the end of the plate, behind the teeth of the skirt, was a black bar over the lit gills."""
+        for name, body in make.all_models().items():
+            if name.startswith("rim_"):
+                outward = "south" if name.startswith("rim_corner") else "east"
+                ends = [(e["faces"][outward]["texture"], e.get("light_emission", 0)) for e in body["elements"] if outward in e["faces"]]
+                with self.subTest(model=name):
+                    self.assertEqual([("#skirt", 12), ("#gills", 15)], ends)
+
     def test_the_glow_brightens_outward_on_every_rim(self):
         """The rim's gill texture brightens toward u = 16: that side of the face is the lip's, on an edge and on a corner."""
         for name, body in make.all_models().items():
@@ -199,21 +208,25 @@ class FungusModelsTest(unittest.TestCase):
         self.assertEqual("deepcharter:block/fungal_flare", tall["textures"]["flare"])
         self.assertAlmostEqual(14, max(y for _, y, _ in corners(tall["elements"][0], "to")), delta=0.1)
 
-    def test_a_stem_is_drawn_in_its_caps_light_and_glows_by_itself_nowhere(self):
-        """#1329: every state of the stem and its ring names the cap_lit model, dimmer than the gills it is lit by."""
-        states = make.blockstates()
-        variants = list(states["parasol_stem"]["variants"].values()) + list(states["parasol_ring"]["variants"].values())
-        self.assertEqual(281, len(variants))
-        for variant in variants:
-            self.assertEqual("deepcharter:cap_lit", variant["fabric:type"])
-            self.assertTrue(8 <= variant["light"] < 15, variant["light"])
-            self.assertTrue(8 <= variant["reach"] <= 16, variant["reach"])
-            red, green, blue = (int(variant["cast"][i:i + 2], 16) for i in (1, 3, 5))
-            self.assertTrue(blue > green > red, "the cast is not the gills' cold")
-            self.assertGreaterEqual(red, 90, "a stem in a bright lamp would be dark blue at its top")
-        for name, body in make.all_models().items():
-            if name.startswith("stem_") or name == "ring":
-                self.assertFalse(any(element.get("light_emission") for element in body["elements"]), name)
+    def test_a_stem_glows_in_dim_veins_from_cap_to_ground(self):
+        """#1329: the stem was black in the cave. Every cell of it, core, arm and ring, leaning or not, draws the same dim veins down its
+        ribs, the turned prism of each rod; its bark is dark. A cell reads nothing round it, so a stump shows as the whole stem does."""
+        cells = {name: body for name, body in make.all_models().items() if name.startswith("stem_") or name == "ring"}
+        self.assertEqual(66, len(cells))
+        for name, body in cells.items():
+            rods = [e for e in body["elements"] if e["faces"].get("north", {}).get("texture") in ("#stem", "#veins")]
+            with self.subTest(model=name):
+                self.assertEqual("deepcharter:block/parasol_stem_veins", body["textures"]["veins"])
+                self.assertTrue(rods)
+                self.assertEqual([("#stem", 0), ("#veins", 15)] * (len(rods) // 2),
+                                 [(rod["faces"]["north"]["texture"], rod.get("light_emission", 0)) for rod in rods])
+        # Dimmer than the gills over it by its texture, as both are drawn at full light, and its veins run the whole height.
+        self.assertLess(mean_luma("parasol_stem_veins"), 0.6 * mean_luma("parasol_gills"))
+        pixels = pngio.decode((make.ASSETS / "textures/block/parasol_stem_veins.png").read_bytes(), "veins").pixels
+        for y in range(16):
+            row = [pixels[(y * 16 + x) * 4 + 1] for x in range(16)]
+            for rib in (row[:6], row[10:]):
+                self.assertTrue(any(green > 70 for green in rib), f"row {y} of a rib has no vein")
 
     def test_the_stem_is_drawn_as_wide_as_the_blocks_bump(self):
         """The stem's widths in the models are the ones GiantFungusBlocks gives its boxes (#1218)."""

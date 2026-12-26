@@ -13,7 +13,6 @@ import texgen  # noqa: E402
 ASSETS = texgen.ROOT / "src/main/resources/assets/deepcharter"
 CONNECTED = "deepcharter:connected"
 COLUMN_FACES = "deepcharter:column_faces"
-CAP_LIT = "deepcharter:cap_lit"
 # The vanilla parents our models use, with the textures they define, from the 26.3 jar.
 VANILLA = {
     "minecraft:block/block": {},
@@ -98,9 +97,6 @@ def blockstate_models():
                 if variant.get("fabric:type") == COLUMN_FACES:
                     looks = [look for part in (variant["plain"], variant["columns"])
                              for look in (part if isinstance(part, list) else [part])]
-                # A deepcharter:cap_lit variant (a parasol's stem, #1329) names one look.
-                if variant.get("fabric:type") == CAP_LIT:
-                    looks = [variant["look"]]
                 for look in looks:
                     assert "model" in look, f"{path.name}: a variant with no model: {look}"
                     models.add(look["model"])

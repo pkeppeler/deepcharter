@@ -11,6 +11,5 @@ public final class SurfaceClientRegistry {
         // The tiny drifting speck of vanilla's underwater particle; the sprite is the pack's.
         ParticleProviderRegistry.getInstance()
                 .register(SurfaceRegistry.DUST_MOTE_PARTICLE, SuspendedParticle.UnderwaterProvider::new);
-        CapLitModel.init();
     }
 }

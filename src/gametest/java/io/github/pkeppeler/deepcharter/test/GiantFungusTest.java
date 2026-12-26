@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.surface.CapLight;
 import io.github.pkeppeler.deepcharter.surface.GiantFungus;
 import io.github.pkeppeler.deepcharter.surface.GiantFungusFeature;
 import io.github.pkeppeler.deepcharter.surface.GiantFungusFeature.Form;
@@ -798,57 +797,6 @@ public class GiantFungusTest {
                 }
             }
         }
-        helper.succeed();
-    }
-
-    /** How many rows down a stem the cap's light is looked for in the test below. */
-    private static final int LIT_ROWS = 13;
-
-    /**
-     * Every cell of every parasol's stem, its arms and its leans too, finds its own cap's gills as many rows up as they
-     * are, down to the last lit row and no further; a stem with no cap, or cut through, finds none (#1329).
-     */
-    @GameTest
-    public void aStemIsInTheLightOfItsOwnCap(GameTestHelper helper) {
-        int lit = 0;
-        for (long seed = 0; seed < 100; seed++) {
-            GiantLayout layout = parasolLayout(seed);
-            Map<BlockPos, BlockState> written = new HashMap<>();
-            layout.pieces()
-                    .forEach((cell, piece) ->
-                            written.put(new BlockPos(cell.x(), GROUND + cell.y(), cell.z()), GiantFungus.state(piece)));
-            LevelAccessor world = floorWorld(written);
-            // The gills' row of the parasol, owner 1, and of its twin, owner 2.
-            int[] gills = new int[3];
-            layout.pieces().forEach((cell, piece) -> {
-                if (piece instanceof GiantPiece.Gills) {
-                    gills[layout.owners().getOrDefault(cell, 0)] = cell.y();
-                }
-            });
-            for (Map.Entry<Cell, GiantPiece> entry : layout.pieces().entrySet()) {
-                if (!(entry.getValue() instanceof GiantPiece.Stem || entry.getValue() instanceof GiantPiece.Ring)) {
-                    continue;
-                }
-                Cell cell = entry.getKey();
-                int under = gills[layout.owners().getOrDefault(cell, 0)] - cell.y();
-                int want = under <= LIT_ROWS ? under : 0;
-                int got = CapLight.rowsUnderGills(world, new BlockPos(cell.x(), GROUND + cell.y(), cell.z()), LIT_ROWS);
-                expect(helper, got == want, "seed %s: %s is %s rows under its gills, not %s", seed, cell, got, want);
-                lit += want > 0 ? 1 : 0;
-            }
-            // Cut through three rows under the gills, the stem below the cut is a stump in the dark.
-            int cut = GROUND + gills[1] - 3;
-            written.keySet().removeIf(pos -> pos.getY() == cut);
-            for (BlockPos pos : written.keySet()) {
-                if (pos.getY() < cut
-                        && layout.owners().getOrDefault(new Cell(pos.getX(), pos.getY() - GROUND, pos.getZ()), 0)
-                                == 1) {
-                    int got = CapLight.rowsUnderGills(world, pos, LIT_ROWS);
-                    expect(helper, got == 0, "seed %s: %s of a stump is lit from %s rows up", seed, pos, got);
-                }
-            }
-        }
-        expect(helper, lit > 4000, "only %s stem cells were in a cap's light", lit);
         helper.succeed();
     }
 

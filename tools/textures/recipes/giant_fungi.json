@@ -18,6 +18,25 @@
         ".bb.bb.bb.bb.bb."]},
       {"op": "speckle", "colours": ["stalk.2"], "density": 0.04, "seed": 120202}
     ]},
+    "block/parasol_stem_veins": {"kind": "opaque", "layers": [
+      {"op": "pixels", "legend": {"0": "cold.0", "1": "cold.1", "2": "cold.2", "3": "cold.3"}, "rows": [
+        "1122111111111211",
+        "0121101000101221",
+        "0012210000012110",
+        "0112210101012211",
+        "1111321111121111",
+        "1011221010122110",
+        "0112210101122101",
+        "0012210100012111",
+        "0122100000012210",
+        "1122100110011211",
+        "1221111111111211",
+        "1221001000101321",
+        "1221000000012110",
+        "1211010101012211",
+        "1122101010112210",
+        "1122101010101211"]}
+    ]},
     "block/parasol_cap_top": {"kind": "opaque", "layers": [
       {"op": "noise", "ramp": ["fungus.2", "fungus.3", "fungus.3", "fungus.4"], "seed": 120211, "cell": 4, "octaves": 2, "dither": 0.6},
       {"op": "pixels", "legend": {"s": "fungus.1", "l": "fungus.0", "h": "fungus.4"}, "rows": [
@@ -118,8 +137,8 @@
       {"op": "speckle", "colours": ["basalt.0", "stalk.3"], "density": 0.05, "seed": 120272}
     ]},
     "block/parasol_root": {"kind": "opaque", "layers": [
-      {"op": "fibres", "ramp": ["stalk.2", "stalk.3", "stalk.3", "stalk.2"], "seed": 120273, "breaks": 5, "spread": 1},
-      {"op": "speckle", "colours": ["stalk.1"], "density": 0.07, "seed": 120274}
+      {"op": "fibres", "ramp": ["stalk.1", "stalk.2", "stalk.2", "stalk.1"], "seed": 120273, "breaks": 5, "spread": 1},
+      {"op": "speckle", "colours": ["stalk.3"], "density": 0.05, "seed": 120274}
     ]},
     "block/spire_4": {"kind": "opaque", "layers": [
       {"op": "fibres", "ramp": ["basalt.1", "stalk.0", "stalk.0", "fungus.0"], "seed": 120281, "breaks": 3, "spread": 1},
