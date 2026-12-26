@@ -1265,7 +1265,7 @@ public class M2SliceScenario extends EvidenceScenario {
             // The anchor is the block the Host stands in, over his 5-block plinth: his feet are 5 blocks above
             // the square.
             stand(
-                    Vec3.atBottomCenterOf(statue.below(5)).add(0, 1, 12),
+                    Vec3.atBottomCenterOf(statue.below(5)).add(0, 0, 12),
                     Vec3.atCenterOf(statue).add(0, 5, 0));
             ctx.waitTicks(60);
             snap(HOLD_FRAMES);
