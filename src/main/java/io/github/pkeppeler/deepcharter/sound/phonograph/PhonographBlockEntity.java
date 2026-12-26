@@ -139,6 +139,7 @@ public final class PhonographBlockEntity extends BlockEntity {
         ticksLeft = next.lengthTicks();
         setChanged();
         showLoaded();
+        // sound-events: PHONOGRAPH_*
         listeners = PhonographSound.start(server, getBlockPos(), next.sound(), SoundTuning.DEFAULT.phonographRange());
         return true;
     }
@@ -193,6 +194,7 @@ public final class PhonographBlockEntity extends BlockEntity {
             phonograph.listeners = new HashSet<>();
             phonograph.showLoaded();
         } else if (server.getGameTime() % SoundTuning.DEFAULT.phonographListenTicks() == 0) {
+            // sound-events: PHONOGRAPH_*
             PhonographSound.recruit(
                     server, pos, recording.sound(), SoundTuning.DEFAULT.phonographRange(), phonograph.listeners);
         }
