@@ -16,9 +16,7 @@ CASES = {}
 
 # The ci.yml jobs that run the build's tasks, by job id.
 JOBS = ("build", "checks", "style", "health")
-# What any job may need again: the compiled source sets and the jars.
 SHARED = ("classes", "clientClasses", "gametestClasses", "testClasses", "assemble")
-
 
 # The whole line of a job's Gradle call, from its indent to its end, so a commented-out, extended or doubled call does not read as one that
 # runs. The call may end only in the variable a run fills in: the compile tasks a download skips, and for a shard its classes too.

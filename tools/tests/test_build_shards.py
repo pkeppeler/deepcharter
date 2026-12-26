@@ -45,7 +45,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
         self.assertIn('args=("-PgametestShard=$SHARD")', shard)
         self.assertIn("fail-fast: false", shard)
 
-    def test_the_checks_job_runs_the_rest_of_the_build(self):
+    def test_the_checks_job_dry_runs_the_client_run_tasks(self):
         checks = job("checks")
         self.assertIn("name: build-checks\n", checks)
         self.assertIn("--dry-run --configuration-cache", checks)

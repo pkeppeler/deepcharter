@@ -1,7 +1,8 @@
 # Runs on every PR. Label events are deliberately not triggers here (they live in
 # client-tests.yml), so adding a label never re-runs or cancels the build.
 # The job names `build` (the aggregate of the build shards) and `tool-tests` (the aggregate of the tool-test parts) are the
-# REQUIRED_CHECKS in tools/merge-pr.sh, which also reads `build-shard <i>`, `build-checks`, `build-style` and `build-health`; renaming one means changing both.
+# REQUIRED_CHECKS in tools/merge-pr.sh, which also reads `build-shard <i>`, `build-checks`, `build-style` and `build-health`; renaming
+# one means changing both.
 # The weekly dependency audit lives in audit.yml.
 #
 # Two tiers (ADR 0116): a PR push runs the build, the tool tests and the GameTest classes its change can affect (tools/ci_affected.py); a
@@ -255,7 +256,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ needs.compile.result == 'success' }}
-      # What it leaves out is what the shards, build-style and build-health name (#2020, #2524, ADR 0176).
       - run: tools/ci-gradle-resolve.sh build -x runGameTest -x checkstyleGametest -x buildHealth ${{ steps.compiled.outputs.skip }}
       # The client run tasks never run on Linux. A dry run with the lock forced on still checks that
       # they serialize into the configuration cache (gradle/clientlock.gradle.kts).
@@ -263,8 +263,8 @@ jobs:
         env:
           DEEPCHARTER_CLIENT_LOCK: "1"
 
-  # Checkstyle of the gametest source set apart from build-checks (#2524, ADR 0176): the build's longest single task, one thread over two
-  # thirds of the Java, and what build-checks ended on. Selected, skipped and cached as build-health is.
+  # Checkstyle of the gametest source set apart from build-checks (#2524, ADR 0176): the longest task of the build's checks, one thread
+  # over two thirds of the Java. Selected, skipped and cached as build-health is.
   style:
     name: build-style
     needs: [setup, plan, compile]
@@ -386,8 +386,8 @@ jobs:
           pattern: merged-main-*
           merge-multiple: true
           path: ${{ runner.temp }}/shard-main
-      # Every job that ran (the plan job always, build-checks, build-style, build-health, the compile job and the shards when they did) merged one main; the notice
-      # records it. Main's tools/ci-shard-main.sh counts the numbered shards; the others are compared here.
+      # Every job that ran (the plan job always, build-checks, build-style, build-health, the compile job and the shards when they did)
+      # merged one main; the notice records it. Main's tools/ci-shard-main.sh counts the numbered shards; the others are compared here.
       - env:
           COUNT: ${{ needs.plan.outputs.server-count }}
           SHARD_KIND: build
