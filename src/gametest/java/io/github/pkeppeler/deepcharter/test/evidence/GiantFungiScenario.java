@@ -78,7 +78,7 @@ public class GiantFungiScenario extends EvidenceScenario {
     /** How far a player under a parasol's cap, at its foot, level with its edge and across the hall stands from it. */
     private static final int UNDER = 5;
 
-    private static final int AT_FOOT = 8;
+    private static final int AT_FOOT = 7;
     private static final int LEVEL_WITH_EDGE = 16;
     private static final int ACROSS_THE_HALL = 26;
     /** How far to either side of a close form the camera must see past, in blocks: about the frame's side thirds. */
@@ -304,25 +304,33 @@ public class GiantFungiScenario extends EvidenceScenario {
     /** The parasol in the cave's real light, never with night vision, from the places a player sees it from (#1329). */
     private void parasolFromAPlayersPlace(ClientGameTestContext context, TestServerContext server, Spot stage) {
         GiantLayout layout = parasol(stage, PARASOL_SEED);
-        Vec3 foot = Vec3.atBottomCenterOf(stage.tall());
-        Vec3 gills = foot.add(0, GiantMockups.gillsRow(layout), 0);
+        int gillsRow = GiantMockups.gillsRow(layout);
+        BlockPos foot = stage.tall();
+        Vec3 gills = Vec3.atBottomCenterOf(foot).add(0, gillsRow, 0);
         built(context, server, stage, level -> GiantMockups.grow(level, layout, stage.tall()), () -> {
-            shootFrom(context, server, stage, foot.add(0, 1, 0), AT_FOOT, "parasol-foot");
-            shootFrom(context, server, stage, gills.subtract(0, 1, 0), UNDER, "parasol-under");
-            shootFrom(context, server, stage, gills.scale(0.5).add(foot.scale(0.5)), ACROSS_THE_HALL, "parasol-hall");
-            BlockPos level = server.computeOnServer(s -> GiantFungiSpots.levelWith(
-                            TestLayers.level(s, LAYER),
-                            BlockPos.containing(gills).below(2),
-                            LEVEL_WITH_EDGE,
-                            stage.yaw()))
-                    .orElseThrow(() -> new AssertionError("no free cell level with the parasol's cap"));
-            shootOne(context, server, level, lookFrom(level, gills), "parasol-edge");
+            levelWith(context, server, stage, foot.above(), AT_FOOT, Vec3.atCenterOf(foot), "parasol-foot");
+            levelWith(context, server, stage, foot.above(2), UNDER, gills, "parasol-under");
+            levelWith(context, server, stage, foot.above(gillsRow - 2), LEVEL_WITH_EDGE, gills, "parasol-edge");
+            BlockPos middle = foot.above(gillsRow / 2);
+            levelWith(context, server, stage, middle, ACROSS_THE_HALL, Vec3.atCenterOf(middle), "parasol-hall");
         });
     }
 
-    private void shootFrom(
-            ClientGameTestContext context, TestServerContext server, Spot stage, Vec3 aim, int distance, String name) {
-        BlockPos feet = server.computeOnServer(s -> back(TestLayers.level(s, LAYER), stage, aim, distance));
+    /**
+     * Shoots {@code name} from the open air {@code distance} blocks from {@code beside}, at its height, toward {@code
+     * aim}.
+     */
+    private void levelWith(
+            ClientGameTestContext context,
+            TestServerContext server,
+            Spot stage,
+            BlockPos beside,
+            int distance,
+            Vec3 aim,
+            String name) {
+        BlockPos feet = server.computeOnServer(
+                        s -> GiantFungiSpots.levelWith(TestLayers.level(s, LAYER), beside, distance, stage.yaw()))
+                .orElseThrow(() -> new AssertionError(name + ": no open air " + distance + " blocks from " + beside));
         shootOne(context, server, feet, lookFrom(feet, aim), name);
     }
 

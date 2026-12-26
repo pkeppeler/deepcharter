@@ -2,6 +2,7 @@
 in the span 26.3 reads (-16 to 32 pixels), every state of every block names a model that exists, and the rod pieces are RodPiece's."""
 import importlib.util
 import json
+import math
 import re
 import sys
 import unittest
@@ -27,6 +28,38 @@ def mean_luma(texture: str) -> float:
     return sum(luma) / len(luma)
 
 
+def turned(element: dict, point: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Where an element's rotation puts a point: about x, then y, then z, as the game applies the three."""
+    rotation = element.get("rotation")
+    if not rotation:
+        return point
+    angles = {rotation["axis"]: rotation["angle"]} if "axis" in rotation else {axis: rotation[axis] for axis in "xyz"}
+    x, y, z = (p - o for p, o in zip(point, rotation["origin"]))
+    a, b, c = (math.radians(angles.get(axis, 0)) for axis in "xyz")
+    y, z = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
+    x, z = x * math.cos(b) + z * math.sin(b), -x * math.sin(b) + z * math.cos(b)
+    x, y = x * math.cos(c) - y * math.sin(c), x * math.sin(c) + y * math.cos(c)
+    return tuple(p + o for p, o in zip((x, y, z), rotation["origin"]))
+
+
+def corners(element: dict, height: str) -> list[tuple[float, float, float]]:
+    """The four corners of an element's top (`to`) or bottom (`from`) face, where its rotation puts them."""
+    (x0, _, z0), (x1, _, z1) = element["from"], element["to"]
+    return [turned(element, (x, element[height][1], z)) for x in (x0, x1) for z in (z0, z1)]
+
+
+def looks(variant) -> list[dict]:
+    """The models a blockstate's variant draws: one, or a list to pick from, or the look of a cap_lit stem."""
+    return [entry.get("look", entry) for entry in (variant if isinstance(variant, list) else [variant])]
+
+
+def column_lumas(texture: str) -> list[float]:
+    """The mean brightness of each column of a 16 x 16 block texture, 0 to 1."""
+    pixels = pngio.decode((make.ASSETS / f"textures/block/{texture}.png").read_bytes(), texture).pixels
+    luma = [(0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]) / 255 for i in range(0, len(pixels), 4)]
+    return [sum(luma[x::16]) / 16 for x in range(16)]
+
+
 class FungusModelsTest(unittest.TestCase):
     def test_a_platform_that_rounds_the_last_digit_either_way_makes_the_committed_files(self):
         self.assertEqual([], libm_nudge.failed_checks("fungus/make.py"))
@@ -49,9 +82,9 @@ class FungusModelsTest(unittest.TestCase):
         models = set(make.all_models())
         for block, body in make.blockstates().items():
             for key, variant in body["variants"].items():
-                name = variant["model"].removeprefix("deepcharter:block/giant/")
-                with self.subTest(block=block, state=key):
-                    self.assertIn(name, models)
+                for look in looks(variant):
+                    with self.subTest(block=block, state=key):
+                        self.assertIn(look["model"].removeprefix("deepcharter:block/giant/"), models)
 
     def test_the_glow_is_drawn_on_the_rims_gills_and_tips_and_nowhere_else(self):
         glowing = {name for name, body in make.all_models().items()
@@ -80,9 +113,104 @@ class FungusModelsTest(unittest.TestCase):
         self.assertGreater(faces, 0)
         for texture in ("parasol_gills", "parasol_gills_diagonal"):
             with self.subTest(texture=texture):
-                self.assertGreaterEqual(mean_luma(texture), 0.25)
+                self.assertGreaterEqual(mean_luma(texture), 0.20)
                 # Every gill glows at full light, so a gill lamp stands out by its brighter gills (and its real light).
                 self.assertGreater(mean_luma(texture.replace("gills", "gills_lamp")), mean_luma(texture))
+
+    def test_the_glow_under_a_cap_is_dark_between_the_gills_and_brightest_at_the_rim(self):
+        """#1329: the glow was one even tone. Between two gills it is nearly dark, and from the cap's own gills it steps up to the lip."""
+        for texture in ("parasol_gills", "parasol_gills_diagonal"):
+            with self.subTest(texture=texture):
+                pixels = pngio.decode((make.ASSETS / f"textures/block/{texture}.png").read_bytes(), texture).pixels
+                greens = [pixels[i + 1] for i in range(0, len(pixels), 4)]
+                dark = sum(1 for green in greens if green < 60) / len(greens)
+                self.assertTrue(0.35 <= dark <= 0.65, f"{dark} of it is dark")
+                self.assertGreater(max(greens), 180)
+        rim = column_lumas("parasol_gills_rim")
+        self.assertAlmostEqual(mean_luma("parasol_gills"), sum(rim[:4]) / 4, delta=0.03, msg="the rim's gills start as the cap's end")
+        self.assertGreater(sum(rim[12:]) / 4, 1.6 * sum(rim[:4]) / 4)
+        for name, body in make.all_models().items():
+            if name.startswith("rim_"):
+                self.assertEqual("deepcharter:block/parasol_gills_rim", body["textures"]["gills"], name)
+
+    def test_a_cap_thins_to_its_edge(self):
+        """#1329: the gills under a rim start at the bottom of the cap's own gills, or the bare side of a gill cell shows under them as a
+        dark band a block high, and rise to a lip three pixels thick."""
+        rims = {name: body for name, body in make.all_models().items() if name.startswith("rim_")}
+        self.assertEqual(42, len(rims))
+        for name, body in rims.items():
+            top = next(e for e in body["elements"] if e["faces"].get("up", {}).get("texture") == "#top")
+            gills = next(e for e in body["elements"] if e["faces"].get("down", {}).get("texture") == "#gills")
+            # Outward is east for an edge, and the corner between east and south for a corner.
+            outward = (lambda p: p[0] + p[2]) if name.startswith("rim_corner") else (lambda p: p[0])
+            under, over = sorted(corners(gills, "from"), key=outward), sorted(corners(top, "to"), key=outward)
+            with self.subTest(model=name):
+                for _, y, _ in under[:2]:
+                    self.assertAlmostEqual(0, y, delta=0.1)
+                for (_, low, _), (_, high, _) in zip(under[2:], over[2:]):
+                    self.assertAlmostEqual(3, high - low, delta=0.1)
+
+    def test_no_side_of_a_gill_cell_is_dark_under_the_cap(self):
+        """#1329: beside a rim's corner a wedge of a gill cell's side shows under the cap. Dark, it read as a hole in the glow."""
+        for name, body in make.all_models().items():
+            if name.startswith("gills"):
+                drawn = {side: (face["texture"], element.get("light_emission", 0)) for element in body["elements"]
+                         for side, face in element["faces"].items()}
+                for side in ("north", "south", "east", "west", "down"):
+                    with self.subTest(model=name, side=side):
+                        self.assertEqual(("#gills", 15), drawn[side])
+
+    def test_the_glow_brightens_outward_on_every_rim(self):
+        """The rim's gill texture brightens toward u = 16: that side of the face is the lip's, on an edge and on a corner."""
+        for name, body in make.all_models().items():
+            if not name.startswith("rim_"):
+                continue
+            gills = next(e for e in body["elements"] if e["faces"].get("down", {}).get("texture") == "#gills")
+            face = gills["faces"]["down"]
+            u0, v0, u1, v1 = face["uv"]
+            # The game's order of a down face's corners, and of the texture's under them, a quarter turn a step.
+            (x0, y, z0), (x1, _, z1) = gills["from"], gills["to"]
+            places = [(x0, y, z1), (x0, y, z0), (x1, y, z0), (x1, y, z1)]
+            us = [u0, u0, u1, u1]
+            step = face.get("rotation", 0) // 90
+            outward = (lambda p: p[0] + p[2]) if name.startswith("rim_corner") else (lambda p: p[0])
+            reach = [(outward(turned(gills, place)), us[(i + step) % 4]) for i, place in enumerate(places)]
+            with self.subTest(model=name):
+                self.assertEqual([0, 0, 16, 16], [u for _, u in sorted(reach)])
+
+    def test_a_parasols_foot_is_roots_that_climb_to_the_stem(self):
+        """#1329: the outer ring of the foot was a wedge 6 pixels high, lost in the dark. Each root rises over its own cell, no higher
+        than half a block so a player still walks over it, and climbs on over the tall flare beside it, on a pale texture."""
+        roots = {name: body for name, body in make.all_models().items() if "_low_" in name}
+        self.assertEqual(6, len(roots))
+        heights = set()
+        for name, body in roots.items():
+            tip, middle, inner = body["elements"]
+            peak = max(y for _, y, _ in corners(inner, "to"))
+            heights.add(round(peak, 1))
+            with self.subTest(model=name):
+                self.assertLess(min(y for _, y, _ in corners(tip, "to")), 0.5, "it starts in the floor")
+                self.assertLessEqual(max(y for _, y, _ in corners(middle, "to")), 10)
+                self.assertTrue(8 <= peak <= 18, peak)
+        self.assertGreater(len(heights), 3, "the roots are all of a height")
+        self.assertGreater(mean_luma("parasol_root"), 1.3 * mean_luma("fungal_flare"))
+        # The spires' mound is ringed with the tall flares, which stay as they were.
+        tall = make.all_models()["flare_edge_tall"]
+        self.assertEqual("deepcharter:block/fungal_flare", tall["textures"]["flare"])
+        self.assertAlmostEqual(14, max(y for _, y, _ in corners(tall["elements"][0], "to")), delta=0.1)
+
+    def test_a_stem_is_drawn_in_its_caps_light_and_glows_by_itself_nowhere(self):
+        """#1329: every state of the stem and its ring names the cap_lit model, dimmer than the gills it is lit by."""
+        states = make.blockstates()
+        variants = list(states["parasol_stem"]["variants"].values()) + list(states["parasol_ring"]["variants"].values())
+        self.assertEqual(281, len(variants))
+        for variant in variants:
+            self.assertEqual("deepcharter:cap_lit", variant["fabric:type"])
+            self.assertTrue(8 <= variant["light"] < 15, variant["light"])
+            self.assertTrue(8 <= variant["reach"] <= 16, variant["reach"])
+        for name, body in make.all_models().items():
+            if name.startswith("stem_") or name == "ring":
+                self.assertFalse(any(element.get("light_emission") for element in body["elements"]), name)
 
     def test_the_stem_is_drawn_as_wide_as_the_blocks_bump(self):
         """The stem's widths in the models are the ones GiantFungusBlocks gives its boxes (#1218)."""

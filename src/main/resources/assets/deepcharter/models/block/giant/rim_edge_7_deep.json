@@ -4,7 +4,7 @@
     "top": "deepcharter:block/parasol_cap_top",
     "side": "deepcharter:block/parasol_cap_side",
     "skirt": "deepcharter:block/parasol_rim",
-    "gills": "deepcharter:block/parasol_gills",
+    "gills": "deepcharter:block/parasol_gills_rim",
     "particle": "deepcharter:block/parasol_cap_top"
   },
   "elements": [
@@ -79,12 +79,12 @@
     {
       "from": [
         0,
-        25,
+        0,
         0
       ],
       "to": [
-        21.4709,
-        25,
+        24.2074,
+        0,
         16
       ],
       "faces": {
@@ -102,11 +102,11 @@
       "rotation": {
         "origin": [
           0,
-          25,
+          0,
           8.0
         ],
         "axis": "z",
-        "angle": -27.7585
+        "angle": 38.2902
       },
       "light_emission": 15
     },
