@@ -63,12 +63,12 @@ GitHub's usage-limits table allows 20 concurrent jobs on the Free plan, 40 on Pr
 
 | Run | Jobs | Peak at once |
 | --- | --- | --- |
-| Full `CI` (batch) | plan, compile, 8 tool parts and 3 gate-check jobs, 16 server shards, checks, aggregates | about 10 (shards in waves of 6) |
+| Full `CI` (batch) | plan, compile, 9 tool parts and 3 gate-check jobs, 16 server shards, the 3 checks jobs, aggregates | about 10 (shards in waves of 6) |
 | Full `Client tests` (batch) | changes, compile, 36 client shards, aggregate | 10 (waves of 10) |
 | PR tier, one class changed | plan, 9 tool parts, 3 gate-check jobs, `build-checks`, `build-style` (#2524), `build-health` and 1 server shard, each compiling for itself (no compile job), aggregates; the client suite's changes job and the shards its classes reach | about 17 |
-| PR tier, docs or tools only | plan and the 8 tool parts, aggregates: no Gradle job | about 8 |
+| PR tier, docs or tools only | plan and the 9 tool parts, aggregates: no Gradle job | about 9 |
 
-A batch holds about 20 of the 40 and a PR run 8 to 17, so a batch leaves room for one to two PR runs, and a batch CI takes about 15 minutes (three waves of five-minute client shards). Were the plan Free (20), one batch fills it and the rest queue.
+A batch holds about 20 of the 40 and a PR run 9 to 17, so a batch leaves room for one to two PR runs, and a batch CI takes about 15 minutes (three waves of five-minute client shards). Were the plan Free (20), one batch fills it and the rest queue.
 
 ## Why
 

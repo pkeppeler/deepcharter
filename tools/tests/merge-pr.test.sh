@@ -938,7 +938,7 @@ run_check "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-checks:1
 exited "build-health: skipped with build-checks on a push no Gradle task reads is accepted by --check" 0
 refusal "build-health: skipped with build-checks and no ci-gradle notice is refused" "build-checks did not pass" \
   "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-checks:13:skipped" "build-health:15:skipped")"
-# checkstyleGametest runs in its own `build-style` job (#2524), under the same rule as build-health.
+# checkstyleGametest and Spotless run in their own `build-style` job (#2524), under the same rule as build-health.
 st_specs=("${bh_specs[@]}" "build-style:17:success")
 run_script "STUB_RUNS=$(runs "${st_specs[@]}")"
 exited "build-style: passing beside the other checks jobs and the shards merges" 0

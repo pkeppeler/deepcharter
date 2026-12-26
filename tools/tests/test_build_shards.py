@@ -60,7 +60,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
         self.assertIn("name: build-health\n", job("health"))
 
     def test_a_gradle_call_that_does_not_run_as_written_fails(self):
-        run = "      - run: tools/ci-gradle-resolve.sh checkstyleGametest ${{ steps.compiled.outputs.skip }}\n"
+        run = "      - run: tools/ci-gradle-resolve.sh checkstyleGametest spotlessCheck ${{ steps.compiled.outputs.skip }}\n"
         checks = "-x buildHealth ${{ steps.compiled.outputs.skip }}"
         shard = '          tools/ci-gradle-resolve.sh runGameTest "${args[@]}" $SKIP_COMPILE\n'
         plants = {

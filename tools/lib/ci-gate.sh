@@ -159,7 +159,7 @@ check_ci_gate() {
   # before #1327 ran one `build` job that merged main itself, has no such run, and its notice alone decides. Once any of them ran
   # (even a never-started template one), build-checks and at least one shard must pass and no shard may be only skipped, so an
   # aggregate pass never stands in for jobs that did not run. buildHealth runs in its own `build-health` job since #2020, and
-  # checkstyleGametest in `build-style` since #2524: CI from before has none, and once the head has a run of one, it is held to the
+  # checkstyleGametest and Spotless in `build-style` since #2524: CI from before has none, and once the head has a run of one, it is held to the
   # same rule as build-checks.
   ci_gradle=
   gradle_checks=(build-checks)

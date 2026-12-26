@@ -6,7 +6,7 @@ status: accepted
 
 Amended 2026-12-06 (#2020, [ADR 0176](0176-build-checks-runs-as-two-jobs-and-a-game-java-push-takes-the-compile-jobs-output.md)): `build-checks` reached the job limit, so `buildHealth` runs in its own `build-health` job, and both have a budget in `gradle/ci-budget.txt` that `tools/tests/test_ci_budget.py` scales with the Java in the tree.
 
-Amended 2026-12-26 (#2524, [ADR 0176](0176-build-checks-runs-as-two-jobs-and-a-game-java-push-takes-the-compile-jobs-output.md)): `checkstyleGametest` runs in a third checks job, `build-style`, and `gradle/ci-budget.txt` holds the three jobs' seconds, measured again; the two rows of 2026-12-06 below are the figures of that day.
+Amended 2026-12-26 (#2524, [ADR 0176](0176-build-checks-runs-as-two-jobs-and-a-game-java-push-takes-the-compile-jobs-output.md)): `checkstyleGametest` and Spotless run in a third checks job, `build-style`, and `gradle/ci-budget.txt` holds the three jobs' seconds, measured again; the two rows of 2026-12-06 below are the figures of that day.
 
 Exception 2026-11-30, the user's (PR #1800): a PR push that changes the Java of `src/main`, `src/client` or `src/gametest` may take 6 to 7 minutes to green, because its client shards wait for the compile job's output ([ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md)). Since #1801 overlapped their setup with it, such a push measures about 5 to 6 minutes. The 5-minute job limit has no exception.
 

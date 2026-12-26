@@ -256,15 +256,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ needs.compile.result == 'success' }}
-      - run: tools/ci-gradle-resolve.sh build -x runGameTest -x checkstyleGametest -x buildHealth ${{ steps.compiled.outputs.skip }}
+      - run: tools/ci-gradle-resolve.sh build -x runGameTest -x checkstyleGametest -x spotlessCheck -x buildHealth ${{ steps.compiled.outputs.skip }}
       # The client run tasks never run on Linux. A dry run with the lock forced on still checks that
       # they serialize into the configuration cache (gradle/clientlock.gradle.kts).
       - run: ./gradlew runClient runClientGameTest runPlay --dry-run --configuration-cache
         env:
           DEEPCHARTER_CLIENT_LOCK: "1"
 
-  # Checkstyle of the gametest source set apart from build-checks (#2524, ADR 0176): the longest task of the build's checks, one thread
-  # over two thirds of the Java. Selected, skipped and cached as build-health is.
+  # Checkstyle of the gametest source set and Spotless apart from build-checks (#2524, ADR 0176): the first is the longest task of the
+  # build's checks, one thread over two thirds of the Java, and the second fits beside it. Selected, skipped and cached as build-health is.
   style:
     name: build-style
     needs: [setup, plan, compile]
@@ -298,7 +298,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: true
-      - run: tools/ci-gradle-resolve.sh checkstyleGametest ${{ steps.compiled.outputs.skip }}
+      - run: tools/ci-gradle-resolve.sh checkstyleGametest spotlessCheck ${{ steps.compiled.outputs.skip }}
 
   # buildHealth (the dependency-analysis plugin, part of check) apart from build-checks (#2020, ADR 0176): it reads the bytecode of every
   # source set, and with the gametest checkstyle beside it the one job ran to the five-minute limit. Selected and skipped as build-checks
