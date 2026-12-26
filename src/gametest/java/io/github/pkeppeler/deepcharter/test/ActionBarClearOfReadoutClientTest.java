@@ -441,7 +441,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Over a full page of chat the line's rows lie on an opaque fill that runs from the left edge, or the readout beside the line, as far as chat does.
+     * Over a full page of chat the line's rows lie on an opaque fill that runs from the left edge, or the readout
+     * beside the line, as far as chat does.
      */
     private static List<String> fullChatProblems(Minecraft client, String mode) {
         int width = client.getWindow().getGuiScaledWidth();

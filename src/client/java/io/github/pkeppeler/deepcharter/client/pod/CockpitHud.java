@@ -1043,7 +1043,7 @@ public final class CockpitHud {
         return packed;
     }
 
-    /** A row for each of {@code cells}, the shortest moved beside another until there are no more than {@code maxRows}. */
+    /** A row for each of {@code cells}; the shortest then share rows until no more than {@code maxRows} are left. */
     private static List<Row> packed(List<Cell> cells, int maxRows, int widest, Font font, CockpitLook look) {
         List<Row> rows = new ArrayList<>(
                 cells.stream().map(cell -> new Row(List.of(cell))).toList());
