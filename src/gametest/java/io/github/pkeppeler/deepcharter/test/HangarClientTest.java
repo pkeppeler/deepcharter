@@ -1,9 +1,12 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarScrapScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
@@ -24,6 +27,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -31,8 +35,10 @@ import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HangarViews;
+import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +48,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -49,8 +56,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -121,6 +130,8 @@ public class HangarClientTest implements FabricClientGameTest {
             aPodLostAboveGroundIsSaidToBe(context);
             onlyADeepWreckAsksForAFullCan(context);
             theRestoreNamesThePriceOfTheWreckBesideTheConsole(context);
+            theScrapQuestionSaysWhatEndsWithThePod(context);
+            oneClickScrapsNothing(context, singleplayer.getServer());
             aRefusedPressIsReadOnTheScreen(context, singleplayer.getServer());
             context.setScreen(() -> null);
         }
@@ -144,7 +155,7 @@ public class HangarClientTest implements FabricClientGameTest {
                     .filter(button -> button.getMessage().getString().equals(plain))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("no " + plain + " button")));
-            screen.update(view(HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS)));
+            screen.take(view(HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS)));
             return screen.getFocused() instanceof Button button
                     ? button.getMessage().getString()
                     : String.valueOf(screen.getFocused());
@@ -193,6 +204,7 @@ public class HangarClientTest implements FabricClientGameTest {
                         "A BARE BADGER"),
                 prospector,
                 List.of("PROSPECTOR-0001", "3 OF 3", writeOff, deepest, "IT IS HOME", restore));
+        // A refusal has its own field in the view, and a press that was done a notice.
         List<List<Component>> answers = List.of(
                 List.of(),
                 List.of(Component.translatable("deepcharter.hangar.refusal.bay_full_pod")),
@@ -201,16 +213,17 @@ public class HangarClientTest implements FabricClientGameTest {
                         "screen.deepcharter.hangar.write_off.done_before_bay", "PROSPECTOR-0009", "PROSPECTOR-0010")));
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
             for (List<Component> answer : answers) {
-                context.setScreen(() -> new HangarWriteOffScreen(new TerminalView(
-                        BlockPos.ZERO,
-                        HangarTerminal.TYPE.id(),
-                        Optional.<TerminalFeature>of(HangarViews.losing(all, Optional.empty())),
-                        answer,
-                        PodChoice.NONE)));
+                openAnswered(
+                        context,
+                        () -> new HangarWriteOffScreen(view(HangarViews.losing(all, Optional.empty()))),
+                        HangarViews.losing(all, Optional.empty()),
+                        answer);
                 HangarWriteOffScreen screen =
                         context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
                 context.runOnClient(client -> screen.resize(size[0], size[1]));
                 for (HangarView.Lost pod : List.of(mole, badger, prospector, mole)) {
+                    // A refusal is left behind when the page turns, so each pod's press is answered again.
+                    context.runOnClient(client -> answer(screen, HangarViews.losing(all, Optional.empty()), answer));
                     List<String> parts = new ArrayList<>(says.get(pod));
                     // With an answer of the console over them, these give way on the smallest GUI.
                     if (answer.isEmpty()) {
@@ -253,12 +266,7 @@ public class HangarClientTest implements FabricClientGameTest {
                             "PROSPECTOR-0010")))) {
                 for (boolean asked : new boolean[] {false, true}) {
                     HangarView losses = asked ? HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS) : before;
-                    context.setScreen(() -> new HangarWriteOffScreen(new TerminalView(
-                            BlockPos.ZERO,
-                            HangarTerminal.TYPE.id(),
-                            Optional.<TerminalFeature>of(losses),
-                            answer,
-                            PodChoice.NONE)));
+                    openAnswered(context, () -> new HangarWriteOffScreen(view(losses)), losses, answer);
                     HangarWriteOffScreen screen =
                             context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
                     context.runOnClient(client -> screen.resize(size[0], size[1]));
@@ -323,6 +331,29 @@ public class HangarClientTest implements FabricClientGameTest {
         }
     }
 
+    /** Opens {@code screen}, and then answers it as the server does: an answer finds a page that is open. */
+    private static void openAnswered(
+            ClientGameTestContext context,
+            Supplier<? extends TerminalViewScreen> screen,
+            HangarView asks,
+            List<Component> answer) {
+        context.setScreen(screen::get);
+        context.runOnClient(client -> answer(ClientSession.screen(client, TerminalViewScreen.class), asks, answer));
+    }
+
+    private static void answer(TerminalViewScreen screen, HangarView losses, List<Component> answer) {
+        boolean refused = answer.stream()
+                .anyMatch(line -> line.getContents() instanceof TranslatableContents text
+                        && text.getKey().contains(".refusal."));
+        TerminalView view = new TerminalView(
+                BlockPos.ZERO,
+                HangarTerminal.TYPE.id(),
+                Optional.<TerminalFeature>of(losses),
+                refused ? List.of() : answer,
+                PodChoice.NONE);
+        screen.take(refused ? view.refusing(answer.getFirst()) : view);
+    }
+
     private static HangarView.Lost lost(
             Chassis chassis, String serial, boolean own, boolean gone, HangarView.@Nullable Lies lies) {
         return new HangarView.Lost(
@@ -335,7 +366,7 @@ public class HangarClientTest implements FabricClientGameTest {
                 Optional.ofNullable(lies));
     }
 
-    private static Optional<String> termsProblem(HangarWriteOffScreen screen, List<String> parts) {
+    private static Optional<String> termsProblem(Screen screen, List<String> parts) {
         List<Button> buttons = ClientChecks.buttons(screen);
         List<DrawnText.Drawn> drawn = DrawnText.of(screen);
         String said = String.join(" ", drawn.stream().map(DrawnText.Drawn::text).toList());
@@ -368,17 +399,7 @@ public class HangarClientTest implements FabricClientGameTest {
      * back while the screen was open. The list is the server's again after each (#2419).
      */
     private static void aRefusedPressIsReadOnTheScreen(ClientGameTestContext context, TestServerContext server) {
-        BlockPos console = server.computeOnServer(world -> {
-            TownPowers.switchOn(world);
-            BlockPos at =
-                    HangarConsole.find(world).orElseThrow(() -> new AssertionError("the colony has no hangar console"));
-            ServerPlayer player = world.getPlayerList().getPlayers().getFirst();
-            player.setPermanentlyInvulnerable(true);
-            Vec3 before = Vec3.atBottomCenterOf(at.west(2));
-            player.teleportTo(world.overworld(), before.x, before.y, before.z, Set.of(), 0f, 0f, true);
-            return at;
-        });
-        ClientWait.arrived(context, server);
+        BlockPos console = standAtTheConsole(context, server);
         UUID lost = server.computeOnServer(world -> {
             PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, world.overworld());
             // On the street before the bay's door, clear of its places.
@@ -405,6 +426,16 @@ public class HangarClientTest implements FabricClientGameTest {
         HangarScreen hangar = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
         press(context, hangar, "WRITE OFF: $");
         ClientWait.screen(context, HangarWriteOffScreen.class);
+        HangarWriteOffScreen first =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
+        press(context, first, "WRITE OFF: $");
+        awaitButton(context, first, "CONFIRM: $");
+        context.clickScreenButton("BACK");
+        ClientWait.screen(context, HangarScreen.class);
+        HangarScreen left = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+        press(context, left, "WRITE OFF: $");
+        ClientWait.screen(context, HangarWriteOffScreen.class);
+        requireUnasked(context, "WRITE OFF: $", "BACK after the first write-off press");
         HangarWriteOffScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
         press(context, screen, "WRITE OFF: $");
@@ -422,6 +453,263 @@ public class HangarClientTest implements FabricClientGameTest {
         press(context, screen, "CONFIRM: $");
         awaitSaid(context, screen, "written off or brought home already");
         awaitSaid(context, screen, "NO WRECK OF YOURS");
+    }
+
+    /**
+     * The scrap question names the pod, what drops, where the hold goes, what restoring costs instead, and what ends:
+     * the next Mole's price, or that a bigger chassis is gone for good. All of it, with every part fitted, is whole at
+     * both sizes, with the console's longest answer over it and while the second press may come (#2499).
+     */
+    private static void theScrapQuestionSaysWhatEndsWithThePod(ClientGameTestContext context) {
+        List<HangarView.Part> drill = List.of(new HangarView.Part(ComponentTrack.DRILL, 2));
+        String restore = "$" + Money.format(HangarPrices.restoringOwn(HangarViews.DEEP));
+        String next = "$" + Money.format(HangarPrices.newMole(HangarViews.DEEP));
+        String found = "$" + Money.format(HangarPrices.restoring(Chassis.PROSPECTOR));
+        // Every part is named where there is room, and counted where there is not: either way it says they drop.
+        String all = "AT THE WRECK";
+        String gone = "WILL BE GONE FOR GOOD: THE HANGAR SELLS NO ";
+        record Shown(HangarView.Scrap wreck, List<String> says) {}
+        List<Shown> shown = List.of(
+                new Shown(
+                        HangarViews.scrap(Chassis.MOLE, true, drill, HangarView.Place.YOURS),
+                        List.of("MOLE-0001", "DRILL TIER 2", "YOUR PACK", restore, "YOUR NEXT MOLE COSTS " + next)),
+                new Shown(
+                        HangarViews.scrap(Chassis.MOLE, true, List.of(), HangarView.Place.MEMBERS),
+                        List.of("NOTHING DROPS", "YOUR PACK", restore, "PILOT'S NEXT MOLE COSTS " + next)),
+                new Shown(
+                        HangarViews.scrap(Chassis.PROSPECTOR, true, HangarViews.allParts(), HangarView.Place.NONE),
+                        List.of("PROSPECTOR-0001 " + gone + "PROSPECTOR", "YOUR PACK", restore)),
+                new Shown(
+                        HangarViews.withCrewPack(
+                                HangarViews.scrap(Chassis.MOLE, true, drill, HangarView.Place.MEMBERS)),
+                        List.of("ITS HOLD GOES TO YOUR PACK", "A CREW PACK GOES BACK TO ITS OWNER", restore)),
+                new Shown(
+                        HangarViews.scrap(Chassis.PROSPECTOR, false, drill, HangarView.Place.NONE),
+                        List.of("DRILL TIER 2", found, "EINSTEINIUM", gone)),
+                new Shown(
+                        HangarViews.scrap(Chassis.BADGER, true, HangarViews.allParts(), HangarView.Place.NONE),
+                        List.of("BADGER-0001 " + gone + "BADGER", all, restore)));
+        Component answer = Component.translatable("deepcharter.hangar.refusal.scrap_not_asked");
+        for (int[] size : new int[][] {{854, 480}, {427, 240}, {320, 240}}) {
+            for (Shown one : shown) {
+                for (int ticks : new int[] {0, HangarView.ARM_WINDOW_TICKS}) {
+                    for (List<Component> notices : List.of(List.<Component>of(), List.of(answer))) {
+                        HangarView asks = HangarViews.scrapping(one.wreck(), ticks);
+                        openAnswered(context, () -> new HangarScrapScreen(view(asks)), asks, notices);
+                        HangarScrapScreen screen = context.computeOnClient(
+                                client -> ClientSession.screen(client, HangarScrapScreen.class));
+                        context.runOnClient(client -> screen.resize(size[0], size[1]));
+                        List<String> parts = new ArrayList<>(one.says());
+                        if (ticks > 0) {
+                            parts.add("PRESS CONFIRM WITHIN ");
+                        }
+                        // The loss is read first. A Mole, which can be bought again, is never said to be gone.
+                        boolean mole = one.wreck().restore().chassis().equals(Chassis.MOLE);
+                        String words = context.computeOnClient(client -> said(screen));
+                        ClientChecks.require(
+                                mole
+                                        ? !words.contains("GONE FOR GOOD")
+                                        : words.indexOf("GONE FOR GOOD") < words.indexOf("PAYS NO MONEY"),
+                                "the loss of " + one.wreck().restore() + " reads: " + words);
+                        ClientChecks.requireNone(
+                                "the scrap of " + one.wreck().restore() + " at " + size[0] + " by " + size[1]
+                                        + ", asked " + (ticks > 0) + ", with " + notices,
+                                context.computeOnClient(client -> termsProblem(screen, parts)));
+                    }
+                }
+            }
+        }
+        // With nothing to scrap, the screen says why and offers no press but the way back.
+        context.setScreen(() -> new HangarScrapScreen(view(HangarViews.scrapping(HangarView.Scrapping.NOTHING))));
+        HangarScrapScreen none =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
+        String said = context.computeOnClient(client -> said(none));
+        ClientChecks.require(
+                said.contains("NO WRECK") && onlyBack(context, none),
+                "with no wreck the question should say why and only lead back: " + said);
+        // With an answer of the console over it, that is the one reason said.
+        HangarView nothing = HangarViews.scrapping(HangarView.Scrapping.NOTHING);
+        openAnswered(
+                context,
+                () -> new HangarScrapScreen(view(nothing)),
+                nothing,
+                List.of(Component.translatable("deepcharter.hangar.refusal.scrap_restored")));
+        HangarScrapScreen refused =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
+        String answered = context.computeOnClient(client -> said(refused));
+        ClientChecks.require(
+                answered.contains("has been restored") && !answered.contains("NO WRECK") && onlyBack(context, refused),
+                "a refused question should give one reason and lead back: " + answered);
+    }
+
+    private static boolean onlyBack(ClientGameTestContext context, Screen screen) {
+        return context.computeOnClient(client -> ClientChecks.buttons(screen).stream()
+                .map(button -> button.getMessage().getString())
+                .toList()
+                .equals(List.of("BACK")));
+    }
+
+    /**
+     * SCRAP destroys a pod, so the first click only opens the question: the wreck stands after it, after CANCEL, after
+     * Escape and after the question's own first press, and goes with the confirm (#2499).
+     */
+    private static void oneClickScrapsNothing(ClientGameTestContext context, TestServerContext server) {
+        BlockPos console = standAtTheConsole(context, server);
+        UUID wreck = server.computeOnServer(world -> {
+            PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, world.overworld());
+            pod.setPos(Vec3.atBottomCenterOf(console.east(6)));
+            PodComponents.register(
+                    pod,
+                    Charters.charterOfOrThrow(
+                                    world,
+                                    world.getPlayerList()
+                                            .getPlayers()
+                                            .getFirst()
+                                            .getUUID())
+                            .orElseThrow()
+                            .id());
+            world.overworld().addFreshEntity(pod);
+            pod.damageHull(pod.maxHull());
+            return pod.getUUID();
+        });
+        String serial = server.computeOnServer(
+                world -> PodComponents.registration(Hangar.podOf(world, wreck).orElseThrow())
+                        .orElseThrow()
+                        .serial());
+        context.setScreen(() -> null);
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+        ClientWait.screen(context, HangarScreen.class);
+        openScrap(context);
+        // tick-wait: a press that scraps has reached the server and come back by now
+        context.waitTicks(HangarView.CONFIRM_DELAY_TICKS);
+        requireStands(server, wreck, "one click on SCRAP took the wreck apart without asking");
+        context.clickScreenButton("CANCEL");
+        ClientWait.screen(context, HangarScreen.class);
+        openScrap(context);
+        RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
+        ClientWait.screen(context, HangarScreen.class);
+        HangarScrapScreen question = openScrap(context);
+        press(context, question, "SCRAP " + serial);
+        awaitButton(context, question, "CONFIRM: SCRAP " + serial);
+        requireStands(server, wreck, "the question's first press took the wreck apart");
+        context.clickScreenButton("CANCEL");
+        ClientWait.screen(context, HangarScreen.class);
+        HangarScrapScreen again = openScrap(context);
+        requireUnasked(context, "SCRAP " + serial, "CANCEL after the first press");
+        press(context, again, "SCRAP " + serial);
+        awaitButton(context, again, "CONFIRM: SCRAP " + serial);
+        RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
+        ClientWait.screen(context, HangarScreen.class);
+        HangarScrapScreen last = openScrap(context);
+        requireUnasked(context, "SCRAP " + serial, "Escape after the first press");
+        leftQuestionDoesNotComeBack(context, console, last, "SCRAP " + serial);
+        HangarScrapScreen fresh = openScrap(context);
+        press(context, fresh, "SCRAP " + serial);
+        // tick-wait: the server ignores a second press this soon after the first, as a double click
+        context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
+        // A double click confirms once: the second would be refused, beside the news of the first (#2431).
+        awaitButton(context, fresh, "CONFIRM: SCRAP " + serial);
+        double[] at = context.computeOnClient(client -> {
+            Button confirm = button(fresh, "CONFIRM: SCRAP " + serial).orElseThrow();
+            return new double[] {confirm.getX() + confirm.getWidth() / 2.0, confirm.getY() + confirm.getHeight() / 2.0};
+        });
+        ClientCursor.moveTo(context, at[0], at[1]);
+        context.runOnClient(client -> {
+            for (int action : new int[] {
+                InputConstants.PRESS, InputConstants.RELEASE, InputConstants.PRESS, InputConstants.RELEASE
+            }) {
+                client.mouseHandler.onButton(
+                        client.getWindow().handle(), new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0), action);
+            }
+        });
+        awaitSaid(context, fresh, serial + " scrapped");
+        ClientChecks.require(
+                context.computeOnClient(client -> button(fresh, "BACK").isPresent()
+                        && button(fresh, "CANCEL").isEmpty()
+                        && !said(fresh).contains("WRITE YOURS OFF")),
+                "after a scrap there is nothing to cancel or to write off: "
+                        + context.computeOnClient(client -> said(fresh)));
+        // tick-wait: a second press would have been answered by now
+        context.waitTicks(20);
+        ClientChecks.require(
+                context.computeOnClient(client -> fresh.refusal().isEmpty()), "a scrap that was done refuses nothing");
+        ClientChecks.require(
+                server.computeOnServer(world -> Hangar.podOf(world, wreck).isEmpty()),
+                "the confirmed scrap should have taken the wreck");
+        context.clickScreenButton("BACK");
+        ClientWait.screen(context, HangarScreen.class);
+        openScrap(context);
+        ClientChecks.require(
+                context.computeOnClient(client ->
+                        !said(Objects.requireNonNull(client.gui.screen())).contains(serial + " scrapped")),
+                "a question just opened should not carry the last scrap's line");
+        context.setScreen(() -> null);
+    }
+
+    private static void awaitButton(ClientGameTestContext context, Screen screen, String label) {
+        ClientWait.until(
+                context, "the button " + label, client -> button(screen, label).isPresent(), client -> said(screen));
+    }
+
+    /** A question just opened offers the first press, whatever was asked before it was left. */
+    private static void requireUnasked(ClientGameTestContext context, String first, String after) {
+        List<String> labels = context.computeOnClient(
+                client -> ClientChecks.buttons(Objects.requireNonNull(client.gui.screen())).stream()
+                        .map(button -> button.getMessage().getString())
+                        .toList());
+        ClientChecks.require(
+                labels.stream().anyMatch(label -> label.startsWith(first))
+                        && labels.stream().noneMatch(label -> label.startsWith("CONFIRM")),
+                after + " should leave nothing asked, the buttons are " + labels);
+    }
+
+    /**
+     * Leaving a question after its first press takes the press back without an answer, so with both pages closed before
+     * the server has read it, no page comes back over the game. The console's page is open again afterwards.
+     */
+    private static void leftQuestionDoesNotComeBack(
+            ClientGameTestContext context, BlockPos console, HangarScrapScreen question, String first) {
+        press(context, question, first);
+        awaitButton(context, question, "CONFIRM: " + first);
+        context.runOnClient(client -> {
+            question.onClose();
+            Objects.requireNonNull(client.gui.screen(), "leaving a question shows the console")
+                    .onClose();
+        });
+        // tick-wait: an answer to the press taken back would have arrived by now
+        context.waitTicks(20);
+        String open = context.computeOnClient(client -> String.valueOf(client.gui.screen()));
+        ClientChecks.require(open.equals("null"), "no page should be open after both were closed, " + open + " is");
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+        ClientWait.screen(context, HangarScreen.class);
+    }
+
+    private static HangarScrapScreen openScrap(ClientGameTestContext context) {
+        HangarScreen hangar = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+        press(context, hangar, "SCRAP WRECK");
+        ClientWait.screen(context, HangarScrapScreen.class);
+        return context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
+    }
+
+    private static void requireStands(TestServerContext server, UUID wreck, String what) {
+        ClientChecks.require(
+                server.computeOnServer(world -> Hangar.podOf(world, wreck).isPresent()), what);
+    }
+
+    /** Powers the town and stands the player beside the hangar console, unhurt; where the console is. */
+    private static BlockPos standAtTheConsole(ClientGameTestContext context, TestServerContext server) {
+        BlockPos console = server.computeOnServer(world -> {
+            TownPowers.switchOn(world);
+            BlockPos at =
+                    HangarConsole.find(world).orElseThrow(() -> new AssertionError("the colony has no hangar console"));
+            ServerPlayer player = world.getPlayerList().getPlayers().getFirst();
+            player.setPermanentlyInvulnerable(true);
+            Vec3 before = Vec3.atBottomCenterOf(at.west(2));
+            player.teleportTo(world.overworld(), before.x, before.y, before.z, Set.of(), 0f, 0f, true);
+            return at;
+        });
+        ClientWait.arrived(context, server);
+        return console;
     }
 
     private static Optional<Button> button(Screen screen, String label) {
@@ -445,7 +733,7 @@ public class HangarClientTest implements FabricClientGameTest {
         context.clickScreenButton(whole);
     }
 
-    private static void awaitSaid(ClientGameTestContext context, HangarWriteOffScreen screen, String line) {
+    private static void awaitSaid(ClientGameTestContext context, Screen screen, String line) {
         ClientWait.until(
                 context,
                 "the screen to say '" + line + "'",
@@ -453,7 +741,7 @@ public class HangarClientTest implements FabricClientGameTest {
                 client -> said(screen));
     }
 
-    private static String said(HangarWriteOffScreen screen) {
+    private static String said(Screen screen) {
         return String.join(
                 " ", DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList());
     }

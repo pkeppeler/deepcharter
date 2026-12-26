@@ -76,7 +76,6 @@
   "screen.deepcharter.contract.outposts.shared": "OUTPOSTS SHARED.",
   "screen.deepcharter.contract.outposts.toggle_off": "OUTPOSTS: PRIVATE",
   "screen.deepcharter.contract.outposts.toggle_on": "OUTPOSTS: SHARED",
-  "screen.deepcharter.contract.refused": "REFUSED: %s",
   "screen.deepcharter.contract.revive": "REVIVE: %s",
   "screen.deepcharter.contract.shown": "%s OF %s SHOWN",
   "screen.deepcharter.contract.status.applicant": "YOUR APPLICATION TO %s IS PENDING.",
