@@ -67,6 +67,7 @@ import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -1156,6 +1157,8 @@ public class ObjectiveLineTest {
         scene(helper, scene -> {
             ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
             PodEntity tug = buyTug(helper, scene);
+            // It hangs over the town, and would fall and lie there as a wreck for the tests after this one.
+            TestCleanups.onFinish(helper, scene.mole()::discard);
             ObjectiveLines.observe(scene.server(), scene.player());
             BlockPos out = hangarAnchor(helper).above(200);
             scene.mole().setStranded(true);
