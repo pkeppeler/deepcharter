@@ -373,7 +373,7 @@ final class UndertowFight {
                 continue;
             }
             if (pod.drilling() || !isOpen(blocks, mouth, pod.getBoundingBox().getCenter())) {
-                signs.put(pod, Signs.of(Does.SHELTERED));
+                signs.put(pod, Signs.SHELTERED);
                 continue;
             }
             idle = 0;
@@ -387,8 +387,7 @@ final class UndertowFight {
                 return;
             }
             if (carry(level, pod, flow)) {
-                // It sees the mouth over the lip of a hollow, such as a charge's: the water lifts it out, against its
-                // fall.
+                // It sees the mouth over the lip of a hollow, such as a charge's: the water lifts it out as it falls.
                 carry(level, pod, new Vec3(0, LIFT, 0));
                 pod.setDeltaMovement(pod.getDeltaMovement().multiply(1, 0, 1));
             }
@@ -593,7 +592,7 @@ final class UndertowFight {
                 continue;
             }
             if (pod.drilling() || !isOpen(blocks, mouth, pod.getBoundingBox().getCenter())) {
-                signs.put(pod, Signs.of(Does.SHELTERED));
+                signs.put(pod, Signs.SHELTERED);
             } else if (!throwing) {
                 Vec3 out = across(pod.position().subtract(mouth)).scale(tuning.speed() / 4);
                 signs.put(pod, flowing(pod, Does.GATHERS, out, seconds(tuning.warnTicks() - since)));

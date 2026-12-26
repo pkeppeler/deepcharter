@@ -57,6 +57,7 @@ public final class UndertowSigns {
      */
     public record Signs(Does does, Vec3 flow, int coils, int seconds) {
         public static final Signs NONE = new Signs(Does.NOTHING, Vec3.ZERO, 0, 0);
+        static final Signs SHELTERED = new Signs(Does.SHELTERED, Vec3.ZERO, 0, 0);
         private static final StreamCodec<ByteBuf, Signs> STREAM = StreamCodec.composite(
                 Does.STREAM,
                 Signs::does,
@@ -67,10 +68,6 @@ public final class UndertowSigns {
                 ByteBufCodecs.VAR_INT,
                 Signs::seconds,
                 Signs::new);
-
-        static Signs of(Does does) {
-            return new Signs(does, Vec3.ZERO, 0, 0);
-        }
     }
 
     public static final AttachmentType<Versioned<Signs>> SIGNS = AttachmentRegistry.create(

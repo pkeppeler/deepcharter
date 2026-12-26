@@ -157,6 +157,7 @@ public final class Undertow {
      * down. Asking wakes it there and tells them why. What lies in the Basin and gates the upgrade ladder asks this
      * before it is broken or picked up.
      */
+    // test-seam: the Lymphium that it guards comes with the Hauler (#2550), whose PR calls this
     public static boolean guards(ServerPlayer taker, BlockPos at) {
         ServerLevel level = taker.level();
         MinecraftServer server = level.getServer();

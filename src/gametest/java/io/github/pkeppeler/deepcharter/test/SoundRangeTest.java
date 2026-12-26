@@ -189,9 +189,8 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_DRIFTER_BURST, 16.8f);
         FADES.put(DeepSound.TOOL_WINCH, 19.2f);
         FADES.put(DeepSound.STALK_COLLAPSE, 19.2f);
-        // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it lies,
-        // some
-        // 20 blocks from the pod it draws, to the crewmate's pod beyond.
+        // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it
+        // lies, some 20 blocks from the pod it draws, to the crewmate's pod beyond.
         FADES.put(DeepSound.CREATURE_UNDERTOW_STIR, 80f);
         FADES.put(DeepSound.CREATURE_UNDERTOW_SINK, 80f);
         FADES.put(DeepSound.CREATURE_UNDERTOW_DRAW, 38.4f);
