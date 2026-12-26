@@ -124,6 +124,8 @@ def _values(expression, text):
     if record := re.fullmatch(r"(\w+)\.DEFAULT\.(\w+)\(\)", expression):
         [path] = MAIN.rglob(f"{record[1]}.java")
         return {tuned(path.relative_to(MAIN), record[1], record[2])}
+    if other := re.fullmatch(r"([A-Z]\w+)\.([A-Z_\d]+)", expression):  # Another class's constant.
+        return set().union(*(_values(other[2], path.read_text()) for path in MAIN.rglob(f"{other[1]}.java")))
     if re.fullmatch(r"\w+", expression):
         return set().union(*(_values(given, text) for given in re.findall(rf"^[ \w]*\b{expression} = ([^;]+);", text, re.M)))
     return set()
@@ -160,10 +162,10 @@ def server_calls():
                 continue
             event = events[arguments[at].split(".")[1]]
             # playSound(..., event, source, volume, pitch); SoundPackets.playTo(player, sound, source, pitch); SpacedSounds.play(..., sound, volume,
-            # pitch, gap), or (..., sound, source) at an entity, which plays at 1 and 1.
+            # pitch, gap), or (..., sound, source, volume, pitch, gap) at a point, or (..., sound, source) at an entity, which plays at 1 and 1.
             entity = call[1] == "playSound" and len(arguments) <= at + 3 and at == 0  # Entity.playSound(event, volume, pitch): no source
             tail = arguments[at + 1 if entity else at + 2 :]
-            spaced = arguments[at + 1 : at + 3] if len(arguments) - at == 4 else ["1", "1"]
+            spaced = {4: arguments[at + 1 : at + 3], 5: arguments[at + 2 : at + 4]}.get(len(arguments) - at, ["1", "1"])
             volume, pitch = {"playSound": tail or ["1", "1"], "playTo": ["1", *(tail or ["1"])], "SpacedSounds.play": spaced}[call[1]]
             volumes = _values(volume, text)
             assert volumes, f"{source.name}: the volume of {event}, {volume}, is not one this can read"
@@ -544,7 +546,7 @@ class OwnCuesTest(unittest.TestCase):
                 "fuel.refuel", "repair.nanobots", "scanner.ping", "ui.confirm", "terminal.teleport", "cave_in.bolt", "cargo.jettison", "cave_in.creak",
                 "cave_in.shatter", "grain.tighten", "grain.squeeze", "grain.soak", "drill.skate", "tool.winch", "tool.bolt_shot", "tool.throw", "tool.decoy",
                 "light.flare", "pod.hull_burning", "pod.lining_place", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low", "creature.alarm_drone",
-                "creature.drifter_burst",
+                "creature.drifter_burst", "creature.hush_hold", "creature.hush_let_go",
             )
         },
         "cargo.collect": called("cargo.collect", 1.0),
@@ -698,6 +700,13 @@ class OwnCuesTest(unittest.TestCase):
         ).stderr
         loudest = max(float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report))
         return loudest, float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", report)[-1])
+
+    def test_the_hush_closes_on_a_pod_under_the_hull_alarm_and_over_the_drill(self):
+        # The alarm says that the hull is about to go, which the hold may bring about: it stays the louder (#920).
+        hold = self.as_called("creature.hush_hold")
+        self.assertLess(hold, self.as_called(self.HULL_ALARM) - 1)
+        self.assertGreater(hold, max(self.loudest(loop) for loop in self.DRILLS))
+        self.assertGreater(hold, self.loudest("creature.limpet_knock"))  # What may be on the same hull, and is less urgent.
 
     def test_a_sound_that_repeats_does_not_pile_up_on_itself(self):
         # Each at the shortest interval its tuning gives. The roof's creak, every 10 ticks, once summed to more than the hull alarm (#2448).

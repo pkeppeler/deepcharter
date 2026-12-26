@@ -144,6 +144,37 @@ The same commit reads 1.540x with 4 worlds and 0.998x with 12, and nearly all of
 | Layer 1 and `tall_layer` | 0.109, 0.101 |
 | All five bands, no `tall_layer` | 0.071, 0.069 |
 
-More warm-up would not help: beside `tall_layer`, layer 1 is cheapest in the first round and dearer after it. That the JVM compiles the shared generator code for the world that runs most of it is a guess; no profile was taken. [#2522](https://github.com/pkeppeler/deepcharter/issues/2522) weighs pairs without `tall_layer`.
+More warm-up would not help: beside `tall_layer`, layer 1 is cheapest in the first round and dearer after it. That the JVM compiles the shared generator code for the world that runs most of it is a guess; no profile was taken. Short pairs still [keep it](#short-pairs-without-tall_layer).
+
+### Short pairs without `tall_layer`
+
+[#2522](https://github.com/pkeppeler/deepcharter/issues/2522). The rule, written before the first reading:
+
+- One unchanged tree, built twice, against itself. The lists are a band's window and floor, with `tall_layer` and its floor or without, for layer 1 and layer 3. Each pair runs both lists of both bands, the trees in A B B A order and the order of the lists alternating.
+- For each band, `s_with` and `s_without` are the sd of the pairs' log ratios. `R` is the pooled `s_without` over the pooled `s_with`, pooled as the root of the mean of the two bands' variances. Its bounds are one-sided 90%, by the F distribution with `2 (pairs - 1)` degrees of freedom a list.
+- The pairs leave out `tall_layer` only when `R` is at most 1.00, its upper bound is at most 1.25, and neither band's own `s_without / s_with` is over 1.25.
+- It is looked at after 12 pairs. When the pairs leave out `tall_layer` by then, or `R`'s lower bound is over 1.00 (worse), that is the answer. Else it goes to 20 pairs, and a list that does not pass then stays as it is ("cannot be told").
+- 1.25 is about what 20 pairs can exclude at an `R` of 1.00.
+
+**The answer: the pairs keep `tall_layer`.** After 20 pairs `R` is 1.15, over 1.00, with bounds of 0.93 to 1.42. That is "cannot be told". Leaving it out would save about 50 minutes over 10 pairs.
+
+2026-12-26, main `517660c78`, one 4 vCPU container, one session, 80 pairs of runs, none LOADED. The intervals are two-sided 90% (chi-square), so they assume normal logs.
+
+After 20 pairs:
+
+| Band | List | Geometric mean | sd of log ratio, 90% interval | ms per column per row | sd of a pair's difference, ms per column per row | A run |
+|---|---|---|---|---|---|---|
+| Layer 1 | with | 1.015x | 0.060, 0.048 to 0.083 | 0.099 | 0.0059 | 261 s |
+| | without | 0.987x | 0.075, 0.059 to 0.102 | 0.079 | 0.0059 | 106 s |
+| Layer 3 | with | 0.990x | 0.081, 0.064 to 0.111 | 0.071 | 0.0059 | 262 s |
+| | without | 1.025x | 0.089, 0.070 to 0.121 | 0.057 | 0.0052 | 103 s |
+
+| | Layer 1 alone | Layer 3 alone | Pooled `R`, one-sided 90% bounds |
+|---|---|---|---|
+| 12 pairs | 1.43 | 1.06 | 1.18, 0.89 to 1.56 |
+| 20 pairs | 1.24 | 1.10 | 1.15, 0.93 to 1.42 |
+
+- **The ratio and the milliseconds say different things.** Without the reference a band reads about 0.8x as dear, and its pairs scatter no more in milliseconds. So a cost of a fixed size stands out about as well or better, while the sd of the log ratio, which sets how often an unchanged band fails 1.05x, is higher. On a normal model at 10 pairs, a band that costs the same is called over 0.5% of the time with the reference and 2.0% without in layer 1, and 2.8% against 4.2% in layer 3. The rule was written on the sd of the log ratio before this was seen, and it stands.
+- Measure again only if a run changes, such as to more rounds.
 
 Analysis scripts and the pools are not committed: the pools are machine data, and the numbers above are what they gave.

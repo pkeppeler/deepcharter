@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.test.support.MoneyLine;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.List;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -35,10 +36,12 @@ public class OreProcessorScenario extends EvidenceScenario {
         return "m2-ore-processor";
     }
 
+    private record Staged(BlockPos processor, UUID pod) {}
+
     @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            BlockPos processor = singleplayer.getServer().computeOnServer(server -> {
+            Staged staged = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 if (Charters.found(server, player.getUUID(), "Riggs and Sons").isPresent()) {
                     throw new AssertionError("founding should succeed");
@@ -54,8 +57,9 @@ public class OreProcessorScenario extends EvidenceScenario {
                 server.overworld().addFreshEntity(pod);
                 pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
                 pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.PLATINIUM));
-                return at;
+                return new Staged(at, pod.getUUID());
             });
+            BlockPos processor = staged.processor();
 
             ClientWait.until(
                     context, "the account line", client -> ClientCharter.view().isPresent());
@@ -87,11 +91,7 @@ public class OreProcessorScenario extends EvidenceScenario {
             // #1445: the withdraw list runs from the dearest ore down, as the price column does. The ore goes into the
             // pod after the screen's last view, so the processor is opened again to refresh it.
             singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                PodEntity pod = server.overworld()
-                        .getEntitiesOfClass(
-                                PodEntity.class, player.getBoundingBox().inflate(8))
-                        .getFirst();
+                PodEntity pod = TestEntities.require(server.overworld(), staged.pod(), PodEntity.class);
                 for (OreType ore : List.of(OreType.IRONIUM, OreType.CICATRIUM, OreType.GOLDIUM, OreType.IRONIUM)) {
                     pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
                 }

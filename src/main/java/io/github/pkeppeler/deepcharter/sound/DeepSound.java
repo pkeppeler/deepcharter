@@ -23,6 +23,7 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the Continuity Event's sounds, {@code continuity.*} (#1337)
  *   <li>the Tally's take and the Retained's dread bed, {@code creature.tally_take} and
  *       {@code creature.retained_dread} (#1450)
+ *   <li>the Hush's own, {@code creature.hush_*} (#920)
  *   <li>a find set down on its plinth and the pit bell of a whole set, {@code find_set.*} (#1878)
  *   <li>a light going out, {@code light.out}, and a refused charge's fuse fizzling, {@code light.fizzle}: one file, two
  *       events, so the subtitle says which (#1937). {@code continuity.lamp_out} stays apart: a switched lamp, not a
@@ -80,6 +81,14 @@ public enum DeepSound {
     CREATURE_TALLY_BREAK("creature.tally_break"),
     CREATURE_TALLY_TAKE("creature.tally_take"),
     CREATURE_RETAINED_DREAD("creature.retained_dread"),
+    /** The Hush (#920): a noise crosses its skin, it comes down, it closes on something, a charge drives it up. */
+    CREATURE_HUSH_RIPPLE("creature.hush_ripple"),
+    CREATURE_HUSH_LOWER("creature.hush_lower"),
+    CREATURE_HUSH_HOLD("creature.hush_hold"),
+    CREATURE_HUSH_LET_GO("creature.hush_let_go"),
+    CREATURE_HUSH_RECOIL("creature.hush_recoil"),
+    /** A cut at the growth that holds the Badger. */
+    CREATURE_HUSH_STRAND("creature.hush_strand"),
     /** A limpet grinding loose from the rock (#921). */
     CREATURE_LIMPET_STIR("creature.limpet_stir"),
     /** A limpet settling on the hull, heard through it: three knocks. */

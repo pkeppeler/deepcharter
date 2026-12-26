@@ -51,6 +51,9 @@ final class TestSiteTable {
         // to 192 out.
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
         exempt("HaulerChassisTest", "only in the test structure");
+        // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.
+        claim("HushTest", 3, 17008, 17055, 17008, 17951);
+        claim("HushSoloTest", 3, 17008, 17055, 16880, 16927);
 
         row("PadLandingTest", 1, 8251, 8269, 40, 2, 9491, 9509);
         // The halls at the floors of layers 1, 3 and the last, and the rock a Badger bores on into.
