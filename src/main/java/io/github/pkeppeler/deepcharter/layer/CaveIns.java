@@ -1,12 +1,12 @@
 package io.github.pkeppeler.deepcharter.layer;
 
-import io.github.pkeppeler.deepcharter.scanner.LateGround;
-import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.scanner.LateGround;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import java.util.ArrayList;
@@ -240,7 +240,9 @@ public final class CaveIns {
                 Pending cave = each.next();
                 if (now >= cave.fallsAt()) {
                     if (LoadedBlocks.isOnItsWay(
-                            level, cave.feet().offset(-SPAN, 0, -SPAN), cave.feet().offset(SPAN, 0, SPAN))) {
+                            level,
+                            cave.feet().offset(-SPAN, 0, -SPAN),
+                            cave.feet().offset(SPAN, 0, SPAN))) {
                         // Read now, a roof that is not there yet would be no roof, and the cave-in lost.
                         continue;
                     }

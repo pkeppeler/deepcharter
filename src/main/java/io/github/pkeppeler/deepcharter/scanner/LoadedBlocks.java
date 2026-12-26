@@ -42,8 +42,7 @@ public record LoadedBlocks(Level level) implements BlockGetter {
      * code that acts once and never looks again asks {@link LateGround} instead.
      */
     public static boolean isLoaded(Level level, BlockPos pos) {
-        return isLoaded(
-                level, SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        return isLoaded(level, SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
     }
 
     /**

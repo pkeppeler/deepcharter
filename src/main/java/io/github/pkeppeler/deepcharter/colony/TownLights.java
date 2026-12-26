@@ -1,7 +1,7 @@
 package io.github.pkeppeler.deepcharter.colony;
 
-import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -556,7 +556,9 @@ public final class TownLights {
             if (!light.building().equals(of) || roll + ticksTo(light.distance()) > elapsed) {
                 continue;
             }
-            if (LoadedBlocks.isLoaded(level, light.pos()) && draw(level, found, light, state) && light.block() != Blocks.LIGHT) {
+            if (LoadedBlocks.isLoaded(level, light.pos())
+                    && draw(level, found, light, state)
+                    && light.block() != Blocks.LIGHT) {
                 thud = light;
             }
         }

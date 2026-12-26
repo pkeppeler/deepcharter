@@ -39,7 +39,8 @@ public class LoadedBlocksTest {
         expect(helper, !loaded && !changes, "it is not there: loaded %s, canChange %s", loaded, changes);
         expect(helper, read.isAir() && dry, "it reads as air, it read %s", read);
 
-        // Work that is done once waits for the ground without the server waiting, and none waits for ground nobody asked
+        // Work that is done once waits for the ground without the server waiting, and none waits for ground nobody
+        // asked
         // for.
         boolean[] readable = {false};
         int[] runs = {0};

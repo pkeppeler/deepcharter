@@ -1235,23 +1235,40 @@ public class BoltDriverTest {
         ServerLevel level = TestLayers.level(helper, 1);
         BlockPos feet = BoltRoom.at(LATE_SLOT, 7);
         BlockPos roof = feet.above(2);
-        UnloadedChunk.cycle(
-                helper,
-                level,
-                feet,
-                new UnloadedChunk.Stages(
-                        () -> cut(level, LENGTH, LATE_SLOT),
-                        () -> {
-                            LateChunk.ask(helper, level, feet.getX() >> 4, feet.getZ() >> 4);
-                            BlockingLoads.arm(helper.getBounds());
-                            CaveIns.shake(level, feet);
-                            List<BlockingLoads.Load> waits = BlockingLoads.disarm(helper.getBounds());
-                            expect(helper, waits.isEmpty(), "the shake held the server for %s", waits);
-                        },
-                        () -> level.getChunkSource().getChunkNow(feet.getX() >> 4, feet.getZ() >> 4) != null
-                                && !level.getBlockState(roof).is(Blocks.STONE),
-                        () -> "the roof over the shaken place never fell",
-                        () -> {}));
+        int chunkX = feet.getX() >> 4;
+        int chunkZ = feet.getZ() >> 4;
+        boolean[] ticking = {false};
+        FarChunks.Deadline[] by = {null};
+        FarChunks.awaitEntityTicking(helper, level, feet, () -> ticking[0] = true);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, ticking[0], "the corridor's chunk does not tick yet"))
+                .thenExecute(() -> {
+                    cut(level, LENGTH, LATE_SLOT);
+                    FarChunks.release(helper, level, chunkX, chunkZ);
+                    by[0] = FarChunks.deadline();
+                })
+                .thenWaitUntil(() -> {
+                    boolean gone = LateChunk.isGone(level, chunkX, chunkZ);
+                    by[0].await(helper, level, gone, () -> "the corridor's chunk was not let go");
+                    // await-ok: a throw in thenWaitUntil only asks again on the next tick
+                    expect(helper, gone, "the corridor's chunk is still in memory");
+                })
+                .thenExecute(() -> {
+                    LateChunk.ask(helper, level, chunkX, chunkZ);
+                    BlockingLoads.arm(helper.getBounds());
+                    CaveIns.shake(level, feet);
+                    List<BlockingLoads.Load> waits = BlockingLoads.disarm(helper.getBounds());
+                    expect(helper, waits.isEmpty(), "the shake held the server for %s", waits);
+                    by[0] = FarChunks.deadline();
+                })
+                .thenWaitUntil(() -> {
+                    boolean fell = level.getChunkSource().getChunkNow(chunkX, chunkZ) != null
+                            && !level.getBlockState(roof).is(Blocks.STONE);
+                    by[0].await(helper, level, fell, () -> "the roof over the shaken place never fell");
+                    // await-ok: a throw in thenWaitUntil only asks again on the next tick
+                    expect(helper, fell, "the roof over the shaken place still stands");
+                })
+                .thenSucceed();
     }
 
     // A stop empties every cave-in of the server, so no other test may be running its own: this is a batch of its own.

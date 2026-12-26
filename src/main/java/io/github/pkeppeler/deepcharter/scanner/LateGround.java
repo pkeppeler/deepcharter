@@ -9,9 +9,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * For work that is done once and never looked at again, near ground that may still be on its way (#2584): it waits, tick
- * by tick, and the server does not. Work that comes round again asks {@link LoadedBlocks} and leaves it at a no. Server
- * thread only; what still waits when the server stops is dropped.
+ * For work that is done once and never looked at again, near ground that may still be on its way (#2584): the work
+ * waits, tick by tick, and the server does not. Work that comes round again asks {@link LoadedBlocks} and leaves it at
+ * a no. Server thread only; what still waits when the server stops is dropped.
  */
 public final class LateGround {
     private record Waiting(ServerLevel level, BlockPos min, BlockPos max, Runnable work) {

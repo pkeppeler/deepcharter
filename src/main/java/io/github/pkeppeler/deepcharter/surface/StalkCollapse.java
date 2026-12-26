@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.surface;
 
-import net.minecraft.core.SectionPos;
 import io.github.pkeppeler.deepcharter.scanner.LateGround;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -14,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
