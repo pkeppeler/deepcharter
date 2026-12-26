@@ -129,11 +129,37 @@ public final class ColumnarScene {
         }
     }
 
+    /** A piece of rock that a look goes round, with the turns, in degrees, its camera takes round its end block. */
+    public enum Edge {
+        /** One block across. */
+        PILLAR("pillar", 45, 135, 225, 315),
+        /** The end of a wall one block thick, which runs off to the east: open to the north, west and south. */
+        WALL_END("wall-end", 225, 270, 315),
+        /** Where a wall that runs east meets one that runs south, seen from outside: open to the north and west. */
+        CORNER("corner", 285, 315, 345);
+
+        private final String slug;
+        private final List<Integer> turns;
+
+        Edge(String slug, Integer... turns) {
+            this.slug = slug;
+            this.turns = List.of(turns);
+        }
+
+        public String slug() {
+            return slug;
+        }
+
+        public List<Integer> turns() {
+            return turns;
+        }
+    }
+
     /**
-     * Makes the whole room the lit backdrop, floor, roof and walls, with a pillar of {@code rock} one block across in
-     * it, both its ends clear.
+     * Makes the whole room the lit backdrop, floor, roof and walls, with the {@code edge} of {@code rock} in it, its
+     * end block at {@code foot}, clear of the floor and the roof.
      */
-    public static void pillarRoom(ServerLevel level, BlockPos corner, BlockPos foot, Block rock) {
+    public static void ledgeRoom(ServerLevel level, BlockPos corner, BlockPos foot, Edge edge, Block rock) {
         fill(level, corner.offset(-1, -1, -1), corner.offset(WIDTH, HEIGHT, LENGTH), Blocks.CONCRETE.magenta());
         fill(level, corner, corner.offset(WIDTH - 1, HEIGHT - 1, LENGTH - 1), Blocks.AIR);
         // Lamps close together: a dim corner of the backdrop would read as something in front of it.
@@ -144,14 +170,21 @@ public final class ColumnarScene {
                 }
             }
         }
-        fill(level, foot, foot.above(HEIGHT - 3), rock);
+        BlockPos top = foot.above(HEIGHT - 3);
+        fill(level, foot, top, rock);
+        if (edge != Edge.PILLAR) {
+            fill(level, foot, top.east(2), rock);
+        }
+        if (edge == Edge.CORNER) {
+            fill(level, foot, top.south(2), rock);
+        }
     }
 
     /**
-     * Where the lowest block of a pillar of {@link #pillarRoom} stands whose column of {@code rock} has a cross-joint,
-     * or has none, as asked: the column a block shows goes by where it stands.
+     * Where the lowest end block of a {@link #ledgeRoom} stands whose column of {@code rock} has a cross-joint, or has
+     * none, as asked: the column a block shows goes by where it stands.
      */
-    public static BlockPos pillar(Minecraft client, BlockPos corner, Block rock, boolean jointed) {
+    public static BlockPos jointPlace(Minecraft client, BlockPos corner, Block rock, boolean jointed) {
         BlockState state = rock.defaultBlockState();
         for (int x = 2; x <= WIDTH - 3; x++) {
             for (int z = 4; z <= LENGTH - 4; z++) {
