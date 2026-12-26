@@ -180,7 +180,7 @@ public final class SurveySlipItem extends Item {
         for (GlobalPos mark : marks.marks()) {
             boolean here = mark.dimension().equals(level.dimension());
             boolean dug = here
-                    && level.isLoaded(mark.pos())
+                    && LoadedBlocks.isLoaded(level, mark.pos())
                     && !level.getBlockState(mark.pos()).is(FindRegistry.FINDS);
             if (!dug) {
                 kept.add(mark);

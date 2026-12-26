@@ -304,6 +304,7 @@ TerminalFrameworkTest 4
 TerminalHalvesTest 2
 TerminalPodPickTest 2
 TerminalShapeTest 1
+TerminalPurchaseLineTest 1
 TerminalWaresTest 1
 TestBatchesTest 1
 TestClocksTest 1

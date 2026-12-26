@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.surface;
 
+import io.github.pkeppeler.deepcharter.scanner.LateGround;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import java.util.ArrayDeque;
@@ -11,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -78,7 +81,7 @@ final class StalkCollapse {
 
     /** Whether the chunk of {@code pos} is loaded: a collapse never loads one, so what is in an unloaded chunk is not joined to anything. */
     private static boolean loaded(ServerLevel level, BlockPos pos) {
-        return level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        return LoadedBlocks.isLoaded(level, pos);
     }
 
     /** Whether the block below is a solid floor for {@code pos}. */
@@ -104,7 +107,14 @@ final class StalkCollapse {
      * stand on its flares, and a player scraping its foot must not fell it.
      */
     static void removed(ServerLevel level, BlockPos pos, BlockState removed) {
-        if (collapses(level.getBlockState(pos))) {
+        // What hangs together reaches into the chunks beside at most. Read before they are there, a piece would be left
+        // in the air, or fall though a trunk over the edge holds it.
+        BlockPos at = pos.immutable();
+        LateGround.whenHere(level, at, SectionPos.SECTION_SIZE, () -> collapse(level, at, removed));
+    }
+
+    private static void collapse(ServerLevel level, BlockPos pos, BlockState removed) {
+        if (!loaded(level, pos) || collapses(level.getBlockState(pos))) {
             return;
         }
         List<BlockPos> anchors = new ArrayList<>();
