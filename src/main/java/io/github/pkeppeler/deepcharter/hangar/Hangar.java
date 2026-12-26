@@ -414,6 +414,7 @@ public final class Hangar {
     }
 
     /** The loaded tugs of {@code player}. */
+    // test-seam: the evidence scenario finds the tug it bought
     public static List<PodEntity> loadedTugs(MinecraftServer server, ServerPlayer player) {
         return HangarData.readable(server).stream()
                 .flatMap(data -> data.tugsOf(player.getUUID()).stream())
@@ -454,6 +455,8 @@ public final class Hangar {
      * holds data this build cannot read. Never throws.
      */
     private static void finishCondemned(MinecraftServer server, HangarData data, PodEntity pod) {
+        // Before it may be kept: a wreck given up is on no cable.
+        PodTowing.letGo(server, pod.getUUID());
         if (Wrecks.holdsUnreadable(pod)) {
             DeepCharter.LOGGER.warn(
                     "The condemned wreck {} is kept: its hold, strongbox or pack is of a version this build cannot read",
@@ -730,7 +733,8 @@ public final class Hangar {
                 continue;
             }
             // action-bar: deepcharter.hangar.tug_tow_stuck
-            player.sendOverlayMessage(Component.translatable("deepcharter.hangar.tug_tow_stuck", tow.shownBlocks()));
+            player.sendOverlayMessage(Component.translatable(
+                    "deepcharter.hangar.tug_tow_stuck", tow.shownBlocks(), Component.keybind("key.use")));
             if (last == null) {
                 SoundPackets.playTo(player, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
             }

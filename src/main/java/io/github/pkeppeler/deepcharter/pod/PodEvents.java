@@ -91,8 +91,9 @@ public final class PodEvents {
             });
 
     /**
-     * Whether the pod with this id is on record as still in the world, loaded or not (#2590): a tow cable to one that
-     * is not leads to nothing. A listener whose records cannot be read answers yes. An OR: one yes is enough.
+     * Whether the pod with this id is on anybody's record, loaded or not (#2590): a tow cable to one that is not leads
+     * to nothing. Yes is no proof that the pod still exists. A listener whose records cannot be read answers yes. An
+     * OR: one yes is enough.
      */
     public static final Event<OnRecord> ON_RECORD =
             EventFactory.createArrayBacked(OnRecord.class, listeners -> (server, pod) -> {

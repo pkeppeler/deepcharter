@@ -202,14 +202,22 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                     bound("key.right")));
                 case NO_CHARTER -> charter.isPresent() ? Optional.empty() : verdict(state, beforeCharter());
                 case PASSENGER -> when(state, riding.isPresent() && driven.isEmpty(), Optional.empty());
-                case TOW_STUCK -> stuckTow(driven).flatMap(found -> verdict(state, Optional.of(found)));
+                case TOW_STUCK ->
+                    stuckTow()
+                            .flatMap(tow ->
+                                    verdict(state, Optional.of(at(key("tow.stuck", use()), Optional.of(tow.at())))));
+                // Both take a tow that lags for towed, or for one still to hook: its own state has the line.
                 case TOW_JOB ->
                     TowObjective.of(server, player)
+                            .filter(found -> stuckTow().isEmpty())
                             .flatMap(found -> verdict(state, Optional.of(at(found.text(), found.where()))));
                 // What is on the cable goes home, whoever's it is and whatever pod tows it.
                 case TOWING -> driven.flatMap(this::towedHome).flatMap(found -> verdict(state, Optional.of(found)));
                 case TUG ->
-                    driven.isPresent() && drivenDigger.isEmpty() && moleWrecked()
+                    driven.isPresent()
+                                    && drivenDigger.isEmpty()
+                                    && moleWrecked()
+                                    && stuckTow().isEmpty()
                             ? verdict(state, Optional.of(tow()))
                             : Optional.empty();
                 // On the road there is no coal to find: the hauler has fuel.
@@ -875,8 +883,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 // With none to point to, one of theirs that is loaded is dry: the one to board is another.
                 boolean dryBeside = Hangar.usefulTug(server, player).isEmpty()
                         && Hangar.nearestTug(server, player).isPresent();
-                return at(
-                        key(dryBeside ? "wreck.board_fuelled" : "wreck.board", use()), rig.flatMap(Facts::positionOf));
+                return dryBeside ? at(key("wreck.board_fuelled", use()), rig.flatMap(Facts::positionOf)) : board(rig);
             }
             return cableOnFoot(rig.orElseThrow(), towing ? "tug.unhook" : "wreck.hook_tug", wreck);
         }
@@ -955,28 +962,22 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         /**
-         * The tow that lags behind the pod they drive, or, on foot, behind a tug of theirs: one near them, or one whose
-         * tow is their own Mole. In the words of the hangar bay, where such a tug does not dock.
+         * The tow that lags behind the pod they drive, or, on foot, behind a tug of theirs, wherever they are and
+         * whether it is loaded or not: the walk back to it is long. A dry tug fetches nothing, so on foot it is left to
+         * the lines on fuel.
          */
-        private Optional<ObjectiveLine> stuckTow(Optional<PodEntity> driven) {
-            Stream<PodTowing.FarTow> far =
-                    riding.isPresent()
-                            ? driven.stream().flatMap(pod -> PodTowing.farTow(pod).stream())
-                            : Hangar.loadedTugs(server, player).stream()
-                                    .flatMap(tug -> PodTowing.farTow(tug)
-                                            .filter(tow -> ownMole(tow.pod()) || near(tug) || near(tow.at()))
-                                            .stream());
-            return far.min(Comparator.comparingDouble(PodTowing.FarTow::blocks))
-                    .map(tow -> at(key("tow.stuck", tow.shownBlocks()), Optional.of(tow.at())));
-        }
-
-        private boolean near(PodEntity pod) {
-            return pod.level() == player.level() && pod.distanceTo(player) <= HERE;
-        }
-
-        private boolean near(GlobalPos where) {
-            return where.dimension() == player.level().dimension()
-                    && where.pos().closerThan(player.blockPosition(), HERE);
+        private Optional<PodTowing.FarTow> stuckTow() {
+            if (riding.isPresent()) {
+                return riding.filter(pod -> pod.getControllingPassenger() == player)
+                        .flatMap(PodTowing::farTow);
+            }
+            return hangar.stream()
+                    .flatMap(data -> data.tugsOf(player.getUUID()).stream())
+                    .filter(tug -> Hangar.podOf(server, tug.pod())
+                            .filter(PodEntity::stranded)
+                            .isEmpty())
+                    .flatMap(tug -> PodTowing.farTow(server, tug.pod()).stream())
+                    .min(Comparator.comparingDouble(PodTowing.FarTow::blocks));
         }
 
         /**
@@ -985,14 +986,25 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
          */
         private Optional<ObjectiveLine> tugHome() {
             return Hangar.loadedTugs(server, player).stream()
-                    .filter(tug -> near(tug)
+                    .filter(tug -> tug.level() == player.level()
+                            && tug.distanceTo(player) <= HERE
                             && tug.getPassengers().isEmpty()
                             && PodTug.launched(tug)
                             && !PodTowing.isTowed(tug)
                             && !PodTowing.isTowing(tug)
                             && Hangar.inBay(server, tug))
                     .findFirst()
-                    .map(tug -> at(key("wreck.board", use()), positionOf(tug)));
+                    .map(tug -> board(Optional.of(tug)));
+        }
+
+        /**
+         * Back into {@code tug}, theirs. With a tow cable in hand a click on one that tows nothing picks it for a hook
+         * and boards nobody, so the cable goes away first.
+         */
+        private ObjectiveLine board(Optional<PodEntity> tug) {
+            boolean picks = player.getMainHandItem().is(PodRegistry.TOW_CABLE)
+                    && tug.filter(pod -> !PodTowing.isTowing(pod)).isPresent();
+            return at(key(picks ? "wreck.board_cable" : "wreck.board", use()), tug.flatMap(Facts::positionOf));
         }
 
         /** In the tug's seat, which cannot work the cable: fly to the wreck, then get out and hook it. */

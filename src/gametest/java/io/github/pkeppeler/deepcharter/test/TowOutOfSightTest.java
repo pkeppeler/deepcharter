@@ -7,7 +7,9 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
@@ -18,9 +20,11 @@ import io.github.pkeppeler.deepcharter.pod.TowCablesProbe;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +40,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 
@@ -55,6 +60,8 @@ public class TowOutOfSightTest {
     /** Longer than the five seconds a pod with a cut cable waits for its tower to load. */
     private static final int FREED_TICKS = 140;
 
+    private static final int HALF_THE_GRACE = 50;
+
     /** Longer than the two seconds a tug rests in the bay before it docks. */
     private static final int HELD_TICKS = 60;
 
@@ -66,8 +73,9 @@ public class TowOutOfSightTest {
     }
 
     /**
-     * A tug that docks, one that is lost and one that is taken back while their tows are not loaded: each tow is off
-     * its cable once its ground ticks again. The tow of a tug that is still out stays on its own.
+     * A tug that docks, one that is lost, one that is taken back and a Mole that is destroyed while their tows are not
+     * loaded: each tow is off its cable once its ground ticks again, the Mole's too, though the hangar's books still
+     * name her. The tow of a tug that is still out stays on its own.
      */
     @GameTest(maxTicks = 3 * FarChunks.AWAIT_BUDGET_TICKS + 2 * FREED_TICKS)
     public void aTowWhoseTugWentWhileItWasNotLoadedIsFreedOnceItLoads(GameTestHelper helper) {
@@ -77,23 +85,32 @@ public class TowOutOfSightTest {
         List<PodEntity> tugs = new ArrayList<>();
         List<UUID> tows = new ArrayList<>();
         boolean[] back = {false};
-        whenUnloaded(helper, far, 4, tugs, tows, () -> {
+        whenUnloaded(helper, far, 5, tugs, tows, () -> {
             for (PodEntity tug : tugs) {
                 expect(helper, PodTowing.isTowing(tug), "a tug forgot the tow that is not loaded");
             }
-            // The fourth stays out of the world, as a tug on ground that is not loaded.
-            for (PodEntity tug : tugs.subList(0, 3)) {
-                tug.setPos(helper.absoluteVec(new Vec3(2.5, 2, 2.5)));
-                level.addFreshEntity(tug);
+            // The last stays out of the world, as a tug on ground that is not loaded.
+            for (PodEntity tower : tugs.subList(0, 4)) {
+                tower.setPos(helper.absoluteVec(new Vec3(2.5, 2, 2.5)));
+                level.addFreshEntity(tower);
             }
+            PodEntity mole = tugs.get(3);
+            MockPlayer owner = MockPlayers.join(helper, "far-tow-owner");
+            PodComponents.register(mole, TestCharters.found(helper, server, owner.player()));
+            owner.leave();
+            mole.discard();
+            expect(
+                    helper,
+                    PodEvents.ON_RECORD.invoker().isOnRecord(server, mole.getUUID()),
+                    "the books forgot a destroyed Mole: this no longer tests the mark");
             PodTug.retire(tugs.get(0), PodReason.TAKEN_BACK);
             tugs.get(1).damageHull(tugs.get(1).maxHull());
             PodTug.takeBack(tugs.get(2));
             TowCablesProbe.afterRestart(server, () -> {
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i < 5; i++) {
                     expect(
                             helper,
-                            PodTowing.isOnCable(server, tows.get(i)) == (i == 3),
+                            PodTowing.isOnCable(server, tows.get(i)) == (i == 4),
                             "after a restart, tow %s has the wrong cable",
                             i);
                 }
@@ -110,16 +127,16 @@ public class TowOutOfSightTest {
             List<PodEntity> pods = tows.stream()
                     .flatMap(id -> Hangar.podOf(server, id).stream())
                     .toList();
-            deadline.await(helper, level, pods.size() == 4, () -> "only " + pods.size() + " of 4 tows loaded again");
-            if (pods.size() < 4 || ++ticks[0] < FREED_TICKS) {
+            deadline.await(helper, level, pods.size() == 5, () -> "only " + pods.size() + " of 5 tows loaded again");
+            if (pods.size() < 5 || ++ticks[0] < FREED_TICKS) {
                 return;
             }
             List<Boolean> towed = pods.stream().map(PodTowing::isTowed).toList();
             pods.forEach(PodEntity::discard);
             expect(
                     helper,
-                    towed.equals(List.of(false, false, false, true)),
-                    "docked, lost, taken back and still out: on a cable %s",
+                    towed.equals(List.of(false, false, false, false, true)),
+                    "docked, lost, taken back, destroyed and still out: on a cable %s",
                     towed);
             helper.succeed();
         });
@@ -209,6 +226,10 @@ public class TowOutOfSightTest {
         savedOnACableTo(waiting, out);
         MinecraftServer server = helper.getLevel().getServer();
         expect(helper, !PodTowing.isOnCable(server, orphan.getUUID()), "the cable to a gone tug leads to a pod");
+        helper.runAfterDelay(
+                HALF_THE_GRACE,
+                () -> expect(
+                        helper, PodTowing.isTowed(orphan), "the pod was freed before a tower could load beside it"));
         helper.runAfterDelay(FREED_TICKS, () -> {
             expect(helper, !PodTowing.isTowed(orphan), "the pod is still on the cable to a gone tug");
             expect(helper, PodTowing.isTowed(waiting), "the pod came off the cable of a tug that is out");
@@ -225,11 +246,80 @@ public class TowOutOfSightTest {
         MinecraftServer server = helper.getLevel().getServer();
         PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(2.5, 2, 2.5));
         UUID nobody = UUID.randomUUID();
-        TowCablesProbe.put(
-                server, nobody, tug.getUUID(), GlobalPos.of(helper.getLevel().dimension(), tug.blockPosition()));
+        TowCablesProbe.put(server, nobody, tug.getUUID(), place(tug), place(tug));
         boolean towing = PodTowing.isTowing(tug);
-        tug.discard();
+        // And one whose pod is loaded, on another tug's cable.
+        PodEntity other = helper.spawn(PodRegistry.TUG, new Vec3(5.5, 2, 5.5));
+        PodEntity towed = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 2.5));
+        PodTowing.attach(other, towed);
+        TowCablesProbe.put(server, towed.getUUID(), tug.getUUID(), place(towed), place(tug));
+        boolean twice = PodTowing.isTowing(tug);
+        boolean dropped = !TowCablesProbe.holds(server, towed.getUUID());
+        List.of(tug, other, towed).forEach(PodEntity::discard);
         expect(helper, !towing && !TowCablesProbe.holds(server, nobody), "a tug tows a pod that is not there");
+        expect(helper, !twice && dropped, "a tug tows a pod that is on another's cable");
+        helper.succeed();
+    }
+
+    /** Where the tow and its tower are is noted as each unloads, and for both when the server stops. */
+    @GameTest
+    public void theLastPlacesAreNotedAtAnUnloadAndAtTheStop(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(2.5, 2, 2.5));
+        PodEntity towed = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 2.5));
+        UUID id = towed.getUUID();
+        PodTowing.attach(tug, towed);
+        towed.setPos(towed.position().add(0, 20, 0));
+        tug.setPos(tug.position().add(0, 30, 0));
+        TowCablesProbe.stop(server);
+        expect(helper, TowCablesProbe.at(server, id).equals(Optional.of(place(towed))), "the tow's place at the stop");
+        expect(helper, TowCablesProbe.from(server, id).equals(Optional.of(place(tug))), "the tug's place at the stop");
+        towed.setPos(towed.position().add(0, 5, 0));
+        towed.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        expect(helper, TowCablesProbe.at(server, id).equals(Optional.of(place(towed))), "the tow's place unloaded");
+        tug.setPos(tug.position().add(0, 5, 0));
+        tug.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        expect(helper, TowCablesProbe.from(server, id).equals(Optional.of(place(tug))), "the tug's place unloaded");
+        PodTowing.letGo(server, id);
+        helper.succeed();
+    }
+
+    /** A Mole that is destroyed lets go of the pod she tows at once, as a tug does. */
+    @GameTest
+    public void aDestroyedMoleLetsGoOfHerLoadedTowAtOnce(GameTestHelper helper) {
+        PodEntity mole = helper.spawn(PodRegistry.POD, new Vec3(2.5, 2, 2.5));
+        PodEntity towed = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 2.5));
+        PodTowing.attach(mole, towed);
+        mole.discard();
+        boolean free = !PodTowing.isTowed(towed);
+        towed.discard();
+        expect(helper, free, "the tow is still on the cable of a destroyed Mole");
+        helper.succeed();
+    }
+
+    /** While the hangar's records cannot be read nobody knows that a tug is gone, so no pod comes off its cable. */
+    @GameTest
+    public void unreadableHangarRecordsFreeNoPod(GameTestHelper helper) {
+        PodEntity towed = helper.spawn(PodRegistry.POD, new Vec3(2.5, 2, 2.5));
+        savedOnACableTo(towed, UUID.randomUUID());
+        Runnable tickPastTheGrace = () -> {
+            towed.tickCount = 6 * 20 + 1;
+            towed.tick();
+        };
+        UnreadableChecks.assertSavedDataNoThrow(
+                helper,
+                "a tow with no tower",
+                helper.getLevel().getServer(),
+                HangarData.TYPE,
+                Map.of("tick", tickPastTheGrace));
+        boolean kept = PodTowing.isTowed(towed);
+        PodTowing.letGo(helper.getLevel().getServer(), towed.getUUID());
+        savedOnACableTo(towed, UUID.randomUUID());
+        tickPastTheGrace.run();
+        boolean freed = !PodTowing.isTowed(towed);
+        towed.discard();
+        expect(helper, kept, "unreadable records freed a pod");
+        expect(helper, freed, "readable records did not free it: this test does not reach the rule");
         helper.succeed();
     }
 
@@ -260,8 +350,8 @@ public class TowOutOfSightTest {
     }
 
     /**
-     * Hooks {@code count} Moles at {@code far} to a tug each, then lets the chunk unload and runs {@code then}. The
-     * tugs are not in the world: a tug that is would pull its tow in.
+     * Hooks {@code count} Moles at {@code far} to a tug each, the fourth to a Mole, then lets the chunk unload and runs
+     * {@code then}. The tugs are not in the world: a tug that is would pull its tow in.
      */
     private static void whenUnloaded(
             GameTestHelper helper, BlockPos far, int count, List<PodEntity> tugs, List<UUID> tows, Runnable then) {
@@ -276,7 +366,7 @@ public class TowOutOfSightTest {
                 towed.setNoGravity(true);
                 towed.setPos(Vec3.atBottomCenterOf(far));
                 level.addFreshEntity(towed);
-                PodEntity tug = tug(level);
+                PodEntity tug = i == 3 ? TestEntities.create(PodRegistry.POD, level) : tug(level);
                 tug.setPos(towed.position());
                 PodTowing.attach(tug, towed);
                 tugs.add(tug);
@@ -295,6 +385,10 @@ public class TowOutOfSightTest {
             }
             then.run();
         });
+    }
+
+    private static GlobalPos place(PodEntity pod) {
+        return GlobalPos.of(pod.level().dimension(), pod.blockPosition());
     }
 
     private static PodEntity tug(ServerLevel level) {

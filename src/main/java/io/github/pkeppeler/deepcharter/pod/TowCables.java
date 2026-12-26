@@ -39,13 +39,30 @@ public final class TowCables extends SavedData {
      * @param towed the pod on it
      * @param tower the pod it hangs from
      * @param at    the block the towed pod was last seen at
+     * @param from  the block its tower was last seen at
+     * @param cut   the tower is gone or the pod given up: the pod comes off the cable when its ground loads. Kept until
+     *              then, because the hangar's records do not say that a pod is gone
      */
-    record Cable(UUID towed, UUID tower, GlobalPos at) {
+    record Cable(UUID towed, UUID tower, GlobalPos at, GlobalPos from, boolean cut) {
         private static final Codec<Cable> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.CODEC.fieldOf("towed").forGetter(Cable::towed),
                         UUIDUtil.CODEC.fieldOf("tower").forGetter(Cable::tower),
-                        GlobalPos.CODEC.fieldOf("at").forGetter(Cable::at))
+                        GlobalPos.CODEC.fieldOf("at").forGetter(Cable::at),
+                        GlobalPos.CODEC.fieldOf("from").forGetter(Cable::from),
+                        Codec.BOOL.fieldOf("cut").forGetter(Cable::cut))
                 .apply(instance, Cable::new));
+
+        Cable towedAt(GlobalPos now) {
+            return new Cable(towed, tower, now, from, cut);
+        }
+
+        Cable towerAt(GlobalPos now) {
+            return new Cable(towed, tower, at, now, cut);
+        }
+
+        Cable asCut() {
+            return new Cable(towed, tower, at, from, true);
+        }
     }
 
     private record Body(List<Cable> cables) {
@@ -88,11 +105,11 @@ public final class TowCables extends SavedData {
         return Optional.ofNullable(state.orThrow().get(towed));
     }
 
-    /** The cables from {@code tower}, in a list of their own. */
+    /** The cables from {@code tower} that are not cut, in a list of their own. */
     List<Cable> from(UUID tower) {
         List<Cable> found = new ArrayList<>();
         for (Cable cable : state.orThrow().values()) {
-            if (cable.tower().equals(tower)) {
+            if (cable.tower().equals(tower) && !cable.cut()) {
                 found.add(cable);
             }
         }

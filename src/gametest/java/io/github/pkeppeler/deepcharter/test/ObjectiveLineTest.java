@@ -103,6 +103,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
@@ -705,7 +706,7 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "on the far side of the tug");
             // Near, and past what a cable takes: the reach the hook itself is refused by.
             tug.setPos(Vec3.atBottomCenterOf(wreck.east(11)));
-            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "the tug parked out of reach");
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board_cable", "the tug parked out of reach");
             scene.player().startRiding(tug);
             scene.player().setPos(tug.position());
             scene.expect(ObjectiveState.TUG, "wreck.fly_ground", "in the seat out of reach");
@@ -713,7 +714,7 @@ public class ObjectiveLineTest {
             scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
             tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
             scene.player().setPos(Vec3.atBottomCenterOf(wreck.below(100)));
-            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "walked away from the wreck");
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board_cable", "walked away from the wreck");
             scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
             PodTowing.attach(tug, scene.mole());
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "hooked, and still on foot");
@@ -1085,11 +1086,11 @@ public class ObjectiveLineTest {
     }
 
     /**
-     * A tow that lags is named before the way home, before another pod to fetch and on foot too, with how far back it
-     * is and where (#2590). Freed on foot, the tug that waited for it in the bay is what is left to board.
+     * A tow that lags is named, with the way to it, before the way home and before another pod to fetch, after the low
+     * tank, and on foot too (#2590). Freed on foot, the tug that waited for it in the bay is what is left to board.
      */
     @GameTest(maxTicks = TICKS)
-    public void aTowThatLagsIsNamedWithHowFarBackItIs(GameTestHelper helper) {
+    public void aTowThatLagsIsNamedWithTheWayToIt(GameTestHelper helper) {
         scene(helper, scene -> {
             ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
             withCrewMole(helper, scene, mate -> {
@@ -1110,9 +1111,25 @@ public class ObjectiveLineTest {
                 expectStuck(helper, scene, out, "driving, with another pod to fetch");
                 scene.mole().damageHull(scene.mole().maxHull());
                 expectStuck(helper, scene, out, "driving, with their own Mole a wreck");
+                // Below and low on fuel, the tone comes first, and in its plain words.
+                Vec3 high = tug.position();
+                tug.setPos(high.x, bay.getY() - 40, high.z);
+                scene.player().setPos(tug.position());
+                tug.setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent());
+                scene.expect(ObjectiveState.DRIVING_LOW, "low_fuel", "low on fuel below, the tow stuck");
+                tug.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+                expectStuck(helper, scene, out, "below with a full tank");
+                tug.setPos(high);
                 scene.player().stopRiding();
                 scene.player().setPos(Vec3.atBottomCenterOf(out.south(2)));
                 expectStuck(helper, scene, out, "on foot at the tow");
+                scene.player().setPos(Vec3.atBottomCenterOf(out.offset(17, -150, 0)));
+                expectStuck(helper, scene, out, "on foot far from both");
+                // A dry tug fetches nothing: fuel, or another, is what helps.
+                tug.setStranded(true);
+                scene.expect(ObjectiveState.FOOT_WRECK, "wreck.tug_dry", "on foot, the tug dry");
+                tug.setStranded(false);
+                scene.player().setPos(Vec3.atBottomCenterOf(out.south(2)));
                 PodTowing.detach(mate);
                 scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "the tow freed on foot");
 
@@ -1124,8 +1141,38 @@ public class ObjectiveLineTest {
                 scene.expect(ObjectiveState.FOOT_NO_MOLE, "mole.get", "a tug that has not been out");
                 PodTug.markLaunched(tug);
                 scene.expect(ObjectiveState.FOOT_TUG_HOME, "wreck.board", "a tug back in the bay with nothing in tow");
+                // The cable that freed the tow is still in hand: a click with it would pick the tug.
+                scene.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+                scene.expect(ObjectiveState.FOOT_TUG_HOME, "wreck.board_cable", "the same, the cable in hand");
+                scene.player().getInventory().clearContent();
                 tug.discard();
             });
+        });
+    }
+
+    /** With their tug not loaded, the record says whether its tow lags or came along with it (#2590). */
+    @GameTest(maxTicks = TICKS)
+    public void aStuckTowIsNamedWhileItsTugIsNotLoaded(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            PodEntity tug = buyTug(helper, scene);
+            ObjectiveLines.observe(scene.server(), scene.player());
+            BlockPos out = hangarAnchor(helper).above(200);
+            scene.mole().setStranded(true);
+            scene.mole().setPos(Vec3.atBottomCenterOf(out));
+            tug.setPos(Vec3.atBottomCenterOf(out.east(3)));
+            PodTowing.attach(tug, scene.mole());
+            tug.setPos(Vec3.atBottomCenterOf(out.east(34)));
+            tug.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            expectStuck(helper, scene, out, "their own dry Mole behind a tug that is not loaded");
+            scene.mole().setPos(Vec3.atBottomCenterOf(out.east(31)));
+            ObjectiveState state = ObjectiveLine.decide(scene.server(), scene.player())
+                    .orElseThrow()
+                    .state();
+            if (state == ObjectiveState.TOW_STUCK) {
+                throw helper.assertionException("a Mole at her tug's heels is not stuck");
+            }
+            PodTowing.detach(scene.mole());
         });
     }
 
@@ -1133,19 +1180,15 @@ public class ObjectiveLineTest {
         Optional<ObjectiveLine> line =
                 expect(helper, scene.server(), scene.player(), ObjectiveState.TOW_STUCK, "tow.stuck", when);
         expectTarget(helper, line, tow, when);
-        Object blocks = ((TranslatableContents) line.orElseThrow().text().getContents()).getArgs()[0];
-        if (!blocks.equals(34L)) {
-            throw helper.assertionException("%s: the tow is 34 m back, the line says %s", when, blocks);
-        }
     }
 
-    /** The line uses the hangar bay's own words for a stuck tow (#2590). */
+    /** The line uses the bay's own words for a stuck tow, but for the distance, which its arrow has (#2590). */
     @GameTest
     public void aTowThatLagsReadsAsItDoesInTheBay(GameTestHelper helper) {
         var lang = HandbookChaptersOneToFiveTest.lang();
         String line = lang.get("deepcharter.objective.tow.stuck").getAsString();
         String bay = lang.get("deepcharter.hangar.tug_tow_stuck").getAsString();
-        if (!line.equals(bay)) {
+        if (!line.equals(bay.replace(" %s m back", ""))) {
             throw helper.assertionException("the objective says '%s', the bay '%s'", line, bay);
         }
         helper.succeed();

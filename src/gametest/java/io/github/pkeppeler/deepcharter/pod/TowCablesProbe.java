@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.pod;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -15,8 +16,23 @@ public final class TowCablesProbe {
     private TowCablesProbe() {}
 
     /** Writes a line, whether or not there is such a cable. */
-    public static void put(MinecraftServer server, UUID towed, UUID tower, GlobalPos at) {
-        TowCables.readable(server).orElseThrow().put(new TowCables.Cable(towed, tower, at));
+    public static void put(MinecraftServer server, UUID towed, UUID tower, GlobalPos at, GlobalPos from) {
+        TowCables.readable(server).orElseThrow().put(new TowCables.Cable(towed, tower, at, from, false));
+    }
+
+    /** Where the pod on a cable was last seen. */
+    public static Optional<GlobalPos> at(MinecraftServer server, UUID towed) {
+        return TowCables.readable(server).orElseThrow().of(towed).map(TowCables.Cable::at);
+    }
+
+    /** Where the tower of the pod on a cable was last seen. */
+    public static Optional<GlobalPos> from(MinecraftServer server, UUID towed) {
+        return TowCables.readable(server).orElseThrow().of(towed).map(TowCables.Cable::from);
+    }
+
+    /** What the server's stop does. */
+    public static void stop(MinecraftServer server) {
+        PodTowing.noteLoaded(server);
     }
 
     public static boolean holds(MinecraftServer server, UUID towed) {

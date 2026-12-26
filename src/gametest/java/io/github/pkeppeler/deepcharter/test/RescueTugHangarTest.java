@@ -43,6 +43,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.pod.TowCablesProbe;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.CueLines;
@@ -60,6 +61,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -348,6 +350,19 @@ public class RescueTugHangarTest {
                             act(other.player(), theirs, HangarTerminal.BUY_TUG),
                             "another charter's tug in a bay full of the first's");
                     expect(helper, !oldest.isRemoved(), "the hangar took back a tug with a tow stuck out of reach");
+                    // Nor one whose tow is not loaded (#2590).
+                    stuck.discard();
+                    GlobalPos parkedAt = GlobalPos.of(level.dimension(), oldest.blockPosition());
+                    TowCablesProbe.put(
+                            server,
+                            UUID.randomUUID(),
+                            oldest.getUUID(),
+                            GlobalPos.of(
+                                    level.dimension(), oldest.blockPosition().east(5000)),
+                            parkedAt);
+                    deposit(helper, other, price);
+                    expectDone(helper, act(other.player(), theirs, HangarTerminal.BUY_TUG), "one more tug");
+                    expect(helper, !oldest.isRemoved(), "the hangar took back a tug whose tow is not loaded");
 
                     madeSince(helper, before).forEach(Entity::discard);
                     fill(level, anchor, Chassis.MOLE, PodRegistry.POD);

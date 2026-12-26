@@ -777,9 +777,9 @@ public final class HangarData extends SavedData {
     }
 
     /**
-     * Whether {@code pod} is on record as still in the world: a tug that is out, a member's Mole, a charter's pod, the
-     * founding Mole or a condemned wreck. A pod is recorded when it is registered or sold, and taken off when it is
-     * gone for good.
+     * Whether {@code pod} is on record as a tug that is out, a member's Mole, a charter's pod, the founding Mole or a
+     * condemned wreck. No is proof that it is gone, or was never anybody's; yes is no proof that it still exists,
+     * because {@link State#held} keeps a charter's destroyed pods, which the price of the next one counts.
      */
     boolean isOnRecord(UUID pod) {
         return isTugOut(pod)
