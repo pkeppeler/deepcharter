@@ -637,6 +637,9 @@ public final class ProgressionModel {
         if (pod.owned.contains(buy.id()) || (buy.fromLayer() > pod.layer() && !shopper.leads(buy))) {
             return false;
         }
+        if (buy.waitsForItsEngine(pod.tiers)) {
+            return false;
+        }
         return switch (buy) {
             case Buy.Part part ->
                 part.tier() == pod.tier(part.track()) + 1

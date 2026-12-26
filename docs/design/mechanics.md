@@ -3652,7 +3652,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **The shape (A), zone by zone** ([ADR 0287](../adr/0287-the-lattices-crystal-is-placed-by-features-in-a-decoration-step-of-its-own.md)):
 
-- **The Geode Fields:** solid rock that hides closed geodes, 11 to 20 blocks from the middle to the shell. A pale shell of chalcedony, a lining of lit crystal, and open space inside. Faults, narrow cracks open from under the roof down into the halls, run through the zone and break some geodes open, so a crew that finds one sees the light in the wall. The rest show nothing from outside: the scanner's caves or luck finds one.
+- **The Geode Fields:** solid rock that hides closed geodes, 12 to 21 blocks from the middle to the outside of the shell. A pale shell of chalcedony, a lining of lit crystal, and open space inside. Faults, narrow cracks open from under the roof down into the halls, run through the zone and break some geodes open, so a crew that finds one sees the light in the wall. The rest show nothing from outside: the scanner's caves or luck finds one.
 - **The Singing Halls:** halls about 70 blocks high with few pillars, crystal spires up to 30 long hanging from the roof and standing on the floor. One clearing of 32 by 32 blocks to every 96 by 96 has no spires, for #929's arena.
 - **The Switchboard:** wells that open in the halls' floor and run down to the last crust, joined by two galleries, at Y -1223 and Y -1251. Threads of crystal hang the length of each well, and pulses of light run down them. The threads that start in the hall above show a crew where the way down is.
 

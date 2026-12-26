@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.LatticeCrystalBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
@@ -187,7 +188,11 @@ public record CrystalSpireFeature(int layer, int zone, int hanging, int standing
                         pos.setX(dx).setZ(dz);
                         BlockState there = chunk.getBlockState(pos);
                         if (there.isAir() || there.is(LayerBlocks.GROUND)) {
-                            chunk.setBlockState(pos, crystal, Block.UPDATE_CLIENTS);
+                            // A neighbour's lining still has to know that the cave was open here.
+                            chunk.setBlockState(
+                                    pos,
+                                    crystal.setValue(LatticeCrystalBlock.GROWN, there.isAir()),
+                                    Block.UPDATE_CLIENTS);
                         }
                     }
                 }

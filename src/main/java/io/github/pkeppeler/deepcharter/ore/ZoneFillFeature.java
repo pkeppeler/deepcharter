@@ -186,7 +186,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
 
     /**
      * True when {@code state} is a fluid that would face, at {@code pos} (column {@code x, z} of the chunk), a cell it
-     * could flow into: below it or beside it, air, growth ({@link AirFaceLiningFeature#OPEN}) or any other block a
+     * could flow into: below it or beside it, air, growth ({@link AirFaceLiningFeature#isGrowth}) or any other block a
      * fluid replaces that holds no fluid itself. The fill leaves the rock there instead (#1966). A fluid written into a
      * chunk being generated gets no tick of its own, so lava the fill left facing a cave hung on the wall as a still
      * source until something beside it changed; making each such source pour as the chunk loaded flooded layer 2's
@@ -213,8 +213,8 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
             // and a liquid block counts as replaceable. The cheap fluid check goes first, so a cell with no fluid,
             // nearly every one, asks the tag only as it did before the flood.
             if (there.getFluidState().isEmpty()
-                    ? there.is(AirFaceLiningFeature.OPEN) || there.canBeReplaced(fluid.getType())
-                    : there.is(AirFaceLiningFeature.OPEN)) {
+                    ? AirFaceLiningFeature.isGrowth(there) || there.canBeReplaced(fluid.getType())
+                    : AirFaceLiningFeature.isGrowth(there)) {
                 return true;
             }
         }

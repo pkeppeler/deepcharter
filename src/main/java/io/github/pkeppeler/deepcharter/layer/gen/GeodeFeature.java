@@ -52,13 +52,18 @@ import org.jspecify.annotations.Nullable;
 public record GeodeFeature(
         int layer, int zone, int spacing, int levelRows, double chance, double minRadius, double maxRadius)
         implements Feature {
-    /** Blocks of shell, and of crystal inside it. */
-    private static final double SHELL = 1.6;
-
-    private static final double LINING = 1.3;
-
     /** How far an axis of a geode may be from its radius, as a share. */
     private static final double SQUASH = 0.18;
+
+    /** Blocks of crystal, inside the shell. */
+    private static final double LINING = 1.3;
+
+    /**
+     * Blocks of shell: with the crystal, a wall that the layer's lining never looks through, along the most squashed
+     * axis too. A chunk cannot tell whether its neighbour has drawn its part of a geode yet, so a thinner wall let the
+     * lining turn a hazard beside a geode to rock in one order of chunks and leave it in the other.
+     */
+    private static final double SHELL = CrateCaveFeature.EDGE / (1 - SQUASH) - LINING + 0.01;
 
     /** The share of the lining's inner faces that points grow on. */
     private static final float POINTS = 0.4F;

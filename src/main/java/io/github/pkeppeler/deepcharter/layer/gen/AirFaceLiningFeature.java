@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.LatticeCrystalBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import java.util.BitSet;
@@ -104,7 +105,15 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
 
     /** Air, or growth that leaves a cave open. */
     public static boolean isOpen(BlockState state) {
-        return state.isAir() || state.is(OPEN);
+        return state.isAir() || isGrowth(state);
+    }
+
+    /**
+     * What a feature put into a cave's open space: {@link #OPEN}, and the crystal of a spire, which unlike the same
+     * crystal in a geode's wall stands where there was air.
+     */
+    public static boolean isGrowth(BlockState state) {
+        return state.is(OPEN) || LatticeCrystalBlock.isGrown(state);
     }
 
     @Override
