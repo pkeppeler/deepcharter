@@ -183,6 +183,15 @@ public class FoundingMoleHangarTest {
                         PodEntity.class, new AABB(hangarAnchor(helper)).inflate(HangarTuning.DEFAULT.bayRadius() + 4));
     }
 
+    /** The tug the hangar's record says it last sold {@code member}, in the record the world holds now. */
+    static PodEntity recordedTug(GameTestHelper helper, MockPlayer member) {
+        UUID tug = HangarData.readable(server(helper))
+                .flatMap(data -> data.tugOf(member.player().getUUID()))
+                .orElseThrow(() -> failure(helper, "no tug on record"))
+                .pod();
+        return TestEntities.require(server(helper).overworld(), tug, PodEntity.class);
+    }
+
     static List<PodEntity> madeSince(GameTestHelper helper, Set<UUID> before) {
         return podsInTheHangar(helper).stream()
                 .filter(pod -> !before.contains(pod.getUUID()))

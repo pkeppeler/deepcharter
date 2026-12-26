@@ -14,6 +14,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangar
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.recordedTug;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
@@ -248,7 +249,7 @@ public class RescueTugHangarTest {
                         // One bought, then every place a Mole could stand in is taken by a tug that drove there, the
                         // bought one on the nearest.
                         expectDone(helper, act(owner.player(), console, HangarTerminal.BUY_TUG), "a tug");
-                        PodEntity bought = TowJobTest.tugOf(helper, owner);
+                        PodEntity bought = recordedTug(helper, owner);
                         bought.setPos(bought.position().add(0, 30, 0));
                         bought.setPos(Hangar.freeSlot(level, anchor, Chassis.MOLE)
                                 .orElseThrow(() -> failure(helper, "no Mole place")));
@@ -376,7 +377,7 @@ public class RescueTugHangarTest {
                     BlockPos console = console(helper, owner);
                     deposit(helper, owner, 10 * HangarTuning.DEFAULT.tugPrice());
                     expectDone(helper, act(owner.player(), console, HangarTerminal.BUY_TUG), "a tug");
-                    PodEntity bought = TowJobTest.tugOf(helper, owner);
+                    PodEntity bought = recordedTug(helper, owner);
                     expect(
                             helper,
                             bought.cargo().takeOne(bought, HoldReason.GEAR, PodRegistry.TOW_CABLE),
@@ -543,7 +544,7 @@ public class RescueTugHangarTest {
                         BlockPos console = console(helper, pilot);
                         deposit(helper, pilot, HangarTuning.DEFAULT.tugPrice());
                         expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "buying a tug");
-                        PodEntity tug = TowJobTest.tugOf(helper, pilot);
+                        PodEntity tug = recordedTug(helper, pilot);
                         if (away) {
                             tug.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                         }

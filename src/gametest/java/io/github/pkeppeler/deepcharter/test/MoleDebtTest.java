@@ -15,6 +15,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangar
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.recordedTug;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
@@ -242,7 +243,7 @@ public class MoleDebtTest {
                     long restore = HangarPrices.newMole(0);
 
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "a tug with $0");
-                    PodEntity tug = TowJobTest.tugOf(helper, pilot);
+                    PodEntity tug = recordedTug(helper, pilot);
                     expect(
                             helper,
                             tug.cargo().takeAll(tug, HoldReason.DUMPED).stream()

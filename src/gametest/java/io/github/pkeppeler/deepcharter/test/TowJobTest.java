@@ -32,7 +32,6 @@ import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveState;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
-import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -594,13 +593,14 @@ public class TowJobTest {
         return moved(helper, wreck, server(helper).overworld(), bay);
     }
 
-    /** The tug the hangar last sold {@code member}. */
-    static PodEntity tugOf(GameTestHelper helper, MockPlayer member) {
-        UUID tug = HangarData.readable(server(helper))
-                .flatMap(data -> data.tugOf(member.player().getUUID()))
-                .orElseThrow(() -> failure(helper, "no tug on record"))
-                .pod();
-        return TestEntities.require(server(helper).overworld(), tug, PodEntity.class);
+    private static PodEntity tugOf(GameTestHelper helper, Set<UUID> before, MockPlayer member) {
+        List<PodEntity> tugs = madeSince(helper, before).stream()
+                .filter(pod -> pod.chassis().isTug() && ownedBy(pod, idOf(helper, member)))
+                .toList();
+        if (tugs.size() != 1) {
+            throw failure(helper, "one tug of theirs is in the bay, found %s", tugs);
+        }
+        return tugs.getFirst();
     }
 
     // A record that holds the shaft, with the job open and nothing else of it used.
@@ -679,7 +679,7 @@ public class TowJobTest {
 
         long start = balance(helper, hauler);
         expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "taking the free tug");
-        PodEntity tug = tugOf(helper, hauler);
+        PodEntity tug = tugOf(helper, before, hauler);
         expect(helper, balance(helper, hauler) == start, "the first tug costs nothing");
         expect(helper, !job(helper, hauler, console).freeTug(), "only the first tug is free");
 
@@ -1297,17 +1297,17 @@ public class TowJobTest {
                 funded - balance(helper, presser) == HangarTuning.DEFAULT.tugPrice(),
                 "at its price, got %s",
                 funded - balance(helper, presser));
-        tugOf(helper, presser).discard();
+        tugOf(helper, before, presser).discard();
 
         expectDone(helper, act(presser.player(), console, TowJob.TAKE_JOB), "the job");
         expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "the free tug");
-        PodEntity tug = tugOf(helper, presser);
+        PodEntity tug = tugOf(helper, before, presser);
         expect(helper, !job(helper, presser, console).freeTug(), "the free tug is out");
 
         TowJobSite site = firstSite(helper);
         PodEntity below = moved(helper, tug, site.level(), site.wreckPos());
         expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a second tug, no cap");
-        tugOf(helper, presser).discard();
+        tugOf(helper, before, presser).discard();
 
         BlockPos anchor = hangarAnchor(helper);
         PodEntity up = moved(
@@ -1357,14 +1357,14 @@ public class TowJobTest {
             foundTheHangar(helper);
             expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "the free tug again");
         });
-        dockEmpty(helper, steps, presser, tugOf(helper, presser), () -> {
+        dockEmpty(helper, steps, presser, tugOf(helper, before, presser), () -> {
             freeAgain(helper, presser, console);
             withFreshWorld(helper, () -> {
                 foundTheHangar(helper);
                 expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a third");
             });
             // The cable in the pilot's pack, as the line tells them to take it, goes with the tug as well.
-            PodEntity packed = tugOf(helper, presser);
+            PodEntity packed = tugOf(helper, before, presser);
             expect(
                     helper,
                     packed.cargo().takeOne(packed, HoldReason.GEAR, PodRegistry.TOW_CABLE),
@@ -1384,7 +1384,7 @@ public class TowJobTest {
             foundTheHangar(helper);
             expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "the free tug once more");
         });
-        PodEntity busy = tugOf(helper, presser);
+        PodEntity busy = tugOf(helper, before, presser);
         PodEntity other = spawn(
                 server(helper).overworld(), PodRegistry.POD, busy.position().add(3, 0, 0));
         other.setHull(0f);
@@ -1401,7 +1401,7 @@ public class TowJobTest {
                 expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a paid one");
             });
             {
-                PodEntity bare = tugOf(helper, presser);
+                PodEntity bare = tugOf(helper, before, presser);
                 expect(
                         helper,
                         bare.cargo().takeOne(bare, HoldReason.GEAR, PodRegistry.TOW_CABLE),
@@ -1452,7 +1452,7 @@ public class TowJobTest {
                                 reachLayerOne(helper, hauler);
                                 expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
                                 expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "a tug");
-                                tugOf(helper, hauler).setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                                tugOf(helper, before, hauler).setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                                 noLine(helper, hauler, "the only tug, fuelled, out of the loaded world");
                                 discardOwn(helper, before, hauler);
                                 hauler.leave();
@@ -1491,7 +1491,7 @@ public class TowJobTest {
                     noLine(helper, hauler, "before the job is taken");
                     // A tug of their own, bought before the job: dry, the free one they are owed is the way on.
                     expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "a paid tug");
-                    PodEntity paid = tugOf(helper, hauler);
+                    PodEntity paid = tugOf(helper, before, hauler);
                     paid.setStranded(true);
                     expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
                     line(helper, hauler, "get_tug", "the only tug dry, the free one still owed");
@@ -1529,7 +1529,7 @@ public class TowJobTest {
         TowJobSite site = firstSite(helper);
         PodEntity wreck = wrecksOf(helper, idOf(helper, hauler)).getFirst();
         expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "the free tug");
-        PodEntity tug = tugOf(helper, hauler);
+        PodEntity tug = tugOf(helper, before, hauler);
         line(helper, hauler, "board", "the tug is in the bay");
         hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
         line(helper, hauler, "board", "in the bay with the cable");
@@ -1589,7 +1589,8 @@ public class TowJobTest {
 
         FoundingMoleHangarTest.stand(helper, hauler, console);
         expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "another tug");
-        PodEntity next = moved(helper, tugOf(helper, hauler), site.level(), Vec3.atBottomCenterOf(site.floor()));
+        PodEntity next =
+                moved(helper, tugOf(helper, before, hauler), site.level(), Vec3.atBottomCenterOf(site.floor()));
         hauler.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 0)), 0, 0);
         PodEntity back = wrecksOf(helper, idOf(helper, hauler)).getFirst();
         data(helper)
