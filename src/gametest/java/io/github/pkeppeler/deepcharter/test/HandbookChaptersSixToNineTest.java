@@ -135,8 +135,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(
                 base + "seeing_below.text.1",
                 "The scanner slices the ground around your pod. Higher tiers see farther and show more. "
-                        + "Look before you dig. Its full view shows that same scan; with map memory, all you have explored, "
-                        + "and you can mark places of your own.");
+                        + "Look before you dig.");
         CANON.put(base + "seeing_below.margin", "If a shape on the scanner moves, it isn't ore. —R.");
         CANON.put("deepcharter.handbook.directive.seeing_below.install_scanner", "Buy a scanner.");
         CANON.put("deepcharter.handbook.directive.seeing_below.find_ore", "Find ore on the scanner.");
@@ -184,13 +183,13 @@ public class HandbookChaptersSixToNineTest {
                 "With the Brickworks powered, the ore processor fuses spoil into slag brick. At lava, stop and press %s. Press again to line the ring.");
         CANON.put(
                 base + "staying_safe.text.4",
-                "Deeper, lava bites: heat shields, radiators and coolant, %s cells a canister, take the edge off.");
+                "Deeper, lava bites: heat shields, radiators and coolant (%s cells a canister) help.");
         CANON.put(
                 base + "staying_safe.text.5",
                 "Near a layer's floor the line turns to noise. The hull alarm never lies. A console helps.");
         CANON.put(
                 base + "staying_safe.text.6",
-                "Below the Claim no hand is fast. The repair station sells hand drills and rock drills.");
+                "Below the Claim no hand is fast. The repair station sells hand and rock drills.");
         CANON.put(
                 base + "staying_safe.text.7",
                 "An outpost hall is only as safe as its shell. Seal it and keep the lamps lit.");
@@ -200,7 +199,9 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(
                 base + "staying_safe.text.9",
                 "A light tower burns fuel: %s minutes a tank, %s m of light. The Retained will not cross it.");
-        CANON.put(base + "staying_safe.text.10", "Limpets: pull (%s), sprint (%s+%s), surface, arm.");
+        CANON.put(
+                base + "staying_safe.text.10",
+                "Limpets crack a hull's seals. Climb out and pull (%1$s), sprint with a radiator (%2$s+%3$s), reach dry air, or use the operator's arm (%1$s).");
     }
 
     private static String directive(String chapter, String name) {
