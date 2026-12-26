@@ -31,8 +31,7 @@ import net.minecraft.world.phys.AABB;
  * The wreck locator (#1676), a pod part that points to the nearest wreck in its reach: where it bears and how far up or
  * down it lies. Tier 1 finds the wrecks of the pod's own charter and nobody's, tier 2 any, and says what is in its hold
  * (reaches in {@link WreckTuning}). It never points to the story Prospector, PROSPECTOR-0002, which the Notes lead to,
- * nor to the wreck on the pod's own cable, nor to
- * one that is at home ({@link WreckEvents#AT_HOME}).
+ * nor to the wreck on the pod's own cable, nor to one that is at home ({@link WreckEvents#AT_HOME}).
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
  * were last seen, and the wreck sites and the Badger's shrine in ground nobody has visited, which the world's seed
