@@ -11,7 +11,7 @@ A call whose event cannot be read that way fails until it says what it plays, in
   // sound-events: A B_*      the DeepSound constants (or prefixes) that can reach it; each must be mono
   // sound-vanilla: <reason>  it plays a vanilla sound, whose world files are mono
   // sound-at-ears: <reason>  it is heard at the listener's own ears, never at a place
-A marker on a call the test can read, or on no call, fails as stale.
+A literal vanilla `SoundEvents.X` needs no marker. A marker on a call the test can read, or on no call, fails as stale.
 
 What it cannot see: the names a marker gives are trusted; a play method of a name not listed above; a sound a resource
 file plays (a biome's ambient and music entries, a damage type); and a stereo file a resource pack puts in our place.
@@ -24,6 +24,7 @@ import sys
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sounds"))
 import first_sounds  # noqa: E402
 import java_scan  # noqa: E402
@@ -209,6 +210,8 @@ class Scan:
                 reference = rf"\b(?:{owner})::{method.name}\b"
             else:
                 continue
+            for match in re.finditer(rf"\bimport static [\w.]*?\b(?:{owner})\.(?:{method.name}|\*);", other.code):
+                self.fail(other, match.start(), f"a static import of {method.name} hides its calls: call it through its class")
             for match in re.finditer(reference, other.code):
                 self.fail(other, match.start(), f"a method reference to {method.name} hides what it plays: call it directly")
             declared = {m.start for m in other.methods}
@@ -232,6 +235,8 @@ class Scan:
             return self.resolve(source, method, position, expression[1:-1])
         if constant := re.fullmatch(r"DeepSound\.([A-Z_\d]+)", expression):
             return {constant[1]}
+        if re.fullmatch(r"SoundEvents\.[A-Z_\d]+(?:\.value\(\))?", expression):
+            return set()
         if branches := re.fullmatch(r"[^?]+\?([^?:]+):([^?:]+)", expression, re.S):
             ways = [self.resolve(source, method, position, b) for b in branches.groups()]
             return ways[0] | ways[1] if all(isinstance(w, set) for w in ways) else None
@@ -248,7 +253,9 @@ class Scan:
             if assigned:
                 # Only a local declared with its one value can be read: a parameter or a field may hold another.
                 declared = re.search(rf"(?!else\b)\b[\w.]+(?:<[^;=()]*>)?\s+{expression}\s*=(?!=)", body)
-                if len(assigned) > 1 or not declared or expression in method.params:
+                # A later loop of the same name is another variable than a local of a block already closed.
+                hidden = declared and re.search(rf"\bfor \([^;()]*\b{expression} :", body[declared.end() :])
+                if len(assigned) > 1 or not declared or hidden or expression in method.params:
                     return None
                 return self.resolve(source, method, position, assigned[0])
             if expression in method.params:
@@ -333,12 +340,16 @@ class ScanTest(unittest.TestCase):
             "    void f() {\n        SpacedSounds.play(level, at, DeepSound.LOUD, 1f, 1f, 5);\n    }",
             "    void f() {\n        send(new ClientboundSoundPacket(wrapAsHolder(DeepSound.LOUD.event()), SoundSource.UI, 1, 2, 3, 1f, 1f, 0));\n    }",
         ):
-            self.assertIn("LOUD", self.finds(body), body)
+            self.assertIn("plays LOUD", self.finds(body), body)
 
     def test_a_helper_called_from_another_file_is_followed(self):
         helper = "    static void f(DeepSound s) {\n        level.playSound(null, at, s.event(), SoundSource.BLOCKS);\n    }"
         other = "class Other {\n    void g() {\n        Thing.f(DeepSound.LOUD);\n    }\n}\n"
         self.assertIn("Other.java:3", self.finds(helper, Other=other))
+        for imported in ("f", "*"):
+            unseen = f"import static a.Thing.{imported};\nclass More {{\n    void g() {{\n        f(DeepSound.LOUD);\n    }}\n}}\n"
+            problems = self.scan(helper, Other=other, More=unseen)
+            self.assertTrue(any("More.java:1: a static import" in problem for problem in problems), problems)
 
     def test_a_sound_instance_at_a_place_is_found_and_one_at_the_ears_is_not(self):
         loop = (
@@ -357,6 +368,10 @@ class ScanTest(unittest.TestCase):
         self.assertIn("no DeepSound", self.finds(body.format("// sound-events: GONE\n        ")))
         self.assertIn("reason", self.finds(body.format("// sound-at-ears: yes\n        ")))
 
+    def test_a_literal_vanilla_sound_needs_no_marker(self):
+        for event in ("SoundEvents.ANVIL_LAND", "SoundEvents.NOTE_BLOCK_BELL.value()"):
+            self.passes(f"    void f() {{\n        playSound({event}, 1f, 1f);\n    }}")
+
     def test_a_marker_on_a_readable_call_is_stale(self):
         body = "    void f() {\n        // sound-events: SOFT\n        playSound(DeepSound.SOFT.event());\n    }"
         self.assertIn("stale", self.finds(body))
@@ -365,6 +380,8 @@ class ScanTest(unittest.TestCase):
         for body in (
             "    void f(DeepSound s) {\n        if (a) {\n            s = DeepSound.SOFT;\n        }\n        playSound(s.event());\n    }",
             "    void f() {\n        held = DeepSound.SOFT;\n        playSound(held.event());\n    }",
+            "    void f() {\n        {\n            DeepSound s = DeepSound.SOFT;\n        }\n"
+            "        for (DeepSound s : DeepSound.values()) {\n            playSound(s.event());\n        }\n    }",
         ):
             self.assertIn("cannot read", self.finds(body), body)
 
@@ -378,7 +395,7 @@ class ScanTest(unittest.TestCase):
             "    static class Sfx {\n        static void f(DeepSound s) {\n            playSound(s.event());\n        }\n    }\n"
             "    void g() {\n        Sfx.f(DeepSound.LOUD);\n    }",
         ):
-            self.assertIn("LOUD", self.finds(body), body)
+            self.assertIn("plays LOUD", self.finds(body), body)
         subclass = (
             f"    static class Base extends AbstractSoundInstance {{\n        Base() {{\n            {AT_EARS_ALWAYS}\n        }}\n    }}\n"
             "    static class Sub extends Base {\n        Sub() {\n            super(DeepSound.LOUD.event());\n        }\n    }"
