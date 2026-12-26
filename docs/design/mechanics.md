@@ -4083,6 +4083,10 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 - A Mole removed any way but a wreck holds its place for good. Nothing removes one today.
 - Should the hangar show where a wrecked Mole went down? The charter is told in chat when it happens (#67).
 
+## A scrap asks first (#2499, A)
+
+SCRAP ends a pod for good, so it asks, as the write-off does: a screen with the pod's serial, what drops, where the hold goes, what restoring it costs instead, and then two presses inside thirty seconds. For a Mole it says what the next one costs; for a Prospector or a Badger, that it is gone for good. A wreck restored or towed off between the two presses is not scrapped.
+
 ## The parts a scrap drops fit by hand (#2482, A)
 
 **Problem.** A scrap dropped the wreck's parts, and nothing took them: only a unit fitted by hand, no terminal buys a part, and Move Parts works between two standing pods.

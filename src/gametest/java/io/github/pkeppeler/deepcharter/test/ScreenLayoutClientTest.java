@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarScrapScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
@@ -1354,6 +1355,28 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                 hangar.pos(),
                                 hangar.type(),
                                 Optional.<TerminalFeature>of(losses),
+                                hangar.notices(),
+                                hangar.pods())))));
+        // Its scrap question (#2499): nothing to scrap, and each kind of wreck at its most, asked and not.
+        HangarView.Scrap found =
+                HangarViews.scrap(Chassis.PROSPECTOR, false, HangarViews.allParts(), HangarView.Place.NONE);
+        HangarView.Scrap mole = HangarViews.withCrewPack(
+                HangarViews.scrap(Chassis.MOLE, true, HangarViews.allParts(), HangarView.Place.MEMBERS));
+        Map.of(
+                        "nothing to scrap",
+                        HangarViews.scrapping(HangarView.Scrapping.NOTHING),
+                        "a found Prospector",
+                        HangarViews.scrapping(found, 0),
+                        "a Prospector asked",
+                        HangarViews.scrapping(found, HangarView.ARM_WINDOW_TICKS),
+                        "a Mole asked",
+                        HangarViews.scrapping(mole, HangarView.ARM_WINDOW_TICKS))
+                .forEach((state, scrap) -> cases.add(new Case(
+                        "hangar scrap, " + state,
+                        () -> new HangarScrapScreen(new TerminalView(
+                                hangar.pos(),
+                                hangar.type(),
+                                Optional.<TerminalFeature>of(scrap),
                                 hangar.notices(),
                                 hangar.pods())))));
         // The longest sheet there is: a part with a stock tier and six bought ones.
