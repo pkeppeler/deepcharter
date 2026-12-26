@@ -4214,10 +4214,10 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 |---|---|---|
 | TOO CLOSE TO THE POD | the blast would reach the pod | aim farther off |
 | WON'T STICK TO A ROOF | it would hit the underside of a block | a wall or a floor |
-| NOTHING WITHIN 48 M | nothing to stick to within the launcher's reach | nearer rock |
+| NOTHING WITHIN 48 M (30 M from under water) | nothing to stick to within the launcher's reach | nearer rock |
 | SOMEONE IS IN THE WAY | a crewmate, an animal or another pod is in the line of fire, and would turn the charge back | past them |
 | THROWN BY HAND ONLY | a thrown charge is in hand | a flare, a decoy or an explosive |
-| NO FLOOR WITHIN 48 M | a flare or a decoy reaches no floor in reach | aim lower or nearer |
+| NO FLOOR WITHIN 48 M (30 M) | a flare or a decoy reaches no floor in reach | aim lower or nearer |
 | NO DRY FOOTING THERE | a flare would land with no dry room to stand | open, dry floor |
 | NO DENSESTONE THERE | a blasting or shaped charge at plain rock | dynamite |
 | NO ROCK TO CLEAR | dynamite or plastic where no natural rock lies | natural rock only |
@@ -4244,11 +4244,11 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger's slab of 16 blocks that takes as long as 30 s costs 2 litres, $2 at the pump and $4 at an outpost, 12 to 25 cents a block. The cheapest shot at plain rock is 30 times that, and the two cheaper ones work only on Densestone, which the drill refuses. (Worked out from `PodTuning.Fuel` and the prices, not measured.) Every blast destroys the ore in it, so a shot gathers nothing: $0 of ore for a dollar of charge in every zone, where the balance model's dives bring home $0.60 (Prospector's Run) to $73 (the Topsoil Claims) for each dollar spent. What the launcher sells is reach.
 
-**Under water** a charge slows as a thrown thing does and carries about 9 blocks. The panel's sum counts the water.
+**Under water** (#2469) a fired round, charge, flare or decoy, keeps 0.95 of its speed each tick, against a thrown one's 0.8, and carries about 30 blocks where a throw carries 9: layer 4 is flooded, and the seat has to work there. A shot from a submerged muzzle reaches 30 blocks, and the refusal names that figure; a dry muzzle's reaches 48 whatever water the shot then crosses. No current moves a fired round. The panel's sum is the flight's, through the surface both ways. A decoy rings where it lies under water; a flare would drown there and is refused. What a thrown thing does is unchanged.
 
-**Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
+**Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, in water 0.95 a tick and 30 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
 
-**Open question.** Whether water should be kinder to a charge in the Drowned Deep, once the limpets and the Undertow are there to fire at.
+**Closed (#2469, A).** Water is kinder to a fired round than to a thrown one: it carries about 30 blocks, above.
 
 ## Limpets and the operator's arm (#921, A)
 

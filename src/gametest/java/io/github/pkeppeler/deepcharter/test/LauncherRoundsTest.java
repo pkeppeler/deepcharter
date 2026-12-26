@@ -25,6 +25,10 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.ThrowRoom;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -282,6 +286,203 @@ public class LauncherRoundsTest {
                 });
     }
 
+    /** A shot of {@code item} with the view {@code pitch} degrees above level, straight down the room. */
+    private record Shot(Consumable item, float pitch) {}
+
+    private static void pitch(ServerPlayer player, float above) {
+        player.setYRot(0f);
+        player.setXRot(-above);
+    }
+
+    /**
+     * Fires {@code shots} in turn from a lone operator's pod in a room {@code build} floods, and holds each landing to
+     * the mark. {@code verify} is run on each as it lands.
+     */
+    private static void landsAtTheMark(
+            GameTestHelper helper,
+            int index,
+            Consumer<ThrowRoom> build,
+            List<Shot> shots,
+            BiConsumer<ThrowRoom, ThrownKitEntity> verify) {
+        PodEntity[] pod = {null};
+        ChargeLauncher.Aim[] aim = {null};
+        boolean[] landed = {false};
+        ThrowRoom.start(
+                helper,
+                room(index),
+                room -> {
+                    build.accept(room);
+                    pod[0] = operate(helper, room);
+                },
+                room -> {
+                    ServerPlayer operator = room.thrower().player();
+                    int turn = room.ticks() / LAND_BUDGET_TICKS;
+                    int tick = room.ticks() % LAND_BUDGET_TICKS;
+                    if (turn == shots.size()) {
+                        pod[0].discard();
+                        helper.succeed();
+                        return;
+                    }
+                    Shot shot = shots.get(turn);
+                    if (tick == 5) {
+                        landed[0] = false;
+                        pitch(operator, shot.pitch());
+                        aim[0] = ChargeLauncher.aim(pod[0], operator, shot.item());
+                        expect(helper, aim[0].refusal().isEmpty(), "turn %d should be allowed: %s", turn, aim[0]);
+                        expect(
+                                helper,
+                                ChargeUse.use(operator, shot.item()).consumesAction(),
+                                "turn %d should fire",
+                                turn);
+                    } else if (tick > 5 && !landed[0] && room.kitLanded()) {
+                        landed[0] = true;
+                        ThrownKitEntity kit = room.kits().getFirst();
+                        expect(
+                                helper,
+                                kit.position().distanceTo(aim[0].at()) < AIM_SLACK,
+                                "turn %d should land where the panel said, %s, it landed at %s",
+                                turn,
+                                aim[0].at(),
+                                kit.position());
+                        verify.accept(room, kit);
+                        room.kits().forEach(ThrownKitEntity::discard);
+                    } else if (tick == LAND_BUDGET_TICKS - 1) {
+                        expect(helper, landed[0], "turn %d never landed", turn);
+                    }
+                });
+    }
+
+    /** A stone tank of water across the room, from {@code fromZ} to {@code toZ} rows of its middle. */
+    private static void flood(ThrowRoom room, int fromZ, int toZ, int height) {
+        for (int dx = -8; dx <= 8; dx++) {
+            for (int dz = fromZ - 1; dz <= toZ + 1; dz++) {
+                boolean wall = Math.abs(dx) == 8 || dz == fromZ - 1 || dz == toZ + 1;
+                for (int dy = 0; dy < height; dy++) {
+                    set(room, dx, dy, dz, wall ? Blocks.STONE : Blocks.WATER);
+                }
+            }
+        }
+    }
+
+    /**
+     * Under water a fired round, charge or decoy, carries about 30 blocks and no farther, lands where the panel said,
+     * and a decoy rings where it lies. A shot that would go farther is refused with that reach.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void underWaterAFiredRoundCarriesThirtyBlocksToTheMark(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        float[] farthest = {0};
+        ThrowRoom.start(
+                helper,
+                room(6),
+                room -> {
+                    flood(room, POD_Z - 4, 23, 11);
+                    pod[0] = operate(helper, room);
+                },
+                room -> {
+                    ServerPlayer operator = room.thrower().player();
+                    switch (room.ticks()) {
+                        case 5 -> {
+                            double carries = 0;
+                            boolean beyond = false;
+                            for (float above = 0; above <= 40; above++) {
+                                pitch(operator, above);
+                                ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.DYNAMITE);
+                                double far = aim.at().distanceTo(ChargeLauncher.muzzle(pod[0], operator));
+                                if (aim.refusal().isEmpty() && far > carries) {
+                                    carries = far;
+                                    farthest[0] = above;
+                                }
+                                if (aim.refusal().equals(Optional.of(ChargeLauncher.Refusal.NO_TARGET)) && !beyond) {
+                                    beyond = true;
+                                    expect(
+                                            helper,
+                                            !ChargeUse.use(operator, Consumable.DYNAMITE)
+                                                    .consumesAction(),
+                                            "a shot past the water's reach is not fired");
+                                }
+                            }
+                            expect(helper, carries >= 26 && carries <= 30, "it should carry about 30, got %s", carries);
+                            expect(helper, beyond, "some pitch should pass the water's reach");
+                            expect(helper, ChargeLauncher.reachBlocks(pod[0], operator) == 30, "the reach under water");
+                        }
+                        case 7 -> expectLine(helper, room.thrower(), repairLine("launch_no_target", 30L));
+                        case 40 -> {
+                            pitch(operator, farthest[0]);
+                            ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.THROWN_DECOY);
+                            expect(helper, aim.refusal().isEmpty(), "a decoy goes there too: %s", aim);
+                            expect(
+                                    helper,
+                                    ChargeUse.use(operator, Consumable.THROWN_DECOY)
+                                            .consumesAction(),
+                                    "it fires");
+                        }
+                        case 140 -> {
+                            expect(helper, room.kitLanded(), "the decoy lies under water");
+                            Vec3 decoy = room.kits().getFirst().position();
+                            Vec3 near = decoy.add(10, 0, 0);
+                            expect(
+                                    helper,
+                                    DrawSources.noiseTarget(room.level(), near, near.add(20, 0, 0))
+                                            .equals(decoy),
+                                    "it rings under water");
+                            room.kits().forEach(ThrownKitEntity::discard);
+                            pod[0].discard();
+                            helper.succeed();
+                        }
+                        default -> {}
+                    }
+                });
+    }
+
+    /** A round flown under water, a charge or a decoy, flat or lofted, lands on the mark. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void roundsFlownUnderWaterLandAtTheMark(GameTestHelper helper) {
+        landsAtTheMark(
+                helper,
+                7,
+                room -> flood(room, POD_Z - 4, 23, 11),
+                List.of(
+                        new Shot(Consumable.DYNAMITE, 0f),
+                        new Shot(Consumable.DYNAMITE, 8f),
+                        new Shot(Consumable.THROWN_DECOY, 4f),
+                        new Shot(Consumable.THROWN_DECOY, -5f)),
+                (room, kit) -> expect(
+                        helper,
+                        kit.isInWater()
+                                || !room.level()
+                                        .getFluidState(kit.blockPosition())
+                                        .isEmpty(),
+                        "it lies in the water"));
+    }
+
+    /** A dry muzzle shooting into water, and a submerged one shooting out through the surface, both land on the mark. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRoundThroughTheSurfaceLandsAtTheMark(GameTestHelper helper) {
+        landsAtTheMark(
+                helper,
+                8,
+                room -> {
+                    // A tank round the pod alone, and a dry wall past it that stops the flight inside the reach.
+                    flood(room, POD_Z - 4, POD_Z + 6, 4);
+                    for (int dx = -8; dx <= 8; dx++) {
+                        for (int dy = 0; dy <= 10; dy++) {
+                            set(room, dx, dy, POD_Z + 20, Blocks.STONE);
+                        }
+                    }
+                },
+                List.of(
+                        new Shot(Consumable.DYNAMITE, 24f),
+                        new Shot(Consumable.THROWN_DECOY, 27f),
+                        new Shot(Consumable.DYNAMITE, 26f)),
+                (room, kit) -> expect(
+                        helper,
+                        room.level().getFluidState(kit.blockPosition()).isEmpty()
+                                && kit.getZ() > ThrowRoom.Z + POD_Z + 7,
+                        "it came down dry beyond the tank, at %s",
+                        kit.position()));
+    }
+
     /** A flare aimed into water would go out: it is refused and kept, with why. A decoy rings under water. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aFlareThatWouldDrownIsRefusedAndKept(GameTestHelper helper) {
@@ -293,7 +494,7 @@ public class LauncherRoundsTest {
                     pod[0] = operate(helper, room);
                     // A pool sunk in the floor, two deep, so neither cell a flare would stand in is dry.
                     for (int dx = -6; dx <= 6; dx++) {
-                        for (int dz = POD_Z + 3; dz <= POD_Z + 20; dz++) {
+                        for (int dz = POD_Z + 3; dz <= POD_Z + 35; dz++) {
                             set(room, dx, -1, dz, Blocks.WATER);
                             set(room, dx, -2, dz, Blocks.WATER);
                         }

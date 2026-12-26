@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.repair.LauncherTuning;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -175,7 +176,8 @@ public final class OperatorHud {
 
         private Component status(PodEntity pod, ChargeLauncher.Aim aimed) {
             if (aimed.refusal().isPresent()) {
-                return why(aimed.refusal().get());
+                LocalPlayer player = Objects.requireNonNull(Minecraft.getInstance().player, "a reading has a player");
+                return why(aimed.refusal().get(), ChargeLauncher.reachBlocks(pod, player));
             }
             if (reloading) {
                 return line("reloading");
@@ -219,9 +221,8 @@ public final class OperatorHud {
     }
 
     /** The panel's word for a refusal: out of range names the range. */
-    private static Component why(ChargeLauncher.Refusal refusal) {
-        return Component.translatable(
-                "hud.deepcharter.operator." + refusal.key(), Math.round(LauncherTuning.DEFAULT.reachBlocks()));
+    private static Component why(ChargeLauncher.Refusal refusal, long reach) {
+        return Component.translatable("hud.deepcharter.operator." + refusal.key(), reach);
     }
 
     /** Where the arm goes next: "ARM READY: LEFT SIDE". */
@@ -287,7 +288,8 @@ public final class OperatorHud {
             lines.add(armOn(spot));
         }
         for (ChargeLauncher.Refusal refusal : ChargeLauncher.Refusal.values()) {
-            lines.add(why(refusal));
+            // The longer reach is the wider figure.
+            lines.add(why(refusal, Math.round(LauncherTuning.DEFAULT.reachBlocks())));
             lines.add(line(refusal.key() + CURE));
         }
         for (Consumable item : Consumable.values()) {

@@ -18,6 +18,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -93,6 +96,12 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     /** Blocks of the climb left that round down rather than up, so a pod a hair short reads the whole block. */
     private static final double CLEAR_SLACK = 1e-6;
 
+    /** Whether a launcher fired it, so that the client flies it as the server does. */
+    private static final EntityDataAccessor<Boolean> FIRED =
+            SynchedEntityData.defineId(ThrownKitEntity.class, EntityDataSerializers.BOOLEAN);
+
+    private static final int BUBBLES = 4;
+
     private Consumable kind = Consumable.THROWN_FLARE;
     private ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
     private boolean landed;
@@ -131,6 +140,39 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         this.tuning = tuning;
     }
 
+    /** Loads the class so that the data id is assigned at startup, the same way on both sides. */
+    static void init() {}
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(FIRED, false);
+    }
+
+    private boolean fired() {
+        return entityData.get(FIRED);
+    }
+
+    /**
+     * A fired round says it is dry, so that vanilla flies it by {@link #getAirDrag} in water too: its own drag there
+     * ({@link LauncherTuning#waterKeeps}) is not one vanilla lets a subclass name.
+     */
+    @Override
+    public boolean isInWater() {
+        return !fired() && super.isInWater();
+    }
+
+    @Override
+    protected float getAirDrag() {
+        return fired() && super.isInWater() ? LauncherTuning.DEFAULT.waterKeeps() : super.getAirDrag();
+    }
+
+    /** No current moves a fired round: the landing mark does not count one. */
+    @Override
+    public boolean isPushedByFluid() {
+        return !fired() && super.isPushedByFluid();
+    }
+
     /** A loose charge dropped from under a flying {@code pod} by {@code pilot} (#1644), falling faster than the pod. */
     static ThrownKitEntity dropped(ServerLevel level, PodEntity pod, ServerPlayer pilot, Consumable kind) {
         ThrownKitEntity charge = loose(level, pilot, kind, RepairTuning.DEFAULT.dropFuseTicks());
@@ -149,6 +191,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         ThrownKitEntity charge = loose(level, operator, kind, RepairTuning.DEFAULT.dropFuseTicks());
         charge.blaster = PodCharge.blasterOf(pod);
         charge.launcher = pod.getUUID();
+        charge.entityData.set(FIRED, true);
         charge.setPos(from);
         charge.setDeltaMovement(speed);
         return charge;
@@ -194,6 +237,20 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     public void tick() {
         if (level().isClientSide() || !landed()) {
             super.tick();
+            // The wake vanilla draws behind a thrown thing, which a fired round says it is not in water to get.
+            if (level().isClientSide() && fired() && super.isInWater()) {
+                Vec3 speed = getDeltaMovement();
+                for (int bubble = 0; bubble < BUBBLES; bubble++) {
+                    level().addParticle(
+                                    ParticleTypes.BUBBLE,
+                                    getX() - speed.x * 0.25,
+                                    getY() - speed.y * 0.25,
+                                    getZ() - speed.z * 0.25,
+                                    speed.x,
+                                    speed.y,
+                                    speed.z);
+                }
+            }
             return;
         }
         ServerLevel level = (ServerLevel) level();
