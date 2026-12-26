@@ -14,8 +14,9 @@ public enum HullCause {
     CUTTER_HEAT("rock cutter heat"),
     SPORES("drifter spores"),
     CHARGE("charge blast"),
-    UNDERTOW("the Undertow"),
-    COLLISION("collision with a pod of its charter");
+    COLLISION("collision with a pod of its charter"),
+    LIMPETS("water pressing in at limpets"),
+    UNDERTOW("the Undertow");
 
     private final String words;
 

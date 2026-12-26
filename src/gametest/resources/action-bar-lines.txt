@@ -23,10 +23,28 @@ creature.deepcharter.tower_release
 creature.deepcharter.foot_grab
 creature.deepcharter.grab
 creature.deepcharter.spores
+creature.deepcharter.limpet_comes  10
+creature.deepcharter.limpet_settles
+creature.deepcharter.limpet_cracks
+creature.deepcharter.limpet_cracks_holds
+creature.deepcharter.limpets_dry
+creature.deepcharter.limpets_dry_mends
+creature.deepcharter.limpets_hot
+creature.deepcharter.limpets_hot_mends
+creature.deepcharter.limpets_none
+creature.deepcharter.limpets_none_mends
+creature.deepcharter.limpet_presses
+creature.deepcharter.limpets_left  2
+creature.deepcharter.limpet_pried
+creature.deepcharter.limpet_suit  @key.keyboard.right.control
+creature.deepcharter.limpet_suit_gives  2
+creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
+creature.deepcharter.limpet_suit_off
 creature.deepcharter.spores_foot
 creature.deepcharter.swell_foot
 creature.deepcharter.swell_outpost
 creature.deepcharter.swell_pod
+creature.deepcharter.undertow_arm  Left Button
 creature.deepcharter.undertow_coils
 creature.deepcharter.undertow_cut  Left Control
 creature.deepcharter.undertow_cut_free  27

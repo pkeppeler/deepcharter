@@ -31,6 +31,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -169,6 +170,25 @@ public final class Undertow {
         wake(level, at);
         taker.sendOverlayMessage(Component.translatable("creature.deepcharter.undertow_guards"));
         return true;
+    }
+
+    /** The coils it has round {@code pod}; 0 for a pod it does not hold. Either side. */
+    public static int coils(PodEntity pod) {
+        return UndertowSigns.of(pod).coils();
+    }
+
+    /** Server only: the operator's arm takes one coil off {@code pod}. False when there is none. */
+    public static boolean pry(PodEntity pod) {
+        return pod.level() instanceof ServerLevel level && awake(level).stream().anyMatch(fight -> fight.pry(pod));
+    }
+
+    /**
+     * Whether {@code one} is in the waters of a lair that is awake. One danger at a time: nothing else of the layer's
+     * comes to a drill there, which a crew in its coils has to use.
+     */
+    public static boolean stirsRound(Entity one) {
+        return one.level() instanceof ServerLevel level
+                && near(level, one.position()).isPresent();
     }
 
     /** A charge has gone off in {@code volume}: it hurts it where its body is near. */

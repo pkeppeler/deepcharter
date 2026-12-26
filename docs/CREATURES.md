@@ -138,10 +138,12 @@ The operator seat arrives with the Badger. Convoy Nine and Hal's Mole stay peace
 
 The Sleeper's: stone-shelled things that come to a drill's heat underwater and seal onto the hull.
 
-- **Sensed:** each one **knocks** on the hull as it settles. On sonar they read as ore on the hull.
+Built ([#921](https://github.com/pkeppeler/deepcharter/issues/921), numbers and decisions in [mechanics.md](design/mechanics.md#limpets-and-the-operators-arm-921-a)).
+
+- **Sensed:** stone grinds as one stirs on the rock, and each **knocks** on the hull as it settles. On sonar one that swims is something that moved, and one on the hull reads as ore there.
 - **Pod:** they work at the seals: leaks first, then pressure damage, worse with each limpet. The cutter cannot reach the back of the hull.
 - **On foot** (in water): one latches onto the suit and cracks its seal, so the suit timer runs fast. Pry it off by hand, or a crewmate does.
-- **Counters:** the operator's arm pries them off; leave the water; a hot hull makes them let go (the radiator track). The first creature that needs the operator.
+- **Counters:** the operator's arm pries them off; leave the water; a hot hull makes them let go (a sprint, with a radiator fitted); a hand on foot. Stop drilling and one on its way gives up. The first creature that needs the operator.
 
 #### The Undertow
 
@@ -306,7 +308,7 @@ Mining gear comes first; the turret comes late (SPEC section 13). Every round fi
 | Active ping | navigator | the Prospector | reveals what is real in range and marks it on the pilot's HUD | the Sleeper's | power; it is loud |
 | Passive listening | navigator | layer 3 part | silent; hears movement at short range | Drifters, Listeners, the Hush | the part |
 | Sonar burst | navigator | layer 5 part | stuns the Sleeper's for a few seconds and wakes everything else near | Listeners, the Great Listener | power; very loud |
-| Manipulator arm | operator | the Badger | pries off clingers, cuts clamps, grabs | Limpets, masks, Recovery clamps | nothing |
+| Manipulator arm | operator | built | pries off clingers, limpets first; cutting clamps and grabbing come with what needs them | Limpets, masks, Recovery clamps | nothing |
 | Charge launcher | operator | built | fires bought charges at range: dynamite, plastic, blasting and shaped charges ([mechanics.md](design/mechanics.md#the-charge-launcher-923-a)) | everything; the only ranged pod damage before layer 6 | the charges |
 | Flare rounds | operator | layer 4 | a burst of light | Moloch's | the round |
 | Light tower | placed | built | lights 24 blocks round it while it burns pod fuel; nothing of Moloch's enters its light or holds anything in it ([mechanics.md](design/mechanics.md#the-light-tower-1614-a)) | the Retained, Tallies | the tower, fuel |

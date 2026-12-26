@@ -13,6 +13,7 @@ public final class CreatureClientRegistry {
         EntityRendererRegistry.register(CreatureRegistry.LAMPLESS_FIGURE, LamplessFigureRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.DRIFTER, DrifterRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.TALLY, TallyRenderer::new);
+        EntityRendererRegistry.register(CreatureRegistry.LIMPET, LimpetRenderer::new);
         SporeGasParticles.register();
         DrifterPuffs.register();
         UndertowSilt.register();

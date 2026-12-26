@@ -692,6 +692,7 @@ final class UndertowFight {
                     // action-bar: creature.deepcharter.undertow_ping creature.deepcharter.undertow_fire
                     // action-bar: creature.deepcharter.undertow_pulls_pod creature.deepcharter.undertow_gathers
                     // action-bar: creature.deepcharter.undertow_coils creature.deepcharter.undertow_cut
+                    // action-bar: creature.deepcharter.undertow_arm
                     player.sendOverlayMessage(line);
                 }
             }
@@ -721,7 +722,10 @@ final class UndertowFight {
                     yield flies
                             ? Component.translatable(
                                     "creature.deepcharter.undertow_cut", Component.keybind("key.sprint"))
-                            : line("coils");
+                            : PodSeat.isOperator(pod, player)
+                                    ? Component.translatable(
+                                            "creature.deepcharter.undertow_arm", Component.keybind("key.attack"))
+                                    : line("coils");
                 }
                 yield flies ? line("pulls_pod") : line(PodSeat.isOperator(pod, player) ? "fire" : "ping");
             }

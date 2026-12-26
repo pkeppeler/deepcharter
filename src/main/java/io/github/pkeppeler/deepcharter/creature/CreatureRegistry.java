@@ -62,6 +62,25 @@ public final class CreatureRegistry {
                     .clientTrackingRange(8)
                     .build(TALLY_KEY));
 
+    private static final ResourceKey<EntityType<?>> LIMPET_KEY =
+            ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "limpet"));
+
+    /**
+     * A limpet (#921). Made by {@link Limpets}, never by the game's spawner, and not saved: what it is sealed on
+     * remembers it. The sonar's echo tag names it: one that swims is something that moved, and one on a hull or on the
+     * rock an ore's return.
+     */
+    public static final EntityType<Limpet> LIMPET = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            LIMPET_KEY,
+            EntityType.Builder.<Limpet>of(Limpet::new, MobCategory.MONSTER)
+                    .sized(0.7f, 0.5f)
+                    .notInPeaceful()
+                    .noSave()
+                    .fireImmune()
+                    .clientTrackingRange(8)
+                    .build(LIMPET_KEY));
+
     /** Ticks for which one {@link #SPORE_GAS} shows the edge of the gas: a cloud sends the next as it ends. */
     public static final int SPORE_GAS_TICKS = 10;
 
@@ -102,5 +121,7 @@ public final class CreatureRegistry {
         FabricDefaultAttributeRegistry.register(DRIFTER, Drifter.attributes());
         Tally.init();
         FabricDefaultAttributeRegistry.register(TALLY, Tally.attributes());
+        Limpet.init();
+        FabricDefaultAttributeRegistry.register(LIMPET, Limpet.attributes());
     }
 }

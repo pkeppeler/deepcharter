@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
@@ -36,7 +35,7 @@ import net.minecraft.network.chat.Component;
  * page the fuel pump's PADS button opens, so that a pilot presses it from the seat. A row the server would refuse is
  * greyed and says why; a refused press leaves the page open; a press that starts the count closes it.
  */
-public final class PadScreen extends CrtScreen implements TerminalViewScreen {
+public final class PadScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_HEIGHT = 18;
     private static final int CLOSE_WIDTH = 80;
@@ -45,18 +44,12 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     /** Rows of the header: the intro's two lines, the account, who goes and why nobody can. */
     private static final int HEAD_LINES = 5;
 
-    private TerminalView view;
-    /** The notices the page was opened with: a press's refusal is this page's alone, and may soon be untrue. */
-    private final List<Component> openedWith;
-
     private final Typewriter typewriter;
     private final List<CrtButton> buttons = new ArrayList<>();
     private int page;
 
     public PadScreen(TerminalView view) {
-        super(Component.translatable("screen.deepcharter.pad.title"));
-        this.view = view;
-        this.openedWith = view.notices();
+        super(Component.translatable("screen.deepcharter.pad.title"), view, MARGIN);
         this.typewriter = typewriter(Component.translatable("screen.deepcharter.pad.fare"), new TypewriterSound());
     }
 
@@ -76,12 +69,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     }
 
     @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
+    protected void update(TerminalView newer) {
         view = newer;
         if (pads().map(PadView::departing).orElse(false)) {
             minecraft.gui.setScreen(null);
@@ -180,7 +168,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                     Component.translatable("screen.deepcharter.pad.more", page + 1, pages),
                     button -> {
                         page = (page + 1) % pages;
-                        rebuildWidgets();
+                        turnPage();
                     }));
         }
         int columnWidth = (contentWidth(MARGIN) - (columns - 1) * GAP) / columns;
@@ -200,8 +188,8 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
         }
     }
 
-    /** The room the view's notices take under the header, a refused press's reason among them. */
-    private int noticeHeight() {
+    @Override
+    protected int noticeHeight() {
         return TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
     }
 
@@ -221,8 +209,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
             onClose();
         } else {
             // Back to the pump, built from the newest view.
-            minecraft.gui.setScreen(new FuelPumpScreen(
-                    new TerminalView(view.pos(), view.type(), view.feature(), openedWith, view.pods())));
+            minecraft.gui.setScreen(new FuelPumpScreen(view));
         }
     }
 
@@ -276,7 +263,8 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 .map(balance -> Component.translatable("screen.deepcharter.terminal.account", Money.format(balance))
                         .getString())
                 .orElse("");
-        int y = below + GAP;
+        // The head keeps two lines for the intro, so what is under it stands still as it types out.
+        int y = Math.max(below, introTop + 2 * step) + GAP;
         CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), y, tuning.phosphorColor());
         Optional<Component> debt = AccountText.debtLine();
         int whoY = y + step;

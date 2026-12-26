@@ -4,7 +4,14 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
+import io.github.pkeppeler.deepcharter.pod.ArmPayload;
+import io.github.pkeppeler.deepcharter.pod.HullArm;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
@@ -15,7 +22,9 @@ import io.github.pkeppeler.deepcharter.repair.LooseCharges;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -25,6 +34,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -35,6 +45,9 @@ import org.jspecify.annotations.Nullable;
  * has no crosshair and a charge falls as it flies. The panel stands where the navigator's sonar scope does, a seat the
  * same rider cannot hold at once, and wears the scope's look ({@link SonarLook}). It is as wide as the widest line it
  * can show, so it never changes size as the aim moves.
+ *
+ * <p>While limpets are on the hull (#921) the panel and the mark are the manipulator arm's instead: how many there are,
+ * which one it takes next, and the attack button that sends it ({@link HullArm}).
  */
 public final class OperatorHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "operator");
@@ -46,6 +59,9 @@ public final class OperatorHud {
     private static final int STROKE = 4;
 
     private static final int STROKE_GAP = 2;
+    /** GUI pixels from the middle of the arm's mark out to its corners. */
+    private static final int CORNER_OUT = 8;
+
     /** The widest pack count the panel keeps room for: every slot of the pack full. */
     private static final int MOST_LEFT = 999;
 
@@ -55,6 +71,19 @@ public final class OperatorHud {
         // hud-top-ok: the panel is centred on the height
         HudElementRegistry.addLast(ID, OperatorHud::extract);
         HudKeepClear.register(OperatorHud::keepClear);
+        // The attack button sends the arm out while there is something on the hull for it (#921). With nothing there it
+        // is left to the game.
+        ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
+            if (!shown(client)
+                    || !(player.getVehicle() instanceof PodEntity pod)
+                    || HullArm.next(pod).isEmpty()) {
+                return false;
+            }
+            if (clicks > 0) {
+                ClientPlayNetworking.send(new ArmPayload());
+            }
+            return true;
+        });
     }
 
     /** The title over the panel. */
@@ -113,6 +142,23 @@ public final class OperatorHud {
          * nothing.
          */
         List<Component> lines(PodEntity pod, LocalPlayer player) {
+            Optional<HullSpot> limpet = HullArm.next(pod);
+            if (limpet.isPresent()) {
+                boolean busy = HullArm.swing(pod).isPresent();
+                PodLimpets.State state = PodLimpets.of(pod);
+                int on = state.grips().size();
+                int coils = Undertow.coils(pod);
+                Component what = coils > 0
+                        ? Component.translatable(COILS, coils)
+                        : state.nextCrack().isPresent()
+                                ? Component.translatable(
+                                        LIMPETS_NEXT, on, state.nextCrack().getAsInt())
+                                : Component.translatable(LIMPETS, on);
+                return List.of(
+                        what,
+                        busy ? line("arm_busy") : armOn(limpet.get()),
+                        busy ? Component.empty() : Component.translatable(ARM, ATTACK));
+            }
             if (thrown) {
                 return List.of(line("thrown"), line("thrown_takes"), line("thrown_takes_too"));
             }
@@ -149,6 +195,11 @@ public final class OperatorHud {
     private static final String LANDS = "hud.deepcharter.operator.lands";
     private static final String STRIKES = "hud.deepcharter.operator.strikes";
     private static final String FIRE = "hud.deepcharter.operator.fire";
+    private static final String LIMPETS = "hud.deepcharter.operator.limpets";
+    private static final String COILS = "hud.deepcharter.operator.coils";
+    private static final String LIMPETS_NEXT = "hud.deepcharter.operator.limpets_next";
+    private static final String ARM = "hud.deepcharter.operator.arm";
+    private static final Component ATTACK = Component.keybind("key.attack");
     private static final Component USE = Component.keybind("key.use");
     private static final Component INVENTORY = Component.keybind("key.inventory");
 
@@ -156,6 +207,11 @@ public final class OperatorHud {
     private static Component why(ChargeLauncher.Refusal refusal) {
         return Component.translatable(
                 "hud.deepcharter.operator." + refusal.key(), Math.round(LauncherTuning.DEFAULT.reachBlocks()));
+    }
+
+    /** Where the arm goes next: "ARM READY: LEFT SIDE". */
+    private static Component armOn(HullSpot spot) {
+        return Component.translatable("hud.deepcharter.operator.arm_on", spot.place());
     }
 
     private static Component line(String key) {
@@ -200,6 +256,15 @@ public final class OperatorHud {
                 Component.translatable(LANDS, MOST_LEFT),
                 Component.translatable(STRIKES, MOST_LEFT),
                 Component.translatable(FIRE, USE)));
+        lines.add(Component.translatable(COILS, UndertowTuning.DEFAULT.coil().coils()));
+        lines.add(Component.translatable(LIMPETS, PodLimpetTuning.DEFAULT.most()));
+        lines.add(Component.translatable(
+                LIMPETS_NEXT, PodLimpetTuning.DEFAULT.most(), PodLimpetTuning.DEFAULT.firstCrackSeconds()));
+        lines.add(line("arm_busy"));
+        lines.add(Component.translatable(ARM, ATTACK));
+        for (HullSpot spot : HullSpot.values()) {
+            lines.add(armOn(spot));
+        }
         for (ChargeLauncher.Refusal refusal : ChargeLauncher.Refusal.values()) {
             lines.add(why(refusal));
             lines.add(line(refusal.key() + CURE));
@@ -241,7 +306,13 @@ public final class OperatorHud {
         SonarLook look = SonarLook.current();
         Font font = client.font;
         int refused = CrtTuning.current().refusalColor();
-        reading.aim().ifPresent(aim -> mark(graphics, client, aim, reading.refused() ? refused : look.chargeColor()));
+        Optional<HullSpot> limpet = HullArm.next(pod);
+        // The mark is where the arm goes while there is work for it, and where a charge lands otherwise.
+        limpet.ifPresent(spot -> mark(graphics, client, spot.hold(pod), look.chargeColor(), true));
+        reading.aim()
+                .filter(aim -> limpet.isEmpty())
+                .ifPresent(aim ->
+                        mark(graphics, client, aim.at(), reading.refused() ? refused : look.chargeColor(), false));
         Layout layout = Layout.of(font, look, graphics.guiHeight());
         int left = layout.left();
         int top = layout.top();
@@ -249,22 +320,31 @@ public final class OperatorHud {
         graphics.fill(left, top, left + layout.width(), top + layout.height(), look.backgroundColor());
         graphics.text(font, title(), left, top - TITLE_GAP, look.titleColor());
         List<Component> lines = reading.lines(pod, client.player);
-        int status = reading.refused() ? refused : reading.reloading() ? look.hintColor() : look.titleColor();
-        int[] colours = {look.titleColor(), reading.charge().isPresent() ? status : look.hintColor(), look.hintColor()};
+        int status = limpet.isPresent()
+                ? HullArm.swing(pod).isPresent() ? look.hintColor() : look.titleColor()
+                : reading.refused() ? refused : reading.reloading() ? look.hintColor() : look.titleColor();
+        int[] colours = {
+            look.titleColor(),
+            limpet.isPresent() || reading.charge().isPresent() ? status : look.hintColor(),
+            look.hintColor()
+        };
         for (int i = 0; i < lines.size(); i++) {
             graphics.text(font, lines.get(i), left + PAD, top + PAD + i * font.lineHeight, colours[i]);
         }
     }
 
-    /** Four strokes round the landing place, framed so they show on any rock; nothing while it is out of view. */
-    private static void mark(GuiGraphicsExtractor graphics, Minecraft client, ChargeLauncher.Aim aim, int colour) {
+    /**
+     * Four strokes round the landing place, or, with {@code claw}, the four corners of a box round the limpet the arm
+     * takes next, framed so they show on any rock; nothing while it is out of view.
+     */
+    private static void mark(GuiGraphicsExtractor graphics, Minecraft client, Vec3 at, int colour, boolean claw) {
         // The camera, not the eye: the chase view's stands blocks behind it, where a near mark lies elsewhere.
         Camera camera = client.gameRenderer.mainCamera();
         SonarMarkView.Spot spot = SonarMarkView.project(
                 camera.position(),
                 camera.yRot(),
                 camera.xRot(),
-                aim.at(),
+                at,
                 client.options.fov().get(),
                 graphics.guiWidth(),
                 graphics.guiHeight(),
@@ -273,6 +353,10 @@ public final class OperatorHud {
             return;
         }
         int frame = SonarLook.current().frameColor();
+        if (claw) {
+            corners(graphics, spot.x(), spot.y(), frame, colour);
+            return;
+        }
         int far = STROKE_GAP + STROKE;
         for (int side : new int[] {-1, 1}) {
             int low = side < 0 ? -far : STROKE_GAP + 1;
@@ -281,6 +365,22 @@ public final class OperatorHud {
             graphics.fill(spot.x() - 1, spot.y() + low - 1, spot.x() + 2, spot.y() + high + 1, frame);
             graphics.fill(spot.x() + low, spot.y(), spot.x() + high, spot.y() + 1, colour);
             graphics.fill(spot.x(), spot.y() + low, spot.x() + 1, spot.y() + high, colour);
+        }
+    }
+
+    /** The corners of a square round ({@code x}, {@code y}), as a grab about to close. */
+    private static void corners(GuiGraphicsExtractor graphics, int x, int y, int frame, int colour) {
+        for (int sideX : new int[] {-1, 1}) {
+            for (int sideY : new int[] {-1, 1}) {
+                int cornerX = x + sideX * CORNER_OUT;
+                int cornerY = y + sideY * CORNER_OUT;
+                int left = Math.min(cornerX, cornerX - sideX * (STROKE - 1));
+                int top = Math.min(cornerY, cornerY - sideY * (STROKE - 1));
+                graphics.fill(left - 1, cornerY - 1, left + STROKE + 1, cornerY + 2, frame);
+                graphics.fill(cornerX - 1, top - 1, cornerX + 2, top + STROKE + 1, frame);
+                graphics.fill(left, cornerY, left + STROKE, cornerY + 1, colour);
+                graphics.fill(cornerX, top, cornerX + 1, top + STROKE, colour);
+            }
         }
     }
 

@@ -9,9 +9,13 @@ import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Does;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
+import io.github.pkeppeler.deepcharter.pod.HullArm;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -586,6 +590,42 @@ public class UndertowTest {
                                 pool.ticks(),
                                 drew[0]);
                         expect(helper, pod[0].hull() >= hull[0], "it costs no hull, %s is left", pod[0].hull());
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /**
+     * One danger at a time: a limpet on the hull counts no second while it is awake there. In a coil the operator's arm
+     * takes the coils off, and the limpet stays.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void limpetsWaitAndTheArmTakesACoil(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        int[] coiledAt = {-1};
+        UndertowPool.start(
+                helper,
+                15,
+                pool -> {
+                    pod[0] = pool.pod(PodRegistry.BADGER, 0.5, 0.5, pool.person("UndertowArm", 0, 0));
+                    pool.wake();
+                    PodLimpets.settle(pod[0], HullSpot.BACK);
+                },
+                pool -> {
+                    expect(helper, pool.ticks() < LONGEST, "the pod should be coiled by now");
+                    int counted = PodLimpets.of(pod[0]).grips().getFirst().held();
+                    expect(helper, counted <= 1, "a limpet waits while it is awake, it is %s s on", counted);
+                    if (coiledAt[0] < 0 && does(pod[0]) == Does.COILS) {
+                        coiledAt[0] = pool.ticks();
+                        HullArm.press(pod[0]);
+                    }
+                    if (coiledAt[0] >= 0 && pool.ticks() - coiledAt[0] == PodLimpetTuning.DEFAULT.armTicks() + 3) {
+                        expect(
+                                helper,
+                                Undertow.coils(pod[0]) == TUNING.coil().coils() - 1,
+                                "the arm takes one coil, %s are left",
+                                Undertow.coils(pod[0]));
+                        expect(helper, PodLimpets.of(pod[0]).grips().size() == 1, "and leaves the limpet");
                         pool.succeed();
                     }
                 });
