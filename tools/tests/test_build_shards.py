@@ -5,6 +5,8 @@ import re
 import unittest
 from pathlib import Path
 
+from build_jobs_gate_check import gradle_calls
+
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = (REPO / ".github/workflows/ci.yml").read_text()
 # The step that hands a job's merged main sha to the aggregate, with the job's suffix.
@@ -46,19 +48,37 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_checks_job_runs_the_rest_of_the_build(self):
         checks = job("checks")
         self.assertIn("name: build-checks\n", checks)
-        self.assertIn("tools/ci-gradle-resolve.sh build -x runGameTest ", checks)
         self.assertIn("--dry-run --configuration-cache", checks)
 
     def test_the_checks_jobs_run_the_whole_build_but_the_server_gametests_between_them(self):
         # #2020, #2524: what build-checks leaves out (besides the shards' runGameTest) is exactly what the other two run, so no check task
         # is dropped by the split. build_jobs_gate_check.py holds the calls to Gradle's own task graph; this needs no Gradle.
-        calls = {key: re.findall(r"tools/ci-gradle-resolve\.sh ([^\n$]*)", job(key)) for key in ("checks", "style", "health")}
-        self.assertEqual([1, 1, 1], [len(found) for found in calls.values()])
-        self.assertEqual("build", calls["checks"][0].split()[0])
-        left_out = re.findall(r"-x (\S+)", calls["checks"][0])
-        self.assertEqual(left_out, ["runGameTest", *calls["style"][0].split(), *calls["health"][0].split()])
+        calls = gradle_calls(WORKFLOW)
+        left_out = [*calls["build"], *calls["style"], *calls["health"]]
+        self.assertEqual(["build", *(word for task in left_out for word in ("-x", task))], calls["checks"])
         self.assertIn("name: build-style\n", job("style"))
         self.assertIn("name: build-health\n", job("health"))
+
+    def test_a_gradle_call_that_does_not_run_as_written_fails(self):
+        run = "      - run: tools/ci-gradle-resolve.sh checkstyleGametest ${{ steps.compiled.outputs.skip }}\n"
+        checks = "-x buildHealth ${{ steps.compiled.outputs.skip }}"
+        shard = '          tools/ci-gradle-resolve.sh runGameTest "${args[@]}" $SKIP_COMPILE\n'
+        plants = {
+            "a task left out after the variable": (checks, checks + " -x checkLang"),
+            "a task left out after the shard's variable": (shard, shard.replace("\n", " -x runGameTest\n")),
+            "a commented-out call": (run, run.replace("- run", "# - run")),
+            "a commented-out shard call": (shard, shard.replace("tools/", "# tools/")),
+            "a step that never runs": (run, run + "        if: false\n"),
+            "a step that never runs, its key first": (run, "      - if: false\n" + run.replace("- run", "  run")),
+            "a step that may fail": (run, run + "        continue-on-error: true\n"),
+            "a job that may fail": ("    name: build-style\n", "    name: build-style\n    continue-on-error: true\n"),
+            "a call made twice": (run, run + run),
+        }
+        for name, (old, new) in plants.items():
+            with self.subTest(name):
+                self.assertEqual(1, WORKFLOW.count(old), "the plant's line is not in ci.yml")
+                with self.assertRaises(AssertionError):
+                    gradle_calls(WORKFLOW.replace(old, new))
 
     def test_the_other_checks_jobs_are_selected_and_skipped_as_build_checks_is(self):
         def condition(key: str) -> str:

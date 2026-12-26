@@ -20,15 +20,27 @@ JOBS = ("build", "checks", "style", "health")
 SHARED = ("classes", "clientClasses", "gametestClasses", "testClasses", "assemble")
 
 
-def gradle_calls() -> dict[str, list[str]]:
-    """The Gradle arguments of each job, without the variables a run fills in (the shard's `-P`, the compile tasks a download skips)."""
-    workflow = (REPO / ".github/workflows/ci.yml").read_text()
+# The whole line of a job's Gradle call, from its indent to its end, so a commented-out, extended or doubled call does not read as one that
+# runs. The call may end only in the variable a run fills in: the compile tasks a download skips, and for a shard its classes too.
+CHECKS_CALL = re.compile(r"^      - run: tools/ci-gradle-resolve\.sh ([^$\n]*) \$\{\{ steps\.compiled\.outputs\.skip \}\}$", re.M)
+SHARD_CALL = re.compile(r"^          tools/ci-gradle-resolve\.sh ([^$\n\"]*) \"\$\{args\[@\]\}\" \$SKIP_COMPILE$", re.M)
+
+
+def gradle_calls(workflow: str) -> dict[str, list[str]]:
+    """The Gradle arguments of each job of this ci.yml text. Raises when a job's call is not one that always runs and fails its job:
+    not exactly one whole line, in a step with a key other than `run` and `env` (an `if`), or in a job with a `continue-on-error`."""
     calls = {}
     for key in JOBS:
         block = re.search(rf"^  {key}:\n(.*?)(?=^  \S|\Z)", workflow, re.M | re.S)
         assert block, f"ci.yml has no {key} job"
-        found = re.findall(r"tools/ci-gradle-resolve\.sh ([^\n$\"]*)", block[1])
-        assert len(found) == 1, f"the {key} job makes {len(found)} first Gradle calls, not one"
+        assert "continue-on-error" not in block[1], f"the {key} job has a continue-on-error: a failing check would pass"
+        pattern = SHARD_CALL if key == "build" else CHECKS_CALL
+        steps = [step for step in re.split(r"^(?=      - )", block[1], flags=re.M) if pattern.search(step)]
+        assert len(steps) == 1, f"the {key} job has {len(steps)} steps with a Gradle call of the form {pattern.pattern}, not one"
+        found = pattern.findall(steps[0])
+        assert len(found) == 1, f"a step of the {key} job has {len(found)} Gradle calls, not one"
+        others = set(re.findall(r"^(?:      - |        )([\w-]+):", steps[0], re.M)) - {"run", "env"}
+        assert not others, f"the {key} job's Gradle step has {', '.join(sorted(others))}: it might not run"
         calls[key] = found[0].split()
     return calls
 
@@ -57,7 +69,7 @@ class BuildJobsTest(unittest.TestCase):
     def setUpClass(cls):
         cls.build = planned(["build"])
         cls.shared = planned(list(SHARED))
-        cls.jobs = {job: planned(args) for job, args in gradle_calls().items()}
+        cls.jobs = {job: planned(args) for job, args in gradle_calls((REPO / ".github/workflows/ci.yml").read_text()).items()}
 
     def test_every_task_of_the_build_is_in_exactly_one_job(self):
         self.assertIn(":checkstyleMain", self.build, "the dry run lists no check task: the scan is wrong")
