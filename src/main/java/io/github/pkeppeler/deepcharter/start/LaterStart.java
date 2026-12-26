@@ -457,12 +457,22 @@ public final class LaterStart {
     /** Leaves {@code player} without a share of the stage, where they are, and says why. Nothing more is tried. */
     private static void giveUp(StartData data, ServerPlayer player, CharterRefusal refusal) {
         DeepCharter.LOGGER.warn("Later start: player {} could not be signed on: {}", player.getUUID(), refusal);
-        giveUp(data, player, refusal.message());
+        // A dormant charter has a next step of its own, so it is a whole line and not a reason put into one.
+        tellRefused(
+                data,
+                player,
+                refusal == CharterRefusal.CHARTER_DORMANT
+                        ? Component.translatable("deepcharter.start.refused_dormant")
+                        : Component.translatable("deepcharter.start.refused", refusal.message()));
     }
 
     private static void giveUp(StartData data, ServerPlayer player, Component why) {
+        tellRefused(data, player, Component.translatable("deepcharter.start.refused", why));
+    }
+
+    private static void tellRefused(StartData data, ServerPlayer player, Component line) {
         data.refuse(player.getUUID());
-        player.sendSystemMessage(Component.translatable("deepcharter.start.refused", why));
+        player.sendSystemMessage(line);
     }
 
     /** Signs {@code player} on to {@code charter}, which the first of them founds, or answers why not. */

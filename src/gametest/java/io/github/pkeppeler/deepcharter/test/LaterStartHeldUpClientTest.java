@@ -7,12 +7,14 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.start.StartData.Started;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -27,6 +29,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -196,19 +199,44 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
                     .forEach(member ->
                             require(Charters.leave(running, member).isEmpty(), "somebody cannot leave the charter"));
             require(charter(running).dormant(), "the charter still has a crew");
-            return join(running, "too-late");
+            // On the town's contract terminal: the square the others join on buries one who stands there.
+            MockPlayer mock = join(running, "too-late");
+            mock.teleportTo(
+                    running.overworld(),
+                    Vec3.atBottomCenterOf(contractTerminal(running).above()),
+                    0f,
+                    0f);
+            return mock;
         });
         Vec3 stood = server.computeOnServer(running -> late.player().position());
         context.waitTicks(260); // tick-wait: past the time after which a player who has not come is sent again
         server.runOnServer(running -> {
-            heard(late, "You have no share of the later start", 1);
+            heard(
+                    late,
+                    "You have no share of the later start: your crew's charter is dormant."
+                            + " Start or join a charter at the contract terminal.",
+                    1);
             require(
                     late.player().position().distanceTo(stood) < 2,
                     "a player who cannot be signed on is moved to "
                             + late.player().position());
             require(!started(running).players().contains(late.player().getUUID()), "and has a share");
+            require(late.player().isAlive(), "the joiner is dead");
+            // The step the line names.
+            BlockPos terminal = contractTerminal(running);
+            CompoundTag args = new CompoundTag();
+            args.putString(ContractActions.NAME_KEY, "Latecomers");
+            require(
+                    Terminals.act(late.player(), terminal, ContractActions.FOUND, args)
+                            .isEmpty(),
+                    "the joiner cannot start a charter at the contract terminal");
+            require(Charters.readableCharterOf(running, late.player().getUUID()).isPresent(), "and has none");
             late.leave();
         });
+    }
+
+    private static BlockPos contractTerminal(MinecraftServer server) {
+        return Colony.anchor(server, ColonyAnchor.CONTRACT_TERMINAL).orElseThrow();
     }
 
     private static MockPlayer join(MinecraftServer server, String name) {
