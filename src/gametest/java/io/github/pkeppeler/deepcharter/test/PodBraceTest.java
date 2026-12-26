@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
+import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -32,11 +33,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 
 /**
  * Server GameTests for the crust warning and the breach brace (#378). Layer 1 is crust at local y 0 to 2 (its lowest rows) (3 rows of 8 hull each), so a pod with its
@@ -110,6 +114,11 @@ public class PodBraceTest {
         if (now != expected) {
             throw failure(helper, "the brace should be %s %s, it is %s", expected, when, now);
         }
+    }
+
+    private static void expectAfterTick(GameTestHelper helper, PodEntity pod, PodBrace.Patching expected, String when) {
+        tick(pod, 1);
+        expectPatching(helper, pod, expected, when);
     }
 
     private static void tick(PodEntity pod, int tickCount) {
@@ -276,6 +285,50 @@ public class PodBraceTest {
         ore(helper, pod, OreType.GOLDIUM);
         expectPatching(helper, pod, PodBrace.Patching.NO_CHEAP_ORE, "for torches and dear ore");
         helper.succeed();
+    }
+
+    /** Every verb that changes a hold is seen on the pod's next tick, with no caller that sets the HUD's state. */
+    @GameTest
+    public void theHudStateFollowsTheHoldByEveryVerb(GameTestHelper helper) {
+        ServerLevel one = TestLayers.level(helper, 1);
+        PodEntity pod = pod(helper, one, 1, 10, 5f, true);
+        PodCargo cargo = pod.cargo();
+        ore(helper, pod, OreType.GOLDIUM);
+        expectPatching(helper, pod, PodBrace.Patching.NO_CHEAP_ORE, "for dug dear ore");
+        cargo.setAt(pod, HoldReason.BY_HAND, 1, OreRegistry.stack(OreType.IRONIUM));
+        expectAfterTick(helper, pod, PodBrace.Patching.WORKING, "for cheap ore put in by hand");
+        cargo.take(pod, HoldReason.SOLD, OreType.IRONIUM, 1);
+        expectAfterTick(helper, pod, PodBrace.Patching.NO_CHEAP_ORE, "with the cheap ore sold");
+        cargo.removeAt(pod, HoldReason.BY_HAND, 0, 1);
+        expectAfterTick(helper, pod, PodBrace.Patching.NO_ORE, "with the last ore taken out by hand");
+        ore(helper, pod, OreType.IRONIUM);
+        cargo.dump(pod, HoldReason.DUMPED);
+        expectAfterTick(helper, pod, PodBrace.Patching.NO_ORE, "with the ore dumped");
+        ore(helper, pod, OreType.IRONIUM);
+        cargo.takeAll(pod, HoldReason.SCRAPPED);
+        expectAfterTick(helper, pod, PodBrace.Patching.NO_ORE, "with the hold emptied");
+        helper.succeed();
+    }
+
+    /** A saved pod does not save the state: the hold says it, at once, with no tick and no dig. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void aLoadedPodHasItsHudStateBeforeItsFirstTick(GameTestHelper helper) {
+        int x = 4200;
+        int z = 3800;
+        ServerLevel one = TestLayers.level(helper, 1);
+        PodEntity saved = pod(helper, one, 1, 10, 5f, true);
+        saved.setPos(x, TestLayers.worldY(1, 10), z);
+        ore(helper, saved, OreType.IRONIUM);
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, one.registryAccess());
+        saved.saveWithoutId(output);
+        FarChunks.awaitEntityTicking(helper, one, TestLayers.pos(1, x, 10, z), () -> {
+            PodEntity loaded = TestEntities.create(PodRegistry.POD, one);
+            loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, one.registryAccess(), output.buildResult()));
+            one.addFreshEntity(loaded);
+            expectPatching(helper, loaded, PodBrace.Patching.WORKING, "for a loaded pod with cheap ore");
+            loaded.discard();
+            helper.succeed();
+        });
     }
 
     @GameTest

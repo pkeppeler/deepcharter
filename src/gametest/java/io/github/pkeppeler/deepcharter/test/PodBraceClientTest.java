@@ -15,16 +15,22 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Client GameTest for the crust warning on the pod HUD (#378): a pod 7 slabs above the crust with a hull the crust would end shows the warning with
@@ -34,11 +40,15 @@ public class PodBraceClientTest implements FabricClientGameTest {
     private static final int FEET_Y = TestLayers.worldY(1, 10);
     private static final float HULL = 20f;
     private static final int ORE = 3;
+    /** Far enough from the pod that the client drops it. */
+    private static final int FAR = 2000;
 
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
+        TestWorldSave save;
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            save = singleplayer.getWorldSave();
             context.waitTicks(40);
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
@@ -129,7 +139,80 @@ public class PodBraceClientTest implements FabricClientGameTest {
                     "no warning for a full hull",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
                             && PodStatusHud.crustLines(pod, true).lines().isEmpty());
+
+            // A bay of dear ore only, which the client can know of from the pod's synced state alone.
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity pod =
+                        TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+                pod.setHull(HULL);
+                pod.cargo().takeAll(pod, HoldReason.DUMPED);
+                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            });
+            awaitDear(context, "the brace with dear ore only");
         }
+
+        try (TestSingleplayerContext reopened = save.open()) {
+            awaitDear(context, "the brace with dear ore only after a login");
+
+            // Away, until the client drops the pod, and back beside it: the pod comes back into view, then is boarded.
+            UUID podId = reopened.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+                player.stopRiding();
+                player.setGameMode(GameType.CREATIVE);
+                player.teleportTo(FAR, FEET_Y, FAR);
+                return pod.getUUID();
+            });
+            ClientWait.arrived(context, reopened.getServer());
+            ClientWait.until(context, "the pod out of the client's view", client -> clientPod(client, podId) == null);
+            reopened.getServer()
+                    .runOnServer(server ->
+                            server.getPlayerList().getPlayers().getFirst().teleportTo(0, FEET_Y, 0));
+            ClientWait.arrived(context, reopened.getServer());
+            // Its state is read the first time the client has it again, before any wait of its own for the state.
+            ClientWait.until(context, "the pod back in view", client -> clientPod(client, podId) != null);
+            context.runOnClient(client -> {
+                PodEntity pod = Objects.requireNonNull(clientPod(client, podId), "the pod the client just had");
+                if (!dear(pod)) {
+                    throw new AssertionError("a pod back in view says its bay holds only dear ore: "
+                            + PodStatusHud.crustLines(pod, true).lines());
+                }
+            });
+
+            reopened.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                PodEntity pod = TestEntities.require(player.level(), podId, PodEntity.class);
+                player.setGameMode(GameType.SURVIVAL);
+                if (!player.startRiding(pod)) {
+                    throw new AssertionError("the player could not board the pod again");
+                }
+            });
+            awaitDear(context, "the brace with dear ore only after boarding");
+        }
+    }
+
+    private static void awaitDear(ClientGameTestContext context, String what) {
+        ClientWait.until(
+                context,
+                what,
+                client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod && dear(pod));
+    }
+
+    private static @Nullable PodEntity clientPod(Minecraft client, UUID id) {
+        for (Entity entity :
+                Objects.requireNonNull(client.level, "the client has no level").entitiesForRendering()) {
+            if (entity instanceof PodEntity pod && pod.getUUID().equals(id)) {
+                return pod;
+            }
+        }
+        return null;
+    }
+
+    private static boolean dear(PodEntity pod) {
+        return PodStatusHud.crustLines(pod, true).lines().stream()
+                .map(PodBraceClientTest::key)
+                .toList()
+                .contains("hud.deepcharter.pod.brace_dear");
     }
 
     private static String key(Component line) {
