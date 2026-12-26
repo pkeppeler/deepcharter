@@ -62,6 +62,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
@@ -82,12 +83,13 @@ import net.minecraft.world.item.ItemStack;
  * <p>A double click is given to the screen with the flag vanilla sets on a click inside its 250 ms, which a test that
  * waits for ticks cannot keep to with the real mouse: a tick, and so the answer, may come between two of its clicks.
  *
- * <p>#2596: a double click on a button that opens a page or turns a sheet presses nothing on what it opens. Those cases
- * give both clicks to the mouse handler in one client task, so vanilla times them itself and no tick is waited between.
+ * <p>#2596: a double click on a button that opens a page or turns a sheet presses nothing on what it opens.
  */
 public class TerminalDoubleClickClientTest implements FabricClientGameTest {
     /** Long enough for every press sent to have been answered. */
     private static final int ANSWERED_TICKS = 20;
+
+    private static final List<OreType> TWO_ORES = List.of(OreType.IRONIUM, OreType.BRONZIUM);
 
     private record Spot(double x, double y) {}
 
@@ -214,20 +216,12 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
     /** The row taken whole goes, and the next ore's moves under the pointer. */
     private static void aDoubleClickOnTakeAllTakesOneOre(
             ClientGameTestContext context, TestServerContext server, BlockPos at) {
-        List<OreType> ores = List.of(OreType.IRONIUM, OreType.BRONZIUM);
-        UUID pod = server.computeOnServer(world -> {
-            PodEntity made = parked(world, PodRegistry.POD);
-            ores.forEach(ore -> made.cargo().tryAdd(made, HoldReason.MINED, OreRegistry.stack(ore)));
-            RefusalScene.player(world).getInventory().clearContent();
-            return made.getUUID();
-        });
+        UUID pod = parkedWithTwoOres(server);
         RefusalScene.open(context, server, at, TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
         RefusalScene.press(context, "WITHDRAW ORE");
         Spot all = spot(context, "TAKE ALL");
         doubleClickAcrossTheAnswer(context, all);
-        int left = server.computeOnServer(world -> ores.stream()
-                .mapToInt(ore -> RefusalScene.pod(world, pod).cargo().count(ore))
-                .sum());
+        int left = oreLeft(server, pod);
         require(left == 1, "a double click on TAKE ALL should take one ore, " + left + " left in the hold");
         // BACK leaves CLOSE under the pointer: the second click of a double click must not close the page.
         Spot back = spot(context, "BACK");
@@ -239,6 +233,22 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> client.gui.screen() instanceof OreProcessorScreen),
                 "a double click on BACK closed the page");
         server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
+    }
+
+    /** A new parked pod with one each of {@link #TWO_ORES} in its hold, and the player's pack emptied. */
+    private static UUID parkedWithTwoOres(TestServerContext server) {
+        return server.computeOnServer(world -> {
+            PodEntity made = parked(world, PodRegistry.POD);
+            TWO_ORES.forEach(ore -> made.cargo().tryAdd(made, HoldReason.MINED, OreRegistry.stack(ore)));
+            RefusalScene.player(world).getInventory().clearContent();
+            return made.getUUID();
+        });
+    }
+
+    private static int oreLeft(TestServerContext server, UUID pod) {
+        return server.computeOnServer(world -> TWO_ORES.stream()
+                .mapToInt(ore -> RefusalScene.pod(world, pod).cargo().count(ore))
+                .sum());
     }
 
     /** A second round of a repeatable order would be handed in by the second click. */
@@ -389,13 +399,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
     /** At 320 x 240 the second ore's ONE lies under the right end of WITHDRAW ORE. */
     private static void aDoubleClickOnWithdrawOreTakesNoneAtTheNarrowestGui(
             ClientGameTestContext context, TestServerContext server, BlockPos at) {
-        List<OreType> ores = List.of(OreType.IRONIUM, OreType.BRONZIUM);
-        UUID pod = server.computeOnServer(world -> {
-            PodEntity made = parked(world, PodRegistry.POD);
-            ores.forEach(ore -> made.cargo().tryAdd(made, HoldReason.MINED, OreRegistry.stack(ore)));
-            RefusalScene.player(world).getInventory().clearContent();
-            return made.getUUID();
-        });
+        UUID pod = parkedWithTwoOres(server);
         context.getInput().resizeWindow(640, 480);
         context.waitTicks(1);
         RefusalScene.open(context, server, at, TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
@@ -417,9 +421,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         waitPastADoubleClick(context);
         ScreenRectangle both = Objects.requireNonNull(pressed.intersection(under), "they overlap");
         realDoubleClick(context, new Spot(both.left() + both.width() / 2.0, both.top() + both.height() / 2.0));
-        int left = server.computeOnServer(world -> ores.stream()
-                .mapToInt(ore -> RefusalScene.pod(world, pod).cargo().count(ore))
-                .sum());
+        int left = oreLeft(server, pod);
         require(
                 context.computeOnClient(client -> ((OreProcessorScreen) RefusalScene.screen(client)).withdrawing()),
                 "a double click on WITHDRAW ORE should open the list");
@@ -522,7 +524,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the time of a double click to pass",
-                client -> Util.getMillis() - from > 300,
+                client -> Util.getMillis() - from > MouseHandler.DOUBLE_CLICK_THRESHOLD_MS,
                 client -> "waiting");
     }
 
