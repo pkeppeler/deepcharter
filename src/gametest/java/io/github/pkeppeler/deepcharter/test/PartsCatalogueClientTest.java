@@ -216,6 +216,13 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         require(
                 !listed.contains(Items.JUNGLE_PLANKS) && listed.contains(Items.SPRUCE_PLANKS),
                 "the catalogue lists spruce planks and not jungle planks, got " + listed);
+        require(
+                !listed.contains(Items.OAK_PLANKS)
+                        && PartsCatalogue.of(List.of(chest), context)
+                                        .usesOf(Items.OAK_PLANKS)
+                                        .size()
+                                == 1,
+                "oak planks are not listed, and their uses still name the chest");
     }
 
     /**

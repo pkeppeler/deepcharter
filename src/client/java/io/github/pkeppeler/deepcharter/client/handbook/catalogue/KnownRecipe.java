@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.inventory.RecipeBookType;
 import net.minecraft.world.item.Item;
@@ -186,6 +187,11 @@ public record KnownRecipe(
             }
         }
         return items;
+    }
+
+    /** What of an older world may sit in any cell beside what it shows ({@link #older}). */
+    Set<Item> olderItems() {
+        return older.stream().flatMap(List::stream).map(ItemStack::getItem).collect(Collectors.toSet());
     }
 
     /** The ingredients, cells that take the same items counted together, the most needed first and then in grid order. */

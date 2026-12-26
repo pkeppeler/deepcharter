@@ -345,8 +345,8 @@ public class DrifterOutpostTest {
 
     /**
      * A burst eats only what players build with ({@code deepcharter:burst_breaks}): beside a plinth, a vault, a
-     * spire, regolith, a wreck plate, a cave crate and the beam, post and barrel the layers' structures are built of,
-     * it breaks none of them.
+     * spire, regolith, a wreck plate, a cave crate, the barrel of the layers' structures and the oak of an older
+     * world, it breaks none of them.
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
     public void aBurstNeverEatsTheWorldsOwnBlocks(GameTestHelper helper) {
@@ -361,8 +361,7 @@ public class DrifterOutpostTest {
                 floor.offset(-1, 1, -1),
                 floor.offset(1, 1, 1),
                 floor.offset(-1, 1, 1),
-                floor.offset(1, 1, -1),
-                floor.offset(0, 1, 0));
+                floor.offset(1, 1, -1));
         List<String> blocks = List.of(
                 "deepcharter:plinth",
                 "deepcharter:first_colony_vault",
@@ -370,9 +369,8 @@ public class DrifterOutpostTest {
                 "deepcharter:regolith",
                 "deepcharter:wreck_plate",
                 "deepcharter:cave_crate",
-                "deepcharter:timber_beam",
-                "minecraft:barrel",
-                "deepcharter:timber_post");
+                "minecraft:oak_planks",
+                "minecraft:barrel");
         whenLoaded(helper, room, () -> {
             level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
             for (int i = 0; i < spots.size(); i++) {
@@ -393,7 +391,8 @@ public class DrifterOutpostTest {
     }
 
     /**
-     * #2270: a burst eats every stalk piece that stands in its way, as it eats the planks, and drops nothing. One with
+     * #2270: a burst eats every stalk piece that stands in its way, as it eats the planks, and drops nothing, and so it
+     * does the mine's wood (#2443). One with
      * no collision (a sign, a button, a pressure plate) is open air to the gas, which passes it by.
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
@@ -406,7 +405,9 @@ public class DrifterOutpostTest {
             level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
             Set<String> eaten = new TreeSet<>();
             Set<String> passed = new TreeSet<>();
-            for (String path : StalkPiecesTest.pieces()) {
+            Set<String> pieces = new TreeSet<>(StalkPiecesTest.pieces());
+            pieces.addAll(List.of("salvage_timber", "timber_beam", "timber_post"));
+            for (String path : pieces) {
                 Block piece = block("deepcharter:" + path);
                 level.setBlock(at, piece.defaultBlockState(), UNSHAPED);
                 boolean solid =

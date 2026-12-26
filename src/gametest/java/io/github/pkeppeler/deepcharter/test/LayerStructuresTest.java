@@ -465,6 +465,12 @@ public class LayerStructuresTest {
                 unmet.add(BuiltInRegistries.BLOCK.getKey(expected.getKey()) + " " + count + "/" + expected.getValue());
             }
         }
+        // The timbering is the Company's own wood (#2443), and the new blocks standing says nothing of an old one left.
+        for (Block oldWood : List.of(Blocks.OAK_PLANKS, Blocks.OAK_LOG, Blocks.OAK_FENCE, Blocks.SPRUCE_PLANKS)) {
+            if (found.containsKey(oldWood)) {
+                unmet.add("vanilla's " + BuiltInRegistries.BLOCK.getKey(oldWood) + " " + found.get(oldWood));
+            }
+        }
         String fluid = fluidOrGasAt(level, site, null);
         if (fluid != null) {
             unmet.add(fluid);

@@ -337,7 +337,7 @@ public class RecipeIngredientUnlockTest {
                     for (Set<Item> slot : slots.getOrDefault(recipe, List.of())) {
                         boolean yielded = slot.stream().anyMatch(Recipes::isObtainable);
                         for (Item item : slot) {
-                            if (yielded && !isObtainable(item)) {
+                            if (yielded && new ItemStack(item).is(ObtainableItems.OLDER_WORLDS)) {
                                 continue;
                             }
                             Set<Identifier> makers = producing.getOrDefault(item, Set.of());

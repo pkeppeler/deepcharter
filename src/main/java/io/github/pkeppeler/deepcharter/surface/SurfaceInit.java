@@ -11,7 +11,6 @@ public final class SurfaceInit {
         SurfaceRegistry.register();
         SurfaceWorldRules.init();
         SurfaceWrites.init();
-        SalvageBoat.init();
         SalvageLots.init();
         LanderFall.init();
         LanderReadout.init();

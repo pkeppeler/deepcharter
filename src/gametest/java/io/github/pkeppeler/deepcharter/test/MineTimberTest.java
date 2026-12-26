@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
+import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
@@ -18,17 +19,16 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,10 +38,12 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * Server GameTests for #2443: the mine's timbering is the Company's own wood, and to everything that reads a block it
- * is what the oak was. What a crew of an older world built or holds of oak still crafts.
+ * is what the oak was, but that it does not catch fire. What a crew of an older world built or holds of oak still
+ * crafts.
  */
 public class MineTimberTest {
     /** Each wood of the mine and the vanilla block that stood in its place. */
@@ -55,7 +57,11 @@ public class MineTimberTest {
 
     private static final BlockPos FEET = new BlockPos(3, 1, 3);
 
-    /** The same shape, the same faces to hang or stand a thing on, and the game's own tags and those mods share. */
+    /**
+     * The same collision, faces to hang or stand a thing on, sound, note, colour on a map, furnace time, and block and
+     * item tags (the game's own and those mods share). One difference stays: lava and fire set oak alight and none of
+     * ours, as no wood of the mod burns where it stands.
+     */
     @GameTest
     public void eachIsHeldToTheOakThatStoodThere(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -81,9 +87,21 @@ public class MineTimberTest {
             if (mine.getSoundType() != was.getSoundType()) {
                 wrong.add(name + " sounds of another thing");
             }
-            Set<Identifier> missing = tags(oak);
-            missing.removeAll(tags(ours));
-            missing.forEach(tag -> wrong.add(name + " is not in #" + tag));
+            if (mine.instrument() != was.instrument()) {
+                wrong.add(name + " gives a note block another voice");
+            }
+            for (Direction.Axis axis : Direction.Axis.values()) {
+                if (turned(mine, axis).getMapColor(level, at)
+                        != turned(was, axis).getMapColor(level, at)) {
+                    wrong.add(name + " along " + axis + " is another colour on a map");
+                }
+            }
+            if (!was.ignitedByLava() || mine.ignitedByLava()) {
+                wrong.add(name + " and its oak should differ in this alone: oak burns where it stands");
+            }
+            missing(BuiltInRegistries.BLOCK, oak, ours).forEach(tag -> wrong.add(name + " block not in #" + tag));
+            missing(BuiltInRegistries.ITEM, oak.asItem(), ours.asItem())
+                    .forEach(tag -> wrong.add(name + " item not in #" + tag));
             if (!Objects.equals(
                     new ItemStack(oak).get(DataComponents.COOKING_FUEL),
                     new ItemStack(ours).get(DataComponents.COOKING_FUEL))) {
@@ -94,9 +112,18 @@ public class MineTimberTest {
         helper.succeed();
     }
 
-    private static Set<Identifier> tags(Block block) {
-        return BuiltInRegistries.BLOCK
-                .wrapAsHolder(block)
+    private static BlockState turned(BlockState state, Direction.Axis axis) {
+        return state.trySetValue(BlockStateProperties.AXIS, axis);
+    }
+
+    private static <T> Set<Identifier> missing(Registry<T> registry, T oak, T ours) {
+        Set<Identifier> missing = tags(registry, oak);
+        missing.removeAll(tags(registry, ours));
+        return missing;
+    }
+
+    private static <T> Set<Identifier> tags(Registry<T> registry, T value) {
+        return registry.wrapAsHolder(value)
                 .tags()
                 .map(TagKey::location)
                 .filter(tag -> !tag.getNamespace().equals(DeepCharter.MOD_ID))
@@ -160,20 +187,6 @@ public class MineTimberTest {
         helper.succeed();
     }
 
-    /** The boat of salvage timber is vanilla's dark oak boat under a name of ours, afloat and picked up again too. */
-    @GameTest
-    public void theBoatKeepsItsNameWhenItIsPlacedAndPickedUp(GameTestHelper helper) {
-        List<String> names = Stream.of(
-                        new ItemStack(Items.DARK_OAK_BOAT),
-                        helper.spawn(EntityTypes.DARK_OAK_BOAT, FEET).getPickResult())
-                .map(stack -> Objects.requireNonNull(stack, "a boat is picked up as its item"))
-                .map(stack -> stack.getHoverName().getString())
-                .distinct()
-                .toList();
-        expect(helper, names.equals(List.of("Salvage Boat")), "the boat is named %s", names);
-        helper.succeed();
-    }
-
     /** The catalogue lists what a crew knows: oak's pieces only to one that holds oak, though a stick is in some. */
     @GameTest(maxTicks = 100)
     public void onlyACrewThatHoldsOakKnowsItsPieces(GameTestHelper helper) {
@@ -198,6 +211,21 @@ public class MineTimberTest {
             veteran.leave();
             helper.succeed();
         });
+    }
+
+    /** The server names nothing that teaches an older world's piece: a search there would offer an oak door to all. */
+    @GameTest
+    public void noUnlockLineNamesAnOlderWorldsPiece(GameTestHelper helper) {
+        Set<Item> named = RecipeUnlocksPayload.of(helper.getLevel().getServer())
+                .unlockers()
+                .keySet();
+        List<Item> older = BuiltInRegistries.ITEM.stream()
+                .filter(item -> new ItemStack(item).is(ObtainableItems.OLDER_WORLDS))
+                .toList();
+        expect(helper, older.contains(Items.OAK_DOOR), "the oak door is of an older world: %s", older);
+        List<Item> wrong = older.stream().filter(named::contains).toList();
+        expect(helper, wrong.isEmpty(), "unlock lines are sent for %s", wrong);
+        helper.succeed();
     }
 
     private static MockPlayer holding(GameTestHelper helper, String name, Item... items) {

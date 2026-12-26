@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -410,6 +411,12 @@ public class MaterialsTreeTest {
                 !chest.ingredientItems().contains(Items.OAK_PLANKS),
                 "no cell shows oak planks: %s",
                 chest.ingredientItems());
+        KnownRecipe door = shipped(helper, "minecraft:oak_door");
+        expect(
+                helper,
+                door.ingredientItems().equals(Set.of(Items.OAK_PLANKS)),
+                "a recipe that takes oak alone names oak: %s",
+                door.ingredientItems());
         MaterialsTree empty = MaterialsTree.of(chest, known(chest), stock());
         expect(
                 helper,

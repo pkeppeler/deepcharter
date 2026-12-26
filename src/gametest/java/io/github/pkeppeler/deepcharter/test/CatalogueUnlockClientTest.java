@@ -33,6 +33,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -157,6 +158,16 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
                 client -> CatalogueScene.fromLine(RecipeUnlocks.sent().sources().getOrDefault(timber, List.of())));
         String crate = context.computeOnClient(
                 client -> SurfaceBlocks.SALVAGE_CRATE.getName().getString().toUpperCase(Locale.ROOT));
+        // The boat it makes is vanilla's dark oak boat under a name of ours, afloat too: the chest's screen takes that.
+        for (Component name : List.of(
+                new ItemStack(Items.DARK_OAK_BOAT).getHoverName(), EntityTypes.DARK_OAK_BOAT.getDescription())) {
+            require(name.getString().equals("Salvage Boat"), "the boat is named " + name.getString());
+        }
+        for (Component name : List.of(
+                new ItemStack(Items.DARK_OAK_CHEST_BOAT).getHoverName(),
+                EntityTypes.DARK_OAK_CHEST_BOAT.getDescription())) {
+            require(name.getString().equals("Salvage Boat with Chest"), "the chest boat is named " + name.getString());
+        }
         require(from.contains(crate), "salvage timber's line names the " + crate + ", is '" + from + "'");
 
         RecipeConsoleScreen unknown = consoleOn(context, timber);
