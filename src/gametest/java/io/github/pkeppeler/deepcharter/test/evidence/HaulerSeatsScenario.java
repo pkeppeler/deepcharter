@@ -22,13 +22,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "hauler-seats" for #2550: what the pilot, the navigator and the operator of a Hauler see in first
  * person with the HUD on, while it drives and while it drills, so that a reviewer can tell whether the drill or the
- * frame hides what each has to see. Seats are boarding order: two crewmates board before or after the player.
+ * frame hides what each has to see, and the same from a Badger, whose cab players know. Seats are boarding order: two crewmates board before or after the player.
  */
 public class HaulerSeatsScenario extends EvidenceScenario {
     private static final List<String> SEATS = List.of("pilot", "navigator", "operator");
@@ -53,7 +54,8 @@ public class HaulerSeatsScenario extends EvidenceScenario {
                     .computeOnServer(server -> player(server).position());
             List<MockPlayer> crew = singleplayer.getServer().computeOnServer(HaulerSeatsScenario::crew);
             for (int seat = 0; seat < SEATS.size(); seat++) {
-                take(context, singleplayer, crew, seat, start.add(6, 0, 4 + APART * seat));
+                take(context, singleplayer, crew, PodRegistry.HAULER, seat, start.add(3, 0, 4 + APART * seat));
+                take(context, singleplayer, crew, PodRegistry.BADGER, seat, start.add(11, 0, 4 + APART * seat));
             }
         }
     }
@@ -81,11 +83,12 @@ public class HaulerSeatsScenario extends EvidenceScenario {
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
             List<MockPlayer> crew,
+            EntityType<PodEntity> type,
             int seat,
             Vec3 at) {
         int id = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = player(server);
-            PodEntity pod = TestEntities.create(PodRegistry.HAULER, player.level());
+            PodEntity pod = TestEntities.create(type, player.level());
             pod.setPos(at);
             pod.setYRot(0f);
             player.level().addFreshEntity(pod); // arrived-ok: the player stands on the pad, whose chunks are forced
@@ -98,7 +101,7 @@ public class HaulerSeatsScenario extends EvidenceScenario {
             order.add(seat, player);
             for (ServerPlayer rider : order) {
                 if (!rider.startRiding(pod)) {
-                    throw new AssertionError(rider.getScoreboardName() + " should board the Hauler");
+                    throw new AssertionError(rider.getScoreboardName() + " should board the pod");
                 }
             }
             return pod.getId();
@@ -108,8 +111,9 @@ public class HaulerSeatsScenario extends EvidenceScenario {
                 "the player aboard as " + SEATS.get(seat),
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod && pod.getId() == id);
         settle(context);
-        act(context, singleplayer, crew, seat, DRIVE, "driving");
-        act(context, singleplayer, crew, seat, DRILL, "drilling");
+        String still = (type == PodRegistry.HAULER ? "hauler-" : "badger-") + SEATS.get(seat);
+        act(context, singleplayer, crew, seat, DRIVE, still + "-driving");
+        act(context, singleplayer, crew, seat, DRILL, still + "-drilling");
         singleplayer.getServer().runOnServer(server -> {
             PodEntity pod = podOnServer(server, id);
             pod.ejectPassengers();
@@ -124,18 +128,22 @@ public class HaulerSeatsScenario extends EvidenceScenario {
             List<MockPlayer> crew,
             int seat,
             Input input,
-            String doing) {
+            String still) {
         boolean drives = input == DRIVE;
         if (seat == 0) {
             context.getInput().holdKey(options -> drives ? options.keyUp : options.keySprint);
         } else {
             singleplayer.getServer().runOnServer(server -> crew.getFirst().setInput(input));
         }
+        context.runOnClient(client -> TransmissionOverlay.reset());
         for (int i = 0; i < 12; i++) {
             context.waitTicks(2); // tick-wait: the recording's pace
             frame(context);
         }
-        screenshot(context, SEATS.get(seat) + "-" + doing);
+        // The first drive brings a transmission, which is no part of the seat.
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        context.waitTick();
+        screenshot(context, still);
         if (seat == 0) {
             context.getInput().releaseKey(options -> drives ? options.keyUp : options.keySprint);
         } else {
