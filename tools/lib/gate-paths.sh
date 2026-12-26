@@ -107,3 +107,17 @@ gate_targets() {
     done <<<"$found"
   done
 }
+
+# gate_unswept_files <root> <path>...: the gate paths among them with nothing a sweep can run, one per line, no repeats. The one
+# answer to "can this file be swept", for tools/gate-sweep.sh and the merge gate (#2594).
+gate_unswept_files() {
+  local root=$1 path records seen=$'\n'
+  shift
+  for path in "$@"; do
+    is_gate_path "$path" || continue
+    [[ $seen != *$'\n'"$path"$'\n'* ]] || continue
+    seen+="$path"$'\n'
+    records=$(gate_targets "$root" "$path") || return 1
+    grep -qE $'^(gradle|py|unittest|shell|slot)\t' <<<"$records" || printf '%s\n' "$path"
+  done
+}

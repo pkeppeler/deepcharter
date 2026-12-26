@@ -18,10 +18,12 @@
 # tasks run on the base alone first: one that fails there (it refuses without its -P arguments, or the base is red) is a SWEEP
 # ERROR too, and the open PRs are swept without it. A `slot` check (tools/gate-map.txt) runs under the lock and on the base first
 # in the same way, and one that never got the lock is a SWEEP ERROR.
-# A gate file with nothing to run is listed UNSWEPT with the manual step: the printed line then carries a caveat.
+# A gate file with nothing to run is listed UNSWEPT with the manual step. Beside swept gates, the printed line then carries a
+# caveat. When no gate file can be swept, the line is `nothing swept`, and a person writes what they checked by hand on it.
 #
 # Gradle tasks and `slot` checks run under the clone's shared slot lock (DEEPCHARTER_GRADLE_LOCK overrides the path) with
-# GITHUB_ACTIONS=true, as CI does; the sweep's own Gradle call takes --max-workers=2. GATE_SWEEP_JAVA_HOME names the JDK to run it with (default: the environment's);
+# GITHUB_ACTIONS=true, as CI does; the sweep's own Gradle call takes --max-workers=2. GATE_SWEEP_JAVA_HOME names the JDK to
+# run it with (default: the environment's);
 # GATE_SWEEP_ONLY ("1634 1542") limits the sweep to those open PRs; GATE_SWEEP_DIR names a scratch directory to keep between runs
 # for warm builds (default: a temporary one, removed on exit).
 # Exit status: 0 no open PR fails; 1 at least one would; 2 usage, a read failure or a sweep error; 3 nothing runnable (all UNSWEPT).
@@ -133,9 +135,9 @@ fi
 # The base every open PR is merged into: the gate PR's head with the current main, as CI tests it. A gate PR that conflicts with
 # main is not swept: merge main into it first.
 git fetch -q origin main || die "could not fetch origin/main"
-if ! git -C "$tree" -c user.name=gate-sweep -c user.email=gate-sweep@example.invalid merge -q --no-edit "$(git rev-parse FETCH_HEAD)" >/dev/null 2>&1; then
+if ! merge_out=$(git -C "$tree" -c user.name=gate-sweep -c user.email=gate-sweep@example.invalid merge -q --no-edit "$(git rev-parse FETCH_HEAD)" 2>&1); then
   git -C "$tree" merge --abort >/dev/null 2>&1 || true
-  die "$label conflicts with origin/main: merge main into its branch first"
+  die "$label could not be merged with origin/main (on a conflict, merge main into its branch first); git says: $(tr '\n' ' ' <<<"$merge_out")"
 fi
 base=$(git -C "$tree" rev-parse HEAD)
 
@@ -163,7 +165,11 @@ if [[ ${#gradle_tasks[@]} -eq 0 && ${#tools[@]} -eq 0 ]]; then
   echo
   echo "=== Gate sweep for $label: not swept, nothing in its gate files can run"
   print_unswept
-  echo "No body line: do the manual steps, then write in the PR body what you checked and which PRs it affected."
+  files_unswept=$(gate_unswept_files "$tree" "${gate_paths[@]}") || die "could not judge the gate files"
+  files_unswept=${files_unswept//$'\n'/, }
+  echo "Body line: Gate sweep ($sha): nothing swept ($files_unswept). Checked by hand: <what you checked, and on which open PRs>"
+  echo "Nothing was checked for you. Do the manual steps, then write on that line, in place of <...>, what you checked and on which"
+  echo "open PRs. The merge gate refuses the line as printed."
   exit 3
 fi
 
@@ -182,7 +188,8 @@ gradle_env=(GITHUB_ACTIONS=true)
 in_slot() {
   local lock_cmd=()
   if command -v flock >/dev/null 2>&1 && { : >>"$lock"; } 2>/dev/null; then lock_cmd=(flock -o -w "${DEEPCHARTER_GRADLE_LOCK_WAIT:-3600}" "$lock"); fi
-  (cd "$tree" && env "${gradle_env[@]}" ${lock_cmd[@]+"${lock_cmd[@]}"} "$@")
+  # Never the caller's stdin: in the loop over the open PRs, that is the list of them.
+  (cd "$tree" && env "${gradle_env[@]}" ${lock_cmd[@]+"${lock_cmd[@]}"} "$@" </dev/null)
 }
 
 # run_gradle <log>: the gate tasks, all of them even after a failure.
@@ -333,7 +340,7 @@ while IFS=$'\t' read -r n _; do
   for entry in "${tools[@]+"${tools[@]}"}"; do
     [[ -n $entry ]] || continue
     rc=0
-    run_tool "${entry%% *}" "${entry#* }" || rc=$?
+    run_tool "${entry%% *}" "${entry#* }" </dev/null || rc=$?
     case $rc in
       0) ;;
       2) errors="${errors}${entry#* } $tool_out"$'\n' ;;
@@ -358,6 +365,9 @@ done <<<"$open"
 echo
 echo "=== Gate sweep for $label: ${#failed[@]} open PR(s) would fail, ${#swept_ok[@]} pass, ${#conflicted[@]} conflict, ${#sweep_errors[@]} sweep error(s)"
 [[ -z $drafts ]] || echo "not swept (draft):$drafts"
+if [[ $((${#failed[@]} + ${#swept_ok[@]})) -eq 0 ]]; then
+  echo "NOTE: 0 open PRs were swept: this run shows nothing about whether any open PR passes these gates."
+fi
 [[ ${#failed[@]} -eq 0 ]] || echo "would fail: ${failed[*]}"
 [[ ${#conflicted[@]} -eq 0 ]] || echo "conflict with the gate PR (not swept): ${conflicted[*]}"
 if [[ ${#sweep_errors[@]} -gt 0 ]]; then
