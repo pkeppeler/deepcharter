@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
@@ -9,12 +10,20 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
+import io.github.pkeppeler.deepcharter.outpost.RatingTuning;
+import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitDrain;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
+import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
@@ -22,6 +31,7 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
@@ -30,6 +40,7 @@ import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +50,7 @@ import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -55,7 +67,13 @@ import org.jspecify.annotations.Nullable;
  * held item's name step aside where the panel has no other room. Once placed, the panel holds its place while it is
  * clear. The founding's welcome, t01, is the panel a new pilot meets first, and the longest of the opening ones.
  *
- * <p>#1128: every body the game ships, on foot and seated, leaves every part of the HUD clear on the narrow GUIs.
+ * <p>#1128: every body the game ships lies inside its panel, header and footer included, and the panel leaves clear
+ * every part of the HUD drawn in two scenes, on the narrow GUIs: on foot (vanilla's hotbar and status rows, the suit
+ * gauge, the objective and waypoint lines, the altimeter) and in the pilot's seat of a Mole with a scanner (the
+ * cockpit, the account line, the hotbar, the held item's name). Not drawn in either, so not checked: the sink plate, the
+ * pod's status block, the second seat's sonar and the third seat's operator panel, the wreck locator, the block and
+ * placement readouts, toasts, the charter sidebar and the top margin; nor vanilla's action bar row, titles, boss bar
+ * and chat.
  */
 public class TransmissionClearOfCockpitClientTest implements FabricClientGameTest {
     /** High in layer 1, far above the signal decay near its floor. */
@@ -75,6 +93,40 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
             Set.of("cockpit scanner window", "cockpit scanner bezel", "hotbar"),
             List.of(342, 256),
             Set.of("hotbar"));
+    /** A part that a body may cover on a GUI {@code guiWidth} wide, where its panel is taller than the room. */
+    private record Allowed(int guiWidth, String body, String part) {}
+
+    /**
+     * Every {@link Allowed}, and nothing else: on 320 x 240 vanilla's status rows on foot (the gauge above them stays
+     * clear), the hotbar in the seat, and for the longest, t17, the scanner too, as for t01 in {@link #NO_ROOM}; on
+     * 427 x 240 the status rows under t17 alone, on foot beside the widest gauge. One that no body needs any more
+     * fails the test.
+     */
+    private static final Set<Allowed> NO_ROOM_FOR = Stream.of(
+                    allowed(320, "t01", "status rows"),
+                    allowed(320, "t01_lit", "status rows"),
+                    allowed(320, "t01_road", "status rows"),
+                    allowed(320, "t01_road_lit", "status rows"),
+                    allowed(320, "t08", "status rows"),
+                    allowed(320, "t09", "status rows", "hotbar"),
+                    allowed(320, "t11", "status rows", "hotbar"),
+                    allowed(320, "t15", "status rows"),
+                    allowed(320, "t17", "status rows", "hotbar", "cockpit scanner window", "cockpit scanner bezel"),
+                    allowed(320, "t18", "status rows", "hotbar"),
+                    allowed(427, "t17", "status rows"))
+            .flatMap(each -> each)
+            .collect(Collectors.toUnmodifiableSet());
+
+    private static Stream<Allowed> allowed(int guiWidth, String body, String... parts) {
+        return Arrays.stream(parts).map(part -> new Allowed(guiWidth, body, part));
+    }
+
+    /** Where the block readout shows on {@link #NARROWEST}: the name of a rock and why a hand cannot dig it. */
+    private static final HudKeepClear.Rect READOUT = new HudKeepClear.Rect("test part", 68, 142, 184, 22);
+    /** Long names of keys, bound meanwhile to the two keys the footer names. */
+    private static final String LONG_DISMISS_KEY = "key.keyboard.right.control";
+
+    private static final String LONG_LOG_KEY = "key.keyboard.keypad.enter";
     /** The GUIs every body is laid out on: the narrowest, and the default window's at GUI scale 2. */
     private static final int[][] BODY_GUIS = {NARROWEST, {427, 240}};
 
@@ -128,7 +180,9 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                     "the objective line",
                     client -> ObjectiveHud.shown(client).isPresent());
             Set<String> onFootParts = Set.of("suit gauge", "objective line", "waypoint line");
-            List<String> bodyProblems = new ArrayList<>(bodyProblems(context, ON_FOOT, onFootParts));
+            Set<Allowed> used = new HashSet<>();
+            List<String> bodyProblems = new ArrayList<>(bodyProblems(context, ON_FOOT, onFootParts, used));
+            bodyProblems.addAll(gaugeProblems(context));
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -151,7 +205,10 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                     "cockpit heat title",
                     "cockpit readout plate",
                     "cockpit scanner window");
-            bodyProblems.addAll(bodyProblems(context, IN_POD, inPodParts));
+            bodyProblems.addAll(bodyProblems(context, IN_POD, inPodParts, used));
+            NO_ROOM_FOR.stream()
+                    .filter(allowance -> !used.contains(allowance))
+                    .forEach(allowance -> bodyProblems.add("nothing needs any more: " + allowance));
             require(bodyProblems.isEmpty(), "The transmission panel covers the HUD: " + bodyProblems);
             context.runOnClient(client -> TransmissionOverlay.enqueue(new TransmissionPayload(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director")));
@@ -214,26 +271,79 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
 
     /**
      * Every transmission of {@link TransmissionCatalog} and every {@link RadioLine}, one at a time, on the narrow GUIs:
-     * the panel leaves no part of the HUD under it but what {@link #noRoom} names. The HUD's parts are those registered
-     * with {@link HudKeepClear}, so a new one joins by registering itself. Each body carries the widest charter and
-     * Director names and the joiner's line.
+     * each line the panel draws is inside it, and it leaves no part of the HUD under it but what {@link #NO_ROOM_FOR}
+     * names. Each body carries the widest charter and Director names and the joiner's line.
      *
      * <p>The window is at GUI scale 1 meanwhile, so neither GUI of {@link #BODY_GUIS} is its own: at its own size the
      * waypoint line answers from the frame last drawn, which had no panel.
      */
-    private static List<String> bodyProblems(ClientGameTestContext context, String scene, Set<String> parts) {
+    private static List<String> bodyProblems(
+            ClientGameTestContext context, String scene, Set<String> parts, Set<Allowed> used) {
+        try {
+            context.runOnClient(client -> {
+                client.options.guiScale().set(1);
+                bind(TransmissionDismissKeys.DISMISS, InputConstants.getKey(LONG_DISMISS_KEY));
+                bind(TransmissionLogKeys.OPEN, InputConstants.getKey(LONG_LOG_KEY));
+            });
+            ClientWait.until(
+                    context, "the GUI at scale 1", client -> client.getWindow().getGuiScale() == 1);
+            awaitParts(context, scene, parts);
+            return context.computeOnClient(client -> overBodies(client, scene, used));
+        } finally {
+            context.runOnClient(client -> {
+                TransmissionOverlay.reset();
+                client.options.guiScale().set(2);
+                bind(TransmissionDismissKeys.DISMISS, TransmissionDismissKeys.DISMISS.getDefaultKey());
+                bind(TransmissionLogKeys.OPEN, TransmissionLogKeys.OPEN.getDefaultKey());
+            });
+            ClientWait.until(
+                    context, "the GUI at scale 2", client -> client.getWindow().getGuiScale() == 2);
+        }
+    }
+
+    /**
+     * The suit gauge is the last thing on foot to be given up: with a part up where the block readout shows under the
+     * crosshair, a panel may cover that or vanilla's rows, and never the gauge.
+     */
+    private static List<String> gaugeProblems(ClientGameTestContext context) {
         context.runOnClient(client -> client.options.guiScale().set(1));
         ClientWait.until(
                 context, "the GUI at scale 1", client -> client.getWindow().getGuiScale() == 1);
-        awaitParts(context, scene, parts);
-        List<String> problems = context.computeOnClient(client -> overBodies(client, scene));
-        context.runOnClient(client -> client.options.guiScale().set(2));
-        ClientWait.until(
-                context, "the GUI at scale 2", client -> client.getWindow().getGuiScale() == 2);
-        return problems;
+        try {
+            return context.computeOnClient(client -> {
+                List<String> problems = new ArrayList<>();
+                widestSuitGauge(client);
+                extra = READOUT;
+                for (Body body : bodies()) {
+                    TransmissionOverlay.reset();
+                    body.send().run();
+                    TransmissionOverlay.tick();
+                    List<HudKeepClear.Rect> parts = HudKeepClear.rects(client, NARROWEST[0], NARROWEST[1]);
+                    HudKeepClear.Rect panel = panel(client, NARROWEST[0], NARROWEST[1]);
+                    parts.stream()
+                            .filter(part -> part.what().equals("suit gauge") && panel.overlaps(part))
+                            .forEach(part -> problems.add(
+                                    "a readout up: " + body.name() + ": the panel " + panel + " covers the " + part));
+                }
+                return problems;
+            });
+        } finally {
+            context.runOnClient(client -> {
+                extra = null;
+                TransmissionOverlay.reset();
+                client.options.guiScale().set(2);
+            });
+            ClientWait.until(
+                    context, "the GUI at scale 2", client -> client.getWindow().getGuiScale() == 2);
+        }
     }
 
-    private static List<String> overBodies(Minecraft client, String scene) {
+    private static void bind(KeyMapping mapping, InputConstants.Key key) {
+        mapping.setKey(key);
+        KeyMapping.resetMapping();
+    }
+
+    private static List<String> overBodies(Minecraft client, String scene, Set<Allowed> used) {
         List<String> problems = new ArrayList<>();
         widestSuitGauge(client);
         for (int[] size : BODY_GUIS) {
@@ -243,15 +353,28 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                 body.send().run();
                 TransmissionOverlay.tick();
                 require(TransmissionOverlay.active(), body.name() + " is on screen");
+                String where = gui + ": " + body.name();
                 HudKeepClear.Rect panel = panel(client, size[0], size[1]);
                 if (panel.x() < 0 || panel.y() < 0 || panel.right() > size[0] || panel.bottom() > size[1]) {
-                    problems.add(gui + ": " + body.name() + ": the panel " + panel + " leaves the screen");
+                    problems.add(where + ": the panel " + panel + " leaves the screen");
                 }
-                for (HudKeepClear.Rect part : HudKeepClear.rects(client, size[0], size[1])) {
-                    if (!part.what().equals("transmission")
-                            && panel.overlaps(part)
-                            && !noRoom(scene, size).contains(part.what())) {
-                        problems.add(gui + ": " + body.name() + ": the panel covers the " + part.what() + " by "
+                for (HudKeepClear.Rect line : TransmissionHud.lineBoxes(client, size[0], size[1])) {
+                    // Inside the one-pixel border.
+                    int past = Math.max(line.right() - (panel.right() - 1), line.bottom() - (panel.bottom() - 1));
+                    if (past > 0) {
+                        problems.add(where + ": the " + line.what() + " runs " + past + " px past the panel");
+                    }
+                }
+                for (HudKeepClear.Rect part : parts(client, scene, size)) {
+                    if (part.what().equals("transmission") || !panel.overlaps(part)) {
+                        continue;
+                    }
+                    Allowed found = new Allowed(size[0], body.name(), part.what());
+                    if (NO_ROOM_FOR.contains(found)) {
+                        used.add(found);
+                    } else {
+                        problems.add(where + ": the panel " + panel.width() + " x " + panel.height() + " at "
+                                + panel.x() + "," + panel.y() + " covers the " + part.what() + " by "
                                 + (Math.min(panel.right(), part.right()) - Math.max(panel.x(), part.x())) + " x "
                                 + (Math.min(panel.bottom(), part.bottom()) - Math.max(panel.y(), part.y()))
                                 + " px");
@@ -259,8 +382,18 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                 }
             }
         }
-        TransmissionOverlay.reset();
         return problems;
+    }
+
+    /** The HUD's parts as registered, and on foot vanilla's hotbar and status rows, which no part registers. */
+    private static List<HudKeepClear.Rect> parts(Minecraft client, String scene, int[] size) {
+        List<HudKeepClear.Rect> parts = new ArrayList<>(HudKeepClear.rects(client, size[0], size[1]));
+        if (scene.equals(ON_FOOT)) {
+            VanillaHudRows.rects(size[0], size[1]).stream()
+                    .filter(row -> row.what().equals("hotbar") || row.what().equals("status rows"))
+                    .forEach(parts::add);
+        }
+        return parts;
     }
 
     /**
@@ -298,22 +431,27 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
     }
 
     /**
-     * The suit gauge at its widest and tallest: a suit that drains, short by the most on every axis. The client's copy
-     * alone is set, in the task that reads it, so the server cannot put its own back first. Does nothing in a pod,
-     * where there is no gauge.
+     * The suit gauge at its widest and tallest: a stock suit that drains where every axis asks the most any depth of
+     * the game does. The client's copy alone is set, in the task that reads it, so the server cannot put its own back
+     * first. Does nothing in a pod, where there is no gauge.
      */
     private static void widestSuitGauge(Minecraft client) {
+        List<Ratings> depths = new ArrayList<>(RatingTuning.DEFAULT.layers());
+        depths.add(SuitTuning.DEFAULT.uncharted());
+        Ratings worst = new Ratings(
+                most(depths, RatingAxis.HEAT),
+                most(depths, RatingAxis.PRESSURE),
+                most(depths, RatingAxis.FLOODING),
+                most(depths, RatingAxis.QUAKE));
+        int shortfall = SuitDrain.shortfall(worst, new Ratings(0, 0, 0, 0), true);
         ClientSession.player(client)
                 .setAttached(
-                        SuitRegistry.SUIT, Versioned.of(new SuitState(599f, true, SuitState.Mode.EXPOSED, 1f, -1)));
+                        SuitRegistry.SUIT,
+                        Versioned.of(new SuitState(599f, true, SuitState.Mode.EXPOSED, 1f, shortfall)));
     }
 
-    /**
-     * What a body may cover: nothing but the hotbar's left slots in a pod on the narrowest GUI, where the longest (t17
-     * with the joiner's line) has no room above them.
-     */
-    private static Set<String> noRoom(String scene, int[] size) {
-        return scene.equals(IN_POD) && Arrays.equals(size, NARROWEST) ? Set.of("hotbar") : Set.of();
+    private static int most(List<Ratings> depths, RatingAxis axis) {
+        return depths.stream().mapToInt(depth -> depth.of(axis)).max().orElseThrow();
     }
 
     /** The panel as the HUD lists it for popups to keep clear of, which is where it is drawn. */

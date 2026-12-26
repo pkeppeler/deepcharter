@@ -302,6 +302,11 @@ public final class TransmissionOverlay {
         return current == null ? "" : current.header().visible();
     }
 
+    /** The whole header, whether or not it has finished typing, or empty when nothing is on screen. */
+    static String headerFull() {
+        return current == null ? "" : current.header().text();
+    }
+
     /** The text typed so far, or empty when nothing is on screen. */
     public static String bodyShown() {
         return current == null ? "" : current.body().visible();

@@ -1,12 +1,17 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.PlacementStage;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -28,6 +33,9 @@ import net.minecraft.world.level.block.Blocks;
  * founding's welcome transmission, t01, fully typed on the same screen. Stills at GUI scale 2 (427 x 240, the default
  * window's) and GUI scale 1 (854 x 480): the panel sits clear of the gauge titles, the band and the scanner's bezel.
  * The GIF is the panel's first two seconds at GUI scale 2.
+ *
+ * <p>Stills for #1128, at 427 x 240 and 320 x 240: t15, the longest header, in the pilot's seat, then t01_road and
+ * t17 on foot under water in the unbuilt depth, between the suit gauge and vanilla's hearts and food.
  */
 public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
     private static final int X = 7600;
@@ -106,9 +114,59 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
                     screenshot(context, "transmission-clear-of-cockpit-gui" + scale);
                 }
                 context.runOnClient(client -> client.options.guiScale().set(2));
+                panelStills(context, "t15", "in-pod");
+                singleplayer.getServer().runOnServer(server -> {
+                    server.getPlayerList().getPlayers().getFirst().stopRiding();
+                    PlacementStage.buildUnbuilt(server);
+                });
+                ClientWait.arrived(context, singleplayer.getServer());
+                // Under water: flooding drains only then, so the gauge is at its widest.
+                singleplayer.getServer().runOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                    player.level().setBlock(player.blockPosition(), Blocks.WATER.defaultBlockState(), 3);
+                    player.level().setBlock(player.blockPosition().above(), Blocks.WATER.defaultBlockState(), 3);
+                });
+                ClientWait.until(
+                        context,
+                        "the gauge of a wet suit",
+                        client -> SuitGaugeHud.gauge(client)
+                                .filter(gauge -> gauge.axes().getString().contains("FLOOD"))
+                                .isPresent());
+                refill(singleplayer);
+                panelStills(context, "t01_road", "on-foot");
+                refill(singleplayer);
+                panelStills(context, "t17", "on-foot");
             } finally {
                 EvidencePins.reset();
             }
         }
+    }
+
+    private static void refill(TestSingleplayerContext singleplayer) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .setAttached(SuitRegistry.SUIT, Versioned.of(SuitState.full())));
+    }
+
+    /** {@code transmission} fully typed at GUI scale 2 in the default window and in one of 640 x 480 (320 x 240). */
+    private void panelStills(ClientGameTestContext context, String transmission, String where) {
+        context.runOnClient(client -> {
+            client.gui.toastManager().clear();
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
+            TransmissionOverlay.reset();
+            TransmissionOverlay.enqueue(new TransmissionPayload(
+                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, transmission), "Clear Crew", "Director"));
+        });
+        ClientWait.until(context, transmission + " typed out", client -> TransmissionOverlay.typed());
+        for (int[] window : new int[][] {{854, 480}, {640, 480}}) {
+            context.getInput().resizeWindow(window[0], window[1]);
+            context.waitTicks(2); // tick-wait: the frame after the resize lays the GUI out again
+            resizedStill(context, "transmission-" + transmission + "-" + where + "-" + window[0] / 2);
+        }
+        context.getInput().resizeWindow(854, 480);
+        context.runOnClient(client -> TransmissionOverlay.reset());
     }
 }
