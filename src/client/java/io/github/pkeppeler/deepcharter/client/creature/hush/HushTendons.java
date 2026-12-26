@@ -44,6 +44,7 @@ final class HushTendons {
                 int standing =
                         HushTuning.DEFAULT.growth().standing(PodGrowth.of(pod).cutsLeft());
                 context.submitNodeCollector()
+                        .order(HushRenderer.SKIN)
                         .submitCustomGeometry(
                                 context.poseStack(),
                                 skin,

@@ -40,6 +40,12 @@ public final class HushRenderer {
     private static final int REACH = 34;
 
     private static final int SIDE = 2 * REACH + 1;
+    /**
+     * The order the skin is submitted in, its veins after it: past the cover of the void ({@code BreachVoidCover}),
+     * which lies far under it and would be painted over it, as the skin writes no depth.
+     */
+    static final int SKIN = 1;
+
     /** Blocks one repeat of the texture covers. */
     private static final double TILE = 16;
 
@@ -113,9 +119,11 @@ public final class HushRenderer {
         if (isInView(context.levelState().cameraRenderState.cullFrustum, camera, rest, ClientHush.lobes(partial))) {
             List<Sheet> sheets = sheets(level, camera, rest, partial);
             RenderType glowType = RenderTypes.entityTranslucentEmissive(texture("_glowmask"));
-            context.submitNodeCollector().submitCustomGeometry(context.poseStack(), skinType, sheets.getFirst());
             context.submitNodeCollector()
-                    .order(1)
+                    .order(SKIN)
+                    .submitCustomGeometry(context.poseStack(), skinType, sheets.getFirst());
+            context.submitNodeCollector()
+                    .order(SKIN + 1)
                     .submitCustomGeometry(context.poseStack(), glowType, sheets.getLast());
         }
         HushTendons.submit(context, level, camera, rest, partial, skinType);
