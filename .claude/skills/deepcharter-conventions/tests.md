@@ -42,6 +42,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A GameTest that cuts air into generated layer rock calls `RoomSeal.seal` first (generated lava and gas flood the cut otherwise).
 - A tuning knob that counts blocks beyond a box says whether the edge cell is inside, and a test pins both sides (N in view, N+1 out).
 - A change to a tuned wait or delay (a `*Ticks` knob) needs a test that fails when the wait is removed or set to its minimum.
+- A test that a creature died asserts `!isAlive()`, not `isRemoved()`: a creature may stay a while as its own husk.
 - A leak guard that counts a proxy (tickets for chunks, instances for memory) says in its comment what the proxy cannot see, and a blindness guard anchors on a marker the test itself holds, not on mod behaviour.
 - A test that holds a chunk's save back completes the future through `TestCleanups.onFinish`: an incomplete save hangs the server stop.
 - A feature registered on a Fabric tick or lifecycle event (a server tick, CHUNK_LOAD, join, a charter event) has a test where the real tick or event produces the effect, with no direct call of the handler it registers. Reload a real chunk, or wait on the real tick.

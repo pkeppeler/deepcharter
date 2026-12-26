@@ -2383,7 +2383,7 @@ Densestone was called Company Rock until #1607; ADRs keep the old name, and the 
 - **The blast volume** is the bore square (2 x 2 for a Mole) under the pod's feet, `chargeDepth` rows deep (2 here, 4 since [#1458](#explosive-tiers-1458-a)). A margin of 1 was built first and measured worse: the 4 x 4 chamber it opens is more air for the liner to ring (rack ran dry in 61 bores of 100 against 6 with no margin, below).
 - **What goes.** Blocks of `deepcharter:undiggable` (Densestone) and `deepcharter:natural_rock` (stone, deepslate, tuff, ores and gas pockets), and only in loaded chunks and under the ceiling row. Spared: slag bricks, lining, liner rings, any structure or build, the breach crust, bedrock, every fluid. A gas pocket in the volume goes with the blast and vents no more (the same rule as a pocket in a gas blast, so a charge is also a safe way to clear a pocket the pilot knows of). Lava is not touched, and the hole lets it flow in as a bore does. Ore in the volume is destroyed, not collected: the cost of the rule that a blast does not gather (dynamite does the same).
 - **Hurts the pod too close.** A pod within `chargeReach` (3 blocks) of the volume takes `chargeDamage` (20 hull) times its share of the way in: 20 for a pod that sat on the blast, 10 for one 1.5 blocks away, none beyond 3. Every pod in reach takes it, the setter's too, and another charter's (the risk of a shared shaft); a wreck takes nothing. The action bar warns "Charge set under the pod: CLIMB 3 blocks clear" when the charge is set (#1613). The seated pilot is shielded, as from lava (#288).
-- **Feedback.** The action bar counts the fuse down once a second ("Charge set: blast in 3"), the joints of the Densestone the blast will clear widen and glow hotter in two steps, a third and two thirds of the way through the fuse (#539, [ADR 0056](../adr/0056-company-rock-has-a-host-state-and-a-crack-state-so-its-look-follows-its-layer-and-a-blast.md): a state, no block entity; they close again if no blast follows), flames and smoke rise from the slab every fourth tick, the fuse sound is dynamite's primed sound and the blast is the plastic explosives' (no new audio). The fuse lives on the pod and is not saved: a pod that unloads before the blast loses its charge.
+- **Feedback.** The action bar counts the fuse down once a second ("Charge: blast in 3 s"), the joints of the Densestone the blast will clear widen and glow hotter in two steps, a third and two thirds of the way through the fuse (#539, [ADR 0056](../adr/0056-company-rock-has-a-host-state-and-a-crack-state-so-its-look-follows-its-layer-and-a-blast.md): a state, no block entity; they close again if no blast follows), flames and smoke rise from the slab every fourth tick, the fuse sound is dynamite's primed sound and the blast is the plastic explosives' (no new audio). The fuse lives on the pod and is not saved: a pod that unloads before the blast loses its charge.
 - **Sideways (#1613, [ADR 0121](../adr/0121-a-charge-is-set-on-the-face-ahead-of-the-pod-as-well-as-under-it.md), A).** A pod boring sideways into a Densestone band had to go round or down. Now, when the pod's next sideways slab holds Densestone, the same right click sets the charge on that face, even with Densestone under the pod too: the pilot aims with the facing. The pod must be square to the compass (within `alignDegrees` of its nearest compass direction); off it, the charge is refused with "Face N, E, S or W to blast ahead; leave the wall to blast down", never quietly set under the pod. In a bore the grid has already squared the pod. With no Densestone ahead, the charge goes under the pod as before. The blasting charge clears the bore's face, 2 x 3 for a Mole, `chargeSideDepth` (2) slabs along the facing, by the same tags; the shaped charge clears Densestone along the facing to the first other block, at most `shapedSideDepth` (8) slabs (it stays at 8, not the 12 of the downward run: a sideways run is a tunnel, and a tunnel of 12 slabs for one charge leaves nothing to bore). The pod stands at the face, so the way out is backing away: out of `chargeReach` in the fuse spares the hull, and the bar says "Charge set ahead: BACK AWAY 3 blocks, blast in 3 s" (under the pod: "CLIMB 3 blocks clear"). The hull guard counts the blast alone (nothing drops), and its refusal says so. The refusals hold: lava at the end of a shaped run, no Densestone on the face or under the pod. Lining, bricks, structures, bedrock, crust and fluids stay. The blast is computed from a `ChargeSite` (volume and facing) that `ChargeSite.forPod` picks, not from the pod, so a charge dropped from flight (#1644) or set by hand (#1656) only builds a site. The handbook's controls page "The Mole: blasting" teaches it. Tests: `SidewaysChargeTest`. Knobs: `RepairTuning` `chargeSideDepth`, `shapedSideDepth`; the spec sheet shows CLEARS BELOW and CLEARS AHEAD.
 - **The way out is the rotor.** A pod climbs by its rotor, and the rotor's lift is the engine power less the bay's mass, so a pod with a light bay clears the reach in about a second and a pod with a full bay of heavy ore barely moves in 3 seconds. That is the trade-off: sell or jettison before you blast, or pay hull. The measurements below hold the bot to a bot's skill: it holds the rotor and never jettisons.
 
@@ -2665,7 +2665,7 @@ The price order inside each pair follows the blast. Across them it does not: a b
 
 **Knobs.** `RepairTuning` `dropFuseTicks` (40), `looseWidth` (2); the depths, fuse and reach are the pod's. **Tests:** `DroppedChargeTest`, `HandChargeTest`, and `ThrownKitTest` (a charge sticks to a wall).
 
-**Open.** Whether a dropped charge should be steerable (a pilot moving sideways throws it forward), and whether the charge launcher replaces the drop at layer 4.
+**Open.** Whether a dropped charge should be steerable (a pilot moving sideways throws it forward). The charge launcher does not replace the drop: it refuses what lands near the pod.
 
 ## The Kells' shaft (#716, A)
 
@@ -4175,7 +4175,7 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **The seats.** Three abreast in one wide cab (`PodRegistry`, the model's `seat_*` bones, [ADR 0127](../adr/0127-riders-sit-in-a-tub-on-seat-bones-and-the-prospectors-crew-sit-side-by-side.md)): the pilot on the left and the navigator on the right, as in a Prospector, and the operator between them, each 16 pixels, a rider's shoulders, apart. Seats are boarding order (`PodSeat`): the first aboard pilots, the second navigates, the third operates; when the pilot gets off, each moves up a seat. A rider steps out on its own side; the operator, on the middle line, on the left, as the Mole's pilot does.
 
-**The operator seat, until #923.** The operator's arm and charge launcher are #923's. Until they land, the operator's panel (`OperatorHud`) stands where the navigator's sonar scope does and says what the seat will work, so it never reads as a dead seat: "OPERATOR / ARM AND LAUNCHER NOT ISSUED / Will fire charges, work an arm." It wears the scope's look, so no theme keys are added, and is as wide as its widest line, so a seat with nothing to work takes little of the screen; its lines are in the scope's dim hint colour, so it does not read as an alert. The operator sees the scanner, as the navigator does, and none of the pilot's gauges or alarms.
+**The operator seat.** It fires charges: [The charge launcher](#the-charge-launcher-923-a). Its panel (`OperatorHud`) stands where the navigator's sonar scope does and wears its look. The operator sees the scanner, as the navigator does, and none of the pilot's gauges or alarms. A rider may take the seat while it is free ([ADR 0260](../adr/0260-a-rider-may-take-the-operators-seat-while-it-is-free-and-no-pod-is-left-to-fly-itself.md)). The manipulator arm comes with what it is for, the limpets (#921).
 
 **The wreck: a shrine in the Quiet.** One per world. `BadgerShrine.chunk(seed)` draws one chunk 96 to 192 blocks from the world's origin, at an angle the seed picks; the colony stands at the world spawn, near the origin, so the shrine is a walk across the Quiet's floor from the Conduit's shaft. The feature (`BadgerShrineFeature`) stands in layer 3's step 10 after the crate caves, where it sorts after every feature already there and so reseeds none of them (ADR 0015's amendment), and it runs after the fill, the lining and the growth, so it clears and builds on what they made; steps 0 to 4 run before them and step 9 is the surface's. It draws from the seed alone, never the decoration random, so a feature added later in the same step cannot move it. It writes only its own chunk, 3 blocks clear of its sides (ADR 0088). In the chunk's middle it clears an 8 by 8 floor, 7 rows high, and seals the shell round it:
 
@@ -4202,6 +4202,52 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 **Open questions.**
 - No Note leads to the shrine yet: a lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat. Until then the wreck locator is what finds it ([The wreck locator](#the-wreck-locator-1676-user-decision-and-a)).
 - Until #920 the wreck is reachable with no boss fight.
+
+## The charge launcher (#923, A)
+
+**Problem.** The Badger's third seat had nothing to work, and a pod could blast only under itself, on the face ahead or where a charge fell. A caved-in passage, a Densestone wall across a cavern or a drifter hanging in the way meant driving up to it or climbing out.
+
+**What it does.** From the operator's seat a right click with an explosive in hand fires it along the operator's view (`ChargeLauncher`). It flies as a thrown thing does, sticks to the first floor or wall and is a loose charge from there ([Explosives without a resting pod](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)): the same site, 2 second fuse, blast and cave-in as a dropped one, and the same things spared (the grained crust, lava, anything built). Ore in the blast is lost, as in every blast. Charges come from the operator's own pack at the store's prices.
+
+**The aim.** The panel names the charge in hand and how many are in the pack, and says READY with the distance, RELOADING, or why the shot would be refused. A mark stands in the view where the charge would land. The server makes the same sum when the button is pressed, so what the panel says is what happens, and a refused shot keeps the charge. The one difference: the server also refuses a landing in a chunk that does not tick yet, which the panel cannot know. The launcher's reach lies inside the lowest simulation distance, so that is only a chunk still loading:
+
+| The panel says | When | The cure, on the panel and in the bar |
+|---|---|---|
+| TOO CLOSE TO THE POD | the blast would reach the pod | aim farther off |
+| WON'T STICK TO A ROOF | it would hit the underside of a block | a wall or a floor |
+| NOTHING WITHIN 48 M | nothing to stick to within the launcher's reach | nearer rock |
+| SOMEONE IS IN THE WAY | a crewmate, an animal or another pod is in the line of fire, and would turn the charge back | past them |
+| THROWN BY HAND ONLY | a flare, a decoy or a thrown charge is in hand | dynamite, plastic, a blasting or a shaped charge |
+| NO DENSESTONE THERE | a blasting or shaped charge at plain rock | dynamite |
+| NO ROCK TO CLEAR | dynamite or plastic where no natural rock lies | natural rock only |
+| LAVA BEHIND IT | a shaped charge whose run ends on lava | a blasting charge |
+
+**It sees past the pod and holds still.** In the chase view the operator's camera stands over the pod, so the pod is not in front of the target. Where there is no room over it, under a low roof or in a bore, the camera goes to the launcher's sight, just past the hull along the view ([ADR 0169](../adr/0169-a-chase-view-with-no-room-behind-the-rider-goes-to-its-eyes-through-one-mixin.md)). The operator's view does not turn with the pod or settle behind it, as every other seat's does, and a shot does not carry the pod's speed. So a mark held while the pilot drives is where the charge lands.
+
+**Near is the pilot's, far is the operator's.** A charge that would reach its own pod is refused, so the launcher does not replace the charge set under the pod. The same goes for a shot at a creature beside the pod, which would drop back into reach. A pod that moves into the blast after the shot is hit, but always keeps 1 hull: the blast of its own shot never wrecks a crew, though the gas of a drifter it pops can still drain what is left. Everyone aboard is told to get clear for as long as the pod is in reach.
+
+**Against creatures (A).** A fired charge that strikes a creature takes 6 health from it: it pops a drifter (4) and ends a Retained (12) in two. It is then spent even where it finds nothing to clear, and the bar says what it hit and what stopped it, or a blasting charge over plain rock would be a round that costs nothing. And every charge's blast, at rest under a pod, dropped, set by hand, thrown or fired, now harms the creatures in its reach by the rule a hull has, 8 at the blast and less with distance. [Drifters](#drifters-and-the-alarm-973-a) had promised that since #973 and it was not so. The Retained do not feel a blast, by their own rule. A drifter popped raises the alarm, as any kill does.
+
+**Alone, or two.** A lone pilot lands, takes the seat from the pod's screen, fires and takes the controls back. Alone at the launcher they keep the pod's gauges and alarms. Two players are a pilot and an operator, and they can change over in flight.
+
+**Heard and seen from the seat.** A charge's blast carries 64 blocks, past the launcher's reach, and is no louder beside it than before.
+
+**What it costs, and why it is no cheap drill.** A shot costs what the same charge costs dropped, and clears the same cells:
+
+| Charge | Price | Clears into a floor | A block costs |
+|---|---|---|---|
+| Dynamite | $120 | 9 of natural rock (its cube's other rows are the air over the floor) | $13.33 |
+| Plastic explosives | $400 | 50 of natural rock | $8.00 |
+| Blasting charge | $60 | 16, only where Densestone lies among them | $3.75 |
+| Shaped charge | $175 | up to 48, Densestone only | $3.65 at best |
+
+The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger's slab of 16 blocks that takes as long as 30 s costs 2 litres, $2 at the pump and $4 at an outpost, 12 to 25 cents a block. The cheapest shot at plain rock is 30 times that, and the two cheaper ones work only on Densestone, which the drill refuses. (Worked out from `PodTuning.Fuel` and the prices, not measured.) Every blast destroys the ore in it, so a shot gathers nothing: $0 of ore for a dollar of charge in every zone, where the balance model's dives bring home $0.60 (Prospector's Run) to $73 (the Topsoil Claims) for each dollar spent. What the launcher sells is reach.
+
+**Under water** a charge slows as a thrown thing does and carries about 9 blocks. The panel's sum counts the water.
+
+**Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
+
+**Open question.** Whether water should be kinder to a charge in the Drowned Deep, once the limpets and the Undertow are there to fire at.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
 
