@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
@@ -95,10 +96,7 @@ public class UpgradeTracksScenario extends EvidenceScenario {
                             && screen.upgrade().flatMap(view -> view.pod()).isPresent(),
                     client -> "typewriter text '" + screen.typewriter().text() + "'");
             for (ComponentTrack track : SHOWN) {
-                context.runOnClient(client -> UpgradeShown.reveal(screen, track));
-                String label = context.computeOnClient(client -> trackLabel(screen, track));
-                context.clickScreenButton(label);
-                context.waitTicks(SETTLE_TICKS); // tick-wait: the screen rebuilds its widgets on the click itself
+                choose(context, screen, track);
                 frame(context);
                 screenshot(context, "track-" + track.id().replace('_', '-'));
             }
@@ -114,14 +112,23 @@ public class UpgradeTracksScenario extends EvidenceScenario {
      * the crew map, whose column carries the longest note; at the default window and on a 320 x 240 GUI.
      */
     private void tips(ClientGameTestContext context, UpgradeScreen screen) {
-        for (int[] window : new int[][] {{854, 480}, {640, 480}}) {
-            context.getInput().resizeWindow(window[0], window[1]);
-            context.waitTicks(SETTLE_TICKS); // tick-wait: the window's new size reaches the screen
-            String size = window[0] == 640 ? "-small-window" : "";
+        atBothWindows(context, (window, size) -> {
             pointedStill(context, screen, window, ComponentTrack.DRILL, false, "tip-track" + size);
             pointedStill(context, screen, window, ComponentTrack.DRILL, true, "tip-tier" + size);
             pointedStill(context, screen, window, ComponentTrack.MAP_MEMORY, false, "tip-map-memory" + size);
             pointedStill(context, screen, window, ComponentTrack.MAP_CREW, false, "tip-map-crew" + size);
+        });
+    }
+
+    /**
+     * Runs {@code stills} at the default window, then on a 320 x 240 GUI with the suffix of its stills' names, and
+     * goes back to the default window.
+     */
+    private void atBothWindows(ClientGameTestContext context, BiConsumer<int[], String> stills) {
+        for (int[] window : new int[][] {{854, 480}, {640, 480}}) {
+            context.getInput().resizeWindow(window[0], window[1]);
+            context.waitTicks(SETTLE_TICKS); // tick-wait: the window's new size reaches the screen
+            stills.accept(window, window[0] == 640 ? "-small-window" : "");
         }
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(SETTLE_TICKS); // tick-wait: as above
@@ -135,11 +142,7 @@ public class UpgradeTracksScenario extends EvidenceScenario {
             ComponentTrack track,
             boolean onTier,
             String name) {
-        context.runOnClient(client -> UpgradeShown.reveal(screen, track));
-        String label = context.computeOnClient(client -> trackLabel(screen, track));
-        context.clickScreenButton(label);
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the screen rebuilds its widgets on the click itself
-        context.runOnClient(client -> UpgradeShown.reveal(screen, track));
+        String label = choose(context, screen, track);
         ClientChecks.Box row = context.computeOnClient(client -> {
             String start = onTier
                     ? Component.translatable("screen.deepcharter.upgrade.buy", "", "", "")
@@ -177,21 +180,11 @@ public class UpgradeTracksScenario extends EvidenceScenario {
                 "the empty account",
                 client -> ClientCharter.view().map(view -> view.balance() == 0).orElse(false),
                 client -> "charter " + ClientCharter.view());
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
-        ClientWait.screen(context, UpgradeScreen.class);
-        UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
-        ClientWait.until(
+        UpgradeScreen screen = reopen(context, scene);
+        atBothWindows(
                 context,
-                "the upgrade screen finished typing",
-                client -> screen.typewriter().done(),
-                client -> "typewriter text '" + screen.typewriter().text() + "'");
-        for (int[] window : new int[][] {{854, 480}, {640, 480}}) {
-            context.getInput().resizeWindow(window[0], window[1]);
-            context.waitTicks(SETTLE_TICKS); // tick-wait: the window's new size reaches the screen
-            String size = window[0] == 640 ? "-small-window" : "";
-            pointedStill(context, screen, window, ComponentTrack.SPOIL_HOPPER, true, "tip-short" + size);
-        }
-        context.getInput().resizeWindow(854, 480);
+                (window, size) ->
+                        pointedStill(context, screen, window, ComponentTrack.SPOIL_HOPPER, true, "tip-short" + size));
         context.setScreen(() -> null);
     }
 
@@ -205,17 +198,8 @@ public class UpgradeTracksScenario extends EvidenceScenario {
             PodEntity pod = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
             ScannerPods.mapParts(false).forEach(part -> ScannerPods.fit(server, player, pod, part, 1));
         });
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
-        ClientWait.screen(context, UpgradeScreen.class);
-        UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
-        ClientWait.until(
-                context,
-                "the upgrade screen finished typing with the map's parts",
-                client -> screen.typewriter().done(),
-                client -> "typewriter text '" + screen.typewriter().text() + "'");
-        context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.MAP_CREW));
-        context.clickScreenButton(context.computeOnClient(client -> trackLabel(screen, ComponentTrack.MAP_CREW)));
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the screen rebuilds its widgets on the click itself
+        UpgradeScreen screen = reopen(context, scene);
+        choose(context, screen, ComponentTrack.MAP_CREW);
         context.clickScreenButton("BUY TIER 1  $2,500");
         context.waitTicks(SETTLE_TICKS); // tick-wait: as above
         frame(context);
@@ -227,6 +211,28 @@ public class UpgradeTracksScenario extends EvidenceScenario {
                 .withSize(640, 480)
                 .withDestinationDir(screenshotsDir()));
         context.setScreen(() -> null);
+    }
+
+    /** Opens the terminal again, on the view the server now holds, and waits for its greeting to type out. */
+    private static UpgradeScreen reopen(ClientGameTestContext context, UpgradeTerminalClientTest.Scene scene) {
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
+        ClientWait.screen(context, UpgradeScreen.class);
+        UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+        ClientWait.until(
+                context,
+                "the upgrade screen finished typing",
+                client -> screen.typewriter().done(),
+                client -> "typewriter text '" + screen.typewriter().text() + "'");
+        return screen;
+    }
+
+    /** Scrolls to the track's button and clicks it; answers its label. */
+    private String choose(ClientGameTestContext context, UpgradeScreen screen, ComponentTrack track) {
+        context.runOnClient(client -> UpgradeShown.reveal(screen, track));
+        String label = context.computeOnClient(client -> trackLabel(screen, track));
+        context.clickScreenButton(label);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the screen rebuilds its widgets on the click itself
+        return label;
     }
 
     /** The label of the track's button, with the tier the pod has on it. Client thread. */
