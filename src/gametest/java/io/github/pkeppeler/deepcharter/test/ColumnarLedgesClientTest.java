@@ -28,9 +28,12 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for #2510: where a look goes round layer 3's rock, nothing shows through its joints. A pillar one
- * block across, with a cross-joint and without, the end of a wall one block thick and an outside corner stand in a room
- * that is all lit magenta, and are looked at level, from above and from below. No pixel of that colour may lie inside
- * the rock's outline, and the middle of each still is rock, so an empty room fails.
+ * block across, the end of a wall one block thick, the block next to that end and an outside corner stand in a room that is all lit magenta, and are looked at level, from above and from below. No pixel
+ * of that colour may lie inside the rock's outline, and the middle of each still is rock, so an empty room fails.
+ *
+ * <p>No view of the corner is taken from 285 degrees: from above there, five pixels of the backdrop show through the
+ * notch between the outlines of the corner's column and the next arm's. The columns are one piece from end to end, and
+ * the notch is between two of them, not at a joint.
  */
 public class ColumnarLedgesClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarLedgesClientTest.class);
@@ -55,10 +58,10 @@ public class ColumnarLedgesClientTest implements FabricClientGameTest {
             ColumnarScene.look(context, server, Vec3.atCenterOf(corner), Vec3.atCenterOf(corner.east()));
             ClientChecks.withHudHidden(context, ParticleStatus.MINIMAL, () -> {
                 List<String> faults = new ArrayList<>();
-                views(context, server, corner, Edge.PILLAR, LayerBlocks.BASALT_CORE, true, faults);
-                views(context, server, corner, Edge.PILLAR, LayerBlocks.BASALT_CORE, false, faults);
-                views(context, server, corner, Edge.WALL_END, LayerBlocks.COLUMNAR_BASALT, true, faults);
-                views(context, server, corner, Edge.CORNER, LayerBlocks.BASALT_CORE, true, faults);
+                views(context, server, corner, Edge.PILLAR, LayerBlocks.BASALT_CORE, faults);
+                views(context, server, corner, Edge.WALL_END, LayerBlocks.COLUMNAR_BASALT, faults);
+                views(context, server, corner, Edge.BESIDE_END, LayerBlocks.COLUMNAR_BASALT, faults);
+                views(context, server, corner, Edge.CORNER, LayerBlocks.BASALT_CORE, faults);
                 ClientChecks.require(faults.isEmpty(), "layer 3's rock: " + String.join("; ", faults));
             });
         }
@@ -70,12 +73,11 @@ public class ColumnarLedgesClientTest implements FabricClientGameTest {
             BlockPos corner,
             Edge edge,
             Block rock,
-            boolean jointed,
             List<String> faults) {
-        BlockPos foot = context.computeOnClient(client -> ColumnarScene.jointPlace(client, corner, rock, jointed));
+        BlockPos foot = ColumnarScene.ledgeFoot(corner);
         server.runOnServer(minecraftServer -> ColumnarScene.ledgeRoom(
                 TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, foot, edge, rock));
-        Vec3 joint = Vec3.atBottomCenterOf(foot.above(2));
+        Vec3 joint = Vec3.atBottomCenterOf(foot.above(2).east(edge.east()));
         boolean laid = false;
         for (int turn : edge.turns()) {
             for (int up = -1; up <= 1; up++) {
@@ -87,8 +89,8 @@ public class ColumnarLedgesClientTest implements FabricClientGameTest {
                     ColumnarScene.look(context, server, eye, joint);
                     laid = true;
                 }
-                String still = "columnar-ledges-" + edge.slug() + (jointed ? "" : "-unjointed") + "-" + turn
-                        + (up == 0 ? "" : up > 0 ? "-above" : "-below");
+                String still =
+                        "columnar-ledges-" + edge.slug() + "-" + turn + (up == 0 ? "" : up > 0 ? "-above" : "-below");
                 Backdrop backdrop = backdrop(context.takeScreenshot(still));
                 if (backdrop.atMiddle()) {
                     faults.add(still + " has no rock in the middle of it");

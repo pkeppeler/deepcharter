@@ -46,8 +46,7 @@ import org.jspecify.annotations.Nullable;
  * Where two open sides meet at an edge that more rock stands across, a post fills the groove's corner, or the two would
  * part along that edge. A block that fills only part of its cell, as a slab does, leaves out its face against the
  * rock: the rock draws it, or the groove would show into that block. The columns keep only the faces that look towards
- * an open side, and, where a look goes round the body and the column has a cross-joint, their level faces too (#2510):
- * the drums stand off each other there. Rock with no open side and no lava beside it draws nothing.
+ * an open side, and rock with no open side and no lava beside it draws nothing.
  */
 final class ColumnFacesModel implements BlockStateModel {
     private static final Direction[] SIDES = Direction.values();
@@ -55,11 +54,6 @@ final class ColumnFacesModel implements BlockStateModel {
     private static final float TOWARDS = 0.01f;
 
     private static final float CELL = 16f;
-
-    private static final int NORTH_OR_SOUTH = bit(Direction.NORTH) | bit(Direction.SOUTH);
-    private static final int WEST_OR_EAST = bit(Direction.WEST) | bit(Direction.EAST);
-    /** How far inside the cell a level face lies at least to be a cross-joint's, not an end of the column. */
-    private static final float INSIDE = 0.1f;
 
     private final BlockStateModel plain;
     private final BlockStateModel columns;
@@ -189,46 +183,15 @@ final class ColumnFacesModel implements BlockStateModel {
         }
         if (open != 0) {
             int sides = open;
+            emitter.pushTransform(quad -> facesOpen(quad, sides, light));
             // One look for a whole column of blocks, or each would turn and shift its own piece and a wall seen from
             // above would read as loose shards.
-            long look = state.getSeed(pos.atY(0));
-            // Open on a side of each level axis, as a pillar, a wall's end or an outside corner is, the body is no
-            // plate that a look through a ledge ends on: it goes round it. Such a rock keeps the ledges where the
-            // drums of a column with a cross-joint stand off each other, at the joint and at the block's ends (#2510).
-            boolean ledged = (sides & NORTH_OR_SOUTH) != 0
-                    && (sides & WEST_OR_EAST) != 0
-                    && hasCrossJoint(emitter, level, pos, state, random, look, cullTest);
-            emitter.pushTransform(quad -> facesOpen(quad, sides, light, ledged));
-            random.setSeed(look);
+            random.setSeed(state.getSeed(pos.atY(0)));
             columns.emitQuads(emitter, level, pos, state, random, cullTest);
             emitter.popTransform();
             body(emitter, level, pos, state, open, light);
         }
         emitter.popTransform();
-    }
-
-    /** Whether the column of {@code look} is cut across inside the block. Draws nothing. */
-    private boolean hasCrossJoint(
-            QuadEmitter emitter,
-            BlockAndTintGetter level,
-            BlockPos pos,
-            BlockState state,
-            RandomSource random,
-            long look,
-            Predicate<@Nullable Direction> cullTest) {
-        boolean[] found = new boolean[1];
-        emitter.pushTransform(quad -> {
-            found[0] |= isLevel(quad.faceNormal()) && quad.y(0) > INSIDE && quad.y(0) < 1 - INSIDE;
-            return false;
-        });
-        random.setSeed(look);
-        columns.emitQuads(emitter, level, pos, state, random, cullTest);
-        emitter.popTransform();
-        return found[0];
-    }
-
-    private static boolean isLevel(Vector3fc normal) {
-        return Math.abs(normal.y()) > 1 - TOWARDS;
     }
 
     /**
@@ -301,9 +264,9 @@ final class ColumnFacesModel implements BlockStateModel {
     /**
      * Keeps a column's face that can be seen from an open side, and gives it the light of the side it looks to most:
      * a flank that does not look away from the side, since the columns of a floor show theirs down the grooves, and
-     * an end that looks to it. A ledged rock also keeps its level faces.
+     * an end that looks to it.
      */
-    private static boolean facesOpen(MutableQuadView quad, int open, int[] light, boolean ledged) {
+    private static boolean facesOpen(MutableQuadView quad, int open, int[] light) {
         Vector3fc normal = quad.faceNormal();
         float most = Math.abs(normal.y()) > TOWARDS ? TOWARDS : -TOWARDS;
         Direction towards = null;
@@ -314,19 +277,11 @@ final class ColumnFacesModel implements BlockStateModel {
                 towards = side;
             }
         }
-        int lit;
-        if (towards != null) {
-            lit = light[towards.ordinal()];
-        } else if (ledged && isLevel(normal)) {
-            lit = 0;
-            for (Direction side : Direction.Plane.HORIZONTAL) {
-                lit = LightCoordsUtil.max(lit, light[side.ordinal()]);
-            }
-        } else {
+        if (towards == null) {
             return false;
         }
         // Occlusion is read from the block's own cell, which is rock: it would turn every flank black.
-        quad.ambientOcclusion(TriState.FALSE).minLightmap(lit);
+        quad.ambientOcclusion(TriState.FALSE).minLightmap(light[towards.ordinal()]);
         return true;
     }
 

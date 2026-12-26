@@ -6,8 +6,8 @@ lives in the scene: benches and slots, faults and rubble heaps, a field of colum
   layers 1 and 2   the rock is a plain cube, a vanilla cube model (`cube_column`) with the layer's textures. A block that has anything standing
                    out of its face or back from its sides, at the same place on every block, is a grid: a dark line round each block, or a
                    row of lips. The variety is several textures, which share their edges.
-  layer 3          a hexagonal column (three rectangles turned 0, 60 and 120 degrees), cut across by a joint whose upper drum is shifted a
-                   little, each variant of its own width and offset. The open joints between columns are the formation, and they repeat at the
+  layer 3          a hexagonal column (three rectangles turned 0, 60 and 120 degrees), each variant of its own width and offset, most with a
+                   cross-joint cracked into their texture. The open joints between columns are the formation, and they repeat at the
                    size of a block; the rendered check (grid.py) reports how much.
 
 Layers 1 and 2 have rock blocks of their own (#241), and layer 3 has its columnar basalt and the basalt core behind it (#972, #504). The
@@ -74,7 +74,6 @@ def variants(models: list[str], y_turns: tuple[int, ...]) -> list[dict]:
 # width and do not fall at the same place on every block.
 HEX_R = (7.0, 7.4, 6.6, 7.2, 6.8, 7.5)
 COLUMN_SHIFT = ((0.0, 0.0), (1.0, -0.8), (-1.4, 1.2), (0.8, 1.2), (-1.2, -1.2), (0.4, -0.4))
-JOINTS = (None, 9.0, 6.5, 8.0, None, 7.5)
 HEX_ROTATIONS = (0.0, 60.0, 120.0)
 
 
@@ -86,38 +85,33 @@ def cap(box: Box, face: str, y: float) -> Box:
 
 def hex_boxes(y0: float, y1: float, shift: tuple[float, float], r: float, textures: dict) -> list[Box]:
     """A hexagonal prism of circumradius r between y0 and y1, the union of three rectangles,
-    each r wide and r * sqrt(3) deep, turned 60 degrees apart (their corners are the hexagon's corners). The three overlapping
-    caps at each end are a hair apart in height so they do not fight. The flanks run from y0 to y1: flanks that stopped with
-    their cap left a slit between two stacked blocks (#2510)."""
+    each r wide and r * sqrt(3) deep, turned 60 degrees apart (their corners are the hexagon's corners). Where the prism ends
+    at a face of the block, the three overlapping caps are a hair apart in height so they do not fight. The flanks always run
+    from y0 to y1: flanks that stopped with their cap left a slit between two stacked blocks (#2510)."""
     depth = r * math.sqrt(3) / 2
     sx, sz = shift
     boxes = []
     for i, base in enumerate(HEX_ROTATIONS):
         box = Box((8 - r / 2 + sx, y0, 8 - depth + sz), (8 + r / 2 + sx, y1, 8 + depth + sz), textures,
                   rotation=(0.0, base, 0.0), pivot=(8.0 + sx, 8.0, 8.0 + sz))
-        if i == 0:
-            boxes.append(box)
-            continue
-        boxes.append(replace(box, textures=box.textures | {"up": None, "down": None}))
-        boxes += [cap(box, "up", y1 - 0.015 * i), cap(box, "down", y0 + 0.015 * i)]
+        lowered = {face: y for face, y, at_end in (("up", y1 - 0.015 * i, y1 == 16), ("down", y0 + 0.015 * i, y0 == 0))
+                   if at_end and i}
+        boxes.append(replace(box, textures=box.textures | dict.fromkeys(lowered)))
+        boxes += [cap(box, face, y) for face, y in lowered.items()]
     return boxes
 
 
 def prism(variant: int, collar: bool = False) -> Model:
-    """A basalt column: a hexagonal prism, in most variants cut across by a cross-joint with the upper drum shifted by a fraction of a pixel,
-    and a flat hexagonal cap at each end. The gaps between columns are open joints. The hexagon is never turned off the axes: two of its six
+    """A basalt column: a hexagonal prism from end to end of the block, with a flat hexagonal cap at each end. The gaps between columns
+    are open joints. A cross-joint is drawn on the texture (make.CRACK_ROWS), not built: a second drum standing off the first left a ledge
+    that the backdrop showed through (#2510). The hexagon is never turned off the axes: two of its six
     faces then face the axes, and those are the faces the game lights (a face turned off the axes takes the light of the block's own, solid,
     cell, which is none), so every column shows one lit face to the camera and dark flanks. The four turns of the blockstate show the lit faces
     to north and south, or to east and west."""
     variant %= len(HEX_R)
-    joint = JOINTS[variant]
     r, (sx, sz) = HEX_R[variant], COLUMN_SHIFT[variant]
     boxes = [Box((4, 0.1, 4), (12, 15.9, 12), {"*": "#core"})]
-    if joint:
-        boxes += hex_boxes(0, joint, (sx, sz), r, FACES)
-        boxes += hex_boxes(joint, 16, (sx + 0.4, sz + 0.4), r, FACES)
-    else:
-        boxes += hex_boxes(0, 16, (sx, sz), r, FACES)
+    boxes += hex_boxes(0, 16, (sx, sz), r, FACES)
     if collar:
         boxes += hex_boxes(6, 9, (sx, sz), r + 0.6, {"*": "#side", "up": "#end", "down": "#end"})
     return Model({}, boxes)

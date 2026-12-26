@@ -223,7 +223,7 @@ class ModelGuardTest(unittest.TestCase):
 
 
 class ColumnTest(unittest.TestCase):
-    """#2510: a column's flanks run the full height of its block, or two stacked blocks leave a slit at the joint; its overlapping end caps
+    """#2510: a column runs unbroken from end to end of its block, or the backdrop shows through where it breaks; its overlapping end caps
     are a hair apart in height, or they fight."""
 
     def columns(self):
@@ -234,29 +234,32 @@ class ColumnTest(unittest.TestCase):
 
     def test_the_flanks_of_a_column_run_the_full_height_of_the_block(self):
         for name, model in self.columns().items():
-            spans = {}
-            for element in model["elements"]:
-                if {"north", "south"} & set(element["faces"]):
-                    turn = element.get("rotation", {}).get("y", 0.0)
-                    spans.setdefault(turn, []).append((element["from"][1], element["to"][1]))
+            flanks = [e for e in model["elements"] if {"north", "south"} & set(e["faces"])]
             with self.subTest(model=name):
-                self.assertEqual(set(shapes.HEX_ROTATIONS), set(spans))
-                for turn, drums in spans.items():
-                    drums.sort()
-                    self.assertEqual((0, 16), (drums[0][0], drums[-1][1]), f"the flanks turned {turn} stop short of the block's ends")
-                    for below, above in zip(drums, drums[1:]):
-                        self.assertEqual(below[1], above[0], f"a slit between the drums turned {turn}")
+                self.assertEqual(set(shapes.HEX_ROTATIONS), {e.get("rotation", {}).get("y", 0.0) for e in flanks})
+                self.assertEqual(3, len(flanks), "a column is one drum")
+                self.assertEqual({(0, 16)}, {(e["from"][1], e["to"][1]) for e in flanks})
 
-    def test_the_three_caps_at_each_end_of_each_drum_are_at_three_heights(self):
+    def test_the_three_caps_at_each_end_of_a_column_are_at_three_heights(self):
         for name, model in self.columns().items():
-            drums = sorted({(e["from"][1], e["to"][1]) for e in model["elements"] if "north" in e["faces"]})
-            for face, corner, end in (("up", "to", 1), ("down", "from", 0)):
+            for face, corner, end in (("up", "to", 16), ("down", "from", 0)):
                 heights = [e[corner][1] for e in model["elements"] if face in e["faces"]]
-                for drum in drums:
-                    near = [y for y in heights if abs(y - drum[end]) < 0.1]
-                    with self.subTest(model=name, cap=face, at=drum[end]):
-                        self.assertEqual(3, len(near))
-                        self.assertEqual(3, len(set(near)), "two caps lie in one plane")
+                with self.subTest(model=name, cap=face):
+                    self.assertEqual(3, len(heights))
+                    self.assertTrue(all(abs(y - end) < 0.1 for y in heights), "a cap inside the block, where nothing sees it")
+                    self.assertEqual(3, len(set(heights)), "two caps lie in one plane")
+
+    def test_the_cross_joints_are_cracks_at_rows_of_their_own(self):
+        rows = list(make.CRACK_ROWS.values())
+        self.assertEqual(len(rows), len(set(rows)), "two cracks at one height make a stripe along a wall")
+        grids = make.column_grids()
+        plain = make.rock_grids(3)
+        for variant, row in make.CRACK_ROWS.items():
+            grid, before = grids[f"{make.COLUMNS}_{variant}"], plain[f"{make.LAYER_3_STEMS[0]}_{variant}"]
+            changed = {y for y in range(SIZE) if grid[y] != before[y]}
+            with self.subTest(variant=variant):
+                self.assertTrue(changed, "no crack")
+                self.assertLessEqual(changed, {row - 1, row, row + 1})
 
 
 class GridTest(unittest.TestCase):

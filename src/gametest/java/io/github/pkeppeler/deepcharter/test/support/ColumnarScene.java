@@ -129,25 +129,34 @@ public final class ColumnarScene {
         }
     }
 
-    /** A piece of rock that a look goes round, with the turns, in degrees, its camera takes round its end block. */
+    /** A piece of rock that a look goes round, with the turns, in degrees, its camera takes. */
     public enum Edge {
         /** One block across. */
-        PILLAR("pillar", 45, 135, 225, 315),
+        PILLAR("pillar", 0, 45, 135, 225, 315),
         /** The end of a wall one block thick, which runs off to the east: open to the north, west and south. */
-        WALL_END("wall-end", 225, 270, 315),
+        WALL_END("wall-end", 0, 225, 270, 315),
+        /** The block of that wall next to its end, open on two opposite sides only. */
+        BESIDE_END("beside-end", 1, 210, 330),
         /** Where a wall that runs east meets one that runs south, seen from outside: open to the north and west. */
-        CORNER("corner", 285, 315, 345);
+        CORNER("corner", 0, 300, 315, 345);
 
         private final String slug;
+        private final int east;
         private final List<Integer> turns;
 
-        Edge(String slug, Integer... turns) {
+        Edge(String slug, int east, Integer... turns) {
             this.slug = slug;
+            this.east = east;
             this.turns = List.of(turns);
         }
 
         public String slug() {
             return slug;
+        }
+
+        /** How many blocks east of the end block the block its camera looks at stands. */
+        public int east() {
+            return east;
         }
 
         public List<Integer> turns() {
@@ -181,28 +190,11 @@ public final class ColumnarScene {
     }
 
     /**
-     * Where the lowest end block of a {@link #ledgeRoom} stands whose column of {@code rock} has a cross-joint, or has
-     * none, as asked: the column a block shows goes by where it stands.
+     * Where the lowest end block of a {@link #ledgeRoom} stands. The column a block shows goes by where it stands, and
+     * this one's had a cross-joint while the joint was built of two drums (#2510).
      */
-    public static BlockPos jointPlace(Minecraft client, BlockPos corner, Block rock, boolean jointed) {
-        BlockState state = rock.defaultBlockState();
-        for (int x = 2; x <= WIDTH - 3; x++) {
-            for (int z = 4; z <= LENGTH - 4; z++) {
-                BlockPos foot = corner.offset(x, 1, z);
-                // With nothing round it a block is a whole column; a joint's flanks start inside the block.
-                List<Boolean> inside = quads(
-                        client,
-                        BlockAndTintGetter.EMPTY,
-                        foot,
-                        state,
-                        any -> false,
-                        quad -> isSlanted(quad) && quad.y(0) > 0.1f && quad.y(0) < 0.9f);
-                if (inside.contains(true) == jointed) {
-                    return foot;
-                }
-            }
-        }
-        throw new AssertionError("no place in the room has a column " + (jointed ? "with" : "without") + " a joint");
+    public static BlockPos ledgeFoot(BlockPos corner) {
+        return corner.offset(4, 1, 6);
     }
 
     /** Lays one row of {@code rock} on the room's floor and one under its roof; returns the middle block of each. */

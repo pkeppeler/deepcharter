@@ -24,7 +24,7 @@ The four slanted sides of a column also came out near black, a limit round 2 of 
 - **A column's face takes the light of the open cell it looks into**, with no ambient occlusion.
 - **The rock takes its zone's colour, dug or lined** ([#2485](https://github.com/pkeppeler/deepcharter/issues/2485), amended 2026-12-25). The columns are multiplied by the core's tint at their height over its home tint (`RockTint.columnCast`), the core's and the lining's alike, so a shaft in the Spore Fields or the Quiet has the cast its cubes had and the cavern beside it has the same. The Garden's cast is white: nothing changes there. The scanner reads the same function, so its lined cells take the cast too.
 - **The core draws the face its neighbour leaves out** ([#2494](https://github.com/pkeppeler/deepcharter/issues/2494), amended 2026-12-25). For culling the core is a full cube, so a slab, a stair or any other block that leaves part of its cell open drops the face it has against the core, and down the groove one looked into it. The model emits that very face, from the neighbour's own model, wherever the game's own rule (`Block.shouldRenderFace`) left it out. Lava is no such block and keeps its rule.
-- **A pillar keeps its ledges** ([#2510](https://github.com/pkeppeler/deepcharter/issues/2510), amended 2026-12-26). Open on all four sides, a rock's body is a post that a look goes round. Where a shifted drum stands off the one it meets, at a cross-joint or at the block's end, the model then keeps the column's level faces on the closed sides too, or the backdrop showed through the ledge. The flanks also run the full height of the block, and only the end caps are staggered.
+- **A column is one piece; its cross-joint is painted** ([#2510](https://github.com/pkeppeler/deepcharter/issues/2510), amended 2026-12-26). The upper drum stood 0.4 px off the lower one, and the flanks stopped short with their staggered caps. Where a look goes round the body (a pillar, a wall's end, an outside corner) the backdrop showed through both. The joint is now a broken crack in the side texture. Keeping the step would have taken ledge faces: 7% to 22% more in the counted views to close only some of it, 21% to 63% to close all of it. One drum draws 19% to 28% fewer faces than the two did.
 - **The core is columned in layer 3's rows only** (`CampaignBands.LAYER_3`), as `RockTint` colours a rock by its rows.
 - **The lining stays one block deep.** The body hides whatever is behind it, so a deeper lining would look the same and only change what a digger picks up.
 
@@ -55,7 +55,7 @@ The fall comes from the caverns' lining, which drew every side of every column. 
 
 The amendments of 2026-12-25 leave every figure in the After column as it is. A block that leaves a face out against the core adds that face.
 
-The amendment of 2026-12-26 adds 9 faces to the cave view and 6 each to the two shaft views, the thin rock and the flooded shaft, all in pillars. The other two views are unchanged.
+After the amendment of 2026-12-26 the seven views draw 32,406, 32,569, 34,567, 33,131, 33,685, 33,145 and 55,770 faces, in the table's order.
 
 ## Consequences
 

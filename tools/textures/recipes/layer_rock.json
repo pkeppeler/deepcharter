@@ -1146,28 +1146,30 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "basalt3.2",
-            "b": "basalt3.3",
-            "c": "basalt3.4",
-            "d": "basalt3.5"
+            "a": "basalt3.0",
+            "b": "basalt3.1",
+            "c": "basalt3.2",
+            "d": "basalt3.3",
+            "e": "basalt3.4",
+            "f": "basalt3.5"
           },
           "rows": [
-            "bcdddcbcdcbbcddc",
-            "bbcdddcdddbbcccb",
-            "bbbccddddddbccbb",
-            "bbbbddddddddcbbb",
-            "cbabcddccddccccc",
-            "dcccddcbbcbbbbcd",
-            "ddddcdcbbbbbbbcc",
-            "ddddddcbbbbcccbc",
-            "cddcbccbbbccccbb",
-            "ccdcabdddcdcabbc",
-            "ccccbbcddddcbbbc",
-            "cdcbbbccddddcbbc",
-            "ddcdbbbbccddddcd",
-            "dcccbbbbbbdddddd",
-            "cccccbbbbbccdddd",
-            "ccdccbbbcccccddd"
+            "defffedefeddeffe",
+            "ddefffefffddeeed",
+            "bbbeeffffffdbabd",
+            "ddddffffffffedda",
+            "edcbabfeefbbeeee",
+            "feeeffeddeddddef",
+            "ffffefedddddddee",
+            "ffffffeddddeeede",
+            "effedeedddeeeedd",
+            "eefecdfffefecdde",
+            "eeeeddeffffeddde",
+            "efedddeeffffedde",
+            "ffefddddeeffffef",
+            "feeeddddddffffff",
+            "eeeeedddddeeffff",
+            "eefeedddeeeeefff"
           ]
         }
       ]
@@ -1178,28 +1180,30 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "basalt3.2",
-            "b": "basalt3.3",
-            "c": "basalt3.4",
-            "d": "basalt3.5"
+            "a": "basalt3.0",
+            "b": "basalt3.1",
+            "c": "basalt3.2",
+            "d": "basalt3.3",
+            "e": "basalt3.4",
+            "f": "basalt3.5"
           },
           "rows": [
-            "cddddcbbddcbccbc",
-            "bbddddcdddcbbcbb",
-            "bbcddcdddddbbbbb",
-            "bbaccdcddddcccbb",
-            "cbbccccdddcdcccc",
-            "dccdddcccbbabcdd",
-            "dccbdddcbbbbbcdd",
-            "cccdddcbbbbcddcc",
-            "cccddccbbbcdddbc",
-            "ccccbbcdccddcbbc",
-            "cdcbbcddccddcbbc",
-            "cdcbbcccccdddcbb",
-            "cdbbbbbbbcdddddc",
-            "dccbabbbbbbdddcd",
-            "ddcabbbbbbccdddd",
-            "dddccbbbccdccccd"
+            "effffeddffedeede",
+            "ddffffefffeddedd",
+            "ddeffefffffddddd",
+            "ddceefeffffeeedd",
+            "eddeeeefffefeeee",
+            "feefffeeeddcdeff",
+            "feedfffedddddeff",
+            "eeefffeddddeffee",
+            "eeeffeedddefffde",
+            "eeeeddefeeffedde",
+            "efebdeffeeffeddb",
+            "efeddeeeeeffabad",
+            "bbbdddbbabfffffe",
+            "feedcddddddfffef",
+            "ffecddddddeeffff",
+            "fffeedddeefeeeef"
           ]
         }
       ]
@@ -1210,28 +1214,30 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "basalt3.2",
-            "b": "basalt3.3",
-            "c": "basalt3.4",
-            "d": "basalt3.5"
+            "a": "basalt3.0",
+            "b": "basalt3.1",
+            "c": "basalt3.2",
+            "d": "basalt3.3",
+            "e": "basalt3.4",
+            "f": "basalt3.5"
           },
           "rows": [
-            "bcddcbbcddccdccc",
-            "bbcdddccccccdccb",
-            "bbcdddddcbbbcccb",
-            "bbbbddddbbbbcccb",
-            "cdccdddbbbcbcdcc",
-            "dddccdbbbbaccdcc",
-            "ddbcbbbbbbbcdddd",
-            "ddcbbbbbbbbcdddd",
-            "dcbbbbcbbbbcdddd",
-            "cbcbbbdccccddccd",
-            "bbccbccccdddccbb",
-            "bcccccccddddbbbb",
-            "bcdcdccddddcbbbb",
-            "cddccbcdddcabbbc",
-            "cdbbbbccddcccccd",
-            "ccccbbbcddddccdd"
+            "deffeddeffeefeee",
+            "ddefffeeeeeefeed",
+            "ddefffffedddeeed",
+            "ddddffffddddeeed",
+            "efeefffdddedefee",
+            "fffeefddddceefee",
+            "babadddddbdeffff",
+            "ffeddddddddeffbb",
+            "feddddedbddeffff",
+            "ededddfeeeeffeef",
+            "ddeedeeeefffeedd",
+            "deeeeeeeffffdddd",
+            "defefeeffffedddd",
+            "effeedefffecddde",
+            "efddddeeffeeeeef",
+            "eeeedddeffffeeff"
           ]
         }
       ]
@@ -1274,28 +1280,30 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "basalt3.2",
-            "b": "basalt3.3",
-            "c": "basalt3.4",
-            "d": "basalt3.5"
+            "a": "basalt3.0",
+            "b": "basalt3.1",
+            "c": "basalt3.2",
+            "d": "basalt3.3",
+            "e": "basalt3.4",
+            "f": "basalt3.5"
           },
           "rows": [
-            "dcbbbcbccddcdddc",
-            "ccbbcddddccbbcdc",
-            "bbbbcddddcbbbbcc",
-            "cbccdddddcbbbbbc",
-            "ccddccccdbbbbccc",
-            "ccddcbbcabbccdcc",
-            "ccddcbbbbbbbdddc",
-            "ccddcbbbbbbbdddc",
-            "ccddcbbbbbbcdddd",
-            "dcccdcbbbcccccdd",
-            "ccbbccbccdddcbcc",
-            "ccbbccccddddcbbb",
-            "ccccdcccddddcbbb",
-            "cccddccbccddbabc",
-            "cccccbbbcccccddc",
-            "cccbbbbbcddddddc"
+            "fedddedeeffefffe",
+            "eeddeffffeeddefe",
+            "ddddeffffeddddee",
+            "edeefffffeddddde",
+            "eeffeeeefddddeee",
+            "eeffeddecddeefee",
+            "eeffedddddddfffe",
+            "eeffedddddddfffe",
+            "eeffeddddddeffff",
+            "feeefedddeeeeeff",
+            "eeddeedeefffedee",
+            "eeddeeeeffffeddd",
+            "eeeefeeeffffeddd",
+            "eeefbabbeebbbbde",
+            "eeeeedddeeeeeffe",
+            "eeedddddeffffffe"
           ]
         }
       ]
