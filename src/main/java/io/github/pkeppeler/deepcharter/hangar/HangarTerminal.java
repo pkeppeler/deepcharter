@@ -537,10 +537,10 @@ public final class HangarTerminal {
         }
         MutableComponent line = Component.translatable("deepcharter.hangar.moved", parts(moved.size()), toSerial);
         if (!back.isEmpty()) {
-            line.append(Component.translatable("deepcharter.hangar.moved.back", back.size()));
+            line.append(Component.translatable("deepcharter.hangar.moved.back", (long) back.size()));
         }
         if (!capped.isEmpty()) {
-            line.append(Component.translatable("deepcharter.hangar.moved.capped", capped.size()));
+            line.append(Component.translatable("deepcharter.hangar.moved.capped", (long) capped.size()));
         }
         // The page has room to name them, where they are few enough to fit it.
         MutableComponent named = Component.translatable(
