@@ -109,11 +109,14 @@ final class TestSiteTable {
         claim("BreachCrustMoversTest", 3, 31302, 31306, 31110, 31114);
         claim("BreachCrustMoversTest", 4, 31302, 31306, 31142, 31146);
         row("BreachCrustMoversTest", 4, 31040, 31056, 32, 10, 31168, 31184);
+        claim("BreachCrustMoversTest", 5, 31302, 31306, 31174, 31178);
+        row("BreachCrustMoversTest", 5, 31040, 31056, 32, 10, 31200, 31216);
+        claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31206, 31210);
+
         row("BreachWaterTest", 4, 32987, 33013, 40, 5, 32987, 33013);
         claim("BreachWaterTest", 4, 33216, 33263, 33000, 33047);
         row("BreachWaterTest", 5, 32987, 33013, 40, 5, 32987, 33013);
         claim("BreachWaterTest", 5, 33216, 33263, 33000, 33047);
-        claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31174, 31178);
 
         claim("CampaignCrossingTest", 1, 21395, 21404, 21395, 21404);
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
@@ -251,6 +254,7 @@ final class TestSiteTable {
         claim("HandBreakTest", 2, 7816, 10633, 7695, 7705);
         claim("HandBreakTest", 3, 7836, 10416, 7695, 7705);
         claim("HandBreakTest", 4, 7836, 10416, 7695, 7705);
+        claim("HandBreakTest", 5, 7836, 10416, 7695, 7705);
 
         claim("HandDepthTest", 1, 41296, 41307, 41295, 41305);
         claim("HandDepthTest", 1, 41396, 41407, 41295, 41305);
@@ -425,10 +429,11 @@ final class TestSiteTable {
 
         row("OreCargoTest", 1, 3195, 3206, 64, 3, 3195, 3205);
 
-        claim("OreHostTest", 1, 7399, 7414, 3007, 3009);
-        claim("OreHostTest", 2, 7399, 7414, 3015, 3017);
-        claim("OreHostTest", 3, 7399, 7414, 3023, 3025);
-        claim("OreHostTest", 4, 7399, 7414, 3031, 3033);
+        claim("OreHostTest", 1, 7399, 7415, 3007, 3009);
+        claim("OreHostTest", 2, 7399, 7415, 3015, 3017);
+        claim("OreHostTest", 3, 7399, 7415, 3023, 3025);
+        claim("OreHostTest", 4, 7399, 7415, 3031, 3033);
+        claim("OreHostTest", 5, 7399, 7415, 3039, 3041);
         claim("OreHostTest", 1, 7024, 7135, 7040, 7135);
 
         claim("OrePlacementTest", 1, 7088, 7103, 2992, 3007);

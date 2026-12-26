@@ -443,10 +443,10 @@ public class BandReadersTest {
         ServerLevel level = helper.getLevel();
         expect(
                 helper,
-                LayerChain.layerCount(level) == 4,
+                LayerChain.layerCount(level) == 5,
                 "the campaign level holds %d layers",
                 LayerChain.layerCount(level));
-        int[] tops = {127, 319, 575, 831};
+        int[] tops = {127, 319, 575, 831, 1087};
         for (int layer = 1; layer <= tops.length; layer++) {
             expect(
                     helper,

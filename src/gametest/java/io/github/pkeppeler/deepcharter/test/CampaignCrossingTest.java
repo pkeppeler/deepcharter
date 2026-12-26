@@ -56,7 +56,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class CampaignCrossingTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
-    private static final int STEP_TICKS = 3;
+    private static final int STEP_TICKS = 6;
     private static final int SETTLE_TICKS = 40;
 
     /** The crossings seen for each entity, as {@code from>to} when both levels are the same and {@code from>to moved} otherwise. */
@@ -484,7 +484,7 @@ public class CampaignCrossingTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE)
     public void theBandTableReadsTheSameForEveryY(GameTestHelper helper) {
         List<String> seen = new ArrayList<>();
-        for (int y : new int[] {319, -64, -65, -256, -257, -512, -513, -768, -769, -1024, -1025}) {
+        for (int y : new int[] {319, -64, -65, -256, -257, -512, -513, -768, -769, -1024, -1025, -1280, -1281}) {
             seen.add(y + "="
                     + CampaignBands.bandAt(y)
                             .map(band -> String.valueOf(band.layer()))
@@ -501,7 +501,9 @@ public class CampaignCrossingTest {
                 "-768=3",
                 "-769=4",
                 "-1024=4",
-                "-1025=none");
+                "-1025=5",
+                "-1280=5",
+                "-1281=none");
         if (!seen.equals(expected)) {
             throw failure(helper, "expected %s, got %s", expected, seen);
         }
