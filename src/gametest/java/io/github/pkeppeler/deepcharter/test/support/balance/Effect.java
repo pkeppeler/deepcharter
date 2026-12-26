@@ -102,8 +102,17 @@ record Effect(double haul, double reach, double survive) {
                     case SPOIL_HOPPER -> Optional.of("slag brick");
                     // It patches a hull for the crust, and no dive here crosses one.
                     case BRACE -> Optional.of("the breach crust");
-                    case DRILL, HULL, ENGINE, FUEL_TANK, RADIATOR, CARGO_BAY, LINER, SOUNDER, HEAT_SHIELD, COOLANT ->
-                        Optional.empty();
+                    case DRILL,
+                            HULL,
+                            ENGINE,
+                            FUEL_TANK,
+                            RADIATOR,
+                            CARGO_BAY,
+                            BRICK_RACK,
+                            LINER,
+                            SOUNDER,
+                            HEAT_SHIELD,
+                            COOLANT -> Optional.empty();
                 };
             case Buy.Suit suit -> Optional.of("time on foot");
             case Buy.Tool tool -> Optional.of("a use of its own");

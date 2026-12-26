@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.outpost.tower.TowerLattice;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -301,6 +302,16 @@ public class LightTowerTest {
                             () -> "the dry tower's light never went: " + room.glowsInRoom() + " glows left, light "
                                     + blockLight(level, room.cell(10, 0, 0)) + " 10 blocks off");
                     if (dark) {
+                        // A coal is under the warning's minute from the first tick: the lamp said so, in its own voice.
+                        expect(
+                                helper,
+                                room.person().soundsHeardAtPlaces().stream()
+                                        .anyMatch(sound -> sound.id()
+                                                        .equals(DeepSound.LIGHT_LOW
+                                                                .event()
+                                                                .location())
+                                                && sound.at().closerThan(lamp, 1)),
+                                "the person in the light did not hear the tower's low warning at its lamp");
                         // The mock reads what it was sent on its own tick: the line came a tick or more ago.
                         expect(
                                 helper,
