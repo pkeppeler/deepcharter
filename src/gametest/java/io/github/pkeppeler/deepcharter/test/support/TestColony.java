@@ -51,7 +51,7 @@ public final class TestColony {
         return beforeBackWall(colony, ColonyAnchor.UPGRADE_TERMINAL, -1);
     }
 
-    /** A spot before {@code terminal} on the apron's back wall; {@code toPump} 1 is to the pump's side of it, -1 away. */
+    /** A spot before {@code terminal} on the back wall; {@code toPump} 1 is to the pump's side of it, -1 away. */
     private static Vec3 beforeBackWall(ColonySite.Placed colony, ColonyAnchor terminal, int toPump) {
         Vec3 park = apronPark(colony);
         Vec3 in = axis(park.subtract(middle(anchor(colony, ColonyAnchor.ORE_PROCESSOR))));
