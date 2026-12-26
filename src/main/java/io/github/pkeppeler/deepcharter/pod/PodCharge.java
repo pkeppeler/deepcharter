@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
+import io.github.pkeppeler.deepcharter.layer.LastFloor;
 import io.github.pkeppeler.deepcharter.ore.CompanyRockBlock;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
@@ -11,9 +12,11 @@ import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
@@ -256,23 +259,37 @@ public final class PodCharge {
     }
 
     /**
-     * The rows a pod sitting on the charge drops once it blows: a blasting charge's whole depth, or a shaped charge's
-     * deepest column run, and none when the charge bores sideways, as nothing opens under the pod. Both count the
-     * deepest the hole may be: a shallower column may hold the pod sooner, but the refusal must never let a charge
-     * wreck the pod.
+     * The rows a pod sitting on the charge drops once it blows: the deepest run of cells that the blast opens or that
+     * are open already, and none when the charge bores sideways, as nothing opens under the pod. It counts the deepest
+     * the hole may be: a shallower column may hold the pod sooner, but the refusal must never let a charge wreck the
+     * pod. Of hard rock one slab opens ({@link HardRock}), and that is all it counts.
      */
     private static int dropRows(ServerLevel level, LoadedBlocks blocks, Kind kind, ChargeSite site) {
         if (site.facing() != Direction.DOWN) {
             return 0;
         }
-        if (kind != Kind.SHAPED) {
-            return site.depth();
-        }
         int deepest = 0;
+        if (kind != Kind.SHAPED) {
+            Set<BlockPos> opens = new HashSet<>(cleared(level, blocks, kind, site));
+            for (BlockPos start : site.faceCells()) {
+                int run = 0;
+                while (run < site.depth() && isWayDown(level, blocks, opens, start.below(run))) {
+                    run++;
+                }
+                deepest = Math.max(deepest, run);
+            }
+            return deepest;
+        }
         for (BlockPos start : site.faceCells()) {
             deepest = Math.max(deepest, runLength(level, blocks, start, site));
         }
         return deepest;
+    }
+
+    /** Whether a pod falls through {@code cell} once the blast has opened {@code opens}. */
+    private static boolean isWayDown(ServerLevel level, LoadedBlocks blocks, Set<BlockPos> opens, BlockPos cell) {
+        return opens.contains(cell)
+                || blocks.getBlockState(cell).getCollisionShape(level, cell).isEmpty();
     }
 
     /** Refuses a shaped charge that has no Company rock to start in, or that would open onto lava: some column's run
@@ -357,7 +374,7 @@ public final class PodCharge {
             if (fuse.ticksLeft() != fuse.startTicks() * (steps - stage) / steps) {
                 continue;
             }
-            for (BlockPos cell : cleared(level, new LoadedBlocks(level), fuse)) {
+            for (BlockPos cell : cleared(level, new LoadedBlocks(level), fuse.kind(), fuse.site())) {
                 CompanyRockBlock.widen(level, cell, stage, fuse.ticksLeft() + CLOSE_GRACE_TICKS);
             }
         }
@@ -439,7 +456,8 @@ public final class PodCharge {
             }
         }
         hurtCreatures(level, volume, fuse.reach());
-        List<BlockPos> cells = clearRock ? cleared(level, new LoadedBlocks(level), fuse) : List.of();
+        List<BlockPos> cells =
+                clearRock ? cleared(level, new LoadedBlocks(level), fuse.kind(), fuse.site()) : List.of();
         for (BlockPos cell : cells) {
             level.destroyBlock(cell, false);
         }
@@ -462,13 +480,12 @@ public final class PodCharge {
     }
 
     /**
-     * The cells this fuse's blast clears: a shaped charge's runs of Company rock, or the rock of a blasting charge's or
-     * a cube's volume that may go, of hard rock one slab ({@link HardRock}).
+     * The cells a blast of {@code kind} at {@code site} clears: a shaped charge's runs of Company rock, or the rock of
+     * a blasting charge's or a cube's volume that may go, of hard rock one slab ({@link HardRock}).
      */
-    private static List<BlockPos> cleared(ServerLevel level, LoadedBlocks blocks, Fuse fuse) {
+    private static List<BlockPos> cleared(ServerLevel level, LoadedBlocks blocks, Kind kind, ChargeSite site) {
         List<BlockPos> cells = new ArrayList<>();
-        ChargeSite site = fuse.site();
-        if (fuse.kind() == Kind.SHAPED) {
+        if (kind == Kind.SHAPED) {
             for (BlockPos start : site.faceCells()) {
                 int run = runLength(level, blocks, start, site);
                 for (int row = 0; row < run; row++) {
@@ -480,10 +497,10 @@ public final class PodCharge {
             BlockPos middle = BoundingBox.fromCorners(site.low(), site.high()).getCenter();
             for (BlockPos cell : BlockPos.betweenClosed(site.low(), site.high())) {
                 boolean opens = !hard.test(cell)
-                        || (fuse.kind() == Kind.CUBE
+                        || (kind == Kind.CUBE
                                 ? HardRock.opensFrom(new BoundingBox(middle), cell, hard)
                                 : HardRock.opensAlong(site, cell, hard));
-                if (opens && clears(level, blocks, fuse.kind(), cell)) {
+                if (opens && clears(level, blocks, kind, cell)) {
                     cells.add(cell.immutable());
                 }
             }
@@ -500,9 +517,15 @@ public final class PodCharge {
         return state.is(HazardBlocks.NATURAL_ROCK) || (kind != Kind.CUBE && state.is(HazardBlocks.UNDIGGABLE));
     }
 
-    /** Inside the world, under the ceiling row, and in a loaded chunk: where a blast may change a block at all. */
+    /**
+     * Inside the world, under the ceiling row, over the last floor and in a loaded chunk: where a blast may change a
+     * block at all.
+     */
     private static boolean changeable(Level level, LoadedBlocks blocks, BlockPos cell) {
-        return !level.isOutsideBuildHeight(cell) && cell.getY() < level.getMaxY() && blocks.canChange(cell);
+        return !level.isOutsideBuildHeight(cell)
+                && cell.getY() < level.getMaxY()
+                && !LastFloor.holds(level, cell)
+                && blocks.canChange(cell);
     }
 
     /** Squared distance between two boxes, 0 when they touch or overlap. */

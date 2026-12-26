@@ -49,6 +49,19 @@
         "frametime": 3
       }
     },
+    "block/crystal_point_geode_fields": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_crystal_point_geode_fields.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    },
     "block/crystal_thread_0": {
       "kind": "cutout",
       "layers": [
@@ -159,6 +172,15 @@
         {
           "op": "source",
           "file": "lattice/block_glow_halo_lattice.png"
+        }
+      ]
+    },
+    "block/glow/halo_lattice_geode_fields": {
+      "kind": "translucent",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_glow_halo_lattice_geode_fields.png"
         }
       ]
     },
@@ -392,6 +414,294 @@
         }
       ]
     },
+    "block/hornfels_geode_fields_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_0.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_1.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_2.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_3.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_4.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_5.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_6.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_7.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_8.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_9.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_end_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_end_0.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_end_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_end_1.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_end_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_end_2.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_end_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_end_3.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_line_0": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_line_0.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_line_3": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_line_3.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_line_6": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_line_6.png"
+        }
+      ]
+    },
+    "block/hornfels_geode_fields_line_9": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_geode_fields_line_9.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_0.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_1.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_2.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_3.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_4.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_5.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_6.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_7.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_8.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_9.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_end_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_end_0.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_end_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_end_1.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_end_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_end_2.png"
+        }
+      ]
+    },
+    "block/hornfels_switchboard_end_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_hornfels_switchboard_end_3.png"
+        }
+      ]
+    },
     "block/lattice_crystal_0": {
       "kind": "opaque",
       "layers": [
@@ -437,6 +747,58 @@
         {
           "op": "source",
           "file": "lattice/block_lattice_crystal_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    },
+    "block/lattice_crystal_geode_fields_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_lattice_crystal_geode_fields_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    },
+    "block/lattice_crystal_geode_fields_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_lattice_crystal_geode_fields_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    },
+    "block/lattice_crystal_geode_fields_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_lattice_crystal_geode_fields_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 24,
+        "frametime": 3
+      }
+    },
+    "block/lattice_crystal_geode_fields_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "lattice/block_lattice_crystal_geode_fields_3.png"
         }
       ],
       "animation": {

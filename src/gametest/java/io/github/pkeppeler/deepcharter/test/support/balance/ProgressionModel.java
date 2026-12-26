@@ -391,7 +391,7 @@ public final class ProgressionModel {
         switch (goal) {
             case Buy.Part part -> {
                 pod.tiers.put(part.track(), part.tier() - 1);
-                if (part.waitsForItsEngine(pod.tiers)) {
+                if (part.waitsForItsEngine(Pilot.TYPICAL, pod.tiers)) {
                     pod.tiers.put(ComponentTrack.ENGINE, part.tier());
                 }
                 // What it is of no use without is on the pod already.
@@ -640,7 +640,7 @@ public final class ProgressionModel {
         if (pod.owned.contains(buy.id()) || (buy.fromLayer() > pod.layer() && !shopper.leads(buy))) {
             return false;
         }
-        if (buy.waitsForItsEngine(pod.tiers)) {
+        if (buy.waitsForItsEngine(pilot, pod.tiers)) {
             return false;
         }
         return switch (buy) {

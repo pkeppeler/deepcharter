@@ -370,3 +370,4 @@ assumption ready_tank: 0.3
 assumption ready_wreck: 0.05
 assumption mends_from_layer: 2
 assumption mends_by: 0.05
+assumption bay_waits_from: 5

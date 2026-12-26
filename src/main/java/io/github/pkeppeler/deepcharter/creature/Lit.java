@@ -12,13 +12,13 @@ import net.minecraft.world.level.LightLayer;
  * (#2563): it is the deep's own light, so a hall that shows a crew everything protects nobody in it. In that layer a
  * place is lit only when it is brighter than the crystal alone can make it.
  */
-final class Lit {
+public final class Lit {
     private static final int CRYSTAL_LAYER = CampaignBands.ALL.indexOf(CampaignBands.LAYER_5);
 
     private Lit() {}
 
     /** Whether {@code pos} counts as lit, by block light only: the server keeps sky light 15 in an open shaft. */
-    static boolean at(Level level, BlockPos pos) {
+    public static boolean at(Level level, BlockPos pos) {
         return level.getBrightness(LightLayer.BLOCK, pos) >= least(level, pos.getY());
     }
 

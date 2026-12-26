@@ -18,15 +18,15 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
 
    | In the middle of | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Layer 5 |
    |---|---|---|---|---|---|
-   | Giving up a wreck (9 to 18) | 11.3 min | 13.3 | 11.8 | 11.8 | 10.6 |
-   | Towing one home and restoring it (0.5 to 3) | 1.1 | 1.3 | 1.2 | 1.2 | 1.1 |
-   | Its main parts bought again, reported only | 35 | 27 | 26 | 21.5 | 9.9 |
+   | Giving up a wreck (9 to 18) | 11.3 min | 13.3 | 11.8 | 11.8 | 13.3 |
+   | Towing one home and restoring it (0.5 to 3) | 1.1 | 1.3 | 1.2 | 1.2 | 1.3 |
+   | Its main parts bought again, reported only | 35 | 27 | 26 | 21.5 | 25.5 |
 
-   - The model asks it in the middle of each layer and of its top and bottom zones. Near a border below layer 1 the price of giving up leaves the range, because the price grows smoothly with depth and income jumps there.
+   - The model asks it in the middle of each layer and of its top and bottom zones. Near a border below layer 1 the price of giving up leaves the range, because the price grows smoothly with depth and income jumps there. The steepest climb is across the border of layers 4 and 5: a wreck on layer 4's floor (1,087 m) costs $92,600 to give up, where the middle of the layer costs $48,200.
    - The first restore of a wreck that a crew finds is not in the table: it is the price of the next chassis ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)).
 4. **Choice: are different builds about as quick?** A warning when one takes over 1.5 times as long. A pilot who guards the pod first is ready for layer 2 after about 140 minutes, because the parts that guard are priced for layer 2's income, where haul first and reach first take 48 and 50.
 5. **Crew: does the last player wait long?** A warning, on the same measure. In a crew of four the first pod is ready for layer 2 after about 46 minutes and the last after 70. That is luck as much as balance: layer 1's prices moved by a few percent put the last one anywhere from 56 to 86 minutes, for no more than who buys what on which landing.
-6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 320 minutes; the tools a pilot carries and the suit tiers that no built layer asks for take about 10 more.
+6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 440 minutes; the tools a pilot carries and the suit tiers that no built layer asks for take about 10 more.
 
 ## What the figures hang on
 
@@ -67,6 +67,6 @@ Each judgment is a line of `Assumption` with its reason, and the `assumption` li
 - **What it states and does not measure:** sight (the scanner map's three parts too), time on foot, tools, slag brick (the hopper), the breach crust (the brace) and lava past the next slab (coolant 3).
 - **What is used up by choice** (nanobots, explosives, teleporters), a repaint, pads and the First Colony vault. `Rules.java` gives each its place, and `balance/limits.txt` says how much may be left out ([ADR 0229](../adr/0229-every-price-is-a-registered-entry-and-the-balance-model-has-to-place-it.md)).
 - **The ore of the opening's road,** which pays the first repair and scanner: the model's pilots start with nothing.
-- **The fifth cargo bay in layer 4.** Bought there before the fifth engine it adds 0.1% of haul and costs 22% of survival, so the model's pilots wait for the engine (`Buy.waitsForItsEngine`), and then buy the bay in layer 5. A player can still buy it early, and nothing here says that it pays in layer 4 with the engine in. In layer 5 the snapshot's +8.2% of haul is that of a Hauler with its protection fitted; one with its main parts alone gets +4.6%, because its dives end on the hull and not on a full hold.
+- **The fifth cargo bay in layer 4.** Bought there before the fifth engine it adds 0.1% of haul and costs 22% of survival, for $47,000. The only word against it is the terminal's own line, "HAULS MORE IF THE ENGINE LIFTS IT". The model's pilots go by that line (`bay_waits_from`, a judgment), wait for the engine, and so buy the bay in layer 5. A player can still buy it early, and nothing here says that it pays in layer 4 with the engine in. In layer 5 the snapshot's +8.2% of haul is that of a Hauler with its protection fitted; one with its main parts alone gets +4.6%, because its dives end on the hull and not on a full hold.
 - **The day a crew is ready for layer 5** stands near two edges, 30% of the tank left and half the haul, so a small change can move it by about 20 minutes.
 - **What is not built:** layers 6 to 8, and the Crawler and the Behemoth.

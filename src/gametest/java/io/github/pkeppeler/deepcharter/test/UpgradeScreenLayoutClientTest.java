@@ -28,8 +28,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240)
@@ -131,10 +133,61 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     context.clickScreenButton(name + "  T" + Math.min(2, track.maxTier()));
                     ClientWait.until(context, "the track " + track.id(), client -> UpgradeShown.isChosen(held, track));
                     context.runOnClient(client -> checkLayout(held, track));
+                    if (track == ComponentTrack.DRILL) {
+                        require(
+                                !context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                                "a Prospector, which cannot take the drill for it, is told of hornfels");
+                    }
                 }
             }
+            aHaulerIsToldWhatTheTierFiveDrillIsFor(context, singleplayer, scene);
             context.setScreen(() -> null);
         }
+    }
+
+    /** #2563: only a pod that can take the drill hornfels asks for reads about it, and the note fits at both sizes. */
+    private static void aHaulerIsToldWhatTheTierFiveDrillIsFor(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            UpgradeTerminalClientTest.Scene scene) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity last = server.overworld()
+                    .getEntitiesOfClass(PodEntity.class, new AABB(scene.terminal()).inflate(20))
+                    .getFirst();
+            CharterId charter = PodComponents.registration(last).orElseThrow().owner();
+            PodEntity hauler = TestEntities.create(PodRegistry.HAULER, server.overworld());
+            hauler.setPos(last.position());
+            last.discard();
+            server.overworld().addFreshEntity(hauler);
+            PodComponents.register(hauler, charter);
+            PodComponents.install(hauler, ComponentItems.mint(server, ComponentTrack.DRILL, 4, charter));
+        });
+        for (int width : new int[] {WIDTH, NARROW}) {
+            context.setScreen(() -> null);
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
+            ClientWait.screen(context, UpgradeScreen.class);
+            UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+            ClientWait.until(
+                    context,
+                    "the Hauler's cap in the view",
+                    client -> screen.upgrade()
+                            .flatMap(view -> view.pod())
+                            .map(pod -> pod.cap() == 5)
+                            .orElse(false));
+            context.runOnClient(client -> screen.resize(width, HEIGHT));
+            context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.DRILL));
+            context.clickScreenButton("DRILL  T4");
+            ClientWait.until(context, "the drill track", client -> UpgradeShown.isChosen(screen, ComponentTrack.DRILL));
+            context.runOnClient(client -> checkLayout(screen, ComponentTrack.DRILL));
+            require(
+                    context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                    "a Hauler's drill page does not say what the tier 5 drill is for, " + width + " wide");
+        }
+    }
+
+    private static boolean namesHornfels(Minecraft client) {
+        return DrawnText.of(ClientSession.screen(client, UpgradeScreen.class)).stream()
+                .anyMatch(line -> line.text().contains("HORNFELS"));
     }
 
     /** The list scrolls to its ends with the wheel: the first track leaves the screen when the last one comes in, and the hint says which tracks are shown. */

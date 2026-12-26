@@ -255,8 +255,23 @@ public final class RockTint {
         return PROFILES.get(layer - 1).colour(y);
     }
 
+    /** The rows {@code low} to {@code high} over which one zone's colour gives way to the next one's. */
+    record Rows(int low, int high) {
+        int size() {
+            return high - low + 1;
+        }
+    }
+
+    /** The rows of the contact under zone {@code index} of layer {@code layer}, for what changes with the colour. */
+    static Rows contactRows(int layer, int index) {
+        Profile profile = PROFILES.get(layer - 1);
+        int length = profile.contacts().get(index).length();
+        int top = profile.centre(index) + length / 2 - 1;
+        return new Rows(top - length + 1, top);
+    }
+
     /** The rock of a block: an ore's host, and any other block itself. */
-    private static Block rockOf(BlockState state) {
+    static Block rockOf(BlockState state) {
         return state.getBlock() instanceof OreBlock
                 ? state.getValue(OreBlock.HOST).rock()
                 : state.getBlock();

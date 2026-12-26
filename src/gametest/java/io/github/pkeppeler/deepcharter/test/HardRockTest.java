@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
@@ -11,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.ChargeSite;
 import io.github.pkeppeler.deepcharter.pod.HardRock;
 import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -25,8 +27,12 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,6 +40,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -56,7 +63,7 @@ public class HardRockTest {
     private static final String BAR = "deepcharter.pod.drill.hard_rock";
     private static final String FIRST = "deepcharter.pod.drill.hard_rock_first";
 
-    /** The rule itself: the rock, under the tier. No chassis takes a tier 5 drill yet, so its side is read here. */
+    /** The rule itself: the rock, under the tier. */
     @GameTest
     public void onlyHornfelsIsHardAndOnlyUnderTheTier(GameTestHelper helper) {
         int tier = HardRockTuning.DEFAULT.drillTier();
@@ -84,21 +91,31 @@ public class HardRockTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void aWeakDrillCutsHornfelsSlowlyAndSaysSo(GameTestHelper helper) {
-        bore(helper, 0, LayerBlocks.HORNFELS, true);
+        bore(helper, 0, PodRegistry.PROSPECTOR, 0, LayerBlocks.HORNFELS, true);
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void theSameDrillCutsSiltstoneAsBefore(GameTestHelper helper) {
-        bore(helper, 1, LayerBlocks.SILTSTONE, false);
+        bore(helper, 1, PodRegistry.PROSPECTOR, 0, LayerBlocks.SILTSTONE, false);
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void theSameDrillCutsCrystalAsBefore(GameTestHelper helper) {
-        bore(helper, 2, LayerBlocks.LATTICE_CRYSTAL, false);
+        bore(helper, 2, PodRegistry.PROSPECTOR, 0, LayerBlocks.LATTICE_CRYSTAL, false);
     }
 
-    /** Two rows down with a crew of two aboard: the time of the second, and what each of them was told. */
-    private static void bore(GameTestHelper helper, int room, Block rock, boolean hard) {
+    /** The Hauler is the pod that takes a tier 5 drill, and with it hornfels is ordinary rock and nothing is said. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aTierFiveDrillCutsHornfelsAsAnyRock(GameTestHelper helper) {
+        bore(helper, 6, PodRegistry.HAULER, HardRockTuning.DEFAULT.drillTier(), LayerBlocks.HORNFELS, false);
+    }
+
+    /**
+     * Two rows down in {@code type} with a drill of tier {@code drill} and a crew of two aboard: the time of the
+     * second, and what each of them was told.
+     */
+    private static void bore(
+            GameTestHelper helper, int room, EntityType<PodEntity> type, int drill, Block rock, boolean hard) {
         ServerLevel level = TestLayers.level(helper, 1);
         BlockPos feet = new BlockPos(X + room * STEP, FLOOR, Z);
         MockPlayer pilot = MockPlayers.join(helper, "hard-rock-pilot-" + room);
@@ -110,8 +127,16 @@ public class HardRockTest {
         PodEntity[] pod = {null};
         FarChunks.awaitEntityTicking(helper, level, feet, () -> {
             room(level, feet, rock);
-            pod[0] = TestEntities.create(PodRegistry.PROSPECTOR, level);
-            pod[0].setPos(Vec3.atBottomCenterOf(feet));
+            pod[0] = TestEntities.create(type, level);
+            boolean evenBore = pod[0].chassis().boreWidth() % 2 == 0;
+            pod[0].setPos(evenBore ? Vec3.atLowerCornerOf(feet) : Vec3.atBottomCenterOf(feet));
+            if (drill > 0) {
+                // A part counts only on a pod of its own charter.
+                CharterId charter = new CharterId(new UUID(0, 2563));
+                PodComponents.register(pod[0], charter);
+                PodComponents.install(
+                        pod[0], ComponentItems.mint(level.getServer(), ComponentTrack.DRILL, drill, charter));
+            }
             level.addFreshEntity(pod[0]);
             expect(
                     helper,
@@ -140,7 +165,7 @@ public class HardRockTest {
             // Measured 316 ticks in hornfels and 49 in the others, the fall between two rows included.
             int took = rowAt[2] - rowAt[1];
             if (hard ? took < 250 || took > 400 : took > 60) {
-                throw failure(helper, "a stock Prospector took %s ticks for a row of %s", took, rock);
+                throw failure(helper, "a %s with drill %s took %s ticks for a row of %s", type, drill, took, rock);
             }
             expect(helper, said(pilot.actionBarMessages(), BAR) == hard, "the bar said %s", pilot.actionBarMessages());
             for (MockPlayer player : List.of(pilot, mate)) {
@@ -161,6 +186,51 @@ public class HardRockTest {
                         rock,
                         hint);
             }
+            pod[0].discard();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A charge under a pod is refused for the drop it opens: one slab in hornfels, though the charge reaches further,
+     * and its whole depth in siltstone.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aChargeIsRefusedForTheDropThatOpens(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        BlockPos feet = new BlockPos(X + 7 * STEP, FLOOR, Z);
+        PodEntity[] pod = {null};
+        FarChunks.awaitEntityTicking(helper, level, feet, () -> {
+            room(level, feet, LayerBlocks.HORNFELS);
+            pod[0] = TestEntities.create(PodRegistry.PROSPECTOR, level);
+            pod[0].setPos(Vec3.atBottomCenterOf(feet));
+            level.addFreshEntity(pod[0]);
+        });
+        TestTicks.each(helper, () -> {
+            if (pod[0] == null || !pod[0].onGround()) {
+                return;
+            }
+            RepairTuning tuning = RepairTuning.DEFAULT;
+            for (Block rock : List.of(LayerBlocks.HORNFELS, LayerBlocks.SILTSTONE)) {
+                fill(level, feet.offset(-ROOM, -BED, -ROOM), feet.offset(ROOM, -1, ROOM), rock);
+                level.setBlock(feet.below(), HazardBlocks.COMPANY_ROCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                pod[0].setHull(1f);
+                Component refused = PodCharge.set(pod[0], tuning, PodCharge.Kind.BLASTING)
+                        .orElseThrow(() -> failure(helper, "a pod with one point of hull may set a charge"));
+                int rows = rock == LayerBlocks.HORNFELS ? 1 : tuning.chargeDepth();
+                String cost = String.format(Locale.ROOT, "%.1f", PodCharge.wreckingHull(pod[0], tuning, rows));
+                expect(
+                        helper,
+                        refused.getContents() instanceof TranslatableContents text && text.getArgs()[0].equals(cost),
+                        "in %s the refusal should count %s rows, %s hull: %s",
+                        rock,
+                        rows,
+                        cost,
+                        refused);
+            }
+            float one = PodCharge.wreckingHull(pod[0], tuning, 1);
+            float all = PodCharge.wreckingHull(pod[0], tuning, tuning.chargeDepth());
+            expect(helper, one < all, "one row costs %s and the whole depth %s: nothing is told apart", one, all);
             pod[0].discard();
             helper.succeed();
         });

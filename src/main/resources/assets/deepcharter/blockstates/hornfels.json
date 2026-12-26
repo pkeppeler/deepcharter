@@ -1,36 +1,103 @@
 {
   "variants": {
-    "": [
-      {
-        "model": "deepcharter:block/hornfels_0"
-      },
-      {
-        "model": "deepcharter:block/hornfels_1"
-      },
-      {
-        "model": "deepcharter:block/hornfels_2"
-      },
-      {
-        "model": "deepcharter:block/hornfels_3"
-      },
-      {
-        "model": "deepcharter:block/hornfels_4"
-      },
-      {
-        "model": "deepcharter:block/hornfels_5"
-      },
-      {
-        "model": "deepcharter:block/hornfels_6"
-      },
-      {
-        "model": "deepcharter:block/hornfels_7"
-      },
-      {
-        "model": "deepcharter:block/hornfels_8"
-      },
-      {
-        "model": "deepcharter:block/hornfels_9"
-      }
-    ]
+    "": {
+      "fabric:type": "deepcharter:zone_look",
+      "home": [
+        {
+          "model": "deepcharter:block/hornfels_0"
+        },
+        {
+          "model": "deepcharter:block/hornfels_1"
+        },
+        {
+          "model": "deepcharter:block/hornfels_2"
+        },
+        {
+          "model": "deepcharter:block/hornfels_3"
+        },
+        {
+          "model": "deepcharter:block/hornfels_4"
+        },
+        {
+          "model": "deepcharter:block/hornfels_5"
+        },
+        {
+          "model": "deepcharter:block/hornfels_6"
+        },
+        {
+          "model": "deepcharter:block/hornfels_7"
+        },
+        {
+          "model": "deepcharter:block/hornfels_8"
+        },
+        {
+          "model": "deepcharter:block/hornfels_9"
+        }
+      ],
+      "geode_fields": [
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_1"
+        },
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_0"
+        },
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_2"
+        },
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_3"
+        },
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_4"
+        },
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_5"
+        },
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_6"
+        },
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_7"
+        },
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_8"
+        },
+        {
+          "model": "deepcharter:block/hornfels_geode_fields_9"
+        }
+      ],
+      "switchboard": [
+        {
+          "model": "deepcharter:block/hornfels_switchboard_0"
+        },
+        {
+          "model": "deepcharter:block/hornfels_switchboard_1"
+        },
+        {
+          "model": "deepcharter:block/hornfels_switchboard_2"
+        },
+        {
+          "model": "deepcharter:block/hornfels_switchboard_3"
+        },
+        {
+          "model": "deepcharter:block/hornfels_switchboard_4"
+        },
+        {
+          "model": "deepcharter:block/hornfels_switchboard_5"
+        },
+        {
+          "model": "deepcharter:block/hornfels_switchboard_6"
+        },
+        {
+          "model": "deepcharter:block/hornfels_switchboard_7"
+        },
+        {
+          "model": "deepcharter:block/hornfels_switchboard_8"
+        },
+        {
+          "model": "deepcharter:block/hornfels_switchboard_9"
+        }
+      ]
+    }
   }
 }

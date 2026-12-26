@@ -10,7 +10,7 @@ status: accepted
 
 - **A chunk that exists keeps its rock.** Its rows of layer 5 are the green shale of unbuilt depth, with no zone, no ore and no crust at Y -1280. A chunk made from now on has the Lattice. The world format stays 4, where layers 3 and 4 each took a new number and closed every older world. What fills those rows in an old chunk is solid rock, not air, so nothing falls and nothing needs a new world.
 - **Layer 4's floor opens in old chunks too.** Its crust was always there; only the drill refused it, because it was the last layer's. The refusal moves to layer 5's floor.
-- **The drill refuses the last layer's floor rows whatever they are made of.** An old chunk has plain shale where the new crust would be. Without this rule a pod there would bore on for 750 blocks into depth that nothing has built.
+- **Nothing opens the last layer's floor rows, whatever they are made of, nor any row under them** (`LastFloor`). An old chunk has plain shale where the new crust would be. Without this rule a pod there would bore on for 750 blocks into depth that nothing has built. The drill, a set, launched or shaped charge, a stick and a gas pocket's blast all ask the one rule, and a drill already under the floor takes nothing. No hand tool cuts rock that deep.
 - **The Lattice is sideways from an old shaft.** An old chunk ends at a chunk side, and the halls beside it are open. A bore out past the ground that was ever loaded reaches them.
 - **Rejected: rebuilding the old chunks.** It would erase whatever a crew built or dug at the bottom, which is where an old world's crews are.
 

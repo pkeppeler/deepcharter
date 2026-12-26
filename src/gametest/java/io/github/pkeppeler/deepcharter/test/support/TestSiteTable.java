@@ -455,11 +455,21 @@ final class TestSiteTable {
         claim("OrePlacementTest", 1, 6400, 6495, 6400, 6495);
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
-        row("HardRockTest", 1, 33593, 33607, 32, 6, 33593, 33607);
+        row("HardRockTest", 1, 33593, 33607, 32, 8, 33593, 33607);
         claim("OldChunkFloorTest", 4, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33427, 33437, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33456, 33487, 33392, 33407);
+        row("OldChunkFloorTest", 5, 33523, 33533, 32, 2, 33395, 33405);
+        row("OldChunkFloorTest", UNBUILT, 33523, 33533, 32, 3, 33395, 33405);
+        // It decorates these chunks by hand and leaves them so: a test that loaded one would get it as they are.
+        claim("DrownedDeepOrderTest", 0, 101552, 101679, 100784, 100879);
+        claim("DrownedDeepOrderTest", 1, 101552, 101679, 100784, 100879);
+        claim("DrownedDeepOrderTest", 2, 101552, 101679, 100784, 100879);
+        claim("DrownedDeepOrderTest", 3, 101552, 101679, 100784, 100879);
+        claim("DrownedDeepOrderTest", 4, 101552, 101679, 100784, 100879);
+        claim("DrownedDeepOrderTest", 5, 101552, 101679, 100784, 100879);
+        claim("DrownedDeepOrderTest", UNBUILT, 101552, 101679, 100784, 100879);
         claim("OutpostHabitabilityTest", 1, 6391, 6409, 9491, 9509);
         claim("OutpostHabitabilityTest", 1, 6451, 6469, 9491, 9509);
         claim("OutpostHabitabilityTest", UNBUILT, 6515, 6525, 7395, 7405);

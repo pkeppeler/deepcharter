@@ -7,10 +7,9 @@ import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.GrainedCrust;
+import io.github.pkeppeler.deepcharter.layer.LastFloor;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
-import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.layer.OvergrowthTuning;
 import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
@@ -23,7 +22,6 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostFloor;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -461,16 +459,14 @@ public final class PodDrill {
     }
 
     /**
-     * True for the last layer's floor, which has nothing charted under it: its crust, grained or not, and any block in
-     * the floor's own rows. A chunk generated before that layer was built holds plain rock there and no crust.
+     * True for what a drill takes nothing of at the bottom of the world: the last layer's floor ({@link LastFloor}),
+     * and that layer's crust in any row, grained or not.
      */
     static boolean isLastFloor(ServerLevel level, BlockPos pos, BlockState state) {
-        Optional<Band> band = LayerChain.layerAt(level, pos.getY());
-        if (band.isEmpty() || band.get().layer() < LayerChain.layerCount(level)) {
-            return false;
-        }
-        return state.is(LayerBlocks.BREACH_CRUST)
-                || state.is(LayerBlocks.GRAINED_CRUST)
-                || pos.getY() < band.get().minY() + LayerTuning.DEFAULT.crustThickness();
+        return LastFloor.holds(level, pos)
+                || ((state.is(LayerBlocks.BREACH_CRUST) || state.is(LayerBlocks.GRAINED_CRUST))
+                        && LayerChain.layerAt(level, pos.getY())
+                                .filter(band -> band.layer() >= LayerChain.layerCount(level))
+                                .isPresent());
     }
 }

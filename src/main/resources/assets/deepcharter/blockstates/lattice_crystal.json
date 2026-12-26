@@ -1,18 +1,35 @@
 {
   "variants": {
-    "": [
-      {
-        "model": "deepcharter:block/lattice_crystal_0"
-      },
-      {
-        "model": "deepcharter:block/lattice_crystal_1"
-      },
-      {
-        "model": "deepcharter:block/lattice_crystal_2"
-      },
-      {
-        "model": "deepcharter:block/lattice_crystal_3"
-      }
-    ]
+    "": {
+      "fabric:type": "deepcharter:zone_look",
+      "home": [
+        {
+          "model": "deepcharter:block/lattice_crystal_0"
+        },
+        {
+          "model": "deepcharter:block/lattice_crystal_1"
+        },
+        {
+          "model": "deepcharter:block/lattice_crystal_2"
+        },
+        {
+          "model": "deepcharter:block/lattice_crystal_3"
+        }
+      ],
+      "geode_fields": [
+        {
+          "model": "deepcharter:block/lattice_crystal_geode_fields_0"
+        },
+        {
+          "model": "deepcharter:block/lattice_crystal_geode_fields_1"
+        },
+        {
+          "model": "deepcharter:block/lattice_crystal_geode_fields_2"
+        },
+        {
+          "model": "deepcharter:block/lattice_crystal_geode_fields_3"
+        }
+      ]
+    }
   }
 }

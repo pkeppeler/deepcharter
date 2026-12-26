@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
+import io.github.pkeppeler.deepcharter.layer.LastFloor;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.HardRock;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
@@ -165,6 +166,7 @@ final class Consumables {
             BlockState state = level.getBlockState(cell);
             // Of hard rock a stick opens one slab, whatever its size.
             if (state.is(HazardBlocks.NATURAL_ROCK)
+                    && !LastFloor.holds(level, cell)
                     && (!HardRock.is(state)
                             || HardRock.opensFrom(hull, cell, at -> HardRock.is(level.getBlockState(at))))) {
                 cleared.add(cell.immutable());

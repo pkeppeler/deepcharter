@@ -37,15 +37,14 @@ import org.slf4j.LoggerFactory;
  * set it: a test that did so passed over geodes that hung on it. Here the test decorates the chunks itself, a block of
  * them that {@code campaign_full} and {@code campaign_sample} have made as far as their rock, first to last in one and
  * last to first in the other, and compares every block of every layer.
- * Run red: a lining that saw a neighbour's geode, 14 blocks of 400 chunks, and one that took a neighbour's spire for
- * rock.
+ * Run red: a lining that saw a neighbour's geode, 3 blocks here, and one that took a neighbour's spire for rock, 29.
  */
 public class DrownedDeepOrderTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrownedDeepOrderTest.class);
     private static final String FULL = "campaign_full";
     private static final String SAMPLE = "campaign_sample";
     /** The low corner of the chunks compared, where geodes and spires stand across chunk sides, and how many. */
-    private static final ChunkPos FIRST = new ChunkPos(5238, 5200);
+    private static final ChunkPos FIRST = new ChunkPos(6348, 6300);
 
     private static final int WIDE = 6;
     private static final int DEEP = 4;
@@ -122,7 +121,12 @@ public class DrownedDeepOrderTest {
         return chunks;
     }
 
-    /** What a chunk is decorated through: {@code chunks} and nothing of the world round them. */
+    /**
+     * What a chunk is decorated through: {@code chunks} and nothing of the world round them. It is looser than the
+     * game's {@code WorldGenRegion} in one way: a write into a neighbour of the chunk's neighbours, which the region
+     * refuses, goes through here when that chunk is one of the block. Such a write makes the two orders differ all the
+     * same, and a read past the block fails.
+     */
     private static WorldGenLevel standIn(ServerLevel level, Map<ChunkPos, ChunkAccess> chunks, ChunkPos center) {
         RandomSource random = RandomSource.create(center.pack());
         InvocationHandler handler = (proxy, method, args) -> {

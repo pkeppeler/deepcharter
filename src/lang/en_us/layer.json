@@ -1,5 +1,5 @@
 {
-  "deepcharter.layer.old_ground": "The Company has not charted the Lattice under ground that was open before. New ground starts further out. Bore sideways to reach it.",
+  "deepcharter.layer.old_ground": "The Company has not charted the Lattice under ground that a crew has been near. New ground starts further out. Bore sideways to reach it.",
   "block.deepcharter.drowned_pod": "Drowned Pod",
   "block.deepcharter.lymphium_node": "Lymphium Node",
   "item.deepcharter.lymphium": "Lymphium",

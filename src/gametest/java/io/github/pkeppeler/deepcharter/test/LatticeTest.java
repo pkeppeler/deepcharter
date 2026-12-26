@@ -4,32 +4,45 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.FootGrips;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pad.PadFare;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
+import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.GridBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -40,12 +53,17 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -408,35 +426,134 @@ public class LatticeTest {
 
     /**
      * The crystal's light shows a crew the hall and protects nobody: a person on foot in it draws what comes to the
-     * dark, though the light there would keep it off in any layer above.
+     * dark, though the light there would keep it off in any layer above, and so does one who carries the crystal. What
+     * a crew brings does protect them: a torch in the hand, a light tower, and light brighter than the crystal's.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void theCrystalsLightProtectsNobody(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        @Nullable BlockPos[] lit = {null};
+        @Nullable MockPlayer[] crew = {null};
         whenLoaded(helper, () -> {
-            Zones.Span halls = Zones.span(TestLayers.band(level, LAYER), 1);
-            for (BlockPos pos : BlockPos.betweenClosed(
-                    new BlockPos(LOW + 8, halls.low(), LOW + 8),
-                    new BlockPos(LOW + SIDE - 9, halls.high(), LOW + SIDE - 9))) {
-                // light-wait-ok: the light of a generated chunk is whole when the chunk is
-                int light = level.getBrightness(LightLayer.BLOCK, pos);
-                if (!state(level, pos).isAir() || !state(level, pos.above()).isAir() || light < CRYSTAL_LIT) {
-                    continue;
-                }
-                MockPlayer person = MockPlayers.join(helper, "lattice-lit");
-                person.player().setGameMode(GameType.SURVIVAL);
-                person.teleportTo(level, Vec3.atBottomCenterOf(pos), 0f, 0f);
-                expect(
-                        helper,
-                        FootGrips.draws(person.player()),
-                        "a person in crystal light %s at %s draws nothing",
-                        light,
-                        pos.toShortString());
-                helper.succeed();
+            BlockPos pos = crystalLitPlace(helper);
+            MockPlayer person = MockPlayers.join(helper, "lattice-lit");
+            person.player().setGameMode(GameType.SURVIVAL);
+            person.teleportTo(level, Vec3.atBottomCenterOf(pos), 0f, 0f);
+            String where = pos.toShortString();
+            expect(helper, FootGrips.draws(person.player()), "a person in crystal light at %s draws nothing", where);
+            for (Block crystal :
+                    List.of(LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER, LayerBlocks.CRYSTAL_THREAD)) {
+                hold(person, crystal);
+                expect(helper, FootGrips.draws(person.player()), "a person who carries %s draws nothing", crystal);
+            }
+            hold(person, Blocks.TORCH);
+            expect(helper, !FootGrips.draws(person.player()), "a person who carries a torch draws");
+            hold(person, Blocks.AIR);
+            DrawSources.lightTower(
+                    level, pos.below(), level.getBlockState(pos.below()).getBlock(), Vec3.atCenterOf(pos), 24);
+            expect(helper, !FootGrips.draws(person.player()), "a person in a light tower's light draws");
+            DrawSources.darkTower(level, pos.below());
+            expect(helper, FootGrips.draws(person.player()), "a person draws nothing with the tower dark");
+            level.setBlock(pos.above(2), Blocks.LIGHT.defaultBlockState(), Block.UPDATE_ALL);
+            lit[0] = pos;
+            crew[0] = person;
+        });
+        TestTicks.each(helper, () -> {
+            BlockPos pos = lit[0];
+            MockPlayer person = crew[0];
+            if (pos == null || person == null) {
                 return;
             }
-            throw failure(helper, "no open place of the halls in the sample is lit by crystal");
+            int light = level.getBrightness(LightLayer.BLOCK, pos);
+            boolean bright = light > LayerTuning.DEFAULT.crystalLight();
+            deadline.await(
+                    helper,
+                    level,
+                    bright,
+                    () -> "the lamp's light did not reach " + pos.toShortString() + ": " + light);
+            if (bright) {
+                expect(helper, !FootGrips.draws(person.player()), "a person in light %s draws", light);
+                level.setBlock(pos.above(2), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                helper.succeed();
+            }
         });
+    }
+
+    /** An open place of the halls, three high, that crystal lights enough to count as lit in a layer above. */
+    private static BlockPos crystalLitPlace(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Zones.Span halls = Zones.span(TestLayers.band(level, LAYER), 1);
+        for (BlockPos pos : BlockPos.betweenClosed(
+                new BlockPos(LOW + 8, halls.low(), LOW + 8),
+                new BlockPos(LOW + SIDE - 9, halls.high() - 2, LOW + SIDE - 9))) {
+            // light-wait-ok: the light of a generated chunk is whole when the chunk is
+            if (level.getBrightness(LightLayer.BLOCK, pos) >= CRYSTAL_LIT
+                    && state(level, pos).isAir()
+                    && state(level, pos.above()).isAir()
+                    && state(level, pos.above(2)).isAir()) {
+                return pos.immutable();
+            }
+        }
+        throw failure(helper, "no open place of the halls in the sample is lit by crystal");
+    }
+
+    private static void hold(MockPlayer person, Block block) {
+        person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(block));
+    }
+
+    /**
+     * A pod's instruments read every built layer, the last one included: the altimeter gives its depth, the scanner
+     * tells its rock from its ore, the map keeps both, and a trip by pad costs more the deeper the plate is. The light
+     * tower is in {@link #theCrystalsLightProtectsNobody}, and a hall on the last floor in {@code BadgerOutpostTest}.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void theInstrumentsReadEveryBuiltLayer(GameTestHelper helper) {
+        // The map keeps nothing of ground that is not loaded.
+        whenLoaded(helper, () -> readEveryBuiltLayer(helper));
+    }
+
+    private static void readEveryBuiltLayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ExploredProbe map = ExploredProbe.empty(level);
+        long fare = 0;
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
+            CampaignBands.Band band = CampaignBands.layer(layer);
+            BlockPos pod = new BlockPos(LOW, band.minY() + band.height() / 2, LOW);
+            int depth = Depth.of(level, pod.getY());
+            expect(
+                    helper,
+                    depth == LayerTuning.DEFAULT.seaLevel() - pod.getY(),
+                    "the altimeter reads %s in the middle of layer %s",
+                    depth,
+                    layer);
+            BlockState rock = LayerBlocks.layerGround(layer).defaultBlockState();
+            BlockState ore = ((OreBlock) OreBlocks.of(layer == LAYER ? OreType.RUBY : OreType.IRONIUM)).in(rock);
+            BlockPos inWall = pod.offset(2, -1, 0);
+            GridBlocks blocks = new GridBlocks().set(inWall, ore).set(inWall.above(), rock);
+            map.remember(
+                    ScanSlice.scan(blocks, pod, Direction.EAST, 3, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE),
+                    Set.of(),
+                    layer);
+            expect(
+                    helper,
+                    map.at(inWall).equals(Optional.of(new Reading(Reading.Kind.ORE, ore))),
+                    "the map has %s for %s in layer %s",
+                    map.at(inWall),
+                    ore,
+                    layer);
+            expect(
+                    helper,
+                    map.at(inWall.above()).equals(Optional.of(new Reading(Reading.Kind.ROCK, rock))),
+                    "the map has %s for %s in layer %s",
+                    map.at(inWall.above()),
+                    rock,
+                    layer);
+            long next = PadFare.of(depth, PadFare.pod(3, 1)).dollars();
+            expect(helper, next > fare, "a pad trip from layer %s costs $%s, from above it $%s", layer, next, fare);
+            fare = next;
+        }
+        helper.succeed();
     }
 
     /** Block light that only a place beside crystal has, and more than counts as lit in the layers above. */

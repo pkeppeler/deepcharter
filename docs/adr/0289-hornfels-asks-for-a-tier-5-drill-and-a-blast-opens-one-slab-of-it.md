@@ -16,7 +16,7 @@ The balance model said that whoever was ready for layer 4 was ready for layer 5 
 
 ## The figures
 
-Measured in the progression model with the Hauler (#2550) as layer 5's pod, the ore as quick as it is now:
+Measured in the progression model with the Hauler (#2550) as layer 5's pod, the ore as quick as it is now, all four rows before the geodes' walls were mended:
 
 | Hornfels | Badger, tier 4 | Hauler, tier 4 | Hauler, tier 4 with drill 5 | One player ready for layer 5 |
 |---|---|---|---|---|
@@ -39,5 +39,5 @@ Layer 4 is ready at 263 min, so layer 5 comes 105 min later, in step with the la
 ## Consequences
 
 - It hangs on one part: hull 5 and radiator 5 add survival, not speed.
-- No chassis takes a tier 5 drill until the Hauler is in the game, so `HardRockTest` reads that side of the rule and drives the slow side.
+- The Hauler is the first pod that takes a tier 5 drill. `HardRockTest` drives both sides of the rule.
 - A gas pocket's own blast is not a charge and still clears the hornfels round it.

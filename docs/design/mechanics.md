@@ -3672,7 +3672,7 @@ Lava, gas and Company Rock are kept one block off open space, so the faces of a 
 
 | | Badger, tier 4 | Hauler, tier 4 | with drill 5 | Ready for layer 5 |
 |---|---|---|---|---|
-| hornfels as other rock | $8,750 a minute | $10,130 | $10,920 | 337 min |
+| hornfels as other rock, before the geodes' walls were mended | $8,750 a minute | $10,130 | $10,920 | 337 min |
 | x7, as built | $4,970 | $4,580 | $10,880 | 348 min, 85 after layer 4 |
 
 These are the balance model's, with the Hauler in it (#2550). Layer 4 pays the same Badger $4,660. A Badger that blasts through every dive earns about $6,800: an estimate, held by no `Assumption`, and the model's pilot does not blast. **Knobs:** `HardRockTuning`.
@@ -3689,6 +3689,16 @@ These are the balance model's, with the Hauler in it (#2550). Layer 4 pays the s
 
 The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/recipes.py`): a low fifth with five notes of glass over it that swell and fade out of step.
 
+**The look.** The user's pick of 2026-12-26: "Frost for the singing halls, glass for the switchboard, nerve for the third." Each zone has rock and crystal of its own, so a crew sees where it is before it reads the depth.
+
+| Zone | Rock | Crystal | Light it throws |
+|---|---|---|---|
+| the Geode Fields | dark and fine-grained, a pale line through some blocks | grey-violet | `#eef0ff` |
+| the Singing Halls | plain | pale ice-blue | `#d6e8ff` |
+| the Switchboard | dark and chipped | threads only | `#8fc6ff` |
+
+The client picks the look from a block's place (`LatticeLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
+
 **Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). No creature lives in the layer yet, so nothing tells a player this today: the line that explains it comes with the first creature it matters to (#928).
 
 **The way home.** A climb from the layer's floor (1,343 m) takes a stock Badger 7.4 of its 10 L, with as much as it can lift, and the return gauge has that mark from the moment it lands. A wreck is brought up by a stock tug with a full fuel can.
@@ -3699,7 +3709,7 @@ The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/
 
 **Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is what the Listeners (#928) and the Great Listener (#929) spawn by. Crystal, clusters and threads are blocks of their own, so a sonar burst or a damped head can ask what it hit.
 
-**Tuning knobs.** The layer 5 subtree of `campaign.json` and the `lattice_*` noises; `geodes.json`, `crystal_spires.json`, `crystal_threads.json`; `fill_<zone>.json`; `line_lattice.json`; each zone biome's fog and light; `LayerTuning`'s crystal, cluster and thread light; `RockTint`'s layer 5 colours; `RatingTuning`'s layer 5 row.
+**Tuning knobs.** The layer 5 subtree of `campaign.json` and the `lattice_*` noises; `geodes.json`, `crystal_spires.json`, `crystal_threads.json`; `fill_<zone>.json`; `line_lattice.json`; each zone biome's fog, light and tint of block light; `LayerTuning`'s crystal, cluster and thread light; `RockTint`'s layer 5 colours; `RatingTuning`'s layer 5 row.
 
 ## Suit timer and habitable outposts (#993, A)
 
@@ -4117,6 +4127,7 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 | Middle of layer 2 | $4,000 | $400 |
 | Middle of layer 3 | $11,900 | $1,190 |
 | Middle of layer 4 | $48,200 | $4,820 |
+| Middle of layer 5 | $173,200 | $17,320 |
 
 **Trade-offs.** Giving up is 9 to 18 minutes of digging and all the parts, a tow half a minute to 3 and nothing lost. So a wreck is worth fetching at every depth, and one out of reach never ends a crew's game.
 
@@ -4157,14 +4168,14 @@ SCRAP ends a pod for good, so it asks, as the write-off does: a screen with the 
 
 A part that a scrap, a tug or a swap leaves on the ground does not despawn. Lava and the void still take it. A stock part is no item: a scrap drops one part at most for each track that had one fitted.
 
-**The economy.** Per wreck lost in the middle of layers 1 to 4 ([what losing a pod costs](#what-losing-a-pod-costs-2419-user-decision)):
+**The economy.** Per wreck lost in the middle of layers 1 to 5 ([what losing a pod costs](#what-losing-a-pod-costs-2419-user-decision)):
 
-| Way | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Parts |
-|---|---|---|---|---|---|
-| Give up | $2,600 | $4,000 | $11,900 | $48,200 | lost |
-| Tow and restore | $260 | $400 | $1,190 | $4,820 | stay on the pod |
-| Tow, scrap, buy the next Mole | $260 | $400 | $1,190 | $4,820 | refitted by hand |
-| Tow, scrap, hand the parts to a second pod | $100 | $100 | $100 | $100 | on that pod |
+| Way | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Layer 5 | Parts |
+|---|---|---|---|---|---|---|
+| Give up | $2,600 | $4,000 | $11,900 | $48,200 | $173,200 | lost |
+| Tow and restore | $260 | $400 | $1,190 | $4,820 | $17,320 | stay on the pod |
+| Tow, scrap, buy the next Mole | $260 | $400 | $1,190 | $4,820 | $17,320 | refitted by hand |
+| Tow, scrap, hand the parts to a second pod | $100 | $100 | $100 | $100 | $100 | on that pod |
 
 The last row is the one new gain. The player who lost the Mole has none, and the rest of the bill is due only when they buy one again; it goes with them to another charter, and the parts stay the old charter's. Nothing sells a part, so no money comes in by this door, and no price moves.
 

@@ -56,7 +56,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public class CampaignCrossingTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
+    /** One crossing is noticed a tick, and the longest step passes four floors: that, and two ticks to spare. */
     private static final int STEP_TICKS = 6;
+
     private static final int SETTLE_TICKS = 40;
 
     /** The crossings seen for each entity, as {@code from>to} when both levels are the same and {@code from>to moved} otherwise. */
