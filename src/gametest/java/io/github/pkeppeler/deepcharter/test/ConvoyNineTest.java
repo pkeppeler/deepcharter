@@ -488,14 +488,14 @@ public class ConvoyNineTest {
         ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
         Zones.Span basin = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.BASIN_ZONE);
         ConvoyNine.Stop head = ConvoyNine.line(level).head();
-        ChunkPos chunk = head.chunk();
         Crew crew = crew(helper, "NodeMender");
         BlockPos low = new BlockPos(head.x() - 2, basin.low() + LymphiumNodeFeature.OVER_FLOOR, head.z() - 2);
         BlockPos high = new BlockPos(head.x() + 2, basin.high(), head.z() + 2);
         List<String> grounds = List.of("its own floor", "solid rock", "open water");
         int[] turn = {-1};
         long[] since = {0};
-        FarChunks.whenBlocksLoaded(helper, List.of(new FarChunks.At(level, chunk.x(), chunk.z())), () -> {
+        // Entities too: the node waits for whoever stands in its place, and can tell only where they are loaded.
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(head.x(), basin.low(), head.z()), () -> {
             keepGround(helper, level, low, high);
             int y = nodes(level, basin, head).getFirst().getY();
             level.setBlockAndUpdate(new BlockPos(head.x(), y, head.z()), Blocks.WATER.defaultBlockState());
@@ -511,6 +511,8 @@ public class ConvoyNineTest {
             List<BlockPos> nodes = nodes(level, basin, head);
             if (nodes.isEmpty()) {
                 if (helper.getTick() - since[0] > LOOKS) {
+                    // This runs once more after the clean-up, which puts the node back: it must not take that for news.
+                    turn[0] = grounds.size();
                     throw failure(helper, "no node came back to a column of %s", ground);
                 }
                 return;

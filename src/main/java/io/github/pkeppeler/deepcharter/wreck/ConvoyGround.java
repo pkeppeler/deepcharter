@@ -13,6 +13,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -39,6 +40,7 @@ final class ConvoyGround {
         BlockPos place = ConvoyNine.head(level, basin.low());
         double near = WreckTuning.DEFAULT.convoyUnseen();
         if (!LoadedBlocks.isLoaded(level, place)
+                || !level.areEntitiesLoaded(ChunkPos.containing(place).pack())
                 || players.stream()
                         .noneMatch(player -> player.position()
                                 .closerThan(Vec3.atBottomCenterOf(place.atY(player.getBlockY())), near))) {
@@ -59,6 +61,7 @@ final class ConvoyGround {
         BlockPos node = floor.orElseGet(() -> place.atY(lowest));
         BlockPos from = node.offset(-NODE_ROOM, 0, -NODE_ROOM);
         BlockPos to = node.offset(NODE_ROOM, 2 * NODE_ROOM, NODE_ROOM);
+        // entity-query: who is in the way now, in the one chunk checked above; it waits for them to move
         if (!level.getEntities(null, AABB.encapsulatingFullBlocks(from, to)).isEmpty()) {
             return;
         }

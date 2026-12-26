@@ -5,14 +5,15 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -87,7 +88,15 @@ final class ConvoyHymn {
         for (ServerPlayer player : level.players()) {
             if (player.position().closerThan(at, WreckTuning.DEFAULT.convoyHymnNear())
                     && HEARD_UNTIL.putIfAbsent(player.getUUID(), now + gap) == null) {
-                SoundPackets.playAt(player, DeepSound.HYMN_CONVOY, SoundSource.BLOCKS, at);
+                player.connection.send(new ClientboundSoundPacket(
+                        BuiltInRegistries.SOUND_EVENT.wrapAsHolder(DeepSound.HYMN_CONVOY.event()),
+                        SoundSource.BLOCKS,
+                        at.x,
+                        at.y,
+                        at.z,
+                        1f,
+                        1f,
+                        player.getRandom().nextLong()));
             }
         }
     }

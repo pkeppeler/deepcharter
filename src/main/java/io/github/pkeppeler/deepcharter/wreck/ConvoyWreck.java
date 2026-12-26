@@ -272,6 +272,7 @@ public final class ConvoyWreck {
     }
 
     private static boolean isClear(ServerLevel level, AABB box) {
+        // entity-query: who is in the way now, in the one chunk that tend has checked; it waits for them to move
         return level.getEntities(null, box).isEmpty();
     }
 
