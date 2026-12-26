@@ -47,6 +47,8 @@ import org.slf4j.LoggerFactory;
  * EvidencePins#skyHidden}, #1161). Each view is taken as played and, named {@code -nv}, with night vision.
  *
  * <ol>
+ * <li>The parasol from where a player stands or drives (#1329): from under its cap, at its foot, level with its
+ * cap's edge, and across the hall in the fog.
  * <li>The mix the world grew, in each zone: two giants of two forms in neighbouring chunks, inside the fog, or where
  * the zone has no such pair, the view with the most giants in it.
  * <li>Before and after: the #1149 mock-ups ({@link GiantMockups}) and the new forms, grown at the same place in a
@@ -73,6 +75,12 @@ public class GiantFungiScenario extends EvidenceScenario {
     private static final int CLOSE = 12;
 
     private static final int FAR = 30;
+    /** How far a player under a parasol's cap, at its foot, level with its edge and across the hall stands from it. */
+    private static final int UNDER = 5;
+
+    private static final int AT_FOOT = 8;
+    private static final int LEVEL_WITH_EDGE = 16;
+    private static final int ACROSS_THE_HALL = 26;
     /** How far to either side of a close form the camera must see past, in blocks: about the frame's side thirds. */
     private static final int CLOSE_FLANK = 6;
     /** The sheets of six seeds are shot from this far off, so the widest cap and the tallest spire fit the frame. */
@@ -161,6 +169,7 @@ public class GiantFungiScenario extends EvidenceScenario {
                 Spot stage = findSpot(context, server, 0);
                 LOGGER.info(
                         "[giant-fungi] staging at {} toward {}, {} clear", stage.feet(), stage.tall(), stage.clear());
+                parasolFromAPlayersPlace(context, server, stage);
                 beforeAndAfter(context, server, stage);
                 closeAndFar(context, server, stage);
                 variety(context, server, stage);
@@ -290,6 +299,31 @@ public class GiantFungiScenario extends EvidenceScenario {
                 stage,
                 level -> GiantMockups.grow(level, layout, stage.tall()),
                 () -> shootOne(context, server, feet, look, "after-" + form));
+    }
+
+    /** The parasol in the cave's real light, never with night vision, from the places a player sees it from (#1329). */
+    private void parasolFromAPlayersPlace(ClientGameTestContext context, TestServerContext server, Spot stage) {
+        GiantLayout layout = parasol(stage, PARASOL_SEED);
+        Vec3 foot = Vec3.atBottomCenterOf(stage.tall());
+        Vec3 gills = foot.add(0, GiantMockups.gillsRow(layout), 0);
+        built(context, server, stage, level -> GiantMockups.grow(level, layout, stage.tall()), () -> {
+            shootFrom(context, server, stage, foot.add(0, 1, 0), AT_FOOT, "parasol-foot");
+            shootFrom(context, server, stage, gills.subtract(0, 1, 0), UNDER, "parasol-under");
+            shootFrom(context, server, stage, gills.scale(0.5).add(foot.scale(0.5)), ACROSS_THE_HALL, "parasol-hall");
+            BlockPos level = server.computeOnServer(s -> GiantFungiSpots.levelWith(
+                            TestLayers.level(s, LAYER),
+                            BlockPos.containing(gills).below(2),
+                            LEVEL_WITH_EDGE,
+                            stage.yaw()))
+                    .orElseThrow(() -> new AssertionError("no free cell level with the parasol's cap"));
+            shootOne(context, server, level, lookFrom(level, gills), "parasol-edge");
+        });
+    }
+
+    private void shootFrom(
+            ClientGameTestContext context, TestServerContext server, Spot stage, Vec3 aim, int distance, String name) {
+        BlockPos feet = server.computeOnServer(s -> back(TestLayers.level(s, LAYER), stage, aim, distance));
+        shootOne(context, server, feet, lookFrom(feet, aim), name);
     }
 
     private void closeAndFar(ClientGameTestContext context, TestServerContext server, Spot stage) {
