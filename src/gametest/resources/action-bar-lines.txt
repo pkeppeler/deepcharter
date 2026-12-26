@@ -98,6 +98,7 @@ deepcharter.pod.hard_landing  180 | Left Control
 
 # Pod
 deepcharter.fuel.launch_refused
+deepcharter.pod.drill.hard_rock  5 | 7
 deepcharter.pod.drill.last_crust
 deepcharter.pod.fuse_box.empty
 deepcharter.pod.fuse_box.no_room

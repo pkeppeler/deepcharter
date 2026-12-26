@@ -145,7 +145,11 @@ public final class PodDrill {
         int ticks = progress != null ? progress.ticks() + 1 : 1;
         // A sounder that bleeds makes the drill wait before it bores a pocket; the blast then costs the pod at most a
         // share of its hull (PodSounder).
-        if (ticks < slab.drillTicks(stats) + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
+        int drillTier = HardRock.drillTier(pod);
+        if (slab.isHardFor(drillTier)) {
+            HardRock.grind(pod, slab.level(), wanted);
+        }
+        if (ticks < slab.drillTicks(stats, drillTier) + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
             pod.setDrillProgress(new Progress(wanted, slab.origin(), ticks));
             return;
         }
@@ -296,7 +300,11 @@ public final class PodDrill {
             return true;
         }
 
-        int drillTicks(PodStats stats) {
+        boolean isHardFor(int drillTier) {
+            return cells.stream().anyMatch(pos -> HardRock.slows(state(pos), drillTier) > 1);
+        }
+
+        int drillTicks(PodStats stats, int drillTier) {
             int depth = Depth.of(
                     level, cells.stream().mapToInt(BlockPos::getY).min().orElseThrow());
             int ticks = 1;
@@ -309,7 +317,12 @@ public final class PodDrill {
                     ticks = Math.max(
                             ticks, PodDrill.drillTicks(stats, LayerBlocks.BREACH_CRUST.defaultDestroyTime(), depth));
                 } else if (breakable(state)) {
-                    ticks = Math.max(ticks, PodDrill.drillTicks(stats, state.getDestroySpeed(level, pos), depth));
+                    ticks = Math.max(
+                            ticks,
+                            PodDrill.drillTicks(
+                                    stats,
+                                    state.getDestroySpeed(level, pos) * HardRock.slows(state, drillTier),
+                                    depth));
                 }
             }
             return ticks;

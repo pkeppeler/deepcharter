@@ -248,7 +248,7 @@ public class BreachWaterTest {
 
     /**
      * Charges at an open breach leave it dry: one that blows the pool's bed off the crust round the hole, one in the
-     * hole and one beside it. No charge opens the crust itself (#1110).
+     * hole and one against the side that left. No charge opens the crust itself (#1110).
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void chargesAtTheBreachLeaveItDry(GameTestHelper helper) {
@@ -261,11 +261,11 @@ public class BreachWaterTest {
                 pool.level().destroyBlock(pos, false);
             }
             helper.startSequence()
-                    .thenExecute(() -> blast(helper, pool, new BlockPos(x, POOL - 1, Z)))
+                    .thenExecute(() -> blast(helper, pool, new BlockPos(x, POOL - 1, Z), 2))
                     .thenExecuteFor(WATCH, () -> pool.check(helper))
-                    .thenExecute(() -> blast(helper, pool, new BlockPos(x, CRUST - CHARGE, Z)))
+                    .thenExecute(() -> blast(helper, pool, new BlockPos(x, CRUST - CHARGE, Z), 2))
                     .thenExecuteFor(WATCH, () -> pool.check(helper))
-                    .thenExecute(() -> blast(helper, pool, new BlockPos(x + 4, CRUST - 1, Z)))
+                    .thenExecute(() -> blast(helper, pool, new BlockPos(x + 2, CRUST - CHARGE, Z), 1))
                     .thenExecuteFor(WATCH, () -> pool.check(helper))
                     .thenSucceed();
         });
@@ -322,13 +322,16 @@ public class BreachWaterTest {
     /** Blocks each way a charge of the test clears. */
     private static final int CHARGE = 3;
 
-    /** Sets a charge off at {@code middle} and expects the rock beside the hole there to be gone, and the crust not. */
-    private static void blast(GameTestHelper helper, Pool pool, BlockPos middle) {
+    /**
+     * Sets a charge off in the hole at {@code middle} and expects the wall of it, {@code wall} blocks off, to be gone,
+     * and the crust not. Of hornfels it opens that one slab (ADR 0289).
+     */
+    private static void blast(GameTestHelper helper, Pool pool, BlockPos middle, int wall) {
         PodCharge.Fuse fuse = PodCharge.fuse(
                 PodCharge.Kind.CUBE, ChargeSite.cube(middle, CHARGE), 0, RepairTuning.DEFAULT, Optional.empty());
         PodCharge.burn(pool.level(), fuse, (pod, damage) -> 0f);
         for (int dy = -CHARGE; dy <= CHARGE; dy++) {
-            BlockPos pos = middle.offset(CHARGE, dy, CHARGE);
+            BlockPos pos = middle.offset(wall, dy, 0);
             boolean crust = pos.getY() >= CRUST && pos.getY() < BreachWater.LOWEST_WET;
             expect(
                     helper,

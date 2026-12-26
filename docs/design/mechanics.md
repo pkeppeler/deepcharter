@@ -3668,6 +3668,15 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 Lava, gas and Company Rock are kept one block off open space, so the faces of a hall are crystal, rock and ore.
 
+**Hard rock ([ADR 0289](../adr/0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)).** A drill under tier 5 cuts hornfels seven times as slowly: about 12 s a slab for a tier 4 Badger, against 1.7 s. Open space, crystal and ore are as quick as anywhere. The ladder: look round in the pod you have; carry charges, each of which opens one slab whatever its size; fit drill 5 ($50,000) and it is ordinary rock.
+
+| | Badger, tier 4 | Hauler, tier 4 | with drill 5 | Ready for layer 5 |
+|---|---|---|---|---|
+| hornfels as other rock | $8,750 a minute | $10,130 | $10,920 | 337 min |
+| x7, as built | $5,020 | $4,620 | $10,920 | 368 min, 105 after layer 4 |
+
+These are the balance model's, with the Hauler in it (#2550). Layer 4 pays the same Badger $4,660. A Badger that blasts through every dive earns about $6,800: an estimate, held by no `Assumption`, and the model's pilot does not blast. **Knobs:** `HardRockTuning`.
+
 **Ratings.** Heat 1, pressure 4, flooding 2, quake 3: the layer is dry and cold, so only pressure and quake step up. A stock suit lasts 60 s on foot, the floor `SuitPacingTest` holds every built row to. The Company's blocks and slag brick go up to pressure 4 and quake 3, so the kit and its fix still hold every built layer.
 
 **Light, fog and sound.** The crystal lights the layer: a block of it gives light 9, a cluster 7, and one block in eight of a thread 8 (`LayerTuning`), all of it tinted cold by the biome's block light. The Halls are the one place in the deep where a crew sees farther than its lamp, so their fog stands back.

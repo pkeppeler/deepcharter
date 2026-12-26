@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.pod.HardRock;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -13,12 +14,16 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.SuitReserve;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -144,11 +149,24 @@ final class Consumables {
                 Math.max(middle.getX() + radius, highX),
                 middle.getY() + radius,
                 Math.max(middle.getZ() + radius, highZ));
+        BoundingBox hull = new BoundingBox(
+                foot.lowX(),
+                middle.getY(),
+                foot.lowZ(),
+                highX,
+                middle.getY() + pod.chassis().boreHeight() - 1,
+                highZ);
+        List<BlockPos> cleared = new ArrayList<>();
         for (BlockPos cell : BlockPos.betweenClosed(low, high)) {
-            if (level.getBlockState(cell).is(HazardBlocks.NATURAL_ROCK)) {
-                level.destroyBlock(cell.immutable(), false);
+            BlockState state = level.getBlockState(cell);
+            // Of hard rock a stick opens one slab, whatever its size.
+            if (state.is(HazardBlocks.NATURAL_ROCK)
+                    && (!HardRock.is(state)
+                            || HardRock.opensFrom(hull, cell, at -> HardRock.is(level.getBlockState(at))))) {
+                cleared.add(cell.immutable());
             }
         }
+        cleared.forEach(cell -> level.destroyBlock(cell, false));
         play(pod, sound);
         PodCharge.hurtCreatures(level, AABB.encapsulatingFullBlocks(low, high), RepairTuning.DEFAULT.chargeReach());
         // The blast shakes the roof over anyone on foot near the cube it cleared, from its edge (#987, #1458).

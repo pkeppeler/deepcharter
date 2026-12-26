@@ -1,0 +1,125 @@
+package io.github.pkeppeler.deepcharter.pod;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+
+/**
+ * Hornfels, the Lattice's rock, asks for a better drill (#2563, ADR 0289): one under {@link HardRockTuning#drillTier}
+ * cuts it {@link HardRockTuning#slower} times as slowly, and never refuses it. No blast goes through it either: a
+ * charge of any kind opens one slab of it. The one place both rules are written. The rock alone is hard: ore, crystal
+ * and Densestone in it are as they are anywhere, though a slab takes as long as its hardest block.
+ */
+public final class HardRock {
+    public static final Identifier FIRST_CUT_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_hard_rock");
+
+    /** Ticks between two tellings while the pilot holds on, and between two bursts of sparks. */
+    private static final int TOLD_TICKS = 40;
+
+    private static final int SPARK_TICKS = 8;
+
+    private HardRock() {}
+
+    static void init() {
+        BlockReadouts.SHARED.addHint((state, level, pos, viewer) ->
+                is(state) && viewer.getVehicle() instanceof PodEntity ? Optional.of(hint()) : Optional.empty());
+    }
+
+    public static boolean is(BlockState state) {
+        return state.is(LayerBlocks.HORNFELS);
+    }
+
+    /** How many times as long a drill of {@code drillTier} takes to cut {@code state} as its hardness says. */
+    public static int slows(BlockState state, int drillTier) {
+        HardRockTuning tuning = HardRockTuning.DEFAULT;
+        return is(state) && drillTier < tuning.drillTier() ? tuning.slower() : 1;
+    }
+
+    static int drillTier(PodEntity pod) {
+        return PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
+    }
+
+    /** What the readout says of the rock to a crew that looks at it from the pod. */
+    private static Component hint() {
+        HardRockTuning tuning = HardRockTuning.DEFAULT;
+        return Component.translatable("hint.deepcharter.hard_rock", tuning.drillTier(), tuning.slower());
+    }
+
+    /** One tick of a drill that is too weak for the rock it cuts: sparks, and the cause and the ways on in words. */
+    static void grind(PodEntity pod, ServerLevel level, Direction direction) {
+        if (pod.tickCount % SPARK_TICKS == 0) {
+            level.sendParticles(
+                    ParticleTypes.ELECTRIC_SPARK,
+                    pod.getX() + direction.getStepX() * pod.getBbWidth() / 2,
+                    pod.getY() + (direction == Direction.DOWN ? 0 : 0.9),
+                    pod.getZ() + direction.getStepZ() * pod.getBbWidth() / 2,
+                    4,
+                    0.3,
+                    0.2,
+                    0.3,
+                    0.1);
+        }
+        if (pod.tickCount % TOLD_TICKS != 0) {
+            return;
+        }
+        HardRockTuning tuning = HardRockTuning.DEFAULT;
+        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+            pilot.sendOverlayMessage(
+                    Component.translatable("deepcharter.pod.drill.hard_rock", tuning.drillTier(), tuning.slower()));
+        }
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer player
+                    && ReadMarks.isReadable(player)
+                    && !ReadMarks.isRead(player, FIRST_CUT_MARK)) {
+                ReadMarks.mark(player, FIRST_CUT_MARK);
+                player.sendSystemMessage(Component.translatable(
+                        "deepcharter.pod.drill.hard_rock_first", tuning.drillTier(), tuning.slower()));
+            }
+        }
+    }
+
+    /**
+     * Whether a blast that goes out from {@code source} opens the hard rock at {@code cell}: only what has no hard rock
+     * between it and the source along one of the axes, so a face of it loses one slab. {@code hard} says where the rock
+     * stood before the blast.
+     */
+    public static boolean opensFrom(BoundingBox source, BlockPos cell, Predicate<BlockPos> hard) {
+        List<BlockPos> toward = List.of(
+                cell.offset(step(cell.getX(), source.minX(), source.maxX()), 0, 0),
+                cell.offset(0, step(cell.getY(), source.minY(), source.maxY()), 0),
+                cell.offset(0, 0, step(cell.getZ(), source.minZ(), source.maxZ())));
+        return toward.stream().anyMatch(next -> !next.equals(cell) && !hard.test(next));
+    }
+
+    private static int step(int at, int low, int high) {
+        return at < low ? 1 : at > high ? -1 : 0;
+    }
+
+    /** As {@link #opensFrom}, for a blast that bores along {@code site}'s facing: the first of it in each run. */
+    static boolean opensAlong(ChargeSite site, BlockPos cell, Predicate<BlockPos> hard) {
+        Direction back = site.facing().getOpposite();
+        BoundingBox volume = BoundingBox.fromCorners(site.low(), site.high());
+        for (BlockPos before = cell.relative(back); volume.isInside(before); before = before.relative(back)) {
+            if (hard.test(before)) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
