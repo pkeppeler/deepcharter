@@ -64,6 +64,7 @@ import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -963,7 +964,7 @@ public class TowJobTest {
     }
 
     // The fuse the job hands over is the one the Pay Office's real breaker takes.
-    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = JOB_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_POWER_CHUNK, maxTicks = JOB_TICKS)
     public void theJobsFuseInThePayOfficesBreakerWakesIt(GameTestHelper helper) {
         inHangarAndYard(
                 helper,
