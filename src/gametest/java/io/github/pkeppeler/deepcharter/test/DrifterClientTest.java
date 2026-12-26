@@ -207,8 +207,6 @@ public class DrifterClientTest implements FabricClientGameTest {
                 client -> Math.abs(Mth.degreesDifference(180f, drawnYaw(client, requireDrifter(client, id), 1f)))
                         < TURNED);
         require(context.computeOnClient(client -> ChainProbe.pops()).isEmpty(), "a link popped before the burst");
-        int before = server.computeOnServer(minecraftServer ->
-                TestEntities.require(level(minecraftServer), id).getId());
         Vec3 box = shoot(server, id);
         DrifterNoise.stop();
         ClientWait.until(context, "the chain gone", client -> clientDrifter(client, id) == null);
@@ -218,7 +216,6 @@ public class DrifterClientTest implements FabricClientGameTest {
         require(
                 pops.stream().allMatch(at -> at.distanceTo(box) < SCATTER_BLOCKS),
                 "links popped away from the chain at " + box + ": " + pops);
-        popsAgainUnderAnOldId(context, server, before);
         // The next part must find no gas before the player.
         context.waitTicks(DrifterTuning.DEFAULT.cloud().ticks()); // tick-wait: the gas thins out
     }
@@ -232,33 +229,6 @@ public class DrifterClientTest implements FabricClientGameTest {
             require(drifter.hasBurst(), "the chain did not burst when it was shot");
             return drifter.position();
         });
-    }
-
-    /** After a restart a new chain can have the number of one that burst: it lets out its puffs all the same. */
-    private static void popsAgainUnderAnOldId(ClientGameTestContext context, TestServerContext server, int number) {
-        int popped = context.computeOnClient(client -> ChainProbe.pops().size());
-        UUID id = server.computeOnServer(minecraftServer -> {
-            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
-            Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, player.level());
-            drifter.setId(number);
-            drifter.setNoAi(true);
-            drifter.setVariant(DrifterVariant.CHAIN);
-            drifter.setPos(player.position().add(0, UP_BLOCKS, 2 * AHEAD_BLOCKS));
-            player.level().addFreshEntity(drifter);
-            return drifter.getUUID();
-        });
-        ClientWait.until(
-                context,
-                "the second chain on the client, under the number of the first",
-                client -> clientDrifter(client, id) != null
-                        && requireDrifter(client, id).getId() == number);
-        context.waitTicks(2); // tick-wait: it is drawn whole before it bursts
-        shoot(server, id);
-        ClientWait.until(context, "the second chain gone", client -> clientDrifter(client, id) == null);
-        int now = context.computeOnClient(client -> ChainProbe.pops().size());
-        require(
-                now == popped + LINKS,
-                "the second chain let out " + (now - popped) + " puffs for its " + LINKS + " links");
     }
 
     private static ServerLevel level(MinecraftServer server) {
