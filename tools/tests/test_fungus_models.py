@@ -172,6 +172,8 @@ class FungusModelsTest(unittest.TestCase):
                 ends = [(e["faces"][outward]["texture"], e.get("light_emission", 0)) for e in body["elements"] if outward in e["faces"]]
                 with self.subTest(model=name):
                     self.assertEqual([("#skirt", 12), ("#gills", 15)], ends)
+                    strip = body["elements"][-1]["faces"][outward]
+                    self.assertGreaterEqual(strip["uv"][0], 12, "the strip is not of the bright end of the gills")
 
     def test_the_glow_brightens_outward_on_every_rim(self):
         """The rim's gill texture brightens toward u = 16: that side of the face is the lip's, on an edge and on a corner."""
