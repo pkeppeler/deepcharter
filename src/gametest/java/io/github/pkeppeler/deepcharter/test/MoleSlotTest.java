@@ -556,6 +556,61 @@ public class MoleSlotTest {
                 }));
     }
 
+    /**
+     * #2499: a scrap's good line stays on the console's page for a while. A first press takes it off whether it is
+     * accepted or not, so a refusal never stands beside news that would read as its answer.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRefusedFirstPressTakesTheLastScrapsLineOffThePage(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Old News");
+                    BlockPos console = console(helper, owner);
+                    PodEntity mine = take(helper, before, owner, console, "the Mole");
+                    wreckAt(helper, mine, 5.5, 5.5);
+                    PodEntity spare =
+                            pod(helper, Optional.of(charterOf(helper, owner).id()), true);
+                    spare.setPos(helper.absoluteVec(new Vec3(2.5, 2, 5.5)));
+
+                    ask(helper, owner, console, spare);
+                    expectDone(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, spare.getUUID()),
+                            "scrapping the spare");
+                    expect(helper, saysGoodNews(helper, owner, console), "the page should say the spare was scrapped");
+                    Wrecks.restore(mine, mine.maxHull());
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.SCRAP_WRECK, mine.getUUID()),
+                            "asking to scrap a pod restored since");
+                    expect(helper, !saysGoodNews(helper, owner, console), "a refused scrap keeps no earlier news");
+
+                    mine.damageHull(mine.maxHull());
+                    expectDone(helper, scrap(helper, owner, console), "scrapping the Mole");
+                    expect(helper, saysGoodNews(helper, owner, console), "the page should say the Mole was scrapped");
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.WRITE_OFF, mine.getUUID()),
+                            "writing off a pod that is gone");
+                    expect(helper, !saysGoodNews(helper, owner, console), "a refused write-off keeps no earlier news");
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    private static boolean saysGoodNews(GameTestHelper helper, MockPlayer mock, BlockPos console) {
+        return TerminalNotices.collect(
+                        server(helper),
+                        mock.player(),
+                        Charters.readableCharterOf(server(helper), mock.player().getUUID()),
+                        console)
+                .stream()
+                .anyMatch(TerminalNotices::isGood);
+    }
+
     private static boolean crewPackOnOffer(GameTestHelper helper, MockPlayer mock, BlockPos console) {
         return scrapping(helper, mock, console)
                 .wreck()

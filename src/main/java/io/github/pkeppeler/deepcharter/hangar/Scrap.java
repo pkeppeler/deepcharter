@@ -168,6 +168,10 @@ public final class Scrap {
      */
     static Optional<Component> press(TerminalAction.Context context, boolean confirm) {
         MinecraftServer server = context.server();
+        // Before any check: a refusal must not stand beside an earlier scrap's news, which would read as its answer.
+        if (!confirm) {
+            WriteOff.unsay(context.player());
+        }
         Optional<HangarData> data = HangarData.readable(server);
         if (data.isEmpty()) {
             return Optional.of(refusal("unreadable"));
@@ -197,8 +201,6 @@ public final class Scrap {
         int depth = WriteOff.depthOf(server, wreck);
         if (!confirm) {
             ASKED.arm(player.getUUID(), wreck.getUUID(), depth, now);
-            // An earlier scrap's line must not sit over the new question.
-            WriteOff.unsay(player);
             return Optional.empty();
         }
         Optional<TwoPress.Armed> armed =

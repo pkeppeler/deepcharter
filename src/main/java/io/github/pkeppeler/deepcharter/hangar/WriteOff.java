@@ -316,6 +316,10 @@ public final class WriteOff {
      */
     static Optional<Component> press(TerminalAction.Context context, boolean confirm) {
         MinecraftServer server = context.server();
+        // As Scrap.press: a refused first press keeps no earlier news.
+        if (!confirm) {
+            unsay(context.player());
+        }
         Optional<HangarData> hangar = HangarData.readable(server);
         Optional<LostPods> lost = LostPods.readable(server);
         if (hangar.isEmpty() || lost.isEmpty()) {
