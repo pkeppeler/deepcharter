@@ -148,24 +148,6 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         setHull(hull() - damage);
     }
 
-    /** Whether the bay holds an ore the breach brace may burn; kept by the brace on the server, synced for the HUD. */
-    public boolean braceOre() {
-        return entityData.get(PodData.BRACE_ORE);
-    }
-
-    public void setBraceOre(boolean braceOre) {
-        entityData.set(PodData.BRACE_ORE, braceOre);
-    }
-
-    /** Whether the bay holds any ore; kept by the brace on the server beside {@link #braceOre}, synced for the HUD. */
-    public boolean holdsOre() {
-        return entityData.get(PodData.HOLDS_ORE);
-    }
-
-    public void setHoldsOre(boolean holdsOre) {
-        entityData.set(PodData.HOLDS_ORE, holdsOre);
-    }
-
     /** Slag brick the heat shield can still burn; kept by the shield on the server, synced for the HUD. */
     public int glazeBricks() {
         return entityData.get(PodData.GLAZE_BRICKS);
