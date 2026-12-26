@@ -18,6 +18,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.pod;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.theOneMadeBy;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
@@ -166,11 +167,11 @@ public class MoleSlotTest {
     /** Takes a Mole at the console, free or bought, which must work; returns it. */
     private static PodEntity take(
             GameTestHelper helper, Set<UUID> before, MockPlayer mock, BlockPos console, String what) {
-        int made = madeSince(helper, before).size();
-        expectDone(helper, act(mock.player(), console, HangarTerminal.TAKE_MOLE), what);
-        List<PodEntity> pods = madeSince(helper, before);
-        expect(helper, pods.size() == made + 1, "%s makes one pod, the hangar holds %s new", what, pods.size());
-        return pods.getLast();
+        return theOneMadeBy(
+                helper,
+                before,
+                what,
+                () -> expectDone(helper, act(mock.player(), console, HangarTerminal.TAKE_MOLE), what));
     }
 
     /** Moves a Mole from the bay to the floor of the test, so the console at the test's floor has it in reach. */
@@ -886,10 +887,11 @@ public class MoleSlotTest {
                             "the write-off is $%s of debt and takes no cash: %s",
                             cost,
                             charterOf(helper, owner));
-                    PodEntity next = madeSince(helper, before).stream()
+                    List<PodEntity> arrived = madeSince(helper, before).stream()
                             .filter(made -> made != mole && !made.isRemoved())
-                            .findFirst()
-                            .orElseThrow(() -> failure(helper, "a bare Mole should arrive at once"));
+                            .toList();
+                    expect(helper, arrived.size() == 1, "a bare Mole should arrive at once, got %s", arrived);
+                    PodEntity next = arrived.getFirst();
                     expect(
                             helper,
                             mole.isRemoved()

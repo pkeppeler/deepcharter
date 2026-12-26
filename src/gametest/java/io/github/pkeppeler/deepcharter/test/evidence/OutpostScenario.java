@@ -19,7 +19,9 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene.Scene;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -68,7 +70,7 @@ public class OutpostScenario extends EvidenceScenario {
 
             singleplayer.getServer().runOnServer(server -> OutpostScene.build(server, scene));
             context.waitTicks(10);
-            singleplayer.getServer().runOnServer(server -> {
+            UUID parked = singleplayer.getServer().computeOnServer(server -> {
                 OutpostScene.standIn(server, scene, 0.5, 3.5, FACE_NORTH, 8f);
                 PodEntity pod = OutpostScene.parkPod(server, scene, 3.0, 0.5, 0f);
                 pod.setYRot(FACE_NORTH);
@@ -77,6 +79,7 @@ public class OutpostScenario extends EvidenceScenario {
                     player.getInventory().add(OreRegistry.stack(OreType.SILVERIUM));
                     player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
                 }
+                return pod.getUUID();
             });
             ClientWait.until(
                     context,
@@ -154,9 +157,7 @@ public class OutpostScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 ServerLevel one = TestLayers.level(server, 1);
-                PodEntity pod = one.getEntitiesOfClass(
-                                PodEntity.class, player.getBoundingBox().inflate(8))
-                        .getFirst();
+                PodEntity pod = TestEntities.require(one, parked, PodEntity.class);
                 pod.setPos(
                         scene.floor().getX() + 1.0,
                         scene.floor().getY() + 1,

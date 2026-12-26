@@ -45,11 +45,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -142,9 +144,14 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
     /** A second part of the test's own, up beside {@link #extra}. */
     private static volatile HudKeepClear.@Nullable Rect unrelated;
 
+    private static final AtomicInteger FRAMES = new AtomicInteger();
+
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
+        context.runOnClient(client -> HudElementRegistry.addLast(
+                Identifier.fromNamespaceAndPath("deepcharter-test", "transmission_frames"),
+                (graphics, delta) -> FRAMES.incrementAndGet()));
         HudKeepClear.register((client, guiWidth, guiHeight, into) -> {
             HudKeepClear.Rect part = extra;
             if (part != null) {
@@ -216,6 +223,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
             context.runOnClient(client -> TransmissionOverlay.enqueue(new TransmissionPayload(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director")));
             ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
+            awaitFrame(context);
             List<String> problems = context.computeOnClient(TransmissionClearOfCockpitClientTest::coverProblems);
             if (!problems.isEmpty()) {
                 context.runOnClient(client -> TransmissionOverlay.reset());
@@ -287,7 +295,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
      * names. Each body carries the widest charter and Director names and the joiner's line.
      *
      * <p>The window is at GUI scale 1 meanwhile, so neither GUI of {@link #BODY_GUIS} is its own: at its own size the
-     * waypoint line answers from the frame last drawn, which had no panel.
+     * waypoint line answers from the frame last drawn, which had no panel ({@link #awaitFrame}).
      */
     private static List<String> bodyProblems(
             ClientGameTestContext context, String scene, Set<String> parts, Set<Allowed> used) {
@@ -349,6 +357,16 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                 context,
                 "the GUI at scale " + scale,
                 client -> client.getWindow().getGuiScale() == scale);
+        awaitFrame(context);
+    }
+
+    /**
+     * Waits for a new HUD frame. Until one, the waypoint line answers for a GUI of the last frame's size as that frame
+     * laid it out (#2568), perhaps with no panel yet; a new GUI scale holds before any frame is drawn at it.
+     */
+    private static void awaitFrame(ClientGameTestContext context) {
+        int before = FRAMES.get();
+        ClientWait.until(context, "a new HUD frame", client -> FRAMES.get() > before);
     }
 
     private static void bind(KeyMapping mapping, InputConstants.Key key) {
