@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
@@ -24,7 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -175,7 +175,7 @@ public final class HangarPaintScreen extends TerminalViewScreen {
     private void paint(HullPaint paint) {
         CompoundTag args = new CompoundTag();
         args.putString(HangarTerminal.PAINT_KEY, paint.id());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), HangarTerminal.PAINT_POD, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), HangarTerminal.PAINT_POD, args));
     }
 
     @Override
@@ -198,7 +198,7 @@ public final class HangarPaintScreen extends TerminalViewScreen {
         int lineHeight = font.lineHeight + tuning.lineSpacing();
         for (String line : lines) {
             // They stand in the greeting's place, so they give way to a refusal as it does.
-            if (!refused()) {
+            if (!saying()) {
                 CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
             }
             y += lineHeight;
