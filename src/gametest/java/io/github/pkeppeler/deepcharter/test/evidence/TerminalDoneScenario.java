@@ -43,9 +43,8 @@ public class TerminalDoneScenario extends EvidenceScenario {
             DoneScene.place(context, server, places.processor(), TerminalTypes.ORE_PROCESSOR.block());
             pressed(context, "PRESS CRATE", "press-crate");
             // A sale, and the press after it.
-            server.runOnServer(world -> RefusalScene.player(world)
-                    .getInventory()
-                    .add(new ItemStack(OreRegistry.item(OreType.IRONIUM), 3)));
+            server.runOnServer(world ->
+                    RefusalScene.player(world).getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), 3)));
             DoneScene.open(context, places.processor());
             RefusalScene.press(context, "SELL ALL CARRIED CARGO");
             context.waitTicks(ANSWERED);
