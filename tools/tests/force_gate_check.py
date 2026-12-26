@@ -121,10 +121,13 @@ CASES = {
 }
 
 
+outcome = functools.partial(gate_batch.outcome, __name__)
+
+
 class ForceGateTest(unittest.TestCase):
     def check_fails(self, label: str):
         name, _, _, line = BAD[label]
-        result = gate_batch.result(f"{__name__}/{label}")
+        result = outcome(label)
         self.assertFalse(result.ok, f"the gate should fail the build for {label}")
         module = name.removesuffix(".java").replace("/", ".")
         self.assertIn(f"{module}:{line} sets a chunk's force directly", result.message)
@@ -136,7 +139,7 @@ class ForceGateTest(unittest.TestCase):
         self.assertNotIn("FarChunks.java", result.message)
 
     def test_clean_files_pass(self):
-        result = gate_batch.result(f"{__name__}/clean")
+        result = outcome("clean")
         self.assertTrue(result.ok, result.message)
 
     def test_forcing_outside_far_chunks_fails(self):
@@ -147,7 +150,7 @@ class ForceGateTest(unittest.TestCase):
     def test_pinning_from_a_test_class_fails_with_the_shard_hazard(self):
         for label in PINS:
             with self.subTest(label):
-                result = gate_batch.result(f"{__name__}/pin/{label}")
+                result = outcome(f"pin/{label}")
                 self.assertFalse(result.ok, f"the gate should fail the build for {label}")
                 self.assertIn("PinsTest:4 pins chunks for the world's life from a test class", result.message)
                 self.assertIn("server shard loads only the test classes it holds", result.message)

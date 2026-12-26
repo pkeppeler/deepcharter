@@ -83,15 +83,18 @@ CASES = {
 }
 
 
+outcome = functools.partial(gate_batch.outcome, __name__)
+
+
 class FailureCopyGateTest(unittest.TestCase):
     def test_clean_files_pass(self):
-        result = gate_batch.result(f"{__name__}/clean")
+        result = outcome("clean")
         self.assertTrue(result.ok, result.message)
 
     def test_a_copy_fails(self):
         for label in VIOLATIONS:
             with self.subTest(label):
-                result = gate_batch.result(f"{__name__}/{label}")
+                result = outcome(label)
                 self.assertFalse(result.ok, f"the gate should fail the build for {label}")
                 self.assertIn("CopiesTest:3 declares its own failure, fail, expect or require", result.message)
                 self.assertIn("Failures.failure", result.message)
