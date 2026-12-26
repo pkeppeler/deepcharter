@@ -183,10 +183,32 @@ public class FoundingMoleHangarTest {
                         PodEntity.class, new AABB(hangarAnchor(helper)).inflate(HangarTuning.DEFAULT.bayRadius() + 4));
     }
 
+    /** The tug the hangar's record says it last sold {@code member}, in the record the world holds now. */
+    static PodEntity recordedTug(GameTestHelper helper, MockPlayer member) {
+        UUID tug = HangarData.readable(server(helper))
+                .flatMap(data -> data.tugOf(member.player().getUUID()))
+                .orElseThrow(() -> failure(helper, "no tug on record"))
+                .pod();
+        PodEntity pod = TestEntities.require(server(helper).overworld(), tug, PodEntity.class);
+        expect(helper, podsInTheHangar(helper).contains(pod), "the tug is not in the bay, it is at %s", pod.position());
+        return pod;
+    }
+
     static List<PodEntity> madeSince(GameTestHelper helper, Set<UUID> before) {
         return podsInTheHangar(helper).stream()
                 .filter(pod -> !before.contains(pod.getUUID()))
                 .toList();
+    }
+
+    /** Runs {@code press}, which must put exactly one new pod in the bay, and returns that pod. */
+    static PodEntity theOneMadeBy(GameTestHelper helper, Set<UUID> before, String what, Runnable press) {
+        List<PodEntity> had = madeSince(helper, before);
+        press.run();
+        List<PodEntity> fresh = madeSince(helper, before).stream()
+                .filter(pod -> !had.contains(pod))
+                .toList();
+        expect(helper, fresh.size() == 1, "%s makes one new pod, got %s", what, fresh.size());
+        return fresh.getFirst();
     }
 
     static MockPlayer member(GameTestHelper helper, String name) {
@@ -635,90 +657,91 @@ public class FoundingMoleHangarTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void aShortRestoreGoesOnDebtAndAnotherChartersWreckIsRefused(GameTestHelper helper) {
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    foundTheHangar(helper);
-                    MockPlayer owner = member(helper, "Short");
-                    MockPlayer stranger = member(helper, "Stranger");
-                    BlockPos console = console(helper, owner);
-                    stand(helper, stranger, console);
-                    CharterId charter = charterOf(helper, owner).id();
-                    PodEntity wreck = pod(helper, Optional.of(charter), true);
-                    long money = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money();
+        inTheHangar(helper, before -> {
+            // Read before the fresh world's hangar record hides it.
+            UUID worldDerelictId = HangarData.readable(server(helper))
+                    .orElseThrow()
+                    .state()
+                    .derelict()
+                    .orElseThrow();
+            withFreshWorld(helper, () -> {
+                foundTheHangar(helper);
+                MockPlayer owner = member(helper, "Short");
+                MockPlayer stranger = member(helper, "Stranger");
+                BlockPos console = console(helper, owner);
+                stand(helper, stranger, console);
+                CharterId charter = charterOf(helper, owner).id();
+                PodEntity wreck = pod(helper, Optional.of(charter), true);
+                long money = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money();
 
-                    deposit(helper, owner, RICH);
+                deposit(helper, owner, RICH);
 
-                    // A dollar short: a Mole restore goes on debt.
-                    MockPlayer poor = member(helper, "Poor");
-                    stand(helper, poor, console);
-                    PodEntity poorWreck =
-                            pod(helper, Optional.of(charterOf(helper, poor).id()), true);
-                    deposit(helper, poor, money - 1);
-                    expectDone(
-                            helper,
-                            act(poor.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring a dollar short");
+                // A dollar short: a Mole restore goes on debt.
+                MockPlayer poor = member(helper, "Poor");
+                stand(helper, poor, console);
+                PodEntity poorWreck =
+                        pod(helper, Optional.of(charterOf(helper, poor).id()), true);
+                deposit(helper, poor, money - 1);
+                expectDone(
+                        helper, act(poor.player(), console, HangarTerminal.RESTORE_WRECK), "restoring a dollar short");
+                expect(
+                        helper,
+                        !Wrecks.isWreck(poorWreck)
+                                && balance(helper, poor) == 0
+                                && charterOf(helper, poor).debt() == 1,
+                        "the dollar the account lacked is owed: %s",
+                        charterOf(helper, poor));
+
+                // The money, but the wreck belongs to another charter.
+                deposit(helper, stranger, RICH);
+                expectRefused(
+                        helper,
+                        act(stranger.player(), console, HangarTerminal.RESTORE_WRECK),
+                        "restoring another charter's wreck");
+                expect(
+                        helper,
+                        Wrecks.isWreck(wreck) && balance(helper, stranger) == RICH,
+                        "a restore of another charter's wreck changes nothing");
+
+                // The derelict is not a wreck to buy back: it is issued. The real
+                // console stands beside it.
+                // This world's own derelict is not in the fresh hangar record, so it stands out of reach while the
+                // fresh one is tested.
+                PodEntity worldDerelict =
+                        TestEntities.require(server(helper).overworld(), worldDerelictId, PodEntity.class);
+                Vec3 home = worldDerelict.position();
+                worldDerelict.setPos(home.add(0, 100, 0));
+                WorldData.replace(server(helper), HangarData.TYPE, new HangarData());
+                try {
+                    Hangar.onBuilt(server(helper), Colony.placed(server(helper)).orElseThrow());
+                    PodEntity derelict = HangarPods.derelict(server(helper)).orElseThrow();
+                    BlockPos hangarConsole = HangarConsole.find(server(helper))
+                            .orElseThrow(() -> failure(helper, "the hangar should have a console"));
                     expect(
                             helper,
-                            !Wrecks.isWreck(poorWreck)
-                                    && balance(helper, poor) == 0
-                                    && charterOf(helper, poor).debt() == 1,
-                            "the dollar the account lacked is owed: %s",
-                            charterOf(helper, poor));
-
-                    // The money, but the wreck belongs to another charter.
-                    deposit(helper, stranger, RICH);
+                            server(helper)
+                                    .overworld()
+                                    .getBlockState(hangarConsole)
+                                    .is(HangarTerminal.TYPE.block()),
+                            "the colony stands a console in the hangar");
+                    stand(helper, stranger, hangarConsole);
                     expectRefused(
                             helper,
-                            act(stranger.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring another charter's wreck");
+                            act(stranger.player(), hangarConsole, HangarTerminal.RESTORE_WRECK),
+                            "restoring the derelict Mole");
                     expect(
                             helper,
-                            Wrecks.isWreck(wreck) && balance(helper, stranger) == RICH,
-                            "a restore of another charter's wreck changes nothing");
-
-                    // The derelict is not a wreck to buy back: it is issued. The real
-                    // console stands beside it.
-                    // This world's own derelict is not in the fresh hangar record, so it stands out of reach while the
-                    // fresh one is tested.
-                    PodEntity worldDerelict = podsInTheHangar(helper).stream()
-                            .filter(pod -> before.contains(pod.getUUID()))
-                            .findFirst()
-                            .orElseThrow();
-                    Vec3 home = worldDerelict.position();
-                    worldDerelict.setPos(home.add(0, 100, 0));
-                    WorldData.replace(server(helper), HangarData.TYPE, new HangarData());
-                    try {
-                        Hangar.onBuilt(
-                                server(helper), Colony.placed(server(helper)).orElseThrow());
-                        PodEntity derelict = HangarPods.derelict(server(helper)).orElseThrow();
-                        BlockPos hangarConsole = HangarConsole.find(server(helper))
-                                .orElseThrow(() -> failure(helper, "the hangar should have a console"));
-                        expect(
-                                helper,
-                                server(helper)
-                                        .overworld()
-                                        .getBlockState(hangarConsole)
-                                        .is(HangarTerminal.TYPE.block()),
-                                "the colony stands a console in the hangar");
-                        stand(helper, stranger, hangarConsole);
-                        expectRefused(
-                                helper,
-                                act(stranger.player(), hangarConsole, HangarTerminal.RESTORE_WRECK),
-                                "restoring the derelict Mole");
-                        expect(
-                                helper,
-                                Wrecks.isWreck(derelict)
-                                        && PodComponents.registration(derelict).isEmpty()
-                                        && balance(helper, stranger) == RICH,
-                                "the derelict Mole stays a wreck that nobody owns");
-                    } finally {
-                        worldDerelict.setPos(home);
-                    }
-                    clearFloor(helper);
-                    helper.succeed();
-                }));
+                            Wrecks.isWreck(derelict)
+                                    && PodComponents.registration(derelict).isEmpty()
+                                    && balance(helper, stranger) == RICH,
+                            "the derelict Mole stays a wreck that nobody owns");
+                } finally {
+                    worldDerelict.setPos(home);
+                }
+                clearFloor(helper);
+                helper.succeed();
+            });
+        });
     }
 
     /**

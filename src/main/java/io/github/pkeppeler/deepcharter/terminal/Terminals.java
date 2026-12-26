@@ -343,6 +343,7 @@ public final class Terminals {
             // action-bar: deepcharter.charter.refusal.* deepcharter.hangar.refusal.* deepcharter.upgrade.refusal.*
             // action-bar: deepcharter.market.refusal.* message.deepcharter.outpost.unreadable
             // action-bar: message.deepcharter.outpost.not_yours message.deepcharter.outpost.closed
+            // action-bar: message.deepcharter.outpost.closed_dormant
             // action-bar: message.deepcharter.repair.bad_amount message.deepcharter.repair.no_pod
             // action-bar: message.deepcharter.repair.wreck message.deepcharter.repair.hull_full
             // action-bar: message.deepcharter.repair.engine_clean message.deepcharter.repair.engine_unreadable

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.repair;
 
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -66,6 +67,7 @@ public final class BoltDriverItem extends Item {
         // The bolt is spent before the roof bolt hangs: nothing is placed that was not paid for.
         spend(player);
         CaveIns.hangBolt(level, roof);
+        DrawSources.BANG.invoker().onBang(level, player.getEyePosition());
         player.getCooldowns().addCooldown(context.getItemInHand(), BoltDriverTuning.DEFAULT.setCooldownTicks());
         player.sendOverlayMessage(Component.translatable("message.deepcharter.repair.bolt_set"));
         return InteractionResult.SUCCESS;
@@ -146,6 +148,7 @@ public final class BoltDriverItem extends Item {
         }
         trail(level, from, end);
         level.playSound(null, player, DeepSound.TOOL_BOLT_SHOT.event(), SoundSource.PLAYERS, 1.0F, 1.0F);
+        DrawSources.BANG.invoker().onBang(level, from);
     }
 
     /** A living thing that is not the shooter; another player only where PvP is allowed. */

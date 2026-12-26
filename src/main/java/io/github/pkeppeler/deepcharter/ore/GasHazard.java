@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.ore;
 
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCues;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -96,5 +97,6 @@ public final class GasHazard {
         } finally {
             venting = false;
         }
+        PodCharge.BLASTED.invoker().onBlasted(level, new AABB(pos).inflate(OreTuning.DEFAULT.blastRadius()));
     }
 }
