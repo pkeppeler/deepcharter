@@ -56,6 +56,9 @@ public final class Undertow {
 
     public static final int ZONE = 3;
 
+    /** The points of the compass from north on, as the wreck locator's keys name them. */
+    private static final List<String> POINTS = List.of("n", "ne", "e", "se", "s", "sw", "w", "nw");
+
     /** The lairs awake in each level. Server thread only. */
     private static final Map<ResourceKey<Level>, List<UndertowFight>> AWAKE = new HashMap<>();
 
@@ -206,7 +209,10 @@ public final class Undertow {
         }
         wake(level, at);
         if (near(level, Vec3.atCenterOf(at)).isEmpty()) {
-            UndertowFight.tell(taker, Component.translatable("creature.deepcharter.undertow_elsewhere"));
+            awake(level).stream()
+                    .map(UndertowFight::lair)
+                    .min(Comparator.comparingDouble(lair -> lair.distSqr(at)))
+                    .ifPresent(lair -> UndertowFight.tell(taker, elsewhere(at, lair)));
             return true;
         }
         int pressure = DepthRatings.forLayer(LAYER).orElseThrow().of(RatingAxis.PRESSURE);
@@ -215,6 +221,17 @@ public final class Undertow {
                 Component.translatable(
                         "creature.deepcharter.undertow_guards", PodWaterTuning.DEFAULT.tierSealing(pressure)));
         return true;
+    }
+
+    /** That it is awake at {@code lair}, as far and the way that is from {@code from}. */
+    private static Component elsewhere(BlockPos from, BlockPos lair) {
+        int dx = lair.getX() - from.getX();
+        int dz = lair.getZ() - from.getZ();
+        int point = Math.floorMod(Math.round(Math.toDegrees(Math.atan2(dx, -dz)) / 45), POINTS.size());
+        return Component.translatable(
+                "creature.deepcharter.undertow_elsewhere",
+                Math.round(Math.hypot(dx, dz)),
+                Component.translatable("hud.deepcharter.wreck_locator.point." + POINTS.get(point)));
     }
 
     /** The coils it has round {@code pod}; 0 for a pod it does not hold. Either side. */

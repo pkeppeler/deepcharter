@@ -4377,7 +4377,7 @@ It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8
 **What wakes it.**
 - **The Lymphium.** Whoever reaches for it before their charter has driven the Undertow down is refused, told why, and wakes it (`Undertow.guards`). The refusal says what hull the fight takes. It gates the ladder, not the descent.
 - **The breach.** A charter's first drilling of the Basin's crust wakes it, once ever. The bore shelters the pod, so it can always cross. It has no fixed place: any column of the floor will do.
-- **Today nothing in play does.** The Lymphium comes with the Hauler (#2550), and no pod can bore the Basin's crust before a layer is built under it.
+- **Today nothing in play does.** The Lymphium comes with the Hauler (#2550), and #922 lands after it and gives the Lymphium its guard. No pod can bore the Basin's crust before a layer is built under it.
 - Where it is awake within 144 blocks no second one wakes: it is one creature. Whoever reaches for the Lymphium then is told that it is awake near there.
 - With nobody of a crew within 72 blocks in the Basin for a minute it sleeps, as far down as it was.
 
@@ -4391,11 +4391,11 @@ It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8
 
 | Who | How | Took | Coiled | Hull left |
 |---|---|---|---|---|
-| three seats, each played by a robot's rule | 18 charges, at the marks | 110 s | never | all of it |
+| three seats, each played by a robot's rule | 18 blasts placed at the marks | 110 s | never | all of it |
 | one pilot, and the drill key when they were too slow | 6 to 10 sticks of dynamite ($720 to $1,200), set off as the water brings them near | 120 to 160 s | at most once | 88 to 100% |
 | one pilot | the drill key alone | 110 to 155 s | 6 times | 70% |
 
-The hall is flat, and a robot's rule never misreads a mark: a crew in the real Basin takes longer.
+The hall is flat, and a robot's rule never misreads a mark. Its blasts are set off at the mark with no launcher, range or flight, and its pilot does not steer, so that run shows that the marks are enough, not that robots do worse than people. One test fires the real launcher from the operator's seat, for one blow. A crew in the real Basin takes longer.
 
 **Knobs.** `UndertowTuning`; the look in `theme/undertow.json` and `tools/undertow.py`; the sounds in `tools/sounds/recipes.py` (`undertow_*`).
 

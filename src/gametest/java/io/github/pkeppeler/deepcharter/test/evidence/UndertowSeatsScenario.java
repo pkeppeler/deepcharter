@@ -83,12 +83,21 @@ public class UndertowSeatsScenario extends EvidenceScenario {
                 }
                 real(server, two).getInventory().setItem(0, new ItemStack(RepairRegistry.item(Consumable.DYNAMITE), 8));
             });
-            context.runOnClient(client -> {
-                ObjectiveHud.toggle();
-                ClientSession.player(client).getInventory().setSelectedSlot(0);
-            });
+            context.runOnClient(
+                    client -> ClientSession.player(client).getInventory().setSelectedSlot(0));
+            // The test mod's sample chapter gives the line: hidden once it is there, as its key hides it.
+            ClientWait.until(
+                    context,
+                    "the objective line",
+                    client -> ObjectiveHud.shown(client).isPresent());
+            context.runOnClient(client -> ObjectiveHud.toggle());
+            ClientWait.until(
+                    context,
+                    "no objective line",
+                    client -> ObjectiveHud.shown(client).isEmpty());
             PodChase.setAutomatic(true);
             try {
+                isTaught(context, two, place);
                 asOperator(context, two, place);
                 asNavigator(context, two, place);
                 asSwimmer(context, two, place);
@@ -97,6 +106,14 @@ public class UndertowSeatsScenario extends EvidenceScenario {
                 PodChase.setAutomatic(false);
             }
         }
+    }
+
+    /** Whoever flies when it first wakes has the whole lesson in the chat. */
+    private void isTaught(ClientGameTestContext context, TwoPlayerServer two, Vec3 place) {
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(true));
+        board(context, two, place, PodSeat.PILOT);
+        context.waitTicks(20); // tick-wait: the lesson reaches the chat
+        small(context, "undertow-seats-0-the-lesson-at-320");
     }
 
     private void asOperator(ClientGameTestContext context, TwoPlayerServer two, Vec3 place) {

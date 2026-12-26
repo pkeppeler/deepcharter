@@ -232,6 +232,7 @@ final class UndertowFight {
             // They have come back, or the server has: it warns again before it does anything.
             empty = 0;
             begin(Phase.STIRS);
+            UndertowSound.stir(level, Vec3.atCenterOf(lair));
         }
         List<PodEntity> pods = pods(crew);
         if (phase == Phase.STIRS || phase == Phase.DRAWS) {
@@ -589,7 +590,11 @@ final class UndertowFight {
      */
     boolean struckBy(ServerLevel level, AABB volume) {
         boolean still = mouth().isPresent();
-        if (body.distanceTo(volume) > UndertowTuning.DEFAULT.will().blastReach()) {
+        double off = body.distanceTo(volume);
+        if (off > UndertowTuning.DEFAULT.will().blastReach()) {
+            if (still && off <= UndertowTuning.DEFAULT.draw().reach()) {
+                crew(level).forEach(player -> tell(player, line("short")));
+            }
             return false;
         }
         if (!still) {
@@ -804,6 +809,7 @@ final class UndertowFight {
             // action-bar: creature.deepcharter.undertow_circles creature.deepcharter.undertow_swims
             // action-bar: creature.deepcharter.undertow_wall creature.deepcharter.undertow_guards
             // action-bar: creature.deepcharter.undertow_no_charter creature.deepcharter.undertow_elsewhere
+            // action-bar: creature.deepcharter.undertow_short
             player.sendOverlayMessage(line);
         }
     }

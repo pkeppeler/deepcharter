@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarTuning;
 import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -62,6 +63,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -359,6 +361,7 @@ public class UndertowTest {
                                 pool.ticks() - struck[0]);
                     }
                     if (thrown[0] && does(pod[0]) == Does.NOTHING) {
+                        expect(helper, told(pilot[0], "undertow_short"), "the far blast was said to fall short");
                         float hull = pod[0].hull() / pod[0].maxHull();
                         float most = TUNING.thrash().hullShare();
                         double run = pod[0].position().distanceTo(from[0]);
@@ -636,6 +639,48 @@ public class UndertowTest {
                 });
     }
 
+    /** While it is awake no limpet comes to a drill in its waters, though the first roll would send one. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void noLimpetComesToADrillWhileItIsAwake(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        UndertowPool.start(
+                helper,
+                24,
+                pool -> {
+                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pool.person("UndertowDrill", 0, 0));
+                    pool.wake();
+                },
+                pool -> {
+                    if (pool.ticks() != 5) {
+                        return;
+                    }
+                    expect(helper, pod[0].isInWater(), "it drills under water");
+                    Limpets.seed(pod[0], RandomSource.create(luckySeed()));
+                    pod[0].setDrilling(true);
+                    int ticks = LimpetTuning.DEFAULT.warmTicks() + LimpetTuning.DEFAULT.checkTicks();
+                    // On for this one tick, so that no other test of the batch is met by a mob.
+                    MinecraftServer server = pool.level().getServer();
+                    server.getGameRules().set(GameRules.SPAWN_MOBS, true, server);
+                    for (int tick = 0; tick < ticks; tick++) {
+                        PodEvents.AFTER_TICK.invoker().afterTick(pod[0]);
+                    }
+                    server.getGameRules().set(GameRules.SPAWN_MOBS, false, server);
+                    pod[0].setDrilling(false);
+                    int limpets = pool.level()
+                            .getEntities(
+                                    CreatureRegistry.LIMPET,
+                                    pod[0].getBoundingBox().inflate(UndertowPool.HALF),
+                                    limpet -> true)
+                            .size();
+                    expect(
+                            helper,
+                            limpets == 0 && PodLimpets.of(pod[0]).grips().isEmpty(),
+                            "no limpet comes, %s came",
+                            limpets);
+                    pool.succeed();
+                });
+    }
+
     /** A seed whose first roll sends a limpet, whatever the zone. */
     private static long luckySeed() {
         for (long seed = 0; seed < 10_000; seed++) {
@@ -706,11 +751,14 @@ public class UndertowTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aRestartFindsItAwakeAndNoSecondOneOpensBesideIt(GameTestHelper helper) {
         PodEntity[] pod = {null};
+        MockPlayer[] back = {null};
         UndertowPool.start(
                 helper,
                 21,
                 pool -> {
-                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pool.person("UndertowRestart", 0, 0));
+                    back[0] = pool.person("UndertowRestart", 0, 0);
+                    pool.found(back[0]);
+                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, back[0]);
                     pool.wake();
                 },
                 pool -> {
@@ -723,6 +771,7 @@ public class UndertowTest {
                                 Undertow.body(pool.level(), Vec3.atCenterOf(beside))
                                         .isEmpty(),
                                 "none wakes a lair and a half off");
+                        expect(helper, Undertow.guards(back[0].player(), beside), "it guards there too");
                         expect(helper, does(pod[0]) == Does.STIRS, "it stirs, it %s", does(pod[0]));
                         Undertow.forget(pool.level(), middle);
                         expect(helper, pool.body().isEmpty() && does(pod[0]) == Does.NOTHING, "the server stops");
@@ -731,6 +780,21 @@ public class UndertowTest {
                     }
                     if (pool.ticks() == 6) {
                         expect(helper, does(pod[0]) == Does.STIRS, "it warns first, it %s", does(pod[0]));
+                        List<Object> way = back[0].actionBarMessages().stream()
+                                .map(Component::getContents)
+                                .filter(TranslatableContents.class::isInstance)
+                                .map(TranslatableContents.class::cast)
+                                .filter(line -> line.getKey().equals("creature.deepcharter.undertow_elsewhere"))
+                                .map(line -> line.getArgs()[0] + " " + ((Component) line.getArgs()[1]).getContents())
+                                .<Object>map(String::valueOf)
+                                .toList();
+                        expect(
+                                helper,
+                                way.size() == 1
+                                        && way.getFirst().toString().startsWith("108 ")
+                                        && way.getFirst().toString().contains("point.w"),
+                                "they are told how far and which way it is awake, got %s",
+                                way);
                         pool.succeed();
                     }
                 });
@@ -894,6 +958,15 @@ public class UndertowTest {
                     if (since == 14) {
                         expect(helper, does(pod[0]) == Does.STIRS, "it warns again first, it %s", does(pod[0]));
                         expect(helper, record(pool, charter[0]).driven() == 0.5f, "it is as far down as it was");
+                        expect(
+                                helper,
+                                crew[1].soundsHeardAtPlaces().stream()
+                                        .filter(heard -> heard.at().distanceTo(Vec3.atCenterOf(pool.floor())) < 1)
+                                        .map(MockPlayer.PlacedSound::id)
+                                        .anyMatch(DeepSound.CREATURE_UNDERTOW_STIR
+                                                .event()
+                                                .location()::equals),
+                                "and is heard to stir again");
                         pool.succeed();
                     }
                 });
@@ -950,8 +1023,6 @@ public class UndertowTest {
                     pilot[0] = pool.person("UndertowCrosser", 0, 0);
                     pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pilot[0]);
                     hull[0] = pod[0].hull();
-                    // The first roll would send a limpet to this drill.
-                    Limpets.seed(pod[0], RandomSource.create(luckySeed()));
                     open[0] = pool.pod(PodRegistry.POD, 6.5, 0.5, pool.person("UndertowOpen", 6, 0));
                     pool.wake();
                     pilot[0].setInput(Inputs.SPRINT);
@@ -967,17 +1038,6 @@ public class UndertowTest {
                     if (took[0] && down >= UndertowPool.BED - 1) {
                         LOGGER.info("[undertow] a stock Mole is {} rows down in {} ticks", down, pool.ticks());
                         expect(helper, pod[0].hull() >= hull[0], "it costs no hull, %s is left", pod[0].hull());
-                        int limpets = pool.level()
-                                .getEntities(
-                                        CreatureRegistry.LIMPET,
-                                        pod[0].getBoundingBox().inflate(UndertowPool.HALF),
-                                        limpet -> true)
-                                .size();
-                        expect(
-                                helper,
-                                limpets == 0 && PodLimpets.of(pod[0]).grips().isEmpty(),
-                                "no limpet comes to a drill while it is awake, %s came",
-                                limpets);
                         pool.succeed();
                     }
                 });
