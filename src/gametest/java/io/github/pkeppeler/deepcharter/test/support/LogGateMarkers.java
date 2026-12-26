@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The lines the run-log gate (gradle/log-gate.gradle.kts, #1561) reads for are still the ones Minecraft logs: each string of
- * log-gate-markers.txt is in the bytes of the class it names. A version bump that rewords one would otherwise blind the gate.
+ * The lines the run-log gate (gradle/log-gate.gradle.kts, #1561) reads for are still the ones Minecraft logs: each string
+ * of log-gate-markers.txt is in the bytes of the class it names. A version bump that rewords one would blind the gate.
  */
 public final class LogGateMarkers {
     private static final String LIST = "log-gate-markers.txt";
