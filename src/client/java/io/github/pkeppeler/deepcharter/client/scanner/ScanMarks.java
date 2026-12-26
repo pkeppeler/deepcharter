@@ -17,7 +17,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityType;
 
 /**
  * What the scanner points at now (#1878, #1392), in world places, so every view of the scan draws the same: the gaps
@@ -134,8 +133,9 @@ public record ScanMarks(List<Point> points, List<Gap> gaps, List<Line> lines) {
      * and anything else by its own name in capitals, so the line never shows a raw key.
      */
     private static Component heardKind(HeardContact contact) {
-        Identifier id = EntityType.getKey(contact.type());
-        String fallback = contact.type().getDescription().getString().toUpperCase(Locale.ROOT);
+        Identifier id = contact.kind();
+        String fallback =
+                Component.translatable(id.toLanguageKey("entity")).getString().toUpperCase(Locale.ROOT);
         return id.getNamespace().equals(DeepCharter.MOD_ID)
                 ? Component.translatableWithFallback("deepcharter.scanner.heard_kind." + id.getPath(), fallback)
                 : Component.literal(fallback);

@@ -1,6 +1,7 @@
 {
   "deepcharter.scanner.heard": "%s %s M",
   "deepcharter.scanner.heard_kind.drifter": "DRIFTER",
+  "deepcharter.scanner.heard_kind.hush": "HUSH",
   "deepcharter.scanner.heard_kind.lampless_figure": "FIGURE",
   "deepcharter.scanner.heard_kind.limpet": "LIMPET",
   "deepcharter.scanner.heard_kind.tally": "TALLY",
