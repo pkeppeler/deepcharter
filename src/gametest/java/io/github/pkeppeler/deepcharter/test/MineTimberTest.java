@@ -44,6 +44,9 @@ public class MineTimberTest {
             SurfaceBlocks.TIMBER_BEAM, Blocks.OAK_LOG,
             SurfaceBlocks.TIMBER_POST, Blocks.OAK_FENCE);
 
+    /** Words in the tags that a cut timber is rightly not in: a tree's trunk, a poplar's rustle and a goat's horn. */
+    private static final List<String> TREE_ONLY = List.of("oak", "natural", "poplar", "goat_horn");
+
     private static final BlockPos FEET = new BlockPos(3, 1, 3);
 
     /** The same shape, the same faces to hang or stand a thing on, and the game's own tags and those mods share. */
@@ -88,9 +91,7 @@ public class MineTimberTest {
                 .tags()
                 .map(TagKey::location)
                 .filter(tag -> !tag.getNamespace().equals(DeepCharter.MOD_ID))
-                // Cut timber is no oak and no trunk that grew where it stands.
-                .filter(tag ->
-                        !tag.getPath().contains("oak") && !tag.getPath().contains("natural"))
+                .filter(tag -> TREE_ONLY.stream().noneMatch(tag.getPath()::contains))
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
