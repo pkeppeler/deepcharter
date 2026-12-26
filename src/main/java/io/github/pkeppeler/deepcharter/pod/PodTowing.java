@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -24,9 +25,12 @@ import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -83,6 +87,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * player crossing a breach carries the pod it tows across with it, to the trail distance from the tower or the nearest open place
  * to it. The client draws the cable as a chain of links between the two pods (see {@code TowChainRenderer}).
  *
+ * <p>The tower's end of the link is a line of {@link TowCables}, a saved index by which a tower knows of a tow whose
+ * ground is not loaded (#2590). A tower that leaves the world for good takes its lines with it, and a towed pod with no
+ * line, whose tower is neither loaded nor on record ({@link #isCut}), comes off its cable once its ground ticks.
+ *
  * <p>A tower tows one pod, a towed pod tows none, and a pod is on one cable. The listeners run every tick and on a crossing, so they
  * never throw on an unreadable state: they log once for each pod and read it as no cable. {@link #attach} and {@link #detach} are
  * explicit changes and do throw.
@@ -137,6 +145,13 @@ public final class PodTowing {
     private static final double ARRIVAL_STEP = 0.5;
     /** Ticks between two renewals of the ticket that keeps a towed pod's chunk ticking: well under the ticket's 40. */
     private static final int TICKET_INTERVAL = 5;
+    /** Ticks between two looks at a towed pod's line in {@link TowCables}. */
+    private static final int NOTE_INTERVAL = 20;
+    /**
+     * Ticks a pod with a cut cable has ticked before it is freed: time for a tower that nobody has on record to load
+     * beside it. Every other tower is known at once.
+     */
+    static final int CUT_GRACE_TICKS = 100;
     /** The ticket radius that makes its chunk tick entities, as an ender pearl's does. */
     private static final int TICKET_RADIUS = 2;
 
@@ -282,11 +297,24 @@ public final class PodTowing {
     public static void init() {
         PodEvents.EXTRA_MASS.register(PodTowing::towedMass);
         PodEvents.IGNORES_BLOCK_COLLISION.register(pod -> tower(pod).isPresent());
+        PodEvents.AFTER_TICK.register(PodTowing::keepLine);
         PodEvents.AFTER_TICK.register(PodTowing::follow);
         PodEvents.AFTER_TICK.register(PodTowing::keepTowedChunksTicking);
         BreachEvents.CROSSED.register(PodTowing::carryAcross);
         UseEntityCallback.EVENT.register(PodTowing::onUse);
         ServerTickEvents.END_SERVER_TICK.register(PodTowing::lapsePicks);
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof PodEntity pod && isTowed(pod) && !isCut(pod)) {
+                note(pod);
+            }
+        });
+        ServerEntityEvents.ENTITY_UNLOAD.register(PodTowing::onUnload);
+        // A tow still loaded at the stop has had no unload to note where it is.
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> TowCables.readable(server)
+                .ifPresent(cables -> cables.all()
+                        .forEach(cable -> loaded(server, cable.towed())
+                                .filter(PodTowing::isTowed)
+                                .ifPresent(PodTowing::note))));
     }
 
     /**
@@ -418,10 +446,10 @@ public final class PodTowing {
         if (isTowed(tower)) {
             return Optional.of(Refusal.TOWER_IS_TOWED);
         }
-        if (!onCable(towed).isEmpty()) {
+        if (isTowing(towed)) {
             return Optional.of(Refusal.TOWED_TOWS);
         }
-        if (!onCable(tower).isEmpty()) {
+        if (isTowing(tower)) {
             return Optional.of(Refusal.ALREADY_TOWING);
         }
         if (!withinReach(tower, towed, tuning)) {
@@ -462,6 +490,7 @@ public final class PodTowing {
                     "pod " + tower.getUUID() + " cannot tow pod " + towed.getUUID() + ": " + refusal.get());
         }
         Versioned.modifyOrThrow(towed, STATE, state -> new State(Optional.of(tower.getUUID())));
+        note(towed);
     }
 
     /**
@@ -475,6 +504,7 @@ public final class PodTowing {
         }
         Optional<Vec3> toward = tower(towed).map(PodEntity::position);
         Versioned.modifyOrThrow(towed, STATE, state -> State.EMPTY);
+        forgetLine(server(towed), towed.getUUID());
         LINES.remove(towed);
         leaveRock(towed, toward);
     }
@@ -487,10 +517,10 @@ public final class PodTowing {
     /**
      * Server only: every loaded pod on a cable from {@code tower}, in any level and however far behind (#2578). A tow
      * wedged where it does not fit falls out of the cable's reach, where {@link #towed} misses it, yet it is still on
-     * the cable: its tower cannot hook a second pod, and a tower that leaves the world for good lets go of it. Loads no
-     * chunk, so a pod in an unloaded one is not found: a click with the cable frees it. Never throws.
+     * the cable. Walks every loaded pod, so it is for a tower that goes, and for a world whose {@link TowCables} cannot be
+     * read: a tick asks {@link #isTowing} and {@link #farTow}. Never throws.
      */
-    public static List<PodEntity> onCable(PodEntity tower) {
+    private static List<PodEntity> onCable(PodEntity tower) {
         requireServer(tower);
         List<PodEntity> found = new ArrayList<>();
         for (ServerLevel level : ((ServerLevel) tower.level()).getServer().getAllLevels()) {
@@ -504,13 +534,199 @@ public final class PodTowing {
 
     /**
      * Server only: takes the cable off every pod of {@link #onCable}, before the tower leaves the world for good (a tug
-     * that docks or is lost), so no pod is left on a cable to one that is gone. Never throws: an unreadable cable is
-     * left as it is (logged once).
+     * that docks or is lost), so no pod is left on a cable to one that is gone. A tow whose ground is not loaded loses
+     * its line in {@link TowCables}, and comes off when its ground loads ({@link #isCut}). Never throws: an unreadable
+     * cable is left as it is (logged once).
      */
     public static void releaseTowed(PodEntity tower) {
         for (PodEntity towed : onCable(tower)) {
             detach(towed);
         }
+        TowCables.readable(server(tower))
+                .ifPresent(cables -> cables.from(tower.getUUID()).forEach(cable -> cables.remove(cable.towed())));
+    }
+
+    /**
+     * Server only: takes the pod with this id off its cable, for one that is given up. One that is not loaded loses its
+     * line in {@link TowCables}, so its tower no longer waits for it. Never throws.
+     */
+    public static void letGo(MinecraftServer server, UUID towed) {
+        loaded(server, towed).filter(PodTowing::isTowed).ifPresent(PodTowing::detach);
+        forgetLine(server, towed);
+    }
+
+    /**
+     * A tow that is not at its tower's heels: out of the cable's reach, or on ground that is not loaded.
+     *
+     * @param pod    its id
+     * @param at     where it is, or was last seen
+     * @param blocks how far from its tower that is
+     */
+    public record FarTow(UUID pod, GlobalPos at, double blocks) {
+        /** Blocks back, as every line about it says it. */
+        public long shownBlocks() {
+            return Math.round(blocks);
+        }
+    }
+
+    /** Server only: whether anything is on a cable from {@code tower}, wherever it is, loaded or not. Never throws. */
+    public static boolean isTowing(PodEntity tower) {
+        return !cablesFrom(tower).isEmpty();
+    }
+
+    /**
+     * Server only: the tow of {@code tower} in its own level that has fallen out of the cable's reach (#2578), loaded
+     * or not, the farthest if there are more. It lags where it does not fit, and does not come by itself. Reads
+     * {@link TowCables}, so it is cheap on a tick. Never throws.
+     */
+    public static Optional<FarTow> farTow(PodEntity tower) {
+        List<TowCables.Cable> cables = cablesFrom(tower);
+        if (cables.isEmpty()) {
+            return Optional.empty();
+        }
+        Set<UUID> near = new HashSet<>();
+        towed(tower).forEach(pod -> near.add(pod.getUUID()));
+        MinecraftServer server = server(tower);
+        return cables.stream()
+                .filter(cable -> cable.at().dimension() == tower.level().dimension() && !near.contains(cable.towed()))
+                .map(cable -> new FarTow(
+                        cable.towed(),
+                        cable.at(),
+                        loaded(server, cable.towed())
+                                .map(pod -> (double) tower.distanceTo(pod))
+                                .orElseGet(() -> Math.sqrt(tower.distanceToSqr(
+                                        Vec3.atBottomCenterOf(cable.at().pos()))))))
+                // One last seen at the tower's heels is only not loaded yet, as just after a restart.
+                .filter(tow ->
+                        tow.blocks() > reach() || loaded(server, tow.pod()).isPresent())
+                .max(Comparator.comparingDouble(FarTow::blocks));
+    }
+
+    /**
+     * The cables from {@code tower}: a loaded pod as it is now, one that is not as it was last seen. A line that proves
+     * wrong is dropped: its pod is loaded and on another cable or none, or its ground is loaded and it is not there.
+     */
+    private static List<TowCables.Cable> cablesFrom(PodEntity tower) {
+        requireServer(tower);
+        MinecraftServer server = server(tower);
+        Optional<TowCables> cables = TowCables.readable(server);
+        if (cables.isEmpty()) {
+            return onCable(tower).stream()
+                    .map(pod -> new TowCables.Cable(pod.getUUID(), tower.getUUID(), placeOf(pod)))
+                    .toList();
+        }
+        List<TowCables.Cable> found = new ArrayList<>();
+        for (TowCables.Cable cable : cables.get().from(tower.getUUID())) {
+            Optional<PodEntity> pod = loaded(server, cable.towed());
+            boolean holds = pod.map(towed -> towerId(towed).equals(Optional.of(tower.getUUID())))
+                    .orElseGet(() -> mayLieAt(server, cable.at()));
+            if (!holds) {
+                cables.get().remove(cable.towed());
+                continue;
+            }
+            found.add(pod.map(towed -> new TowCables.Cable(cable.towed(), cable.tower(), placeOf(towed)))
+                    .orElse(cable));
+        }
+        return found;
+    }
+
+    /**
+     * Whether a pod that is not loaded may lie at {@code at}: not in a level that is gone, nor on ground that ticks.
+     * Ground on its way out keeps its entities a while after they have left the level, so loaded alone proves nothing.
+     */
+    private static boolean mayLieAt(MinecraftServer server, GlobalPos at) {
+        ServerLevel level = server.getLevel(at.dimension());
+        return level != null
+                && !(level.isPositionEntityTicking(at.pos())
+                        && level.areEntitiesLoaded(ChunkPos.containing(at.pos()).pack()));
+    }
+
+    /** Whether the pod with this id, loaded or not, is on a cable that leads to a pod. Server only. Never throws. */
+    public static boolean isOnCable(MinecraftServer server, UUID towed) {
+        return loaded(server, towed)
+                .map(pod -> isTowed(pod) && !isCut(pod))
+                .orElseGet(() -> TowCables.readable(server)
+                        .flatMap(cables -> cables.of(towed))
+                        .isPresent());
+    }
+
+    /**
+     * Whether {@code towed} is on a cable that leads to nothing: no line of {@link TowCables} has it, and its tower is
+     * neither loaded nor on record ({@link PodEvents#ON_RECORD}). Its tower went while this ground was not loaded, or
+     * the world was saved before the cables were kept. {@link #keepLine} frees it.
+     */
+    private static boolean isCut(PodEntity towed) {
+        Optional<UUID> tower = towerId(towed);
+        if (tower.isEmpty()) {
+            return false;
+        }
+        MinecraftServer server = server(towed);
+        boolean known = TowCables.readable(server)
+                .flatMap(cables -> cables.of(towed.getUUID()))
+                .filter(cable -> cable.tower().equals(tower.get()))
+                .isPresent();
+        return !known
+                && loaded(server, tower.get()).isEmpty()
+                && !PodEvents.ON_RECORD.invoker().isOnRecord(server, tower.get());
+    }
+
+    /** Now and then while a towed pod ticks: frees it from a cut cable, or notes where it is. */
+    private static void keepLine(PodEntity towed) {
+        if (towed.tickCount % NOTE_INTERVAL != 1 || towed.level().isClientSide() || !isTowed(towed)) {
+            return;
+        }
+        if (!isCut(towed)) {
+            note(towed);
+        } else if (towed.tickCount > CUT_GRACE_TICKS) {
+            detach(towed);
+        }
+    }
+
+    /** Writes the line of {@code towed}, a pod on a cable, as it is now. */
+    private static void note(PodEntity towed) {
+        // One given up is waiting to be destroyed: no tower waits for it.
+        if (PodEvents.WRITTEN_OFF.invoker().isWrittenOff(towed)) {
+            return;
+        }
+        towerId(towed)
+                .ifPresent(tower -> TowCables.readable(server(towed))
+                        .ifPresent(cables -> cables.put(new TowCables.Cable(towed.getUUID(), tower, placeOf(towed)))));
+    }
+
+    private static void forgetLine(MinecraftServer server, UUID towed) {
+        TowCables.readable(server).ifPresent(cables -> cables.remove(towed));
+    }
+
+    /** A pod that is gone for good is on no cable and tows nothing; one that unloads leaves word of where it is. */
+    private static void onUnload(Entity entity, ServerLevel level) {
+        if (!(entity instanceof PodEntity pod)) {
+            return;
+        }
+        Entity.RemovalReason reason = pod.getRemovalReason();
+        if (reason != null && reason.shouldDestroy()) {
+            forgetLine(level.getServer(), pod.getUUID());
+            releaseTowed(pod);
+        } else if (isTowed(pod) && !isCut(pod)) {
+            note(pod);
+        }
+    }
+
+    private static GlobalPos placeOf(PodEntity pod) {
+        return GlobalPos.of(pod.level().dimension(), pod.blockPosition());
+    }
+
+    private static MinecraftServer server(PodEntity pod) {
+        return ((ServerLevel) pod.level()).getServer();
+    }
+
+    private static Optional<PodEntity> loaded(MinecraftServer server, UUID id) {
+        for (ServerLevel level : server.getAllLevels()) {
+            // entity-query: asks whether the pod is loaded now; what is not is judged from TowCables and the records
+            if (level.getEntity(id) instanceof PodEntity pod && !pod.isRemoved()) {
+                return Optional.of(pod);
+            }
+        }
+        return Optional.empty();
     }
 
     /** The tower of a towed pod, when it is in the same level and still there. */
@@ -1002,7 +1218,7 @@ public final class PodTowing {
         Optional<PodEntity> first = picked(person);
         // A tug that already tows is boarded by a plain click, cable in hand: hook, then get in and fly (#2204). The
         // cable comes off by a click on the towed pod.
-        if (first.isEmpty() && target.chassis().isTug() && !onCable(target).isEmpty()) {
+        if (first.isEmpty() && target.chassis().isTug() && isTowing(target)) {
             return InteractionResult.PASS;
         }
         Optional<Refusal> refused =
@@ -1075,7 +1291,7 @@ public final class PodTowing {
         if (isTowed(pod)) {
             return Optional.of(Refusal.TOWER_IS_TOWED);
         }
-        if (!onCable(pod).isEmpty()) {
+        if (isTowing(pod)) {
             return Optional.of(Refusal.ALREADY_TOWING);
         }
         return Optional.empty();

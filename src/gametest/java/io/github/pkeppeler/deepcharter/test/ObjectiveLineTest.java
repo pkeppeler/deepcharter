@@ -49,12 +49,14 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -1078,6 +1080,106 @@ public class ObjectiveLineTest {
                 scene.expect(ObjectiveState.FOOT_RESCUE, "wreck.hook_tug", "a crewmate's wreck, on foot");
                 scene.player().getInventory().clearContent();
                 tug.discard();
+            });
+        });
+    }
+
+    /**
+     * A tow that lags is named before the way home, before another pod to fetch and on foot too, with how far back it is
+     * and where (#2590). Freed on foot, the tug that waited for it in the bay is what is left to board.
+     */
+    @GameTest(maxTicks = TICKS)
+    public void aTowThatLagsIsNamedWithHowFarBackItIs(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            withCrewMole(helper, scene, mate -> {
+                PodEntity tug = buyTug(helper, scene);
+                ObjectiveLines.observe(scene.server(), scene.player());
+                BlockPos bay = tug.blockPosition();
+                BlockPos out = hangarAnchor(helper).above(200);
+                mate.setStranded(true);
+                mate.setPos(Vec3.atBottomCenterOf(out));
+                tug.setPos(Vec3.atBottomCenterOf(out.east(3)));
+                PodTowing.attach(tug, mate);
+                tug.setPos(Vec3.atBottomCenterOf(out.east(34)));
+                scene.player().startRiding(tug);
+                scene.player().setPos(tug.position());
+                // Their own dry Mole beside the tug, which the cable would refuse.
+                scene.mole().setStranded(true);
+                scene.mole().setPos(Vec3.atBottomCenterOf(out.east(37)));
+                expectStuck(helper, scene, out, "driving, with another pod to fetch");
+                scene.mole().damageHull(scene.mole().maxHull());
+                expectStuck(helper, scene, out, "driving, with their own Mole a wreck");
+                scene.player().stopRiding();
+                scene.player().setPos(Vec3.atBottomCenterOf(out.south(2)));
+                expectStuck(helper, scene, out, "on foot at the tow");
+                PodTowing.detach(mate);
+                scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "the tow freed on foot");
+
+                scene.mole().discard();
+                mate.setStranded(false);
+                mate.setPos(Vec3.atBottomCenterOf(out));
+                tug.setPos(Vec3.atBottomCenterOf(bay));
+                scene.player().setPos(tug.position().add(34, 0, 0));
+                scene.expect(ObjectiveState.FOOT_NO_MOLE, "mole.get", "a tug that has not been out");
+                PodTug.markLaunched(tug);
+                scene.expect(ObjectiveState.FOOT_TUG_HOME, "wreck.board", "a tug back in the bay with nothing in tow");
+                tug.discard();
+            });
+        });
+    }
+
+    private static void expectStuck(GameTestHelper helper, Scene scene, BlockPos tow, String when) {
+        Optional<ObjectiveLine> line =
+                expect(helper, scene.server(), scene.player(), ObjectiveState.TOW_STUCK, "tow.stuck", when);
+        expectTarget(helper, line, tow, when);
+        Object blocks = ((TranslatableContents) line.orElseThrow().text().getContents()).getArgs()[0];
+        if (!blocks.equals(34L)) {
+            throw helper.assertionException("%s: the tow is 34 m back, the line says %s", when, blocks);
+        }
+    }
+
+    /** The line uses the hangar bay's own words for a stuck tow (#2590). */
+    @GameTest
+    public void aTowThatLagsReadsAsItDoesInTheBay(GameTestHelper helper) {
+        var lang = HandbookChaptersOneToFiveTest.lang();
+        String line = lang.get("deepcharter.objective.tow.stuck").getAsString();
+        String bay = lang.get("deepcharter.hangar.tug_tow_stuck").getAsString();
+        if (!line.equals(bay)) {
+            throw helper.assertionException("the objective says '%s', the bay '%s'", line, bay);
+        }
+        helper.succeed();
+    }
+
+    /** A dry pod on a cable whose tug is gone is one to fetch; one on the cable of a tug that is out is not (#2590). */
+    @GameTest(maxTicks = TICKS)
+    public void aDryPodOnACableToNothingIsNotPassedOver(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            withCrewMole(helper, scene, mate -> {
+                PodEntity tug = buyTug(helper, scene);
+                ObjectiveLines.observe(scene.server(), scene.player());
+                BlockPos out = hangarAnchor(helper).above(200);
+                mate.setStranded(true);
+                mate.setPos(Vec3.atBottomCenterOf(out));
+                Versioned.modifyOrThrow(
+                        mate, PodTowing.STATE, state -> new PodTowing.State(Optional.of(UUID.randomUUID())));
+                tug.setPos(Vec3.atBottomCenterOf(out.east(30)));
+                scene.player().startRiding(tug);
+                scene.player().setPos(tug.position());
+                scene.expect(ObjectiveState.TUG_RESCUE, "tug.fetch_dry", "on a cable to a tug that is gone");
+                if (!PodEvents.ON_RECORD.invoker().isOnRecord(scene.server(), tug.getUUID())
+                        || !PodEvents.ON_RECORD
+                                .invoker()
+                                .isOnRecord(scene.server(), scene.mole().getUUID())) {
+                    throw helper.assertionException("the hangar has a tug that is out and an issued Mole on record");
+                }
+                scene.player().stopRiding();
+                UUID id = tug.getUUID();
+                tug.discard();
+                if (PodEvents.ON_RECORD.invoker().isOnRecord(scene.server(), id)) {
+                    throw helper.assertionException("a tug that is gone is still on record");
+                }
             });
         });
     }

@@ -776,6 +776,19 @@ public final class HangarData extends SavedData {
         return state().tugs().stream().filter(tug -> tug.pod().equals(pod)).findFirst();
     }
 
+    /**
+     * Whether {@code pod} is on record as still in the world: a tug that is out, a member's Mole, a charter's pod, the
+     * founding Mole or a condemned wreck. A pod is recorded when it is registered or sold, and taken off when it is
+     * gone for good.
+     */
+    boolean isOnRecord(UUID pod) {
+        return isTugOut(pod)
+                || slotHolding(pod).isPresent()
+                || isCondemned(pod)
+                || state().derelict().equals(Optional.of(pod))
+                || state().held().stream().anyMatch(entry -> entry.pods().contains(pod));
+    }
+
     /** True while the tug {@code pod} is out. */
     boolean isTugOut(UUID pod) {
         return tug(pod).isPresent();

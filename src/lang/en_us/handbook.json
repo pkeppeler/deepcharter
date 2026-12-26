@@ -601,6 +601,7 @@
   "deepcharter.objective.wreck.tow_free": "HANGAR: take your free rescue tug, your Mole is wrecked",
   "deepcharter.objective.wreck.towing": "HANGAR: tow the wreck home",
   "deepcharter.objective.tow.pod": "HANGAR: tow the pod home",
+  "deepcharter.objective.tow.stuck": "Tow stuck %s m back: fly back, or unhook it on foot",
   "deepcharter.objective.tow.pod_hatch": "HANGAR: set the pod down through the roof",
   "deepcharter.objective.wreck.towing_hatch": "HANGAR: set the wreck down through the roof",
   "deepcharter.objective.wreck.get_out": "Get out: %s",

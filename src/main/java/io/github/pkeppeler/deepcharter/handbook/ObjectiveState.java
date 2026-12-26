@@ -14,6 +14,11 @@ public enum ObjectiveState {
     /** A rider who does not drive: no line. */
     PASSENGER,
     DRIVING_DRY,
+    /**
+     * A pod on the cable of the pod they drive, or of their own tug near them, has fallen out of the cable's reach: how
+     * far back it is, before any line that takes it for towed or sends them for another (#2590).
+     */
+    TOW_STUCK,
     /** On the first tow, whose steps {@code TowObjective} names (ADR 0214). */
     TOW_JOB,
     /** Driving a tug with a wrecked Mole to bring home. */
@@ -56,6 +61,8 @@ public enum ObjectiveState {
     /** Out of the tug at a pod to fetch: hook it up, then get back in (#2339). */
     FOOT_RESCUE,
     FOOT_DRY,
+    /** By their own tug in the hangar bay, back from a trip with nothing on its cable: it docks once boarded (#2590). */
+    FOOT_TUG_HOME,
     /** Their Mole is gone. */
     FOOT_NO_MOLE,
     FOOT_MOLE_AWAY,
