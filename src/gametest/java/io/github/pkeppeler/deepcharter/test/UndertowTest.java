@@ -613,7 +613,6 @@ public class UndertowTest {
                 helper,
                 17,
                 pool -> {
-                    // The biggest: its roof stands out of the hole, in the water.
                     pod[0] = pool.pod(PodRegistry.BADGER, 0.5, 0.5, pool.person("UndertowHole", 0, 0));
                     pod[1] = pool.pod(PodRegistry.POD, 0.5, 9.5, pool.person("UndertowOver", 0, 9));
                     pool.wake();
@@ -621,7 +620,8 @@ public class UndertowTest {
                 },
                 pool -> {
                     if (pool.ticks() == SETTLED_TICKS) {
-                        int deep = LayerTuning.DEFAULT.crustThickness();
+                        // Cut to the last row: its roof still stands in the water, its middle does not.
+                        int deep = LayerTuning.DEFAULT.crustThickness() - 1;
                         pool.dryHole(2, deep);
                         pod[0].setPos(pod[0].position().add(0, -deep, 0));
                         still[0] = pod[0].position();
