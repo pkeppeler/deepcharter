@@ -688,9 +688,14 @@ public class TowJobTest {
         near.setPos(Vec3.atBottomCenterOf(console.offset(3, 0, 0)));
         deposit(helper, hauler, 1_000);
         long funded = balance(helper, hauler);
-        for (var action :
-                List.of(HangarTerminal.RESTORE_WRECK, HangarTerminal.SCRAP_WRECK, HangarTerminal.MOVE_PARTS)) {
+        for (var action : List.of(HangarTerminal.RESTORE_WRECK, HangarTerminal.MOVE_PARTS)) {
             expectRefused(helper, act(hauler.player(), console, action), action.getPath() + " on the job's wreck");
+        }
+        for (var action : List.of(HangarTerminal.SCRAP_WRECK, HangarTerminal.CONFIRM_SCRAP)) {
+            expectRefused(
+                    helper,
+                    MoleSlotTest.press(hauler, console, action, near.getUUID()),
+                    action.getPath() + " on the job's wreck");
         }
         expectRefused(
                 helper,

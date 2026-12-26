@@ -33,6 +33,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.hangar.Scrap;
 import io.github.pkeppeler.deepcharter.hangar.WriteOff;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -53,6 +54,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -175,6 +177,30 @@ public class MoleSlotTest {
         pod.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
     }
 
+    /**
+     * Scraps the wreck the console's page offers {@code mock}, with both presses as its screen sends them. With none on
+     * offer, or one that the first press refuses, returns that press's refusal.
+     */
+    static Optional<TerminalRefusal> scrap(GameTestHelper helper, MockPlayer mock, BlockPos console) {
+        Optional<HangarView.Scrap> offer =
+                scrapping(helper, mock, console).wreck().right();
+        if (offer.isEmpty()) {
+            // The screen has no button then: a press that names no pod draws the console's reason.
+            return act(mock.player(), console, HangarTerminal.SCRAP_WRECK);
+        }
+        UUID wreck = offer.get().pod();
+        Optional<TerminalRefusal> asked = press(mock, console, HangarTerminal.SCRAP_WRECK, wreck);
+        if (asked.isPresent()) {
+            return asked;
+        }
+        Scrap.ageArming(mock.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+        return press(mock, console, HangarTerminal.CONFIRM_SCRAP, wreck);
+    }
+
+    private static HangarView.Scrapping scrapping(GameTestHelper helper, MockPlayer mock, BlockPos console) {
+        return viewOf(helper, mock, console).scrap();
+    }
+
     /** Presses Write Off twice, as the console asks: the first arms it, the second files it. */
     static void fileWriteOff(GameTestHelper helper, MockPlayer owner, BlockPos console) {
         expectDone(helper, press(helper, owner, console, HangarTerminal.WRITE_OFF), "the arming press");
@@ -194,7 +220,7 @@ public class MoleSlotTest {
 
     static Optional<TerminalRefusal> press(MockPlayer mock, BlockPos console, Identifier action, UUID pod) {
         CompoundTag args = new CompoundTag();
-        args.store(WriteOff.POD_KEY, UUIDUtil.CODEC, pod);
+        args.store(HangarTerminal.POD_KEY, UUIDUtil.CODEC, pod);
         return Terminals.act(mock.player(), console, action, args);
     }
 
@@ -357,6 +383,286 @@ public class MoleSlotTest {
                 }));
     }
 
+    /**
+     * #2499: a scrap destroys a pod, so it asks first. One press, an old client's bare press, a confirming press with
+     * no ask and the second click of a double click all leave the wreck.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aScrapThatWasNotAskedAboutScrapsNothing(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Asks First");
+                    BlockPos console = console(helper, owner);
+                    PodEntity mole = take(helper, before, owner, console, "the Mole");
+                    PodComponents.install(
+                            mole,
+                            ComponentItems.mint(
+                                    server(helper),
+                                    ComponentTrack.DRILL,
+                                    2,
+                                    charterOf(helper, owner).id()));
+                    PodComponents.install(
+                            mole,
+                            ComponentItems.mint(
+                                    server(helper),
+                                    ComponentTrack.BRICK_RACK,
+                                    1,
+                                    charterOf(helper, owner).id()));
+                    // More bricks than the stock rack holds: the rack part drops at the wreck before the load is taken.
+                    int bricks = PodLining.rackSize(1);
+                    PodLining.modify(mole, state -> LiningStocks.state(0, bricks, 0, false, false));
+                    Item brick = PodLining.readable(mole)
+                            .orElseThrow()
+                            .rack()
+                            .getFirst()
+                            .getItem();
+                    wreckAt(helper, mole, 5.5, 5.5);
+                    UUID player = owner.player().getUUID();
+
+                    HangarView.Scrap offer = scrapping(helper, owner, console)
+                            .wreck()
+                            .right()
+                            .orElseThrow(() -> failure(helper, "the console should offer to scrap the wreck"));
+                    expect(
+                            helper,
+                            offer.pod().equals(mole.getUUID())
+                                    && offer.parts()
+                                            .equals(List.of(
+                                                    new HangarView.Part(ComponentTrack.DRILL, 2),
+                                                    new HangarView.Part(ComponentTrack.BRICK_RACK, 1)))
+                                    && offer.place() == HangarView.Place.YOURS
+                                    && offer.restore().own(),
+                            "the offer should name the Mole, its drill and rack, and whose place it holds: %s",
+                            offer);
+
+                    expectRefused(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "a bare press");
+                    told.add(new Told(owner, "scrap_not_asked", "an old client's press"));
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, mole.getUUID()),
+                            "confirming what was never asked");
+                    expectDone(
+                            helper,
+                            press(owner, console, HangarTerminal.SCRAP_WRECK, mole.getUUID()),
+                            "the asking press");
+                    expect(helper, !mole.isRemoved(), "the asking press scraps nothing");
+                    expect(
+                            helper,
+                            scrapping(helper, owner, console).asked().isPresent(),
+                            "the console's page should say the scrap is asked");
+                    expectDone(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, mole.getUUID()),
+                            "the second click of a double click");
+                    expect(helper, !mole.isRemoved(), "a double click scraps nothing");
+
+                    Scrap.ageArming(player, HangarView.ARM_WINDOW_TICKS);
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, mole.getUUID()),
+                            "confirming after the window lapsed");
+                    expect(helper, !mole.isRemoved(), "a lapsed ask scraps nothing");
+
+                    expectDone(helper, scrap(helper, owner, console), "asking and then confirming");
+                    expect(helper, mole.isRemoved(), "the confirmed scrap takes the wreck");
+                    expect(
+                            helper,
+                            owner.player().getInventory().countItem(brick) == bricks,
+                            "all %s bricks of the larger rack should be in the pack, it holds %s",
+                            bricks,
+                            owner.player().getInventory().countItem(brick));
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    /**
+     * #2499: a question that is left takes its first press back, a restore does too, and the confirming press takes the
+     * pod it names, whichever wreck the console would offer by itself.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aScrapTakesTheNamedWreckAndNothingThatWasTakenBack(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Two Wrecks");
+                    BlockPos console = console(helper, owner);
+                    PodEntity mine = take(helper, before, owner, console, "the Mole");
+                    wreckAt(helper, mine, 5.5, 5.5);
+                    PodEntity spare =
+                            pod(helper, Optional.of(charterOf(helper, owner).id()), true);
+                    spare.setPos(helper.absoluteVec(new Vec3(2.5, 2, 5.5)));
+                    UUID player = owner.player().getUUID();
+                    expect(
+                            helper,
+                            scrapping(helper, owner, console)
+                                    .wreck()
+                                    .right()
+                                    .filter(offer -> offer.pod().equals(mine.getUUID()))
+                                    .isPresent(),
+                            "the console should offer the player's own Mole first");
+
+                    ask(helper, owner, console, mine);
+                    expectDone(
+                            helper, act(owner.player(), console, HangarTerminal.CANCEL_SCRAP), "leaving the question");
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, mine.getUUID()),
+                            "confirming a scrap that was taken back");
+                    expect(helper, !mine.isRemoved(), "a scrap that was taken back takes nothing");
+
+                    ask(helper, owner, console, mine);
+                    Wrecks.restore(mine, mine.maxHull());
+                    mine.damageHull(mine.maxHull());
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, mine.getUUID()),
+                            "confirming a scrap asked before a restore");
+                    told.add(new Told(owner, "scrap_not_asked", "a restore takes the ask back"));
+                    expect(helper, !mine.isRemoved(), "a restore in between takes the ask back");
+
+                    ask(helper, owner, console, spare);
+                    expectDone(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, spare.getUUID()),
+                            "confirming the other wreck");
+                    expect(
+                            helper,
+                            spare.isRemoved() && !mine.isRemoved(),
+                            "the named wreck is scrapped and the offered one stands");
+
+                    expectDone(
+                            helper,
+                            press(helper, owner, console, HangarTerminal.WRITE_OFF),
+                            "the write-off's first press");
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.CANCEL_WRITE_OFF),
+                            "leaving the write-off");
+                    WriteOff.ageArming(player, HangarView.CONFIRM_DELAY_TICKS);
+                    expectDone(
+                            helper,
+                            press(helper, owner, console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            "a confirm with nothing asked, which only asks");
+                    expect(helper, !mine.isRemoved(), "a write-off that was taken back takes nothing");
+                    mine.discard();
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    /**
+     * #2499: a scrap's good line stays on the console's page for a while. A first press takes it off whether it is
+     * accepted or not, so a refusal never stands beside news that would read as its answer.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRefusedFirstPressTakesTheLastScrapsLineOffThePage(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Old News");
+                    BlockPos console = console(helper, owner);
+                    PodEntity mine = take(helper, before, owner, console, "the Mole");
+                    wreckAt(helper, mine, 5.5, 5.5);
+                    PodEntity spare =
+                            pod(helper, Optional.of(charterOf(helper, owner).id()), true);
+                    spare.setPos(helper.absoluteVec(new Vec3(2.5, 2, 5.5)));
+
+                    ask(helper, owner, console, spare);
+                    expectDone(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, spare.getUUID()),
+                            "scrapping the spare");
+                    expect(helper, saysGoodNews(helper, owner, console), "the page should say the spare was scrapped");
+                    Wrecks.restore(mine, mine.maxHull());
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.SCRAP_WRECK, mine.getUUID()),
+                            "asking to scrap a pod restored since");
+                    expect(helper, !saysGoodNews(helper, owner, console), "a refused scrap keeps no earlier news");
+
+                    mine.damageHull(mine.maxHull());
+                    expectDone(helper, scrap(helper, owner, console), "scrapping the Mole");
+                    expect(helper, saysGoodNews(helper, owner, console), "the page should say the Mole was scrapped");
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.WRITE_OFF, mine.getUUID()),
+                            "writing off a pod that is gone");
+                    expect(helper, !saysGoodNews(helper, owner, console), "a refused write-off keeps no earlier news");
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    private static boolean saysGoodNews(GameTestHelper helper, MockPlayer mock, BlockPos console) {
+        return TerminalNotices.collect(
+                        server(helper),
+                        mock.player(),
+                        Charters.readableCharterOf(server(helper), mock.player().getUUID()),
+                        console)
+                .stream()
+                .anyMatch(TerminalNotices::isGood);
+    }
+
+    private static boolean crewPackOnOffer(GameTestHelper helper, MockPlayer mock, BlockPos console) {
+        return scrapping(helper, mock, console)
+                .wreck()
+                .right()
+                .filter(HangarView.Scrap::crewPack)
+                .isPresent();
+    }
+
+    /** The first press on {@code wreck}, old enough to be confirmed. */
+    private static void ask(GameTestHelper helper, MockPlayer mock, BlockPos console, PodEntity wreck) {
+        expectDone(helper, press(mock, console, HangarTerminal.SCRAP_WRECK, wreck.getUUID()), "the asking press");
+        Scrap.ageArming(mock.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+    }
+
+    /** #2499: between the ask and the answer the wreck may be restored or towed off: nothing is scrapped. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWreckThatChangedSinceItWasAskedAboutIsNotScrapped(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Asks Twice");
+                    BlockPos console = console(helper, owner);
+                    PodEntity mole = take(helper, before, owner, console, "the Mole");
+                    wreckAt(helper, mole, 5.5, 5.5);
+
+                    ask(helper, owner, console, mole);
+                    Wrecks.restore(mole, mole.maxHull());
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, mole.getUUID()),
+                            "scrapping a wreck that was restored since");
+                    told.add(new Told(owner, "scrap_restored", "the scrap of a restored wreck"));
+                    expect(helper, !mole.isRemoved(), "a restored pod is not scrapped");
+
+                    mole.damageHull(mole.maxHull());
+                    ask(helper, owner, console, mole);
+                    Vec3 lay = mole.position();
+                    mole.setPos(lay.add(0, HangarTuning.DEFAULT.wreckRadius() * 4, 0));
+                    expectRefused(
+                            helper,
+                            press(owner, console, HangarTerminal.CONFIRM_SCRAP, mole.getUUID()),
+                            "scrapping a wreck that was towed off since");
+                    told.add(new Told(owner, "scrap_moved", "the scrap of a wreck that is gone"));
+                    expect(helper, !mole.isRemoved(), "a towed wreck is not scrapped");
+                    mole.setPos(lay);
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void scrappingAWreckAtTheHangarFreesThePlaceAndGivesBackItsContents(GameTestHelper helper) {
         List<Told> told = new ArrayList<>();
@@ -379,10 +685,7 @@ public class MoleSlotTest {
                     mole.cargo().tryAdd(mole, HoldReason.MINED, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
                     bringHome(helper, mole);
 
-                    expectRefused(
-                            helper,
-                            act(owner.player(), console, HangarTerminal.SCRAP_WRECK),
-                            "scrapping a Mole that works");
+                    expectRefused(helper, scrap(helper, owner, console), "scrapping a Mole that works");
                     expect(helper, !mole.isRemoved(), "a Mole that works is not scrapped");
 
                     mole.damageHull(mole.maxHull());
@@ -394,7 +697,7 @@ public class MoleSlotTest {
                     RecordsData records = RecordsData.get(helper.getLevel().getServer());
                     CharterId scrapper = charterOf(helper, owner).id();
                     int salvaged = records.tally(scrapper).salvaged();
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping the wreck");
+                    expectDone(helper, scrap(helper, owner, console), "scrapping the wreck");
                     // #2482: the console stays open over the action bar, so its page carries the line.
                     expect(
                             helper,
@@ -407,7 +710,7 @@ public class MoleSlotTest {
                                             console)
                                     .stream()
                                     .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                            && contents.getKey().equals("deepcharter.hangar.scrapped")),
+                                            && contents.getKey().equals("screen.deepcharter.hangar.scrap.done")),
                             "the console's page should say what was scrapped");
                     expect(
                             helper,
@@ -720,9 +1023,7 @@ public class MoleSlotTest {
                     wreckAt(helper, directors, 3.5, 3.5);
 
                     expectRefused(
-                            helper,
-                            act(crew.player(), console, HangarTerminal.SCRAP_WRECK),
-                            "a charter-mate scrapping the Director's wreck");
+                            helper, scrap(helper, crew, console), "a charter-mate scrapping the Director's wreck");
                     told.add(new Told(crew, "not_your_place", "the charter-mate's scrap"));
                     expect(
                             helper,
@@ -735,7 +1036,7 @@ public class MoleSlotTest {
                     PodEntity crews = take(helper, before, crew, console, "the crew member's Mole");
                     wreckAt(helper, crews, 7.5, 7.5);
                     // Both wrecks lie in reach and the Director's is nearer: the crew member's scrap takes their own.
-                    expectDone(helper, act(crew.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping one's own");
+                    expectDone(helper, scrap(helper, crew, console), "scrapping one's own");
                     expect(
                             helper,
                             crews.isRemoved()
@@ -751,10 +1052,12 @@ public class MoleSlotTest {
                     directors.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
                     Wrecks.restore(directors, directors.maxHull());
                     expect(helper, !Wrecks.isWreck(directors), "the Director's Mole works again");
-                    expectDone(
+                    stash(crews2, crew.player().getUUID(), new ItemStack(Items.DIAMOND, 2));
+                    expect(
                             helper,
-                            act(director.player(), console, HangarTerminal.SCRAP_WRECK),
-                            "the Director scrapping a member's wreck");
+                            crewPackOnOffer(helper, director, console) && !crewPackOnOffer(helper, crew, console),
+                            "the page should speak of a crew pack to the Director, and not to the pilot whose it is");
+                    expectDone(helper, scrap(helper, director, console), "the Director scrapping a member's wreck");
                     expect(helper, crews2.isRemoved(), "the Director scrapped the member's wreck");
                     directors.discard();
                     clearFloor(helper);
@@ -776,15 +1079,12 @@ public class MoleSlotTest {
                     unowned.setPos(helper.absoluteVec(new Vec3(2.5, 2, 3.5)));
                     PodEntity mine = take(helper, before, owner, console, "the Mole");
                     wreckAt(helper, mine, 7.5, 7.5);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping one's own");
+                    expectDone(helper, scrap(helper, owner, console), "scrapping one's own");
                     expect(
                             helper,
                             mine.isRemoved() && !unowned.isRemoved(),
                             "the wreck nobody owns is left, and the owned one is scrapped");
-                    expectRefused(
-                            helper,
-                            act(owner.player(), console, HangarTerminal.SCRAP_WRECK),
-                            "scrapping only a wreck nobody owns");
+                    expectRefused(helper, scrap(helper, owner, console), "scrapping only a wreck nobody owns");
                     told.add(new Told(owner, "no_scrappable_wreck", "scrapping an unowned wreck"));
                     unowned.discard();
                     clearFloor(helper);
@@ -870,7 +1170,7 @@ public class MoleSlotTest {
                     // The Director's scrap waits too: the pack stays in the wreck, and the place stays held.
                     expectRefused(
                             helper,
-                            act(mate.player(), console, HangarTerminal.SCRAP_WRECK),
+                            scrap(helper, mate, console),
                             "the Director scrapping the wreck of an absent pilot");
                     told.add(new Told(mate, "pack_owner_away", "the scrap that waits"));
                     expect(
@@ -1011,9 +1311,7 @@ public class MoleSlotTest {
                     // A hopper and rack saved by a later build are refused the same way.
                     Runnable mend = WreckStore.LINING.spoil(helper, mole);
                     expectRefused(
-                            helper,
-                            act(owner.player(), console, HangarTerminal.SCRAP_WRECK),
-                            "scrapping a wreck whose hopper cannot be read");
+                            helper, scrap(helper, owner, console), "scrapping a wreck whose hopper cannot be read");
                     told.add(new Told(owner, "wreck_unreadable", "the scrap of an unreadable hopper"));
                     expect(
                             helper,
@@ -1025,10 +1323,7 @@ public class MoleSlotTest {
                     raw.putString("future", "pack");
                     mole.setAttached(WreckRegistry.PACK, new Versioned.Unreadable<>(raw));
 
-                    expectRefused(
-                            helper,
-                            act(owner.player(), console, HangarTerminal.SCRAP_WRECK),
-                            "scrapping a wreck whose pack cannot be read");
+                    expectRefused(helper, scrap(helper, owner, console), "scrapping a wreck whose pack cannot be read");
                     told.add(new Told(owner, "wreck_unreadable", "the scrap of an unreadable pack"));
                     expect(
                             helper,
@@ -1312,7 +1607,7 @@ public class MoleSlotTest {
                     expect(helper, armedOnly(helper, owner, console, funds), "a press after the window lapses re-arms");
 
                     // Armed(pod, at): a press armed for one wreck never files another, though the window is open.
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping it");
+                    expectDone(helper, scrap(helper, owner, console), "scrapping it");
                     PodEntity second = take(helper, before, owner, console, "the second Mole");
                     bringHome(helper, second);
                     second.damageHull(second.maxHull());

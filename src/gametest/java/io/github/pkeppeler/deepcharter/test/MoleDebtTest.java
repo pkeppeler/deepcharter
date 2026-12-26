@@ -1098,7 +1098,7 @@ public class MoleDebtTest {
                     long funds = balance(helper, pilot);
                     pilot.player().getInventory().clearContent();
 
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping");
+                    expectDone(helper, MoleSlotTest.scrap(helper, pilot, console), "scrapping");
 
                     expect(helper, pilot.player().getInventory().isEmpty(), "nothing comes to the pack");
                     expect(helper, balance(helper, pilot) == funds, "and no money");
