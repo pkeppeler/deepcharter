@@ -1109,7 +1109,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
         List<String> lines = withdrawLines();
         int y = underHeader();
         // The heading stands in the greeting's place, so it gives way to a refusal as it does; so on the order sheet.
-        for (String line : refused() ? List.<String>of() : CrtText.wrap(font, lines.getFirst(), contentWidth(MARGIN))) {
+        for (String line : saying() ? List.<String>of() : CrtText.wrap(font, lines.getFirst(), contentWidth(MARGIN))) {
             CrtDraw.glowText(graphics, font, line, contentLeft(MARGIN), y, tuning.phosphorColor());
             y += font.lineHeight + tuning.lineSpacing();
         }
@@ -1164,7 +1164,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
         }
         if (showingOrders()) {
             List<String> lines = orderLines();
-            if (!lines.isEmpty() && !refused()) {
+            if (!lines.isEmpty() && !saying()) {
                 CrtDraw.glowText(
                         graphics, font, lines.getFirst(), contentLeft(MARGIN), underHeader(), tuning.phosphorColor());
             }

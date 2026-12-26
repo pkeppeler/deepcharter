@@ -197,7 +197,7 @@ abstract class HangarAskScreen extends TerminalViewScreen {
      * so they start under it.
      */
     int top() {
-        return refused() ? refusalBottom() + GAP : contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight();
+        return saying() ? refusalBottom() + GAP : contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight();
     }
 
     static String kind(Chassis chassis) {

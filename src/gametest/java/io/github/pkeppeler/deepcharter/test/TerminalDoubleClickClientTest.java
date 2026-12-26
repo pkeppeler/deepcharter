@@ -11,6 +11,9 @@ import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.TowJobData;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
@@ -30,6 +33,7 @@ import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -42,6 +46,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.player.Inventory;
 
 /**
  * #2553: a double click on a button whose second press would mean something else than its first presses it once,
@@ -81,6 +86,8 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             aDoubleClickOnRestoreRestoresOne(context, server, at);
             aDoubleClickOnBuyTugBuysOne(context, server, at);
             aDoubleClickOnTakeAllTakesOneOre(context, server, at);
+            aDoubleClickOnDeliverHandsInOneRound(context, server, at);
+            aDoubleClickOnTheFreeTugBuysNoSecond(context, server, at);
             context.setScreen(() -> null);
         }
     }
@@ -205,6 +212,57 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
                 .sum());
         require(left == 1, "a double click on TAKE ALL should take one ore, " + left + " left in the hold");
         server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
+    }
+
+    /** A second round of a repeatable order would be handed in by the second click. */
+    private static void aDoubleClickOnDeliverHandsInOneRound(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        WorkOrder order = WorkOrder.MORALE_INITIATIVE;
+        server.runOnServer(world -> {
+            Charters.recordDeepestPoint(
+                    world, RefusalScene.charter(world), LayerChain.topDepth(world.registryAccess(), 2));
+            Inventory inventory = RefusalScene.player(world).getInventory();
+            inventory.clearContent();
+            for (int i = 0; i < 2 * order.quantity(); i++) {
+                inventory.add(OreRegistry.stack(order.ore()));
+            }
+        });
+        RefusalScene.open(context, server, at, TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
+        RefusalScene.press(context, "WORK ORDERS");
+        Spot row = spot(context, "DELIVER SILVERIUM");
+        click(context, row, false);
+        context.waitTicks(ANSWERED_TICKS);
+        click(context, row, true);
+        context.waitTicks(ANSWERED_TICKS);
+        int left = server.computeOnServer(
+                world -> RefusalScene.player(world).getInventory().countItem(OreRegistry.item(order.ore())));
+        require(left == order.quantity(), "a double click on DELIVER should hand in one round, " + left + " ore left");
+    }
+
+    /** The free tug of the first tow is offered once: a second press buys the next one on the account. */
+    private static void aDoubleClickOnTheFreeTugBuysNoSecond(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        server.runOnServer(world -> world.getDataStorage()
+                .computeIfAbsent(TowJobData.TYPE)
+                .put(new TowJobData.Job(
+                        RefusalScene.charter(world),
+                        Optional.empty(),
+                        false,
+                        false,
+                        Optional.of(0),
+                        false,
+                        Optional.empty(),
+                        true,
+                        Optional.of(RefusalScene.player(world).getUUID()))));
+        RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
+        long funds = server.computeOnServer(TerminalDoubleClickClientTest::account);
+        Spot free = spot(context, "TUG: FREE");
+        click(context, free, false);
+        context.waitTicks(ANSWERED_TICKS);
+        click(context, free, true);
+        context.waitTicks(ANSWERED_TICKS);
+        long paid = funds - server.computeOnServer(TerminalDoubleClickClientTest::account);
+        require(paid == 0, "a double click on the free tug should buy nothing more, it cost $" + paid);
     }
 
     private static long account(MinecraftServer server) {

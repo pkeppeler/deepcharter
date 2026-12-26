@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.BiPredicate;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -38,6 +39,9 @@ public final class Terminals {
     /** Places where a terminal needs the town's power though its type does not. */
     private static final Map<TerminalType, BiPredicate<MinecraftServer, BlockPos>> DARK_PLACES = new HashMap<>();
 
+    /** What the handler running for a player says it did, until {@link #act} puts it in the answer. */
+    private static final Map<ServerPlayer, TerminalView.Said> SAID = new WeakHashMap<>();
+
     private Terminals() {}
 
     /**
@@ -49,6 +53,19 @@ public final class Terminals {
         if (DARK_PLACES.putIfAbsent(type, where) != null) {
             throw new IllegalArgumentException(type.id().toString());
         }
+    }
+
+    /**
+     * Says what the press {@code player} made did, from its action's handler (#2534): the answer's page shows it, and a
+     * page that was closed meanwhile puts it on the action bar.
+     */
+    public static void say(ServerPlayer player, Component line) {
+        say(player, line, line, line);
+    }
+
+    /** As {@link #say(ServerPlayer, Component)}, where the page has room for more ({@link TerminalView.Said}). */
+    public static void say(ServerPlayer player, Component page, Component shortPage, Component bar) {
+        SAID.put(player, new TerminalView.Said(page, shortPage, bar));
     }
 
     /** Whether the terminal of {@code type} at {@code pos} needs the town's power. Safe on a tick path. */
@@ -115,24 +132,35 @@ public final class Terminals {
                 yield refuse(player, denied.refusal());
             }
             case Access.Granted granted -> {
+                SAID.remove(player);
                 Optional<Refused> refused;
                 try {
                     refused = run(player, granted, pos, page, action, args);
                 } catch (RuntimeException failed) {
+                    SAID.remove(player);
                     // A page holds a button until its press is answered, so a press that failed is answered too.
                     try {
-                        sendView(player, pos, granted, TerminalView::answering);
+                        sendView(player, pos, granted, TerminalView::silenced);
                     } catch (RuntimeException unsent) {
                         failed.addSuppressed(unsent);
                     }
                     throw failed;
                 }
+                Optional<TerminalView.Said> said = Optional.ofNullable(SAID.remove(player));
                 if (refused.isPresent()) {
                     Component line = refused.get().line();
                     sendView(player, pos, granted, view -> view.refusing(line));
                     yield refuse(player, granted.type(), refused.get().reason());
                 }
-                sendView(player, pos, granted, TerminalView::answering);
+                // A client that takes no view has no page to say it on.
+                said.filter(lines -> !ServerPlayNetworking.canSend(player, TerminalViewPayload.TYPE))
+                        // action-bar: deepcharter.hangar.moved deepcharter.hangar.moved.back
+                        // action-bar: deepcharter.hangar.moved.capped deepcharter.hangar.tug_bought
+                        // action-bar: deepcharter.hangar.tug_free deepcharter.hangar.restored
+                        // action-bar: deepcharter.hangar.restored_with deepcharter.market.pressed
+                        // action-bar: message.deepcharter.fuel.reserve_bought
+                        .ifPresent(lines -> player.sendOverlayMessage(lines.bar()));
+                sendView(player, pos, granted, view -> view.answering(said));
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);
                 yield Optional.empty();
             }

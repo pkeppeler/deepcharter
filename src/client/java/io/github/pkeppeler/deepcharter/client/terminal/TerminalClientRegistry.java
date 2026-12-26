@@ -13,14 +13,8 @@ public final class TerminalClientRegistry {
     private TerminalClientRegistry() {}
 
     public static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(TerminalViewPayload.TYPE, (payload, context) -> {
-            if (payload.view().opens()) {
-                TerminalPresses.opened();
-            } else {
-                TerminalPresses.answered();
-            }
-            TerminalScreens.show(payload.view());
-        });
+        ClientPlayNetworking.registerGlobalReceiver(
+                TerminalViewPayload.TYPE, (payload, context) -> TerminalScreens.show(payload.view()));
         ClientPlayNetworking.registerGlobalReceiver(TerminalClosedPayload.TYPE, (payload, context) -> {
             TerminalPresses.answered();
             TerminalScreens.close(payload.pos());

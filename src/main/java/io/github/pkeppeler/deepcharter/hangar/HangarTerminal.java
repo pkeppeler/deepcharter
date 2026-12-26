@@ -35,10 +35,12 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -158,6 +160,7 @@ public final class HangarTerminal {
         List<LostPods.Lost> open = lost.map(pods ->
                         WriteOff.open(server, data.get(), pods, charter.get().id(), player.getUUID()))
                 .orElse(List.of());
+        WriteOff.listed(open);
         return new HangarView(
                 moleState(server, data.get(), player.getUUID()),
                 lastMole(server, player),
@@ -237,6 +240,18 @@ public final class HangarTerminal {
 
     private static Optional<Component> refuse(String reason, Object... args) {
         return Optional.of(Component.translatable("deepcharter.hangar.refusal." + reason, args));
+    }
+
+    /** The names of {@code tracks}, each once, as the upgrade terminal writes them. */
+    private static Component names(List<ComponentTrack> tracks) {
+        MutableComponent names = Component.empty();
+        for (ComponentTrack track : tracks.stream().distinct().toList()) {
+            if (!names.getSiblings().isEmpty()) {
+                names.append(", ");
+            }
+            names.append(Component.translatable("deepcharter.upgrade.track." + track.id()));
+        }
+        return names;
     }
 
     /** The refusal of an account short of {@code dollars}, the key named whole so the money gate reads its figure. */
@@ -349,13 +364,12 @@ public final class HangarTerminal {
         }
         data.get().holdTug(context.player().getUUID(), tug.getUUID(), free);
         String serial = PodComponents.registration(tug).orElseThrow().serial();
-        // action-bar: deepcharter.hangar.tug_bought deepcharter.hangar.tug_free
-        context.player()
-                .sendOverlayMessage(
-                        free
-                                ? Component.translatable("deepcharter.hangar.tug_free", serial)
-                                : Component.translatable(
-                                        "deepcharter.hangar.tug_bought", serial, Money.format(HangarPrices.tug())));
+        Terminals.say(
+                context.player(),
+                free
+                        ? Component.translatable("deepcharter.hangar.tug_free", serial)
+                        : Component.translatable(
+                                "deepcharter.hangar.tug_bought", serial, Money.format(HangarPrices.tug())));
         return Optional.empty();
     }
 
@@ -520,27 +534,56 @@ public final class HangarTerminal {
         if (moved.isEmpty()) {
             return refuse("move_nothing", toSerial, fromSerial);
         }
-        // A part held to a cap counts on either pod: one that came back can be over the smaller cap too. Each pod's
-        // screen marks which parts; naming them in chat covered this line on a small GUI.
-        long capped = 0;
+        // A part held to a cap counts on either pod: one that came back can be over the smaller cap too.
+        List<ComponentTrack> back = new ArrayList<>();
+        List<ComponentTrack> cappedTo = new ArrayList<>();
+        List<ComponentTrack> cappedFrom = new ArrayList<>();
         for (PodComponents.Moved move : moved) {
             if (heldToCap(move.part(), to, charter)) {
-                capped++;
+                cappedTo.add(move.track());
+            }
+            if (move.displaced().isPresent()) {
+                back.add(move.track());
             }
             if (move.displaced().filter(own -> heldToCap(own, from, charter)).isPresent()) {
-                capped++;
+                cappedFrom.add(move.track());
             }
         }
-        MutableComponent line = Component.translatable("deepcharter.hangar.moved", parts(moved.size()), toSerial);
-        long back = moved.stream().filter(move -> move.displaced().isPresent()).count();
-        if (back > 0) {
-            line.append(Component.translatable("deepcharter.hangar.moved.back", back));
+        long capped = (long) cappedTo.size() + cappedFrom.size();
+        MutableComponent bar = Component.translatable("deepcharter.hangar.moved", parts(moved.size()), toSerial);
+        // The page has room for which pod, and where they are few enough, for the parts' names.
+        MutableComponent named = Component.translatable(
+                "screen.deepcharter.hangar.moved",
+                toSerial,
+                names(moved.stream().map(PodComponents.Moved::track).toList()));
+        MutableComponent counted =
+                Component.translatable("screen.deepcharter.hangar.moved.short", parts(moved.size()), toSerial);
+        if (!back.isEmpty()) {
+            bar.append(Component.translatable("deepcharter.hangar.moved.back", (long) back.size()));
+            named.append(Component.translatable("screen.deepcharter.hangar.moved.back", fromSerial, names(back)));
+            counted.append(
+                    Component.translatable("screen.deepcharter.hangar.moved.back.short", back.size(), fromSerial));
         }
         if (capped > 0) {
-            line.append(Component.translatable("deepcharter.hangar.moved.capped", capped));
+            bar.append(Component.translatable("deepcharter.hangar.moved.capped", capped));
         }
-        // action-bar: deepcharter.hangar.moved deepcharter.hangar.moved.back deepcharter.hangar.moved.capped
-        context.player().sendOverlayMessage(line);
+        if (!cappedTo.isEmpty()) {
+            named.append(Component.translatable("screen.deepcharter.hangar.moved.capped", toSerial, names(cappedTo)));
+        }
+        if (!cappedFrom.isEmpty()) {
+            named.append(
+                    Component.translatable("screen.deepcharter.hangar.moved.capped", fromSerial, names(cappedFrom)));
+        }
+        if (!cappedTo.isEmpty() && !cappedFrom.isEmpty()) {
+            counted.append(Component.translatable("screen.deepcharter.hangar.moved.capped.both", capped));
+        } else if (capped > 0) {
+            counted.append(Component.translatable(
+                    "screen.deepcharter.hangar.moved.capped.short",
+                    capped,
+                    cappedTo.isEmpty() ? fromSerial : toSerial));
+        }
+        Terminals.say(context.player(), named, counted, bar);
+        SoundPackets.playTo(context.player(), DeepSound.UI_CONFIRM);
         // The bay moved off a pod with a full hold: nothing is lost, but the hold takes nothing until it fits.
         if (from.cargo().isReadable() && from.cargo().isOver(from)) {
             context.player()
@@ -699,12 +742,17 @@ public final class HangarTerminal {
                 throw new IllegalStateException("a restore that passed the funds check was refused: " + refusal.get());
             }
         }
-        player.sendOverlayMessage(catalyst.map(taken -> Component.translatable(
-                        "deepcharter.hangar.restored_with",
-                        Money.format(price.dollars()),
-                        taken.count(),
-                        oreName(taken)))
-                .orElseGet(() -> Component.translatable("deepcharter.hangar.restored", Money.format(price.dollars()))));
+        String serial = PodComponents.registration(wreck).orElseThrow().serial();
+        Terminals.say(
+                player,
+                catalyst.map(taken -> Component.translatable(
+                                "deepcharter.hangar.restored_with",
+                                serial,
+                                Money.format(price.dollars()),
+                                taken.count(),
+                                oreName(taken)))
+                        .orElseGet(() -> Component.translatable(
+                                "deepcharter.hangar.restored", serial, Money.format(price.dollars()))));
         cost.transmission().ifPresent(transmission -> Transmissions.fire(server, charter.id(), transmission));
         HangarEvents.LOSS_PAID
                 .invoker()

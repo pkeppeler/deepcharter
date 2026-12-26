@@ -165,6 +165,6 @@ public final class PodSwitch {
     private static void select(TerminalView view, PodChoice.Option pod) {
         CompoundTag args = new CompoundTag();
         args.putString(PodPick.POD_KEY, pod.id().toString());
-        TerminalPresses.send(new TerminalActionPayload(view.pos(), view.pods().selected(), PodPick.SELECT, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), view.pods().selected(), PodPick.SELECT, args));
     }
 }

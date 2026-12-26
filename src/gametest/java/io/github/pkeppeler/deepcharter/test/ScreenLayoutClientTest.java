@@ -547,21 +547,24 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 + screen.getClass().getSimpleName() + ", "
                 + context.computeOnClient(
                         client -> ClientChecks.visibleWidgets(screen).size()) + " widgets");
-        problems.addAll(context.computeOnClient(client -> refusalProblems(screenCase.name(), screen)));
+        problems.addAll(context.computeOnClient(
+                client -> refusalProblems(screenCase.name(), screen, screenCase.scrollRegions())));
         for (Variant variant : screenCase.variants()) {
             problems.addAll(variant.step().apply(context, screen));
             String name = screenCase.name() + " / " + variant.name();
             problems.addAll(context.computeOnClient(client -> problemsOf(name, screen, screenCase.scrollRegions())));
-            problems.addAll(context.computeOnClient(client -> refusalProblems(name, screen)));
+            problems.addAll(
+                    context.computeOnClient(client -> refusalProblems(name, screen, screenCase.scrollRegions())));
         }
     }
 
     /**
-     * #2431: a terminal's page that answers a refused press, at the default window, the narrowest GUI and GUI scale 1:
-     * nothing but the refusal is in its room, no button moved, and no line but those of the hangar's questions did. A
-     * page no press can be refused on (the records) has none. Client thread.
+     * #2431 and #2534: a terminal's page that answers a press, refused or done with a line, at the default window, the
+     * narrowest GUI and GUI scale 1: nothing but that line is in its room, no button moved, and no line but those of
+     * the hangar's questions did, which stay clear of their buttons. A page no press can be made on (the records) has
+     * none. Client thread.
      */
-    private static List<String> refusalProblems(String name, Screen screen) {
+    private static List<String> refusalProblems(String name, Screen screen, List<Box> scrollRegions) {
         if (!(screen instanceof TerminalViewScreen page)
                 || TerminalActions.registered(
                                 TerminalTypes.get(page.view().type()).orElseThrow())
@@ -570,43 +573,62 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         }
         List<String> problems = new ArrayList<>();
         TerminalView before = page.view();
+        Component line = Component.translatable("deepcharter.hangar.refusal.mole_wrecked");
+        List<Answered> answers = List.of(
+                new Answered(
+                        "refused", before.refusing(line), CrtTuning.current().refusalColor()),
+                new Answered(
+                        "done",
+                        before.answeringWith(new TerminalView.Said(line, line, line)),
+                        CrtTuning.current().phosphorColor()));
         for (int[] size : new int[][] {{NARROW_WIDTH, HEIGHT}, {2 * WIDTH, 2 * HEIGHT}, {WIDTH, HEIGHT}}) {
             screen.resize(size[0], size[1]);
             finishTyping(screen);
-            List<Box> widgets =
-                    ClientChecks.visibleWidgets(screen).stream().map(Box::of).toList();
-            Set<Drawn> text = Set.copyOf(DrawnText.of(screen));
-            page.take(before.refusing(Component.translatable("deepcharter.hangar.refusal.mole_wrecked")));
-            String at = name + ", refused, at " + size[0] + " x " + size[1] + ": ";
-            if (!ClientChecks.visibleWidgets(screen).stream()
-                    .map(Box::of)
-                    .toList()
-                    .equals(widgets)) {
-                problems.add(at + "a button moved");
+            for (Answered answer : answers) {
+                List<Box> widgets = ClientChecks.visibleWidgets(screen).stream()
+                        .map(Box::of)
+                        .toList();
+                Set<Drawn> text = Set.copyOf(DrawnText.of(screen));
+                page.take(answer.view());
+                String at = name + ", " + answer.what() + ", at " + size[0] + " x " + size[1] + ": ";
+                if (!ClientChecks.visibleWidgets(screen).stream()
+                        .map(Box::of)
+                        .toList()
+                        .equals(widgets)) {
+                    problems.add(at + "a button moved");
+                }
+                AboutTip.Rect rect = page.refusalRoom();
+                Box room = new Box(rect.x(), rect.y(), rect.width(), rect.height());
+                List<Drawn> now = DrawnText.of(screen);
+                // The hangar's questions move their words down, so there the line is what its room holds in its
+                // colour, and the words that moved are held clear of the buttons.
+                boolean moves = screen instanceof HangarWriteOffScreen || screen instanceof HangarScrapScreen;
+                List<Drawn> said = now.stream()
+                        .filter(drawn -> !text.contains(drawn)
+                                && (!moves
+                                        || (drawn.color() == answer.color()
+                                                && ClientChecks.overlaps(drawn.box(), room))))
+                        .toList();
+                if (said.isEmpty() || !said.stream().allMatch(drawn -> contains(room, drawn.box()))) {
+                    problems.add(at + "not in its room " + room + " alone: " + said);
+                }
+                now.stream()
+                        .filter(drawn -> !said.contains(drawn) && ClientChecks.overlaps(drawn.box(), room))
+                        .forEach(drawn -> problems.add(at + "'" + drawn.shortText() + "' is in the line's room"));
+                widgets.stream()
+                        .filter(widget -> ClientChecks.overlaps(widget, room))
+                        .forEach(widget -> problems.add(at + "a button at " + widget + " is in the line's room"));
+                if (moves) {
+                    problems.addAll(problemsOf(at, screen, scrollRegions));
+                }
+                page.take(before);
             }
-            AboutTip.Rect rect = page.refusalRoom();
-            Box room = new Box(rect.x(), rect.y(), rect.width(), rect.height());
-            List<Drawn> now = DrawnText.of(screen);
-            // The hangar's questions move their words down, so there the refusal is what its room holds in its colour.
-            boolean moves = screen instanceof HangarWriteOffScreen || screen instanceof HangarScrapScreen;
-            int colour = CrtTuning.current().refusalColor();
-            List<Drawn> refusal = now.stream()
-                    .filter(line -> !text.contains(line)
-                            && (!moves || (line.color() == colour && ClientChecks.overlaps(line.box(), room))))
-                    .toList();
-            if (refusal.isEmpty() || !refusal.stream().allMatch(line -> contains(room, line.box()))) {
-                problems.add(at + "not in its room " + room + " alone: " + refusal);
-            }
-            now.stream()
-                    .filter(line -> !refusal.contains(line) && ClientChecks.overlaps(line.box(), room))
-                    .forEach(line -> problems.add(at + "'" + line.shortText() + "' is in the refusal's room"));
-            widgets.stream()
-                    .filter(widget -> ClientChecks.overlaps(widget, room))
-                    .forEach(widget -> problems.add(at + "a button at " + widget + " is in the refusal's room"));
-            page.take(before);
         }
         return problems;
     }
+
+    /** A view that answers a press with a line, drawn in {@code color}. */
+    private record Answered(String what, TerminalView view, int color) {}
 
     /**
      * The pod switch at the narrowest GUI (#1601): each screen with the three-pod fixture's switch is laid out again at

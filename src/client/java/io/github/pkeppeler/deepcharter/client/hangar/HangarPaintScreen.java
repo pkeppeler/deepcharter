@@ -197,7 +197,7 @@ public final class HangarPaintScreen extends TerminalViewScreen {
         int lineHeight = font.lineHeight + tuning.lineSpacing();
         for (String line : lines) {
             // They stand in the greeting's place, so they give way to a refusal as it does.
-            if (!refused()) {
+            if (!saying()) {
                 CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
             }
             y += lineHeight;
