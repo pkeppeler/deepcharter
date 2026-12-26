@@ -473,9 +473,10 @@ public final class PodTowing {
     }
 
     /**
-     * Server only: every loaded pod on a cable from {@code tower}, in any level and however far behind, for a tower that
-     * leaves the world for good (#2578). A tow wedged in rock can fall out of the cable's reach, where {@link #towed}
-     * misses it. Loads no chunk, so a pod in an unloaded one is not found: a click with the cable frees it. Never throws.
+     * Server only: every loaded pod on a cable from {@code tower}, in any level and however far behind, for a tower
+     * that leaves the world for good (#2578). A tow wedged in rock can fall out of the cable's reach, where
+     * {@link #towed} misses it. Loads no chunk, so a pod in an unloaded one is not found: a click with the cable frees
+     * it. Never throws.
      */
     public static List<PodEntity> onCable(PodEntity tower) {
         requireServer(tower);
