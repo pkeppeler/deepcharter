@@ -168,7 +168,7 @@ if [[ ${#gradle_tasks[@]} -eq 0 && ${#tools[@]} -eq 0 ]]; then
   print_unswept
   files_unswept=$(gate_unswept_files "$tree" "${gate_paths[@]}") || die "could not judge the gate files"
   files_unswept=${files_unswept//$'\n'/, }
-  echo "Body line: Gate sweep ($sha): nothing swept ($files_unswept). Checked by hand: <what you checked, and on which open PRs>"
+  echo "Body line: $(nothing_swept_line "$sha" "$files_unswept")"
   echo "Nothing was checked for you. Do the manual steps, then write on that line, in place of <...>, what you checked and on which"
   echo "open PRs. The merge gate refuses the line as printed."
   exit 3

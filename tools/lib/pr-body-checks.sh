@@ -162,11 +162,10 @@ check_px_review() {
 # look, not proof the sweep ran. A PR numbered below GATE_SWEEP_FIRST_PR was open before the rule and is exempt. Needs
 # $pr_files, $pr, $sha and $body.
 GATE_SWEEP_FIRST_PR=1643
-NOTHING_SWEPT_HAND='what you checked, and on which open PRs'
-NOTHING_SWEPT_FORM="'Gate sweep (<sha>): nothing swept (<file>, <file>). Checked by hand: <$NOTHING_SWEPT_HAND>'"
+NOTHING_SWEPT_FORM="'$(nothing_swept_line '<sha>' '<file>, <file>')'"
 SWEPT_FORMS="'Gate sweep (<sha>): none affected' or 'Gate sweep (<sha>): #N fixed, #M notified'"
 check_gate_sweep() {
-  local path previous swept map_unswept=1
+  local path previous swept unswept_line map_unswept=1
   local pr_ref='#[0-9]+ (fixed|notified)'
   local -a gate_files=()
   [[ $pr -ge $GATE_SWEEP_FIRST_PR ]] || return 0
@@ -179,12 +178,13 @@ check_gate_sweep() {
     gate_map_unswept "$path" || map_unswept=
   done
   swept=$(sed -nE "s/^Gate sweep \(([0-9a-f]{7,40})\): (none affected|$pr_ref(, $pr_ref)*)[[:space:].]*\$/\1/p" <<<"$body" | head -1)
+  unswept_line=$(sed -nE '/^Gate sweep \([0-9a-f]{7,40}\): nothing swept/p' <<<"$body" | head -1)
   if [[ -n $swept ]]; then
     [[ -z $map_unswept ]] \
       || refuse "has a 'Gate sweep' line that says a sweep ran, but none of its gate files can be swept (first ${gate_files[0]}): replace it with $NOTHING_SWEPT_FORM, as tools/gate-sweep.sh $pr prints it"
     check_sweep_sha "$swept"
-  elif grep -qE '^Gate sweep \([0-9a-f]{7,40}\): nothing swept' <<<"$body"; then
-    check_nothing_swept "${gate_files[@]}"
+  elif [[ -n $unswept_line ]]; then
+    check_nothing_swept "$unswept_line" "${gate_files[@]}"
   elif [[ -n $map_unswept ]]; then
     refuse "changes gate code (${gate_files[0]}), none of which can be swept, but its body has no $NOTHING_SWEPT_FORM line: run tools/gate-sweep.sh $pr, check by hand what it lists, and finish the line it prints"
   else
@@ -203,12 +203,12 @@ check_sweep_sha() {
     || refuse "has a 'Gate sweep ($1)' line for a commit that is not an ancestor of the head $sha (compare: $status): the branch was rebased or reset since the sweep; run tools/gate-sweep.sh $pr again and update the line"
 }
 
-# check_nothing_swept <gate file>...: the line of a PR whose gate files have nothing to run (#2594),
-# `Gate sweep (<sha>): nothing swept (<file>, <file>). Checked by hand: <what, and on which PRs>`. The line's claim is not
-# trusted: the files are judged here (sets $unswept_files), and it must name every one. Needs $pr, $sha and $body.
+# check_nothing_swept <line> <gate file>...: the line of a PR whose gate files have nothing to run (nothing_swept_line in
+# tools/lib/gate-paths.sh). The line's claim is not trusted: the files are judged here (sets $unswept_files), and it must name
+# every one. Needs $pr, $sha and $body.
 check_nothing_swept() {
-  local line measured named hand path sweepable=
-  line=$(grep -E '^Gate sweep \([0-9a-f]{7,40}\): nothing swept' <<<"$body" | head -1)
+  local line=$1 measured named hand path sweepable=
+  shift
   # A file name may hold parentheses, so the list ends at `). Checked by hand:`.
   [[ $line =~ ^Gate\ sweep\ \(([0-9a-f]+)\):\ nothing\ swept\ \((.*)\)\.\ Checked\ by\ hand:(.*)$ ]] \
     || refuse "has a 'nothing swept' line that is not of the form $NOTHING_SWEPT_FORM: run tools/gate-sweep.sh $pr and paste the line it prints"

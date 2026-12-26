@@ -108,6 +108,11 @@ gate_targets() {
   done
 }
 
+# nothing_swept_line <sha> <files>: the body line of a PR none of whose gate files can be swept (#2594), as tools/gate-sweep.sh
+# prints it. The merge gate refuses it while $NOTHING_SWEPT_HAND is still in it.
+NOTHING_SWEPT_HAND='what you checked, and on which open PRs'
+nothing_swept_line() { echo "Gate sweep ($1): nothing swept ($2). Checked by hand: <$NOTHING_SWEPT_HAND>"; }
+
 # gate_unswept_files <root> <path>...: the gate paths among them with nothing a sweep can run, one per line, no repeats. The one
 # answer to "can this file be swept", for tools/gate-sweep.sh and the merge gate (#2594).
 gate_unswept_files() {
