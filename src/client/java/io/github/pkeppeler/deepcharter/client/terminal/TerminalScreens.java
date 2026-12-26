@@ -1,11 +1,16 @@
 package io.github.pkeppeler.deepcharter.client.terminal;
 
+import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -18,7 +23,22 @@ import org.jspecify.annotations.Nullable;
 public final class TerminalScreens {
     private static final Map<TerminalType, Function<TerminalView, ? extends Screen>> ONLINE = new HashMap<>();
 
+    /**
+     * The page that was open at each press not yet answered, oldest first: the server answers every press, in order.
+     * Empty for a press with no page open.
+     */
+    private static final Deque<Optional<Screen>> ASKED = new ArrayDeque<>();
+
     private TerminalScreens() {}
+
+    /**
+     * Sends a page's press. Every page presses through here, so that its answer's line is not drawn on a page opened
+     * since (#2534). Call on the client thread.
+     */
+    public static void press(TerminalActionPayload press) {
+        ASKED.add(Optional.ofNullable(Minecraft.getInstance().gui.screen()));
+        ClientPlayNetworking.send(press);
+    }
 
     /**
      * Sets the screen {@code type} opens once it has power. The view says which terminal, and what the server sent.
@@ -37,16 +57,22 @@ public final class TerminalScreens {
 
     /**
      * Shows {@code view}: updates the open screen if it accepts the view, or opens a new one. The answer to a press
-     * opens none: its page was closed meanwhile, and what it says it did goes to the action bar. Call on the client
-     * thread.
+     * opens none: its page was closed meanwhile. What it says it did then goes to the action bar, as it does when the
+     * open page is not the one that was pressed. Call on the client thread.
      */
     static void show(TerminalView view) {
         Minecraft client = Minecraft.getInstance();
-        if (client.gui.screen() instanceof TerminalViewScreen open && open.accepts(view)) {
-            open.take(view);
-            return;
-        }
         if (view.opens()) {
+            ASKED.clear();
+        }
+        Optional<Screen> asker = Optional.ofNullable(ASKED.poll()).flatMap(page -> page);
+        if (client.gui.screen() instanceof TerminalViewScreen open && open.accepts(view)) {
+            if (asker.isEmpty() || asker.get() == open) {
+                open.take(view);
+                return;
+            }
+            open.take(view.silenced());
+        } else if (view.opens()) {
             client.gui.setScreen(create(view));
             return;
         }

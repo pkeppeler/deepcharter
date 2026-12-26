@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -39,7 +40,12 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             String prospector = serial(server, places, true);
 
             DoneScene.open(context, places.console());
-            pressSays(context, "MOVE", "Moved to " + prospector + ": DRILL");
+            pressSays(context, "MOVE", "Moved to " + prospector + ": DRILL, HULL");
+            require(
+                    line(context).contains("Back to " + mole + ": DRILL")
+                            && line(context).contains("Over cap on " + prospector + ": HULL"),
+                    "the line should say which pod each part went to: " + line(context));
+            theNarrowPageSaysTheShortForm(context, mole, prospector);
             crewMoneyKeepsTheLine(context, server, "Moved to " + prospector);
             // The next press replaces it.
             pressSays(context, "TUG: ", "a tow cable is in its hold");
@@ -53,16 +59,50 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             pressSays(context, "RESTORE: ", mole + " restored for $");
 
             DoneScene.place(context, server, places.processor(), TerminalTypes.ORE_PROCESSOR.block());
-            pressSays(context, "PRESS CRATE", "Crates in your pack: ");
-            require(line(context).contains("Spoil left: "), "the line should say what spoil is left: " + line(context));
+            pressSays(context, "PRESS CRATE", "Salvage crates made: ");
+            require(line(context).contains("Left: "), "the line should say what spoil is left: " + line(context));
 
             DoneScene.place(context, server, places.pump(), TerminalTypes.FUEL_PUMP.block());
             require(context.computeOnClient(client -> client.gui.screen() instanceof FuelPumpScreen), "a pump's page");
             pressSays(context, "TANK $", "Reserve Fuel Tank in your pack");
 
             aClosedPageLeavesItToTheActionBar(context, places);
+            aPageOpenedSinceThePressDoesNotSayIt(context, places);
             context.setScreen(() -> null);
         }
+    }
+
+    /** At 320 x 240 the parts' names do not fit, so the page says the counts, and still names the pods. */
+    private static void theNarrowPageSaysTheShortForm(ClientGameTestContext context, String mole, String prospector) {
+        context.runOnClient(client -> RefusalScene.screen(client).resize(320, 240));
+        DoneScene.awaitDone(context, "back to " + mole);
+        require(
+                line(context).contains(" to " + prospector)
+                        && line(context).contains("Over cap: 1 on " + prospector)
+                        && !line(context).contains("DRILL"),
+                "the narrow page should say the short form: " + line(context));
+        context.runOnClient(client -> RefusalScene.screen(client)
+                .resize(
+                        client.getWindow().getGuiScaledWidth(),
+                        client.getWindow().getGuiScaledHeight()));
+    }
+
+    /** A line asked for on one page is not drawn on a page of the same terminal opened before the answer came. */
+    private static void aPageOpenedSinceThePressDoesNotSayIt(ClientGameTestContext context, DoneScene.Places places) {
+        DoneScene.open(context, places.console());
+        context.runOnClient(client -> {
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
+            TerminalScreens.press(
+                    new TerminalActionPayload(places.console(), HangarTerminal.BUY_TUG, new CompoundTag()));
+            TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
+            client.gui.setScreen(TerminalScreens.create(pressed.view()));
+        });
+        ClientWait.until(
+                context,
+                "the tug's line on the action bar",
+                client -> actionBar(client).startsWith("Tug "),
+                client -> "the action bar says '" + actionBar(client) + "'");
+        require(line(context).isEmpty(), "the page opened since says " + line(context));
     }
 
     /** Presses {@code button}, and waits for {@code words} on the page, which the action bar does not get too. */

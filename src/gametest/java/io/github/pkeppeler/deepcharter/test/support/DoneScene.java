@@ -45,8 +45,8 @@ public final class DoneScene {
     public record Places(BlockPos console, BlockPos pump, BlockPos processor, UUID mole, UUID prospector) {}
 
     /**
-     * Stands the player at the console of the built colony with a charter, its Mole (a drill of tier 2, spoil in its
-     * hopper) and its stock Prospector in the bay.
+     * Stands the player at the console of the built colony with a charter, its Mole (a drill and a hull, spoil in its
+     * hopper) and its Prospector with a worse drill in the bay.
      */
     // seats-pod: it stands pods in the bay with nobody aboard, so no seat waits on the light
     public static Places stage(ClientGameTestContext context, TestServerContext server) {
@@ -75,7 +75,10 @@ public final class DoneScene {
             PodEntity mole = Hangar.moleOf(world, player.getUUID())
                     .orElseThrow(() -> new AssertionError("founding issued no Mole"));
             PodEntity prospector = park(world, charter);
+            // The drill and the hull move to the Prospector, its own drill goes back, and the hull is over its cap.
             PodComponents.install(mole, ComponentItems.mint(world, ComponentTrack.DRILL, 2, charter));
+            PodComponents.install(mole, ComponentItems.mint(world, ComponentTrack.HULL, 4, charter));
+            PodComponents.install(prospector, ComponentItems.mint(world, ComponentTrack.DRILL, 1, charter));
             PodLining.modify(mole, state -> LiningStocks.withSpoil(state, 200));
             BlockPos pump = player.blockPosition().north(2);
             return new Places(console, pump, player.blockPosition().south(2), mole.getUUID(), prospector.getUUID());

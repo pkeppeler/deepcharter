@@ -12,8 +12,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Evidence scenario "terminal-done" for #2534: what a page shows after a press that worked, at the hangar console, the
- * ore processor and the fuel pump, the restore's in the narrowest GUI. It presses and waits a fixed time, so that it
- * records the same pages on a build where they say nothing.
+ * ore processor and the fuel pump, the parts moved and the restore also in the narrowest GUI. It presses and waits a
+ * fixed time, so that it records the same pages on a build where they say nothing.
  */
 public class TerminalDoneScenario extends EvidenceScenario {
     /** Long enough for the server's answer and the page's line to type. */
@@ -32,6 +32,10 @@ public class TerminalDoneScenario extends EvidenceScenario {
 
             DoneScene.open(context, places.console());
             pressed(context, "MOVE", "move-parts");
+            context.runOnClient(client -> RefusalScene.screen(client).resize(320, 240));
+            context.waitTicks(ANSWERED);
+            still(context, "move-parts-320");
+            DoneScene.open(context, places.console());
             pressed(context, "TUG: ", "tug");
 
             server.runOnServer(world -> RefusalScene.pod(world, places.mole())

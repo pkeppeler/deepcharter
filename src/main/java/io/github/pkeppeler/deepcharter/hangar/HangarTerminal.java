@@ -523,37 +523,53 @@ public final class HangarTerminal {
         }
         // A part held to a cap counts on either pod: one that came back can be over the smaller cap too.
         List<ComponentTrack> back = new ArrayList<>();
-        List<ComponentTrack> capped = new ArrayList<>();
+        List<ComponentTrack> cappedTo = new ArrayList<>();
+        List<ComponentTrack> cappedFrom = new ArrayList<>();
         for (PodComponents.Moved move : moved) {
             if (heldToCap(move.part(), to, charter)) {
-                capped.add(move.track());
+                cappedTo.add(move.track());
             }
             if (move.displaced().isPresent()) {
                 back.add(move.track());
             }
             if (move.displaced().filter(own -> heldToCap(own, from, charter)).isPresent()) {
-                capped.add(move.track());
+                cappedFrom.add(move.track());
             }
         }
-        MutableComponent line = Component.translatable("deepcharter.hangar.moved", parts(moved.size()), toSerial);
-        if (!back.isEmpty()) {
-            line.append(Component.translatable("deepcharter.hangar.moved.back", (long) back.size()));
-        }
-        if (!capped.isEmpty()) {
-            line.append(Component.translatable("deepcharter.hangar.moved.capped", (long) capped.size()));
-        }
-        // The page has room to name them, where they are few enough to fit it.
+        long capped = (long) cappedTo.size() + cappedFrom.size();
+        MutableComponent bar = Component.translatable("deepcharter.hangar.moved", parts(moved.size()), toSerial);
+        // The page has room for which pod, and where they are few enough, for the parts' names.
         MutableComponent named = Component.translatable(
                 "screen.deepcharter.hangar.moved",
                 toSerial,
                 names(moved.stream().map(PodComponents.Moved::track).toList()));
+        MutableComponent counted =
+                Component.translatable("screen.deepcharter.hangar.moved.short", parts(moved.size()), toSerial);
         if (!back.isEmpty()) {
-            named.append(Component.translatable("screen.deepcharter.hangar.moved.back", names(back)));
+            bar.append(Component.translatable("deepcharter.hangar.moved.back", (long) back.size()));
+            named.append(Component.translatable("screen.deepcharter.hangar.moved.back", fromSerial, names(back)));
+            counted.append(
+                    Component.translatable("screen.deepcharter.hangar.moved.back.short", back.size(), fromSerial));
         }
-        if (!capped.isEmpty()) {
-            named.append(Component.translatable("screen.deepcharter.hangar.moved.capped", names(capped)));
+        if (capped > 0) {
+            bar.append(Component.translatable("deepcharter.hangar.moved.capped", capped));
         }
-        Terminals.say(context.player(), named, line);
+        if (!cappedTo.isEmpty()) {
+            named.append(Component.translatable("screen.deepcharter.hangar.moved.capped", toSerial, names(cappedTo)));
+        }
+        if (!cappedFrom.isEmpty()) {
+            named.append(
+                    Component.translatable("screen.deepcharter.hangar.moved.capped", fromSerial, names(cappedFrom)));
+        }
+        if (!cappedTo.isEmpty() && !cappedFrom.isEmpty()) {
+            counted.append(Component.translatable("screen.deepcharter.hangar.moved.capped.both", capped));
+        } else if (capped > 0) {
+            counted.append(Component.translatable(
+                    "screen.deepcharter.hangar.moved.capped.short",
+                    capped,
+                    cappedTo.isEmpty() ? fromSerial : toSerial));
+        }
+        Terminals.say(context.player(), named, counted, bar);
         SoundPackets.playTo(context.player(), DeepSound.UI_CONFIRM);
         // The bay moved off a pod with a full hold: nothing is lost, but the hold takes nothing until it fits.
         if (from.cargo().isReadable() && from.cargo().isOver(from)) {

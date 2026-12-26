@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -113,10 +114,13 @@ public abstract class TerminalViewScreen extends CrtScreen {
         return line().isPresent();
     }
 
-    /** The line that stands, if one does: a refusal, or what a press did, in the form that fits the rows. */
+    /** The line that stands, if one does: a refusal, or what a press did, in the longest form that fits the rows. */
     // test-seam: the client tests read which line a page says without drawing a frame
     public final Optional<Component> line() {
-        return refusal.or(() -> done.map(said -> refusalFit(said.page()).over() <= 0 ? said.page() : said.bar()));
+        return refusal.or(() -> done.map(said -> Stream.of(said.page(), said.shortPage())
+                .filter(form -> refusalFit(form).over() <= 0)
+                .findFirst()
+                .orElse(said.bar())));
     }
 
     /**

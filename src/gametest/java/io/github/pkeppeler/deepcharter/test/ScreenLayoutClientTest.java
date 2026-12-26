@@ -579,7 +579,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         "refused", before.refusing(line), CrtTuning.current().refusalColor()),
                 new Answered(
                         "done",
-                        before.saying(new TerminalView.Said(line, line)),
+                        before.answeringWith(new TerminalView.Said(line, line, line)),
                         CrtTuning.current().phosphorColor()));
         for (int[] size : new int[][] {{NARROW_WIDTH, HEIGHT}, {2 * WIDTH, 2 * HEIGHT}, {WIDTH, HEIGHT}}) {
             screen.resize(size[0], size[1]);

@@ -211,6 +211,45 @@ public class OreProcessorTest {
         });
     }
 
+    /** #2534: the same for the holds, the main sale; a pod parked since with ore in it sells. */
+    @GameTest
+    public void aSecondSaleOfTheHoldsSaysThatItIsAllSold(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withProcessorOnline(server, () -> {
+            MockPlayer mock = player(helper, "Holds twice", true);
+            ServerPlayer player = mock.player();
+            BlockPos processor = processorFor(helper, mock);
+            PodEntity first = podAt(helper, beside(processor, 3), OreType.IRONIUM);
+            PodEntity second = null;
+            try {
+                expectDone(
+                        helper,
+                        Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
+                        "the sale");
+                expectKey(
+                        helper,
+                        "deepcharter.market.refusal.holds_sold",
+                        OreProcessor.sellCargo(context(server, player, processor)),
+                        "the second press");
+                second = podAt(helper, beside(processor, 5), OreType.IRONIUM);
+                long before = balance(server, player);
+                expectDone(
+                        helper,
+                        Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
+                        "the pod parked since");
+                if (balance(server, player) != before + worth(OreType.IRONIUM) || second.cargoUsed() != 0) {
+                    throw failure(helper, "the pod parked since should sell");
+                }
+            } finally {
+                first.discard();
+                if (second != null) {
+                    second.discard();
+                }
+            }
+            helper.succeed();
+        });
+    }
+
     private static void expectKey(GameTestHelper helper, String key, Optional<Component> refusal, String what) {
         if (refusal.isEmpty()
                 || !(refusal.get().getContents() instanceof TranslatableContents contents)

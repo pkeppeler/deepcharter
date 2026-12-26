@@ -41,18 +41,18 @@ public record TerminalView(
     }
 
     /**
-     * What a press that was done says (#2534). The page says {@code page}, or {@code bar} where {@code page} does not
-     * fit its two rows. A page that was closed before the answer came has {@code bar} on the action bar, which holds
-     * one line.
+     * What a press that was done says (#2534), in three lengths. The page says the first of {@code page} and {@code
+     * shortPage} that fits its two rows, and else {@code bar}, which holds one line: it is also what the action bar
+     * gets for a page that was closed before the answer came.
      */
-    public record Said(Component page, Component bar) {}
+    public record Said(Component page, Component shortPage, Component bar) {}
 
     private static final StreamCodec<ByteBuf, List<Component>> NOTICES_CODEC =
             ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.apply(ByteBufCodecs.list());
 
     /**
      * The byte that says which {@link Answer} it is; {@link #REFUSED} is followed by the line, and {@link #SAID}, a
-     * press that was done, by its two lines.
+     * press that was done, by its three lines.
      */
     private static final int OPENED = 0;
 
@@ -84,6 +84,7 @@ public record TerminalView(
                 case SAID ->
                     new Answer.Done(Optional.of(new Said(
                             ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buffer),
+                            ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buffer),
                             ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buffer))));
                 default -> throw new DecoderException("a terminal view answers nothing known: " + answer);
             };
@@ -102,6 +103,7 @@ public record TerminalView(
                     buffer.writeByte(said.isPresent() ? SAID : DONE);
                     said.ifPresent(lines -> {
                         ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buffer, lines.page());
+                        ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buffer, lines.shortPage());
                         ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buffer, lines.bar());
                     });
                 }
@@ -130,8 +132,13 @@ public record TerminalView(
 
     /** This view as the answer to a press that was done and says {@code said}. */
     // test-seam: the layout test answers every page with a done line, as a server would
-    public TerminalView saying(Said said) {
+    public TerminalView answeringWith(Said said) {
         return answering(Optional.of(said));
+    }
+
+    /** This view with nothing said of the press: for a page other than the one that was pressed. */
+    public TerminalView silenced() {
+        return answering(Optional.empty());
     }
 
     /** This view as the answer to a press refused with {@code line}. */

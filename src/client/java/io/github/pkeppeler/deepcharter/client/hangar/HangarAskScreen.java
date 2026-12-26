@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.hangar;
 
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
@@ -135,7 +136,7 @@ abstract class HangarAskScreen extends TerminalViewScreen {
         super.removed();
         if (mayBeArmed && !closedByServer() && ClientPlayNetworking.canSend(TerminalActionPayload.TYPE)) {
             mayBeArmed = false;
-            ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), cancel(), new CompoundTag()));
+            TerminalScreens.press(new TerminalActionPayload(view.pos(), cancel(), new CompoundTag()));
         }
     }
 
@@ -183,7 +184,7 @@ abstract class HangarAskScreen extends TerminalViewScreen {
     private void send(Identifier action, UUID pod) {
         CompoundTag args = new CompoundTag();
         args.store(HangarTerminal.POD_KEY, UUIDUtil.CODEC, pod);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), action, args));
     }
 
     int lineHeight() {

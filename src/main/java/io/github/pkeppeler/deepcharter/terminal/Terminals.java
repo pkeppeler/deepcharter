@@ -59,12 +59,12 @@ public final class Terminals {
      * page that was closed meanwhile puts it on the action bar.
      */
     public static void say(ServerPlayer player, Component line) {
-        say(player, line, line);
+        say(player, line, line, line);
     }
 
-    /** As {@link #say(ServerPlayer, Component)}, where the page has room for more than the action bar. */
-    public static void say(ServerPlayer player, Component page, Component bar) {
-        SAID.put(player, new TerminalView.Said(page, bar));
+    /** As {@link #say(ServerPlayer, Component)}, where the page has room for more ({@link TerminalView.Said}). */
+    public static void say(ServerPlayer player, Component page, Component shortPage, Component bar) {
+        SAID.put(player, new TerminalView.Said(page, shortPage, bar));
     }
 
     /** Whether the terminal of {@code type} at {@code pos} needs the town's power. Safe on a tick path. */
