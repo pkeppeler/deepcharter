@@ -1133,7 +1133,7 @@ public class WriteOffTest {
                                             scene.console())
                                     .stream()
                                     .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                            && contents.getKey().equals("deepcharter.hangar.scrapped_bare")),
+                                            && contents.getKey().equals("screen.deepcharter.hangar.scrap.done_bare")),
                     "the line should say only that the hold is in the pack");
         });
     }
