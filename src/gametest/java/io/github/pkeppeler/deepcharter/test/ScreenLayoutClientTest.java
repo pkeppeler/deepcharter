@@ -560,9 +560,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
 
     /**
      * #2431 and #2534: a terminal's page that answers a press, refused or done with a line, at the default window, the
-     * narrowest GUI and GUI scale 1: nothing but that line is in its room, no button moved, and no line but those of the
-     * hangar's questions did, which stay clear of their buttons. A page no press can be made on (the records) has none.
-     * Client thread.
+     * narrowest GUI and GUI scale 1: nothing but that line is in its room, no button moved, and no line but those of
+     * the hangar's questions did, which stay clear of their buttons. A page no press can be made on (the records) has
+     * none. Client thread.
      */
     private static List<String> refusalProblems(String name, Screen screen, List<Box> scrollRegions) {
         if (!(screen instanceof TerminalViewScreen page)

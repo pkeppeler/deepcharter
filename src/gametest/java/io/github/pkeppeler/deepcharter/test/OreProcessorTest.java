@@ -181,8 +181,8 @@ public class OreProcessorTest {
     }
 
     /**
-     * #2534: a second sale that finds nothing left says that it is sold, so that the sale does not read as failed. A page
-     * opened anew has sold nothing.
+     * #2534: a second sale that finds nothing left says that it is sold, so that the sale does not read as failed. A
+     * page opened anew has sold nothing.
      */
     @GameTest
     public void aSecondSaleSaysThatItIsAllSold(GameTestHelper helper) {
