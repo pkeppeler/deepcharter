@@ -12,5 +12,7 @@ public final class WreckInit {
         WreckReadout.init();
         WreckSightings.init();
         WreckLocator.init();
+        ConvoyWreck.init();
+        ConvoyHymn.init();
     }
 }

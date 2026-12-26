@@ -15,6 +15,7 @@ src/main/resources/data/*/structure/*
 !src/main/resources/data/deepcharter/structure/colony/*
 src/main/java/io/github/pkeppeler/deepcharter/layer/BadgerShrine.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/CampaignBands.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/ConvoyNine.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/CrustBoundaries.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/FloorCrust.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/LayerChain.java

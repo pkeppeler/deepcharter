@@ -170,6 +170,8 @@ public enum DeepSound {
     HYMN_LAYER_1("hymn.layer_1"),
     HYMN_LAYER_2("hymn.layer_2"),
     HYMN_CHAPTER("hymn.chapter"),
+    /** Convoy Nine singing (#2550), from the head of its line or in answer to a ping. */
+    HYMN_CONVOY("hymn.convoy"),
     PHONOGRAPH_GAMME_DE_LA_VOIX("phonograph.gamme_de_la_voix"),
     PHONOGRAPH_JEUNE_JOUVENCELLE("phonograph.jeune_jouvencelle"),
     PHONOGRAPH_OTHELLO("phonograph.othello"),

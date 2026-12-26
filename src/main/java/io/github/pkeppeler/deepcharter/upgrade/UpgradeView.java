@@ -57,15 +57,18 @@ public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<Fuse> fuse
      * A pod as the upgrade terminal shows it.
      *
      * @param serial the pod's serial, such as {@code MOLE-0001}
+     * @param chassis the id of its chassis, for what it makes of a part's figures ({@link ChassisLean})
      * @param cap    the best part tier its chassis works at
      * @param tug    true for a rescue tug, which takes a fuel tank and no other part (#1627)
      * @param navigatorSeat true when the chassis has a navigator seat, which the passive listener needs (#1028)
      * @param slots  one for each track, in track order
      */
-    public record Pod(String serial, int cap, boolean tug, boolean navigatorSeat, List<Slot> slots) {
+    public record Pod(String serial, String chassis, int cap, boolean tug, boolean navigatorSeat, List<Slot> slots) {
         public static final StreamCodec<ByteBuf, Pod> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8,
                 Pod::serial,
+                ByteBufCodecs.STRING_UTF8,
+                Pod::chassis,
                 ByteBufCodecs.VAR_INT,
                 Pod::cap,
                 ByteBufCodecs.BOOL,

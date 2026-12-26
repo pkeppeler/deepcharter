@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.market.DebtNotices;
 import io.github.pkeppeler.deepcharter.market.Money;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
@@ -39,6 +38,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
+import io.github.pkeppeler.deepcharter.wreck.ConvoyWreck;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -108,6 +108,9 @@ public final class HangarTerminal {
      */
     public static final TerminalType TYPE =
             TerminalTypes.register(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_console"));
+
+    /** Blocks within which a crewmate counts as by the console with the player who presses. */
+    private static final double CREW_NEAR = 32;
 
     private HangarTerminal() {}
 
@@ -667,41 +670,57 @@ public final class HangarTerminal {
         // A wreck nobody owns is registered to the charter that restores it. The lore wreck keeps its own serial; any
         // other takes one.
         boolean unowned = PodComponents.registration(wreck).isEmpty();
-        boolean lore = PodComponents.isFamousProspector(wreck);
+        Optional<String> lore = PodComponents.loreSerial(wreck);
         if (unowned && !Serials.get(server).isReadable()) {
             return refuse("serials_unreadable");
         }
-        if (unowned && lore && Serials.get(server).isFamousProspectorHeld()) {
-            return refuse("serial_held", Serials.FAMOUS_PROSPECTOR);
+        if (unowned && lore.filter(Serials.get(server)::isHeld).isPresent()) {
+            return refuse("serial_held", lore.get());
         }
-        // Only a chassis with a catalyst can be short of one: a Mole restore takes money alone (#1609). Short of both,
-        // the refusal names both, so a player does not learn the second only after fixing the first.
-        Optional<HangarTuning.Catalyst> catalyst = own ? Optional.empty() : cost.catalyst();
+        // The next crew's: the head gives each charter one (ADR 0279).
+        if (unowned && wreck.chassis().equals(Chassis.HAULER) && ConvoyWreck.hasHadItsHauler(server, charter.id())) {
+            return refuse("hauler_had");
+        }
+        // Only a chassis that takes something rare can be short of it: a Mole restore takes money alone (#1609).
+        // Short of both, the refusal names both, so a player does not learn the second only after fixing the first.
+        Optional<HangarTuning.Rare> rare = own ? Optional.empty() : cost.rare();
         // Only the first restore of a bigger chassis is a purchase that can be short of money.
         boolean onDebt = own || wreck.chassis().equals(Chassis.MOLE);
         boolean moneyShort = !onDebt && charter.account() < price.dollars();
-        boolean catalystShort = catalyst.isPresent()
-                && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))
-                        < catalyst.get().count();
-        // Each wreck says where its own free catalyst lies: the Prospector's bay's locker, the Badger's shrine (#2164).
-        boolean shrine = wreck.chassis().equals(Chassis.BADGER);
-        if (moneyShort && catalystShort) {
+        boolean rareShort = rare.isPresent()
+                && count(player.getInventory(), rare.get().item()) < rare.get().count();
+        // Each chassis says where its own free one lies: the Prospector's bay's locker, the Badger's shrine
+        // (#2164), the Basin's node (#2550).
+        boolean hauler = wreck.chassis().equals(Chassis.HAULER);
+        boolean badger = wreck.chassis().equals(Chassis.BADGER);
+        if (moneyShort && rareShort) {
             return Optional.of(Component.translatable(
-                    shrine
-                            ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
-                            : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
+                    hauler
+                            ? "deepcharter.hangar.refusal.missing_money_and_catalyst.hauler"
+                            : badger
+                                    ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
+                                    : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
                     Money.format(price.dollars()),
-                    catalyst.get().count(),
-                    oreName(catalyst.get())));
+                    rare.get().count(),
+                    rare.get().title()));
         }
         if (moneyShort) {
             return refuseFunds(price.dollars());
         }
-        if (catalystShort) {
+        if (rareShort) {
+            Optional<ServerPlayer> holder = crewmateWith(player, charter, rare.get());
+            if (holder.isPresent()) {
+                return refuse(
+                        "catalyst_with_crewmate",
+                        holder.get().getScoreboardName(),
+                        rare.get().title());
+            }
             return refuse(
-                    shrine ? "missing_catalyst.badger" : "missing_catalyst.prospector",
-                    catalyst.get().count(),
-                    oreName(catalyst.get()));
+                    hauler
+                            ? "missing_catalyst.hauler"
+                            : badger ? "missing_catalyst.badger" : "missing_catalyst.prospector",
+                    rare.get().count(),
+                    rare.get().title());
         }
         // A restore ends the wreck: a pack stack goes to its pilot or the holder, so wait for one of them.
         Optional<UUID> holder = data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player);
@@ -715,7 +734,7 @@ public final class HangarTerminal {
             return refuse("restore_failed");
         }
         if (unowned) {
-            if (lore) {
+            if (lore.isPresent()) {
                 PodComponents.registerLoreWreck(wreck, charter.id());
             } else {
                 PodComponents.register(wreck, charter.id());
@@ -728,7 +747,7 @@ public final class HangarTerminal {
             data.get().moveHeld(charter.id(), wreck.getUUID());
         }
         handBackPack(server, wreck, holder);
-        catalyst.ifPresent(taken -> take(player.getInventory(), OreRegistry.item(taken.ore()), taken.count()));
+        rare.ifPresent(taken -> take(player.getInventory(), taken.item(), taken.count()));
         if (onDebt) {
             buyOnDebt(server, player, charter, price, "restore");
             // A player with nothing must be able to earn again: what comes back on debt has a full tank (#2196).
@@ -742,12 +761,12 @@ public final class HangarTerminal {
         String serial = PodComponents.registration(wreck).orElseThrow().serial();
         Terminals.say(
                 player,
-                catalyst.map(taken -> Component.translatable(
+                rare.map(taken -> Component.translatable(
                                 "deepcharter.hangar.restored_with",
                                 serial,
                                 Money.format(price.dollars()),
                                 taken.count(),
-                                oreName(taken)))
+                                taken.title()))
                         .orElseGet(() -> Component.translatable(
                                 "deepcharter.hangar.restored", serial, Money.format(price.dollars()))));
         cost.transmission().ifPresent(transmission -> Transmissions.fire(server, charter.id(), transmission));
@@ -758,8 +777,14 @@ public final class HangarTerminal {
         return Optional.empty();
     }
 
-    private static String oreName(HangarTuning.Catalyst catalyst) {
-        return OreRegistry.stack(catalyst.ore()).getHoverName().getString();
+    /** A crewmate near {@code player} who carries what a restore takes: the one who presses must have it. */
+    private static Optional<ServerPlayer> crewmateWith(ServerPlayer player, Charter charter, HangarTuning.Rare rare) {
+        return player.level().players().stream()
+                .filter(other -> other != player
+                        && other.distanceTo(player) <= CREW_NEAR
+                        && charter.onRoster(other.getUUID())
+                        && count(other.getInventory(), rare.item()) >= rare.count())
+                .findFirst();
     }
 
     private static int count(Inventory inventory, Item item) {

@@ -30,8 +30,10 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
+import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.LayerItems;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
@@ -272,15 +274,15 @@ public class ObtainableItemsTest {
         expect(
                 helper,
                 loaded(server, "chest"),
-                "the chest takes any planks and oak planks are listed, so it is loaded");
+                "the chest takes any planks and spruce planks are listed, so it is loaded");
         ServerPlayer player = MockPlayers.join(helper, "Carpenter").player();
 
-        ItemStack result = craftInHand(player, List.of(new ItemStack(Items.OAK_LOG)));
+        ItemStack result = craftInHand(player, List.of(new ItemStack(SurfaceBlocks.TIMBER_BEAM)));
 
         expect(
                 helper,
-                result.is(Items.OAK_PLANKS),
-                "an oak log in the grid offers %s, should offer oak planks",
+                result.is(SurfaceBlocks.SALVAGE_TIMBER.asItem()) && result.getCount() == 4,
+                "a timber beam in the grid offers %s, should offer 4 salvage timber",
                 result);
         helper.succeed();
     }
@@ -400,6 +402,10 @@ public class ObtainableItemsTest {
             bands.get(colony).blocks().addAll(colonyBlocks(server));
             bands.get(colony).blocks().add(ColonyBuilder.FILL);
             bands.get(colony).items().addAll(codeSources());
+            // The node hands Lymphium to a pack that holds none (ConvoyNineTest); it drops nothing.
+            bands.stream()
+                    .filter(band -> band.blocks().contains(LayerBlocks.LYMPHIUM_NODE))
+                    .forEach(band -> band.items().add(LayerItems.LYMPHIUM));
             placeTheRest(server, bands);
             Derivation derivation = new Derivation(helper, placers);
             for (int layer = LayerChain.SURFACE; layer <= deepest; layer++) {
@@ -549,15 +555,17 @@ public class ObtainableItemsTest {
         unknownSteps.removeAll(steps);
         expect(helper, unknownSteps.isEmpty(), "OPENS_LAYER names steps no chapter holds: %s", unknownSteps);
         // Where each chassis is first met: the hangar console issues a Mole in the colony, a Prospector lies wrecked
-        // at its site, and the Badger at its shrine in the Quiet.
+        // at its site, the Badger at its shrine in the Quiet, and a Hauler at the head of Convoy Nine.
         Map<String, Integer> met = Map.of(
                 Chassis.MOLE.id(),
                 colony,
                 Chassis.PROSPECTOR.id(),
                 prospectorLayer,
                 Chassis.BADGER.id(),
-                BadgerShrine.LAYER);
-        restores.forEach((chassis, cost) -> cost.catalyst().ifPresent(catalyst -> {
+                BadgerShrine.LAYER,
+                Chassis.HAULER.id(),
+                ConvoyNine.LAYER);
+        restores.forEach((chassis, cost) -> cost.rare().ifPresent(rare -> {
             Integer layer = met.get(chassis);
             expect(
                     helper,
@@ -567,7 +575,7 @@ public class ObtainableItemsTest {
             costs.add(new Cost(
                     "the " + chassis + " restore",
                     Math.max(Objects.requireNonNull(layer), LayerChain.SURFACE + 1),
-                    List.of(OreRegistry.item(catalyst.ore()))));
+                    List.of(rare.item())));
         }));
         return costs;
     }
@@ -1196,7 +1204,12 @@ public class ObtainableItemsTest {
                     LayerBlocks.KNEELING_SHAPE,
                     LayerBlocks.PRAYER_CARD,
                     LayerBlocks.GLOWCAP,
-                    BadgerShrine.offering().getBlock()));
+                    BadgerShrine.offering().getBlock()),
+            // Convoy Nine (#2550), once on layer 4's Drowned Road, and the node under its head in the Basin.
+            "deepcharter:convoy_nine",
+            List.of(LayerBlocks.DROWNED_POD, HandbookRegistry.NOTE, LayerBlocks.SILTSTONE, Blocks.LIGHT),
+            "deepcharter:lymphium_node",
+            List.of(LayerBlocks.LYMPHIUM_NODE, LayerBlocks.SILTSTONE));
 
     /**
      * The blocks the campaign world's data names, each into the band it stands in: the blocks of its material rule by

@@ -33,14 +33,20 @@ MOD_ASSETS = texgen.ROOT / "src/main/resources/assets"
 ORES_DOC = texgen.ROOT / "docs/design/ores.md"
 # The vanilla files the mod ships: the sky's sun (ADR 0030) and the animated lava of the layers (#241). Anything else under assets/minecraft/
 # overrides vanilla art the mod promised not to touch, an ore's host stone first.
-VANILLA_FILES = {"textures/environment/celestial/sun.png", *(f"textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow")
+VANILLA_FILES = {"textures/environment/celestial/sun.png",
+                 # The boat of salvage timber is vanilla's dark oak boat, under a name of ours (#2443, ADR 0047).
+                 "lang/en_us.json",
+                 *(f"textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow")
                                                            for suffix in (".png", ".png.mcmeta")),
                  # The furnaces, chests, barrel, workstations and armour stand in the Company look (#1421, #1835, #1836, #1837,
                  # #1843, ADR 0134): models that point at the mod's own, the chest items, the container screens (#1838) that
                  # tools/textures/containers.py draws, and the armour stand's entity texture that tools/textures/entities.py draws.
                  *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in texgen.RESTYLED),
                  *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in containers.outputs()),
-                 *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in entities.outputs())}
+                 *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in entities.outputs()),
+                 # Overrides nothing: the game merges a pack's atlas sources with vanilla's. It adds the drowned pods' sheet (#2550), which
+                 # tools/convoy_models.py draws and no texture recipe does. The test below holds it to the mod's own sprites.
+                 "atlases/blocks.json"}
 # Delta E of a fleck pixel from the host rock's mean at which the two are plainly different colours (a just noticeable difference is about 2.3).
 DISTINCT = 20.0
 # The floors of the flecks' contrast against a host rock (test_every_ore_stands_out_of_every_rock_it_sits_in).
@@ -153,6 +159,16 @@ class TexturePacksTest(unittest.TestCase):
         root = MOD_ASSETS / "minecraft"
         shipped = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
         self.assertEqual(VANILLA_FILES, shipped, "a file under assets/minecraft/ overrides a vanilla one; draw over it by reference")
+
+    def test_the_block_atlas_only_adds_sprites_of_the_mod(self):
+        """A source that filters, or one that names a vanilla sprite, would change vanilla's atlas."""
+        sources = json.loads((MOD_ASSETS / "minecraft/atlases/blocks.json").read_text())["sources"]
+        self.assertTrue(sources)
+        for source in sources:
+            with self.subTest(source=source):
+                self.assertEqual("minecraft:single", source["type"])
+                self.assertTrue(source["resource"].startswith("deepcharter:"))
+                self.assertTrue(source.get("sprite", source["resource"]).startswith("deepcharter:"))
 
     def test_an_overlay_replaces_nothing_of_vanilla_and_draws_each_ore_over_a_rock_of_the_mod_by_reference(self):
         """The mod's own ores and every overlay pack: each ore model names the textures of a rock block of the mod, and not a copy of

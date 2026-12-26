@@ -11,6 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The dives that a test holds a price or a loss against: what "a dive of layer 1" earns. One model gives them all (ADR
@@ -51,6 +53,31 @@ public final class Dives {
         Map<ComponentTrack, Integer> best = new EnumMap<>(ComponentTrack.class);
         Buy.CORE.forEach(track -> best.put(track, Math.min(track.maxTier(), chassis.tierCap())));
         return best;
+    }
+
+    /** The tiers of the parts that no built layer asks for yet ({@link Buy#isAheadOfTheLayers}). */
+    public static Set<Integer> tiersAheadOfTheLayers() {
+        return Buy.all().stream()
+                .filter(Buy::isAheadOfTheLayers)
+                .map(buy -> buy instanceof Buy.Part part ? part.tier() : 0)
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * What the typical pilot takes home a minute from the whole of {@code layer} in a {@code chassis} with {@code tier}
+     * parts, on every track or on the main ones alone.
+     */
+    public static double dollarsAMinute(int layer, Chassis chassis, int tier, boolean everyPart) {
+        Map<ComponentTrack, Integer> parts = new EnumMap<>(ComponentTrack.class);
+        for (ComponentTrack track : ComponentTrack.values()) {
+            if (track.source() == ComponentTrack.Source.SOLD && (everyPart || Buy.CORE.contains(track))) {
+                parts.put(track, Math.min(track.maxTier(), tier));
+            }
+        }
+        return Digging.wholeLayer(
+                        RealPods.fit(chassis, parts),
+                        ProgressionModel.ground(Pilot.TYPICAL, layer, ProgressionModel.WhatIf.AS_IT_IS))
+                .dollarsAMinute();
     }
 
     /** The typical pilot's dive into each built zone, by the zone's name. */

@@ -184,6 +184,8 @@ deepcharter:spoil_hopper_unit
 deepcharter:stalk_meal
 deepcharter:stalk_planks
 deepcharter:salvage_timber
+deepcharter:timber_beam
+deepcharter:timber_post
 deepcharter:stalk_sign
 deepcharter:stalk_door
 deepcharter:stalk_trapdoor
@@ -225,3 +227,4 @@ deepcharter:shutter
 deepcharter:hoist_house
 deepcharter:hoist_house_fuse
 deepcharter:pad_plate
+deepcharter:lymphium

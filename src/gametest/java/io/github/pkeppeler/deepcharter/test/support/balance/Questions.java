@@ -42,7 +42,7 @@ public final class Questions {
     private final WhatIf whatIf;
     private final Climb solo;
     /** What each upgrade that the model measures does, in the order of {@link Buy#all}. */
-    private final Map<Buy.Part, Payoff> payoffs;
+    private final Map<Buy, Payoff> payoffs;
 
     /** What an upgrade does, in the layer where a build gets the most from it. */
     record Payoff(int layer, Effect effect) {}
@@ -74,7 +74,7 @@ public final class Questions {
         return solo;
     }
 
-    Map<Buy.Part, Payoff> payoffs() {
+    Map<Buy, Payoff> payoffs() {
         return payoffs;
     }
 
@@ -100,30 +100,35 @@ public final class Questions {
     }
 
     /** What each measured upgrade does at its best, over what is bought in {@code climbs}. */
-    Map<Buy.Part, Payoff> payoffs(List<Climb> climbs) {
-        Map<Buy.Part, Payoff> best = new HashMap<>();
+    Map<Buy, Payoff> payoffs(List<Climb> climbs) {
+        Map<Buy, Payoff> best = new HashMap<>();
         for (Climb climb : climbs) {
             Map<Integer, RealPods.Fit> finished = new LinkedHashMap<>();
             for (ProgressionModel.Bought bought : climb.buys()) {
                 finished.put(bought.layer(), after(bought.before(), bought.buy()));
             }
             for (ProgressionModel.Bought bought : climb.buys()) {
-                if (!(bought.buy() instanceof Buy.Part part)
-                        || Effect.stated(part).isPresent()) {
+                Buy buy = bought.buy();
+                if (Effect.stated(buy).isPresent()) {
                     continue;
                 }
                 RealPods.Fit last =
                         Objects.requireNonNull(finished.get(bought.layer()), "each layer bought in has its pod");
                 best.merge(
-                        part,
-                        new Payoff(bought.layer(), atItsBest(part, bought, last)),
+                        buy,
+                        new Payoff(
+                                bought.layer(),
+                                buy instanceof Buy.Part part
+                                        ? atItsBest(part, bought, last)
+                                        : Effect.of(
+                                                bought.before(), after(bought.before(), buy), ground(bought.layer()))),
                         (kept, next) -> next.effect().most() > kept.effect().most() ? next : kept);
             }
         }
-        Map<Buy.Part, Payoff> ordered = new LinkedHashMap<>();
+        Map<Buy, Payoff> ordered = new LinkedHashMap<>();
         for (Buy buy : Buy.all()) {
-            if (buy instanceof Buy.Part part && best.containsKey(part)) {
-                ordered.put(part, best.get(part));
+            if (best.containsKey(buy)) {
+                ordered.put(buy, best.get(buy));
             }
         }
         return ordered;

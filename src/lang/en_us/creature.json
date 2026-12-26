@@ -15,7 +15,7 @@
   "entity.deepcharter.limpet": "Limpet",
   "creature.deepcharter.limpet_comes": "Stone stirs near. Stop drilling %s s and it gives up.",
   "creature.deepcharter.limpet_settles": "Knocking: a limpet has sealed onto the hull.",
-  "creature.deepcharter.limpet_first": "Limpets come to a drill, crack a hull's or suit's seals and let water in. Get out and pull (%s). Dry air, a Badger's arm, or a radiator and a sprint (%s + %s) free a hull too.",
+  "creature.deepcharter.limpet_first": "Limpets come to a drill, crack a hull's or suit's seals and let water in. Get out and pull (%s). Dry air, an operator's arm, or a radiator and a sprint (%s + %s) free a hull too.",
   "creature.deepcharter.limpet_cracks": "A limpet has cracked a seal: the cab leaks.",
   "creature.deepcharter.limpet_cracks_holds": "A limpet has cracked a seal. The hull still holds.",
   "creature.deepcharter.limpets_dry": "Out of the water: the limpets let go.",

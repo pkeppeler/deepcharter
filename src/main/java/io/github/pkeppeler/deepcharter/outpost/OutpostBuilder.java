@@ -360,6 +360,28 @@ public final class OutpostBuilder {
         LightSync.holdSendUntilLit(level, interiorMin.offset(-1, -1, -1), interiorMax.offset(1, 1, 1));
     }
 
+    /**
+     * Hangs the middle lamps of a hall built before #2550 in its top row, where {@link #furnish} hangs them now: a row
+     * lower they stood in the way of a Hauler, and nobody can break Company property. Changes nothing in a hall whose
+     * lamps hang there, or where something else does. True when it moved any.
+     */
+    public static boolean raiseLamps(ServerLevel level, BlockPos floor) {
+        boolean moved = false;
+        for (BlockPos high : List.of(
+                floor.offset(0, HEIGHT, -RADIUS_BLOCKS),
+                floor.offset(0, HEIGHT, RADIUS_BLOCKS),
+                floor.offset(-RADIUS_BLOCKS, HEIGHT, 0),
+                floor.offset(RADIUS_BLOCKS, HEIGHT, 0))) {
+            BlockState lamp = level.getBlockState(high.below());
+            if (lamp.is(ColonyKit.WALL_LAMP) && level.getBlockState(high).isAir()) {
+                level.setBlock(high, lamp, FLAGS);
+                level.setBlock(high.below(), Blocks.AIR.defaultBlockState(), FLAGS);
+                moved = true;
+            }
+        }
+        return moved;
+    }
+
     /** The posts, the lamps and the two terminals, which stand against the north wall facing into the hall. */
     private static void furnish(ServerLevel level, BlockPos floor) {
         for (int dx : new int[] {-RADIUS_BLOCKS, RADIUS_BLOCKS}) {
@@ -374,10 +396,11 @@ public final class OutpostBuilder {
         placeTerminal(level, TerminalTypes.ORE_PROCESSOR.block(), north.offset(2, 1, 0));
         place(level, ColonyKit.WALL_LAMP, north.offset(-2, 3, 0), Direction.SOUTH);
         place(level, ColonyKit.WALL_LAMP, north.offset(2, 3, 0), Direction.SOUTH);
-        place(level, ColonyKit.WALL_LAMP, north.offset(0, 4, 0), Direction.SOUTH);
-        place(level, ColonyKit.WALL_LAMP, floor.offset(0, 4, RADIUS_BLOCKS), Direction.NORTH);
-        place(level, ColonyKit.WALL_LAMP, floor.offset(-RADIUS_BLOCKS, 4, 0), Direction.EAST);
-        place(level, ColonyKit.WALL_LAMP, floor.offset(RADIUS_BLOCKS, 4, 0), Direction.WEST);
+        // In the top row, over the tallest pod: beside an opened floor a Hauler has only a wall's strip (#2550).
+        place(level, ColonyKit.WALL_LAMP, north.offset(0, HEIGHT, 0), Direction.SOUTH);
+        place(level, ColonyKit.WALL_LAMP, floor.offset(0, HEIGHT, RADIUS_BLOCKS), Direction.NORTH);
+        place(level, ColonyKit.WALL_LAMP, floor.offset(-RADIUS_BLOCKS, HEIGHT, 0), Direction.EAST);
+        place(level, ColonyKit.WALL_LAMP, floor.offset(RADIUS_BLOCKS, HEIGHT, 0), Direction.WEST);
     }
 
     private static void placeTerminal(ServerLevel level, Block block, BlockPos pos) {
