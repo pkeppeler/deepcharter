@@ -78,7 +78,7 @@ import org.slf4j.LoggerFactory;
  */
 public class BoltDriverTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(BoltDriverTest.class);
-    private static final String ALONE = "deepcharter-test:alone";
+    private static final String ALONE = "deepcharter-test:bolt_driver_server_stop";
     private static final CaveInTuning CAVE_IN = CaveInTuning.DEFAULT;
     private static final BoltDriverTuning DRIVER = BoltDriverTuning.DEFAULT;
     private static final int LENGTH = 14;

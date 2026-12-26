@@ -20,6 +20,7 @@ test_company_rock_look.py 1
 test_conflict_markers.py 1
 test_diff_stills.py 1
 test_director_lines.py 1
+test_environment_ids.py 3
 test_docs.py 1
 test_drifter.py 24
 test_evidence_weekly.py 40
