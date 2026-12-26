@@ -571,8 +571,10 @@ public class UndertowTest {
                         at[0] = pool.ticks();
                         from[0] = pod[0].position();
                         crew[1] = pool.person("UndertowTug", 0, 5);
-                        pod[1] = pool.pod(
-                                PodRegistry.TUG, from[0].x - pool.floor().getX(), 5.5, crew[1]);
+                        // Beside the wreck, on the side of the hall's middle: within the cable's reach.
+                        double x = from[0].x - pool.floor().getX();
+                        double z = from[0].z - pool.floor().getZ();
+                        pod[1] = pool.pod(PodRegistry.TUG, x, z > 0 ? z - 4 : z + 4, crew[1]);
                         PodTowing.attach(pod[1], pod[0]);
                         crew[1].setInput(Inputs.JUMP);
                     }
