@@ -14,6 +14,7 @@ public final class TerminalRegistry {
         TerminalTypes.register();
         MenuRefusalPayload.register();
         TerminalViewPayload.register();
+        TerminalClosedPayload.register();
         TerminalOpenPayload.register();
         SeatedTerminalPayload.register();
         TerminalActionPayload.register();

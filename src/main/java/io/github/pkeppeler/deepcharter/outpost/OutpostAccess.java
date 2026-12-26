@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Who may use a terminal at depth. A pump or a sell terminal in a layer is an outpost's (SPEC section 11): the charter whose hall it
@@ -33,7 +34,17 @@ public final class OutpostAccess {
 
     /** {@code action}, run only when {@link #refusal} has none. */
     public static TerminalAction guarded(TerminalAction action) {
-        return context -> refusal(context).or(() -> action.run(context));
+        return new TerminalAction() {
+            @Override
+            public Optional<Component> run(Context context) {
+                return refusal(context).or(() -> action.run(context));
+            }
+
+            @Override
+            public Component pageLine(ServerPlayer player, Component refusal) {
+                return action.pageLine(player, refusal);
+            }
+        };
     }
 
     /**

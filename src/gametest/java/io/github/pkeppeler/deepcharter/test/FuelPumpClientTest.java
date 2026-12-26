@@ -447,7 +447,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             PodEntity pod = clientPod(client, scene).orElseThrow();
             PodChoice.Option shown = new PodChoice.Option(pod.getUUID(), "MOLE-0001", Optional.empty());
-            screen.update(new TerminalView(
+            screen.take(new TerminalView(
                     scene.pump(),
                     TerminalTypes.FUEL_PUMP.id(),
                     Optional.empty(),

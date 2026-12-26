@@ -96,7 +96,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
 
             aHazardMetPopsNothingOverTheRadio(context);
             goingToTownTakesTheRoadsWordsAway(context);
-            refusalsShowTheirMessage(context);
+            refusalsShowTheirMessage(context, two, real);
             foundByTypingAName(context);
             Charter charter = two.server()
                     .computeOnServer(
@@ -158,7 +158,6 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     0,
                     false,
                     false,
-                    Optional.empty(),
                     ContractState.Crew.NONE));
             TransmissionOverlay.enqueue(new TransmissionPayload(welcome, "ACME", "the Director"));
         });
@@ -212,7 +211,6 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     7,
                     false,
                     false,
-                    Optional.empty(),
                     ContractState.Crew.NONE));
             String line = screen.statusLine().getString();
             require(
@@ -226,18 +224,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     "the cut line fits the content width, '" + line + "' is " + CrtText.width(client.font, line));
             require(screen.statusLine().getString().equals(line), "the second read of the line is the same");
             screen.show(new ContractState(
-                    Role.CREW,
-                    "ACME",
-                    List.of(),
-                    0,
-                    List.of(),
-                    0,
-                    List.of(),
-                    0,
-                    true,
-                    false,
-                    Optional.empty(),
-                    ContractState.Crew.NONE));
+                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, true, false, ContractState.Crew.NONE));
             require(
                     screen.statusLine().getString().equals("CREW OF ACME. OUTPOSTS SHARED."),
                     "a crew member is told the outposts are shared, got '"
@@ -253,7 +240,6 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     0,
                     false,
                     false,
-                    Optional.empty(),
                     ContractState.Crew.NONE));
             require(
                     screen.statusLine().getString().equals("CREW OF ACME. OUTPOSTS PRIVATE."),
@@ -270,7 +256,6 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     7,
                     false,
                     false,
-                    Optional.empty(),
                     ContractState.Crew.NONE));
             require(
                     screen.statusLine().getString().startsWith("DIRECTOR OF ACME. APPLICATIONS WAITING: 7."),
@@ -306,7 +291,6 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                         role == Role.DIRECTOR ? applicants.size() : 0,
                         false,
                         false,
-                        Optional.empty(),
                         ContractState.Crew.NONE));
                 List<AbstractWidget> widgets = Screens.getWidgets(screen);
                 require(
@@ -376,7 +360,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     }
 
     /** An empty name is refused by the server, and the screen shows why. */
-    private static void refusalsShowTheirMessage(ClientGameTestContext context) {
+    private static void refusalsShowTheirMessage(ClientGameTestContext context, TwoPlayerServer two, UUID real) {
         type(context, "");
         context.clickScreenButton("FOUND CHARTER");
         awaitState(context, open -> open.refusal().isPresent());
@@ -389,6 +373,15 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         require(
                 context.computeOnClient(client -> ContractShown.hasNoCharter(screen(context))),
                 "a refused founding leaves the player on no charter");
+        // Another player's news reaches the page as a state of its own, and says nothing about this press.
+        ContractState now = two.server().computeOnServer(server -> ContractTerminal.stateOf(server, real));
+        context.runOnClient(
+                client -> ClientSession.screen(client, ContractScreen.class).show(now));
+        // tick-wait: a refusal wiped late is wiped all the same
+        context.waitTicks(20);
+        require(
+                refusalShown(context).contains(expected),
+                "a new state wipes the refusal, the screen shows '" + refusalShown(context) + "'");
     }
 
     private static void foundByTypingAName(ClientGameTestContext context) {
@@ -608,7 +601,6 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                         now.applicantCount(),
                         now.outpostsShared(),
                         now.open(),
-                        now.notice(),
                         new ContractState.Crew(now.crew().members(), Optional.empty(), 0));
         context.runOnClient(
                 client -> ClientSession.screen(client, ContractScreen.class).show(shown));

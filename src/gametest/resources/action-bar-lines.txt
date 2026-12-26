@@ -23,6 +23,23 @@ creature.deepcharter.tower_release
 creature.deepcharter.foot_grab
 creature.deepcharter.grab
 creature.deepcharter.spores
+creature.deepcharter.limpet_comes  10
+creature.deepcharter.limpet_settles
+creature.deepcharter.limpet_cracks
+creature.deepcharter.limpet_cracks_holds
+creature.deepcharter.limpets_dry
+creature.deepcharter.limpets_dry_mends
+creature.deepcharter.limpets_hot
+creature.deepcharter.limpets_hot_mends
+creature.deepcharter.limpets_none
+creature.deepcharter.limpets_none_mends
+creature.deepcharter.limpet_presses
+creature.deepcharter.limpets_left  2
+creature.deepcharter.limpet_pried
+creature.deepcharter.limpet_suit  @key.keyboard.right.control
+creature.deepcharter.limpet_suit_gives  2
+creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
+creature.deepcharter.limpet_suit_off
 creature.deepcharter.spores_foot
 creature.deepcharter.swell_foot
 creature.deepcharter.swell_outpost
@@ -88,6 +105,13 @@ deepcharter.pod.no_brake  188 | 118
 deepcharter.pod.screen.refusal.gone
 deepcharter.pod.screen.refusal.hold_over  28 | 70 | 43
 deepcharter.pod.screen.refusal.not_yours
+deepcharter.pod.seat.at_launcher  @key.keyboard.right.control
+deepcharter.pod.seat.back_at_controls
+deepcharter.pod.seat.full
+deepcharter.pod.seat.not_at_rest
+deepcharter.pod.seat.taken
+deepcharter.pod.seat.theirs  WWWWWWWWWWWWWWWW
+deepcharter.pod.seat.yours
 deepcharter.pod.tug.no_drill
 deepcharter.pod.sonar.cooling_down
 deepcharter.pod.sonar.low_power
@@ -162,6 +186,13 @@ message.deepcharter.repair.charge_set_hand_floor  6 blocks | 3
 message.deepcharter.repair.charge_set_hand_wall  6 blocks | 3
 message.deepcharter.repair.charge_set_sideways  3 | 3
 message.deepcharter.repair.hull_full
+message.deepcharter.repair.launch_fired  2
+message.deepcharter.repair.launch_in_the_way
+message.deepcharter.repair.launch_no_target  48
+message.deepcharter.repair.launch_get_clear  2
+message.deepcharter.repair.launch_roof
+message.deepcharter.repair.launch_too_close
+message.deepcharter.repair.spent.*  @message.deepcharter.repair.struck.lampless_figure
 message.deepcharter.repair.not_piloting
 message.deepcharter.repair.not_your_pod
 message.deepcharter.repair.scrape_done  11
