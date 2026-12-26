@@ -41,6 +41,7 @@ final class Report {
         List<String> lines = new ArrayList<>();
         Climb crew = questions.climb(Snapshot.CREW, Shopper.EVERYTHING);
         paceAndCrew(lines, crew);
+        deeper(lines);
         payoff(lines, crew);
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             List<Stakes.Loss> losses = questions.losses(layer);
@@ -79,6 +80,15 @@ final class Report {
             lines.add("answer pace layer %d, with no suits bought: one player is ready after %s min"
                     .formatted(layer, minutes(noSuits.readyFor(layer, 0))));
         }
+        Climb knowing = questions.climbMendingFromLayerOne(1);
+        Climb knowingCrew = questions.climbMendingFromLayerOne(Snapshot.CREW);
+        lines.add(
+                "answer pace layer 2, if a pilot knew in layer 1 what layer 2 asks (no limit): one player is ready after %s min, a crew of %d after %s to %s"
+                        .formatted(
+                                minutes(knowing.readyFor(2, 0)),
+                                Snapshot.CREW,
+                                minutes(knowingCrew.readyFor(2, 0)),
+                                minutes(knowingCrew.readyFor(2, Snapshot.CREW - 1))));
         for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
             Optional<Double> first = crew.readyFor(layer, 0);
             Optional<Double> last = crew.readyFor(layer, Snapshot.CREW - 1);
@@ -89,6 +99,22 @@ final class Report {
                             Snapshot.CREW,
                             minutes(last.map(at -> at - first.orElse(0.0))),
                             apart ? warning(CREW_MOST) : ""));
+        }
+    }
+
+    /** What each step down from the top of layer 1 to layer 2 changes about a minute's pay. */
+    private void deeper(List<String> lines) {
+        for (Questions.Step step : questions.steps()) {
+            lines.add(
+                    "answer deeper %s: a minute pays $%d, and $%d in %s above it, to the pod they have after %s min; $%d and $%d with the best main parts"
+                            .formatted(
+                                    step.to(),
+                                    Snapshot.coarse(step.after()),
+                                    Snapshot.coarse(step.before()),
+                                    step.from(),
+                                    minutes(Optional.of(step.minute())),
+                                    Snapshot.coarse(step.bestAfter()),
+                                    Snapshot.coarse(step.bestBefore())));
         }
     }
 

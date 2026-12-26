@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -150,7 +151,9 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         HangarView.Job job = hangar.job();
         boolean working = hangar.mole() == HangarView.MoleState.WORKING || hangar.mole() == HangarView.MoleState.DRY;
         boolean offers = working && job.state() == HangarView.JobState.OFFERED;
-        List<String> wrapped = wrecked && job.state() != HangarView.JobState.OFFERED
+        // What the console just did, such as a scrap, takes its room too.
+        boolean said = !view.notices().isEmpty();
+        List<String> wrapped = said || (wrecked && job.state() != HangarView.JobState.OFFERED)
                 ? List.of()
                 : wrap(jobLine(job, offers).map(Component::getString).orElse(prices));
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
@@ -331,15 +334,18 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         return List.copyOf(placed);
     }
 
+    /** Where the welcome starts: under the header, and under the console's lines when it has any. */
+    private int welcomeTop() {
+        return contentTop(MARGIN) + font.lineHeight + 14 + TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+    }
+
     /** The y below the header text once the welcome has typed out in full: the welcome lines, then the account line. */
     // test-seam: the account line is drawn blank in a world without a charter, so no drawn text marks where the header
     // ends; the layout test pins that no button starts above it
     public int headerBottom() {
         int welcomeLines =
                 CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size();
-        int welcomeBottom = contentTop(MARGIN)
-                + font.lineHeight
-                + 14
+        int welcomeBottom = welcomeTop()
                 + Math.max(welcomeLines, 1)
                         * (font.lineHeight + CrtTuning.current().lineSpacing());
         return welcomeBottom + GAP + font.lineHeight;
@@ -356,7 +362,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 contentTop(MARGIN),
                 contentRight(MARGIN),
                 contentBottom(MARGIN),
-                contentTop(MARGIN) + font.lineHeight + 14,
+                welcomeTop(),
                 headerBottom() - font.lineHeight - GAP);
     }
 
@@ -392,12 +398,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
-        int below = drawTypewriter(
-                graphics,
-                typewriter,
-                contentLeft(MARGIN),
-                contentTop(MARGIN) + font.lineHeight + 14,
-                contentWidth(MARGIN));
+        TerminalNoticeLine.draw(graphics, font, view, contentLeft(MARGIN), contentTop(MARGIN), contentWidth(MARGIN));
+        int below = drawTypewriter(graphics, typewriter, contentLeft(MARGIN), welcomeTop(), contentWidth(MARGIN));
         String account = ClientCharter.view()
                 .map(charter -> Component.translatable(
                                 "screen.deepcharter.terminal.account", Money.format(charter.balance()))

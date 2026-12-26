@@ -19,11 +19,18 @@ import java.util.stream.Stream;
 
 /**
  * The three questions of #2316 that can fail a build: pace, payoff and stakes, each held to its range in {@code
- * balance/limits.txt}. {@link Report} has all six answers.
+ * balance/limits.txt}. {@link Report} has all six answers. A fourth thing fails one too: a step down from the top of
+ * layer 1 to layer 2 that pays less (#2418).
  */
 public final class Questions {
     /** Under this an upgrade does nothing at all; from here to its line it works and is too weak to feel. */
     private static final double NOTHING = 0.005;
+
+    /**
+     * (A) How much better the next zone pays the pod on the way there, at least. The smallest step was measured at
+     * 4.95% over 25 starts, and under 3% nobody feels it (#2418).
+     */
+    private static final double STEP_LEAST = 0.03;
 
     private static final String ADD_NOTHING =
             " Do not add a miss to balance/limits.txt, nor move a line of it, nor mark an upgrade as stated:"
@@ -71,6 +78,11 @@ public final class Questions {
 
     Climb climb(int crew, Shopper shopper) {
         return ProgressionModel.climb(crew, Pilot.TYPICAL, shopper, whatIf);
+    }
+
+    /** The climb of pilots who know from the first dive what the next layer asks. */
+    Climb climbMendingFromLayerOne(int crew) {
+        return ProgressionModel.climb(crew, Pilot.TYPICAL.mendingFromLayerOne(), Shopper.EVERYTHING, whatIf);
     }
 
     Climb climbWithout(ComponentTrack track) {
@@ -132,7 +144,7 @@ public final class Questions {
     }
 
     /** The pod with what was bought on it; the hopper comes with a part that is of no use without. */
-    private static RealPods.Fit after(RealPods.Fit before, Buy buy) {
+    static RealPods.Fit after(RealPods.Fit before, Buy buy) {
         return switch (buy) {
             case Buy.Part part ->
                 (Buy.USE_BRICK.contains(part.track()) ? before.with(ComponentTrack.SPOIL_HOPPER, 1) : before)
@@ -178,6 +190,45 @@ public final class Questions {
         return regretted;
     }
 
+    /**
+     * What the first pilot of {@code climb}, who lets nothing come before it, bought for a pod that was
+     * the next layer's chassis and short of something there, and that raised nothing it was short of. By the figures
+     * alone, and not by {@link Ready#mends}, which the pilot goes by.
+     *
+     * @param asked how many purchases were for such a pod
+     */
+    public record Beside(List<String> bought, int asked) {
+        /** Of {@code climb}, flown by {@code pilot} in the game as {@code whatIf} has it. */
+        public static Beside of(Climb climb, Pilot pilot, WhatIf whatIf) {
+            List<String> beside = new ArrayList<>();
+            int asked = 0;
+            for (ProgressionModel.Bought bought : climb.buys()) {
+                int next = bought.layer() + 1;
+                if (!pilot.mendsIn(bought.layer())
+                        || next > whatIf.layers()
+                        || !Ready.chassisFits(bought.before().chassis(), next)) {
+                    continue;
+                }
+                Digging.Ground ground = ProgressionModel.ground(pilot, next, whatIf);
+                Ready was = Ready.forLayer(bought.before(), ground);
+                if (was.is(pilot)) {
+                    continue;
+                }
+                asked++;
+                Ready is = Ready.forLayer(after(bought.before(), bought.buy()), ground);
+                boolean raised = (was.haul() < pilot.get(Assumption.READY_HAUL) && is.haul() > was.haul())
+                        || (was.spare() < pilot.get(Assumption.READY_TANK) && is.spare() > was.spare())
+                        || (was.wreck() > pilot.get(Assumption.READY_WRECK) && is.wreck() < was.wreck());
+                if (!raised) {
+                    beside.add(("%s in layer %d: from %s to %s (if no part mends that pod, the pilot rightly bought the"
+                                    + " cheapest: allow it here)")
+                            .formatted(bought.buy().id(), bought.layer(), was, is));
+                }
+            }
+            return new Beside(beside, asked);
+        }
+    }
+
     /** Each hopper that a pilot of any build, alone or in a crew, bought with no liner and no shield on the pod. */
     public List<String> hoppersWithNothingToFeed() {
         return everyPurchase()
@@ -216,10 +267,110 @@ public final class Questions {
         Map<String, Miss> misses = new LinkedHashMap<>();
         pace(misses);
         payoff(misses);
+        steps().forEach(step -> deeper(step, misses));
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             stakes(layer, misses);
         }
         return misses;
+    }
+
+    /**
+     * One step down (#2418): from a zone of layer 1 to the zone below it, layer 2's first zone last. All pays are
+     * dollars a minute over a whole zone, after what its dangers cost.
+     *
+     * @param from   the zone above
+     * @param to     the zone below
+     * @param minute when the pilot takes the step
+     * @param before what {@code from} pays the pod they have by then
+     * @param after  what {@code to} pays it
+     * @param bestBefore what {@code from} pays a Mole with the best main parts
+     * @param bestAfter  what {@code to} pays that Mole
+     */
+    record Step(
+            String from, String to, double minute, double before, double after, double bestBefore, double bestAfter) {}
+
+    /** A zone of a layer's ground, counted from the top. */
+    private record Place(Digging.Ground ground, int zone) {
+        String name() {
+            return ground.zones().get(zone).name();
+        }
+
+        double pays(RealPods.Fit pod) {
+            return Digging.wholeZone(pod, ground, zone).dollarsAMinute();
+        }
+    }
+
+    /** The steps from layer 1's top to layer 2. (A) A pilot gives each zone an equal share of the time until ready. */
+    List<Step> steps() {
+        Digging.Ground first = ground(1);
+        List<Place> places = new ArrayList<>(IntStream.range(0, first.zones().size())
+                .mapToObj(zone -> new Place(first, zone))
+                .toList());
+        places.add(new Place(ground(2), 0));
+        double ready =
+                solo.readyFor(2, 0).orElseGet(() -> solo.dives().getLast().endSeconds() / 60);
+        RealPods.Fit best = Dives.bestPod(1);
+        List<Double> bestPays = places.stream().map(place -> place.pays(best)).toList();
+        List<Step> steps = new ArrayList<>();
+        for (int to = 1; to < places.size(); to++) {
+            Place above = places.get(to - 1);
+            Place below = places.get(to);
+            double minute = ready * to / first.zones().size();
+            RealPods.Fit pod = podAt(minute);
+            steps.add(new Step(
+                    above.name(),
+                    below.name(),
+                    minute,
+                    above.pays(pod),
+                    below.pays(pod),
+                    bestPays.get(to - 1),
+                    bestPays.get(to)));
+        }
+        return steps;
+    }
+
+    /** The one player's pod on their first dive that starts {@code minute} minutes in or later. */
+    private RealPods.Fit podAt(double minute) {
+        ProgressionModel.Rig rig = solo.before().stream()
+                .filter(crew -> crew.seconds() >= minute * 60)
+                .findFirst()
+                .orElseGet(() -> solo.before().getLast())
+                .pods()
+                .getFirst();
+        return RealPods.fit(rig.chassis(), rig.tiers());
+    }
+
+    /** True when a step from a zone that pays {@code before} to one that pays {@code after} is too small to feel. */
+    private static boolean isFlat(double before, double after) {
+        return after - before < STEP_LEAST * Math.abs(before) || after <= before;
+    }
+
+    /** True when a step down is flat for the pod on its way, or pays a Mole with the best main parts no more. */
+    public static boolean turnsRound(double before, double after, double bestBefore, double bestAfter) {
+        return isFlat(before, after) || bestAfter <= bestBefore;
+    }
+
+    private static void deeper(Step step, Map<String, Miss> misses) {
+        if (turnsRound(step.before(), step.after(), step.bestBefore(), step.bestAfter())) {
+            misses.put(
+                    "deeper " + step.to(),
+                    new Miss(
+                            Math.min(step.after() - step.before(), step.bestAfter() - step.bestBefore()),
+                            true,
+                            ("%s pays $%.0f a minute and %s above it $%.0f to the pod a pilot has after %.0f minutes, and"
+                                                    + " $%.0f and $%.0f to a Mole with the best main parts: going deeper"
+                                                    + " has to pay better, by %s at least for the pod on the way.")
+                                            .formatted(
+                                                    step.to(),
+                                                    step.after(),
+                                                    step.from(),
+                                                    step.before(),
+                                                    step.minute(),
+                                                    step.bestAfter(),
+                                                    step.bestBefore(),
+                                                    Effect.percent(STEP_LEAST))
+                                    + ADD_NOTHING));
+        }
     }
 
     private void pace(Map<String, Miss> misses) {

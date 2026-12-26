@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.hangar.LossTuning;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -37,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -117,6 +119,7 @@ public class HangarClientTest implements FabricClientGameTest {
             theWriteOffSaysItsTermsBeforeThePress(context);
             anAwaitedPressSaysHowLongItMayCome(context);
             aPodLostAboveGroundIsSaidToBe(context);
+            onlyADeepWreckAsksForAFullCan(context);
             theRestoreNamesThePriceOfTheWreckBesideTheConsole(context);
             aRefusedPressIsReadOnTheScreen(context, singleplayer.getServer());
             context.setScreen(() -> null);
@@ -157,8 +160,8 @@ public class HangarClientTest implements FabricClientGameTest {
      * the longest line the console can answer with, and turning to the next pod shows that one's (#2419).
      */
     private static void theWriteOffSaysItsTermsBeforeThePress(ClientGameTestContext context) {
-        HangarView.Lost mole =
-                lost(Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, 1_100, false));
+        HangarView.Lost mole = lost(
+                Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, HangarViews.DEEP, false));
         HangarView.Lost badger = lost(Chassis.BADGER, "BADGER-0001", false, true, null);
         HangarView.Lost prospector =
                 lost(Chassis.PROSPECTOR, "PROSPECTOR-0001", false, false, new HangarView.Lies(10, 10, 0, true));
@@ -213,7 +216,7 @@ public class HangarClientTest implements FabricClientGameTest {
                     if (answer.isEmpty()) {
                         parts.add("DEBT $" + Money.format(DEBT));
                         if (pod == mole) {
-                            parts.add("X -1234, Z -1234, 1100 M DOWN");
+                            parts.add("X -1234, Z -1234, " + HangarViews.DEEP + " M DOWN");
                         }
                     }
                     answer.forEach(line -> parts.add(line.getString().substring(0, 20)));
@@ -235,14 +238,19 @@ public class HangarClientTest implements FabricClientGameTest {
 
     /** After the first press the screen says how long the second may still come, whole at both sizes, and only then. */
     private static void anAwaitedPressSaysHowLongItMayCome(ClientGameTestContext context) {
-        HangarView.Lost mole =
-                lost(Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, 1_100, false));
+        HangarView.Lost mole = lost(
+                Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, HangarViews.DEEP, false));
         HangarView before = HangarViews.losing(List.of(mole), Optional.empty());
+        String tow = "$" + Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(mole.depth()));
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
             for (List<Component> answer : List.of(
                     List.<Component>of(),
                     List.<Component>of(
-                            Component.translatable("deepcharter.hangar.refusal.write_off_sunk", 1_131, "12,500")))) {
+                            Component.translatable("deepcharter.hangar.refusal.write_off_sunk", 1_131, "12,500")),
+                    List.<Component>of(Component.translatable(
+                            "screen.deepcharter.hangar.write_off.done_before_bay",
+                            "PROSPECTOR-0009",
+                            "PROSPECTOR-0010")))) {
                 for (boolean asked : new boolean[] {false, true}) {
                     HangarView losses = asked ? HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS) : before;
                     context.setScreen(() -> new HangarWriteOffScreen(new TerminalView(
@@ -255,10 +263,12 @@ public class HangarClientTest implements FabricClientGameTest {
                             context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
                     context.runOnClient(client -> screen.resize(size[0], size[1]));
                     String where = "asked " + asked + " at " + size[0] + " by " + size[1] + " with " + answer;
-                    ClientChecks.requireNone(
-                            where,
-                            context.computeOnClient(client -> termsProblem(
-                                    screen, asked ? List.of("PRESS CONFIRM WITHIN ", "MOLE-0002") : List.of())));
+                    // The tow and its price never drop out whole: the short line stands in for the long one (#2439).
+                    List<String> parts = new ArrayList<>(List.of("HOME", tow));
+                    if (asked) {
+                        parts.addAll(List.of("PRESS CONFIRM WITHIN ", "MOLE-0002"));
+                    }
+                    ClientChecks.requireNone(where, context.computeOnClient(client -> termsProblem(screen, parts)));
                     boolean said = context.computeOnClient(client -> DrawnText.of(screen).stream()
                             .anyMatch(line -> line.text().contains("PRESS CONFIRM")));
                     ClientChecks.require(said == asked, where + ": it says to confirm: " + said);
@@ -281,9 +291,10 @@ public class HangarClientTest implements FabricClientGameTest {
             context.setScreen(() -> new HangarWriteOffScreen(view(HangarViews.losing(List.of(pod), Optional.empty()))));
             HangarWriteOffScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
-            String terms = context.computeOnClient(client -> String.join(
-                    " ",
-                    DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList()));
+            String terms = context.computeOnClient(client -> said(screen));
+            ClientChecks.require(
+                    terms.contains("X 300, Z 300, ABOVE GROUND") != gone && !terms.contains("0 M DOWN"),
+                    "a wreck above ground and away from home, gone " + gone + ", reads: " + terms);
             ClientChecks.require(
                     terms.contains("LOST ABOVE GROUND")
                             && terms.contains("NO WRECK IS LEFT") == gone
@@ -291,6 +302,24 @@ public class HangarClientTest implements FabricClientGameTest {
                             && !terms.contains("LAIN: 0 M")
                             && !terms.contains("PART WAY"),
                     "a pod lost above ground, gone " + gone + ", reads: " + terms);
+        }
+    }
+
+    /** The fuel can is asked for only where the wreck lies below layer 1's floor (#2439). */
+    private static void onlyADeepWreckAsksForAFullCan(ClientGameTestContext context) {
+        int floor = context.computeOnClient(client -> LayerChain.topDepth(Objects.requireNonNull(client.level), 2));
+        for (int depth : new int[] {floor, floor + 1}) {
+            HangarView.Lost mole =
+                    lost(Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(300, 300, depth, false));
+            context.setScreen(
+                    () -> new HangarWriteOffScreen(view(HangarViews.losing(List.of(mole), Optional.empty()))));
+            HangarWriteOffScreen screen =
+                    context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
+            String terms = context.computeOnClient(client -> said(screen));
+            ClientChecks.require(
+                    (terms.contains("TOWED HOME") || terms.contains("TOW IT HOME"))
+                            && terms.contains("FULL FUEL CAN") == (depth > floor),
+                    "a wreck " + depth + " m down, layer 1's floor at " + floor + " m, reads: " + terms);
         }
     }
 

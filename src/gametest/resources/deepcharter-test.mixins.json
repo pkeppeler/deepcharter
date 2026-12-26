@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BatchKeyMixin",
+    "ChunkHolderAccess",
     "ChunkHolderLightSuppressMixin",
     "ChunkMapAccess",
     "ChunkMapSaveMixin",
@@ -38,6 +39,7 @@
     "ClientGameTestImplMixin",
     "ClientLevelEntityStorageAccess",
     "ClientPacketListenerMixin",
+    "DrifterPuffsProbeMixin",
     "DrifterRendererMixin",
     "EntityRenderStateMixin",
     "GameRendererHandsMixin",

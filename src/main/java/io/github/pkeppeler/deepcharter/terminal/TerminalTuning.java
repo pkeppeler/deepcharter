@@ -8,7 +8,8 @@ package io.github.pkeppeler.deepcharter.terminal;
  *                     at it. A seated player also needs the pod within {@code parkedRadius}
  *                     ({@link Terminals#inReach})
  * @param parkedRadius blocks from the middle of a terminal block to a pod's position within which the pod counts as parked at
- *                     the terminal, for every pod terminal
+ *                     the terminal, for every pod terminal but the hangar console, which serves those at its bay
+ *                     ({@code Hangar#podsAtBay})
  */
 public record TerminalTuning(double maxDistance, double parkedRadius) {
     public static final TerminalTuning DEFAULT = new TerminalTuning(6.0, 8.0);

@@ -702,6 +702,37 @@ public final class Hangar {
     }
 
     /**
+     * The pods that are the console's at {@code console}, to paint, to offer on its pod switch and to move parts to or
+     * from (#2439): those in a flat box over the places of the bay or one over those before its door, each as high
+     * above and below the floor as {@link #inBay} allows. The boxes hold the middle of the bay, which is no place.
+     */
+    static List<PodEntity> podsAtBay(ServerLevel level, BlockPos console) {
+        BlockPos anchor = console.subtract(CONSOLE_OFFSET);
+        List<AABB> areas = Stream.of(anchor, anchor.offset(BEFORE_BAY, 0, 0))
+                .map(middle -> {
+                    AABB held = Chassis.drawn().stream()
+                            .flatMap(chassis ->
+                                    places(level, middle, chassis).stream().map(place -> boxAt(place, chassis)))
+                            .reduce(AABB::minmax)
+                            .orElseThrow();
+                    return new AABB(
+                            held.minX,
+                            middle.getY() - BAY_HEIGHT,
+                            held.minZ,
+                            held.maxX,
+                            middle.getY() + BAY_HEIGHT,
+                            held.maxZ);
+                })
+                .toList();
+        // entity-query: the areas lie within 24 blocks of the console the player stands within reach of, inside the
+        // entity-ticking distance that EntityQueryAuditTest measures; a miss refuses before anything is spent or moved
+        return level.getEntitiesOfClass(
+                PodEntity.class,
+                areas.stream().reduce(AABB::minmax).orElseThrow(),
+                pod -> areas.stream().anyMatch(area -> area.contains(pod.position())));
+    }
+
+    /**
      * A free place in the bay for a new pod of {@code chassis}, the nearest to the anchor first; empty when the bay is
      * full. The places are a bore width and {@link HangarTuning#slotGap()} apart, and a place is free when a pod's box
      * fits there clear of blocks and of other pods. Under a roof with a hatch (#2279) they stand on a ring round it,
@@ -956,8 +987,9 @@ public final class Hangar {
                         LoadedBlocks.isLoaded(level, BlockPos.containing(slot)) && fits(level, slot, chassis, ignored));
     }
 
-    /** Every place of the bay for {@code chassis}, in the order they are filled. */
-    private static List<Vec3> places(ServerLevel level, BlockPos anchor, Chassis chassis) {
+    /** Every place of the bay for {@code chassis}, taken or not, in the order they are filled. */
+    // test-seam: HangarPodReachTest walks every place, those something already stands on too
+    public static List<Vec3> places(ServerLevel level, BlockPos anchor, Chassis chassis) {
         HangarTuning tuning = HangarTuning.DEFAULT;
         int spacing = chassis.boreWidth() + tuning.slotGap();
         Vec3 middle = Vec3.atBottomCenterOf(anchor);

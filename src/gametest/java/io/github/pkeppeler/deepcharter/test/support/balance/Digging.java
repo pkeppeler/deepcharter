@@ -58,7 +58,8 @@ final class Digging {
                 zoneRows - rowsInZone,
                 walls,
                 luck,
-                ground.prices());
+                ground.prices(),
+                ground.ballast());
         rowsInZone += dive.rows();
         walls = dive.wallsLeft();
         if (rowsInZone >= zoneRows && walls < 1) {
@@ -82,6 +83,17 @@ final class Digging {
      * @param harm       hull points that the rock takes from a dive, on average
      */
     record Work(double dives, double minutes, double dollars, double wrecked, double spare, double harm) {
+        /** What comes of {@code dives}, dug {@link #STARTS} times over. */
+        private static Work of(List<Dive> dives) {
+            return new Work(
+                    dives.size() / (double) STARTS,
+                    dives.stream().mapToDouble(Dive::seconds).sum() / 60 / STARTS,
+                    dives.stream().mapToDouble(Dive::net).sum() / STARTS,
+                    dives.stream().mapToDouble(Dive::wreck).average().orElseThrow(),
+                    dives.stream().mapToDouble(Dive::spare).average().orElseThrow(),
+                    dives.stream().mapToDouble(Dive::harm).average().orElseThrow());
+        }
+
         double dollarsAMinute() {
             return dollars / minutes;
         }
@@ -91,11 +103,16 @@ final class Digging {
         }
     }
 
-    /** A layer as one kind of pilot finds it: what a pod's {@link Work} there depends on. */
-    record Ground(Pilot pilot, int layer, List<ZoneOre> zones, Prices prices) {
+    /**
+     * A layer as one kind of pilot finds it: what a pod's {@link Work} there depends on.
+     *
+     * @param ballast what every pod weighs more than it does, 0 but where a test asks what weight costs
+     */
+    record Ground(Pilot pilot, int layer, List<ZoneOre> zones, Prices prices, double ballast) {
+        /** With nothing to hurt a pod, and no ballast: what a pod is measured against. */
         Ground withoutDanger() {
             return new Ground(
-                    pilot, layer, zones.stream().map(ZoneOre::withoutDanger).toList(), prices);
+                    pilot, layer, zones.stream().map(ZoneOre::withoutDanger).toList(), prices, 0);
         }
     }
 
@@ -104,28 +121,33 @@ final class Digging {
         return fit.works().computeIfAbsent(ground, asked -> work(fit, asked));
     }
 
-    /**
-     * Each zone is dug from its top {@link #STARTS} times over, each time a part of a dive further down. The last dive
-     * of a zone is a short one, and how short is chance: without this a pod that lifts a twentieth more could seem to
-     * earn a tenth more, or nothing.
-     */
     private static Work work(RealPods.Fit fit, Ground ground) {
         List<Dive> dives = new ArrayList<>();
         for (int zone = 0; zone < ground.zones().size(); zone++) {
-            double rows = new Digging(ground, zone, 0).dive(fit, null).rows();
-            for (int start = 0; start < STARTS; start++) {
-                Digging digging = new Digging(ground, zone, rows * start / STARTS);
-                for (int dive = 0; dive < MOST_DIVES && !digging.done; dive++) {
-                    dives.add(digging.dive(fit, null));
-                }
+            dives.addAll(dives(fit, ground, zone));
+        }
+        return Work.of(dives);
+    }
+
+    /** What {@code fit} makes of one zone of {@code ground}. */
+    static Work wholeZone(RealPods.Fit fit, Ground ground, int zone) {
+        return Work.of(dives(fit, ground, zone));
+    }
+
+    /**
+     * A zone is dug from its top {@link #STARTS} times over, each time a part of a dive further down. The last dive
+     * of a zone is a short one, and how short is chance: without this a pod that lifts a twentieth more could seem to
+     * earn a tenth more, or nothing.
+     */
+    private static List<Dive> dives(RealPods.Fit fit, Ground ground, int zone) {
+        List<Dive> dives = new ArrayList<>();
+        double rows = new Digging(ground, zone, 0).dive(fit, null).rows();
+        for (int start = 0; start < STARTS; start++) {
+            Digging digging = new Digging(ground, zone, rows * start / STARTS);
+            for (int dive = 0; dive < MOST_DIVES && !digging.done; dive++) {
+                dives.add(digging.dive(fit, null));
             }
         }
-        return new Work(
-                dives.size() / (double) STARTS,
-                dives.stream().mapToDouble(Dive::seconds).sum() / 60 / STARTS,
-                dives.stream().mapToDouble(Dive::net).sum() / STARTS,
-                dives.stream().mapToDouble(Dive::wreck).average().orElseThrow(),
-                dives.stream().mapToDouble(Dive::spare).average().orElseThrow(),
-                dives.stream().mapToDouble(Dive::harm).average().orElseThrow());
+        return dives;
     }
 }

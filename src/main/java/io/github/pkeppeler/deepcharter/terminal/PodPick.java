@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -25,6 +26,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
@@ -74,6 +76,15 @@ public final class PodPick {
     /** Each player's active pod, by player UUID. Server thread only. */
     private static final Map<UUID, UUID> ACTIVE = new HashMap<>();
 
+    /**
+     * A terminal type that serves other pods than those parked round it: of those {@code standing} finds for it, and
+     * never one that does not pass {@code only}.
+     */
+    private record Bay(
+            BiFunction<ServerLevel, BlockPos, List<PodEntity>> standing,
+            BiPredicate<PodEntity, Optional<Charter>> only) {}
+
+    private static final Map<Identifier, Bay> BAYS = new HashMap<>();
     private static final Set<Identifier> TYPES = new HashSet<>();
     private static final Map<Identifier, BiPredicate<PodEntity, Optional<Charter>>> WORKS_ON = new HashMap<>();
 
@@ -102,6 +113,18 @@ public final class PodPick {
         register(type);
     }
 
+    /**
+     * As {@link #register(TerminalType)}, for a terminal that serves the pods {@code standing} finds, in place of
+     * those round it, and never serves or offers one that does not pass {@code only}.
+     */
+    public static void registerWithBay(
+            TerminalType type,
+            BiFunction<ServerLevel, BlockPos, List<PodEntity>> standing,
+            BiPredicate<PodEntity, Optional<Charter>> only) {
+        BAYS.put(type.id(), new Bay(standing, only));
+        register(type);
+    }
+
     /** Whether {@code type} acts on a parked pod, by {@link #register}. */
     static boolean serves(TerminalType type) {
         return TYPES.contains(type.id());
@@ -112,13 +135,13 @@ public final class PodPick {
      * that they may use.
      */
     public static Optional<PodEntity> served(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
-        List<PodEntity> parked = Terminals.parkedPods(player.level(), pos, charter);
+        List<PodEntity> parked = parked(player, pos, charter);
         return pick(player, parked, offered(player, pos, parked, charter));
     }
 
     /** What the screen of the terminal at {@code pos} offers {@code player}. */
     static PodChoice choice(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
-        List<PodEntity> parked = Terminals.parkedPods(player.level(), pos, charter);
+        List<PodEntity> parked = parked(player, pos, charter);
         List<PodEntity> pods = offered(player, pos, parked, charter);
         return new PodChoice(
                 pods.stream()
@@ -133,19 +156,40 @@ public final class PodPick {
                 pick(player, parked, pods).map(Entity::getUUID));
     }
 
+    /** The pods parked for the terminal at {@code pos} that {@code charter} may use. */
+    private static List<PodEntity> parked(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
+        return forType(BAYS, player, pos)
+                .map(bay -> Terminals.parkedAmong(bay.standing().apply(player.level(), pos), pos, charter))
+                .orElseGet(() -> Terminals.parkedPods(player.level(), pos, charter));
+    }
+
+    /** The pods of {@code parked} the terminal at {@code pos} may serve at all. */
+    private static List<PodEntity> allowed(
+            ServerPlayer player, BlockPos pos, List<PodEntity> parked, Optional<Charter> charter) {
+        return forType(BAYS, player, pos)
+                .map(bay -> parked.stream()
+                        .filter(pod -> bay.only().test(pod, charter))
+                        .toList())
+                .orElse(parked);
+    }
+
     /** The pods of {@code parked} the terminal at {@code pos} can work on, or all of them when it can on none. */
     private static List<PodEntity> offered(
             ServerPlayer player, BlockPos pos, List<PodEntity> parked, Optional<Charter> charter) {
-        BiPredicate<PodEntity, Optional<Charter>> worksOn =
-                player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
-                        ? WORKS_ON.get(terminal.type().id())
-                        : null;
-        if (worksOn == null) {
-            return parked;
-        }
-        List<PodEntity> fit =
-                parked.stream().filter(pod -> worksOn.test(pod, charter)).toList();
-        return fit.isEmpty() ? parked : fit;
+        List<PodEntity> allowed = allowed(player, pos, parked, charter);
+        return forType(WORKS_ON, player, pos)
+                .map(worksOn -> allowed.stream()
+                        .filter(pod -> worksOn.test(pod, charter))
+                        .toList())
+                .filter(fit -> !fit.isEmpty())
+                .orElse(allowed);
+    }
+
+    /** What {@code byType} holds for the type of the terminal at {@code pos}. */
+    private static <T> Optional<T> forType(Map<Identifier, T> byType, ServerPlayer player, BlockPos pos) {
+        return player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
+                ? Optional.ofNullable(byType.get(terminal.type().id()))
+                : Optional.empty();
     }
 
     /** The pod of {@code pods} to serve {@code player}. Drops their active pod once it is not {@code parked}. */
@@ -174,7 +218,13 @@ public final class PodPick {
         Optional<UUID> wanted = context.args().getString(POD_KEY).flatMap(PodPick::parse);
         ServerPlayer player = context.player();
         if (wanted.isEmpty()
-                || named(Terminals.parkedPods(player.level(), context.pos(), context.charter()), wanted.get())
+                || named(
+                                allowed(
+                                        player,
+                                        context.pos(),
+                                        parked(player, context.pos(), context.charter()),
+                                        context.charter()),
+                                wanted.get())
                         .isEmpty()) {
             return Optional.of(Component.translatable("deepcharter.terminal.refusal.pod_not_parked"));
         }
