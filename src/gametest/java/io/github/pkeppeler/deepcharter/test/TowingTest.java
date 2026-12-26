@@ -1727,7 +1727,7 @@ public class TowingTest {
                 .orElseThrow(() -> failure(helper, "the saved pod did not load"));
     }
 
-    /** Clears a shaft, {@code half} blocks each way from its middle, through the floor of layer 1 into a pocket under it. */
+    /** Clears a shaft, {@code half} blocks each way from its middle, from layer 1 into a pocket under its floor. */
     private static void openShaft(ServerLevel level, double x, double z, int half) {
         BlockPos column = BlockPos.containing(x, 0, z);
         RoomCarver.carvePocketBelow(

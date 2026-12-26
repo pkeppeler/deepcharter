@@ -40,8 +40,8 @@ import net.minecraft.world.phys.Vec3;
  * is never locked out, and neither is one whose find fell into the void or was lost in a crash before it was restored.
  * A charter has had its Hauler once one is registered to it; from then on a loss is priced by its depth (ADR 0250).
  *
- * <p>The first is HAULER-0009 ({@link Serials#FAMOUS_HAULER}), and so is each one set once it is lost, until that number is registered.
- * A later one is set only while nobody is near enough to see it come.
+ * <p>The first is HAULER-0009 ({@link Serials#FAMOUS_HAULER}), and so is each one set once it is lost, until that
+ * number is registered. A later one is set only while nobody is near enough to see it come.
  */
 public final class ConvoyWreck {
     /**
