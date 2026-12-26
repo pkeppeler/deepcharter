@@ -53,6 +53,8 @@ abstract class HangarAskScreen extends TerminalViewScreen {
     private Optional<UUID> asking = Optional.empty();
 
     private boolean confirmLocked;
+    /** True from a press until its answer: a double click asks or confirms once. */
+    private boolean pressed;
     /** True when the server may hold a first press from this screen. */
     private boolean mayBeArmed;
     /** Where the line that says how long the second press may still come stands, over the buttons. */
@@ -107,6 +109,7 @@ abstract class HangarAskScreen extends TerminalViewScreen {
     @Override
     protected void update(TerminalView newer) {
         view = newer;
+        pressed = false;
         readAsked();
         rebuildWidgets();
     }
@@ -163,11 +166,13 @@ abstract class HangarAskScreen extends TerminalViewScreen {
         boolean confirms = asks(pod);
         confirmLocked = confirms && locked();
         CrtButton button =
-                new CrtButton(x, y, contentRight(MARGIN) - x, BUTTON_HEIGHT, confirms ? confirm : ask, pressed -> {
+                new CrtButton(x, y, contentRight(MARGIN) - x, BUTTON_HEIGHT, confirms ? confirm : ask, self -> {
                     mayBeArmed = true;
+                    pressed = true;
+                    self.active = false;
                     send(confirms ? second : first, pod);
                 });
-        button.active = !confirmLocked;
+        button.active = !confirmLocked && !pressed;
         keep(Kept.ASK, button);
     }
 

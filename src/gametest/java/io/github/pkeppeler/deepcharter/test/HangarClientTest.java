@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -55,6 +56,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -605,7 +607,21 @@ public class HangarClientTest implements FabricClientGameTest {
         press(context, fresh, "SCRAP " + serial);
         // tick-wait: the server ignores a second press this soon after the first, as a double click
         context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
-        press(context, fresh, "CONFIRM: SCRAP " + serial);
+        // A double click confirms once: the second would be refused, beside the news of the first (#2431).
+        awaitButton(context, fresh, "CONFIRM: SCRAP " + serial);
+        double[] at = context.computeOnClient(client -> {
+            Button confirm = button(fresh, "CONFIRM: SCRAP " + serial).orElseThrow();
+            return new double[] {confirm.getX() + confirm.getWidth() / 2.0, confirm.getY() + confirm.getHeight() / 2.0};
+        });
+        ClientCursor.moveTo(context, at[0], at[1]);
+        context.runOnClient(client -> {
+            for (int action : new int[] {
+                InputConstants.PRESS, InputConstants.RELEASE, InputConstants.PRESS, InputConstants.RELEASE
+            }) {
+                client.mouseHandler.onButton(
+                        client.getWindow().handle(), new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0), action);
+            }
+        });
         awaitSaid(context, fresh, serial + " scrapped");
         ClientChecks.require(
                 context.computeOnClient(client -> button(fresh, "BACK").isPresent()
@@ -613,6 +629,10 @@ public class HangarClientTest implements FabricClientGameTest {
                         && !said(fresh).contains("WRITE YOURS OFF")),
                 "after a scrap there is nothing to cancel or to write off: "
                         + context.computeOnClient(client -> said(fresh)));
+        // tick-wait: a second press would have been answered by now
+        context.waitTicks(20);
+        ClientChecks.require(
+                context.computeOnClient(client -> fresh.refusal().isEmpty()), "a scrap that was done refuses nothing");
         ClientChecks.require(
                 server.computeOnServer(world -> Hangar.podOf(world, wreck).isEmpty()),
                 "the confirmed scrap should have taken the wreck");
