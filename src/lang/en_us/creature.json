@@ -1,7 +1,7 @@
 {
   "creature.deepcharter.undertow_short": "The charge bursts short of it.",
   "creature.deepcharter.undertow_over_no_charter": "The Undertow goes down into the deep water. What it lay round goes only to a charter: sign on at the contract terminal.",
-  "creature.deepcharter.undertow_elsewhere": "The Undertow is awake %s m %s of here. Drive it down there first.",
+  "creature.deepcharter.undertow_elsewhere": "The Undertow is awake %s m %s of here. Drive it down first.",
   "creature.deepcharter.undertow_no_charter": "Only a charter can take it. Sign on at the contract terminal.",
   "creature.deepcharter.undertow_back": "The Undertow stirs again. Blows left to drive it down: %s",
   "entity.deepcharter.tally": "Tally",

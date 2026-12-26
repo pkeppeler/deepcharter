@@ -110,8 +110,11 @@ public class UndertowSeatsScenario extends EvidenceScenario {
 
     /** Whoever flies when it first wakes has the whole lesson in the chat. */
     private void isTaught(ClientGameTestContext context, TwoPlayerServer two, Vec3 place) {
-        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(true));
         board(context, two, place, PodSeat.PILOT);
+        two.server().runOnServer(server -> Undertow.sleep(level(server), place));
+        context.waitTicks(100); // tick-wait: the town's and the seat's own lines have come
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(true));
+        two.server().runOnServer(server -> Undertow.wake(level(server), BlockPos.containing(place)));
         context.waitTicks(20); // tick-wait: the lesson reaches the chat
         small(context, "undertow-seats-0-the-lesson-at-320");
     }

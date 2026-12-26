@@ -61,7 +61,7 @@ creature.deepcharter.undertow_circles
 creature.deepcharter.undertow_coils
 creature.deepcharter.undertow_cut  Left Control
 creature.deepcharter.undertow_cut_free  27
-creature.deepcharter.undertow_elsewhere  144  NW
+creature.deepcharter.undertow_elsewhere  144 | NW
 creature.deepcharter.undertow_fire
 creature.deepcharter.undertow_gathers
 creature.deepcharter.undertow_guards  3
