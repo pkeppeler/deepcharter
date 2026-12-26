@@ -3,12 +3,15 @@ package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.DoubleClickHold;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
@@ -26,6 +29,9 @@ import org.jspecify.annotations.Nullable;
 public final class RecipeConsoleScreen extends Screen {
     /** A press that asked to go back: off the console, or on its title, which puts the console away too. */
     private record BackOnRelease(int button, boolean putAway) {}
+
+    /** How far the pointer may drift between the two clicks of a double click, on each side. */
+    private static final int HELD_SLACK = 4;
 
     private final @Nullable Screen parent;
     private final CatalogueState state;
@@ -149,9 +155,13 @@ public final class RecipeConsoleScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        long millis = Util.getMillis();
+        if (DoubleClickHold.holds(event.x(), event.y(), millis)) {
+            return true;
+        }
         CatalogueLayout.Console now = layout;
         if (now == null || state.lookup() == null || !now.casing().contains(event.x(), event.y())) {
-            backOnRelease = new BackOnRelease(event.button(), false);
+            leaveOnRelease(event, false, millis);
             return true;
         }
         RecipeConsole.Hit hit = console.hitAt(now.card(), event.x(), event.y());
@@ -167,11 +177,23 @@ public final class RecipeConsoleScreen extends Screen {
         switch (console.controlAt(now.card(), event.x(), event.y())) {
             case BACK -> state.back();
             case STAR -> console.toggleStar();
-            case TITLE -> backOnRelease = new BackOnRelease(event.button(), true);
+            case TITLE -> leaveOnRelease(event, true, millis);
             // No grid to fill here, and no sheet to open over a screen that is not the catalogue's.
             case SPEC, FILL, NONE -> {}
         }
         return true;
+    }
+
+    /** Leaves when the button comes up, and holds the spot, which is no button's, against a second click. */
+    private void leaveOnRelease(MouseButtonEvent event, boolean putAway, long millis) {
+        backOnRelease = new BackOnRelease(event.button(), putAway);
+        DoubleClickHold.hold(
+                new ScreenRectangle(
+                        (int) event.x() - HELD_SLACK,
+                        (int) event.y() - HELD_SLACK,
+                        2 * HELD_SLACK + 1,
+                        2 * HELD_SLACK + 1),
+                millis);
     }
 
     /**
