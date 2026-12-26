@@ -33,9 +33,9 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "wreck-locator-home" (#2573): a charter's wreck waits in the hangar, towed home, and a second one of
- * theirs lies lost 70 m east of the console. From a Mole across the bay the locator passes over the parked one and reads
- * the lost one. A second still shows the parked one on foot, since the bay is too dark from the cockpit.
+ * Evidence scenario "wreck-locator-home" (#2573): a charter's wreck waits in the hangar, towed home, and a second one
+ * of theirs lies lost 70 m east of the console. From a Mole across the bay the locator passes over the parked one and
+ * reads the lost one. A second still shows the parked one on foot, since the bay is too dark from the cockpit.
  */
 public class WreckLocatorHomeScenario extends EvidenceScenario {
     /** Blocks east of the console, well past its reach. */
