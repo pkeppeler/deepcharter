@@ -29,13 +29,13 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The operator's panel (#2164, #923), at the left of the screen, and the mark where a shot would land, both drawn
- * only for the player in a Badger's operator seat. The panel says which charge, flare or decoy the launcher holds, how
- * many are left in the pack and what a flare or a decoy does, whether it is ready, reloading or would refuse the shot and why ({@link ChargeLauncher#aim}, the sum the
- * server makes), and what to press or where to aim instead. The mark stands at the landing place, since the chase view
- * has no crosshair and a charge falls as it flies. The panel stands where the navigator's sonar scope does, a seat the
- * same rider cannot hold at once, and wears the scope's look ({@link SonarLook}). It is as wide as the widest line it
- * can show, so it never changes size as the aim moves.
+ * The operator's panel (#2164, #923), at the left of the screen, and the mark where a shot would land, both drawn only
+ * for the player in a Badger's operator seat. The panel says which charge, flare or decoy the launcher holds, how many
+ * are left in the pack and what a flare or a decoy does, whether it is ready, reloading or would refuse the shot and why
+ * ({@link ChargeLauncher#aim}, the sum the server makes), and what to press or where to aim instead. The mark stands at
+ * the landing place, since the chase view has no crosshair and a shot falls as it flies. The panel stands where the
+ * navigator's sonar scope does, a seat the same rider cannot hold at once, and wears the scope's look ({@link
+ * SonarLook}). It is as wide as the widest line it can show, so it never changes size as the aim moves.
  */
 public final class OperatorHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "operator");
@@ -159,10 +159,12 @@ public final class OperatorHud {
     private static Component fire(Consumable item) {
         ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
         if (item == Consumable.THROWN_FLARE) {
-            return Component.translatable(FIRE_FLARE, USE, seconds(tuning.flare().burnTicks()));
+            return Component.translatable(
+                    FIRE_FLARE, USE, seconds(tuning.flare().burnTicks()));
         }
         if (item == Consumable.THROWN_DECOY) {
-            return Component.translatable(FIRE_DECOY, USE, seconds(tuning.decoy().noiseTicks()));
+            return Component.translatable(
+                    FIRE_DECOY, USE, seconds(tuning.decoy().noiseTicks()));
         }
         return Component.translatable(FIRE, USE);
     }
@@ -186,8 +188,7 @@ public final class OperatorHud {
         String key = "hud.deepcharter.operator.loaded." + item.itemId().getPath();
         ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
         if (item == Consumable.THROWN_FLARE) {
-            return Component.translatable(
-                    key, left, Math.round(tuning.flare().keepOffBlocks()));
+            return Component.translatable(key, left, Math.round(tuning.flare().keepOffBlocks()));
         }
         if (item == Consumable.THROWN_DECOY) {
             return Component.translatable(key, left, Math.round(tuning.decoy().pullBlocks()));

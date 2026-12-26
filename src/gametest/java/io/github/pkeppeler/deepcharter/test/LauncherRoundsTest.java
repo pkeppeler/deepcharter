@@ -5,7 +5,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
-import io.github.pkeppeler.deepcharter.creature.FootGrips;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -26,7 +25,6 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.ThrowRoom;
-import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -132,7 +130,7 @@ public class LauncherRoundsTest {
         return aim;
     }
 
-    /** A Badger's operator fires a flare: it stands where the panel said, and Moloch's things keep off what it lights. */
+    /** A Badger's operator fires a flare: it stands where the panel said, and Moloch's things keep off its light. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aFiredFlareStandsWhereThePanelSaidAndKeepsMolochsThingsOff(GameTestHelper helper) {
         PodEntity[] pod = {null};
@@ -200,7 +198,8 @@ public class LauncherRoundsTest {
                 }
             } else if (landedAt[0] > 0) {
                 int since = room.ticks() - landedAt[0];
-                boolean called = DrawSources.noiseTarget(room.level(), drifter, drill).equals(decoy[0]);
+                boolean called =
+                        DrawSources.noiseTarget(room.level(), drifter, drill).equals(decoy[0]);
                 if (since < noise - 2) {
                     expect(helper, !room.kits().isEmpty() && called, "it fell silent %d ticks after landing", since);
                 } else if (since > noise + 5) {
@@ -399,11 +398,7 @@ public class LauncherRoundsTest {
                         for (Consumable item : Consumable.values()) {
                             boolean cooling = operator.getCooldowns()
                                     .isOnCooldown(RepairRegistry.item(item).getDefaultInstance());
-                            expect(
-                                    helper,
-                                    !ChargeLauncher.takes(item) || cooling,
-                                    "%s should be reloading",
-                                    item);
+                            expect(helper, !ChargeLauncher.takes(item) || cooling, "%s should be reloading", item);
                         }
                         expect(
                                 helper,

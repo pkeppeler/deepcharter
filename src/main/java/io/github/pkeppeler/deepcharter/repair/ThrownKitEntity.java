@@ -463,8 +463,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         if (stand.isPresent()) {
             BlockPos spot = stand.get();
             level.setBlock(spot, RepairRegistry.FLARE_LIGHT.defaultBlockState(), Block.UPDATE_ALL);
-            level.scheduleTick(
-                    spot, RepairRegistry.FLARE_LIGHT, tuning.flare().burnTicks());
+            level.scheduleTick(spot, RepairRegistry.FLARE_LIGHT, tuning.flare().burnTicks());
             DrawSources.addFlare(
                     level,
                     spot,

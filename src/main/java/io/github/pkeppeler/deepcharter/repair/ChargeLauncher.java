@@ -125,9 +125,7 @@ public final class ChargeLauncher {
 
     /** Whether a use of {@code item} by {@code player} fires it: from the operator's seat. */
     static boolean fires(Player player, Consumable item) {
-        return takes(item)
-                && player.getVehicle() instanceof PodEntity pod
-                && PodSeat.isOperator(pod, player);
+        return takes(item) && player.getVehicle() instanceof PodEntity pod && PodSeat.isOperator(pod, player);
     }
 
     /**
