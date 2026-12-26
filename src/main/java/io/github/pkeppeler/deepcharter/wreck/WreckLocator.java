@@ -31,7 +31,8 @@ import net.minecraft.world.phys.AABB;
  * The wreck locator (#1676), a pod part that points to the nearest wreck in its reach: where it bears and how far up or
  * down it lies. Tier 1 finds the wrecks of the pod's own charter and nobody's, tier 2 any, and says what is in its hold
  * (reaches in {@link WreckTuning}). It never points to the story Prospector, PROSPECTOR-0002, which the Notes lead to,
- * nor to the wreck on the pod's own cable, nor to one that is at home ({@link WreckEvents#AT_HOME}).
+ * nor to the wreck on the pod's own cable, nor to an unowned one on another crew's cable, nor to one that is at home
+ * ({@link WreckEvents#AT_HOME}).
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
  * were last seen, and the wreck sites and the Badger's shrine in ground nobody has visited, which the world's seed
@@ -212,11 +213,13 @@ public final class WreckLocator {
                         own,
                         PodComponents.registration(wreck).map(PodComponents.Registration::owner),
                         WreckSightings.Sighting.unclaimable(wreck));
-                nearest.consider(
-                        wreck.blockPosition(),
-                        whose,
-                        Optional.of(wreck.chassis().id()),
-                        () -> WreckHold.of(wreck));
+                if (whose != Whose.NOBODY || !onAnotherCrewsCable(level, own, wreck)) {
+                    nearest.consider(
+                            wreck.blockPosition(),
+                            whose,
+                            Optional.of(wreck.chassis().id()),
+                            () -> WreckHold.of(wreck));
+                }
             }
         }
         WreckSightings.readable(server).ifPresent(sightings -> {
@@ -237,6 +240,25 @@ public final class WreckLocator {
             nearest.consider(site.at(), Whose.NOBODY, Optional.of(site.chassis().id()), () -> WreckHold.UNKNOWN);
         }
         return nearest.reading();
+    }
+
+    /**
+     * Whether a pod of another crew has {@code wreck} on its cable: for an unowned wreck only that crew can take it off.
+     * A wreck that is not loaded has no cable on record, so it is not asked.
+     */
+    private static boolean onAnotherCrewsCable(ServerLevel level, Optional<CharterId> own, PodEntity wreck) {
+        return PodTowing.towerId(wreck)
+                // entity-query: a tower that is not loaded has no crew to read, and the wreck is shown, which gates
+                // nothing
+                .map(level::getEntity)
+                .filter(tower -> tower instanceof PodEntity pod
+                        && whose(
+                                        level.getServer(),
+                                        own,
+                                        PodComponents.registration(pod).map(PodComponents.Registration::owner),
+                                        false)
+                                == Whose.OTHER)
+                .isPresent();
     }
 
     /** A wreck whose saved parts cannot be read is not anyone's to take, so it is {@link Whose#OTHER}. */
