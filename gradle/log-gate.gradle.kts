@@ -1,7 +1,6 @@
-// Run-log gate (#1561): playtests found missing particle textures (#1297) and vanilla's force-send line (#1295) days late because nothing
-// read the log. runGameTest and runClientGameTest are each finalized by a scan of their run's logs, so it runs whether the tests passed or
-// not and Gradle shows both failures. A line of src/gametest/resources/log-gate-markers.txt fails it unless gradle/log-gate-allow.txt (its
-// header has the format) names it.
+// Run-log gate (#1561): runGameTest and runClientGameTest are each finalized by a scan of their run's logs, so it runs whether the tests
+// passed or not and Gradle shows both failures. A line of src/gametest/resources/log-gate-markers.txt fails it unless
+// gradle/log-gate-allow.txt (its header has the format) names it.
 //
 // The run's logs/ is deleted before the run task, so every file there is this run's: latest.log, and the dated *.log.gz that Minecraft's log4j
 // rolls it into at midnight. debug.log holds the same lines and is not read. Only Minecraft's own lines count (a test that quotes one logs
@@ -204,21 +203,19 @@ fun scanAfter(runTask: String, runDir: String, clientRun: Boolean, narrowedBy: L
 		val markerList = file(LogGate.MARKER_LIST)
 		val testSources = fileTree("src/gametest/java") { include("**/*.java") }
 		val modJson = layout.buildDirectory.file("generated/gametest-resources/fabric.mod.json")
-		val narrowed = narrowedBy
-		val testFilter = filter
-		val client = clientRun
 		doLast {
 			val logs = logDir.get().asFile
-			val full = narrowed.all { it.getOrElse("").isEmpty() } && testFilter?.getOrElse("").isNullOrEmpty()
+			val filtered = !filter?.getOrElse("").isNullOrEmpty()
+			val full = !filtered && narrowedBy.all { it.getOrElse("").isEmpty() }
 			val json = modJson.get().asFile
-			val selected = if (client || !testFilter?.getOrElse("").isNullOrEmpty() || !json.isFile) {
+			val selected = if (clientRun || filtered || !json.isFile) {
 				emptySet()
 			} else {
 				val entrypoints = (JsonSlurper().parse(json) as Map<*, *>)["entrypoints"] as Map<*, *>
 				(entrypoints["fabric-gametest"] as List<*>).map { (it as String).substringAfterLast('.') }.toSet()
 			}
 			val sources = testSources.files.associate { it.nameWithoutExtension to it.readText() }
-			val outcome = LogGate.judge(logs, allowList, markerList, sources, client, full, selected)
+			val outcome = LogGate.judge(logs, allowList, markerList, sources, clientRun, full, selected)
 			outcome.stale.forEach { logger.warn(it) }
 			if (outcome.failures.isNotEmpty()) throw GradleException(LogGate.failureMessage(logs, outcome.failures))
 		}
