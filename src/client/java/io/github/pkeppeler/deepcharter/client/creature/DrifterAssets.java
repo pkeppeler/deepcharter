@@ -124,8 +124,12 @@ public final class DrifterAssets {
             }
         }
         return new Motions(
-                new DrifterMotion(held.getAsJsonObject(swell(variant))),
-                new DrifterMotion(held.getAsJsonObject(burst(variant))),
-                new DrifterMotion(held.getAsJsonObject(flicker(variant))));
+                motion(animationFile, held, swell(variant)),
+                motion(animationFile, held, burst(variant)),
+                motion(animationFile, held, flicker(variant)));
+    }
+
+    private static DrifterMotion motion(Identifier file, JsonObject held, String name) {
+        return new DrifterMotion(name + " in " + file, held.getAsJsonObject(name));
     }
 }
