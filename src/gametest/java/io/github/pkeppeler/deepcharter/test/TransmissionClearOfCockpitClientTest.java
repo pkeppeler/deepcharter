@@ -143,7 +143,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
     private static volatile HudKeepClear.@Nullable Rect extra;
     /** A second part of the test's own, up beside {@link #extra}. */
     private static volatile HudKeepClear.@Nullable Rect unrelated;
-    /** The HUD frames drawn so far, counted by an element the test adds over the rest. */
+
     private static final AtomicInteger FRAMES = new AtomicInteger();
 
     @Override
@@ -361,9 +361,8 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
     }
 
     /**
-     * Waits for a HUD frame drawn from now on. The waypoint line answers for a GUI of the last frame's size as that
-     * frame laid it out (#2568), and a new GUI scale holds at once, before any frame at it: without this, a panel asked
-     * for on the old size is judged against a line laid out before there was one.
+     * Waits for a new HUD frame. Until one, the waypoint line answers for a GUI of the last frame's size as that frame
+     * laid it out (#2568), perhaps with no panel yet; a new GUI scale holds before any frame is drawn at it.
      */
     private static void awaitFrame(ClientGameTestContext context) {
         int before = FRAMES.get();
