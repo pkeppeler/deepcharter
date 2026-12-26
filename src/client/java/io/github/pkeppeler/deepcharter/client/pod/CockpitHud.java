@@ -35,6 +35,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Function;
+import java.util.function.IntUnaryOperator;
 import java.util.function.ToIntFunction;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -210,6 +211,12 @@ public final class CockpitHud {
     private static final int TICKS_PER_SECOND = 20;
 
     private static final String PUMP_TITLE = "deepcharter.fuel.short.pump";
+
+    /** The lang key of the plate's own row, the ore in the bay over its slots, which no plain readout has. */
+    private static final String TALLY = "hud.deepcharter.pod.tally_cargo";
+
+    private static final String HULL = "hud.deepcharter.pod.hull";
+    private static final String OVERLOADED_FALLS = "hud.deepcharter.pod.overloaded_falls";
 
     /** The lang key of every short name the FUEL tab can show besides FUEL, which the tab's size reads. */
     private static final List<String> SHORT_KEYS = List.of(
@@ -991,9 +998,7 @@ public final class CockpitHud {
         List<Row> rows = new ArrayList<>(List.of(new Row(List.of(new Cell(
                 new Line(
                         Component.translatable(
-                                "hud.deepcharter.pod.tally_cargo",
-                                pod.cargoUsed(),
-                                PodStats.of(pod).cargoSlots()),
+                                TALLY, pod.cargoUsed(), PodStats.of(pod).cargoSlots()),
                         look.cargoColor()),
                 Icon.CART)))));
         readout.stream().filter(line -> line.kind() != Kind.BASE).map(Row::of).forEach(rows::add);
@@ -1006,15 +1011,27 @@ public final class CockpitHud {
      * was. Then the least urgent warning goes, one at a time ({@link PodStatusHud#URGENCY}), and the last row counts
      * those gone, as {@code +2 MORE}. So the warning that says what to do about the worst danger is the last to go, and
      * everything comes back as soon as there is room.
+     *
+     * <p>The plain readout gives way by the same rule beside chat ({@link PodStatusHud}). Its standing values are rows
+     * too: they share rows like short warnings. Fuel, cargo and depth go before any warning. The hull, which no gauge
+     * shows there, goes only after what merely slows the pod ({@link #removalRank}).
      */
     public static List<Row> fitting(List<Row> rows, int maxRows, Font font, CockpitLook look) {
+        return fitting(rows, maxRows, font, look, row -> Integer.MAX_VALUE);
+    }
+
+    /**
+     * {@link #fitting}, with cells side by side on row {@code i} no wider than {@code room.applyAsInt(i)} pixels. While
+     * the row that counts those gone is wider than its room, one more goes; the last cell always stays.
+     */
+    public static List<Row> fitting(List<Row> rows, int maxRows, Font font, CockpitLook look, IntUnaryOperator room) {
         List<Row> kept = new ArrayList<>(rows);
         for (int i = kept.size() - 1; i > 0 && kept.size() > maxRows; i--) {
             if (kept.get(i).first().kind() == Kind.INFO) {
                 kept.remove(i);
             }
         }
-        if (kept.size() > maxRows && kept.getFirst().first().kind() == Kind.BASE) {
+        if (kept.size() > maxRows && kept.getFirst().first().hasKey(TALLY)) {
             kept.removeFirst();
         }
         if (kept.size() <= maxRows) {
@@ -1023,28 +1040,49 @@ public final class CockpitHud {
         int widest = kept.stream().mapToInt(row -> row.width(font, look)).max().orElse(0);
         List<Cell> cells =
                 new ArrayList<>(kept.stream().map(row -> row.cells().getFirst()).toList());
-        List<Row> packed = packed(cells, maxRows, widest, font, look);
+        List<Row> packed = packed(cells, maxRows, widest, font, look, room);
         int gone = 0;
-        while (packed.size() > maxRows && cells.size() > 1) {
+        while (cells.size() > 1 && (packed.size() > maxRows || countedRowTooWide(packed, gone, font, look, room))) {
+            // Of two that rank alike, standing values all of them, the later one goes.
             Cell least = cells.stream()
-                    .max(Comparator.comparingInt((Cell cell) -> cell.line().urgencyRank()))
+                    .reduce((a, b) -> removalRank(b.line()) >= removalRank(a.line()) ? b : a)
                     .orElseThrow();
             cells.remove(least);
             gone++;
-            packed = packed(cells, maxRows, widest, font, look);
+            packed = packed(cells, maxRows, widest, font, look, room);
         }
         if (gone > 0) {
-            Row last = packed.getLast();
-            List<Cell> counted = new ArrayList<>(last.cells());
-            Component more = Component.translatable("hud.deepcharter.pod.more", gone);
-            counted.add(new Cell(new Line(more, HudLook.current().podStatusColor()), null));
-            packed.set(packed.size() - 1, new Row(counted));
+            packed.set(packed.size() - 1, counted(packed.getLast(), gone));
         }
         return packed;
     }
 
+    /** Whether the row that counts the {@code gone} lines is wider than its room; false while none are counted. */
+    private static boolean countedRowTooWide(
+            List<Row> packed, int gone, Font font, CockpitLook look, IntUnaryOperator room) {
+        return gone > 0 && counted(packed.getLast(), gone).width(font, look) > room.applyAsInt(packed.size() - 1);
+    }
+
+    /** {@code row} with the count of the {@code gone} lines after it. */
+    private static Row counted(Row row, int gone) {
+        List<Cell> cells = new ArrayList<>(row.cells());
+        Component more = Component.translatable("hud.deepcharter.pod.more", gone);
+        cells.add(new Cell(new Line(more, HudLook.current().podStatusColor()), null));
+        return new Row(cells);
+    }
+
+    /**
+     * The order lines leave in, the highest first: {@link Line#urgencyRank}, doubled to leave a place between two
+     * warnings for the plain readout's hull line, just above the overload. The plate has no hull line: its gauge shows
+     * the hull.
+     */
+    private static int removalRank(Line line) {
+        return line.hasKey(HULL) ? 2 * PodStatusHud.URGENCY.indexOf(OVERLOADED_FALLS) - 1 : 2 * line.urgencyRank();
+    }
+
     /** A row for each of {@code cells}; the shortest then share rows until no more than {@code maxRows} are left. */
-    private static List<Row> packed(List<Cell> cells, int maxRows, int widest, Font font, CockpitLook look) {
+    private static List<Row> packed(
+            List<Cell> cells, int maxRows, int widest, Font font, CockpitLook look, IntUnaryOperator room) {
         List<Row> rows = new ArrayList<>(
                 cells.stream().map(cell -> new Row(List.of(cell))).toList());
         while (rows.size() > maxRows) {
@@ -1052,7 +1090,7 @@ public final class CockpitHud {
                     .filter(row -> row.cells().size() == 1)
                     .sorted(Comparator.comparingInt((Row row) -> row.width(font, look)))
                     .toList();
-            if (!shareOne(rows, shortest, widest, font, look)) {
+            if (!shareOne(rows, shortest, widest, font, look, room)) {
                 break;
             }
         }
@@ -1060,7 +1098,8 @@ public final class CockpitHud {
     }
 
     /** Moves the first of {@code movable} that fits beside another row there; false when none does. */
-    private static boolean shareOne(List<Row> rows, List<Row> movable, int widest, Font font, CockpitLook look) {
+    private static boolean shareOne(
+            List<Row> rows, List<Row> movable, int widest, Font font, CockpitLook look, IntUnaryOperator room) {
         for (Row moved : movable) {
             for (int i = 0; i < rows.size(); i++) {
                 Row host = rows.get(i);
@@ -1070,7 +1109,9 @@ public final class CockpitHud {
                 List<Cell> both = new ArrayList<>(host.cells());
                 both.addAll(moved.cells());
                 Row shared = new Row(both);
-                if (shared.width(font, look) <= widest) {
+                // The host moves up a row when the row it takes from stood above it.
+                int lands = rows.indexOf(moved) < i ? i - 1 : i;
+                if (shared.width(font, look) <= Math.min(widest, room.applyAsInt(lands))) {
                     rows.set(i, shared);
                     rows.remove(moved);
                     return true;
@@ -1163,7 +1204,7 @@ public final class CockpitHud {
         return Math.max(1, room / rowPitch(font));
     }
 
-    private static int rowPitch(Font font) {
+    static int rowPitch(Font font) {
         return font.lineHeight + HudLook.current().podStatusLineGap();
     }
 

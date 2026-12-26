@@ -8,6 +8,8 @@ Amended 2026-10-22 (#745) by [ADR 0061](0061-a-crossing-in-the-campaign-world-is
 
 Amended 2026-11-28 (#1605) by [ADR 0119](0119-the-tow-cable-is-hooked-on-foot-by-right-clicking-one-pod-then-the-other.md): the cable is hooked by a person on foot, not from the seat; the link, its attachment and the ownership rule below stand.
 
+Amended 2026-12-26 (#2590) by [ADR 0293](0293-a-tow-cable-is-on-record-from-the-towers-end-too.md): the attachment stays the truth, and a saved list indexes it from the tower's end, for a tow whose ground is not loaded.
+
 A tow cable links two pods. The link is the attachment `deepcharter:pod_towing` (`pod/PodTowing`) on the **towed** pod: versioned, persistent, synced to every client that tracks the pod, holding the UUID of its tower. It lives for as long as either pod does, until the cable is taken off.
 
 - **On the towed pod, not the tower.** The towed pod is the one that follows, ignores blocks and must be seen by a client as towed, and each of those is one UUID lookup in its own level (`ServerLevel.getEntity`). The tower's lift needs the reverse, so `EXTRA_MASS` scans the pods within `TowTuning.reach` of the tower for ones on its cable. One writer, one place to read it: a copy on both pods could disagree after a crash between two saves.
