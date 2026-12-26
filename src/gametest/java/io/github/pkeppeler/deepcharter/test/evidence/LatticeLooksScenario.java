@@ -129,6 +129,17 @@ public class LatticeLooksScenario extends EvidenceScenario {
                 ClientPacks.disable(context, look.getValue());
             }
         }
+        ClientPacks.enable(context, TestPacks.LATTICE_LOOK_FROST);
+        try {
+            world.getServer().runOnServer(server -> {
+                tint(server, "frost", wall);
+                besideIce(TestLayers.level(server, LAYER), wall);
+            });
+            view(context, world, wall);
+            shootSettled(context, "frost-beside-ice-by-lamp", wall.eye());
+        } finally {
+            ClientPacks.disable(context, TestPacks.LATTICE_LOOK_FROST);
+        }
     }
 
     private void still(
@@ -394,6 +405,22 @@ public class LatticeLooksScenario extends EvidenceScenario {
                     }
                     default -> {}
                 }
+            }
+        }
+    }
+
+    /** Two by two of each in the wall of ores, left to right: ice, packed ice, blue ice and the crystal. */
+    private static void besideIce(ServerLevel level, Spot wall) {
+        Direction into = Direction.getApproximateNearest(wall.ahead());
+        BlockPos middle = BlockPos.containing(wall.eye()).relative(into, WALL);
+        List<Block> row = List.of(Blocks.ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE, LayerBlocks.LATTICE_CRYSTAL);
+        for (int across = -4; across <= 4; across++) {
+            for (int up = -2; up <= 2; up++) {
+                BlockPos at = middle.relative(into.getClockWise(), across).above(up);
+                boolean set = (up == 0 || up == 1) && across < 4;
+                Block block = set ? row.get((across + 4) / 2) : LayerBlocks.HORNFELS;
+                level.setBlockAndUpdate(at.relative(into.getOpposite()), Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(at, block.defaultBlockState());
             }
         }
     }

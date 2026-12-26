@@ -3686,7 +3686,7 @@ The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/
 
 **What the light costs.** Nothing that shows: 25 new chunks take 2.3 to 2.4 s with the crystal lit and 2.3 s with it dark, and a bore of 145 rows through a hall has its light settled within 10 ms of the last block (one container, 2026-12-26).
 
-**An older world.** Chunks that exist keep plain shale in these rows. The Lattice is in new ground, sideways from the old shaft ([ADR 0285](../adr/0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).
+**An older world.** Chunks that exist keep plain shale in these rows. The Lattice is about 80 blocks past the ground a crew ever had loaded (measured, [ADR 0285](../adr/0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).
 
 **Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is what the Listeners (#928) and the Great Listener (#929) spawn by. Crystal, clusters and threads are blocks of their own, so a sonar burst or a damped head can ask what it hit.
 
