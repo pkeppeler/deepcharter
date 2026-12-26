@@ -1,11 +1,13 @@
 package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 
+import com.google.common.collect.Iterables;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.IntStream;
 import net.minecraft.recipebook.PlaceRecipeHelper;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.RecipeBookType;
@@ -47,8 +49,11 @@ final class RecipeFill {
         }
     }
 
-    /** One ingredient cell of a recipe: the grid slot it goes in (an index of the menu's input slots) and the items that may sit there. */
-    record Placed(int slot, List<ItemStack> choices) {}
+    /**
+     * One ingredient cell of a recipe: the grid slot it goes in (an index of the menu's input slots), the items that
+     * may sit there, and what else of an older world may ({@link KnownRecipe#older}).
+     */
+    record Placed(int slot, List<ItemStack> choices, List<ItemStack> older) {}
 
     /** What the switch does with {@code recipe} at {@code bench} when the player holds {@code held}. */
     static Fit fit(KnownRecipe recipe, Bench bench, StackedItemContents held) {
@@ -68,22 +73,28 @@ final class RecipeFill {
      */
     static List<Placed> place(KnownRecipe recipe, int width, int height) {
         List<Placed> placed = new ArrayList<>();
+        List<Integer> indexes =
+                IntStream.range(0, recipe.cells().size()).boxed().toList();
         if (recipe.entry().display() instanceof ShapedCraftingRecipeDisplay) {
             PlaceRecipeHelper.placeRecipe(
-                    width, height, recipe.columns(), recipe.rows(), recipe.cells(), (cell, slot, x, y) -> {
-                        if (!cell.isEmpty()) {
-                            placed.add(new Placed(slot, cell));
+                    width, height, recipe.columns(), recipe.rows(), indexes, (index, slot, x, y) -> {
+                        if (!recipe.cells().get(index).isEmpty()) {
+                            placed.add(placed(recipe, index, slot));
                         }
                     });
             return List.copyOf(placed);
         }
         int slot = 0;
-        for (List<ItemStack> cell : recipe.cells()) {
-            if (!cell.isEmpty() && slot < width * height) {
-                placed.add(new Placed(slot++, cell));
+        for (int index : indexes) {
+            if (!recipe.cells().get(index).isEmpty() && slot < width * height) {
+                placed.add(placed(recipe, index, slot++));
             }
         }
         return List.copyOf(placed);
+    }
+
+    private static Placed placed(KnownRecipe recipe, int index, int slot) {
+        return new Placed(slot, recipe.cells().get(index), recipe.older().get(index));
     }
 
     /** The slots of {@code cells} that {@code held} (how many of each item the player has, grid included) cannot fill, each cell taking its own. */
@@ -92,7 +103,7 @@ final class RecipeFill {
         Set<Integer> missing = new TreeSet<>();
         for (Placed cell : cells) {
             Item taken = null;
-            for (ItemStack choice : cell.choices()) {
+            for (ItemStack choice : Iterables.concat(cell.choices(), cell.older())) {
                 if (left.getOrDefault(choice.getItem(), 0) > 0) {
                     taken = choice.getItem();
                     break;

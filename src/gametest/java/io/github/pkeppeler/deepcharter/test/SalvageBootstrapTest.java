@@ -455,20 +455,28 @@ public class SalvageBootstrapTest {
     }
 
     /**
-     * Salvage timber is planks to the recipes that take any (#472): the first crafts need no stalk. The pieces vanilla
-     * makes of oak planks alone are not made of it.
+     * Salvage timber is planks to the recipes that take any (#472): the first crafts need no stalk. It makes the
+     * boat and the mine's posts too (#2443); the other pieces vanilla makes of one named wood are stalk's.
      */
     @GameTest
-    public void salvageTimberMakesWhatAnyPlanksMakeAndNoOakPieces(GameTestHelper helper) {
+    public void salvageTimberMakesWhatAnyPlanksMakeAndABoatAndPosts(GameTestHelper helper) {
         Bag bag = new Bag(helper.getLevel());
         Item timber = item("salvage_timber");
-        for (int board = 0; board < 16; board++) {
+        for (int board = 0; board < 25; board++) {
             bag.add(new ItemStack(timber));
         }
         bag.craft(helper, "sticks", 1, 2, timber, timber);
         bag.craft(helper, "a crafting table", 2, 2, timber, timber, timber, timber);
         bag.craft(helper, "a chest", 3, 3, timber, timber, timber, timber, Items.AIR, timber, timber, timber, timber);
-        // Vanilla's button, pressure plate, slab, trapdoor, stairs, door, fence, gate, boat and sign shapes.
+        ItemStack boat = bag.craft(helper, "a boat", 3, 2, timber, Items.AIR, timber, timber, timber, timber);
+        if (!boat.is(Items.DARK_OAK_BOAT)) {
+            throw helper.assertionException("salvage timber should make the dark boat, made %s", boat);
+        }
+        ItemStack posts = bag.craft(helper, "posts", 3, 2, timber, Items.STICK, timber, timber, Items.STICK, timber);
+        if (!posts.is(item("timber_post")) || posts.getCount() != 3) {
+            throw helper.assertionException("salvage timber should make 3 timber posts, made %s", posts);
+        }
+        // Vanilla's button, pressure plate, slab, trapdoor, stairs, door, gate and sign shapes.
         for (List<String> rows : List.of(
                 List.of("#"),
                 List.of("##"),
@@ -476,9 +484,7 @@ public class SalvageBootstrapTest {
                 List.of("###", "###"),
                 List.of("#  ", "## ", "###"),
                 List.of("##", "##", "##"),
-                List.of("#|#", "#|#"),
                 List.of("|#|", "|#|"),
-                List.of("# #", "###"),
                 List.of("###", "###", " | "))) {
             expectNoRecipe(helper, rows, timber);
         }
