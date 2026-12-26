@@ -42,7 +42,6 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -200,7 +199,8 @@ public class TowOutOfSightTest {
                         blocks);
                 expect(
                         helper,
-                        PodTowing.refusal(tug, tug(level)).isPresent(),
+                        PodTowing.refusal(tug, TestEntities.create(PodRegistry.TUG, level))
+                                .isPresent(),
                         "a tug with a tow far off could hook another");
                 PodTowing.letGo(server, tows.getFirst());
                 return;
@@ -367,7 +367,7 @@ public class TowOutOfSightTest {
                 towed.setNoGravity(true);
                 towed.setPos(Vec3.atBottomCenterOf(far));
                 level.addFreshEntity(towed);
-                PodEntity tug = i == 3 ? TestEntities.create(PodRegistry.POD, level) : tug(level);
+                PodEntity tug = TestEntities.create(i == 3 ? PodRegistry.POD : PodRegistry.TUG, level);
                 tug.setPos(towed.position());
                 PodTowing.attach(tug, towed);
                 tugs.add(tug);
@@ -390,11 +390,6 @@ public class TowOutOfSightTest {
 
     private static GlobalPos place(PodEntity pod) {
         return GlobalPos.of(pod.level().dimension(), pod.blockPosition());
-    }
-
-    private static PodEntity tug(ServerLevel level) {
-        EntityType<PodEntity> type = PodRegistry.TUG;
-        return TestEntities.create(type, level);
     }
 
     private static void savedOnACableTo(PodEntity pod, UUID tower) {

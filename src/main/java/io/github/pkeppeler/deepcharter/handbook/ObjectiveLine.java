@@ -202,10 +202,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                     bound("key.right")));
                 case NO_CHARTER -> charter.isPresent() ? Optional.empty() : verdict(state, beforeCharter());
                 case PASSENGER -> when(state, riding.isPresent() && driven.isEmpty(), Optional.empty());
-                case TOW_STUCK ->
-                    stuckTow()
-                            .flatMap(tow ->
-                                    verdict(state, Optional.of(at(key("tow.stuck", use()), Optional.of(tow.at())))));
+                case TOW_STUCK -> stuckTow().flatMap(tow -> verdict(state, Optional.of(toStuckTow(tow))));
                 // Both take a tow that lags for towed, or for one still to hook: its own state has the line.
                 case TOW_JOB ->
                     TowObjective.of(server, player)
@@ -865,7 +862,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine hook(HangarData.Tug tug) {
             Optional<PodEntity> rig = Hangar.podOf(server, tug.pod());
             Optional<GlobalPos> wreck = molePosition();
-            boolean towing = mole.filter(Facts::tows).isPresent();
+            boolean towing = mole.filter(PodTowing::isTowing).isPresent();
             // At hand: the tug can hook the wreck, or reach what still tows something, and they are within a cable's
             // reach of one of the two.
             boolean atHand = mole.isPresent()
@@ -981,6 +978,21 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         /**
+         * The way to a tow that lags. Its arrow has the distance; where a level bore leaves none, the words have it,
+         * from the player too.
+         */
+        private ObjectiveLine toStuckTow(PodTowing.FarTow tow) {
+            ObjectiveLine line = at(key("tow.stuck", use()), tow.at());
+            if (line.target().isPresent()
+                    || tow.at().dimension() != player.level().dimension()) {
+                return line;
+            }
+            double blocks =
+                    player.position().distanceTo(Vec3.atBottomCenterOf(tow.at().pos()));
+            return plain(key("tow.stuck_back", Math.round(blocks), use()));
+        }
+
+        /**
          * A tug of theirs that waited in the bay for its tow docks once somebody boards it: after the tow was freed on
          * foot, that is what is left to do. From its seat the next line says whether to dock it or fetch again.
          */
@@ -1002,8 +1014,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
          * and boards nobody, so the cable goes away first.
          */
         private ObjectiveLine board(Optional<PodEntity> tug) {
-            boolean picks = player.getMainHandItem().is(PodRegistry.TOW_CABLE)
-                    && tug.filter(pod -> !PodTowing.isTowing(pod)).isPresent();
+            boolean picks = tug.filter(pod -> PodTowing.clickPicks(player, pod)).isPresent();
             return at(key(picks ? "wreck.board_cable" : "wreck.board", use()), tug.flatMap(Facts::positionOf));
         }
 
@@ -1021,11 +1032,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (!moleInReach()) {
                 return fly("wreck.fly", molePosition());
             }
-            return cableFromTheSeat(mole.filter(Facts::tows).isPresent() ? outToUnhook() : getOutToHook());
-        }
-
-        private static boolean tows(PodEntity pod) {
-            return PodTowing.isTowing(pod);
+            return cableFromTheSeat(mole.filter(PodTowing::isTowing).isPresent() ? outToUnhook() : getOutToHook());
         }
 
         /** Out of the seat to take off what a wreck still tows, which no tug can take it with. */

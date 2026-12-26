@@ -1120,6 +1120,7 @@ public class ObjectiveLineTest {
                 scene.expect(ObjectiveState.DRIVING_LOW, "low_fuel", "low on fuel below, the tow stuck");
                 tug.setFuel(PodTuning.DEFAULT.shell().fullFuel());
                 expectStuck(helper, scene, out, "below with a full tank");
+                expectStuckInABore(helper, scene, mate, out);
                 tug.setPos(high);
                 scene.player().stopRiding();
                 scene.player().setPos(Vec3.atBottomCenterOf(out.south(2)));
@@ -1185,13 +1186,31 @@ public class ObjectiveLineTest {
         expectTarget(helper, line, tow, when);
     }
 
+    /** In a level bore an arrow would point through rock: the words have the distance then. */
+    private static void expectStuckInABore(GameTestHelper helper, Scene scene, PodEntity towed, BlockPos home) {
+        BlockPos level = scene.player().blockPosition().west(30);
+        towed.setPos(Vec3.atBottomCenterOf(level));
+        String when = "below, the tow at the same height";
+        Optional<ObjectiveLine> line =
+                expect(helper, scene.server(), scene.player(), ObjectiveState.TOW_STUCK, "tow.stuck_back", when);
+        expectTarget(helper, line, null, when);
+        Object blocks = ((TranslatableContents) line.orElseThrow().text().getContents()).getArgs()[0];
+        if (!blocks.equals(30L)) {
+            throw helper.assertionException("%s: it is 30 m from the player, the line says %s", when, blocks);
+        }
+        towed.setPos(Vec3.atBottomCenterOf(level.above(7)));
+        expectStuck(helper, scene, level.above(7), "below, the tow seven blocks higher");
+        towed.setPos(Vec3.atBottomCenterOf(home));
+    }
+
     /** The line uses the bay's own words for a stuck tow, but for the distance, which its arrow has (#2590). */
     @GameTest
     public void aTowThatLagsReadsAsItDoesInTheBay(GameTestHelper helper) {
         var lang = HandbookChaptersOneToFiveTest.lang();
         String line = lang.get("deepcharter.objective.tow.stuck").getAsString();
         String bay = lang.get("deepcharter.hangar.tug_tow_stuck").getAsString();
-        if (!line.equals(bay.replace(" %s m back", ""))) {
+        String back = lang.get("deepcharter.objective.tow.stuck_back").getAsString();
+        if (!line.equals(bay.replace(" %s m back", "")) || !back.equals(bay)) {
             throw helper.assertionException("the objective says '%s', the bay '%s'", line, bay);
         }
         helper.succeed();

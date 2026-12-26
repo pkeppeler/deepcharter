@@ -305,8 +305,8 @@ public final class PodTowing {
         UseEntityCallback.EVENT.register(PodTowing::onUse);
         ServerTickEvents.END_SERVER_TICK.register(PodTowing::lapsePicks);
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof PodEntity pod && isTowed(pod) && !isCut(pod)) {
-                note(pod);
+            if (entity instanceof PodEntity pod) {
+                noteUnlessCut(pod);
             }
         });
         ServerEntityEvents.ENTITY_UNLOAD.register(PodTowing::onUnload);
@@ -569,6 +569,14 @@ public final class PodTowing {
         }
     }
 
+    /**
+     * Server only: whether a click of {@code person} on {@code tug} would pick it for a hook and board nobody: a tow
+     * cable in hand, and nothing on the tug's own. A tug that tows is boarded, cable in hand or not.
+     */
+    public static boolean clickPicks(ServerPlayer person, PodEntity tug) {
+        return person.getMainHandItem().is(PodRegistry.TOW_CABLE) && !isTowing(tug);
+    }
+
     /** Server only: whether anything is on a cable from {@code tower}, wherever it is, loaded or not. Never throws. */
     public static boolean isTowing(PodEntity tower) {
         requireServer(tower);
@@ -716,6 +724,13 @@ public final class PodTowing {
                         cables.put(new TowCables.Cable(towed.getUUID(), tower.get(), placeOf(towed), from, false)));
     }
 
+    /** Writes the line of {@code pod} if it is on a cable that leads to a pod. A cut one is {@link #keepLine}'s. */
+    private static void noteUnlessCut(PodEntity pod) {
+        if (isTowed(pod) && !isCut(pod)) {
+            note(pod);
+        }
+    }
+
     /** Notes on its lines where {@code tower} is now. */
     private static void noteTower(PodEntity tower) {
         TowCables.readable(server(tower))
@@ -728,9 +743,7 @@ public final class PodTowing {
     static void noteLoaded(MinecraftServer server) {
         TowCables.readable(server)
                 .ifPresent(cables -> cables.all().forEach(cable -> {
-                    loaded(server, cable.towed())
-                            .filter(pod -> isTowed(pod) && !isCut(pod))
-                            .ifPresent(PodTowing::note);
+                    loaded(server, cable.towed()).ifPresent(PodTowing::noteUnlessCut);
                     loaded(server, cable.tower()).ifPresent(PodTowing::noteTower);
                 }));
     }
@@ -751,9 +764,7 @@ public final class PodTowing {
             return;
         }
         noteTower(pod);
-        if (isTowed(pod) && !isCut(pod)) {
-            note(pod);
-        }
+        noteUnlessCut(pod);
     }
 
     private static GlobalPos placeOf(PodEntity pod) {

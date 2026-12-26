@@ -138,7 +138,7 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
         }
         if (record.isPresent()) {
             // With no tug to send them to, one of theirs is out of the loaded world and may fly: no line.
-            return ownTug.flatMap(tug -> onFootWithTug(site, dropped, atWreck, tug));
+            return ownTug.flatMap(tug -> onFootWithTug(player, site, dropped, atWreck, tug));
         }
         if (job.taker().filter(player.getUUID()::equals).isEmpty()) {
             return Optional.empty();
@@ -176,18 +176,23 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
     }
 
     private static Optional<TowObjective> onFootWithTug(
-            TowJobSite site, Optional<PodEntity> dropped, boolean atWreck, PodEntity tug) {
+            ServerPlayer player, TowJobSite site, Optional<PodEntity> dropped, boolean atWreck, PodEntity tug) {
         boolean alongside =
                 dropped.map(found -> near(tug, found, ALONGSIDE)).orElseGet(() -> TowJob.isDownShaft(site, tug));
         if (!alongside) {
-            return line(at(tug), "board", key("key.use"));
+            return board(player, tug);
         }
         if (atWreck) {
             return line(at(tug), "sneak_cable", key("key.sneak"), key("key.use"));
         }
         return dropped.isPresent()
-                ? line(at(tug), "board", key("key.use"))
+                ? board(player, tug)
                 : line(Optional.of(global(site, site.mouth().above())), "tug_down");
+    }
+
+    // With the cable in hand a click would pick the tug for a hook: the cable goes away first.
+    private static Optional<TowObjective> board(ServerPlayer player, PodEntity tug) {
+        return line(at(tug), PodTowing.clickPicks(player, tug) ? "board_cable" : "board", key("key.use"));
     }
 
     private static boolean near(Entity from, Entity wreck, double reach) {

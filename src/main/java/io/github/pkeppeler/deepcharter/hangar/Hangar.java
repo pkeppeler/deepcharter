@@ -414,7 +414,6 @@ public final class Hangar {
     }
 
     /** The loaded tugs of {@code player}. */
-    // test-seam: the evidence scenario finds the tug it bought
     public static List<PodEntity> loadedTugs(MinecraftServer server, ServerPlayer player) {
         return HangarData.readable(server).stream()
                 .flatMap(data -> data.tugsOf(player.getUUID()).stream())
