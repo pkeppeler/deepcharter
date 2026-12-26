@@ -149,7 +149,7 @@ public class HaulerConvoyScenario extends EvidenceScenario {
         }
     }
 
-    private static Optional<Entity> hauler(Minecraft client) {
+    static Optional<Entity> hauler(Minecraft client) {
         return StreamSupport.stream(
                         ClientLight.clientLevel(client).entitiesForRendering().spliterator(), false)
                 .filter(entity -> entity.getType() == PodRegistry.HAULER)
@@ -189,7 +189,7 @@ public class HaulerConvoyScenario extends EvidenceScenario {
     }
 
     /** The highest {@code block} in the span's rows at a column. Generates the chunk. */
-    private static BlockPos find(ServerLevel level, Zones.Span span, int x, int z, Block block) {
+    static BlockPos find(ServerLevel level, Zones.Span span, int x, int z, Block block) {
         for (int y = span.high(); y >= span.low(); y--) {
             BlockPos at = new BlockPos(x, y, z);
             if (level.getBlockState(at).is(block)) {

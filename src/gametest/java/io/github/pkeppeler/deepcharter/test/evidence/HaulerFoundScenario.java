@@ -23,7 +23,6 @@ import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
-import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -38,15 +37,11 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.IntStream;
-import java.util.stream.StreamSupport;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
@@ -59,7 +54,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -106,15 +100,19 @@ public class HaulerFoundScenario extends EvidenceScenario {
             Zones.Span road = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.ROAD_ZONE);
             return ConvoyNine.line(level).stops().stream()
                     .skip(1)
-                    .map(stop -> Vec3.atBottomCenterOf(top(level, road, stop.x(), stop.z(), LayerBlocks.DROWNED_POD)))
+                    .map(stop -> Vec3.atBottomCenterOf(
+                            HaulerConvoyScenario.find(level, road, stop.x(), stop.z(), LayerBlocks.DROWNED_POD)))
                     .toList();
         });
         // From over the fourth pod: near enough for the head to be tended.
         put(singleplayer, GameType.CREATIVE, line.get(3).add(0, 5, 0), line.getFirst());
         ClientWait.arrived(context, singleplayer.getServer());
         ClientWait.until(
-                context, "the Hauler at the head", client -> hauler(client).isPresent());
-        Entity find = context.computeOnClient(client -> hauler(client).orElseThrow());
+                context,
+                "the Hauler at the head",
+                client -> HaulerConvoyScenario.hauler(client).isPresent());
+        Entity find = context.computeOnClient(
+                client -> HaulerConvoyScenario.hauler(client).orElseThrow());
         int found = find.getId();
         Vec3 head = find.position();
         int badger = singleplayer.getServer().computeOnServer(server -> {
@@ -166,7 +164,7 @@ public class HaulerFoundScenario extends EvidenceScenario {
             ServerLevel level = TestLayers.level(server, ConvoyNine.LAYER);
             Zones.Span basin = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.BASIN_ZONE);
             ConvoyNine.Stop stop = ConvoyNine.line(level).head();
-            return top(level, basin, stop.x(), stop.z(), LayerBlocks.LYMPHIUM_NODE);
+            return HaulerConvoyScenario.find(level, basin, stop.x(), stop.z(), LayerBlocks.LYMPHIUM_NODE);
         });
         onFoot(context, singleplayer, node, "lymphium-node");
         tow(context, singleplayer, badger, found, head);
@@ -351,22 +349,6 @@ public class HaulerFoundScenario extends EvidenceScenario {
 
     private static ServerPlayer player(MinecraftServer server) {
         return server.getPlayerList().getPlayers().getFirst();
-    }
-
-    private static Optional<Entity> hauler(Minecraft client) {
-        return StreamSupport.stream(
-                        ClientLight.clientLevel(client).entitiesForRendering().spliterator(), false)
-                .filter(entity -> entity.getType() == PodRegistry.HAULER)
-                .findFirst();
-    }
-
-    /** The highest {@code block} in the span's rows at a column. Generates the chunk. */
-    private static BlockPos top(ServerLevel level, Zones.Span span, int x, int z, Block block) {
-        return IntStream.iterate(span.high(), y -> y >= span.low(), y -> y - 1)
-                .mapToObj(y -> new BlockPos(x, y, z))
-                .filter(at -> level.getBlockState(at).is(block))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("no " + block + " at " + x + " " + z));
     }
 
     private static void put(TestSingleplayerContext singleplayer, GameType mode, Vec3 eye, Vec3 target) {

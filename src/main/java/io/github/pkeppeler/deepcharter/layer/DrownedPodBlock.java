@@ -7,15 +7,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -24,7 +20,6 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jspecify.annotations.Nullable;
 
 /**
  * A cell of a drowned pod of Convoy Nine (#2550): a Prospector on the Drowned Road, its hatch sealed, a lamp lit and
@@ -32,7 +27,7 @@ import org.jspecify.annotations.Nullable;
  * rest draw nothing and only stop what runs into them. No cell breaks, by hand, drill or
  * charge, and none gives anything: it is a grave.
  */
-public final class DrownedPodBlock extends HorizontalDirectionalBlock implements SimpleWaterloggedBlock, DrillProof {
+public final class DrownedPodBlock extends HorizontalDirectionalBlock implements UnscoopableWater, DrillProof {
     /** What a cell draws. A block's model reaches one block past it each way, so the middle one draws the whole pod. */
     public enum Part implements StringRepresentable {
         HULL("hull"),
@@ -86,12 +81,6 @@ public final class DrownedPodBlock extends HorizontalDirectionalBlock implements
     @Override
     protected FluidState getFluidState(BlockState state) {
         return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
-    }
-
-    /** A bucket takes nothing: the flood does not close a dry hole here again. */
-    @Override
-    public ItemStack pickupBlock(@Nullable LivingEntity user, LevelAccessor level, BlockPos pos, BlockState state) {
-        return ItemStack.EMPTY;
     }
 
     @Override

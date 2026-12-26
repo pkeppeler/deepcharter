@@ -87,7 +87,7 @@ public final class StageFile {
                     .findFirst()
                     .orElse(Chassis.PROSPECTOR);
             boolean spare = due.tierCap() < rig.chassis().tierCap();
-            left.remove(rig.chassis().tierCap() > Chassis.PROSPECTOR.tierCap() ? due : rig.chassis());
+            left.remove(due);
             real.add(
                     spare
                             ? new Rig(

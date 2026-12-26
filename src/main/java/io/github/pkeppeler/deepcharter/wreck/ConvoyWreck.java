@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
-import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -123,14 +122,14 @@ public final class ConvoyWreck {
     private static void tend(ServerLevel level, Zones.Span road, List<ServerPlayer> players) {
         WreckTuning tuning = WreckTuning.DEFAULT;
         double near = tuning.convoyNear();
-        ConvoyData.readable(level.getServer())
-                .ifPresent(data -> follow(level, data, ConvoyNine.head(level, road.low() + tuning.convoyFloor())));
-        // The rows first: they need no trace of the line, and most players are nowhere near them.
+        BlockPos corner = ConvoyNine.head(level, road.low() + tuning.convoyFloor());
+        ConvoyData.readable(level.getServer()).ifPresent(data -> follow(level, data, corner));
+        // The rows first: most players are nowhere near them.
         if (players.stream()
                 .noneMatch(player -> player.getY() > road.low() - near && player.getY() < road.high() + near)) {
             return;
         }
-        Vec3 head = Vec3.atLowerCornerOf(ConvoyNine.head(level, road.low() + tuning.convoyFloor()));
+        Vec3 head = Vec3.atLowerCornerOf(corner);
         if (players.stream().anyMatch(player -> player.position().closerThan(head, tuning.convoyHymnNear()))) {
             ConvoyHymn.sing(level, BlockPos.containing(head));
         }
@@ -323,10 +322,6 @@ public final class ConvoyWreck {
     }
 
     private static Optional<Zones.Span> road(ServerLevel level) {
-        return ConvoyNine.band(level).map(ConvoyWreck::road);
-    }
-
-    private static Zones.Span road(Band band) {
-        return Zones.span(band, ConvoyNine.ROAD_ZONE);
+        return ConvoyNine.band(level).map(band -> Zones.span(band, ConvoyNine.ROAD_ZONE));
     }
 }
