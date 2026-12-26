@@ -215,6 +215,13 @@ public class ConvoyNineTest {
                 sheet.getBlock() instanceof NoteBlock && sheet.getValue(NoteBlock.NOTE) == ConvoyNineFeature.HYMN_SHEET,
                 "the hymn sheet lies behind the head, not %s",
                 sheet);
+        BlockState lamp = level.getBlockState(new BlockPos(head.x(), y + 2, head.z()));
+        expect(
+                helper,
+                lamp.getLightEmission() == ConvoyNineFeature.LAMP_LIGHT
+                        && lamp.getFluidState().isSource(),
+                "the water at the head is lit, and it is water: %s",
+                lamp);
         for (BlockPos at : BlockPos.betweenClosed(head.x() - 2, y, head.z() - 2, head.x() + 1, y + 6, head.z() + 1)) {
             expect(
                     helper,

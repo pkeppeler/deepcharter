@@ -79,13 +79,16 @@ public class PodSeatsClientTest implements FabricClientGameTest {
      * which is how far a rider hangs below its seat, and the feet are 2.5 pixels up, so the hips rest on the cab's
      * floor. The Mole's pilot sits 9 pixels back of its middle; the Prospector's two sit 10 back, the pilot 7.5 pixels
      * to the left and the navigator 7.5 to the right; the Badger's three sit 14 back, the pilot 16 to the left, the
-     * navigator 16 to the right and the operator between them.
+     * navigator 16 to the right and the operator between them; the Hauler's three sit
+     * 8 back, as far apart as the Badger's.
      */
     private static final Map<Chassis, List<Vec3>> SEATS = Map.of(
             Chassis.MOLE, List.of(new Vec3(0, 0.75625, -0.5625)),
             Chassis.PROSPECTOR, List.of(new Vec3(0.46875, 0.75625, -0.625), new Vec3(-0.46875, 0.75625, -0.625)),
             Chassis.BADGER,
                     List.of(new Vec3(1, 0.75625, -0.875), new Vec3(-1, 0.75625, -0.875), new Vec3(0, 0.75625, -0.875)),
+            Chassis.HAULER,
+                    List.of(new Vec3(1, 0.75625, -0.5), new Vec3(-1, 0.75625, -0.5), new Vec3(0, 0.75625, -0.5)),
             Chassis.TUG, List.of(new Vec3(0, 0.75625, -0.375)));
 
     @Override

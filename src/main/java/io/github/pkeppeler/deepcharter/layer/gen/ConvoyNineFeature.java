@@ -17,6 +17,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
@@ -27,9 +29,9 @@ import net.minecraft.world.level.levelgen.feature.Feature;
  * Hauler, with Captain Okoro's log on the floor before it and the hymn sheet behind it. The Hauler itself is no block:
  * {@code wreck/ConvoyWreck} sets it there.
  *
- * <p>It stands in layer 4's step 10 after the crate caves, after the flood, so it lays its pods in still water and
- * leaves still water where it clears. It draws nothing from the decoration random: its places are the seed's alone. It
- * writes only its own chunk, {@link CrateCaveFeature#EDGE} blocks clear of its sides (ADR 0088).
+ * <p>It stands in a decoration step of its own, after the flood and before the crate caves, so it lays its pods in
+ * still water and leaves still water where it clears. It draws nothing from the decoration random: its places are the
+ * seed's alone. It writes only its own chunk, {@link CrateCaveFeature#EDGE} blocks clear of its sides (ADR 0088).
  */
 public record ConvoyNineFeature() implements Feature {
     public static final MapCodec<ConvoyNineFeature> CODEC = MapCodec.unit(ConvoyNineFeature::new);
@@ -45,6 +47,13 @@ public record ConvoyNineFeature() implements Feature {
 
     /** Rows of water the clearing keeps over its floor: the Hauler's four and room to hook it from above. */
     static final int ROOM = 8;
+
+    /**
+     * The light in the water at the head, inside the Hauler: its lamps burn, and an entity lights nothing round it. It
+     * stays when the Hauler is towed off.
+     */
+    // test-seam: the test reads the light the feature leaves
+    public static final int LAMP_LIGHT = 12;
 
     /** Rows over the zone's lowest where a pod stands when its columns hold no floor. */
     private static final int FALLBACK_FLOOR = 14;
@@ -118,6 +127,13 @@ public record ConvoyNineFeature() implements Feature {
                 road.low() + FALLBACK_FLOOR);
         floor.lay(chunk, band);
         floor.clear(chunk, band, ROOM);
+        FloodedFloor.set(
+                chunk,
+                new BlockPos(head.x(), floor.y() + 2, head.z()),
+                Blocks.LIGHT
+                        .defaultBlockState()
+                        .setValue(LightBlock.LEVEL, LAMP_LIGHT)
+                        .setValue(LightBlock.WATERLOGGED, true));
         FloodedFloor.set(chunk, beside(head, floor.y(), true), NoteBlock.underWater(LOG));
         FloodedFloor.set(chunk, beside(head, floor.y(), false), NoteBlock.underWater(HYMN_SHEET));
     }

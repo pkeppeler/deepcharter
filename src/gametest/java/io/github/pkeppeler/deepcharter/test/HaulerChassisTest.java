@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerItems;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.HaulerTuning;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -254,5 +255,23 @@ public class HaulerChassisTest {
             throw failure(helper, "founding a charter should succeed");
         }
         return Charters.charterOfOrThrow(server, founder).orElseThrow().id();
+    }
+
+    /** A limpet can seal onto every chassis that drills: each spot has a plate, and it lies on the hull's own side. */
+    @GameTest
+    public void everyChassisHasPlatesForLimpets(GameTestHelper helper) {
+        for (Chassis chassis : Chassis.all()) {
+            for (HullSpot spot : HullSpot.values()) {
+                Vec3 plate = spot.plate(chassis, 0);
+                expect(
+                        helper,
+                        plate.dot(spot.outward(0)) > 0 && plate.y > 0 && plate.y < chassis.height(),
+                        "a limpet at the %s of a %s sits at %s",
+                        spot,
+                        chassis.id(),
+                        plate);
+            }
+        }
+        helper.succeed();
     }
 }

@@ -30,12 +30,14 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -43,6 +45,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -98,12 +101,10 @@ public class HaulerConvoyScenario extends EvidenceScenario {
             ClientWait.until(
                     context,
                     "the Hauler at the head of the line in the client's world",
-                    client -> StreamSupport.stream(
-                                    ClientLight.clientLevel(client)
-                                            .entitiesForRendering()
-                                            .spliterator(),
-                                    false)
-                            .anyMatch(entity -> entity.getType() == PodRegistry.HAULER));
+                    client -> hauler(client).isPresent());
+            Vec3 head = context.computeOnClient(client -> hauler(client).orElseThrow())
+                    .position()
+                    .add(0, MIDDLE, 0);
             ClientChecks.withHudHidden(context, () -> {
                 List<Vec3> pods = places.pods();
                 Vec3 last = pods.getLast();
@@ -132,13 +133,26 @@ public class HaulerConvoyScenario extends EvidenceScenario {
                         third.add(along.scale(3.2)).add(across.scale(1.8)).add(0, 0.6, 0),
                         third,
                         "convoy-pod-front");
-                Vec3 head = pods.getFirst();
-                shot(context, singleplayer, places.behind(), head, "convoy-the-head");
-                shot(context, singleplayer, head.add(across.scale(6)).add(0, 1.5, 0), head, "convoy-the-hauler");
+                Vec3 ahead = head.subtract(pods.get(1)).multiply(1, 0, 1).normalize();
+                Vec3 beside = new Vec3(-ahead.z, 0, ahead.x);
+                shot(context, singleplayer, head.add(ahead.scale(-10)).add(0, 4, 0), head, "convoy-the-head");
+                shot(
+                        context,
+                        singleplayer,
+                        head.add(ahead.scale(5)).add(beside.scale(5)).add(0, 1.5, 0),
+                        head,
+                        "convoy-the-hauler");
                 shot(context, singleplayer, places.node().add(7, 4, 7), places.node(), "lymphium-node-in-the-basin");
                 shot(context, singleplayer, places.node().add(2, 1.4, 2), places.node(), "lymphium-node-close");
             });
         }
+    }
+
+    private static Optional<Entity> hauler(Minecraft client) {
+        return StreamSupport.stream(
+                        ClientLight.clientLevel(client).entitiesForRendering().spliterator(), false)
+                .filter(entity -> entity.getType() == PodRegistry.HAULER)
+                .findFirst();
     }
 
     /** A place between two pods of the line, {@code along} counted in pods from the head. */
@@ -260,19 +274,12 @@ public class HaulerConvoyScenario extends EvidenceScenario {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 Charters.found(server, player.getUUID(), "Pell, Orrin and Dace");
                 PodEntity pod = stand(server.overworld(), PodRegistry.HAULER, X);
-                PodComponents.register(
-                        pod,
-                        Charters.charterOfOrThrow(server, player.getUUID())
-                                .orElseThrow()
-                                .id());
                 return pod.getId();
             });
             clientEntity(context, hauler, PodEntity.class);
             clear(context);
             ClientChecks.withHudHidden(context, () -> {
-                view(context, singleplayer, middle.add(0, 0.4, 8), middle, "hauler-front");
-                view(context, singleplayer, middle.add(8.5, 0.4, 0), middle, "hauler-side");
-                view(context, singleplayer, middle.add(5.5, 2.4, 5.5), middle, "hauler-three-quarters");
+                // While it is nobody's: a charter's pod takes only its own crew.
                 List<MockPlayer> crew = new ArrayList<>();
                 try {
                     singleplayer.getServer().runOnServer(server -> {
@@ -290,6 +297,17 @@ public class HaulerConvoyScenario extends EvidenceScenario {
                 } finally {
                     singleplayer.getServer().runOnServer(server -> crew.forEach(MockPlayer::leave));
                 }
+                singleplayer.getServer().runOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                    PodComponents.register(
+                            podOnServer(server, hauler),
+                            Charters.charterOfOrThrow(server, player.getUUID())
+                                    .orElseThrow()
+                                    .id());
+                });
+                view(context, singleplayer, middle.add(0, 0.4, 8), middle, "hauler-front");
+                view(context, singleplayer, middle.add(8.5, 0.4, 0), middle, "hauler-side");
+                view(context, singleplayer, middle.add(5.5, 2.4, 5.5), middle, "hauler-three-quarters");
                 singleplayer.getServer().runOnServer(server -> stand(server.overworld(), PodRegistry.BADGER, X - 5));
                 Vec3 between = middle.add(-2.5, 0, 0);
                 view(context, singleplayer, between.add(3, 2, 10), between, "hauler-beside-a-badger");

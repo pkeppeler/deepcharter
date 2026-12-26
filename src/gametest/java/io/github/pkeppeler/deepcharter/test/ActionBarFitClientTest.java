@@ -4,6 +4,12 @@ import com.google.common.base.Splitter;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreen;
+import io.github.pkeppeler.deepcharter.client.ui.TextFit;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.TerminalTestTypes;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -15,12 +21,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -48,14 +56,39 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        List<String> problems = context.computeOnClient(ActionBarFitClientTest::problems);
+        List<String> problems =
+                new ArrayList<>(context.computeOnClient(client -> problems(client, ActionBarFitClientTest::barFit)));
+        // #2431: a terminal's page shows the line its press was refused with, so each line fits its room there too,
+        // at the narrowest GUI, the default window and GUI scale 1.
+        TerminalView pump = new TerminalView(
+                BlockPos.ZERO, TerminalTestTypes.OPEN.id(), Optional.empty(), List.of(), PodChoice.NONE);
+        context.setScreen(() -> new TerminalScreen(pump));
+        for (int[] size : new int[][] {{320, 240}, {427, 240}, {854, 480}}) {
+            problems.addAll(context.computeOnClient(client -> {
+                TerminalScreen page = ClientSession.screen(client, TerminalScreen.class);
+                page.resize(size[0], size[1]);
+                List<String> found = new ArrayList<>(problems(client, page::refusalFit));
+                Component mined = Component.translatable("item.deepcharter.fossil_hind_limb");
+                Component them = Component.translatable("screen.deepcharter.pad.carries_them", "W".repeat(16), mined);
+                for (Component line : List.of(
+                        Component.translatable("screen.deepcharter.pad.carries_you", mined),
+                        them,
+                        Component.translatable("screen.deepcharter.pad.carries_more", them, 2))) {
+                    tooWide("the pads' page", line, page::refusalFit).ifPresent(found::add);
+                }
+                return found.stream()
+                        .map(problem -> size[0] + " x " + size[1] + ": " + problem)
+                        .toList();
+            }));
+        }
+        context.setScreen(() -> null);
         if (!problems.isEmpty()) {
-            throw new AssertionError(problems.size() + " action-bar lines do not fit " + FITS + " GUI pixels:\n  "
-                    + String.join("\n  ", problems));
+            throw new AssertionError(
+                    problems.size() + " action-bar lines do not fit:\n  " + String.join("\n  ", problems));
         }
     }
 
-    private static List<String> problems(Minecraft client) {
+    private static List<String> problems(Minecraft client, Function<Component, TextFit> fit) {
         JsonObject lang = lang(client);
         List<String[]> lines =
                 listLines().stream().map(line -> line.split("\\s+", 2)).toList();
@@ -73,7 +106,7 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
                             .map(ActionBarFitClientTest::argument)
                             .toList();
             if (fields[0].contains("+")) {
-                composite(lang, fields[0], arguments).ifPresent(problems::add);
+                composite(lang, fields[0], arguments, fit).ifPresent(problems::add);
                 continue;
             }
             String entry = fields[0];
@@ -93,7 +126,8 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
                     problems.add(key + ": takes " + needed + " arguments, the list gives " + arguments.size());
                     continue;
                 }
-                tooWide(key, Component.translatable(key, arguments.toArray())).ifPresent(problems::add);
+                tooWide(key, Component.translatable(key, arguments.toArray()), fit)
+                        .ifPresent(problems::add);
             }
         }
         return problems;
@@ -106,7 +140,8 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
     }
 
     /** {@code a+b+c}: {@code b} and {@code c} appended to {@code a}, each taking the next arguments it needs. */
-    private static Optional<String> composite(JsonObject lang, String entry, List<Component> arguments) {
+    private static Optional<String> composite(
+            JsonObject lang, String entry, List<Component> arguments, Function<Component, TextFit> fit) {
         MutableComponent text = Component.empty();
         int next = 0;
         for (String key : PARTS.split(entry)) {
@@ -121,13 +156,17 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
                     key, arguments.subList(next, next + needed).toArray()));
             next += needed;
         }
-        return tooWide(entry, text);
+        return tooWide(entry, text, fit);
     }
 
-    private static Optional<String> tooWide(String name, Component text) {
-        int width = Minecraft.getInstance().font.width(text);
-        return width > FITS
-                ? Optional.of(name + ": " + width + " px, " + (width - FITS) + " over: \"" + text.getString() + "\"")
+    private static TextFit barFit(Component text) {
+        return new TextFit(Minecraft.getInstance().font.width(text) - FITS, "the bar's " + FITS + " px");
+    }
+
+    private static Optional<String> tooWide(String name, Component text, Function<Component, TextFit> fit) {
+        TextFit fits = fit.apply(text);
+        return fits.over() > 0
+                ? Optional.of(name + ": " + fits.over() + " px over " + fits.room() + ": \"" + text.getString() + "\"")
                 : Optional.empty();
     }
 

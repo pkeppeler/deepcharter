@@ -500,6 +500,13 @@ class CabSoundTest(unittest.TestCase):
         # Under the hull alarm as it is played: it says what happened, and does not startle.
         self.assertLess(self.loudest("pod.cab_leak"), 0.9 * ui_volumes()["alarm.hull_critical"] * self.loudest("alarm.hull_critical"))
 
+    def test_a_suits_cracked_seal_is_heard_over_what_only_informs(self):
+        # #921: its air goes twice as fast, so it stands between the suit's low warning and its last one.
+        crack = self.loudest("suit.limpet_crack")
+        for cue in ("suit.warning", "creature.limpet_pry", "pod.arm_reach"):
+            self.assertGreater(crack, self.loudest(cue), cue)
+        self.assertLess(crack, self.loudest("suit.critical"))
+
     def test_the_air_cue_is_quieter_than_the_leak(self):
         self.assertLess(self.loudest("pod.air_low"), self.loudest("pod.cab_leak"))
 

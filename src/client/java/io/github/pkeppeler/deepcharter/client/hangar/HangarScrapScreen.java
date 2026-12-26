@@ -29,7 +29,7 @@ public final class HangarScrapScreen extends HangarAskScreen {
 
     public HangarScrapScreen(TerminalView view) {
         super(Component.translatable(KEY + "title"), view);
-        take(view);
+        readAsked();
     }
 
     @Override
@@ -85,7 +85,7 @@ public final class HangarScrapScreen extends HangarAskScreen {
      * Why nothing can be scrapped, unless the console's answer above has said something already: one reason at a time.
      */
     private List<String> why(Component reason) {
-        return view.notices().isEmpty()
+        return view.notices().isEmpty() && !refused()
                 ? wrap(Component.literal(reason.getString().toUpperCase(Locale.ROOT)))
                 : List.of();
     }

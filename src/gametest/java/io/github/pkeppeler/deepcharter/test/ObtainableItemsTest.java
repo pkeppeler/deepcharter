@@ -1207,7 +1207,7 @@ public class ObtainableItemsTest {
                     BadgerShrine.offering().getBlock()),
             // Convoy Nine (#2550), once on layer 4's Drowned Road, and the node under its head in the Basin.
             "deepcharter:convoy_nine",
-            List.of(LayerBlocks.DROWNED_POD, HandbookRegistry.NOTE, LayerBlocks.SILTSTONE),
+            List.of(LayerBlocks.DROWNED_POD, HandbookRegistry.NOTE, LayerBlocks.SILTSTONE, Blocks.LIGHT),
             "deepcharter:lymphium_node",
             List.of(LayerBlocks.LYMPHIUM_NODE, LayerBlocks.SILTSTONE));
 

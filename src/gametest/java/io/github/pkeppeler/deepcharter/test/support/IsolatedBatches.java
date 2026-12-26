@@ -17,5 +17,17 @@ public final class IsolatedBatches {
      */
     public static final String FIGURE_BAND_CAP = "deepcharter-test:isolated_figure_band_cap";
 
+    /**
+     * A batch of its own for the test that turns {@code spawn_mobs}, the whole server's rule, on for its own drilling
+     * (#921).
+     */
+    public static final String LIMPET_CADENCE = "deepcharter-test:isolated_limpet_cadence";
+
+    /** The same for the test that digs by hand (#921). */
+    public static final String LIMPET_DIGGING = "deepcharter-test:isolated_limpet_digging";
+
+    /** The same for the test that also turns the whole server Peaceful (#921). */
+    public static final String LIMPET_PEACEFUL = "deepcharter-test:isolated_limpet_peaceful";
+
     private IsolatedBatches() {}
 }

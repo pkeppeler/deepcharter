@@ -80,10 +80,8 @@ public final class WriteOff {
         ServerLifecycleEvents.SERVER_STARTED.register(WriteOff::started);
         // A pack waits in a given-up wreck for its pilot.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> lookForGivenUp(server));
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            ARMED.clear();
-            DONE.clear();
-        });
+        ARMED.register();
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> DONE.clear());
         TerminalNotices.register((server, player, charter, pos) -> {
             Done done = DONE.get(player.getUUID());
             return done != null

@@ -110,16 +110,12 @@ public final class HangarTerminal {
     static void register() {
         TerminalActions.register(TYPE, TAKE_MOLE, HangarTerminal::takeMole);
         TerminalActions.register(TYPE, RESTORE_WRECK, HangarTerminal::restoreWreck);
-        TerminalActions.registerRefreshing(
-                TYPE, SCRAP_WRECK, context -> Scrap.press(context, false), (player, refusal) -> refusal);
-        TerminalActions.registerRefreshing(
-                TYPE, CONFIRM_SCRAP, context -> Scrap.press(context, true), (player, refusal) -> refusal);
-        TerminalActions.registerRefreshing(
-                TYPE, WRITE_OFF, context -> WriteOff.press(context, false), (player, refusal) -> refusal);
-        TerminalActions.registerRefreshing(
-                TYPE, CONFIRM_WRITE_OFF, context -> WriteOff.press(context, true), (player, refusal) -> refusal);
-        TerminalActions.registerUnanswered(TYPE, CANCEL_SCRAP, context -> Scrap.cancel(context.player()));
-        TerminalActions.registerUnanswered(TYPE, CANCEL_WRITE_OFF, context -> WriteOff.cancel(context.player()));
+        TerminalActions.register(TYPE, SCRAP_WRECK, context -> Scrap.press(context, false));
+        TerminalActions.register(TYPE, CONFIRM_SCRAP, context -> Scrap.press(context, true));
+        TerminalActions.register(TYPE, WRITE_OFF, context -> WriteOff.press(context, false));
+        TerminalActions.register(TYPE, CONFIRM_WRITE_OFF, context -> WriteOff.press(context, true));
+        TerminalActions.register(TYPE, CANCEL_SCRAP, context -> Scrap.cancel(context.player()));
+        TerminalActions.register(TYPE, CANCEL_WRITE_OFF, context -> WriteOff.cancel(context.player()));
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);

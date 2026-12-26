@@ -200,6 +200,11 @@ final class TestSiteTable {
 
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
 
+        // One room each, with the chunks round it that it waits for.
+        row("LimpetTest", 4, 26416, 26463, 64, 27, 30416, 30463);
+        // Over room 20, a flooded one in layer 3.
+        claim("LimpetTest", 3, 27706, 27718, 30426, 30438);
+
         row("ChargeLauncherTest", 1, 41015, 41065, 64, 21, 5375, 5425);
 
         row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
