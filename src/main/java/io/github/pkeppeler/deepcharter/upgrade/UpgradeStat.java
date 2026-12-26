@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -70,6 +71,8 @@ public enum UpgradeStat {
             Shown.CHANGE,
             Unit.SHARE,
             tier -> UpgradeTuning.DEFAULT.ratio(ComponentTrack.CONSOLE, tier)),
+    /** The slag bricks the rack holds (#2311). */
+    RACK_BRICKS(ComponentTrack.BRICK_RACK, Shown.CHANGE, Unit.BRICKS, tier -> (float) PodLining.rackSize(tier)),
     LINER_RING(ComponentTrack.LINER, Shown.CHANGE, Unit.SLABS, tier ->
             (float) PodLinerTuning.DEFAULT.tier(tier).ringEverySlabs()),
     SOUNDER_DEPTH(ComponentTrack.SOUNDER, Shown.CHANGE, Unit.SLABS, tier ->
@@ -140,6 +143,7 @@ public enum UpgradeStat {
         SHARE(false),
         LITRES(true),
         SLOTS(true),
+        BRICKS(true),
         CANISTERS(true),
         SECONDS(true),
         SLABS(true),

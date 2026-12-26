@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredXrayProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
@@ -23,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
+import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -197,6 +199,14 @@ public class ScanMarksScenario extends EvidenceScenario {
         context.getInput().resizeWindow(640, 480);
         context.waitTicks(10);
         resizedStill(context, "scan-marks-3d-small");
+        // With a cut of the player's own, which X would keep, the line on the vault names C too.
+        context.runOnClient(client -> map.moveTo(map.crosshair().offset(6, -2, 6)));
+        context.waitTicks(3);
+        resizedStill(context, "scan-marks-3d-cut");
+        RealInput.key(context, InputConstants.KEY_C, 0);
+        RealInput.key(context, InputConstants.KEY_X, 0);
+        context.waitTicks(3);
+        resizedStill(context, "scan-marks-c-then-x");
         context.runOnClient(client -> ExploredXrayProbe.forgetHowItWasLeft());
         close(context);
     }

@@ -26,7 +26,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
-import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -859,7 +858,7 @@ public class LavaBoreTest {
                 || bore.linerTier > 0
                 || bore.shieldTier > 0
                 || (bore.leaves && REQUESTED_BRICKS != null)) {
-            int bricks = positiveEnv(helper, BRICKS_ENV, REQUESTED_BRICKS, PodLiningTuning.DEFAULT.brickCapacity());
+            int bricks = positiveEnv(helper, BRICKS_ENV, REQUESTED_BRICKS, PodLining.rackSize(0));
             PodLining.modify(pod, state -> LiningStocks.state(0, bricks, 0, false, false));
             bore.startBricks = bricks;
             if ((bore.linerTier > 0 || bore.shieldTier > 0) && REQUESTED_PACK != null && !REQUESTED_PACK.isBlank()) {

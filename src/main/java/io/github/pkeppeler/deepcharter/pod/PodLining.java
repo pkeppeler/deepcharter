@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -95,10 +96,29 @@ public final class PodLining {
         }
     }
 
-    /** How many slots the rack has: as many as a full rack of stacks takes, so a larger limit gets more. */
-    public static int rackSlots() {
-        int perStack = Item.DEFAULT_MAX_STACK_SIZE;
-        return (PodLiningTuning.DEFAULT.brickCapacity() + perStack - 1) / perStack;
+    /** The slots of the largest rack that is made: a state and the pod screen have room for that many. */
+    public static final int MOST_RACK_SLOTS = rackSlots(rackSize(ComponentTrack.BRICK_RACK.maxTier()));
+
+    /** How many slots a rack of {@code size} bricks has. */
+    static int rackSlots(int size) {
+        int perSlot = PodLiningTuning.DEFAULT.bricksPerSlot();
+        return (size + perSlot - 1) / perSlot;
+    }
+
+    /** The slag bricks a rack part of {@code tier} holds; 0 is the stock rack (#2311). */
+    public static int rackSize(int tier) {
+        return Math.round(UpgradeTuning.DEFAULT.value(ComponentTrack.BRICK_RACK, tier));
+    }
+
+    /** The slag bricks the rack of {@code pod} holds, by the part that works on it. */
+    public static int rackSize(PodEntity pod) {
+        return rackSize(PodComponents.effectiveTier(pod, ComponentTrack.BRICK_RACK));
+    }
+
+    /** What a rack over its size says in place of "full": what it takes, what it holds and how many have to go. */
+    public static Component rackOverLine(int bricks, int size) {
+        return Component.translatable(
+                "deepcharter.pod.screen.refusal.rack_over", size, bricks, PodCargo.toGo(bricks, size));
     }
 
     /**
@@ -108,7 +128,7 @@ public final class PodLining {
      *
      * @param hopper  the mined blocks in the spoil hopper, a stack or an empty stack for each slot, at least
      *                {@link #HOPPER_SLOTS}
-     * @param rack    the slag brick in the rack, likewise, at least {@link #rackSlots}
+     * @param rack    the slag brick in the rack, likewise, at least {@link #MOST_RACK_SLOTS}
      * @param used    bricks laid by the hand lining in progress, or by the last lining or liner ring
      * @param working the pilot is lining: the pod holds still
      * @param dry     the last lining stopped for want of brick; shown until the pod is lining again
@@ -146,18 +166,18 @@ public final class PodLining {
                 .apply(
                         instance,
                         (spoil, bricks, used, working, dry, whole, part) -> new State(
-                                stacks(Items.STONE, spoil),
-                                stacks(SlagBrick.item(), bricks),
+                                stacks(Items.STONE, spoil, Item.DEFAULT_MAX_STACK_SIZE),
+                                stacks(SlagBrick.item(), bricks, PodLiningTuning.DEFAULT.bricksPerSlot()),
                                 used,
                                 working,
                                 dry,
                                 whole,
                                 part)));
 
-        private static List<ItemStack> stacks(Item item, int count) {
+        private static List<ItemStack> stacks(Item item, int count, int each) {
             List<ItemStack> stacks = new ArrayList<>();
-            for (int left = count; left > 0; left -= Item.DEFAULT_MAX_STACK_SIZE) {
-                stacks.add(new ItemStack(item, Math.min(left, Item.DEFAULT_MAX_STACK_SIZE)));
+            for (int left = count; left > 0; left -= each) {
+                stacks.add(new ItemStack(item, Math.min(left, each)));
             }
             return stacks;
         }
@@ -184,7 +204,7 @@ public final class PodLining {
                 throw new IllegalArgumentException("lining counts must not be negative: " + used);
             }
             hopper = slots(hopper, HOPPER_SLOTS);
-            rack = slots(rack, rackSlots());
+            rack = slots(rack, MOST_RACK_SLOTS);
         }
 
         /** Copies of {@code stacks}, padded with empty slots to {@code size}; more are kept, so nothing is dropped. */
@@ -267,9 +287,9 @@ public final class PodLining {
             return new State(taking(hopper, count), rack, used, working, dry, whole, part);
         }
 
-        /** This state less {@code count} slag brick of the rack. */
+        /** This state less {@code count} slag brick of the rack, from its last slots: what is left stays in front. */
         public State takingBricks(int count) {
-            return new State(hopper, taking(rack, count), used, working, dry, whole, part);
+            return new State(hopper, taking(rack.reversed(), count).reversed(), used, working, dry, whole, part);
         }
 
         private static List<ItemStack> taking(List<ItemStack> stacks, int count) {
@@ -296,7 +316,7 @@ public final class PodLining {
                 }
                 ItemStack stack = next.get(i);
                 if (stack.isEmpty() || stack.is(SlagBrick.item())) {
-                    int moved = Math.min(left, Item.DEFAULT_MAX_STACK_SIZE - stack.getCount());
+                    int moved = Math.min(left, PodLiningTuning.DEFAULT.bricksPerSlot() - stack.getCount());
                     if (moved > 0) {
                         next.set(i, new ItemStack(SlagBrick.item(), stack.getCount() + moved));
                         left -= moved;

@@ -151,6 +151,7 @@ sealed interface Buy {
     Map<ComponentTrack, Integer> PART_FROM_LAYER = Map.ofEntries(
             Map.entry(ComponentTrack.RADIATOR, 2),
             Map.entry(ComponentTrack.LINER, 2),
+            Map.entry(ComponentTrack.BRICK_RACK, 2),
             Map.entry(ComponentTrack.SOUNDER, 2),
             Map.entry(ComponentTrack.COOLANT, 2),
             Map.entry(ComponentTrack.HEAT_SHIELD, 2),
