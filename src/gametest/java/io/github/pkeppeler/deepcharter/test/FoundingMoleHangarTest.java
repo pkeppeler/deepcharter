@@ -227,19 +227,18 @@ public class FoundingMoleHangarTest {
     }
 
     /**
-     * The hire leaves with the Mole the world's own records issued them: a charter's founding issues one at the end of
-     * the tick, after the test's swapped-in records are gone, to a hire who stands in town. Left behind, such Moles
-     * filled the bay (#2610). The derelict stays, also when it was the one issued. A case that runs over several ticks
-     * succeeds outside its swap: this runs within {@code succeed}, and would read the swapped-in records.
+     * Discards the Mole the world's own records issued the hire: a founding issues one to a hire in town at the end of
+     * the tick, after the test's swapped-in records are gone, and such Moles filled the bay (#2610). The derelict
+     * stays, also when it was the one issued. A case that runs over several ticks succeeds outside its swap: this runs
+     * within {@code succeed}, and would read the swapped-in records.
      */
     private static void endHire(MinecraftServer server, MockPlayer mock) {
         UUID hire = mock.player().getUUID();
         mock.leave();
-        HangarData.readable(server)
-                .flatMap(data -> data.slotOf(hire)
-                        .map(slot -> slot.pod())
-                        .filter(pod -> !data.state().derelict().equals(Optional.of(pod))))
-                .flatMap(pod -> Hangar.podOf(server, pod))
+        Optional<UUID> derelict =
+                HangarData.readable(server).flatMap(data -> data.state().derelict());
+        Hangar.moleOf(server, hire)
+                .filter(pod -> !derelict.equals(Optional.of(pod.getUUID())))
                 .ifPresent(PodEntity::discard);
     }
 
