@@ -128,8 +128,9 @@ public final class Hangar {
 
     /**
      * For each tug in the bay with a stuck tow, the players aboard who have been told and the game tick each was last
-     * told at. A player is forgotten when they get off, and the tug when its tow is no longer stuck or it leaves the
-     * bay. Server thread only, weak and not saved, as {@link #CAME_IN}.
+     * told at. A player is forgotten when they get off, and the tug when it leaves the bay or its tow is seen to be no
+     * longer stuck: an empty tug returns before the tow is looked at, so its entry stays, with no players in it, until
+     * someone boards. Server thread only, weak and not saved, as {@link #CAME_IN}.
      */
     private static final Map<PodEntity, Map<UUID, Long>> TOLD_STUCK =
             new MapMaker().weakKeys().makeMap();
