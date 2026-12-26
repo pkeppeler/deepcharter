@@ -227,7 +227,6 @@ public class BlastingChargeTest {
                     level.setBlock(
                             cell(x + 1, -2, 0), Blocks.STONE.defaultBlockState(), 2); // a gas blast would clear it
                 },
-                pod -> {},
                 pod -> pod.setPos(pod.getX() + FAR, pod.getY(), pod.getZ()),
                 (helper2, level, pod, pilot, hull) -> {
                     expectAir(helper2, level, cell(x, -2, 0), "the gas pocket goes with the blast");

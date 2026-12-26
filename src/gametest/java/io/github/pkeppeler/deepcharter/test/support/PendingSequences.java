@@ -15,9 +15,7 @@ public final class PendingSequences {
     private PendingSequences() {}
 
     /**
-     * Fails {@code info} if it has succeeded and left a sequence unfinished. Called by {@code GameTestInfoMixin} after
-     * each tick's test code, once every sequence has had its turn, and for a test that succeeded outside its tick, as
-     * it finishes. A test that failed keeps its own failure.
+     * Fails {@code info} if it has succeeded and left a sequence unfinished. A test that failed keeps its own failure.
      */
     public static void judge(GameTestInfo info) {
         if (!info.hasSucceeded()) {
