@@ -29,6 +29,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -136,6 +138,9 @@ public class WreckLocatorHomeScenario extends EvidenceScenario {
                                 PodEntity.class, player.getBoundingBox().inflate(32), pod -> !Wrecks.isWreck(pod))
                         .forEach(PodEntity::discard);
                 PodEntity parked = TestEntities.require(server.overworld(), parkedId[0], PodEntity.class);
+                // The bay's own lamps leave the hull in shadow: an unseen light over it, for the still only.
+                server.overworld()
+                        .setBlock(parked.blockPosition().offset(2, 3, 0), Blocks.LIGHT.defaultBlockState(), 3);
                 Vec3 eye = parked.position().add(5, 2, 0);
                 player.teleportTo(server.overworld(), eye.x, eye.y - 1.6, eye.z, Set.of(), 90f, 15f, true);
                 player.getAbilities().flying = true;
@@ -147,7 +152,8 @@ public class WreckLocatorHomeScenario extends EvidenceScenario {
             int light = singleplayer
                     .getServer()
                     .computeOnServer(server -> server.overworld()
-                            .getMaxLocalRawBrightness(
+                            .getBrightness(
+                                    LightLayer.BLOCK,
                                     TestEntities.require(server.overworld(), parkedId[0], PodEntity.class)
                                             .blockPosition()
                                             .above()));
