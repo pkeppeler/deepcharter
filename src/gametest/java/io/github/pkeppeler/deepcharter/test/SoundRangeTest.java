@@ -155,7 +155,8 @@ public class SoundRangeTest {
 
     /**
      * The blocks over which the client fades each sound that took a vanilla one's place at a spot in the world (#1700,
-     * #2448), as wide as the vanilla sound's or wider, and each that is made far from who is to hear it: max(call volume x entry volume, 1) x attenuation distance.
+     * #2448), as wide as the vanilla sound's or wider, and each that is made far from who is to hear it:
+     * max(call volume x entry volume, 1) x attenuation distance.
      */
     private static final Map<DeepSound, Float> FADES = new EnumMap<>(DeepSound.class);
 

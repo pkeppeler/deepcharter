@@ -2,10 +2,10 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.LEFT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.RIGHT;
-import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -987,12 +987,14 @@ public class HushTest {
     public void aSlippedGripGoesOnFromWhereItWas(GameTestHelper helper) {
         int[] slips = {0};
         boolean[] was = {true};
+        int[] heldFor = {0};
         whenHeld(helper, 23, "HushSlipper", (arena, walker, since) -> {
             boolean held = Hush.isHeld(walker.player());
             slips[0] += was[0] && !held ? 1 : 0;
             was[0] = held;
             arena.pace(walker.player(), 8, since % 26 < 20 ? 0 : 6);
-            if (held && since >= 40) {
+            heldFor[0] = held ? heldFor[0] + 1 : 0;
+            if (heldFor[0] >= 3) {
                 expect(
                         helper,
                         walker.player().getAttributeValue(Attributes.MOVEMENT_SPEED) < 0.05f
@@ -1189,21 +1191,18 @@ public class HushTest {
                 helper,
                 28,
                 arena -> {
-                    // Dirt: a new Mole's drill cuts no rock down here.
-                    for (BlockPos pos : BlockPos.betweenClosed(
-                            arena.floor().offset(2, -4, -2), arena.floor().offset(6, -1, 2))) {
-                        arena.level().setBlockAndUpdate(pos, Blocks.DIRT.defaultBlockState());
-                    }
-                    PodEntity pod = arena.pod(PodRegistry.POD, 4, 0);
+                    PodEntity pod = arena.pod(PodRegistry.POD, 5, 0);
+                    pod.setYRot(90f);
                     pilot[0] = arena.person("HushDriller", 4, 4);
                     expect(helper, pilot[0].player().startRiding(pod), "the pilot boards");
                 },
                 arena -> {
-                    pilot[0].setInput(SPRINT);
+                    pilot[0].setInput(FORWARD);
+                    pilot[0].player().setYRot(90f);
                     if (told(pilot[0], "hush_get_out")) {
                         arena.succeed();
                     }
-                    expect(helper, arena.ticks() < 200, "the driller should be told");
+                    expect(helper, arena.ticks() < 300, "the driller should be told");
                 });
     }
 

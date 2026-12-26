@@ -72,10 +72,15 @@ public final class Hush {
     /** The longest a pod is set down for: from the skin to the floor and more. */
     private static final int DOWN_TICKS = 400;
 
-    /** Ticks between two tellings of a pilot who drills at the growth. */
-    private static final int DRILL_TELL_TICKS = 60;
-    /** Blocks between a drilling pod and the wreck within which it is the wreck it drills at. */
-    private static final double DRILL_REACH = 1;
+    /** The game time at which each pilot was last told that no pod cuts the growth. */
+    private static final Map<UUID, Long> LAST_TOLD = new HashMap<>();
+
+    /** Ticks between two looks for a pilot who drills at the growth. */
+    private static final int DRILL_LOOK_TICKS = 5;
+    /** Ticks between two tellings of one. */
+    private static final int DRILL_TELL_TICKS = 100;
+    /** Blocks between a pod and the wreck within which it is the wreck it pushes at. */
+    private static final double DRILL_REACH = 0.3;
 
     private Hush() {}
 
@@ -88,8 +93,8 @@ public final class Hush {
     }
 
     /**
-     * Whether {@code pod}, as it loads, hangs in the air of the Quiet without moving: as the Hush held it when its pilot
-     * logged off or the server stopped. The world has kept neither the hold nor that it was being set down.
+     * Whether {@code pod}, as it loads, hangs in the air of the Quiet without moving: as the Hush held it when its
+     * pilot logged off or the server stopped. The world has kept neither the hold nor that it was being set down.
      */
     private static boolean hangs(PodEntity pod, ServerLevel level) {
         return !pod.onGround()
@@ -117,6 +122,7 @@ public final class Hush {
             FIGHTS.clear();
             LET_DOWN.clear();
             LAST_CUT.clear();
+            LAST_TOLD.clear();
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (entity instanceof PodEntity pod) {
@@ -168,7 +174,7 @@ public final class Hush {
         }
         sink(pod);
         PodGrowth.State growth = PodGrowth.of(pod);
-        if (growth.cutsLeft() > 0 && level.getGameTime() % DRILL_TELL_TICKS == 0) {
+        if (growth.cutsLeft() > 0 && level.getGameTime() % DRILL_LOOK_TICKS == 0) {
             tellDrillers(level, pod);
         }
         if (!growth.awake()) {
@@ -181,14 +187,22 @@ public final class Hush {
         FIGHTS.computeIfAbsent(pod.getUUID(), id -> new HushFight(pod)).tick(level, pod);
     }
 
-    /** A pilot who drills at the grown-in wreck is told what cuts it, as one who strikes it from the seat is. */
+    /**
+     * A pilot who drives or drills into the grown-in wreck is told what cuts it, as one who strikes it from the seat
+     * is. The keys are asked, not the drill, which bites on rock alone.
+     */
     private static void tellDrillers(ServerLevel level, PodEntity wreck) {
         AABB near = wreck.getBoundingBox().inflate(DRILL_REACH);
+        long now = level.getGameTime();
         for (ServerPlayer player : level.players()) {
             if (player.getVehicle() instanceof PodEntity pod
                     && pod.getControllingPassenger() == player
-                    && pod.drilling()
-                    && pod.getBoundingBox().intersects(near)) {
+                    && (player.getLastClientInput().forward()
+                            || player.getLastClientInput().sprint())
+                    && pod.getBoundingBox().intersects(near)
+                    && Math.abs(now - LAST_TOLD.getOrDefault(player.getUUID(), now - DRILL_TELL_TICKS))
+                            >= DRILL_TELL_TICKS) {
+                LAST_TOLD.put(player.getUUID(), now);
                 player.sendOverlayMessage(Component.translatable("creature.deepcharter.hush_get_out"));
             }
         }
