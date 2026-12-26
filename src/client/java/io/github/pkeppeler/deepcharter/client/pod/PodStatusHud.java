@@ -736,7 +736,7 @@ public final class PodStatusHud {
                         lines.size() * pitch - look.podStatusLineGap())));
     }
 
-    /** The box the plain readout covers on a GUI {@code guiWidth} x {@code guiHeight} now; empty when it is not drawn. */
+    /** The box the plain readout covers now on a GUI {@code guiWidth} x {@code guiHeight}; empty when not drawn. */
     public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
         return block(client, guiWidth, guiHeight).map(Block::box);
     }

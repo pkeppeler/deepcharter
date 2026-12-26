@@ -108,8 +108,8 @@ public final class ActionBarStepsAside {
     }
 
     /**
-     * Where {@code line} goes on a GUI {@code guiWidth} x {@code guiHeight}; empty where vanilla's place is clear of the
-     * readout, or nowhere else is.
+     * Where {@code line} goes on a GUI {@code guiWidth} x {@code guiHeight}; empty where vanilla's place is clear
+     * of the readout, or nowhere else is.
      */
     private static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight, Component line) {
         int textWidth = client.font.width(line);
