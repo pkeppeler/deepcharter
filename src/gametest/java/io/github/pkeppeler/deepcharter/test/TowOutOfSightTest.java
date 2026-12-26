@@ -143,6 +143,7 @@ public class TowOutOfSightTest {
         FarChunks.awaitEntityTicking(helper, level, anchor, () -> ready[0] = true);
         whenUnloaded(helper, far, 1, tugs, tows, () -> {});
         int[] age = {0};
+        FarChunks.Deadline bayFree = FarChunks.deadline();
         TestTicks.each(helper, () -> {
             if (!ready[0]
                     || tugs.isEmpty()
@@ -150,9 +151,15 @@ public class TowOutOfSightTest {
                 return;
             }
             PodEntity tug = tugs.getFirst();
-            if (age[0]++ == 0) {
-                Vec3 slot = Hangar.freeSlot(level, anchor, Chassis.TUG)
-                        .orElseThrow(() -> failure(helper, "the bay has no free place for a tug"));
+            if (age[0] == 0) {
+                // The town's bay is every test's: with it full, wait for one of them to end.
+                Optional<Vec3> free = Hangar.freeSlot(level, anchor, Chassis.TUG);
+                bayFree.await(helper, level, free.isPresent(), () -> "the bay has no free place for a tug");
+                if (free.isEmpty()) {
+                    return;
+                }
+                Vec3 slot = free.get();
+                age[0]++;
                 tug.setPos(slot);
                 level.addFreshEntity(tug);
                 PodTug.markLaunched(tug);
@@ -161,7 +168,7 @@ public class TowOutOfSightTest {
                 expect(helper, pilot[0].player().startRiding(tug, true, false), "the pilot boards the tug");
                 return;
             }
-            if (age[0] < HELD_TICKS) {
+            if (++age[0] < HELD_TICKS) {
                 expect(helper, !tug.isRemoved(), "the tug docked without its tow");
                 return;
             }
