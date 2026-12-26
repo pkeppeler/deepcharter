@@ -294,16 +294,10 @@ public class HaulerConvoyScenario extends EvidenceScenario {
                             }
                         }
                     });
-                    view(context, singleplayer, middle.add(2.6, 0.8, 4.6), middle, "hauler-three-aboard");
-                    double[][] probe = {{0, 1.6, 2.0}, {0, 1.9, 2.4}, {0.9, 1.8, 2.2}, {0, 2.2, 1.8}};
-                    for (int i = 0; i < probe.length; i++) {
-                        view(
-                                context,
-                                singleplayer,
-                                new Vec3(X + probe[i][0], FLOOR_Y + probe[i][1], Z + probe[i][2]),
-                                new Vec3(X, FLOOR_Y + 1.4, Z + 0.4),
-                                "probe" + i);
-                    }
+                    // Through each window: the drill hides the cab from the front, so one still cannot show all three.
+                    Vec3 seats = middle.add(0, -0.2, 0.5);
+                    view(context, singleplayer, middle.add(3, 0.9, 2), seats, "hauler-three-aboard");
+                    view(context, singleplayer, middle.add(-3, 0.9, 2), seats, "hauler-three-aboard-far-side");
                     view(context, singleplayer, middle.add(-3.5, 4.5, -5), middle, "hauler-three-aboard-behind");
                 } finally {
                     // Out first: a player who leaves the game takes the pod they ride with them.

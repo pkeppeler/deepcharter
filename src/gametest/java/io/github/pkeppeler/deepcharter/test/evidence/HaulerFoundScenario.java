@@ -223,7 +223,7 @@ public class HaulerFoundScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 Vec3 towed = podOnServer(server, found).position();
                 // arrived-ok: follows the towed pod block by block, in chunks the player already holds
-                aim(server, GameType.SPECTATOR, towed.add(10, 9, 10), towed.add(0, 7, 0));
+                aim(server, GameType.SPECTATOR, towed.add(10, 9, 10), towed.add(0, 5.5, 0));
             });
             context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
             frames(context, 1);
