@@ -265,7 +265,6 @@ public class HaulerConvoyScenario extends EvidenceScenario {
             Vec3 middle = new Vec3(X, FLOOR_Y + MIDDLE, Z);
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                prepare(player);
                 player.setGameMode(GameType.SPECTATOR);
             });
             teleportLooking(singleplayer, middle.add(6, 0, 6), middle.add(6, EYE, 6), middle);
@@ -295,7 +294,13 @@ public class HaulerConvoyScenario extends EvidenceScenario {
                     view(context, singleplayer, middle.add(3.5, 1.2, 6), middle, "hauler-three-aboard");
                     view(context, singleplayer, middle.add(-3.5, 4.5, -5), middle, "hauler-three-aboard-behind");
                 } finally {
-                    singleplayer.getServer().runOnServer(server -> crew.forEach(MockPlayer::leave));
+                    // Out first: a player who leaves the game takes the pod they ride with them.
+                    singleplayer
+                            .getServer()
+                            .runOnServer(server -> crew.forEach(mock -> {
+                                mock.player().stopRiding();
+                                mock.leave();
+                            }));
                 }
                 singleplayer.getServer().runOnServer(server -> {
                     ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
