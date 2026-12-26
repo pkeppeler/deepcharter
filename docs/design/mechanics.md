@@ -4270,7 +4270,7 @@ No chassis built takes a hull past tier 4, so today the first crack always leaks
 
 **The ladder.** By hand: stop the drill, climb out, or get out and pull. A part: the radiator, and the hull's better seals. Mastery: a crew with an operator goes on drilling.
 
-**What it is not.** No kill: a hit on its way makes it shut and sink, so it raises no alarm, pays nothing and drops nothing. No blast or launched charge moves one that is sealed on. It never touches the fuel, the cargo or a block. A parked pod with nobody aboard is as its crew left it, for however long, and a wreck has none. Nothing comes on Peaceful or with `spawn_mobs` off.
+**What it is not.** No kill: a hit on its way makes it shut and sink, so it raises no alarm, pays nothing and drops nothing. A blast shuts one on its way as a hit does; neither it nor a launched charge moves one that is sealed on, and the hull pays only what the charge costs it anyway. It never touches the fuel, the cargo or a block. A parked pod with nobody aboard is as its crew left it, for however long, and a wreck has none. Nothing comes on Peaceful or with `spawn_mobs` off.
 
 **What it costs the server.** Each pod and each digger counts its own drilling, and a roll falls once in 5 s of it, so nothing runs for a pod that waits. When a roll comes up, the water is followed out from the drill once, each cell of it at most, to 16 blocks: 3 to 4 ms measured in a cavern of some 5,000 cells once the server is warm, and at most 17,000 cells in open water. That also keeps one from starting in water behind the rock, from which it could never arrive. One comes to a pod at a time, at most three sit on a hull, and at most 6 are on their way within 48 blocks, whoever drew them.
 
@@ -4282,11 +4282,11 @@ No chassis built takes a hull past tier 4, so today the first crack always leaks
 
 | One player, best main parts | Before | With limpets | Pay a minute |
 |---|---|---|---|
-| No radiator: they stop the drill 10 s for each | 167 to 193 s a dive, $10,700 to $18,000 | 2.9 to 4.3 s more, less than $1 | 1.7 to 2.2% less |
-| Radiator tier 2 | 193 to 223 s, $13,900 to $24,700 | 2.4 to 3.6 s more, $1 | 1.2 to 1.6% less |
-| Radiator tier 4 | 217 to 277 s, $16,600 to $36,500 | 1.9 to 3.7 s more, $1 | 0.9 to 1.4% less |
+| No radiator: they stop the drill 10 s for each | 167 to 193 s a dive, $10,700 to $18,000 | 2.9 to 4.4 s more, less than $1 | 1.7 to 2.3% less |
+| Radiator tier 2 | 193 to 223 s, $13,900 to $24,700 | 2.4 to 3.8 s more, $1 | 1.2 to 1.7% less |
+| Radiator tier 4 | 217 to 277 s, $16,600 to $36,500 | 2.0 to 3.6 s more, $1 | 0.9 to 1.3% less |
 
-Everything of layer 4 is bought a minute later: 329 minutes for one player, not 328, and 321 for a crew of four with a pod each, not 320. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. The averages hide that nine dives in ten turn back early there: a dive in the Basin that goes its whole length meets 0.92 of them and gives 10 s for each, about 5% of its time. Only a pod that bores without a pause pays more, 22 s of waiting for each minute of drilling in the Basin, and no dive of the model does that.
+Everything of layer 4 is bought about a minute later: after 347 minutes for one player, not 346, and after 344 as before for a crew of four with a pod each. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. The averages hide that nine dives in ten turn back early there: a dive in the Basin that goes its whole length meets 0.92 of them and gives 10 s for each, about 5% of its time. Only a pod that bores without a pause pays more, 22 s of waiting for each minute of drilling in the Basin, and no dive of the model does that.
 
 **Left alone.** On a stock Mole, the weakest pod there is, `LimpetTest` measures 124 s from the knock to the wreck with one limpet and 80 s with three that knock at once, 30 s more for a crew's first. The gauges name a cure from the knock on, so all of it is left to act in. That Mole's cab leaks at this depth with no limpet too, so its crew has its own air to think of first.
 
