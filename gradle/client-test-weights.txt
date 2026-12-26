@@ -190,7 +190,7 @@ TowCablePickClientTest 31
 TowingClientTest 27
 TownPowerClientTest 46
 TownSightClientTest 46
-TransmissionClearOfCockpitClientTest 22
+TransmissionClearOfCockpitClientTest 30
 TransmissionCrossingClientTest 36
 TransmissionDismissClientTest 30
 TransmissionLogClientTest 15
