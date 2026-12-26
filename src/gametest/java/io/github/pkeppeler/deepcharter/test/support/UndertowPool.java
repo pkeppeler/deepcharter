@@ -245,8 +245,8 @@ public final class UndertowPool {
     }
 
     /**
-     * Fills everyone's lungs: a stock cab leaks here, and its crew drown after about a minute. With them gone it goes to
-     * sleep, and a test whose first draw missed the pod would wait for nothing.
+     * Fills everyone's lungs: a stock cab leaks here, and its crew drown after about a minute. The Undertow then goes
+     * to sleep, and a test whose first draw missed the pod would wait for nothing.
      */
     private void breathe() {
         people.forEach(person -> person.player().setAirSupply(person.player().getMaxAirSupply()));
