@@ -156,11 +156,17 @@ check_px_review() {
 # PRs, so a new or tightened gate does not break review-passed PRs after it lands (#1639): a body line
 # `Gate sweep (<sha>): none affected` or `Gate sweep (<sha>): #N fixed, #M notified`, where <sha> is the PR head the sweep ran
 # at and must be an ancestor of (or be) the current head. A PR with no gate file that can be swept has a line of its own
-# instead (check_nothing_swept). The line is a prompt to look, not proof the sweep ran. A PR numbered below
-# GATE_SWEEP_FIRST_PR was open before the rule and is exempt. Needs $pr_files, $pr, $sha and $body.
+# instead (check_nothing_swept). When the map alone says that of every gate file, a swept line is refused: no sweep can print
+# one. A file that has nothing to run only because of what the tree holds (a script that registers no check, a list no script
+# names, a removed file) is not judged on a swept line: that would take a fetch on every gate PR. The line is a prompt to
+# look, not proof the sweep ran. A PR numbered below GATE_SWEEP_FIRST_PR was open before the rule and is exempt. Needs
+# $pr_files, $pr, $sha and $body.
 GATE_SWEEP_FIRST_PR=1643
+NOTHING_SWEPT_HAND='what you checked, and on which open PRs'
+NOTHING_SWEPT_FORM="'Gate sweep (<sha>): nothing swept (<file>, <file>). Checked by hand: <$NOTHING_SWEPT_HAND>'"
+SWEPT_FORMS="'Gate sweep (<sha>): none affected' or 'Gate sweep (<sha>): #N fixed, #M notified'"
 check_gate_sweep() {
-  local path previous swept
+  local path previous swept map_unswept=1
   local pr_ref='#[0-9]+ (fixed|notified)'
   local -a gate_files=()
   [[ $pr -ge $GATE_SWEEP_FIRST_PR ]] || return 0
@@ -169,13 +175,20 @@ check_gate_sweep() {
     ! is_gate_path "$previous" || gate_files+=("$previous")
   done <<<"$pr_files"
   [[ ${#gate_files[@]} -gt 0 ]] || return 0
+  for path in "${gate_files[@]}"; do
+    gate_map_unswept "$path" || map_unswept=
+  done
   swept=$(sed -nE "s/^Gate sweep \(([0-9a-f]{7,40})\): (none affected|$pr_ref(, $pr_ref)*)[[:space:].]*\$/\1/p" <<<"$body" | head -1)
   if [[ -n $swept ]]; then
+    [[ -z $map_unswept ]] \
+      || refuse "has a 'Gate sweep' line that says a sweep ran, but none of its gate files can be swept (first ${gate_files[0]}): replace it with $NOTHING_SWEPT_FORM, as tools/gate-sweep.sh $pr prints it"
     check_sweep_sha "$swept"
   elif grep -qE '^Gate sweep \([0-9a-f]{7,40}\): nothing swept' <<<"$body"; then
     check_nothing_swept "${gate_files[@]}"
+  elif [[ -n $map_unswept ]]; then
+    refuse "changes gate code (${gate_files[0]}), none of which can be swept, but its body has no $NOTHING_SWEPT_FORM line: run tools/gate-sweep.sh $pr, check by hand what it lists, and finish the line it prints"
   else
-    refuse "changes gate code (${gate_files[0]}) but its body has no 'Gate sweep (<sha>): none affected' or 'Gate sweep (<sha>): #N fixed, #M notified' line: run tools/gate-sweep.sh $pr, fix or notify each PR it lists, and paste the line it prints"
+    refuse "changes gate code (${gate_files[0]}) but its body has no $SWEPT_FORMS line, or, when no gate file can be swept, $NOTHING_SWEPT_FORM: run tools/gate-sweep.sh $pr, fix or notify each PR it lists, and paste the line it prints"
   fi
 }
 
@@ -195,25 +208,25 @@ check_sweep_sha() {
 # trusted: the files are judged here (sets $unswept_files), and it must name every one. Needs $pr, $sha and $body.
 check_nothing_swept() {
   local line measured named hand path sweepable=
-  local form="'Gate sweep (<sha>): nothing swept (<file>, <file>). Checked by hand: <what you checked, and on which open PRs>'"
-  line=$(grep -E '^Gate sweep \([0-9a-f]{7,40}\): nothing swept' <<<"$body" | head -1 | tr -d '\r')
-  [[ $line =~ ^Gate\ sweep\ \(([0-9a-f]+)\):\ nothing\ swept\ \(([^()]*)\)\.\ Checked\ by\ hand:(.*)$ ]] \
-    || refuse "has a 'nothing swept' line that is not of the form $form: run tools/gate-sweep.sh $pr and paste the line it prints"
+  line=$(grep -E '^Gate sweep \([0-9a-f]{7,40}\): nothing swept' <<<"$body" | head -1)
+  # A file name may hold parentheses, so the list ends at `). Checked by hand:`.
+  [[ $line =~ ^Gate\ sweep\ \(([0-9a-f]+)\):\ nothing\ swept\ \((.*)\)\.\ Checked\ by\ hand:(.*)$ ]] \
+    || refuse "has a 'nothing swept' line that is not of the form $NOTHING_SWEPT_FORM: run tools/gate-sweep.sh $pr and paste the line it prints"
   measured=${BASH_REMATCH[1]}
   named=", ${BASH_REMATCH[2]}, "
-  hand=${BASH_REMATCH[3]#"${BASH_REMATCH[3]%%[![:space:]]*}"}
-  [[ $hand =~ [[:alnum:]] && $hand != \<* ]] \
-    || refuse "has a 'nothing swept' line with nothing after 'Checked by hand:' but the tool's placeholder or nothing: do the manual steps tools/gate-sweep.sh $pr lists, then write on that same line what you checked and on which open PRs"
+  hand=${BASH_REMATCH[3]}
+  [[ $hand != *"$NOTHING_SWEPT_HAND"* && $(wc -w <<<"$hand") -ge 3 ]] \
+    || refuse "has a 'nothing swept' line with the tool's placeholder, or under three words, after 'Checked by hand:': do the manual steps tools/gate-sweep.sh $pr lists, then finish $NOTHING_SWEPT_FORM with what you checked, on that same line"
   check_sweep_sha "$measured"
   judge_unswept "$@"
   for path in "$@"; do
     [[ $'\n'"$unswept_files"$'\n' == *$'\n'"$path"$'\n'* ]] || sweepable=$path
   done
   [[ -z $sweepable ]] \
-    || refuse "has a 'nothing swept' line, but the gate file $sweepable can be swept: run tools/gate-sweep.sh $pr and replace the line with the one it prints"
+    || refuse "has a 'nothing swept' line, but the gate file $sweepable can be swept: run tools/gate-sweep.sh $pr and replace the line with the $SWEPT_FORMS line it prints"
   while IFS= read -r path; do
     [[ $named == *", $path, "* ]] \
-      || refuse "has a 'nothing swept' line that does not name the gate file $path: check it by hand too, then run tools/gate-sweep.sh $pr and use the file list it prints"
+      || refuse "has a 'nothing swept' line that does not name the gate file $path: check it by hand too, then list it in $NOTHING_SWEPT_FORM, as tools/gate-sweep.sh $pr prints it"
   done <<<"$unswept_files"
 }
 

@@ -121,3 +121,13 @@ gate_unswept_files() {
     grep -qE $'^(gradle|py|unittest|shell|slot)\t' <<<"$records" || printf '%s\n' "$path"
   done
 }
+
+# gate_map_unswept <path>: a gate path for which the map alone says nothing can run, whatever the tree holds: every action of
+# its rule is `unswept`.
+gate_map_unswept() {
+  local action
+  is_gate_path "$1" || return 1
+  while IFS= read -r action; do
+    [[ $action =~ ^[[:space:]]*unswept([[:space:]]|$) ]] || return 1
+  done <<<"${gate_actions//;/$'\n'}"
+}

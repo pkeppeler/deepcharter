@@ -9,7 +9,8 @@
 # scratch worktree, and runs only the changed gates there, never the whole `check`. What counts as gate code and what runs it is
 # data: tools/gate-map.txt (its header has the rules; docs: .claude/skills/deepcharter-conventions/merging.md). It then reports
 # which open PRs would fail and why, and prints the `Gate sweep (<sha>):` line the gate PR's body needs; the merge gate checks the
-# line's form and that its sha is an ancestor of the PR head. The line is a prompt to look, not proof the sweep ran.
+# line's form, that its sha is an ancestor of the PR head, and that the line fits what can be swept (check_gate_sweep in
+# tools/lib/pr-body-checks.sh). The line is a prompt to look, not proof the sweep ran.
 #
 # The gate PR's head merged with main is the baseline: its CI is green, so a failure of a gate task on the merged tree is the open
 # PR's. A PR that conflicts with the base is listed apart; the gate did not decide it. A merge that fails with no unmerged path

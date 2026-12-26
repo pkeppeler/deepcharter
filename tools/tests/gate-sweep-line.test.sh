@@ -29,11 +29,15 @@ flow=.github/workflows/ci.yml
 hook=.githooks/pre-push
 gate=gradle/foo-gate.gradle.kts
 list=gradle/foo-allowlist.txt
+scan=tools/foo_gate.py
+odd=".github/workflows/é (copy).yml"
 
 git init -q --bare -b main "$work/origin.git"
 git clone -q "$work/origin.git" "$work/r" 2>/dev/null
 cd "$work/r"
-mkdir -p .github/workflows .githooks gradle
+mkdir -p .github/workflows .githooks gradle tools
+echo 'pass' >"$scan"
+echo 'on: push' >"$odd"
 echo 'on: push' >"$flow"
 echo '#!/bin/sh' >"$hook"
 printf '// reads gradle/foo-allowlist.txt\ntasks.register("checkFooGate") { }\n' >"$gate"
@@ -87,17 +91,29 @@ allowed "a workflow alone: the line passes"
 gate_check "$(line "$flow")"$'\r' "$flow"
 allowed "a CRLF body passes"
 gate_check "" "$flow"
-refused "no line at all" "run tools/gate-sweep.sh 7"
+refused "no line, and nothing can be swept: names that line's form" "none of which can be swept, but its body has no 'Gate sweep (<sha>): nothing swept"
+gate_check "" "$gate"
+refused "no line, and a file that may be swept: names every form" "#M notified' line, or, when no gate file can be swept, 'Gate sweep (<sha>): nothing swept"
+gate_check "Gate sweep (${head:0:12}): none affected" "$flow"
+refused "'none affected' where nothing can be swept" "none of its gate files can be swept"
+gate_check "Gate sweep (${head:0:12}): #5 fixed" "$flow"
+refused "'#N fixed' where nothing can be swept" "none of its gate files can be swept"
 gate_check "Gate sweep (${head:0:12}): nothing swept. I looked." "$flow"
 refused "not the tool's form" "not of the form"
 gate_check "$(line "$flow" "")" "$flow"
-refused "nothing after 'Checked by hand:'" "write on that same line what you checked"
-gate_check "$(line "$flow" " - ")" "$flow"
-refused "punctuation alone is not a check" "write on that same line what you checked"
+refused "nothing after 'Checked by hand:'" "under three words"
+gate_check "$(line "$flow" "nothing")" "$flow"
+refused "one word is not a check" "under three words"
 gate_check "$(line "$flow" "<what you checked, and on which open PRs>")" "$flow"
-refused "the tool's placeholder" "write on that same line what you checked"
+refused "the tool's placeholder" "the tool's placeholder"
+gate_check "$(line "$flow" "\`<what you checked, and on which open PRs>\`")" "$flow"
+refused "the placeholder in backticks" "the tool's placeholder"
 gate_check "$(line README.md)" "$flow"
 refused "the gate file is not named" "does not name the gate file $flow"
+gate_check "$(line "$flow-old")" "$flow"
+refused "a longer name is not the file's" "does not name the gate file $flow"
+gate_check "$(line "old/$flow")" "$flow"
+refused "a longer path is not the file's" "does not name the gate file $flow"
 
 COMPARE=diverged gate_check "$(line "$flow")" "$flow"
 refused "a sha that is not an ancestor" "not an ancestor of the head"
@@ -110,12 +126,26 @@ allowed "two files with nothing to run, both named"
 gate_check "$(line "$flow")" "$flow" "$hook"
 refused "one of two files is missing" "does not name the gate file $hook"
 
+branch && echo 'on: pull_request' >"$odd" && publish
+gate_check "$(line "$odd")" "$odd"
+allowed "a name with parentheses and a non-ASCII letter"
+
+# A tree entry git cannot show (a submodule with no commit here) stops the judgment, where an empty file would pass it.
+branch && git update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,gradle/sub && echo 'on: pull_request' >"$flow" \
+  && git add "$flow" && git commit -qm change && git push -qf origin pr:refs/pull/7/head && head=$(git rev-parse HEAD)
+gate_check "$(line "$flow")" "$flow"
+refused "a file that cannot be read" "could not read the gate files"
+git reset -q --hard
+
 # The line's claim is never trusted.
 branch && echo 'on: pull_request' >"$flow" && echo '// x' >>"$gate" && publish
 gate_check "$(line "$flow, $gate")" "$flow" "$gate"
 refused "a gate script beside the workflow can be swept" "$gate can be swept"
 gate_check "Gate sweep (${head:0:12}): none affected" "$flow" "$gate"
 allowed "both kinds keep the swept line"
+branch && echo '# x' >>"$scan" && publish
+gate_check "$(line "$scan")" "$scan"
+refused "a changed gate script under tools/ can be swept" "$scan can be swept"
 branch && echo 'y' >>"$list" && publish
 gate_check "$(line "$list")" "$list"
 refused "a list a gate reads can be swept" "$list can be swept"
