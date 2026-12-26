@@ -142,8 +142,8 @@ public class DrifterTest {
     }
 
     /**
-     * A chain drawn to a drill turns its head to it (#1206), softly, and stays on it; a jellyfish and a sac drawn to the
-     * same drill face as they did.
+     * A chain drawn to a drill turns its head to it (#1206), softly, and stays on it; a jellyfish and a sac drawn to
+     * the same drill face as they did.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + HEAR_TICKS + TURN_TICKS + 60)
     public void onlyAChainTurnsToTheNoise(GameTestHelper helper) {
