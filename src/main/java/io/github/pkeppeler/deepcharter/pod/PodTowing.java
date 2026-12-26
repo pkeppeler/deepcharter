@@ -418,10 +418,10 @@ public final class PodTowing {
         if (isTowed(tower)) {
             return Optional.of(Refusal.TOWER_IS_TOWED);
         }
-        if (!towedBy(towed, tuning).isEmpty()) {
+        if (!onCable(towed).isEmpty()) {
             return Optional.of(Refusal.TOWED_TOWS);
         }
-        if (!towedBy(tower, tuning).isEmpty()) {
+        if (!onCable(tower).isEmpty()) {
             return Optional.of(Refusal.ALREADY_TOWING);
         }
         double reach = reach(tuning);
@@ -473,10 +473,10 @@ public final class PodTowing {
     }
 
     /**
-     * Server only: every loaded pod on a cable from {@code tower}, in any level and however far behind, for a tower
-     * that leaves the world for good (#2578). A tow wedged in rock can fall out of the cable's reach, where
-     * {@link #towed} misses it. Loads no chunk, so a pod in an unloaded one is not found: a click with the cable frees
-     * it. Never throws.
+     * Server only: every loaded pod on a cable from {@code tower}, in any level and however far behind (#2578). A tow
+     * wedged where it does not fit falls out of the cable's reach, where {@link #towed} misses it, yet it is still on
+     * the cable: its tower cannot hook a second pod, and a tower that leaves the world for good lets go of it. Loads no
+     * chunk, so a pod in an unloaded one is not found: a click with the cable frees it. Never throws.
      */
     public static List<PodEntity> onCable(PodEntity tower) {
         requireServer(tower);
@@ -990,9 +990,7 @@ public final class PodTowing {
         Optional<PodEntity> first = picked(person);
         // A tug that already tows is boarded by a plain click, cable in hand: hook, then get in and fly (#2204). The
         // cable comes off by a click on the towed pod.
-        if (first.isEmpty()
-                && target.chassis().isTug()
-                && !towedBy(target, TowTuning.DEFAULT).isEmpty()) {
+        if (first.isEmpty() && target.chassis().isTug() && !onCable(target).isEmpty()) {
             return InteractionResult.PASS;
         }
         Optional<Refusal> refused =
@@ -1065,7 +1063,7 @@ public final class PodTowing {
         if (isTowed(pod)) {
             return Optional.of(Refusal.TOWER_IS_TOWED);
         }
-        if (!towedBy(pod, TowTuning.DEFAULT).isEmpty()) {
+        if (!onCable(pod).isEmpty()) {
             return Optional.of(Refusal.ALREADY_TOWING);
         }
         return Optional.empty();
