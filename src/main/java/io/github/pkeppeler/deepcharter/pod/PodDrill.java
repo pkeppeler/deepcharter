@@ -170,13 +170,16 @@ public final class PodDrill {
     /**
      * Down on sprint with no direction key held; a horizontal direction on W pressed against rock, the compass
      * direction the pod faces nearest. S, A and D alone never drill. Null when the pod is not on the ground or is not
-     * asked to drill.
+     * asked to drill, and while it races its engine to heat limpets off ({@link PodSprint#races}).
      */
     private static @Nullable Direction wantedDirection(PodEntity pod) {
         if (!pod.onGround() || !(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
             return null;
         }
         Input input = pilot.getLastClientInput();
+        if (PodSprint.races(pod, input)) {
+            return null;
+        }
         if (input.forward() || input.backward() || input.left() || input.right()) {
             Direction facing = PodSteering.nearestCardinal(pod);
             boolean pushing = input.forward() && !input.backward() && pod.horizontalCollision;
