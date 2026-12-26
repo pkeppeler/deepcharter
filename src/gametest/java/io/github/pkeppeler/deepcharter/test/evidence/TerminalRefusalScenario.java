@@ -5,13 +5,18 @@ import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
-import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -60,20 +65,33 @@ public class TerminalRefusalScenario extends EvidenceScenario {
             narrow(context);
             refused(context, "RESTORE", "or write yours off", "hangar-320");
 
-            // The pod is lost, and neither the bay nor the ground before it has a place for the bare one.
+            // The crew has lost two pods, and a crew mate brings one home between the two presses.
             server.runOnServer(world -> {
+                PodEntity second = TestEntities.create(PodRegistry.POD, world.overworld());
+                second.setPos(RefusalScene.pod(world, pod).position().add(0, 0, 6));
+                PodComponents.register(second, RefusalScene.charter(world));
+                world.overworld().addFreshEntity(second);
+                second.damageHull(second.maxHull());
                 RefusalScene.pod(world, pod)
                         .damageHull(RefusalScene.pod(world, pod).maxHull());
-                HangarPods.fill(world, false);
-                HangarPods.fill(world, true);
             });
             RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
-            RefusalScene.press(context, "WRITE OFF: $");
+            RefusalScene.press(context, "WRITE OFF");
             narrow(context);
             RefusalScene.press(context, "WRITE OFF: $");
             // tick-wait: the server ignores a second press this soon after the first, as a double click
             context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
-            refused(context, "CONFIRM: $", "No room in or before the bay", "write-off-320");
+            UUID asked = context.computeOnClient(client -> ((TerminalViewScreen) RefusalScene.screen(client))
+                    .view()
+                    .feature(HangarView.class)
+                    .flatMap(HangarView::asked)
+                    .orElseThrow()
+                    .pod());
+            server.runOnServer(world -> {
+                PodEntity home = RefusalScene.pod(world, asked);
+                Wrecks.restore(home, home.maxHull());
+            });
+            refused(context, "CONFIRM: $", "That pod", "write-off-320");
             context.setScreen(() -> null);
         }
     }
