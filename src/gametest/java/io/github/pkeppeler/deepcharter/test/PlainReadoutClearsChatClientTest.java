@@ -44,8 +44,8 @@ import net.minecraft.world.item.Items;
 /**
  * #2588: with the cockpit off, the plain readout and vanilla chat never lie over each other. A Badger under water with
  * limpets on, a low tank, more ore than it can lift and ore loose in the pack has more warnings than the smallest GUIs
- * have rows beside a full page of chat, so the readout gives way in the order of {@link PodStatusHud#URGENCY} and counts
- * what it leaves out. With no chat, and after chat is gone, it shows every line, one to a row.
+ * have rows beside a full page of chat, so the readout gives way in the order of {@link PodStatusHud#URGENCY} and
+ * counts what it leaves out. With no chat, and after chat is gone, it shows every line, one to a row.
  */
 public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
     /** The windows that give 320 x 240 and 427 x 240 at GUI scale 2. */
