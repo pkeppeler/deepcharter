@@ -174,8 +174,9 @@ public class TerminalWaresTest {
             expect(
                     helper,
                     TerminalWares.of(TerminalTypes.UPGRADE_TERMINAL).stream()
-                            .anyMatch(known ->
-                                    known.id().equals(ware) && known.action().equals(UpgradeTerminal.BUY)),
+                            .anyMatch(known -> known.id().equals(ware)
+                                    && known.action().equals(UpgradeTerminal.BUY)
+                                    && Language.getInstance().has(known.aboutKey())),
                     "the upgrade terminal sells the %s track with no line",
                     track.id());
         }

@@ -1,6 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
@@ -15,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import java.util.List;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
@@ -100,6 +105,7 @@ public class UpgradeTracksScenario extends EvidenceScenario {
             tips(context, screen);
             context.setScreen(() -> null);
             aloneOnTheCharter(context, singleplayer, scene);
+            shortOfMoney(context, singleplayer, scene);
         }
     }
 
@@ -114,6 +120,7 @@ public class UpgradeTracksScenario extends EvidenceScenario {
             String size = window[0] == 640 ? "-small-window" : "";
             pointedStill(context, screen, window, ComponentTrack.DRILL, false, "tip-track" + size);
             pointedStill(context, screen, window, ComponentTrack.DRILL, true, "tip-tier" + size);
+            pointedStill(context, screen, window, ComponentTrack.MAP_MEMORY, false, "tip-map-memory" + size);
             pointedStill(context, screen, window, ComponentTrack.MAP_CREW, false, "tip-map-crew" + size);
         }
         context.getInput().resizeWindow(854, 480);
@@ -151,6 +158,41 @@ public class UpgradeTracksScenario extends EvidenceScenario {
                 .withSize(window[0], window[1])
                 .withDestinationDir(screenshotsDir()));
         ClientCursor.moveTo(context, 1, 1);
+    }
+
+    /** A tier row the account is short for, whose vanilla tooltip stands clear of the tip (#1693). */
+    private void shortOfMoney(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            UpgradeTerminalClientTest.Scene scene) {
+        singleplayer.getServer().runOnServer(server -> {
+            UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
+            Charter charter = Charters.charterOfOrThrow(server, player).orElseThrow();
+            TestMoney.spend(server, charter.id(), charter.account()).ifPresent(refusal -> {
+                throw new AssertionError("emptying the account: " + refusal);
+            });
+        });
+        ClientWait.until(
+                context,
+                "the empty account",
+                client -> ClientCharter.view().map(view -> view.balance() == 0).orElse(false),
+                client -> "charter " + ClientCharter.view());
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
+        ClientWait.screen(context, UpgradeScreen.class);
+        UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+        ClientWait.until(
+                context,
+                "the upgrade screen finished typing",
+                client -> screen.typewriter().done(),
+                client -> "typewriter text '" + screen.typewriter().text() + "'");
+        for (int[] window : new int[][] {{854, 480}, {640, 480}}) {
+            context.getInput().resizeWindow(window[0], window[1]);
+            context.waitTicks(SETTLE_TICKS); // tick-wait: the window's new size reaches the screen
+            String size = window[0] == 640 ? "-small-window" : "";
+            pointedStill(context, screen, window, ComponentTrack.SPOIL_HOPPER, true, "tip-short" + size);
+        }
+        context.getInput().resizeWindow(854, 480);
+        context.setScreen(() -> null);
     }
 
     /** What the crew map asks a pilot who has no crewmates (#2290), at the default window and on a 320 x 240 GUI. */

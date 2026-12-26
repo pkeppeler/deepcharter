@@ -58,6 +58,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The online screen of the upgrade terminal. The left column lists the tracks, closing their rows up to fit the screen,
@@ -119,8 +120,11 @@ public final class UpgradeScreen extends TerminalViewScreen {
     /** The chosen track's fitted part, next gain and note, or the fuses' lines: set by the last layout. */
     private List<Text> texts = List.of();
 
-    /** The rows of the right column, which a tip leaves uncovered: set by the last layout. */
-    private List<AboutTip.Rect> columnRows = List.of();
+    /** What a tip leaves uncovered besides the text: set by the last layout. */
+    private List<AboutTip.Rect> kept = List.of();
+
+    /** The chosen track's row, while the list shows it: set by the last layout. */
+    private @Nullable CrtButton chosenRow;
 
     private final ScrollList scroll = new ScrollList(
             "screen.deepcharter.upgrade.scroll",
@@ -173,7 +177,8 @@ public final class UpgradeScreen extends TerminalViewScreen {
         int visible = visibleTracks();
         scroll.beginLayout();
         texts = new ArrayList<>();
-        columnRows = new ArrayList<>();
+        kept = new ArrayList<>();
+        chosenRow = null;
         int trackWidth = Math.max(TRACK_WIDTH, widestTrackLabel() + LABEL_ROOM);
         // A list that scrolls takes its bar between the tracks and the tiers (#1616), BAR_GAP from each, so the tiers
         // give up only what the bar needs past the column gap. The column's lines glow past their x, so the column
@@ -231,7 +236,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
         scroll.placeBar(barX, listTop(), listTop() + shownTracks * PITCH - rowGap);
         if (!shut.isEmpty()) {
             // Under the tracks, which give up a row for it, so it never crowds CLOSE and the scroll hint.
-            addRenderableWidget(new CrtButton(
+            CrtButton page = addRenderableWidget(new CrtButton(
                     left,
                     listTop() + shownTracks * PITCH,
                     trackWidth,
@@ -242,6 +247,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
                         fusesAsked = Optional.of(!showFuses);
                         turnPage();
                     }));
+            kept.add(AboutTip.Rect.of(page));
         }
         for (UpgradeView.Slot slot : pod.slots()) {
             ComponentTrack track = slot.track();
@@ -264,6 +270,9 @@ public final class UpgradeScreen extends TerminalViewScreen {
             // On a tug it is dimmed too: it can never be chosen. Elsewhere a track the pod cannot take (the passive
             // listener on a Mole, #1028) can be chosen, so its column says why and offers nothing.
             trackButton.active = TrackOffer.of(pod, track).takes() || !pod.tug();
+            if (track == selected) {
+                chosenRow = trackButton;
+            }
         }
         if (showFuses) {
             return;
@@ -276,6 +285,9 @@ public final class UpgradeScreen extends TerminalViewScreen {
             y += lineStep();
         }
         int row = column.rowsTop();
+        // A tier row's vanilla tooltip opens beside the row, so no tip goes anywhere in the column from the first row
+        // down: it goes over the greeting.
+        kept.add(new AboutTip.Rect(tierX, row, tierWidth, contentBottom(MARGIN) - row));
         OptionalLong account = ClientCharter.view()
                 .map(charter -> OptionalLong.of(charter.balance()))
                 .orElse(OptionalLong.empty());
@@ -292,7 +304,6 @@ public final class UpgradeScreen extends TerminalViewScreen {
             CrtButton button = addRenderableWidget(new CrtButton(
                     tierX, row, tierWidth, rowHeight, wording.label(), pressed -> buy(pressed, track, tier)));
             button.about(about(track));
-            columnRows.add(AboutTip.Rect.of(button));
             wording.tip().ifPresent(tip -> button.setTooltip(Tooltip.create(tip)));
             // An unregistered pod (no serial) takes no parts: they would be void.
             button.active = shown.forSale() && balance >= price && !pod.serial().isEmpty();
@@ -306,7 +317,6 @@ public final class UpgradeScreen extends TerminalViewScreen {
             CrtButton recipe = addRenderableWidget(
                     new CrtButton(tierX, row, tierWidth, rowHeight, label, pressed -> openRecipe(track)));
             recipe.about(about(track));
-            columnRows.add(AboutTip.Rect.of(recipe));
             // The recipe console needs room of its own; a screen too small for it keeps the line as words.
             recipe.active = RecipeConsoleScreen.fits(width, height);
             row += PITCH;
@@ -365,7 +375,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
                             ? TerminalWares.about(TerminalTypes.UPGRADE_TERMINAL, FuseSale.ware(building))
                             : whereFuseTurnsUp(building)));
             button.active = row.forSale() && !carried(building) && balance() >= building.fusePrice();
-            columnRows.add(AboutTip.Rect.of(addRenderableWidget(button)));
+            kept.add(AboutTip.Rect.of(addRenderableWidget(button)));
             y += PITCH;
             for (String line : fuseWhere(row, tierWidth, showWhere)) {
                 texts.add(new Text(line, tierX, y));
@@ -727,6 +737,10 @@ public final class UpgradeScreen extends TerminalViewScreen {
         confirming = false;
         fusesAsked = Optional.of(false);
         turnPage();
+        // The rebuild drops the focus. A player on the keys stays on the row, and so keeps its tip.
+        if (Minecraft.getInstance().getLastInputType().isKeyboard() && chosenRow != null) {
+            setFocused(chosenRow);
+        }
     }
 
     /** Opens the catalogue page of the track's unit over this screen, which comes back when the console closes. */
@@ -781,7 +795,9 @@ public final class UpgradeScreen extends TerminalViewScreen {
             CrtDraw.glowText(graphics, font, text.text(), text.x(), text.y(), tuning.phosphorColor());
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
+        if (AboutTip.pointed(this, mouseX, mouseY).isPresent()) {
+            AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
+        }
     }
 
     private int introTop() {
@@ -810,9 +826,9 @@ public final class UpgradeScreen extends TerminalViewScreen {
                 introBottom());
     }
 
-    /** What the tip must not cover: the pod and account line, the column's lines and rows, and the scroll hint. */
+    /** What the tip must not cover: the pod and account line, the column, the page button and the scroll hint. */
     public List<AboutTip.Rect> tipReadouts() {
-        List<AboutTip.Rect> readouts = new ArrayList<>(columnRows);
+        List<AboutTip.Rect> readouts = new ArrayList<>(kept);
         readouts.add(AboutTip.Rect.ofText(font, status(), contentLeft(MARGIN), statusTop(introBottom())));
         for (Text text : texts) {
             readouts.add(AboutTip.Rect.ofText(font, text.text(), text.x(), text.y()));

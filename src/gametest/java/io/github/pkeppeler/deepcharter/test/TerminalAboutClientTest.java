@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
@@ -51,6 +52,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
 /**
  * Client GameTest for #1645: every row a terminal sells says what it does before the player buys it. On the repair
@@ -138,6 +140,11 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                                     hangar, hangar.tipBounds(), hangar.tipReadouts(), HangarTerminal.TYPE, hidden)));
                 }
             }
+            // A charter with an empty account, which every tier row is short for; the paint shop then borrows.
+            foundCharter(context, world);
+            for (int[] size : SIZES) {
+                checkTierTooltips(context, size);
+            }
             checkPaintShopInDebt(context, world);
             context.setScreen(() -> null);
         }
@@ -151,6 +158,22 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
                 .map(track -> new UpgradeView.Slot(track, 0, 0))
                 .toList();
+        UpgradeScreen screen = openUpgrade(context, size, slots);
+        Set<String> seen = new HashSet<>();
+        for (ComponentTrack track : ComponentTrack.values()) {
+            chooseTrack(context, screen, track, 0);
+            ClientChecks.requireNone(
+                    "the upgrade terminal, " + track.id() + at,
+                    context.computeOnClient(client -> upgradeProblem(screen, track, seen)));
+            checkFocusKept(context, screen, track, at);
+        }
+        Set<String> fuses = Stream.of(Building.values()).map(FuseSale::ware).collect(Collectors.toSet());
+        ClientChecks.requireNone(
+                "the upgrade terminal" + at,
+                context.computeOnClient(client -> missing(TerminalTypes.UPGRADE_TERMINAL, seen, fuses)));
+    }
+
+    private static UpgradeScreen openUpgrade(ClientGameTestContext context, int[] size, List<UpgradeView.Slot> slots) {
         TerminalView terminal = new TerminalView(
                 BlockPos.ZERO,
                 TerminalTypes.UPGRADE_TERMINAL.id(),
@@ -161,21 +184,45 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         context.setScreen(() -> new UpgradeScreen(terminal));
         UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
         context.runOnClient(client -> screen.resize(size[0], size[1]));
-        Set<String> seen = new HashSet<>();
-        for (ComponentTrack track : ComponentTrack.values()) {
-            context.runOnClient(client -> UpgradeShown.reveal(screen, track));
-            String name =
-                    context.computeOnClient(client -> Component.translatable("deepcharter.upgrade.track." + track.id())
-                            .getString());
-            context.clickScreenButton(name + "  T0");
-            ClientChecks.requireNone(
-                    "the upgrade terminal, " + track.id() + at,
-                    context.computeOnClient(client -> upgradeProblem(screen, track, seen)));
-        }
-        Set<String> fuses = Stream.of(Building.values()).map(FuseSale::ware).collect(Collectors.toSet());
+        return screen;
+    }
+
+    private static void chooseTrack(
+            ClientGameTestContext context, UpgradeScreen screen, ComponentTrack track, int held) {
+        context.runOnClient(client -> UpgradeShown.reveal(screen, track));
+        context.clickScreenButton(trackName(context, track) + "  T" + held);
+    }
+
+    private static String trackName(ClientGameTestContext context, ComponentTrack track) {
+        return context.computeOnClient(client -> Component.translatable("deepcharter.upgrade.track." + track.id())
+                .getString());
+    }
+
+    /** Enter on a track's row rebuilds the page: the focus, and so the row's tip, stays on that row. */
+    private static void checkFocusKept(
+            ClientGameTestContext context, UpgradeScreen screen, ComponentTrack track, String at) {
+        String label = trackName(context, track) + "  T0";
+        context.runOnClient(client -> {
+            // As after Tab: Enter alone does not say the player is on the keys.
+            client.setLastInputType(InputType.KEYBOARD_TAB);
+            screen.setFocused(ClientChecks.buttons(screen).stream()
+                    .filter(button -> button.getMessage().getString().endsWith(label))
+                    .findFirst()
+                    .orElseThrow());
+        });
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
+        context.waitTicks(1); // tick-wait: the key reaches the screen
         ClientChecks.requireNone(
-                "the upgrade terminal" + at,
-                context.computeOnClient(client -> missing(TerminalTypes.UPGRADE_TERMINAL, seen, fuses)));
+                "Enter on " + track.id() + at,
+                context.computeOnClient(client -> AboutTip.pointed(screen, -1, -1)
+                                .filter(row -> row.getMessage().getString().endsWith(label))
+                                .isPresent()
+                        ? Optional.<String>empty()
+                        : Optional.of("the focus, and the tip with it, left the row: " + screen.getFocused())));
+        context.runOnClient(client -> {
+            screen.setFocused(null);
+            client.setLastInputType(InputType.MOUSE);
+        });
     }
 
     /** The rows of the chosen track say its line, the tip fits, and the page draws no copy of the line. */
@@ -203,6 +250,100 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         return rowsProblem(screen, screen.tipBounds(), screen.tipReadouts(), seen);
     }
 
+    private static void foundCharter(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runOnServer(server -> {
+            UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
+            ClientChecks.require(Charters.found(server, player, "Paint Debtors").isEmpty(), "founding should succeed");
+        });
+        ClientWait.until(
+                context,
+                "the charter on the client",
+                client -> ClientCharter.view().isPresent(),
+                client -> "charter " + ClientCharter.view());
+    }
+
+    /**
+     * A tier row the account is short for carries a vanilla tooltip, and one over a fitted part a trade-in's too: neither
+     * may lie on the tip, by the pointer or by the keys. Each track here has one tier row, with nothing under it.
+     */
+    private static void checkTierTooltips(ClientGameTestContext context, int[] size) {
+        List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
+                .map(track -> new UpgradeView.Slot(track, track == ComponentTrack.LINER ? 1 : 0, 0))
+                .toList();
+        UpgradeScreen screen = openUpgrade(context, size, slots);
+        for (ComponentTrack track : List.of(ComponentTrack.SPOIL_HOPPER, ComponentTrack.BRACE, ComponentTrack.LINER)) {
+            chooseTrack(context, screen, track, track == ComponentTrack.LINER ? 1 : 0);
+            ClientChecks.requireNone(
+                    "the upgrade terminal's tooltips, " + track.id() + " at " + size[0] + " by " + size[1],
+                    context.computeOnClient(client -> tooltipOnTip(screen)));
+        }
+    }
+
+    private static Optional<String> tooltipOnTip(UpgradeScreen screen) {
+        Minecraft client = Minecraft.getInstance();
+        String buy = Component.translatable("screen.deepcharter.upgrade.buy", "", "", "")
+                .getString()
+                .substring(0, 3);
+        List<CrtButton> tiers = ClientChecks.buttons(screen).stream()
+                .filter(button -> button.getMessage().getString().startsWith(buy))
+                .map(CrtButton.class::cast)
+                .toList();
+        if (tiers.size() != 1) {
+            return Optional.of("expected one tier row, got " + tiers.size());
+        }
+        CrtButton row = tiers.getFirst();
+        AboutTip.Box box =
+                AboutTip.boxFor(client.font, screen.tipBounds(), screen, row, screen.tipReadouts(), Optional.empty());
+        List<String> plain =
+                DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
+        for (int x : new int[] {row.getX() + 1, row.getX() + row.getWidth() / 2, row.getRight() - 1}) {
+            for (int y : new int[] {row.getY(), row.getBottom() - 1}) {
+                client.setLastInputType(InputType.MOUSE);
+                Optional<String> problem = tooltipProblem(withTooltip(screen, x, y), plain, box, row);
+                if (problem.isPresent()) {
+                    return Optional.of("pointer at " + x + "," + y + ": " + problem.get());
+                }
+            }
+        }
+        client.setLastInputType(InputType.KEYBOARD_TAB);
+        screen.setFocused(row);
+        Optional<String> problem = tooltipProblem(withTooltip(screen, -1, -1), plain, box, row);
+        screen.setFocused(null);
+        client.setLastInputType(InputType.MOUSE);
+        return problem.map(found -> "by the keys: " + found);
+    }
+
+    /** The frame at the pointer once vanilla shows the tooltip: it draws none in the first hovered millisecond. */
+    private static List<DrawnText.Drawn> withTooltip(UpgradeScreen screen, int x, int y) {
+        DrawnText.of(screen, x, y);
+        long start = Util.getMillis();
+        while (Util.getMillis() <= start) {
+            Thread.onSpinWait();
+        }
+        return DrawnText.of(screen, x, y);
+    }
+
+    /** What the row's tooltip drew: the text new against {@code plain} that is not the tip's. */
+    private static Optional<String> tooltipProblem(
+            List<DrawnText.Drawn> drawn, List<String> plain, AboutTip.Box box, CrtButton row) {
+        List<DrawnText.Drawn> tooltip = drawn.stream()
+                .filter(text -> !plain.contains(text.text()) && !box.lines().contains(text.text()))
+                .toList();
+        if (tooltip.isEmpty()) {
+            return Optional.of("no tooltip drawn for '" + row.getMessage().getString() + "': " + drawn);
+        }
+        // Vanilla's tooltip background reaches this far past its text.
+        int frame = 4;
+        return tooltip.stream()
+                .filter(text -> box.covers(new AboutTip.Rect(
+                        text.box().x() - frame,
+                        text.box().y() - frame,
+                        text.box().width() + 2 * frame,
+                        text.box().height() + 2 * frame)))
+                .findFirst()
+                .map(text -> "the tooltip '" + text.text() + "' at " + text.box() + " lies on the tip " + box);
+    }
+
     /**
      * The paint shop of a charter in debt (#2196): it draws the debt under the account, and a paint's tip must cover no
      * readout.
@@ -210,7 +351,6 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     private static void checkPaintShopInDebt(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runOnServer(server -> {
             UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
-            ClientChecks.require(Charters.found(server, player, "Paint Debtors").isEmpty(), "founding should succeed");
             Charter charter = Charters.charterOfOrThrow(server, player).orElseThrow();
             ClientChecks.require(TestMoney.borrow(server, charter.id(), 999_999).isEmpty(), "borrowing should succeed");
         });
