@@ -275,6 +275,7 @@ public class SoundEventsTest {
                 || path.equals("creature.retained_dread")
                 || path.startsWith("creature.hush_")
                 || path.equals("fuel.return_chime")
+                || path.startsWith("pad.")
                 || path.equals("pod.cab_leak")
                 || path.equals("pod.air_low")
                 || path.equals("lander.fall")

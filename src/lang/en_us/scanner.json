@@ -56,6 +56,7 @@
   "screen.deepcharter.explored.pod_away": "POD %s",
   "screen.deepcharter.explored.pod_depth": "POD %s",
   "screen.deepcharter.explored.vault_flat": "VAULT: SEE THE FLAT MAP (X)",
+  "screen.deepcharter.explored.vault_flat.pod": "VAULT: SEE THE FLAT MAP (%s THEN X)",
   "screen.deepcharter.explored.xray.way.0": "N",
   "screen.deepcharter.explored.xray.way.1": "NE",
   "screen.deepcharter.explored.xray.way.2": "E",

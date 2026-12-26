@@ -1,7 +1,8 @@
 # Runs on every PR. Label events are deliberately not triggers here (they live in
 # client-tests.yml), so adding a label never re-runs or cancels the build.
 # The job names `build` (the aggregate of the build shards) and `tool-tests` (the aggregate of the tool-test parts) are the
-# REQUIRED_CHECKS in tools/merge-pr.sh, which also reads `build-shard <i>`, `build-checks` and `build-health`; renaming one means changing both.
+# REQUIRED_CHECKS in tools/merge-pr.sh, which also reads `build-shard <i>`, `build-checks`, `build-style` and `build-health`; renaming
+# one means changing both.
 # The weekly dependency audit lives in audit.yml.
 #
 # Two tiers (ADR 0116): a PR push runs the build, the tool tests and the GameTest classes its change can affect (tools/ci_affected.py); a
@@ -216,9 +217,10 @@ jobs:
           if [ -n "$CLASSES" ]; then args+=("-PgametestClasses=$CLASSES"); fi
           tools/ci-gradle-resolve.sh runGameTest "${args[@]}" $SKIP_COMPILE
 
-  # Everything `./gradlew build` does but the server GameTests and buildHealth (jars, check and its gates) and the client run tasks'
-  # dry run, beside the shards and build-health below. Its job id is not the seeded `build`, so setup-gradle restores cache-seed.yml's
-  # entry through its same-OS fallback rather than the same-job-id match.
+  # The build's checks run as three jobs: this one runs everything `./gradlew build` does but what the shards (runGameTest), build-style
+  # and build-health run, so a new check task lands here. The three Gradle calls below are the one list of what runs where, and
+  # tools/tests/build_jobs_gate_check.py holds them to `build`'s task graph. This one also dry-runs the client run tasks. Its job id is
+  # not the seeded `build`, so setup-gradle restores cache-seed.yml's entry through its same-OS fallback rather than the same-job-id match.
   checks:
     name: build-checks
     needs: [setup, plan, compile]
@@ -254,13 +256,49 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ needs.compile.result == 'success' }}
-      # buildHealth runs in build-health: the two jobs' tasks are `build -x runGameTest` between them (#2020, ADR 0176).
-      - run: tools/ci-gradle-resolve.sh build -x runGameTest -x buildHealth ${{ steps.compiled.outputs.skip }}
+      - run: tools/ci-gradle-resolve.sh build -x runGameTest -x checkstyleGametest -x spotlessCheck -x buildHealth ${{ steps.compiled.outputs.skip }}
       # The client run tasks never run on Linux. A dry run with the lock forced on still checks that
       # they serialize into the configuration cache (gradle/clientlock.gradle.kts).
       - run: ./gradlew runClient runClientGameTest runPlay --dry-run --configuration-cache
         env:
           DEEPCHARTER_CLIENT_LOCK: "1"
+
+  # Checkstyle of the gametest source set and Spotless apart from build-checks (#2524, ADR 0176): the first is the longest task of the
+  # build's checks, one thread over two thirds of the Java, and the second fits beside it. Selected, skipped and cached as build-health is.
+  style:
+    name: build-style
+    needs: [setup, plan, compile]
+    if: ${{ always() && !github.event.pull_request.draft && needs.plan.result == 'success' && needs.plan.outputs.build-needed == 'true' && (needs.compile.result == 'success' || needs.compile.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: merge
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        with:
+          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - uses: ./.github/actions/upload-merged-main
+        with:
+          main-sha: ${{ steps.merge.outputs.main-sha }}
+          name: style
+      - id: compiled
+        if: needs.compile.result == 'success'
+        uses: ./.github/actions/download-compiled
+        with:
+          name: compiled-ci
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - run: tools/ci-gradle-resolve.sh checkstyleGametest spotlessCheck ${{ steps.compiled.outputs.skip }}
 
   # buildHealth (the dependency-analysis plugin, part of check) apart from build-checks (#2020, ADR 0176): it reads the bytecode of every
   # source set, and with the gametest checkstyle beside it the one job ran to the five-minute limit. Selected and skipped as build-checks
@@ -301,12 +339,12 @@ jobs:
       - run: tools/ci-gradle-resolve.sh buildHealth ${{ steps.compiled.outputs.skip }}
 
   # The one name tools/merge-pr.sh requires for the build (REQUIRED_CHECKS). Succeeds only when the compile job, every shard and the
-  # two checks jobs did, and they all merged the same main; then it records that main in its own `merged-main`
+  # three checks jobs did, and they all merged the same main; then it records that main in its own `merged-main`
   # notice (tools/ci-shard-main.sh, main's copy). The gate also reads each shard's and each checks job's own notice. It never merges
   # main itself (that could record a sha the jobs did not test).
   build-result:
     name: build
-    needs: [plan, compile, build, checks, health]
+    needs: [plan, compile, build, checks, style, health]
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -318,6 +356,7 @@ jobs:
           COMPILE: ${{ needs.compile.result }}
           SHARDS: ${{ needs.build.result }}
           CHECKS: ${{ needs.checks.result }}
+          STYLE: ${{ needs.style.result }}
           HEALTH: ${{ needs.health.result }}
           COUNT: ${{ needs.plan.outputs.server-count }}
           NEEDED: ${{ needs.plan.outputs.build-needed }}
@@ -332,8 +371,8 @@ jobs:
           if [ "$COUNT" = 0 ]; then shards_skippable=true; fi
           checks_skippable=false
           if [ "$NEEDED" != true ]; then checks_skippable=true; fi
-          if [ "$PLAN" != success ] || ! ok "$COMPILE" $compile_skippable || ! ok "$SHARDS" $shards_skippable || ! ok "$CHECKS" $checks_skippable || ! ok "$HEALTH" $checks_skippable; then
-            echo "::error::plan finished as '$PLAN', compile as '$COMPILE', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA)"
+          if [ "$PLAN" != success ] || ! ok "$COMPILE" $compile_skippable || ! ok "$SHARDS" $shards_skippable || ! ok "$CHECKS" $checks_skippable || ! ok "$STYLE" $checks_skippable || ! ok "$HEALTH" $checks_skippable; then
+            echo "::error::plan finished as '$PLAN', compile as '$COMPILE', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS', build-style as '$STYLE' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA)"
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -347,15 +386,15 @@ jobs:
           pattern: merged-main-*
           merge-multiple: true
           path: ${{ runner.temp }}/shard-main
-      # Every job that ran (the plan job always, build-checks, build-health, the compile job and the shards when they did) merged one main; the notice
-      # records it. Main's tools/ci-shard-main.sh counts the numbered shards; the others are compared here.
+      # Every job that ran (the plan job always, build-checks, build-style, build-health, the compile job and the shards when they did)
+      # merged one main; the notice records it. Main's tools/ci-shard-main.sh counts the numbered shards; the others are compared here.
       - env:
           COUNT: ${{ needs.plan.outputs.server-count }}
           SHARD_KIND: build
         run: |
           read -r plan < "$RUNNER_TEMP/shard-main/main-sha-plan" || true
           [ -n "$plan" ] || { echo "::error::the plan job recorded no merged main"; exit 1; }
-          for other in checks health compile; do
+          for other in checks style health compile; do
             if [ -f "$RUNNER_TEMP/shard-main/main-sha-$other" ]; then
               read -r sha < "$RUNNER_TEMP/shard-main/main-sha-$other" || true
               [ "$sha" = "$plan" ] || { echo "::error::the $other job merged main '$sha' but the plan job merged '$plan'"; exit 1; }
@@ -369,7 +408,7 @@ jobs:
             .ci-main/tools/ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$COUNT"
           fi
       # What ran, for tools/merge-pr.sh (ADR 0116): it lands only a head whose server suite ran whole, and needs no build-checks,
-      # build-health or shard from one whose paths no Gradle task reads.
+      # build-style, build-health or shard from one whose paths no Gradle task reads.
       - env:
           FULL: ${{ needs.plan.outputs.server-full }}
           NEEDED: ${{ needs.plan.outputs.build-needed }}

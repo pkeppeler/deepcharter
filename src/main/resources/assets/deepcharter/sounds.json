@@ -37,6 +37,8 @@
 	"light.out": { "sounds": [{ "name": "deepcharter:light/out" }], "subtitle": "subtitles.deepcharter.light.out" },
 	"light.flare": { "sounds": [{ "name": "deepcharter:light/flare" }], "subtitle": "subtitles.deepcharter.light.flare" },
 	"light.fizzle": { "sounds": [{ "name": "deepcharter:light/out" }], "subtitle": "subtitles.deepcharter.light.fizzle" },
+	"light.low": { "sounds": [{ "name": "deepcharter:light/tower_low" }], "subtitle": "subtitles.deepcharter.light.low" },
+	"pad.count": { "sounds": [{ "name": "deepcharter:pad/count" }], "subtitle": "subtitles.deepcharter.pad.count" },
 	"creature.retained_dread": { "sounds": [{ "name": "deepcharter:creature/retained_dread_loop", "volume": 0.8, "stream": true }], "subtitle": "subtitles.deepcharter.creature.retained_dread" },
 
 	"drill.dig": { "sounds": [{ "name": "deepcharter:drill/dig_1" }, { "name": "deepcharter:drill/dig_2" }, { "name": "deepcharter:drill/dig_3" }] },

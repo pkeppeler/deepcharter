@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.test.support.XrayMapScene;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -53,10 +54,17 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
     /** Degrees from the first look, which is a little down, to one steeply up. */
     private static final int LOOK_UP = 90;
 
+    /** The depths next to the pod's own, -219 M, by any step that fits there. */
+    private static final List<String> BY_THE_POD = List.of("-200 M", "-210 M", "-215 M", "-220 M");
+
+    /** The tilt, in degrees, of a view from almost straight below. */
+    private static final int FROM_BELOW = -79;
+
     /** The farthest a gap's edge may lie from its column, in GUI pixels. */
     private static final int GAP_REACH = 30;
 
     private static final String VAULT_LINE = "VAULT: SEE THE FLAT MAP (X)";
+    private static final String VAULT_LINE_WITH_CUT = "VAULT: SEE THE FLAT MAP (C THEN X)";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -111,9 +119,11 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         require(crosshair.equals(ScanMarksScenario.BESIDE), "a click on what is heard put the cut at " + crosshair);
         context.runOnClient(client -> map.moveTo(pod));
         aGapIsTwoEdgesAndItsFloor(context, map, pod);
+        theDepthsByThePodStay(context, map, pod);
         require(
                 !fills(context, map, XrayLook.current().scanColor()).isEmpty(),
                 "the scan's edge is not drawn with a mark on it");
+        RealInput.key(context, InputConstants.KEY_C, 0);
         String text = XrayMapScene.text(context, map);
         require(text.contains("VOID " + ScanMarksScenario.FALL), "the fall is not named: " + text);
         noVault(context, map, "past the scan");
@@ -130,38 +140,102 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
     }
 
     /**
-     * At 320 wide there is one view: back from 3D it is the scan's own, wherever the crosshair was before, but for a
-     * cut that the player has set in 3D, which stays.
+     * X does what the line on the vault says (#2507): to the scan's own view, cut at it, or back to a cut that the
+     * player has set, wherever they set it, which C lets go of. At 320 wide there is one view, so that view is shown.
      */
     private static void theLineOnTheVaultLeadsToIt(ClientGameTestContext context, ExploredViewScreen map) {
         int[] window = context.computeOnClient(client ->
                 new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
         context.getInput().resizeWindow(640, 480);
         context.waitTicks(5); // tick-wait: the window's new size reaches the screen
-        BlockPos pod = context.computeOnClient(client -> map.crosshair());
-        BlockPos away = pod.offset(30, -9, 0);
+        BlockPos away = context.computeOnClient(client -> map.crosshair()).offset(30, -9, 0);
+        // View 1 lies across the scan's plane, where the vault never shows.
         context.runOnClient(client -> {
-            map.show3d(false);
+            map.enlarge(1);
             map.moveTo(away);
         });
         XrayMapScene.show(context, map);
-        RealInput.key(context, InputConstants.KEY_X, 0);
-        context.waitTicks(3);
-        int vault = ScannerLook.current().finds().vaultMarkColor();
-        require(!marks(context, map, vault).isEmpty(), "X from the line on the vault shows no vault");
+        xKeepsTheCut(context, map, away, "on the flat map");
+        theMouseSetsTheCutToo(context, map);
 
         XrayMapScene.show(context, map);
-        context.runOnClient(client -> map.moveTo(away));
-        int large = context.computeOnClient(client -> map.large());
-        RealInput.key(context, InputConstants.KEY_X, 0);
-        context.waitTicks(3);
-        BlockPos cut = context.computeOnClient(client -> map.crosshair());
-        require(cut.equals(away), "the cut set in 3D at " + away + " went to " + cut + " with X");
-        require(context.computeOnClient(client -> map.large()) == large, "and the view with it");
-        context.runOnClient(client -> map.moveTo(pod));
+        RealInput.key(context, InputConstants.KEY_C, 0);
+        xShowsTheVault(context, map, "after C in 3D");
+
+        context.runOnClient(client -> {
+            map.enlarge(1);
+            map.moveTo(away);
+        });
+        RealInput.key(context, InputConstants.KEY_C, 0);
+        XrayMapScene.show(context, map);
+        xShowsTheVault(context, map, "after C on the flat map");
+
+        RealInput.key(context, InputConstants.KEY_C, 0);
+        BlockPos pod = context.computeOnClient(client -> map.crosshair());
+        ScreenRectangle there = context.computeOnClient(client -> map.onScreen(pod));
+        ClientCursor.moveTo(context, there.left() + there.width() / 2.0, there.top() + there.height() / 2.0);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+        BlockPos clicked = context.computeOnClient(client -> map.crosshair());
+        require(clicked.equals(pod), "a click on the cut at " + pod + ", " + there + ", moved it to " + clicked);
+        XrayMapScene.show(context, map);
+        xShowsTheVault(context, map, "after a click that moved nothing");
+
+        context.runOnClient(client -> map.enlarge(1));
+        XrayMapScene.show(context, map);
+        RealInput.key(context, InputConstants.KEY_DOWN, 0);
+        BlockPos lower = context.computeOnClient(client -> map.crosshair());
+        xKeepsTheCut(context, map, lower, "in 3D");
+
+        RealInput.key(context, InputConstants.KEY_C, 0);
         XrayMapScene.show(context, map);
         context.getInput().resizeWindow(window[0], window[1]);
         context.waitTicks(5); // tick-wait: as above
+    }
+
+    /** A cut set on the flat map by a click, and by Shift and the wheel, each after C has let go of the last. */
+    private static void theMouseSetsTheCutToo(ClientGameTestContext context, ExploredViewScreen map) {
+        int[] middle = context.computeOnClient(client -> map.middle());
+        ClientCursor.moveTo(context, middle[0] + 40, middle[1] + 20);
+        xKeepsTheCutOfTheMouse(
+                context, map, "by a click", () -> RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT));
+        xKeepsTheCutOfTheMouse(context, map, "by Shift and the wheel", () -> {
+            context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+            RealInput.scroll(context, 1);
+            context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
+        });
+    }
+
+    private static void xKeepsTheCutOfTheMouse(
+            ClientGameTestContext context, ExploredViewScreen map, String how, Runnable setTheCut) {
+        RealInput.key(context, InputConstants.KEY_C, 0);
+        BlockPos pod = context.computeOnClient(client -> map.crosshair());
+        setTheCut.run();
+        BlockPos cut = context.computeOnClient(client -> map.crosshair());
+        require(!cut.equals(pod), "the cut should be set " + how);
+        XrayMapScene.show(context, map);
+        xKeepsTheCut(context, map, cut, how);
+    }
+
+    /** Presses X in 3D with the cut at {@code cut}, which the player set {@code where}. */
+    private static void xKeepsTheCut(
+            ClientGameTestContext context, ExploredViewScreen map, BlockPos cut, String where) {
+        String text = XrayMapScene.text(context, map);
+        int large = context.computeOnClient(client -> map.large());
+        RealInput.key(context, InputConstants.KEY_X, 0);
+        context.waitTicks(3);
+        BlockPos after = context.computeOnClient(client -> map.crosshair());
+        require(after.equals(cut), "X moved the cut set " + where + " from " + cut + " to " + after);
+        require(context.computeOnClient(client -> map.large()) == large, "X changed the view with a cut set " + where);
+        require(text.contains(VAULT_LINE_WITH_CUT), "with a cut set " + where + " the line has to name C: " + text);
+    }
+
+    private static void xShowsTheVault(ClientGameTestContext context, ExploredViewScreen map, String when) {
+        String text = XrayMapScene.text(context, map);
+        RealInput.key(context, InputConstants.KEY_X, 0);
+        context.waitTicks(3);
+        int vault = ScannerLook.current().finds().vaultMarkColor();
+        require(!marks(context, map, vault).isEmpty(), when + ", X shows no vault");
+        require(text.contains(VAULT_LINE), when + " the line has to name X alone: " + text);
     }
 
     private static void allLinesFitTheSmallestGui(ClientGameTestContext context, ExploredViewScreen map) {
@@ -244,10 +318,7 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         require(drawn.size() == 3, "a gap is three lines, and not " + drawn);
         // Looked up at from close under the pod, the floor lies behind the eye and the roof before it.
         context.runOnClient(client -> {
-            int[] middle = map.middle();
-            for (int i = 0; i < CLOSER; i++) {
-                map.mouseScrolled(middle[0], middle[1], 0, 1);
-            }
+            XrayMapScene.wheel(map, CLOSER);
             ExploredXrayProbe.tilt(map, -LOOK_UP);
             map.moveTo(pod);
             BlockPos floor = pod.below(ScanMarksScenario.FALL + 2);
@@ -255,17 +326,37 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
             List<ClientChecks.Box> close =
                     fillsNow(map, ScannerLook.current().cavity().edgeColor());
             require(close.size() == 2, "the floor is behind the eye, so the two edges alone show: " + close);
+            int[] middle = map.middle();
             for (ClientChecks.Box box : close) {
                 require(
                         box.x() >= middle[0] - GAP_REACH && box.right() <= middle[0] + GAP_REACH,
                         "a gap's edge lies far from its column at " + middle[0] + ": " + box);
             }
             ExploredXrayProbe.tilt(map, LOOK_UP);
-            // Shown anew it is as far off as the flat view was.
-            map.show3d(false);
-            map.show3d(true);
-            map.moveTo(pod);
+            showAnew(map, pod);
         });
+    }
+
+    /** Looked at from under the pod the post's far end is crowded, and what is left there is by the pod (#2507). */
+    private static void theDepthsByThePodStay(ClientGameTestContext context, ExploredViewScreen map, BlockPos pod) {
+        context.runOnClient(client -> {
+            XrayMapScene.wheel(map, CLOSER);
+            int before = Math.round(ExploredXrayProbe.look(map)[1]);
+            ExploredXrayProbe.tilt(map, FROM_BELOW - before);
+            Collection<String> depths = XrayMapScene.depths(map).values();
+            require(
+                    depths.stream().anyMatch(BY_THE_POD::contains) && !depths.contains("0 M"),
+                    "from under a pod at -219 M the post should count near it, and not " + depths);
+            ExploredXrayProbe.tilt(map, before - FROM_BELOW);
+            showAnew(map, pod);
+        });
+    }
+
+    /** Shows 3D anew, as far off as the flat view was, with the cut at {@code pod}. Client thread. */
+    private static void showAnew(ExploredViewScreen map, BlockPos pod) {
+        map.show3d(false);
+        map.show3d(true);
+        map.moveTo(pod);
     }
 
     private static void noVault(ClientGameTestContext context, ExploredViewScreen map, String where) {

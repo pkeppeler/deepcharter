@@ -235,9 +235,17 @@
     "ogg_sha256": "6aa9a07140549886461e6366bbf1a96009107126cf8e7ca7d16783a7908352ad",
     "pcm_sha256": "416f6125b5f1cfa8ed4bfcc42f5d98006faca3de52938cc4f774d31d5afa2feb"
   },
+  "light/tower_low": {
+    "ogg_sha256": "517c8be6127b79fe53bb273c1a208885c7f292b46094f1e7c8e1f7bfd5e56c0b",
+    "pcm_sha256": "f00a589a8038313b6aa03aa0a386213efcf043c792d6a87f2ba7fa2fb8822cd4"
+  },
   "music/rest": {
     "ogg_sha256": "aeea2bea583744c49e952da6e6658417b7eb2bc903abd7cc622f1e6766b288cb",
     "pcm_sha256": "a8df041925e5c1bb9388fc80d5664827c8ca7ee6a7feff2deb78210b103d95af"
+  },
+  "pad/count": {
+    "ogg_sha256": "9a2f62d4c89b24980683d5da091967cb2a7d4841bf595021123776f4fd367982",
+    "pcm_sha256": "16ef49a86568918c7e1655f7604f4c4f550b1535b3756ff3ffc8910271c33cf4"
   },
   "pod/air_low": {
     "ogg_sha256": "c5fe871d9c2d47ff284935c0796c25699f34e238c42b94a55afa51ebcb58c2ce",
