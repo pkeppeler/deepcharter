@@ -30,6 +30,9 @@ public final class TerminalTestTypes implements ModInitializer {
     /** Asks {@link PodPick} for the served pod in an action that did not register on a pod (#2518). */
     public static final Identifier PEEK = Identifier.fromNamespaceAndPath("deepcharter_test", "peek");
 
+    /** Throws, as a broken action would. */
+    public static final Identifier BREAK = Identifier.fromNamespaceAndPath("deepcharter_test", "break");
+
     public static final Identifier DENY = Identifier.fromNamespaceAndPath("deepcharter_test", "deny");
 
     public static final TerminalType POWERED =
@@ -59,6 +62,9 @@ public final class TerminalTestTypes implements ModInitializer {
         TerminalActions.register(OPEN, PEEK, context -> {
             PodPick.served(context.player(), context.pos(), context.charter());
             return Optional.empty();
+        });
+        TerminalActions.register(OPEN, BREAK, context -> {
+            throw new IllegalStateException("broken for the test");
         });
         TerminalActions.register(POWERED, DENY, context -> Optional.of(Component.literal("denied for the test")));
     }

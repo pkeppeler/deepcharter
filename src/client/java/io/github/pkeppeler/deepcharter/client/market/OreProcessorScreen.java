@@ -36,6 +36,7 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.CompoundTag;
@@ -740,29 +741,29 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                     width,
                     BUTTON_HEIGHT,
                     Component.translatable(amounts.one()),
-                    button -> withdraw(hold.ore(), 1))));
+                    button -> withdraw(button, hold.ore(), 1))));
             addRenderableWidget(new CrtButton(
                     x + width + GAP,
                     y,
                     width,
                     BUTTON_HEIGHT,
                     Component.translatable(amounts.ten()),
-                    button -> withdraw(hold.ore(), 10)));
+                    button -> withdraw(button, hold.ore(), 10)));
             addRenderableWidget(new CrtButton(
                     x + 2 * (width + GAP),
                     y,
                     width,
                     BUTTON_HEIGHT,
                     Component.translatable(amounts.all()),
-                    button -> withdraw(hold.ore(), hold.count())));
+                    button -> withdraw(button, hold.ore(), hold.count())));
         }
     }
 
-    private void withdraw(OreType ore, int count) {
+    private void withdraw(Button button, OreType ore, int count) {
         CompoundTag args = new CompoundTag();
         args.putString(OreProcessor.ORE_KEY, ore.itemId().getPath());
         args.putInt(OreProcessor.COUNT_KEY, count);
-        pressForEach(OreProcessor.WITHDRAW_ORE, args);
+        press(button, OreProcessor.WITHDRAW_ORE, args);
     }
 
     /**
@@ -894,7 +895,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                     Stream.concat(Stream.of(titleLine(entry), progressLine(entry)), split.stream())
                             .toList(),
                     !entry.done(),
-                    button -> deliver(entry.order()));
+                    button -> deliver(button, entry.order()));
             if (entry.order().repeatable()) {
                 row.setTooltip(Tooltip.create(Component.translatable("screen.deepcharter.processor.order_repeat_tip")));
             }
@@ -1076,10 +1077,10 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                         .getString();
     }
 
-    private void deliver(WorkOrder order) {
+    private void deliver(Button button, WorkOrder order) {
         CompoundTag args = new CompoundTag();
         args.putString(WorkOrders.ORDER_KEY, order.id().toString());
-        pressForEach(WorkOrders.DELIVER, args);
+        press(button, WorkOrders.DELIVER, args);
     }
 
     /**

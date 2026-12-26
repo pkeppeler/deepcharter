@@ -59,7 +59,7 @@
   "deepcharter.hangar.refusal.not_your_place": "A member's wreck: only they or the Director can scrap it",
   "deepcharter.hangar.refusal.not_your_wreck": "%s belongs to another charter",
   "deepcharter.hangar.refusal.pack_owner_away": "The pilot's pack is in the wreck: wait for the pilot or owner",
-  "deepcharter.hangar.refusal.paint_no_pod": "Park your pod at the bay to paint it",
+  "deepcharter.hangar.refusal.paint_no_pod": "The pod left: nothing painted. Park one here",
   "deepcharter.hangar.refusal.paint_same": "%s already wears %s",
   "deepcharter.hangar.refusal.paint_wreck": "A wreck takes no paint: restore it first",
   "deepcharter.hangar.refusal.pod_failed": "The hangar could not make the pod",

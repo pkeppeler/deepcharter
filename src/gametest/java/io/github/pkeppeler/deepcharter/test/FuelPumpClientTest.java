@@ -176,9 +176,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                     "with an empty account no buy button is live");
             CompoundTag args = new CompoundTag();
             args.putInt(FuelPump.LITRES_KEY, 1);
-            Optional<UUID> shown = Optional.of(singleplayer
-                    .getServer()
-                    .computeOnServer(server -> pod(server).getUUID()));
+            Optional<UUID> shown = Optional.of(scene.pod());
             context.runOnClient(client ->
                     ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), shown, FuelPump.BUY, args)));
             context.waitTicks(20);

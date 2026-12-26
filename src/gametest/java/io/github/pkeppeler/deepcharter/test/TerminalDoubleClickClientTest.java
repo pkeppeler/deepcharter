@@ -3,11 +3,17 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -17,6 +23,8 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -29,9 +37,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 
 /**
  * #2553: a double click on a button whose second press would mean something else than its first presses it once,
@@ -58,6 +68,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             UUID pod = prospectorInPlaceOf(server, mole);
 
             aDoubleClickOnATierBuysOne(context, server, at, pod);
+            aDoubleClickAsksAboutAPartOfNoUseYetAndBuysNone(context, server, at);
             UUID tanker = server.computeOnServer(world -> {
                 PodEntity made = TestEntities.create(PodRegistry.POD, world.overworld());
                 made.setPos(RefusalScene.player(world).position().add(0, 0, 4));
@@ -68,6 +79,8 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             goodsSoldByThePieceAreSoldAtEachClick(context, server, at, tanker);
             server.runOnServer(world -> RefusalScene.pod(world, tanker).discard());
             aDoubleClickOnRestoreRestoresOne(context, server, at);
+            aDoubleClickOnBuyTugBuysOne(context, server, at);
+            aDoubleClickOnTakeAllTakesOneOre(context, server, at);
             context.setScreen(() -> null);
         }
     }
@@ -91,6 +104,16 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         click(context, next, true);
         expectTier(context, server, pod, 2, "a double click across the answer");
 
+        // A page built again while the press is unanswered builds its button inactive.
+        Spot third = spot(context, "BUY TIER 3");
+        context.runOnClient(client -> {
+            require(press(third, false), "the click should be taken");
+            Screen screen = RefusalScene.screen(client);
+            screen.resize(screen.width, screen.height);
+            require(!press(third, false), "the rebuilt button should be inactive until the answer");
+        });
+        expectTier(context, server, pod, 3, "a press on a page built again");
+
         // A second click while the first is unanswered, however long after it, finds the button inactive.
         UUID bare = prospectorInPlaceOf(server, pod);
         RefusalScene.open(context, server, at, TerminalTypes.UPGRADE_TERMINAL, UpgradeScreen.class);
@@ -111,6 +134,83 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         click(context, spot(context, "BUY TIER 3"), false);
         expectTier(context, server, bare, 3, "two separate clicks");
         server.runOnServer(world -> RefusalScene.pod(world, bare).discard());
+    }
+
+    /** A pilot alone is asked twice for the crew map (#2290): the asking press is the double click's only one. */
+    private static void aDoubleClickAsksAboutAPartOfNoUseYetAndBuysNone(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        UUID pod = server.computeOnServer(world -> {
+            PodEntity made = TestEntities.create(PodRegistry.PROSPECTOR, world.overworld());
+            made.setPos(RefusalScene.player(world).position().add(0, 0, 4));
+            world.overworld().addFreshEntity(made);
+            PodComponents.register(made, RefusalScene.charter(world));
+            for (ComponentTrack track :
+                    List.of(ComponentTrack.MAP_MEMORY, ComponentTrack.MAP_ABOVE, ComponentTrack.MAP_OUTLINES)) {
+                PodComponents.install(made, ComponentItems.mint(world, track, 1, RefusalScene.charter(world)));
+            }
+            return made.getUUID();
+        });
+        RefusalScene.open(context, server, at, TerminalTypes.UPGRADE_TERMINAL, UpgradeScreen.class);
+        context.runOnClient(
+                client -> UpgradeShown.reveal((UpgradeScreen) RefusalScene.screen(client), ComponentTrack.MAP_CREW));
+        context.clickScreenButton("CREW MAP  T0");
+        long funds = server.computeOnServer(TerminalDoubleClickClientTest::account);
+        doubleClickInOneFrame(context, spot(context, "BUY TIER 1"));
+        context.waitTicks(ANSWERED_TICKS);
+        require(
+                server.computeOnServer(TerminalDoubleClickClientTest::account) == funds,
+                "a double click on a part of no use yet should only ask about it");
+        require(
+                context.computeOnClient(client ->
+                        RefusalScene.button(client, "NO CREWMATES YET").isPresent()),
+                "the page should ask");
+        server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
+    }
+
+    private static void aDoubleClickOnBuyTugBuysOne(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);
+        long funds = server.computeOnServer(TerminalDoubleClickClientTest::account);
+        Spot buy = spot(context, "TUG: ");
+        click(context, buy, false);
+        context.waitTicks(ANSWERED_TICKS);
+        click(context, buy, true);
+        context.waitTicks(ANSWERED_TICKS);
+        long paid = funds - server.computeOnServer(TerminalDoubleClickClientTest::account);
+        require(paid == HangarPrices.tug(), "a double click should buy one tug, it cost $" + paid);
+    }
+
+    /** The row taken whole goes, and the next ore's moves under the pointer. */
+    private static void aDoubleClickOnTakeAllTakesOneOre(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        List<OreType> ores = List.of(OreType.IRONIUM, OreType.BRONZIUM);
+        UUID pod = server.computeOnServer(world -> {
+            PodEntity made = TestEntities.create(PodRegistry.POD, world.overworld());
+            made.setPos(RefusalScene.player(world).position().add(0, 0, 4));
+            world.overworld().addFreshEntity(made);
+            PodComponents.register(made, RefusalScene.charter(world));
+            ores.forEach(ore -> made.cargo().tryAdd(made, HoldReason.MINED, OreRegistry.stack(ore)));
+            RefusalScene.player(world).getInventory().clearContent();
+            return made.getUUID();
+        });
+        RefusalScene.open(context, server, at, TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
+        RefusalScene.press(context, "WITHDRAW ORE");
+        Spot all = spot(context, "TAKE ALL");
+        click(context, all, false);
+        context.waitTicks(ANSWERED_TICKS);
+        click(context, all, true);
+        context.waitTicks(ANSWERED_TICKS);
+        int left = server.computeOnServer(world -> ores.stream()
+                .mapToInt(ore -> RefusalScene.pod(world, pod).cargo().count(ore))
+                .sum());
+        require(left == 1, "a double click on TAKE ALL should take one ore, " + left + " left in the hold");
+        server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
+    }
+
+    private static long account(MinecraftServer server) {
+        return Charters.findOrThrow(server, RefusalScene.charter(server))
+                .orElseThrow()
+                .account();
     }
 
     /** A bare pod that takes tier 3, registered to the charter, where {@code old} stood. */

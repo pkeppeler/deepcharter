@@ -736,6 +736,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
     private void buy(Button button, ComponentTrack track, int tier) {
         if (!confirming && isOfNoUseYet(track)) {
             confirming = true;
+            spend(button);
             rebuildWidgets();
             return;
         }

@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -255,6 +256,54 @@ public class TerminalPodPickTest {
                     Terminals.press(s.player(), s.pump(), Optional.of(s.near().getUUID()), FuelPump.BUY, litre),
                     "a press naming the served pod");
             expectFuelled(helper, s.near(), true, "the nearer pod, named and served,");
+        });
+    }
+
+    /** With no pod the player may use left, the action says why in its own words, and charges nothing. */
+    @GameTest
+    public void aPressWithNoPodToActOnIsRefusedByTheActionItself(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        run(helper, scene, s -> {
+            UUID named = s.near().getUUID();
+            s.near().setPos(s.near().position().add(20, 0, 0));
+            s.far().setPos(s.far().position().add(20, 0, 0));
+            long before = account(s);
+            for (OnPod press : actionsOnAPod()) {
+                BlockPos at = terminal(helper, s, press.type());
+                for (Optional<UUID> shown : List.of(Optional.of(named), Optional.<UUID>empty())) {
+                    Optional<TerminalRefusal> refused =
+                            Terminals.press(s.player(), at, shown, press.action(), press.args());
+                    expectRefused(helper, refused, press.name() + " naming " + shown);
+                }
+            }
+            expect(helper, account(s) == before, "a refused press was charged");
+        });
+    }
+
+    /** A page holds its button until the answer, so an action that throws is answered too. */
+    @GameTest
+    public void aPressWhoseActionThrowsIsStillAnswered(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        BlockPos at = terminal(helper, scene, TerminalTestTypes.OPEN);
+        scene.mock().announceChannel(TerminalViewPayload.TYPE);
+        try {
+            Terminals.act(scene.player(), at, TerminalTestTypes.BREAK, new CompoundTag());
+            throw failure(helper, "the action's failure was swallowed");
+        } catch (IllegalStateException expected) {
+            expect(
+                    helper,
+                    String.valueOf(expected.getMessage()).equals("broken for the test"),
+                    "the first failure should be the one thrown, got %s",
+                    expected);
+        }
+        // The mock reads what it was sent on the ticks after.
+        helper.runAfterDelay(5, () -> {
+            List<TerminalViewPayload> answers = scene.mock().payloadsOf(TerminalViewPayload.class);
+            scene.near().discard();
+            scene.far().discard();
+            expect(helper, answers.size() == 1, "the press got %s answers", answers.size());
+            expect(helper, !answers.getFirst().view().opens(), "the answer opens no page");
+            helper.succeed();
         });
     }
 

@@ -120,7 +120,11 @@ public final class Terminals {
                     refused = run(player, granted, pos, page, action, args);
                 } catch (RuntimeException failed) {
                     // A page holds a button until its press is answered, so a press that failed is answered too.
-                    sendView(player, pos, granted, TerminalView::answering);
+                    try {
+                        sendView(player, pos, granted, TerminalView::answering);
+                    } catch (RuntimeException unsent) {
+                        failed.addSuppressed(unsent);
+                    }
                     throw failed;
                 }
                 if (refused.isPresent()) {
@@ -324,7 +328,8 @@ public final class Terminals {
         Optional<Component> refusal;
         if (registered.get().target().isPresent()) {
             Optional<PodEntity> pod = registered.get().target().get().apply(unaimed);
-            if (!page.shows(pod)) {
+            // With no pod to act on, the action words its own refusal: another crew's pod parked here is no change.
+            if (pod.isPresent() && !page.shows(pod)) {
                 return Optional.of(Refused.of(access.type(), TerminalRefusal.POD_CHANGED));
             }
             TerminalAction.Context aimed = new TerminalAction.Context(

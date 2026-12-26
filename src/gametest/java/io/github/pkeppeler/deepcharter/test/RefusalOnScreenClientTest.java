@@ -239,9 +239,7 @@ public class RefusalOnScreenClientTest implements FabricClientGameTest {
         server.runOnServer(world -> RefusalScene.pod(world, pod)
                 .setPos(RefusalScene.pod(world, pod).position().add(0, 0, 30)));
         RefusalScene.press(context, "BUY TIER 1");
-        // #2518: the page named that pod, so the press says so and buys for no other.
-        RefusalScene.awaitRefusal(context, "The pod here changed: nothing was done");
-        context.takeScreenshot("upgrade-pod-changed");
+        RefusalScene.awaitRefusal(context, "Park a pod of your charter at the terminal first");
         server.runOnServer(world -> RefusalScene.pod(world, pod)
                 .setPos(RefusalScene.pod(world, pod).position().add(0, 0, -30)));
     }

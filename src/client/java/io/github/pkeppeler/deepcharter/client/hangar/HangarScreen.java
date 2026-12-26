@@ -192,7 +192,7 @@ public final class HangarScreen extends TerminalViewScreen {
                                 ? Component.translatable("screen.deepcharter.hangar.buy_tug_free")
                                 : Component.translatable(
                                         "screen.deepcharter.hangar.buy_tug", Money.format(HangarPrices.tug())),
-                        button -> pressForEach(HangarTerminal.BUY_TUG, new CompoundTag()))
+                        button -> press(button, HangarTerminal.BUY_TUG, new CompoundTag()))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.BUY_TUG))));
         // Each takes its label's width and an equal share of the room left.
         int labels = upper.stream()

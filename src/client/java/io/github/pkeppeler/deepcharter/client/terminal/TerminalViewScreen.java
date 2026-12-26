@@ -55,8 +55,10 @@ public abstract class TerminalViewScreen extends CrtScreen {
     private boolean closedByServer;
     /** The button of a {@link #press} just made, for the second click of a double click that lands on it. */
     private Optional<AboutTip.Rect> spent = Optional.empty();
-    /** The button that waits for its answer. */
+    /** The button that waits for its answer, and what it sent. */
     private Optional<Button> held = Optional.empty();
+
+    private Optional<TerminalActionPayload> heldPress = Optional.empty();
 
     /** {@code margin} is the page's own, without the machine panel ({@link CrtScreen#contentLeft}). */
     protected TerminalViewScreen(Component title, TerminalView view, int margin) {
@@ -105,10 +107,19 @@ public abstract class TerminalViewScreen extends CrtScreen {
         if (TerminalPresses.awaits(press)) {
             return;
         }
-        spent = Optional.of(new AboutTip.Rect(button.getX(), button.getY(), button.getWidth(), button.getHeight()));
+        spend(button);
         held = Optional.of(button);
+        heldPress = Optional.of(press);
         button.active = false;
         TerminalPresses.send(press);
+    }
+
+    /**
+     * Makes the second click of a double click on {@code button} do nothing: for a press that sends nothing but changes
+     * what the button means, such as the first press of a confirm. {@link #press} does it itself.
+     */
+    protected final void spend(Button button) {
+        spent = Optional.of(new AboutTip.Rect(button.getX(), button.getY(), button.getWidth(), button.getHeight()));
     }
 
     /** Sends a press that means the same each time it is made: goods sold by the piece, the pod switch. */
@@ -154,11 +165,37 @@ public abstract class TerminalViewScreen extends CrtScreen {
 
     /** Shows {@code newer}, the server's answer. Only called after {@link #accepts} returned true. */
     public final void take(TerminalView newer) {
-        held.ifPresent(button -> button.active = true);
-        held = Optional.empty();
+        // An answer to another press leaves the button held.
+        if (heldPress.filter(TerminalPresses::awaits).isEmpty()) {
+            held.ifPresent(button -> button.active = true);
+            held = Optional.empty();
+            heldPress = Optional.empty();
+        }
         refusal = newer.refusal();
         answered = true;
         update(newer);
+    }
+
+    /** A button built again while its press is unanswered is built inactive: the one of its label in its place. */
+    @Override
+    protected void rebuildWidgets() {
+        super.rebuildWidgets();
+        if (heldPress.filter(TerminalPresses::awaits).isEmpty()) {
+            return;
+        }
+        held.ifPresent(old -> children().stream()
+                .filter(Button.class::isInstance)
+                .map(Button.class::cast)
+                .filter(button -> button.getX() == old.getX()
+                        && button.getY() == old.getY()
+                        && button.getMessage()
+                                .getString()
+                                .equals(old.getMessage().getString()))
+                .findFirst()
+                .ifPresent(built -> {
+                    built.active = false;
+                    held = Optional.of(built);
+                }));
     }
 
     /** Puts {@code newer} in {@link #view} and on the page. */

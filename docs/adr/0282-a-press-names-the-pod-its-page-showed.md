@@ -9,13 +9,13 @@ status: accepted
 ## Decision
 
 - **Every press carries the pod its page showed** (`TerminalActionPayload.pod`). The server only compares it with the pod the action would act on. It never picks or looks up a pod by it, so every check of reach and ownership stands.
-- **An action on a pod registers with `TerminalActions.registerOnPod`.** `Terminals` finds its pod, refuses a press that named another (`TerminalRefusal.POD_CHANGED`) and hands the pod to the handler (`TerminalAction.Context.pod()`). A plain action cannot reach a served pod: `Context.pod()` and `PodPick.served` throw while it runs.
+- **An action on a pod registers with `TerminalActions.registerOnPod`.** `Terminals` finds its pod, refuses a press that named another while one is served (`TerminalRefusal.POD_CHANGED`) and hands the pod to the handler (`TerminalAction.Context.pod()`). A plain action cannot ask for the served pod: `Context.pod()` and `PodPick.served` throw while it runs. One that finds a pod some other way is not caught.
 - **A button that shows another pod than the served one says which** (RESTORE names the wreck whose price it shows).
-- **A page's button is held until its answer** (`TerminalViewScreen.press`), and the second click of a double click on it does nothing, however soon the answer came. Goods sold by the piece and the pod switch use `pressForEach`. Holding is the default: a new button has to choose to be pressed twice.
-- **A press is always answered**, one that threw included, so no button stays held.
+- **A page's button is held until its answer** (`TerminalViewScreen.press`), and the second click of a double click on it does nothing, however soon the answer came. A button is free only if its label, price, target and meaning are the same after the answer: goods sold by the piece use `pressForEach`, and the pod switch sends on its own. The arming press of a confirm that sends nothing calls `spend`.
+- **A press is always answered**, also when its action throws a `RuntimeException`, so no button stays held.
 
 ## Consequences
 
-- A new action on a pod that registers with `register` fails at its first press in any test.
+- A new action that asks `PodPick` or `Context.pod()` but registers with `register` fails at its first press.
 - Two presses of a held button within vanilla's 250 ms count as one, on purpose.
 - Scrap and write-off keep their own check: their presses name the pod in their args, and the server holds the first press.
