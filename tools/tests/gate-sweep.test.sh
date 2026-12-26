@@ -193,7 +193,9 @@ cp "$tools/lib/gate-paths.sh" "$tools/lib/gradle-failure.sh" "$tools/lib/gh-rest
 printf 'gradle/*gate*.gradle.kts  script\ntools/slot_check.py  slot\n' >"$c/tools/gate-map.txt"
 # A slot check, and a tools/py that runs it with bash.
 printf '#!/usr/bin/env bash\nexec bash "$@"\n' >"$c/tools/py"
-printf '[[ ! -f slot-bad.txt ]] || { echo "slot-bad.txt breaks the slot check"; exit 1; }\n' >"$c/tools/slot_check.py"
+cat >"$c/tools/slot_check.py" <<'SH'
+[[ ! -f slot-bad.txt ]] || { echo "FAIL: slot-bad.txt breaks the slot check"; seq 20; exit 1; }
+SH
 chmod +x "$c/tools/py"
 printf 'tasks.register("checkRealGate") { }\ntasks.register("checkNeedsArgs") { }\n' >"$c/gradle/fix-gate.gradle.kts"
 printf 'tasks.register("checkOwnGate") { }\n' >"$c/gradle/own-gate.gradle.kts"
@@ -266,10 +268,18 @@ g checkout -q -b gate-slot-red
 printf 'x\n' >"$c/slot-bad.txt"
 g add -A
 g commit -qm gate-slot-red
+# pr11 shares no history with main; pr12 conflicts with gate-slot.
+g checkout -q --orphan pr11
+g commit -qm pr11
+g push -q origin HEAD:refs/pull/11/head
+g checkout -q -b pr12 main
+printf '# another edit\n' >>"$c/tools/slot_check.py"
+g commit -qam pr12
+g push -q origin HEAD:refs/pull/12/head
 g checkout -q gate
 cat >"$e2e/bin/gh" <<SH
 #!/usr/bin/env bash
-printf '7\t%s\tfalse\n8\t%s\tfalse\n9\t%s\ttrue\n10\t%s\tfalse\n' "$(g rev-parse pr7)" "$(g rev-parse pr8)" "$(g rev-parse pr8)" "$(g rev-parse pr10)"
+printf '7\t%s\tfalse\n8\t%s\tfalse\n9\t%s\ttrue\n10\t%s\tfalse\n11\t%s\tfalse\n12\t%s\tfalse\n' "$(g rev-parse pr7)" "$(g rev-parse pr8)" "$(g rev-parse pr8)" "$(g rev-parse pr10)" "$(g rev-parse pr11)" "$(g rev-parse pr12)"
 SH
 chmod +x "$e2e/bin/gh"
 rc=0
@@ -323,15 +333,15 @@ shift 4 # -o -w <seconds> <lock>
 exec "$@"
 SH
 chmod +x "$e2e/bin/flock"
-# slot_sweep <grants> <branch>: sets $out and $rc.
+# slot_sweep <grants> <branch> [<open PRs>]: sets $out and $rc.
 slot_sweep() {
   rm -f "$e2e/flock-calls"
   rc=0
   out=$(PATH="$e2e/bin:$PATH" FLOCK_CALLS=$e2e/flock-calls FLOCK_GRANTS=$1 DEEPCHARTER_GRADLE_LOCK=$e2e/lock \
-    GATE_SWEEP_ONLY="7 10" "$c/tools/gate-sweep.sh" --local "$2" 2>&1) || rc=$?
+    GATE_SWEEP_ONLY="${3:-7 10}" "$c/tools/gate-sweep.sh" --local "$2" 2>&1) || rc=$?
 }
 slot_sweep 9 gate-slot
-if [[ $rc -eq 1 && $out == *"--- PR #7"$'\n'"  ok"* && $out == *"WOULD FAIL"*"tools/slot_check.py: slot-bad.txt breaks the slot check"* \
+if [[ $rc -eq 1 && $out == *"--- PR #7"$'\n'"  ok"* && $out == *"WOULD FAIL"*"tools/slot_check.py: FAIL: slot-bad.txt breaks the slot check"* \
   && $out == *"would fail: #10"$'\n'* && $(cat "$e2e/flock-calls") == 3 ]]; then
   pass "a slot check runs under the lock, on the base first, and its failure is the open PR's"
 else
@@ -348,6 +358,34 @@ if [[ $rc -eq 2 && $out == *"#10: tools/slot_check.py did not get the Gradle slo
   pass "a slot check that never got the lock is a sweep error, blamed on no PR"
 else
   fail "a slot check that never got the lock (rc=$rc, got: $out)"
+fi
+
+slot_sweep 0 gate-slot
+if [[ $rc -eq 2 && $out == *"base: tools/slot_check.py did not run on"* && $out != *"fails on"* ]]; then
+  pass "a lock timeout on the base says the check did not run, not that it fails"
+else
+  fail "a lock timeout on the base (rc=$rc, got: $out)"
+fi
+slot_sweep 9 gate-slot 12
+if [[ $rc -eq 0 && $out == *"conflict with the gate PR (not swept): #12"$'\n'* && $out == *"Body line:"* ]]; then
+  pass "a PR with unmerged paths is a conflict"
+else
+  fail "a PR with unmerged paths is a conflict (rc=$rc, got: $out)"
+fi
+slot_sweep 9 gate-slot 11
+if [[ $rc -eq 2 && $out == *"#11: git could not merge it: "*"unrelated histories"* && $out != *"conflict with the gate PR"* \
+  && $out != *"Body line:"* ]]; then
+  pass "a merge that fails with no unmerged path is a sweep error with git's message, and no body line"
+else
+  fail "a merge that fails with no unmerged path (rc=$rc, got: $out)"
+fi
+git clone -q --depth 1 -b main "file://$origin_dir" "$e2e/shallow"
+rc=0
+out=$("$e2e/shallow/tools/gate-sweep.sh" --local HEAD 2>&1) || rc=$?
+if [[ $rc -eq 2 && $out == *"shallow"*"git fetch --unshallow origin"* ]]; then
+  pass "a shallow clone is refused with the fix"
+else
+  fail "a shallow clone is refused with the fix (rc=$rc, got: $out)"
 fi
 
 # Every `skip` in the shipped map names a task its rule's script registers: a mistyped one would skip nothing, silently.
