@@ -10,24 +10,33 @@ import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * GameTest for #1941: a launched rescue tug in the hangar bay docks {@link HangarTuning#dockSettleTicks} after a player
  * aboard was told it is over the bay, not before. Leaving the bay and coming back starts the wait again, and a tug that
  * is in the bay with nobody aboard waits for a player to board, who is told and gets the whole wait.
+ *
+ * <p>And for #2578: a tug that docks or is lost lets go of a tow that is far outside its cable's reach.
  */
 public class TugDockingTest {
     /** The stock wait, two seconds, as the player is told it: a copy, so a changed tuning fails the test. */
@@ -41,6 +50,9 @@ public class TugDockingTest {
 
     /** Ticks each test runs at most once the bay is loaded: a few waits and their slack, at the stock two seconds. */
     private static final int RUN_TICKS = 300;
+
+    /** Blocks along the street a lagging tow stands: far outside a cable's reach and the console's. */
+    private static final int LAG = 48;
 
     private static final String OVER_BAY = "deepcharter.hangar.tug_over_bay";
 
@@ -154,6 +166,114 @@ public class TugDockingTest {
             }
             succeedWhenDocked(helper, pilot, bay, now, toldAt[0]);
         });
+    }
+
+    /**
+     * A working pod that lags far outside the cable's reach, as one wedged behind its tug does, comes off the cable
+     * when the tug docks and is set down in the bay (#2578).
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aDockingTugBringsHomeATowThatLagsFarBehind(GameTestHelper helper) {
+        dockWithALaggingTow(helper, "tug-laggard", false);
+    }
+
+    /** As the other, for a wreck: one out of the reach of the console is brought to the bay too (#2578). */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aDockingTugBringsHomeAWreckThatLagsFarBehind(GameTestHelper helper) {
+        dockWithALaggingTow(helper, "tug-wreck-laggard", true);
+    }
+
+    /** A tug that is lost lets go of a tow far outside the cable's reach (#2578). */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aLostTugLetsGoOfATowThatLagsFarBehind(GameTestHelper helper) {
+        BlockPos anchor = anchor(helper);
+        ServerLevel level = server(helper).overworld();
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(anchor, anchor.offset(LAG, 0, 0)), () -> {
+            Bay bay = launchedTug(helper, level, anchor);
+            PodEntity towed = towBehind(level, bay, false);
+            towed.setPos(Vec3.atBottomCenterOf(anchor.offset(LAG, 0, 0)));
+            // All in this tick: the towed pod's own tick would pull it back onto its line.
+            bay.tug().damageHull(bay.tug().maxHull());
+            boolean free = !PodTowing.isTowed(towed);
+            Vec3 at = towed.position();
+            towed.discard();
+            expect(helper, free, "a lost tug's tow at %s is still on its cable", at);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A pod saved on a cable to a tug that is gone, as an older build could leave it, is freed by a click with the
+     * cable (#2578).
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void aPodLeftOnACableToAGoneTugIsFreedByTheCable(GameTestHelper helper) {
+        BlockPos anchor = anchor(helper);
+        ServerLevel level = server(helper).overworld();
+        FarChunks.awaitEntityTicking(helper, level, anchor, () -> {
+            Bay bay = launchedTug(helper, level, anchor);
+            PodEntity towed = towBehind(level, bay, false);
+            bay.tug().discard();
+            MockPlayer person = MockPlayers.join(
+                    server(helper), "tug-orphan", level, towed.position().add(0, 0, 2));
+            person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            boolean wasTowed = PodTowing.isTowed(towed);
+            InteractionResult result = UseEntity.on(person.player(), level, InteractionHand.MAIN_HAND, towed);
+            boolean free = !PodTowing.isTowed(towed);
+            person.leave();
+            towed.discard();
+            expect(helper, wasTowed, "the pod did not start on a cable to the gone tug");
+            expect(helper, result == InteractionResult.SUCCESS && free, "the click did not free it: %s", result);
+            helper.succeed();
+        });
+    }
+
+    private static void dockWithALaggingTow(GameTestHelper helper, String name, boolean wreck) {
+        BlockPos anchor = anchor(helper);
+        ServerLevel level = server(helper).overworld();
+        MockPlayer[] pilot = {null};
+        Bay[] bay = {null};
+        boolean[] done = {false};
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(anchor, anchor.offset(LAG, 0, 0)), () -> {
+            bay[0] = launchedTug(helper, level, anchor);
+            pilot[0] = MockPlayers.join(server(helper), name, level, bay[0].slot());
+            expect(helper, pilot[0].player().startRiding(bay[0].tug(), true, false), "the pilot boards the tug");
+        });
+        eachTick(helper, pilot, bay, () -> {
+            PodEntity tug = bay[0].tug();
+            if (done[0] || overBayLines(pilot[0]) == 0 || !tug.onGround()) {
+                return;
+            }
+            PodEntity towed = towBehind(level, bay[0], wreck);
+            towed.setPos(Vec3.atBottomCenterOf(anchor.offset(LAG, 0, 0)));
+            // All in this tick: the towed pod's own tick would pull it back onto its line.
+            Hangar.ageDocking(tug, SETTLE);
+            PodEvents.AFTER_TICK.invoker().afterTick(tug);
+            boolean docked = PodTug.retiring(tug);
+            boolean free = !PodTowing.isTowed(towed);
+            boolean home = Hangar.inBay(server(helper), towed);
+            Vec3 at = towed.position();
+            towed.discard();
+            end(pilot, bay);
+            // Both of this tick's events run this: the first is the only one.
+            done[0] = true;
+            expect(helper, docked, "the tug did not dock");
+            expect(helper, free, "the tow at %s is still on the cable of the docked tug", at);
+            expect(helper, home, "the tow was left at %s, not brought to the bay at %s", at, anchor);
+            helper.succeed();
+        });
+    }
+
+    /** A Mole, or its wreck, on the cable of the bay's tug, a few blocks behind it. */
+    private static PodEntity towBehind(ServerLevel level, Bay bay, boolean wreck) {
+        PodEntity towed = TestEntities.create(PodRegistry.POD, level);
+        towed.setPos(bay.slot().add(3, 0, 0));
+        level.addFreshEntity(towed);
+        if (wreck) {
+            towed.damageHull(towed.maxHull());
+        }
+        PodTowing.attach(bay.tug(), towed);
+        return towed;
     }
 
     /** Runs {@code tick} each tick once the bay is built, ending the tug and the pilot if it throws. */
