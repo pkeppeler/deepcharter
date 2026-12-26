@@ -47,6 +47,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -242,16 +243,12 @@ public final class HangarTerminal {
         return Optional.of(Component.translatable("deepcharter.hangar.refusal." + reason, args));
     }
 
-    /** The names of {@code tracks}, each once, as the upgrade terminal writes them. */
+    /** The names of {@code tracks}, as the upgrade terminal writes them. */
     private static Component names(List<ComponentTrack> tracks) {
-        MutableComponent names = Component.empty();
-        for (ComponentTrack track : tracks.stream().distinct().toList()) {
-            if (!names.getSiblings().isEmpty()) {
-                names.append(", ");
-            }
-            names.append(Component.translatable("deepcharter.upgrade.track." + track.id()));
-        }
-        return names;
+        return ComponentUtils.formatList(
+                tracks,
+                Component.literal(", "),
+                track -> Component.translatable("deepcharter.upgrade.track." + track.id()));
     }
 
     /** The refusal of an account short of {@code dollars}, the key named whole so the money gate reads its figure. */

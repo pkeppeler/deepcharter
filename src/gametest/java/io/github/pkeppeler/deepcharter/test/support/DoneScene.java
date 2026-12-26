@@ -28,7 +28,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -100,20 +99,6 @@ public final class DoneScene {
         context.setScreen(() -> null);
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(at)));
         ClientWait.until(context, "the terminal's page", client -> client.gui.screen() != null);
-    }
-
-    /** Puts a terminal of {@code block} at {@code at} and opens it. */
-    public static void place(
-            ClientGameTestContext context,
-            TestServerContext server,
-            BlockPos at,
-            net.minecraft.world.level.block.Block block) {
-        context.setScreen(() -> null);
-        server.runOnServer(world -> {
-            world.overworld().setBlock(at, Blocks.AIR.defaultBlockState(), 3);
-            world.overworld().setBlock(at, block.defaultBlockState(), 3);
-        });
-        open(context, at);
     }
 
     /** Waits for the page to say {@code words} in its own colour, not the refusal's. */

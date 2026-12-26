@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
+import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
@@ -59,18 +60,18 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             DoneScene.open(context, places.console());
             pressSays(context, "RESTORE: ", mole + " restored for $");
 
-            DoneScene.place(context, server, places.processor(), TerminalTypes.ORE_PROCESSOR.block());
+            RefusalScene.open(
+                    context, server, places.processor(), TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
             pressSays(context, "PRESS CRATE", "Salvage crates made: ");
             require(line(context).contains("Left: "), "the line should say what spoil is left: " + line(context));
 
-            DoneScene.place(context, server, places.pump(), TerminalTypes.FUEL_PUMP.block());
-            require(context.computeOnClient(client -> client.gui.screen() instanceof FuelPumpScreen), "a pump's page");
+            RefusalScene.open(context, server, places.pump(), TerminalTypes.FUEL_PUMP, FuelPumpScreen.class);
             pressSays(context, "TANK $", "Reserve Fuel Tank packed");
 
             aClosedPageLeavesItToTheActionBar(context, places);
             aPageOpenedSinceThePressDoesNotSayIt(context, places);
             anAnswerIsNotDrawnOnAPageThatPressedSince(context, places);
-            aRefusalStaysOnAPageOpenedSinceThePress(context, places);
+            aPageOpenedSinceThePressStillSaysARefusal(context, places);
             context.setScreen(() -> null);
         }
     }
@@ -100,12 +101,29 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
             client.gui.setScreen(TerminalScreens.create(pressed.view()));
         });
+        awaitTugOnTheActionBar(context);
+        require(line(context).isEmpty(), "the page opened since says " + line(context));
+    }
+
+    /** A refusal is not lost behind a page opened since the press: that page draws it, as it did before #2534. */
+    private static void aPageOpenedSinceThePressStillSaysARefusal(
+            ClientGameTestContext context, DoneScene.Places places) {
+        DoneScene.open(context, places.console());
+        context.runOnClient(client -> {
+            TerminalScreens.press(new TerminalActionPayload(
+                    places.console(), Optional.empty(), HangarTerminal.TAKE_MOLE, new CompoundTag()));
+            TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
+            client.gui.setScreen(TerminalScreens.create(pressed.view()));
+        });
+        RefusalScene.awaitRefusal(context, "You have a Mole");
+    }
+
+    private static void awaitTugOnTheActionBar(ClientGameTestContext context) {
         ClientWait.until(
                 context,
                 "the tug's line on the action bar",
                 client -> actionBar(client).startsWith("Tug "),
                 client -> "the action bar says '" + actionBar(client) + "'");
-        require(line(context).isEmpty(), "the page opened since says " + line(context));
     }
 
     /**
@@ -124,31 +142,8 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             TerminalScreens.press(new TerminalActionPayload(
                     places.console(), Optional.empty(), HangarTerminal.CANCEL_SCRAP, new CompoundTag()));
         });
-        ClientWait.until(
-                context,
-                "the tug's line on the action bar",
-                client -> actionBar(client).startsWith("Tug "),
-                client -> "the action bar says '" + actionBar(client) + "'");
+        awaitTugOnTheActionBar(context);
         require(line(context).isEmpty(), "the page that pressed since says " + line(context));
-    }
-
-    /** A refusal comes to the page open at its answer, one opened since the press included: it covers the bar. */
-    private static void aRefusalStaysOnAPageOpenedSinceThePress(
-            ClientGameTestContext context, DoneScene.Places places) {
-        DoneScene.open(context, places.console());
-        context.runOnClient(client -> {
-            // No wreck is in reach now, so this is refused.
-            TerminalScreens.press(new TerminalActionPayload(
-                    places.console(), Optional.empty(), HangarTerminal.RESTORE_WRECK, new CompoundTag()));
-            TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
-            client.gui.setScreen(TerminalScreens.create(pressed.view()));
-        });
-        ClientWait.until(
-                context,
-                "the refusal on the page opened since",
-                client -> client.gui.screen() instanceof TerminalViewScreen open
-                        && open.refusal().isPresent(),
-                RefusalScene::said);
     }
 
     /** Presses {@code button}, and waits for {@code words} on the page, which the action bar does not get too. */
@@ -178,11 +173,7 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
                     places.console(), Optional.empty(), HangarTerminal.BUY_TUG, new CompoundTag()));
             client.gui.setScreen(null);
         });
-        ClientWait.until(
-                context,
-                "the tug's line on the action bar",
-                client -> actionBar(client).startsWith("Tug "),
-                client -> "the action bar says '" + actionBar(client) + "'");
+        awaitTugOnTheActionBar(context);
         require(context.computeOnClient(client -> client.gui.screen() == null), "no answer to a press opens a page");
     }
 

@@ -823,10 +823,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** Whether a wreck last at {@code wreck} lies where the hangar console restores it. */
         private boolean byTheConsole(Optional<GlobalPos> wreck) {
-            return Hangar.consolePos(server)
-                    .filter(console -> wreck.filter(where -> where.dimension() == Level.OVERWORLD
-                                    && Hangar.isHome(console, Vec3.atBottomCenterOf(where.pos())))
-                            .isPresent())
+            return wreck.filter(where -> Hangar.isByTheColonyConsole(server, where.dimension(), where.pos()))
                     .isPresent();
         }
 

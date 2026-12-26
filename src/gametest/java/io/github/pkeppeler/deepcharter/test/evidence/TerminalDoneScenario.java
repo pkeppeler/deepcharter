@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -44,7 +46,8 @@ public class TerminalDoneScenario extends EvidenceScenario {
             context.runOnClient(client -> RefusalScene.screen(client).resize(320, 240));
             pressed(context, "RESTORE: ", "restore-320");
 
-            DoneScene.place(context, server, places.processor(), TerminalTypes.ORE_PROCESSOR.block());
+            RefusalScene.open(
+                    context, server, places.processor(), TerminalTypes.ORE_PROCESSOR, OreProcessorScreen.class);
             pressed(context, "PRESS CRATE", "press-crate");
             // A sale, and the press after it.
             server.runOnServer(world ->
@@ -54,7 +57,7 @@ public class TerminalDoneScenario extends EvidenceScenario {
             context.waitTicks(ANSWERED);
             pressed(context, "SELL ALL CARRIED CARGO", "sold-twice");
 
-            DoneScene.place(context, server, places.pump(), TerminalTypes.FUEL_PUMP.block());
+            RefusalScene.open(context, server, places.pump(), TerminalTypes.FUEL_PUMP, FuelPumpScreen.class);
             pressed(context, "TANK $", "reserve-tank");
             context.setScreen(() -> null);
         }

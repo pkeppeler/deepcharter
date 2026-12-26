@@ -126,22 +126,16 @@ public record TerminalView(
     }
 
     /** This view as the answer to a press that was done. */
-    TerminalView answering(Optional<Said> said) {
+    public TerminalView answering(Optional<Said> said) {
         return new TerminalView(pos, type, feature, notices, pods, new Answer.Done(said));
     }
 
-    /** This view as the answer to a press that was done and says {@code said}. */
-    // test-seam: the layout test answers every page with a done line, as a server would
-    public TerminalView answeringWith(Said said) {
-        return answering(Optional.of(said));
-    }
-
     /**
-     * This view for a page other than the one that was pressed: without what a done press said. A refusal stays, since
-     * that page covers the action bar.
+     * This view for a page other than the one that was pressed. That page does not say what the press did, but it still
+     * says why it was refused: the action bar's line is behind it.
      */
-    public TerminalView silenced() {
-        return answer instanceof Answer.Refused ? this : answering(Optional.empty());
+    public TerminalView forAnotherPage() {
+        return refusal().isPresent() ? this : answering(Optional.empty());
     }
 
     /** This view as the answer to a press refused with {@code line}. */

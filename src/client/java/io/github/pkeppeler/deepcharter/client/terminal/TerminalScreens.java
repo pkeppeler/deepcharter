@@ -65,7 +65,7 @@ public final class TerminalScreens {
                 open.take(view);
                 return;
             }
-            open.take(view.silenced());
+            open.take(view.forAnotherPage());
         } else if (view.opens()) {
             client.gui.setScreen(create(view));
             return;
