@@ -111,7 +111,7 @@ public class OvergrowthTest {
                 if (fill > 0) {
                     cutBore(level, x);
                 }
-                // A fill takes fewer passes than the bore has cells, so no two fills share a pass number.
+                // A fill takes fewer passes than the bore has cells, so no pass number repeats.
                 fillInward(
                         helper, level, x, start + TUNING.delayTicks() + (long) fill * BORE_CELLS * TUNING.passTicks());
             }
@@ -119,8 +119,8 @@ public class OvergrowthTest {
     }
 
     /**
-     * Grows the freshly cut bore over, one pass at a time from {@code now}, and checks after each pass that it grew from
-     * the walls inward, no more than the pass's share, and that it closed in time.
+     * Grows the freshly cut bore over, one pass at a time from {@code now}, and checks after each pass that it grew
+     * from the walls inward, no more than the pass's share, and that it closed in time.
      */
     private static void fillInward(GameTestHelper helper, ServerLevel level, int x, long now) {
         LevelChunk chunk = chunkOf(level, x);
