@@ -28,8 +28,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for #2510: where a look goes round layer 3's rock, nothing shows through its joints. A pillar one
- * block across, the end of a wall one block thick, the block next to that end and an outside corner stand in a room that is all lit magenta, and are looked at level, from above and from below. No pixel
- * of that colour may lie inside the rock's outline, and the middle of each still is rock, so an empty room fails.
+ * block across, the end of a wall one block thick, the block next to that end and an outside corner stand in a room
+ * that is all lit magenta, and are looked at level, from above and from below. No pixel of that colour may lie inside
+ * the rock's outline, and the middle of each still is rock, so an empty room fails.
  *
  * <p>No view of the corner is taken from 285 degrees: from above there, five pixels of the backdrop show through the
  * notch between the outlines of the corner's column and the next arm's. The columns are one piece from end to end, and
