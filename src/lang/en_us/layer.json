@@ -1,6 +1,11 @@
 {
   "block.deepcharter.basalt_core": "Basalt Core",
   "block.deepcharter.siltstone": "Siltstone",
+  "block.deepcharter.hornfels": "Hornfels",
+  "block.deepcharter.chalcedony": "Chalcedony",
+  "block.deepcharter.lattice_crystal": "Lattice Crystal",
+  "block.deepcharter.crystal_cluster": "Lattice Crystal Cluster",
+  "block.deepcharter.crystal_thread": "Lattice Crystal Thread",
   "block.deepcharter.black_shale": "Black Shale",
   "block.deepcharter.cave_crate": "Deep Crate",
   "block.deepcharter.columnar_basalt": "Columnar Basalt",

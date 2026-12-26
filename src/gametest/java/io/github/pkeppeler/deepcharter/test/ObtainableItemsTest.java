@@ -868,6 +868,8 @@ public class ObtainableItemsTest {
                 "goldium_ore",
                 "ironium_ore",
                 "lawrencium_ore",
+                "emerald_ore",
+                "ruby_ore",
                 "mendelevium_ore",
                 "nobelium_ore",
                 "platinium_ore",

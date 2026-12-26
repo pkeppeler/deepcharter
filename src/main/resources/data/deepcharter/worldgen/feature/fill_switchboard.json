@@ -1,0 +1,49 @@
+{
+  "type": "deepcharter:zone_fill",
+  "layer": 5,
+  "zone": 2,
+  "ores": [
+    {
+      "block": "deepcharter:einsteinium_ore",
+      "chance": 0.007366
+    },
+    {
+      "block": "deepcharter:fermium_ore",
+      "chance": 0.003683
+    },
+    {
+      "block": "deepcharter:mendelevium_ore",
+      "chance": 0.001842
+    },
+    {
+      "block": "deepcharter:nobelium_ore",
+      "chance": 0.0009208
+    },
+    {
+      "block": "deepcharter:lawrencium_ore",
+      "chance": 0.0004604
+    },
+    {
+      "block": "deepcharter:emerald_ore",
+      "chance": 0.0002302
+    },
+    {
+      "block": "deepcharter:ruby_ore",
+      "chance": 0.0001151
+    }
+  ],
+  "hazards": [
+    {
+      "block": "deepcharter:company_rock",
+      "chance": 0.2
+    },
+    {
+      "block": "minecraft:lava",
+      "chance": 0.095
+    },
+    {
+      "block": "deepcharter:gas_pocket",
+      "chance": 0.105
+    }
+  ]
+}

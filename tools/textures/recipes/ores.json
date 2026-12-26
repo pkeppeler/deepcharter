@@ -308,6 +308,44 @@
           }
         ]
       }
+    },
+    "emerald_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "gem",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "emerald_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
+          }
+        ]
+      }
+    },
+    "ruby_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "cabochons",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "ruby_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
+          }
+        ]
+      }
     }
   },
   "recipes": {
@@ -756,6 +794,62 @@
       "template": "lawrencium_overlay",
       "args": {
         "seed": 116869,
+        "variant": 3
+      }
+    },
+    "block/emerald_ore_overlay_0": {
+      "template": "emerald_overlay",
+      "args": {
+        "seed": 101203,
+        "variant": 0
+      }
+    },
+    "block/emerald_ore_overlay_1": {
+      "template": "emerald_overlay",
+      "args": {
+        "seed": 109122,
+        "variant": 1
+      }
+    },
+    "block/emerald_ore_overlay_2": {
+      "template": "emerald_overlay",
+      "args": {
+        "seed": 117041,
+        "variant": 2
+      }
+    },
+    "block/emerald_ore_overlay_3": {
+      "template": "emerald_overlay",
+      "args": {
+        "seed": 124960,
+        "variant": 3
+      }
+    },
+    "block/ruby_ore_overlay_0": {
+      "template": "ruby_overlay",
+      "args": {
+        "seed": 109127,
+        "variant": 0
+      }
+    },
+    "block/ruby_ore_overlay_1": {
+      "template": "ruby_overlay",
+      "args": {
+        "seed": 117046,
+        "variant": 1
+      }
+    },
+    "block/ruby_ore_overlay_2": {
+      "template": "ruby_overlay",
+      "args": {
+        "seed": 124965,
+        "variant": 2
+      }
+    },
+    "block/ruby_ore_overlay_3": {
+      "template": "ruby_overlay",
+      "args": {
+        "seed": 132884,
         "variant": 3
       }
     }

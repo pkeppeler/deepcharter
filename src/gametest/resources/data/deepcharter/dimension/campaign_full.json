@@ -167,6 +167,15 @@
             "deepcharter:black_water",
             "deepcharter:basin"
           ]
+        },
+        {
+          "min_y": -1280,
+          "height": 256,
+          "biomes": [
+            "deepcharter:geode_fields",
+            "deepcharter:singing_halls",
+            "deepcharter:switchboard"
+          ]
         }
       ],
       "unbuilt": "deepcharter:unbuilt_depth"

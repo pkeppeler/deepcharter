@@ -1,0 +1,10 @@
+{
+  "type": "deepcharter:geodes",
+  "layer": 5,
+  "zone": 0,
+  "spacing": 30,
+  "level_rows": 40,
+  "chance": 0.95,
+  "min_radius": 11.0,
+  "max_radius": 20.0
+}

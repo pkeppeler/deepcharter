@@ -312,8 +312,11 @@ public class OrePlacementTest {
      * The layers that have no find kind yet, each with why: their zones hold no finds. A layer that gains a kind fails
      * until it is taken off.
      */
-    private static final Map<Integer, String> LAYERS_WITHOUT_FINDS =
-            Map.of(4, "layer 4's find kind (#1659: each layer brings its own) has no issue yet; #2162 builds the band");
+    private static final Map<Integer, String> LAYERS_WITHOUT_FINDS = Map.of(
+            4,
+            "layer 4's find kind (#1659: each layer brings its own) has no issue yet; #2162 builds the band",
+            5,
+            "layer 5's find kind (#1659: each layer brings its own) has no issue yet; #2563 builds the band");
 
     /** A zone holds at least this many deep crates (#1653) in the sampled chunks: a crate cave holds 2 or 3. */
     private static final int MIN_CRATES_PER_ZONE = 4;

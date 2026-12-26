@@ -203,7 +203,9 @@ public class ThemeLooksTest {
                                 Map.entry(OreType.MENDELEVIUM, 0xFFC4FF3A),
                                 // #2162: the marks the ore looks were approved with (docs/design/ore-looks/).
                                 Map.entry(OreType.NOBELIUM, 0xFFAC6CFF),
-                                Map.entry(OreType.LAWRENCIUM, 0xFFFF7444)),
+                                Map.entry(OreType.LAWRENCIUM, 0xFFFF7444),
+                                Map.entry(OreType.EMERALD, 0xFF12B850),
+                                Map.entry(OreType.RUBY, 0xFFFF2A4A)),
                         5,
                         10,
                         20,

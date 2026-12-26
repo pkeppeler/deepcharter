@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deepcharter:block/lattice_crystal_0"
+      },
+      {
+        "model": "deepcharter:block/lattice_crystal_1"
+      },
+      {
+        "model": "deepcharter:block/lattice_crystal_2"
+      },
+      {
+        "model": "deepcharter:block/lattice_crystal_3"
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "deepcharter:crystal_threads",
+  "layer": 5,
+  "zone": 2,
+  "columns": 6,
+  "min_run": 8
+}
