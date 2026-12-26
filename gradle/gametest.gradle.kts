@@ -1318,7 +1318,7 @@ val generateGametestModJson = tasks.register("generateGametestModJson") {
 	}
 }
 
-// -PfixtureCases=<json file>: [{"name", "root", "clientTests" (string or null), "clientShard" (optional "i/n"), "clientWeights" (optional {class: seconds}), "serverFilter" (optional comma-separated server class names), "serverShard" and "serverWeights" (the same for the server list), "serverUnitLimit" (optional seconds above which a campaign group is broken into its classes), "gate" (absent, or "entity_query", "fixed_pos", "record_holder", "keep_clear", "orphan_comment", "keybind", "vanilla_sound", "null_marked" or "null_marked_roots" to run that gate over the tree instead)}, ...]. Runs the scan over each tree and writes
+// -PfixtureCases=<json file>: [{"name", "root", "clientTests" (string or null), "clientShard" (optional "i/n"), "clientWeights" (optional {class: seconds}), "serverFilter" (optional comma-separated server class names), "serverShard" and "serverWeights" (the same for the server list), "serverUnitLimit" (optional seconds above which a campaign group is broken into its classes), "gate" (absent, or "entity_query", "fixed_pos", "record_holder", "keep_clear", "orphan_comment", "keybind", "vanilla_sound", "null_marked" or "null_marked_roots" to run that gate over the tree instead, or "run_log", whose message holds the stale entries when it passes)}, ...]. Runs the scan over each tree and writes
 // -PfixtureResults=<json file>: {name: {"ok", "message", "server", "client"}}. A tree the scan rejects is a result, not a build failure.
 tasks.register("checkGametestFixtures") {
 	@Suppress("UNCHECKED_CAST")
@@ -1359,6 +1359,9 @@ tasks.register("checkGametestFixtures") {
 	@Suppress("UNCHECKED_CAST")
 	val nullMarkedProblems = project.extra["nullMarkedProblems"] as (File, File) -> List<String>
 	val nullMarkedAdvice = project.extra["nullMarkedAdvice"] as String
+	// The run-log gate's scan (log-gate.gradle.kts), run the same way.
+	@Suppress("UNCHECKED_CAST")
+	val logGateFixture = project.extra["logGateFixture"] as (File) -> Pair<String, String>
 	val projectRoot = projectDir
 	val nullMarkedRoots = project.extra["nullMarkedRoots"] as FileCollection
 	val mainSources = fileTree("src/main/java") { include("**/*.java") }
@@ -1437,6 +1440,14 @@ tasks.register("checkGametestFixtures") {
 						throw GradleException("Banned vanilla sounds. $vanillaSoundAdvice\n  " + problems.joinToString("\n  "))
 					}
 					report[name] = linkedMapOf("ok" to true, "message" to "", "server" to emptyList<String>(), "client" to emptyList<String>())
+					continue
+				}
+				if (c["gate"] == "run_log") {
+					val (failed, stale) = logGateFixture(File(c["root"] as String))
+					if (failed.isNotEmpty()) {
+						throw GradleException(failed)
+					}
+					report[name] = linkedMapOf("ok" to true, "message" to stale, "server" to emptyList<String>(), "client" to emptyList<String>())
 					continue
 				}
 				if (c["gate"] == "null_marked_roots") {

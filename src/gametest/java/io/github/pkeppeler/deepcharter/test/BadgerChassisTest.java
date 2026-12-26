@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
@@ -19,9 +20,11 @@ import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -75,6 +78,9 @@ public class BadgerChassisTest {
     private static final int BORE_DEPTH = 3;
     /** The first load, then two trips out of memory and back, each with its own deadline. */
     private static final int SHRINE_TICKS = 5 * FarChunks.AWAIT_BUDGET_TICKS + 2000;
+
+    /** The growth of the shrine's wreck as the test leaves it for the reload: partly cut, with the Hush awake. */
+    private static final PodGrowth.State CUT = new PodGrowth.State(7, true);
 
     private static final long PRICE = 8_000;
     private static final Item FERMIUM = OreRegistry.item(BadgerShrine.OFFERING);
@@ -384,7 +390,16 @@ public class BadgerChassisTest {
                                 pods.size() == 1,
                                 "reload 1: after a reload one pod stands on the shrine, %s do",
                                 pods.size());
-                        pods.getFirst().discard();
+                        PodEntity wreck = pods.getFirst();
+                        expect(
+                                helper,
+                                PodGrowth.of(wreck).equals(CUT),
+                                "reload 1: the growth is as cut as it was saved, %s, it is %s",
+                                CUT,
+                                PodGrowth.of(wreck));
+                        Vec3 place = wreck.position();
+                        wreck.discard();
+                        growsInOnlyWhatNobodyOwns(helper, level, place);
                         FarChunks.release(helper, level, site.x(), site.z());
                         by[0] = FarChunks.deadline();
                         phase[0] = 4;
@@ -457,6 +472,38 @@ public class BadgerChassisTest {
                 "the wreck stands on the clearing's middle corner %s, it is at %s",
                 middle,
                 wreck.position());
+        PodGrowth.State whole = new PodGrowth.State(HushTuning.DEFAULT.growth().cuts(), false);
+        expect(
+                helper,
+                PodGrowth.isRecorded(wreck) && PodGrowth.of(wreck).equals(whole),
+                "the world sets the wreck there grown in, %s, it is %s",
+                whole,
+                PodGrowth.of(wreck));
+        PodEntity tower = TestEntities.create(PodRegistry.POD, level);
+        tower.setPos(middle.add(0, 5, 0));
+        expect(
+                helper,
+                PodTowing.refusal(tower, wreck).equals(Optional.of(PodTowing.Refusal.GROWN_IN)),
+                "the grown-in wreck takes no line, the answer was %s",
+                PodTowing.refusal(tower, wreck));
+        // Cut a little: the reloads read it back.
+        PodGrowth.set(wreck, CUT);
+    }
+
+    /** A wreck that lies on the site with no growth on record is grown in as it loads, but not a registered one. */
+    private static void growsInOnlyWhatNobodyOwns(GameTestHelper helper, ServerLevel level, Vec3 at) {
+        for (boolean owned : new boolean[] {false, true}) {
+            PodEntity wreck = TestEntities.create(PodRegistry.BADGER, level);
+            wreck.setPos(at);
+            wreck.setHull(0f);
+            if (owned) {
+                PodComponents.register(wreck, charter(helper));
+            }
+            level.addFreshEntity(wreck);
+            boolean grown = PodGrowth.holds(wreck);
+            wreck.discard();
+            expect(helper, grown != owned, "a wreck that loads on the site, owned %s, is grown in: %s", owned, grown);
+        }
     }
 
     /** The pods in the Quiet's rows of the shrine's chunk. */

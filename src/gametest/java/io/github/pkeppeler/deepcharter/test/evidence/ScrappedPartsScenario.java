@@ -5,12 +5,14 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarScrapScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -100,17 +102,24 @@ public class ScrappedPartsScenario extends EvidenceScenario {
             typeOut(context, () -> screen.typewriter().done());
             context.runOnClient(client -> StepToast.dismissShown());
             still(context, "the-console-with-a-wrecked-mole");
-            hoverButton(context, "SCRAP: HOLD TO PACK");
+            hoverButton(context, "SCRAP WRECK");
             still(context, "what-scrap-does");
-            context.clickScreenButton("SCRAP: HOLD TO PACK");
+            context.clickScreenButton("SCRAP WRECK");
+            ClientWait.screen(context, HangarScrapScreen.class);
+            String serial = singleplayer.getServer().computeOnServer(server -> serialOf(mole(server)));
+            context.clickScreenButton("SCRAP " + serial);
+            // tick-wait: the server ignores a second press this soon after the first, as a double click
+            context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
+            context.clickScreenButton("CONFIRM: SCRAP " + serial);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
             context.waitTicks(10); // tick-wait: the answer reaches the client
-            typeOut(context, () -> screen.typewriter().done());
+            HangarScrapScreen asked =
+                    context.computeOnClient(client -> ClientSession.screen(client, HangarScrapScreen.class));
             still(context, "the-console-says-what-to-do-with-the-parts");
-            context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
+            context.runOnClient(client -> asked.resize(SMALL_WIDTH, SMALL_HEIGHT));
             context.waitTicks(2); // tick-wait: the resized screen is drawn
             still(context, "the-console-says-it-at-320-wide");
-            context.runOnClient(client -> screen.resize(
+            context.runOnClient(client -> asked.resize(
                     client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
             context.setScreen(() -> null);
 
@@ -262,6 +271,10 @@ public class ScrappedPartsScenario extends EvidenceScenario {
             still(context, "the-spec-sheet-says-how-to-fit");
             context.setScreen(() -> null);
         }
+    }
+
+    private static String serialOf(PodEntity pod) {
+        return PodComponents.registration(pod).orElseThrow().serial();
     }
 
     /** Puts {@code part} in the hotbar slot the scenario holds its parts in. */

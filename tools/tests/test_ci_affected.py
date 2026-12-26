@@ -162,6 +162,12 @@ class MappingTest(unittest.TestCase):
                 self.assertEqual("[]", result["server-matrix"])
         self.assertEqual("true", plan(["gradle/keybind-gate.gradle.kts"])["build-needed"], "a gate runs in check, which build-checks runs")
 
+    def test_the_run_log_gate_and_its_list_run_both_suites_whole(self):
+        for path in ("gradle/log-gate.gradle.kts", "gradle/log-gate-allow.txt"):
+            with self.subTest(path):
+                result = plan([path])
+                self.assertEqual(("true", "true"), (result["server-full"], result["client-full"]))
+
     def test_the_count_is_the_fewest_shards_that_fit_the_budget_and_never_more_than_a_full_run(self):
         # Four server classes of 10 s fit one shard under a 100 s budget; under a 15 s budget they need four, capped at the full count.
         changed = [f"{PKG}/AlphaTest.java", f"{PKG}/DepthTest.java", f"{PKG}/MidTest.java", f"{PKG}/FarTest.java"]

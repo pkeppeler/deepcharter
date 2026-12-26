@@ -138,10 +138,12 @@ The operator seat arrives with the Badger. Convoy Nine and Hal's Mole stay peace
 
 The Sleeper's: stone-shelled things that come to a drill's heat underwater and seal onto the hull.
 
-- **Sensed:** each one **knocks** on the hull as it settles. On sonar they read as ore on the hull.
+Built ([#921](https://github.com/pkeppeler/deepcharter/issues/921), numbers and decisions in [mechanics.md](design/mechanics.md#limpets-and-the-operators-arm-921-a)).
+
+- **Sensed:** stone grinds as one stirs on the rock, and each **knocks** on the hull as it settles. On sonar one that swims is something that moved, and one on the hull reads as ore there.
 - **Pod:** they work at the seals: leaks first, then pressure damage, worse with each limpet. The cutter cannot reach the back of the hull.
 - **On foot** (in water): one latches onto the suit and cracks its seal, so the suit timer runs fast. Pry it off by hand, or a crewmate does.
-- **Counters:** the operator's arm pries them off; leave the water; a hot hull makes them let go (the radiator track). The first creature that needs the operator.
+- **Counters:** the operator's arm pries them off; leave the water; a hot hull makes them let go (a sprint, with a radiator fitted); a hand on foot. Stop drilling and one on its way gives up. The first creature that needs the operator.
 
 #### The Undertow
 
@@ -233,12 +235,12 @@ The Retained work the lines under the Company's sign and never act (LORE section
 
 #### The Hush
 
-Layer 3, the Quiet. The Sleeper's. On foot, then a tow. **Guards:** the Badger wreck, grown into a shrine.
+Layer 3, the Quiet. The Sleeper's. On foot, then a tow. **Guards:** the Badger wreck, grown into a shrine. Built ([#920](https://github.com/pkeppeler/deepcharter/issues/920), numbers and decisions in [mechanics.md](design/mechanics.md#the-hush-920-a)).
 
-- A pale membrane spread across the cathedral roof: the reason sound dies there. Every noise shows as a ripple across it, and it lowers toward the loudest. What it reaches it holds and crushes slowly (health on foot, hull in a pod).
-- Cut the Badger free of the growth on foot, hook the tow line, then tow it out under the Hush. The winch is loud, so someone throws decoys or sets fused charges far off to pull it away. A charge into its lowered body makes it recoil for a while.
-- **Solo:** fused charges and thrown decoys on timers; slower, but it works.
-- **Ends** when the Badger leaves the Quiet. The Hush stays. **Reward:** the Badger and its operator seat.
+- A pale membrane spread under the cathedral roof: the reason sound dies there. Every noise shows as a ripple across it, always. The first cut at the Badger's growth wakes it, and it lowers toward the loudest. What it reaches it holds and crushes slowly (health on foot, hull in a pod), until it hears nothing. Rock overhead keeps it off.
+- Cut the Badger free of the growth on foot, hook the tow line, then tow it out up through the Hush. Decoys draw it off, but it smothers one it lies on. A charge set far off calls it away; a charge into its lowered body makes it recoil, deaf for a while.
+- **Solo:** decoys and a charge, thrown between cuts.
+- **Ends** when the Badger leaves the Quiet. The Hush stays, and never lowers for that charter again. **Reward:** the Badger and its operator seat.
 
 #### The Undertow
 
@@ -306,11 +308,11 @@ Mining gear comes first; the turret comes late (SPEC section 13). Every round fi
 | Active ping | navigator | the Prospector | reveals what is real in range and marks it on the pilot's HUD | the Sleeper's | power; it is loud |
 | Passive listening | navigator | layer 3 part | silent; hears movement at short range | Drifters, Listeners, the Hush | the part |
 | Sonar burst | navigator | layer 5 part | stuns the Sleeper's for a few seconds and wakes everything else near | Listeners, the Great Listener | power; very loud |
-| Manipulator arm | operator | the Badger | pries off clingers, cuts clamps, grabs | Limpets, masks, Recovery clamps | nothing |
-| Charge launcher | operator | the Badger | fires bought charges at range: dynamite, plastic, blasting and shaped charges | everything; the only ranged pod damage before layer 6 | the charges |
-| Flare rounds | operator | layer 4 | a burst of light | Moloch's | the round |
+| Manipulator arm | operator | built | pries off clingers, limpets first; cutting clamps and grabbing come with what needs them | Limpets, masks, Recovery clamps | nothing |
+| Charge launcher | operator | built | fires bought charges at range: dynamite, plastic, blasting and shaped charges ([mechanics.md](design/mechanics.md#the-charge-launcher-923-a)) | everything; the only ranged pod damage before layer 6 | the charges |
+| Flare rounds | operator | built | the thrown flare fired at range: 90 s of light in which no Retained or Tally takes a new hold within 10 blocks. A tower turns them away; a flare does not, and frees nobody already held ([mechanics.md](design/mechanics.md#flare-and-decoy-rounds-2469-a)) | Moloch's | the flare |
 | Light tower | placed | built | lights 24 blocks round it while it burns pod fuel; nothing of Moloch's enters its light or holds anything in it ([mechanics.md](design/mechanics.md#the-light-tower-1614-a)) | the Retained, Tallies | the tower, fuel |
-| Decoy rounds | operator | layer 4 | a noise far off | the Sleeper's | the round |
+| Decoy rounds | operator | built | the thrown decoy fired at range: 45 s of noise that calls what goes to the drill within 40 blocks ([mechanics.md](design/mechanics.md#flare-and-decoy-rounds-2469-a)) | the Sleeper's | the decoy |
 | Damped drill head | a drill part | layer 5 | crystal rings less | Listeners | the part, drill speed |
 | Company turret | operator | layer 6 | rivet fire | machines; poor on the Sleeper's; nothing on bronze | the part, rounds |
 
@@ -391,9 +393,10 @@ A few in-game weeks away from a camp built of colony materials is a ruin. A clos
 - [#918](https://github.com/pkeppeler/deepcharter/issues/918) Drifters and the alarm
 - [#919](https://github.com/pkeppeler/deepcharter/issues/919) Overgrowth
 - [#920](https://github.com/pkeppeler/deepcharter/issues/920) The Hush
-- [#921](https://github.com/pkeppeler/deepcharter/issues/921) Limpets
+- [#921](https://github.com/pkeppeler/deepcharter/issues/921) Limpets, and the operator's manipulator arm
 - [#922](https://github.com/pkeppeler/deepcharter/issues/922) The Undertow
-- [#923](https://github.com/pkeppeler/deepcharter/issues/923) Operator combat kit
+- [#923](https://github.com/pkeppeler/deepcharter/issues/923) The operator's charge launcher
+- [#2469](https://github.com/pkeppeler/deepcharter/issues/2469) Flare and decoy rounds
 - [#924](https://github.com/pkeppeler/deepcharter/issues/924) Sonar signatures
 - [#925](https://github.com/pkeppeler/deepcharter/issues/925) On-foot combat kit
 - [#926](https://github.com/pkeppeler/deepcharter/issues/926) Creatures and placed blocks

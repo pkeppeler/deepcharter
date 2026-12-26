@@ -11,6 +11,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFr
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -56,7 +57,8 @@ public class SpareFuelTest {
                             helper,
                             MoleIssue.issue(server(helper), mock.player()),
                             "a new hire in town is issued a Mole");
-                    PodEntity pod = madeSince(helper, before).getFirst();
+                    PodEntity pod = Hangar.moleOf(server(helper), mock.player().getUUID())
+                            .orElseThrow();
                     expect(
                             helper,
                             pod.fuel() == PodTuning.DEFAULT.shell().fullFuel()

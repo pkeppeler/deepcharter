@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import java.util.Collections;
@@ -125,6 +126,7 @@ public final class PodCues {
                         SoundSource.NEUTRAL,
                         Mth.lerp(weight, tuning.crashLightVolume(), 1f),
                         Mth.lerp(weight, tuning.crashLightPitch(), tuning.crashHeavyPitch()));
+                DrawSources.BANG.invoker().onBang(level, pod.position());
             }
             case BLAST -> level.playSound(null, pod, DeepSound.POD_EXPLOSION.event(), SoundSource.NEUTRAL, 1f, 1f);
         }

@@ -1,37 +1,37 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.test.mixin.MinecraftInstanceAccess;
+import net.fabricmc.fabric.impl.client.gametest.threading.ThreadingImpl;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Fails a client GameTest class that reads an item's components before the class has joined a world. Item components
  * are bound only once a world has loaded ("Components not bound yet", #1124), and the client JVM keeps them bound
- * afterwards, so a class with no world of its own passes behind a class that joined one and fails when sharding puts
- * it first (#1574).
+ * afterwards, so a class that reads them early passes behind a class that joined a world and fails when sharding puts
+ * it first (#1574, #1200).
  *
- * <p>{@code ClientTestLog.start} calls {@link #begin}, which notes the level still up from an earlier class, if any.
- * {@code WorldBeforeItemsMixin} calls {@link #check} on every {@code Holder.Reference.components()}. A class is
- * clear once the client has a level other than the one it started with, or once its own
- * {@code worldBuilder().create()} or {@code createServer} has returned ({@code WorldBuilderMixin}; a dedicated server
- * binds the components too). The check does not fire while that call runs, nor while a connection is being made
- * (a server join reads components before the level exists). Any other read on the client thread with no world of
- * the class's own fails, whatever is on the stack, so a screen opened with {@code setScreen} and drawn by the
- * render loop is caught too.
+ * <p>{@code ClientGameTestRunnerMixin} calls {@link #begin} before the class is created, and
+ * {@code WorldBeforeItemsMixin} calls {@link #check} on every {@code Holder.Reference.components()}, so a static
+ * initializer, a field initializer, a helper and a lambda are all checked, on the gametest thread and the client
+ * thread. A class is clear once the client has a level, or once its own {@code worldBuilder().create()} or
+ * {@code createServer} has returned ({@code WorldBuilderMixin}; a dedicated server binds the components too). The
+ * check does not fire while that call runs, nor while a connection is being made (a server join reads components
+ * before the level exists).
+ *
+ * <p>Not seen: a read on any other thread, and a stack that another class built and kept in a static field after its
+ * world had loaded, since using a built stack does not ask the item for its components.
  */
 public final class WorldBeforeItems {
     private static volatile @Nullable String current;
-    private static volatile @Nullable ClientLevel levelAtStart;
     private static volatile boolean joined;
     private static volatile boolean creating;
 
     private WorldBeforeItems() {}
 
-    /** A test class starts: until it has a world of its own, reading an item's components fails. */
+    /** A test class is about to be created: until it has a world of its own, reading an item's components fails. */
     public static void begin(String testClass) {
         current = testClass;
-        levelAtStart = MinecraftInstanceAccess.deepcharter$instance().level;
         joined = false;
         creating = false;
     }
@@ -53,18 +53,19 @@ public final class WorldBeforeItems {
         if (test == null || joined || creating) {
             return;
         }
-        Minecraft client = Minecraft.getInstance();
-        ClientLevel level = client.level;
-        if (level != null && level != levelAtStart) {
+        // Not Minecraft.getInstance(), which Fabric refuses on the gametest thread with a message about itself.
+        Minecraft client = MinecraftInstanceAccess.deepcharter$instance();
+        if (client.level != null) {
             joined = true;
             return;
         }
-        boolean joining = level == null && client.getConnection() != null;
-        if (client.isSameThread() && !joining) {
+        boolean checked = client.isSameThread() || Thread.currentThread() == ThreadingImpl.testThread;
+        if (checked && client.getConnection() == null) {
             throw new IllegalStateException(
                     test + " reads an item's components before it has joined a world; the client"
                             + " JVM keeps them bound after an earlier class's world, so this passes only behind one. Join a"
-                            + " world first (context.worldBuilder().create()) (#1574).");
+                            + " world first (context.worldBuilder().create()), and build no item stack in a static or field"
+                            + " initializer (#1200).");
         }
     }
 }

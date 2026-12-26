@@ -186,7 +186,7 @@ public final class SpecSheets {
                 // The burn runs from landing, where the flare stands its light; the reach is a radius round it.
                 ThrownKitTuning.Flare flare = ThrownKitTuning.DEFAULT.flare();
                 ratings.add(rating("burns", "seconds_from_landing", number(flare.burnTicks() / 20f)));
-                ratings.add(rating("keeps_off", "block_radius", number((float) flare.keepOffBlocks())));
+                ratings.add(rating("no_grabs", "block_radius", number((float) flare.keepOffBlocks())));
             }
             case THROWN_DECOY -> {
                 // The noise runs from landing; the pull is a radius round where the decoy lies.

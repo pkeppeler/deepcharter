@@ -17,7 +17,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * Tells each player where their own wrecked Mole lies (#2262), and nobody else: the Mole whose place they hold ({@link
@@ -130,11 +129,7 @@ public final class WreckMarkers {
 
     /** The spot of a wreck at {@code pos}; empty when it is home. */
     private static Optional<WreckMarkerPayload.Spot> spot(MinecraftServer server, ServerLevel level, BlockPos pos) {
-        boolean home = level == server.overworld()
-                && Hangar.consolePos(server)
-                        .filter(console -> Hangar.isHome(console, Vec3.atBottomCenterOf(pos)))
-                        .isPresent();
-        return home
+        return Hangar.isByTheColonyConsole(server, level.dimension(), pos)
                 ? Optional.empty()
                 : Optional.of(new WreckMarkerPayload.Spot(pos.getX(), Depth.of(level, pos.getY()), pos.getZ()));
     }

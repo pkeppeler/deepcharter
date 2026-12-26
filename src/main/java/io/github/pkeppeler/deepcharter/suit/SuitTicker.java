@@ -104,6 +104,7 @@ public final class SuitTicker {
     // test-seam: no built layer asks quake yet, so a hall short on quake alone is staged against a row the world does
     // not have
     public static void second(ServerPlayer player, BiFunction<Level, Outpost, Optional<Ratings>> hallRow) {
+        SuitLimpet.second(player);
         Optional<SuitState> read = Versioned.readable(player, SuitRegistry.SUIT);
         if (read.isEmpty()) {
             return;
@@ -114,7 +115,9 @@ public final class SuitTicker {
         }
         SuitState before = read.get();
         SuitTracks tracks = bought.get();
-        Plan plan = plan(player, tracks.ratings(), hallRow);
+        Plan sound = plan(player, tracks.ratings(), hallRow);
+        // A cracked seal lets the depth in faster, on every axis (#921).
+        Plan plan = new Plan(sound.mode(), sound.rate() * SuitLimpet.drain(player), sound.shortfall(), sound.hall());
         SuitTuning tuning = SuitTuning.DEFAULT;
         float reserve = before.reserve();
         Mode mode = plan.mode();

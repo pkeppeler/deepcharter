@@ -1,61 +1,137 @@
 {
   "variants": {
-    "corner=false,facing=east,tall=false": {
-      "model": "deepcharter:block/giant/flare_edge_low"
-    },
+    "corner=false,facing=east,tall=false": [
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_a"
+      },
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_b"
+      },
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_c"
+      }
+    ],
     "corner=false,facing=east,tall=true": {
       "model": "deepcharter:block/giant/flare_edge_tall"
     },
-    "corner=false,facing=south,tall=false": {
-      "model": "deepcharter:block/giant/flare_edge_low",
-      "y": 90
-    },
+    "corner=false,facing=south,tall=false": [
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_a",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_b",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_c",
+        "y": 90
+      }
+    ],
     "corner=false,facing=south,tall=true": {
       "model": "deepcharter:block/giant/flare_edge_tall",
       "y": 90
     },
-    "corner=false,facing=west,tall=false": {
-      "model": "deepcharter:block/giant/flare_edge_low",
-      "y": 180
-    },
+    "corner=false,facing=west,tall=false": [
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_a",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_b",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_c",
+        "y": 180
+      }
+    ],
     "corner=false,facing=west,tall=true": {
       "model": "deepcharter:block/giant/flare_edge_tall",
       "y": 180
     },
-    "corner=false,facing=north,tall=false": {
-      "model": "deepcharter:block/giant/flare_edge_low",
-      "y": 270
-    },
+    "corner=false,facing=north,tall=false": [
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_a",
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_b",
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/giant/flare_edge_low_c",
+        "y": 270
+      }
+    ],
     "corner=false,facing=north,tall=true": {
       "model": "deepcharter:block/giant/flare_edge_tall",
       "y": 270
     },
-    "corner=true,facing=east,tall=false": {
-      "model": "deepcharter:block/giant/flare_corner_low"
-    },
+    "corner=true,facing=east,tall=false": [
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_a"
+      },
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_b"
+      },
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_c"
+      }
+    ],
     "corner=true,facing=east,tall=true": {
       "model": "deepcharter:block/giant/flare_corner_tall"
     },
-    "corner=true,facing=south,tall=false": {
-      "model": "deepcharter:block/giant/flare_corner_low",
-      "y": 90
-    },
+    "corner=true,facing=south,tall=false": [
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_a",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_b",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_c",
+        "y": 90
+      }
+    ],
     "corner=true,facing=south,tall=true": {
       "model": "deepcharter:block/giant/flare_corner_tall",
       "y": 90
     },
-    "corner=true,facing=west,tall=false": {
-      "model": "deepcharter:block/giant/flare_corner_low",
-      "y": 180
-    },
+    "corner=true,facing=west,tall=false": [
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_a",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_b",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_c",
+        "y": 180
+      }
+    ],
     "corner=true,facing=west,tall=true": {
       "model": "deepcharter:block/giant/flare_corner_tall",
       "y": 180
     },
-    "corner=true,facing=north,tall=false": {
-      "model": "deepcharter:block/giant/flare_corner_low",
-      "y": 270
-    },
+    "corner=true,facing=north,tall=false": [
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_a",
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_b",
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/giant/flare_corner_low_c",
+        "y": 270
+      }
+    ],
     "corner=true,facing=north,tall=true": {
       "model": "deepcharter:block/giant/flare_corner_tall",
       "y": 270

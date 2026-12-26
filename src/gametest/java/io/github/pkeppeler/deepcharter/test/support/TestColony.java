@@ -40,12 +40,23 @@ public final class TestColony {
      * pump's side: where a player on foot uses the processor with the Mole parked.
      */
     public static Vec3 beforeProcessor(ColonySite.Placed colony) {
-        Vec3 processor = middle(anchor(colony, ColonyAnchor.ORE_PROCESSOR));
+        return beforeBackWall(colony, ColonyAnchor.ORE_PROCESSOR, 1);
+    }
+
+    /**
+     * As {@link #beforeProcessor}, on the repair station's side of the Mole's nose: where a player on foot uses the
+     * upgrade terminal, which stands beside the processor, with the Mole parked.
+     */
+    public static Vec3 beforeUpgradeTerminal(ColonySite.Placed colony) {
+        return beforeBackWall(colony, ColonyAnchor.UPGRADE_TERMINAL, -1);
+    }
+
+    /** A spot before {@code terminal} on the back wall; {@code toPump} 1 is to the pump's side of it, -1 away. */
+    private static Vec3 beforeBackWall(ColonySite.Placed colony, ColonyAnchor terminal, int toPump) {
         Vec3 park = apronPark(colony);
-        Vec3 in = axis(park.subtract(processor));
-        Vec3 pump = middle(anchor(colony, ColonyAnchor.FUEL_PUMP));
-        Vec3 side = axis(pump.subtract(park));
-        return processor.add(in.scale(1.4)).add(side.scale(1.3));
+        Vec3 in = axis(park.subtract(middle(anchor(colony, ColonyAnchor.ORE_PROCESSOR))));
+        Vec3 side = axis(middle(anchor(colony, ColonyAnchor.FUEL_PUMP)).subtract(park));
+        return middle(anchor(colony, terminal)).add(in.scale(1.4)).add(side.scale(1.3 * toPump));
     }
 
     /**

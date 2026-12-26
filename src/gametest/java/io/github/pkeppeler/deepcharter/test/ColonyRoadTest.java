@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -68,7 +69,7 @@ public class ColonyRoadTest {
     /** Ticks the drive out of town may take: about 35 blocks from rest, with room to spare. */
     private static final int DRIVE_TICKS = 2_000;
 
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD, maxTicks = MAX_TICKS)
     public void theRoadLiesOnTheGroundPastThePadAndThinsOutByItsLength(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
@@ -186,7 +187,7 @@ public class ColonyRoadTest {
      * of the full paving, without touching a block or flying. The test world is flat past the graded margin, so the
      * road needs no cut here: {@link #aMoleDrivesThroughTheRoadCutOnGradedGround} drives one (#1915).
      */
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD, maxTicks = MAX_TICKS)
     public void aMoleDrivesFromTheApronAlongTheRoadOutOfTown(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
@@ -258,7 +259,7 @@ public class ColonyRoadTest {
      * it. The box is the layout file's {@code dig_yard}, which nothing in the game reads: the town marks it in its
      * streets.
      */
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD, maxTicks = MAX_TICKS)
     public void theDigYardIsBareRegolithACrewCanDig(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
@@ -327,7 +328,7 @@ public class ColonyRoadTest {
      * the crate and the sandstone are left as they were and counted as skipped: what the built colony's road does past
      * the graded margin, which the test world's flat sandstone does not show (#1908).
      */
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD, maxTicks = MAX_TICKS)
     public void aRoadLiesOnTheGroundAsItIsAndSkipsFluidAndForeignGround(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         int pad = ColonyTuning.DEFAULT.padSize();
@@ -463,7 +464,7 @@ public class ColonyRoadTest {
      * dip, with banks no steeper than a block a column, and a Mole drives through it from the edge onto the open
      * ground without touching a block or flying.
      */
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = CUT_MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD, maxTicks = CUT_MAX_TICKS)
     public void aMoleDrivesThroughTheRoadCutOnGradedGround(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         int pad = ColonyTuning.DEFAULT.padSize();
@@ -627,7 +628,7 @@ public class ColonyRoadTest {
      * that falls away from a pad above the land (the road follows the grade down), ground that never comes back to
      * the pad's level within the cap, and a hill deeper than the cut may go.
      */
-    @GameTest(environment = "deepcharter-test:colony_road")
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD)
     public void theCutPlansNothingWhereTheRoadNeedsNoneOrTheGroundNeverMeetsIt(GameTestHelper helper) {
         ColonyRoad road = new ColonyRoad(Direction.WEST, -2, 2, 4, 8, 12, 16);
         int deep = ColonyTuning.DEFAULT.roadCutDepth() + 1;
@@ -656,7 +657,7 @@ public class ColonyRoadTest {
      * for good, out to the road's 16 blocks. Where the level drops four blocks at once, the bank beside the drop
      * cannot be within a block of both sides, and the cut wins: the lower height, so nothing is raised.
      */
-    @GameTest(environment = "deepcharter-test:colony_road")
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD)
     public void theCutsLevelComesDownWithGroundThatStaysLower(GameTestHelper helper) {
         ColonyRoad road = new ColonyRoad(Direction.WEST, -2, 2, 4, 8, 12, 16);
         IntBinaryOperator stepped = (beyond, at) -> steppedGround(beyond);
@@ -693,7 +694,7 @@ public class ColonyRoadTest {
      * A pit across the road short of a rise is filled to the pad's level as a causeway, with sides graded at a block
      * a column: the level is the highest ground ahead, so a road never drops into a pit it must climb out of.
      */
-    @GameTest(environment = "deepcharter-test:colony_road")
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD)
     public void theCutFillsAPitShortOfARiseAsACauseway(GameTestHelper helper) {
         ColonyRoad road = new ColonyRoad(Direction.WEST, -2, 2, 4, 8, 12, 16);
         IntBinaryOperator pit =
@@ -731,7 +732,7 @@ public class ColonyRoadTest {
      * The colony is built once per world: a world whose colony was finished under the layout before the road (its
      * chapel candle where the chapel stood then) is not built again, so it keeps its town and gets no road.
      */
-    @GameTest(environment = "deepcharter-test:colony_road")
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD)
     public void aWorldBuiltBeforeTheRoadKeepsItsTown(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ColonySite.Placed now = placed(helper);

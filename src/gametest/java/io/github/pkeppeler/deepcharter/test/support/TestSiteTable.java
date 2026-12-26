@@ -47,6 +47,9 @@ final class TestSiteTable {
         claim("BadgerChassisTest", 1, 20993, 21039, 2993, 3007);
         // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.
         claim("BadgerChassisTest", 3, -208, 207, -208, 207);
+        // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.
+        claim("HushTest", 3, 17008, 17055, 17008, 18079);
+        claim("HushSoloTest", 3, 17008, 17055, 16880, 16927);
 
         claim("PadLandingTest", 1, 8251, 8269, 9491, 9509);
         // The halls at the floors of layers 1, 3 and the last, and the rock a Badger bores on into.
@@ -94,6 +97,8 @@ final class TestSiteTable {
         claim("BoltDriverTest", 1, 4509, 4530, 7396, 7404);
         claim("BoltDriverTest", 1, 3261, 3314, 7396, 7404);
         claim("BoltDriverTest", 1, 4605, 4632, 7396, 7404);
+        claim("BoltDriverTest", 1, 4797, 4818, 7396, 7404);
+        claim("BoltDriverTest", 1, 4861, 4882, 7396, 7404);
         row("BoltDriverTest", 1, 4349, 4370, 32, 4, 7396, 7404);
 
         claim("BreachCrossingTest", 1, 1199, 1201, 1199, 1201);
@@ -110,6 +115,8 @@ final class TestSiteTable {
         row("BreachCrustMoversTest", 4, 31040, 31056, 32, 10, 31168, 31184);
         claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31174, 31178);
 
+        claim("CampaignCrossingTest", 1, 21200, 21215, 21200, 21215);
+        claim("CampaignCrossingTest", 2, 21200, 21215, 21200, 21215);
         claim("CampaignCrossingTest", 1, 21395, 21404, 21395, 21404);
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
 
@@ -197,6 +204,14 @@ final class TestSiteTable {
         claim("DrifterTest", 4, 25992, 26015, 25992, 26015);
 
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
+
+        // One room each, with the chunks round it that it waits for.
+        row("LimpetTest", 4, 26416, 26463, 64, 28, 30416, 30463);
+        // Over room 20, a flooded one in layer 3.
+        claim("LimpetTest", 3, 27706, 27718, 30426, 30438);
+
+        row("ChargeLauncherTest", 1, 41015, 41065, 64, 21, 5375, 5425);
+        row("LauncherRoundsTest", 1, 42975, 43025, 64, 12, 5375, 5425);
 
         row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
 
@@ -449,6 +464,8 @@ final class TestSiteTable {
 
         claim("OutpostRiskLineTest", UNBUILT, 6823, 6833, 7395, 7405);
 
+        claim("OutpostLateGroundTest", 1, 15344, 15391, 9584, 9615);
+
         claim("OutpostSettlingReloadTest", 1, 10353, 10383, 9585, 9615);
 
         claim("OutpostSettlingSweepTest", 1, 9691, 9709, 9491, 9509);
@@ -485,6 +502,7 @@ final class TestSiteTable {
         claim("PodCoatTest", 2, 1898, 1902, 1898, 1902);
 
         claim("PodBraceTest", 1, 4095, 4105, 3795, 3805);
+        claim("PodBraceTest", 1, 4195, 4205, 3795, 3805);
 
         // Five sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
         row("PodChunkLoadTest", 0, 55984, 56031, 64, 5, 55984, 56031);
@@ -754,6 +772,7 @@ final class TestSiteTable {
         claim("TowingTest", 1, 15149, 15269, 15007, 15019);
         row("TowingTest", 1, 15294, 15328, 128, 3, 15102, 15120);
         claim("TowingTest", 1, 15358, 15392, 15102, 15120);
+        claim("TowingTest", 1, 16099, 16165, 15007, 15019);
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowRescueHintTest", 2, 120000, 120335, 120000, 120015);
@@ -844,6 +863,8 @@ final class TestSiteTable {
         exempt("HangarPodReachTest", spawn);
         claim("HangarHatchTest", 0, 170000, 170031, 170000, 170015);
         claim("CrashedLanderTest", 0, 172019, 172133, 171000, 171128);
+        claim("LateStalkTest", 0, 401600, 401631, 401600, 401615);
+        claim("LoadedBlocksTest", 1, 400000, 400015, 400000, 400015);
         exempt("HaulRoadLampReachTest", spawn);
         exempt("HaulRoadSalvageTest", "sets a pad in campaign_sample's yard and restores it within the one tick");
         exempt("HaulRoadToolboxTest", spawn);

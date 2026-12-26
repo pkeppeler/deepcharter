@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 
 /** Per-tick test bodies that do not pile up in the test's schedule (#548). */
@@ -23,7 +24,10 @@ public final class TestTicks {
         }
         Runnable attributed = TestSites.attributed(body);
         helper.runAtTickTime(0, attributed);
-        helper.startSequence().thenWaitUntil(() -> {
+        GameTestSequence clock = helper.startSequence();
+        // Its one step never passes, so it is unfinished when the test succeeds, as meant.
+        ((SequenceProgress) clock).deepcharter$watch();
+        clock.thenWaitUntil(() -> {
             helper.runAtTickTime(helper.getTick() + 1, attributed);
             // Never completes, so the next tick has this event again. Past the timeout the runner fails the test with
             // this message.

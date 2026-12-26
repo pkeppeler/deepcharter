@@ -18,6 +18,7 @@
   "message.deepcharter.outpost.built_leaking": "Outpost up, but its shell leaks: read the chat",
   "message.deepcharter.outpost.built_leaks": "This hall leaks %s at %s: line them with %s and the suit stops running in here. The fuel pump terminal lists what is left.",
   "message.deepcharter.outpost.closed": "Closed to other charters: its Director can open it",
+  "message.deepcharter.outpost.closed_dormant": "Closed: its charter is dormant. Use the terminals in town",
   "message.deepcharter.outpost.disturbance": "Disturbance reported at Outpost %s.",
   "message.deepcharter.outpost.has_one": "Your charter has an outpost in this layer already",
   "message.deepcharter.outpost.no_room_above": "No room above for the hall: the world ends too soon here",

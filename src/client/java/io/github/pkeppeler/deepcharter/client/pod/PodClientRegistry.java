@@ -30,5 +30,6 @@ public final class PodClientRegistry {
         TowChainRenderer.init();
         TetherLineRenderer.init();
         TowPickLineRenderer.init();
+        HullArmRenderer.init();
     }
 }

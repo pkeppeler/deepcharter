@@ -93,6 +93,7 @@ public class OutpostTest {
     private static final String HAS_ONE = "message.deepcharter.outpost.has_one";
     private static final String NOT_FLOOR = "message.deepcharter.outpost.not_floor";
     private static final String CLOSED = "message.deepcharter.outpost.closed";
+    private static final String CLOSED_DORMANT = "message.deepcharter.outpost.closed_dormant";
     private static final String NOT_YOURS = "message.deepcharter.outpost.not_yours";
     private static final String OCCUPIED = "message.deepcharter.outpost.occupied";
     private static final String OCCUPIED_ITEMS = "message.deepcharter.outpost.occupied_items";
@@ -602,9 +603,19 @@ public class OutpostTest {
             if (!Charters.findOrThrow(server, owner.charter()).orElseThrow().dormant()) {
                 throw failure(helper, "the owner's charter should be dormant");
             }
-            if (!keyOf(OutpostAccess.refusal(guestContext)).equals(CLOSED)) {
-                throw failure(helper, "a dormant owner's outposts are closed to guests, whatever the flag says");
+            String said = keyOf(OutpostAccess.refusal(guestContext));
+            if (!said.equals(CLOSED_DORMANT)) {
+                throw failure(helper, "a dormant owner's outposts are closed to guests, saying why, it said %s", said);
             }
+            // The step the line names: a terminal above ground, in no layer, serves the guest.
+            Vec3 stood = guest.player().position();
+            guest.mock()
+                    .teleportTo(helper.getLevel(), Vec3.atBottomCenterOf(helper.absolutePos(BlockPos.ZERO)), 0f, 0f);
+            if (OutpostAccess.refusal(contextAt(guest, helper.absolutePos(BlockPos.ZERO)))
+                    .isPresent()) {
+                throw failure(helper, "a terminal above ground should serve a guest of a dormant charter's outpost");
+            }
+            guest.mock().teleportTo(guest.level(), stood, 0f, 0f);
             if (Charters.revive(server, owner.player().getUUID(), owner.charter())
                     .isPresent()) {
                 throw failure(helper, "the former member should revive the charter");

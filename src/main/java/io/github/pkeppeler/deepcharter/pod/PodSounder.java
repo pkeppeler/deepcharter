@@ -128,9 +128,7 @@ public final class PodSounder {
         if (!now.equals(read.get())) {
             pod.setAttached(STATE, Versioned.of(now));
         }
-        if (now.down() > 0
-                && pod.getControllingPassenger() != null
-                && pod.tickCount % hissEveryTicks(now.down()) == 0) {
+        if (now.down() > 0 && PodSeats.onWatch(pod) != null && pod.tickCount % hissEveryTicks(now.down()) == 0) {
             pod.level()
                     .playSound(
                             null,

@@ -33,7 +33,10 @@ MOD_ASSETS = texgen.ROOT / "src/main/resources/assets"
 ORES_DOC = texgen.ROOT / "docs/design/ores.md"
 # The vanilla files the mod ships: the sky's sun (ADR 0030) and the animated lava of the layers (#241). Anything else under assets/minecraft/
 # overrides vanilla art the mod promised not to touch, an ore's host stone first.
-VANILLA_FILES = {"textures/environment/celestial/sun.png", *(f"textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow")
+VANILLA_FILES = {"textures/environment/celestial/sun.png",
+                 # The boat of salvage timber is vanilla's dark oak boat, under a name of ours (#2443, ADR 0047).
+                 "lang/en_us.json",
+                 *(f"textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow")
                                                            for suffix in (".png", ".png.mcmeta")),
                  # The furnaces, chests, barrel, workstations and armour stand in the Company look (#1421, #1835, #1836, #1837,
                  # #1843, ADR 0134): models that point at the mod's own, the chest items, the container screens (#1838) that

@@ -26,6 +26,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -39,7 +40,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
 
 /**
  * Client GameTest for the hotbar under the cockpit (#1457): a seated pilot sees vanilla's hotbar and its selection frame (read from pixels: the frame moves to the slot a
@@ -110,7 +110,7 @@ public class SeatedHotbarClientTest implements FabricClientGameTest {
                     player.teleportTo(one, 0.5, FEET_Y, 0.5, Set.of(), 0f, 0f, true);
                 });
                 ClientWait.arrived(context, singleplayer.getServer());
-                singleplayer.getServer().runOnServer(server -> {
+                UUID flown = singleplayer.getServer().computeOnServer(server -> {
                     ServerLevel one = TestLayers.level(server, 1);
                     ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                     PodEntity pod = TestEntities.create(PodRegistry.POD, one);
@@ -120,6 +120,7 @@ public class SeatedHotbarClientTest implements FabricClientGameTest {
                     if (!player.startRiding(pod)) {
                         throw new AssertionError("the player could not mount the pod");
                     }
+                    return pod.getUUID();
                 });
                 ClientWait.until(
                         context,
@@ -127,7 +128,7 @@ public class SeatedHotbarClientTest implements FabricClientGameTest {
                         client -> client.player != null
                                 && client.player.getVehicle() instanceof PodEntity
                                 && CockpitHud.seated(client).isPresent());
-                expectTheHotbarIsListedOnlyWhileSeated(context, singleplayer);
+                expectTheHotbarIsListedOnlyWhileSeated(context, singleplayer, flown);
                 expectTheHotbarDrawsAndANumberKeyPicksASlot(context, singleplayer);
                 expectTheMouseWheelPicksASlot(context);
                 expectDynamiteFromThePickedSlotBlasts(context, singleplayer);
@@ -139,7 +140,7 @@ public class SeatedHotbarClientTest implements FabricClientGameTest {
 
     /** The keep-clear list has the hotbar and the held item's name while seated, where vanilla draws them, and neither on foot. */
     private static void expectTheHotbarIsListedOnlyWhileSeated(
-            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, UUID flown) {
         List<String> seated = context.computeOnClient(client -> names(client));
         if (!seated.contains("hotbar") || !seated.contains("held item name")) {
             throw new AssertionError("Seated, the hotbar and the held item's name are kept clear of, got " + seated);
@@ -162,7 +163,7 @@ public class SeatedHotbarClientTest implements FabricClientGameTest {
         if (onFoot.contains("hotbar") || onFoot.contains("held item name")) {
             throw new AssertionError("On foot the vanilla HUD is not on the keep-clear list, got " + onFoot);
         }
-        board(context, singleplayer);
+        board(context, singleplayer, flown);
     }
 
     private static List<String> names(Minecraft client) {
@@ -315,16 +316,11 @@ public class SeatedHotbarClientTest implements FabricClientGameTest {
         }
     }
 
-    private static void board(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    private static void board(ClientGameTestContext context, TestSingleplayerContext singleplayer, UUID flown) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            // The test's pod, by where the pilot stepped off it.
-            PodEntity pod = TestLayers.level(server, 1)
-                    .getEntitiesOfClass(PodEntity.class, new AABB(BlockPos.containing(player.position())).inflate(4))
-                    .stream()
-                    .findFirst()
-                    .orElse(null);
-            if (pod == null || !player.startRiding(pod)) {
+            PodEntity pod = TestEntities.require(TestLayers.level(server, 1), flown, PodEntity.class);
+            if (!player.startRiding(pod)) {
                 throw new AssertionError("the pilot could not board the pod again");
             }
         });

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 
+import com.google.common.collect.Sets;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -47,7 +48,9 @@ public final class PartsCatalogue {
             for (List<ItemStack> cell : recipe.cells()) {
                 RecipeUnlocks.nearest(cell).forEach(stack -> known.add(stack.getItem()));
             }
-            for (Item item : recipe.ingredientItems()) {
+            // No cell names an older world's oak: only the recipes a crew learns by holding oak list it,
+            // and what it is used for is told here (#2443).
+            for (Item item : Sets.union(recipe.ingredientItems(), recipe.olderItems())) {
                 using.computeIfAbsent(item, ignored -> new ArrayList<>()).add(recipe);
             }
         }

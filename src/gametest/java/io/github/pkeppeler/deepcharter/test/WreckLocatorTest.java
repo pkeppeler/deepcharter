@@ -7,6 +7,8 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
@@ -61,12 +63,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -102,8 +106,14 @@ public class WreckLocatorTest {
      * A Mole at the site's middle with a locator of {@code tier} (0 for none), registered to {@code owner}'s charter.
      */
     private static PodEntity locating(GameTestHelper helper, ServerLevel level, int x, int tier, MockPlayer owner) {
+        return locatingAt(helper, level, new BlockPos(x, FEET, Z), tier, owner);
+    }
+
+    /** As {@link #locating}, at {@code at}. */
+    private static PodEntity locatingAt(
+            GameTestHelper helper, ServerLevel level, BlockPos at, int tier, MockPlayer owner) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
-        pod.setPos(x + 0.5, FEET, Z + 0.5);
+        pod.setPos(Vec3.atBottomCenterOf(at));
         pod.setNoGravity(true);
         level.addFreshEntity(pod);
         // A pod is owned by its first part's charter: a scanner for the pod with no locator.
@@ -118,8 +128,13 @@ public class WreckLocatorTest {
 
     /** A wrecked Mole at the offset from the site's middle, registered to {@code owner} (null for nobody's). */
     private static PodEntity wreck(ServerLevel level, int x, BlockPos offset, @Nullable CharterId owner) {
+        return wreckAt(level, new BlockPos(x, FEET, Z).offset(offset), owner);
+    }
+
+    /** As {@link #wreck}, at {@code at}. */
+    private static PodEntity wreckAt(ServerLevel level, BlockPos at, @Nullable CharterId owner) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
-        pod.setPos(x + offset.getX() + 0.5, FEET + offset.getY(), Z + offset.getZ() + 0.5);
+        pod.setPos(Vec3.atBottomCenterOf(at));
         pod.setNoGravity(true);
         if (owner != null) {
             PodComponents.register(pod, owner);
@@ -206,6 +221,125 @@ public class WreckLocatorTest {
                 || reading.dz() != offset.getZ()) {
             throw failure(helper, "the locator should point to the wreck at %s, it reads %s", offset, reading);
         }
+    }
+
+    /**
+     * #2565, #2573: a wreck within the console's reach is at home, whoever owns it, loaded or only noted. The lost one
+     * is read instead, up to the last block of the reach, and a parked one towed past it is a wreck like any other.
+     */
+    @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
+    public void aWreckAtHomeIsPassedOverForTheLostOne(GameTestHelper helper) {
+        MockPlayer owner = owner(helper);
+        MockPlayer crew = owner(helper);
+        ServerLevel town = helper.getLevel().getServer().overworld();
+        BlockPos console =
+                Hangar.consolePos(town.getServer()).orElseThrow(() -> failure(helper, "the colony has a console"));
+        // Blocks east of the console: the reach is 24, so 23 is the last block at home.
+        BlockPos lostAt = console.east(30);
+        boolean[] streetTicks = {false};
+        FarChunks.awaitEntityTicking(helper, town, lostAt, () -> streetTicks[0] = true);
+        FoundingMoleHangarTest.inTheHangar(helper, () -> streetTicks[0], before -> {
+            MinecraftServer server = helper.getLevel().getServer();
+            List<Entity> made = new ArrayList<>();
+            try {
+                List<PodEntity> seekers = new ArrayList<>();
+                for (MockPlayer pilot : List.of(owner, crew)) {
+                    for (int tier = 1; tier <= 2; tier++) {
+                        PodEntity seeker =
+                                locatingAt(helper, town, console.east(22).above(3), tier, pilot);
+                        made.add(seeker);
+                        seekers.add(seeker);
+                    }
+                }
+                // Both parked ones are nearer to every seeker than the lost one.
+                PodEntity parked = wreckAt(town, console.east(23), charterOf(helper, owner));
+                made.add(parked);
+                PodEntity unowned = wreckAt(town, console.east(21), null);
+                made.add(unowned);
+                PodEntity lost = wreckAt(town, lostAt, null);
+                made.add(lost);
+
+                expectEachFinds(helper, town, seekers, lostAt);
+                for (PodEntity wreck : List.of(parked, unowned, lost)) {
+                    wreck.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                }
+                expectEachFinds(helper, town, seekers, lostAt);
+                // With no readable record nothing is home. The unowned one wins its tie with the other by its lower X.
+                WorldData.with(
+                        server,
+                        HangarData.TYPE,
+                        unreadableHangar(),
+                        () -> expectEachFinds(helper, town, seekers.subList(0, 1), console.east(21)));
+
+                WreckSightings.forget(server, parked.getUUID());
+                PodEntity towedOut = wreckAt(town, console.east(24), charterOf(helper, owner));
+                made.add(towedOut);
+                List<PodEntity> owners = seekers.subList(0, 2);
+                expectEachFinds(helper, town, owners, towedOut.blockPosition());
+                towedOut.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                expectEachFinds(helper, town, owners, console.east(24));
+            } finally {
+                // An unloaded pod leaves a sighting that a discard does not take off the map.
+                made.forEach(entity -> WreckSightings.forget(server, entity.getUUID()));
+                made.forEach(Entity::discard);
+            }
+            helper.succeed();
+        });
+    }
+
+    private static void expectEachFinds(
+            GameTestHelper helper, ServerLevel level, List<PodEntity> seekers, BlockPos wreck) {
+        for (PodEntity seeker : seekers) {
+            expectFound(helper, WreckLocator.locate(level, seeker), wreck.subtract(seeker.blockPosition()));
+        }
+    }
+
+    private static HangarData unreadableHangar() {
+        CompoundTag saved = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, new HangarData())
+                        .getOrThrow())
+                .copy();
+        saved.putInt("version", Integer.MAX_VALUE);
+        return HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+    }
+
+    /** #2573: an unowned wreck on another crew's cable is theirs to bring in; a pilot's own wreck stays shown. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void anUnownedWreckOnAnotherCrewsCableIsPassedOver(GameTestHelper helper) {
+        int x = -1450;
+        BlockPos towed = new BlockPos(3, 0, 0);
+        BlockPos farther = new BlockPos(0, -8, 20);
+        MockPlayer owner = owner(helper);
+        MockPlayer crew = owner(helper);
+        site(helper, x, List.of(towed, farther), (level, made) -> {
+            PodEntity pod = locating(helper, level, x, 1, owner);
+            PodEntity mate = locating(helper, level, x + 4, 1, owner);
+            PodEntity stranger = locating(helper, level, x - 4, 1, crew);
+            made.addAll(List.of(pod, mate, stranger));
+            PodEntity unowned = wreck(level, x, towed, null);
+            made.add(unowned);
+            made.add(wreck(level, x, farther, charterOf(helper, owner)));
+            PodTowing.attach(mate, unowned);
+            expectFound(helper, WreckLocator.locate(level, pod), towed);
+            PodTowing.detach(unowned);
+            PodTowing.attach(stranger, unowned);
+            expectFound(helper, WreckLocator.locate(level, pod), farther);
+            PodTowing.detach(unowned);
+            unowned.discard();
+            PodEntity own = wreck(level, x, towed, charterOf(helper, owner));
+            made.add(own);
+            PodTowing.attach(stranger, own);
+            expectFound(helper, WreckLocator.locate(level, pod), towed);
+            PodTowing.detach(own);
+            own.discard();
+            PodEntity kept = wreck(level, x, towed, null);
+            made.add(kept);
+            PodTowing.attach(stranger, kept);
+            expectFound(helper, WreckLocator.locate(level, pod), farther);
+            // A tower that dies keeps the cable and brings nothing in.
+            stranger.setHull(0f);
+            expectFound(helper, WreckLocator.locate(level, pod), towed);
+        });
     }
 
     // ---- what it reads: bearing and depth ----
@@ -427,8 +561,12 @@ public class WreckLocatorTest {
             }
             List<PodEntity> placed =
                     level.getEntitiesOfClass(PodEntity.class, new AABB(origin).inflate(2), Wrecks::isWreck);
-            if (placed.isEmpty()) {
-                deadline.await(helper, level, false, () -> "the site's Prospector was not placed at " + origin);
+            if (placed.size() != 1) {
+                deadline.await(
+                        helper,
+                        level,
+                        false,
+                        () -> "the site's Prospector was not placed at " + origin + ": " + placed.size());
                 return;
             }
             placed.getFirst().discard();
@@ -498,8 +636,8 @@ public class WreckLocatorTest {
                     PodEntity.class,
                     new AABB(BadgerShrine.at(chunk, 0, quiet.low(), 0)).inflate(4, quiet.size(), 4),
                     Wrecks::isWreck);
-            if (placed.isEmpty()) {
-                deadline.await(helper, level, false, () -> "the Badger was not set on its shrine");
+            if (placed.size() != 1) {
+                deadline.await(helper, level, false, () -> "the Badger was not set on its shrine: " + placed.size());
                 return;
             }
             PodEntity badger = placed.getFirst();

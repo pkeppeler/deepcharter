@@ -1,4 +1,4 @@
-"""The Java and lang scanning the translatable-call gates share (`test_money_args.py`, `test_translatable_args.py`).
+"""The Java and lang scanning the translatable-call gates share (`test_money_args.py`, `test_translatable_args.py`) and other source gates.
 
 A text scan, not a parser: it knows strings, chars, comments, brackets and type arguments, which is enough to cut a
 call into its top-level arguments. Pure Python, so the CI `tool-tests` job (no JDK) runs it.
@@ -97,30 +97,42 @@ def balanced(text: str, open_paren: int) -> int:
     return len(text)
 
 
-def arguments(inner: str) -> list[str]:
-    """`inner` split at its top-level commas (none in brackets, literals or type arguments), each part stripped."""
-    parts = []
+def expression_end(text: str, start: int) -> int:
+    """The index of the first `,`, `;` or closing bracket at or after `start` outside the expression's own brackets,
+    literals and type arguments, or the length of `text`.
+    """
     depth = 0
-    start = 0
-    index = 0
-    while index < len(inner):
-        char = inner[index]
+    index = start
+    while index < len(text):
+        char = text[index]
         if char in "\"'":
-            index = skip_quoted(inner, index)
+            index = skip_quoted(text, index)
             continue
         if char == "<":
-            index = max(index + 1, skip_type_arguments(inner, index))
+            index = max(index + 1, skip_type_arguments(text, index))
             continue
         if char in "([{":
             depth += 1
         elif char in ")]}":
+            if depth == 0:
+                return index
             depth -= 1
-        elif char == "," and depth == 0:
-            parts.append(inner[start:index].strip())
-            start = index + 1
+        elif char in ",;" and depth == 0:
+            return index
         index += 1
-    parts.append(inner[start:].strip())
-    return parts
+    return len(text)
+
+
+def arguments(inner: str) -> list[str]:
+    """`inner` split at its top-level commas (none in brackets, literals or type arguments), each part stripped."""
+    parts = []
+    start = 0
+    while True:
+        end = expression_end(inner, start)
+        parts.append(inner[start:end].strip())
+        if end >= len(inner):
+            return parts
+        start = end + 1
 
 
 def strip_comments(text: str) -> str:

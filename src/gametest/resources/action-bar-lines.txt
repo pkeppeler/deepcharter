@@ -22,7 +22,36 @@ creature.deepcharter.foot_dead
 creature.deepcharter.tower_release
 creature.deepcharter.foot_grab
 creature.deepcharter.grab
+creature.deepcharter.hush_flinches  8
+creature.deepcharter.hush_free
+creature.deepcharter.hush_get_out
+creature.deepcharter.hush_holds
+creature.deepcharter.hush_holds_pod
+creature.deepcharter.hush_lets_go
+creature.deepcharter.hush_lets_go_pod
+creature.deepcharter.hush_over_pod
+creature.deepcharter.hush_over_you
+creature.deepcharter.hush_recoils  20
+creature.deepcharter.hush_smothers
+creature.deepcharter.hush_strand  8
 creature.deepcharter.spores
+creature.deepcharter.limpet_comes  10
+creature.deepcharter.limpet_settles
+creature.deepcharter.limpet_cracks
+creature.deepcharter.limpet_cracks_holds
+creature.deepcharter.limpets_dry
+creature.deepcharter.limpets_dry_mends
+creature.deepcharter.limpets_hot
+creature.deepcharter.limpets_hot_mends
+creature.deepcharter.limpets_none
+creature.deepcharter.limpets_none_mends
+creature.deepcharter.limpet_presses
+creature.deepcharter.limpets_left  2
+creature.deepcharter.limpet_pried
+creature.deepcharter.limpet_suit  @key.keyboard.right.control
+creature.deepcharter.limpet_suit_gives  2
+creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
+creature.deepcharter.limpet_suit_off
 creature.deepcharter.spores_foot
 creature.deepcharter.swell_foot
 creature.deepcharter.swell_outpost
@@ -88,6 +117,13 @@ deepcharter.pod.no_brake  188 | 118
 deepcharter.pod.screen.refusal.gone
 deepcharter.pod.screen.refusal.hold_over  28 | 70 | 43
 deepcharter.pod.screen.refusal.not_yours
+deepcharter.pod.seat.at_launcher  @key.keyboard.right.control
+deepcharter.pod.seat.back_at_controls
+deepcharter.pod.seat.full
+deepcharter.pod.seat.not_at_rest
+deepcharter.pod.seat.taken
+deepcharter.pod.seat.theirs  WWWWWWWWWWWWWWWW
+deepcharter.pod.seat.yours
 deepcharter.pod.tug.no_drill
 deepcharter.pod.sonar.cooling_down
 deepcharter.pod.sonar.low_power
@@ -108,6 +144,7 @@ message.deepcharter.towing.picked_more  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.put_away
 message.deepcharter.towing.towing_now
 message.deepcharter.towing.refused.*
+message.deepcharter.towing.refused.grown_in
 message.deepcharter.towing.refused.too_heavy_for_tug  999 | 999 | 999
 message.deepcharter.towing.refused.too_far  8
 message.deepcharter.tether.arrived
@@ -162,6 +199,20 @@ message.deepcharter.repair.charge_set_hand_floor  6 blocks | 3
 message.deepcharter.repair.charge_set_hand_wall  6 blocks | 3
 message.deepcharter.repair.charge_set_sideways  3 | 3
 message.deepcharter.repair.hull_full
+message.deepcharter.repair.launch_fired  2
+message.deepcharter.repair.launch_in_the_way
+message.deepcharter.repair.launch_no_target  48
+message.deepcharter.repair.launch_no_target_water  30
+message.deepcharter.repair.launch_no_floor  48
+message.deepcharter.repair.launch_no_floor_water  30
+message.deepcharter.repair.launch_no_footing
+message.deepcharter.repair.launch_unready
+message.deepcharter.repair.launch_flare_away
+message.deepcharter.repair.launch_decoy_away  45
+message.deepcharter.repair.launch_get_clear  2
+message.deepcharter.repair.launch_roof
+message.deepcharter.repair.launch_too_close
+message.deepcharter.repair.spent.*  @message.deepcharter.repair.struck.lampless_figure
 message.deepcharter.repair.not_piloting
 message.deepcharter.repair.not_your_pod
 message.deepcharter.repair.scrape_done  11
@@ -170,6 +221,7 @@ message.deepcharter.repair.scrape_pod_left
 message.deepcharter.repair.tank_full
 message.deepcharter.repair.teleport_blocked
 message.deepcharter.repair.throw_from_seat
+message.deepcharter.repair.throw_or_fire_from_seat
 message.deepcharter.repair.thrown_charge_down  3
 message.deepcharter.repair.thrown_flare_drowned
 message.deepcharter.repair.wreck
@@ -194,6 +246,7 @@ message.deepcharter.outpost.blocked
 message.deepcharter.outpost.built
 message.deepcharter.outpost.built_leaking
 message.deepcharter.outpost.closed
+message.deepcharter.outpost.closed_dormant
 message.deepcharter.outpost.drill_floor
 message.deepcharter.outpost.drill_plating
 message.deepcharter.outpost.has_one
@@ -243,6 +296,7 @@ message.deepcharter.fuse.not_yet.*
 deepcharter.terminal.refusal.*
 message.deepcharter.terminal.in_reach  Upgrades, Repairs, Ore, Fuel
 message.deepcharter.terminal.in_reach.closer  Upgrades, Repairs, Ore | Fuel
+message.deepcharter.terminal.packed  @item.deepcharter.quantum_teleporter | 2304
 deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
@@ -263,15 +317,16 @@ deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.tug_docked_free
 deepcharter.hangar.tug_free  TUG-0042
 deepcharter.hangar.tug_over_bay  2
+deepcharter.hangar.tug_tow_stuck  9999
 deepcharter.hangar.tug_short  15.40 | 15.40 | Left Control
 deepcharter.hangar.tug_way_home  15.40 | 15.40 | Left Control
 deepcharter.hangar.refusal.write_off_sunk  1,131 | 12,500
 deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
+deepcharter.hangar.refusal.write_off_gone_named  PROSPECTOR-0042
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
-deepcharter.hangar.restored  100
-deepcharter.hangar.restored_with  2,500 | 1 | @item.deepcharter.einsteinium
-deepcharter.hangar.scrapped
-deepcharter.hangar.scrapped_bare
+deepcharter.hangar.restored  PROSPECTOR-0042 | 100
+deepcharter.hangar.restored_with  PROSPECTOR-0042 | 2,500 | 1 | @item.deepcharter.einsteinium
+deepcharter.hangar.scrapped  PROSPECTOR-0042
 deepcharter.hangar.write_off_armed  30
 deepcharter.hangar.written_off  2,000
 message.deepcharter.repair.bad_amount
@@ -289,12 +344,15 @@ message.deepcharter.suit.top_tier
 message.deepcharter.suit.tracks_unreadable
 message.deepcharter.suit.unknown_track
 message.deepcharter.fuel.bad_amount
+message.deepcharter.fuel.can_filled  10.0 | 10
+message.deepcharter.fuel.can_filled_short  10.0 | 10
 message.deepcharter.fuel.can_full
 message.deepcharter.fuel.can_poured  10.0 | 10.0
 message.deepcharter.fuel.can_poured_last  10.0
 message.deepcharter.fuel.can_seated  Right Shift
 message.deepcharter.fuel.can_unreadable
 message.deepcharter.fuel.no_can
+message.deepcharter.fuel.reserve_bought
 message.deepcharter.fuel.cannot_pay  180
 message.deepcharter.fuel.coolant_full
 message.deepcharter.fuel.no_coolant_system
@@ -314,7 +372,7 @@ deepcharter.market.refusal.no_room_for_ore  @item.deepcharter.einsteinium
 deepcharter.market.fused  64 | 999 | 999
 deepcharter.market.order_completed  @deepcharter.market.work_order.founders_hands | 5,000
 deepcharter.market.order_delivered  64 | @item.deepcharter.einsteinium | 64
-deepcharter.market.pressed  64 | 999
+deepcharter.market.pressed  64 | 999 | 999
 deepcharter.market.sold  9999 | 999,999
 deepcharter.market.sold_finds  9999 | 99 | 999,999
 deepcharter.market.sold_finds_skipped  9999 | 99 | 999,999 | 3

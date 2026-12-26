@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpetTuning;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.suit.SuitState.Mode;
@@ -80,7 +82,17 @@ public final class SuitGaugeHud {
         if (!(held instanceof Versioned.Readable<SuitState>(SuitState state))) {
             return Optional.empty();
         }
-        return gauge(state, tracks.get());
+        Optional<Gauge> gauge = gauge(state, tracks.get());
+        // The rate is already the faster one; the line under the bar says why (#921).
+        return SuitLimpet.cracked(player)
+                ? gauge.map(read -> new Gauge(
+                        read.label(),
+                        Component.translatable(
+                                "hud.deepcharter.suit.limpet", Math.round(SuitLimpetTuning.DEFAULT.drain())),
+                        read.fraction(),
+                        read.tone(),
+                        read.blinks()))
+                : gauge;
     }
 
     /**

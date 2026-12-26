@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -44,6 +45,7 @@ record ZoneOre(
      * @param blocksPerOre the same for each ore taken off a wall
      * @param fallsPerRow drops into a cave that hurt with no rotor on, for each row gone down
      * @param fallBlocks  the blocks of one of those, on average
+     * @param limpetChance the chance that one roll of the drilling draws a limpet, 0 where the caverns are dry
      */
     record Danger(
             double gasPerRow,
@@ -53,10 +55,25 @@ record ZoneOre(
             double blocksPerRow,
             double blocksPerOre,
             double fallsPerRow,
-            double fallBlocks) {
-        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0);
+            double fallBlocks,
+            double limpetChance) {
+        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-        private static Danger of(CaveOre caves) {
+        /** This where no limpet comes to a drill. */
+        Danger withoutLimpets() {
+            return new Danger(
+                    gasPerRow,
+                    gasPerOre,
+                    lavaPerRow,
+                    lavaPerOre,
+                    blocksPerRow,
+                    blocksPerOre,
+                    fallsPerRow,
+                    fallBlocks,
+                    0);
+        }
+
+        private static Danger of(String zone, CaveOre caves) {
             CaveOre.Danger met = caves.danger();
             double ores = Math.max(1, caves.total());
             // A zone can hold more rock than rows (see rockShare), and each row is gone down once.
@@ -69,7 +86,8 @@ record ZoneOre(
                     met.blocksBored() / rows,
                     met.blocksTaking() / ores,
                     met.falls() / rows,
-                    met.falls() == 0 ? 0 : met.fallen() / (double) met.falls());
+                    met.falls() == 0 ? 0 : met.fallen() / (double) met.falls(),
+                    chanceOfLimpet(zone));
         }
     }
 
@@ -118,7 +136,7 @@ record ZoneOre(
                 caves.total() / rows,
                 caves.flown() / (double) passed,
                 caves.danger().slabsTaking() / (double) passed,
-                Danger.of(caves),
+                Danger.of(name, caves),
                 List.copyOf(rock),
                 List.copyOf(walls),
                 List.copyOf(finds),
@@ -129,6 +147,12 @@ record ZoneOre(
         return new Ware(prices.of(type.sale()), type.mass(), type, type.sale(), share);
     }
 
+    /** The chance that one roll of the drilling draws a limpet in {@code zone} (#921): the game's own, 0 where dry. */
+    private static double chanceOfLimpet(String zone) {
+        int index = EarlyRunModel.zoneNames(Dive.FLOODED).indexOf(zone);
+        return index < 0 ? 0 : LimpetTuning.DEFAULT.chance(index);
+    }
+
     /** The chance that one block of the rock is an ore or a find. */
     double chanceInRock() {
         return inRock.stream().mapToDouble(Ware::share).sum();
@@ -136,17 +160,12 @@ record ZoneOre(
 
     /** This zone where nothing hurts a pod. */
     ZoneOre withoutDanger() {
+        return withDanger(Danger.NONE);
+    }
+
+    ZoneOre withDanger(Danger other) {
         return new ZoneOre(
-                name,
-                rockShare,
-                wallPerRow,
-                flownPerOre,
-                slabsPerOre,
-                Danger.NONE,
-                inRock,
-                onWalls,
-                finds,
-                companyRock);
+                name, rockShare, wallPerRow, flownPerOre, slabsPerOre, other, inRock, onWalls, finds, companyRock);
     }
 
     /** This zone with no Goldium and no Platinium on its cave walls; what is in the rock stays. */

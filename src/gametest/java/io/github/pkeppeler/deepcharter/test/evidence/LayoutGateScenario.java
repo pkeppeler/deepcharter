@@ -63,7 +63,6 @@ public class LayoutGateScenario extends EvidenceScenario {
                             7,
                             false,
                             false,
-                            Optional.empty(),
                             ContractState.Crew.NONE)));
             hold(context);
             screenshot(context, "contract-director-long-name");

@@ -429,6 +429,18 @@ public class PadTest {
             expectRefusal(helper, home(stage), "carries", "rock on the cursor");
             stage.player().containerMenu.setCarried(ItemStack.EMPTY);
 
+            // A tow that lags out of the cable's reach is still on the cable (#2578).
+            PodEntity towed = TestEntities.create(PodRegistry.POD, stage.level());
+            towed.setPos(at.add(3, 0, 0));
+            stage.level().addFreshEntity(towed);
+            PodTowing.attach(pod, towed);
+            towed.setPos(at.add(0, 40, 0));
+            Optional<String> lagging = PadCargo.refusal(pod);
+            towed.discard();
+            if (!lagging.equals(Optional.of("towing"))) {
+                throw failure(helper, "a pod with a lagging tow must not go by pad: %s", lagging);
+            }
+
             if (!pod.position().equals(at) || stage.account() != before) {
                 throw failure(
                         helper, "a refused trip must move and cost nothing: %s, %s", pod.position(), stage.account());
@@ -860,10 +872,10 @@ public class PadTest {
                     expectSaid(helper, guest, "off_riders");
                     expectSaid(helper, guest, "carries");
                     boolean named = stage.mock().payloadsOf(TerminalViewPayload.class).stream()
-                            .flatMap(sent -> sent.view().notices().stream())
+                            .flatMap(sent -> sent.view().refusal().stream())
                             .anyMatch(line -> key(Optional.of(line)).equals("screen.deepcharter.pad.carries_them"));
                     if (!named) {
-                        throw failure(helper, "the page should name the holder among its notices");
+                        throw failure(helper, "the page should name the holder in its refusal");
                     }
                     String held = stage.player().getDisplayName().getString() + " ("
                             + OreRegistry.stack(OreType.IRONIUM).getHoverName().getString() + ")";
@@ -1005,6 +1017,20 @@ public class PadTest {
                     || before - stage.account() != PadTuning.DEFAULT.platePrice()
                     || !stage.player().getInventory().contains(stack -> stack.is(PadRegistry.PLATE_ITEM))) {
                 throw failure(helper, "a plate costs its price and lands in the pack, got %s", refused);
+            }
+            String packed = Component.translatable(
+                            "message.deepcharter.terminal.packed",
+                            Component.translatable("block.deepcharter.pad_plate"),
+                            1)
+                    .getString();
+            stage.mock().readSent();
+            if (stage.mock().actionBarMessages().stream()
+                    .noneMatch(line -> line.getString().equals(packed))) {
+                throw failure(
+                        helper,
+                        "the desk should say '%s', got %s",
+                        packed,
+                        stage.mock().actionBarMessages());
             }
             stage.player().getInventory().clearContent();
             setPlate(helper, stage);

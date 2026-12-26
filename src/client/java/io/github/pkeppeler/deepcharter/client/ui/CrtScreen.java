@@ -69,6 +69,16 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
         return scrolledList().flatMap(ScrollList::bar);
     }
 
+    /** What the screen says in its greeting's place now, which a tip covers whole or not at all; empty for nothing. */
+    protected Optional<AboutTip.Rect> saidRoom() {
+        return Optional.empty();
+    }
+
+    /** Whether the tip of the row pointed at stays away while it would cover {@link #saidRoom}. */
+    protected boolean tipYields() {
+        return false;
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         return scrolledList().map(list -> list.barClicked(event.x(), event.y())).orElse(false)
@@ -198,6 +208,16 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
         return false;
     }
 
+    /** The y {@link #drawTypewriter} returns for {@code writer} as it is revealed now, without drawing it. */
+    protected final int typewriterBottom(Typewriter writer, int y, int wrapWidth) {
+        return below(y, CrtText.wrap(font, writer.visible(), wrapWidth).size());
+    }
+
+    /** The y under a typewriter's {@code lines} from {@code y}; with nothing typed yet it holds one. */
+    private int below(int y, int lines) {
+        return y + Math.max(lines, 1) * (font.lineHeight + CrtTuning.current().lineSpacing());
+    }
+
     /**
      * Draws the revealed part of {@code writer}, wrapped to {@code wrapWidth}, with a block cursor that blinks after
      * the last letter. Returns the y below the last line.
@@ -231,6 +251,6 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
         if (cursorOn) {
             graphics.fill(lastX + 1, lastY, lastX + CrtText.width(font, "W"), lastY + font.lineHeight - 1, color);
         }
-        return Math.max(lineY, y + font.lineHeight + tuning.lineSpacing());
+        return below(y, entry.lines.size());
     }
 }

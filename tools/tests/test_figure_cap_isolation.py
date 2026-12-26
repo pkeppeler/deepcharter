@@ -3,7 +3,8 @@
 The caps count every rail figure of a level's band, not a site's, and tests of one batch run together. A test that holds a full band
 fails every other figure test of the level while it stands, and a test that reads the cap fails when another holds the band full
 (#1694: EntityQueryAuditTest's fill and LamplessFigureTest's Nether test, in one shard, each failed the other). So a test that
-touches `maxPerBand`, in its own body or in a helper it calls, either has `environment = IsolatedBatches.FIGURE_BAND_CAP`, or carries
+touches `maxPerBand`, in its own body or in a helper it calls, either has an `environment = IsolatedBatches.` constant whose name
+starts with `FIGURE_BAND_CAP` (a second such test adds its own: an `isolated_*` batch holds one test, #1383), or carries
 `// cap-shared: <reason>` (made, counted and discarded within one callback; a level no other figure test uses) in the test or in the
 helper. A mention inside a `failure(...)` or `expect(...)` message is not a touch."""
 import re
@@ -12,7 +13,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 TESTS = REPO / "src/gametest/java"
-ISOLATED = "environment = IsolatedBatches.FIGURE_BAND_CAP"
+ISOLATED = re.compile(r"\benvironment\s*=\s*IsolatedBatches\.FIGURE_BAND_CAP\w*")
 MARKER = re.compile(r"//\s*cap-shared:[ \t]*(\S[^\n]*)")
 NOT_A_METHOD = re.compile(r"\b(?:class|record|interface|enum)\b|=")
 MESSAGE_CALL = re.compile(r"\b(?:failure|expect)\s*\(")
@@ -130,7 +131,7 @@ def touching(source: str) -> tuple[list[Method], set[str], list[Method]]:
 
 def shared(test: Method, touches: set[str], every: list[Method]) -> bool:
     """Whether the test, or a helper it reaches that touches the cap, carries a reason."""
-    if MARKER.search(test.raw) or ISOLATED in test.header.replace("\n", " "):
+    if MARKER.search(test.raw) or ISOLATED.search(test.header):
         return True
     for helper in every:
         if helper.name in touches and not helper.is_test and re.search(rf"\b{re.escape(helper.name)}\s*\(", test.body):
@@ -154,7 +155,8 @@ class FigureCapIsolationTest(unittest.TestCase):
         self.assertEqual(
             {},
             found,
-            "put these in environment = IsolatedBatches.FIGURE_BAND_CAP, or add '// cap-shared: <why its band is its own>' (#1694)",
+            "give each a batch of its own, environment = IsolatedBatches.FIGURE_BAND_CAP (a second test adds its own constant), "
+            "or add '// cap-shared: <why its band is its own>' (#1694)",
         )
 
     def test_every_isolated_batch_has_an_environment_file(self):
@@ -174,6 +176,11 @@ public class FixtureTest {
 
     @GameTest(maxTicks = 5, environment = IsolatedBatches.FIGURE_BAND_CAP)
     public void alone(GameTestHelper helper) {
+        for (int i = 0; i < CREATURES.maxPerBand(); i++) { level.addFreshEntity(figure); }
+    }
+
+    @GameTest(environment = IsolatedBatches.FIGURE_BAND_CAP_NETHER)
+    public void aloneToo(GameTestHelper helper) {
         for (int i = 0; i < CREATURES.maxPerBand(); i++) { level.addFreshEntity(figure); }
     }
 

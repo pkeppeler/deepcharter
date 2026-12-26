@@ -61,17 +61,29 @@ public class SoundEventsTest {
             "light.out",
             "light.fizzle",
             "fuse.find",
+            "creature.limpet_stir",
+            "creature.limpet_knock",
+            "creature.limpet_pry",
+            "pod.arm_reach",
+            "suit.limpet_crack",
             "creature.tally_click",
             "creature.tally_clamp",
             "creature.tally_break",
             "creature.tally_take",
             "creature.retained_dread",
+            "creature.hush_ripple",
+            "creature.hush_lower",
+            "creature.hush_hold",
+            "creature.hush_let_go",
+            "creature.hush_recoil",
+            "creature.hush_strand",
             "pod.engine_idle",
             "pod.engine_drive",
             "pod.engine_drill_side",
             "pod.engine_drill_down",
             "pod.rotor",
             "pod.cab_leak",
+            "pod.launcher_fire",
             "pod.air_low",
             "drill.dig",
             "drill.blocked",
@@ -266,10 +278,14 @@ public class SoundEventsTest {
                 || path.equals("terminal.online")
                 || path.startsWith("town.")
                 || path.equals("creature.tally_take")
+                || path.startsWith("creature.limpet_")
+                || path.equals("pod.arm_reach")
                 || path.equals("creature.retained_dread")
+                || path.startsWith("creature.hush_")
                 || path.equals("fuel.return_chime")
                 || path.startsWith("pad.")
                 || path.equals("pod.cab_leak")
+                || path.equals("pod.launcher_fire")
                 || path.equals("pod.air_low")
                 || path.equals("lander.fall")
                 || path.startsWith("continuity.")

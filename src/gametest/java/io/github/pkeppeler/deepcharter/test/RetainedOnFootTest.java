@@ -110,7 +110,7 @@ public class RetainedOnFootTest {
     private static final String DEAD_KEY = "creature.deepcharter.foot_dead";
     private static final String FIRST_KEY = "creature.deepcharter.foot_first";
     /** The server's difficulty is global, so the test that changes it runs in a batch of its own, with no other figure test beside it. */
-    private static final String ALONE = "deepcharter-test:alone";
+    private static final String ALONE = "deepcharter-test:retained_difficulty";
 
     private static final float EPSILON = 1e-4f;
     /** What a sword hits for, and a fist. */

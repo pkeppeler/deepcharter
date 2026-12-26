@@ -312,7 +312,7 @@ public class KnownRecipesTest {
     }
 
     /**
-     * #1984: the places sent for each item no recipe makes stay within their byte budget: every shipped entry encodes
+     * #1984: the places sent for each item found first stay within their byte budget: every shipped entry encodes
      * within {@link RecipeUnlocksPayload#MAX_SOURCE_ENTRY_BYTES}, and 65,000 full unlocker entries beside
      * {@link RecipeUnlocksPayload#MAX_SOURCED_ITEMS} entries of that size fit the 1 MiB limit.
      */
@@ -344,7 +344,7 @@ public class KnownRecipesTest {
 
     /**
      * #1984: the payload refuses sources the server never builds, by its constructor and so by its decoder: an item
-     * with no places or too many, an item a recipe makes sent with places, and more items than the codec allows.
+     * with no places or too many, and more items than the codec allows.
      */
     @GameTest
     public void thePayloadRefusesSourcesTheServerNeverSends(GameTestHelper helper) {
@@ -358,11 +358,6 @@ public class KnownRecipesTest {
                 helper,
                 "an item with too many places",
                 () -> new RecipeUnlocksPayload(Map.of(), Map.of(Items.FLINT, List.of(place, place, place, place))));
-        expectRefused(
-                helper,
-                "a made item sent with places",
-                () -> new RecipeUnlocksPayload(
-                        Map.of(Items.LEAD, List.of(Items.STRING)), Map.of(Items.LEAD, List.of(place))));
         RecipeUnlocksPayload real = RecipeUnlocksPayload.of(server);
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess());
         try {

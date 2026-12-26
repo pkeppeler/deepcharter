@@ -134,10 +134,6 @@ public class M2SliceScenario extends EvidenceScenario {
     /** Chat lines (the join messages) stay on screen for 10 seconds. */
     private static final int CHAT_FADE_TICKS = 220;
 
-    /** A player stands here, 2.5 blocks south of the upgrade terminal, to use a terminal. */
-    private static final double VIEW_DZ = -5.5;
-    /** The Mole is set this far east of where the player stands at the upgrade terminal: parked, out of the view. */
-    private static final double UPGRADE_PARK_DX = 3.5;
     /** The real drill bores this far down before the rest of the way to the floor of the world is skipped. */
     private static final int BORE_SHOWN_BLOCKS = 14;
     /** The tow starts this far west of the pad's edge, and the Mole is driven until the wreck is inside the pad, which it is by this much. */
@@ -633,27 +629,15 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void fitScannerBuyLights() {
-            say("8. Handbook chapters 3 and 4. SHORTCUT: $700 and a scanner unit are handed over, and the Mole is set"
-                    + " beside the upgrade terminal, which is off the service apron. The unit is used on the Mole, and"
-                    + " the lights are bought on the real upgrade screen.");
+            say("8. Handbook chapters 3 and 4. SHORTCUT: $700 and a scanner unit are handed over. The unit is used on"
+                    + " the Mole, parked on the service apron, and the lights are bought on the real upgrade screen.");
             onServer(server -> {
                 TestMoney.deposit(server, charter.get(), 700);
                 stash(real(server), new ItemStack(ScannerRegistry.SCANNER_UNIT));
-                // The terminal sells only to a pod parked within its radius, and the apron park is out of it (#1911).
-                Vec3 beside = pad(UPGRADE_PARK_DX, VIEW_DZ);
-                int ground = server.overworld()
-                        .getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(beside.x), (int)
-                                Math.floor(beside.z));
-                if (ground != (int) site.pad().y) {
-                    throw new AssertionError("the ground beside the upgrade terminal at " + beside + " is at " + ground
-                            + ", not the pad's " + site.pad().y);
-                }
-                pod(server, mole.get())
-                        .teleportTo(server.overworld(), beside.x, beside.y, beside.z, Set.of(), 0f, 0f, true);
                 return null;
             });
             BlockPos terminal = TestColony.anchor(site.colony(), ColonyAnchor.UPGRADE_TERMINAL);
-            openTerminal(pad(0, VIEW_DZ), terminal, UpgradeScreen.class);
+            openTerminal(TestColony.beforeUpgradeTerminal(site.colony()), terminal, UpgradeScreen.class);
             UpgradeScreen screen = ctx.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
             recordUntilTyped(screen.typewriter()::done, 40);
             snap(HOLD_FRAMES);
@@ -679,7 +663,7 @@ public class M2SliceScenario extends EvidenceScenario {
                 return null;
             });
             awaitServer(server -> directiveDone(server, "seeing_below/install_scanner"));
-            openTerminal(pad(0, VIEW_DZ), terminal, UpgradeScreen.class);
+            openTerminal(TestColony.beforeUpgradeTerminal(site.colony()), terminal, UpgradeScreen.class);
             click("SCANNER  T1");
             snap(HOLD_FRAMES);
             still("25-scanner-fitted");
@@ -815,7 +799,7 @@ public class M2SliceScenario extends EvidenceScenario {
             // Forced chunks load, and tick their entities: the figure is not added to a chunk that is only loaded.
             awaitEntityTickingInLayer2(List.of(figureStart, bay, moleAt));
             awaitServer(server -> !wrecksAt(server, bay).isEmpty());
-            prospector.set(onServer(server -> wrecksAt(server, bay).getFirst().getUUID()));
+            prospector.set(onServer(server -> wreckAt(server, bay).getUUID()));
             LamplessFigure[] figure = {null};
             dismount();
             onServer(server -> {
@@ -1009,6 +993,14 @@ public class M2SliceScenario extends EvidenceScenario {
                             PodEntity.class,
                             new AABB(BlockPos.containing(bay)).inflate(6),
                             pod -> pod.chassis().equals(Chassis.PROSPECTOR) && Wrecks.isWreck(pod));
+        }
+
+        private static PodEntity wreckAt(MinecraftServer server, Vec3 bay) {
+            List<PodEntity> wrecks = wrecksAt(server, bay);
+            if (wrecks.size() != 1) {
+                throw new AssertionError("one Prospector wreck lies in the bay, found " + wrecks);
+            }
+            return wrecks.getFirst();
         }
 
         private void towHome() {
@@ -1281,7 +1273,7 @@ public class M2SliceScenario extends EvidenceScenario {
             // The anchor is the block the Host stands in, over his 5-block plinth: his feet are 5 blocks above
             // the square.
             stand(
-                    Vec3.atBottomCenterOf(statue.below(5)).add(0, 1, 12),
+                    Vec3.atBottomCenterOf(statue.below(5)).add(0, 0, 12),
                     Vec3.atCenterOf(statue).add(0, 5, 0));
             ctx.waitTicks(60);
             snap(HOLD_FRAMES);

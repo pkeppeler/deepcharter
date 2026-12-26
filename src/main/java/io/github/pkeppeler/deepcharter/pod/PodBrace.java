@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -9,10 +11,18 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.netty.buffer.ByteBuf;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Input;
@@ -54,6 +64,31 @@ public final class PodBrace {
         WORKING
     }
 
+    /** What the bay has for the brace to burn. */
+    public enum BraceOre {
+        /** No ore, or a hold that cannot be read. */
+        NONE,
+        /** Ore, and all of it costs more a hull than Hull Nanobots do. */
+        DEAR,
+        /** An ore the brace may burn. */
+        CHEAP;
+
+        private static final StreamCodec<ByteBuf, BraceOre> STREAM =
+                ByteBufCodecs.VAR_INT.map(id -> values()[id], BraceOre::ordinal);
+    }
+
+    private static final int BRACE_ORE_VERSION = 1;
+
+    /**
+     * {@link BraceOre} of a braced pod, for the HUD. It is synced and not saved: the hold says it, and the brace works
+     * it out again as the pod loads and each tick.
+     */
+    private static final AttachmentType<Versioned<BraceOre>> BRACE_ORE = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_brace_ore"),
+            builder -> builder.initializer(() -> Versioned.of(BraceOre.NONE))
+                    .syncWith(
+                            Versioned.streamCodec(BRACE_ORE_VERSION, BraceOre.STREAM), AttachmentSyncPredicate.all()));
+
     /** What the HUD reads for a pod: its warning and what its brace does about it. */
     public record Status(Optional<Warning> warning, Patching patching) {}
 
@@ -64,6 +99,12 @@ public final class PodBrace {
 
     public static void init() {
         PodEvents.AFTER_TICK.register(PodBrace::afterTick);
+        // A loaded pod is seen before its first tick, so its state is worked out as it loads too.
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof PodEntity pod && tier(pod) > 0) {
+                keepBraceOre(pod);
+            }
+        });
     }
 
     /** The tier the pod's brace works at: 0 for none, a void part or an unreadable one. */
@@ -129,13 +170,16 @@ public final class PodBrace {
         if (crust.isEmpty() || pod.hull() >= crust.get().cost() + PodBraceTuning.DEFAULT.reserveHull()) {
             return Patching.IDLE;
         }
-        if (!pod.holdsOre()) {
-            return Patching.NO_ORE;
-        }
-        if (!pod.braceOre()) {
-            return Patching.NO_CHEAP_ORE;
-        }
-        return resting ? Patching.WORKING : Patching.WAITS_FOR_REST;
+        return switch (braceOre(pod)) {
+            case NONE -> Patching.NO_ORE;
+            case DEAR -> Patching.NO_CHEAP_ORE;
+            case CHEAP -> resting ? Patching.WORKING : Patching.WAITS_FOR_REST;
+        };
+    }
+
+    /** What the bay has for the brace, as the server last found it. Either side. */
+    private static BraceOre braceOre(PodEntity pod) {
+        return Versioned.readable(pod, BRACE_ORE).orElse(BraceOre.NONE);
     }
 
     /** Whether the pilot gives no drill, drive or rotor input. A pod with no pilot has none. Server only. */
@@ -156,9 +200,12 @@ public final class PodBrace {
                 || input.sprint());
     }
 
-    /** Whether the bay holds an ore the brace may burn. */
-    private static boolean hasCheapOre(PodEntity pod) {
-        return pod.cargo().isReadable() && cheapest(pod).isPresent();
+    /** What the hold has for the brace now. Server only: a client has no hold. */
+    private static BraceOre oreInHold(PodEntity pod) {
+        if (!pod.cargo().isReadable() || pod.cargo().entries().isEmpty()) {
+            return BraceOre.NONE;
+        }
+        return cheapest(pod).isPresent() ? BraceOre.CHEAP : BraceOre.DEAR;
     }
 
     private static Optional<OreType> cheapest(PodEntity pod) {
@@ -168,20 +215,21 @@ public final class PodBrace {
                 .filter(ore -> ore.value() <= oreValueCap());
     }
 
+    /** Sets what {@link #braceOre} reads from the hold. Server only, and the one place that sets it. */
+    private static void keepBraceOre(PodEntity pod) {
+        BraceOre found = oreInHold(pod);
+        if (braceOre(pod) != found) {
+            pod.setAttached(BRACE_ORE, Versioned.of(found));
+        }
+    }
+
     private static void afterTick(PodEntity pod) {
         if (tier(pod) == 0) {
             LAST_ACTIVE.remove(pod);
             return;
         }
         PodBraceTuning tuning = PodBraceTuning.DEFAULT;
-        boolean cheap = hasCheapOre(pod);
-        if (pod.braceOre() != cheap) {
-            pod.setBraceOre(cheap);
-        }
-        boolean anyOre = pod.cargo().isReadable() && !pod.cargo().entries().isEmpty();
-        if (pod.holdsOre() != anyOre) {
-            pod.setHoldsOre(anyOre);
-        }
+        keepBraceOre(pod);
         if (!pod.onGround() || !pilotIdle(pod)) {
             LAST_ACTIVE.put(pod, pod.tickCount);
             return;

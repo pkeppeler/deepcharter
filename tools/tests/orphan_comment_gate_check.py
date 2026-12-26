@@ -5,6 +5,7 @@ Its fixture trees go through checkGametestFixtures in one Gradle run (gate_check
 on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py orphan_comment
 """
+import functools
 import unittest
 
 import gate_batch
@@ -115,8 +116,7 @@ CASES = {
 }
 
 
-def outcome(label: str) -> gate_batch.Result:
-    return gate_batch.result(f"{__name__}/{label}")
+outcome = functools.partial(gate_batch.outcome, __name__)
 
 
 class OrphanCommentGateTest(unittest.TestCase):

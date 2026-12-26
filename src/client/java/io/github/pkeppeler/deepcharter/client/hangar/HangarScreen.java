@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
@@ -22,29 +21,27 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 /**
  * The online screen of the hangar console: buy a bare Mole for a player who has none (free when one is due), restore or
- * scrap the wreck nearest the console, give up a lost pod ({@link HangarWriteOffScreen}), move the charter's parts to
+ * scrap a wreck by the console ({@link HangarScrapScreen}), give up a lost pod ({@link
+ * HangarWriteOffScreen}), move the charter's parts to
  * its bigger parked pod, or open the paint shop ({@link HangarPaintScreen}) for the parked pod the header's switch
  * names. The prices are the tuning's, and the server decides every press. A line under the prices says where the
  * player's Mole stands. The server's answer to an action is a new view, which this screen takes in place.
  */
-public final class HangarScreen extends CrtScreen implements TerminalViewScreen {
+public final class HangarScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_WIDTH = 268;
     private static final int BUTTON_HEIGHT = 20;
@@ -53,28 +50,15 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     /** One wrapped line of the restore prices or the Mole's status, where it is drawn. */
     private record PriceLine(String text, int x, int y) {}
 
-    private TerminalView view;
     private List<PriceLine> priceLines = List.of();
     private List<PriceLine> moleLines = List.of();
     private final Typewriter typewriter;
 
     public HangarScreen(TerminalView view) {
-        super(Component.translatable(HangarTerminal.TYPE.block().getDescriptionId()));
-        this.view = view;
+        super(Component.translatable(HangarTerminal.TYPE.block().getDescriptionId()), view, MARGIN);
         this.typewriter = typewriter(
                 () -> AccountText.greeting(Component.translatable("screen.deepcharter.hangar.welcome")),
                 new TypewriterSound());
-    }
-
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
     }
 
     @Override
@@ -119,7 +103,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         moveWidth,
                         BUTTON_HEIGHT,
                         move,
-                        button -> send(HangarTerminal.MOVE_PARTS))
+                        button -> press(button, HangarTerminal.MOVE_PARTS, new CompoundTag()))
                 // Moving parts pays nothing and costs nothing, so it is no ware; the row still says what it does.
                 .about(Component.translatable("screen.deepcharter.hangar.about.move_parts")));
         addRenderableWidget(new CrtButton(
@@ -171,7 +155,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         if (offers) {
             upper.add(rowButton(
                             Component.translatable("screen.deepcharter.hangar.take_job"),
-                            button -> send(TowJob.TAKE_JOB))
+                            button -> press(button, TowJob.TAKE_JOB, new CompoundTag()))
                     .about(Component.translatable("screen.deepcharter.hangar.about.take_job")));
         } else if (!wrecked) {
             // A wreck holds the player's one place, so only without one is there a new Mole to offer.
@@ -181,7 +165,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                             "screen.deepcharter.hangar.take_mole",
                             Money.format(HangarPrices.newMole(hangar.lastMole())));
             Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.TAKE_MOLE));
-            upper.add(rowButton(take, button -> send(HangarTerminal.TAKE_MOLE))
+            upper.add(rowButton(take, button -> press(button, HangarTerminal.TAKE_MOLE, new CompoundTag()))
                     .about(
                             hangar.lastMole() == 0
                                     ? about
@@ -197,14 +181,18 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                                 .map(wreck -> Component.translatable(
                                         "screen.deepcharter.hangar.restore", Money.format(wreck.dollars())))
                                 .orElseGet(() -> Component.translatable("screen.deepcharter.hangar.restore_none")),
-                        button -> send(HangarTerminal.RESTORE_WRECK))
+                        button -> press(
+                                button,
+                                hangar.restore().map(HangarView.Restore::pod),
+                                HangarTerminal.RESTORE_WRECK,
+                                new CompoundTag()))
                 .about(restoreAbout(hangar.restore())));
         upper.add(rowButton(
                         job.freeTug()
                                 ? Component.translatable("screen.deepcharter.hangar.buy_tug_free")
                                 : Component.translatable(
                                         "screen.deepcharter.hangar.buy_tug", Money.format(HangarPrices.tug())),
-                        button -> send(HangarTerminal.BUY_TUG))
+                        button -> press(button, HangarTerminal.BUY_TUG, new CompoundTag()))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.BUY_TUG))));
         // Each takes its label's width and an equal share of the room left.
         int labels = upper.stream()
@@ -233,7 +221,12 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         int scrapText = CrtText.width(font, scrap.getString());
         int scrapWidth = scrapText + (BUTTON_WIDTH - GAP - scrapText - CrtText.width(font, off.getString())) / 2;
         addRenderableWidget(new CrtButton(
-                        left, lowerY, scrapWidth, BUTTON_HEIGHT, scrap, button -> send(HangarTerminal.SCRAP_WRECK))
+                        left,
+                        lowerY,
+                        scrapWidth,
+                        BUTTON_HEIGHT,
+                        scrap,
+                        button -> minecraft.gui.setScreen(new HangarScrapScreen(asking())))
                 // Scrap pays nothing and costs nothing, so it is no ware; the row still says what it does.
                 .about(Component.translatable("screen.deepcharter.hangar.about.scrap_wreck")));
         addRenderableWidget(new CrtButton(
@@ -242,8 +235,16 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         BUTTON_WIDTH - scrapWidth - GAP,
                         BUTTON_HEIGHT,
                         off,
-                        button -> minecraft.gui.setScreen(new HangarWriteOffScreen(view)))
+                        button -> minecraft.gui.setScreen(new HangarWriteOffScreen(asking())))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF))));
+    }
+
+    /**
+     * The view a question opens with: without the console's lines, so that what an earlier scrap or write-off did does
+     * not stand over the next one.
+     */
+    private TerminalView asking() {
+        return new TerminalView(view.pos(), view.type(), view.feature(), List.of(), view.pods());
     }
 
     /** Keeps the keys on the button with the same label, which vanilla drops on a rebuild. */
@@ -334,9 +335,15 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         return List.copyOf(placed);
     }
 
+    /** The console's lines, when it has any. */
+    @Override
+    protected int noticeHeight() {
+        return TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+    }
+
     /** Where the welcome starts: under the header, and under the console's lines when it has any. */
     private int welcomeTop() {
-        return contentTop(MARGIN) + font.lineHeight + 14 + TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+        return contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight();
     }
 
     /** The y below the header text once the welcome has typed out in full: the welcome lines, then the account line. */
@@ -349,10 +356,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 + Math.max(welcomeLines, 1)
                         * (font.lineHeight + CrtTuning.current().lineSpacing());
         return welcomeBottom + GAP + font.lineHeight;
-    }
-
-    private void send(Identifier action) {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, new CompoundTag()));
     }
 
     /** The content area, which a row's tip stays inside. */

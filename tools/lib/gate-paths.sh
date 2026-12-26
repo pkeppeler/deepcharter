@@ -36,6 +36,7 @@ gate_check_tasks() {
 #   py <file>                 `tools/py <file>`
 #   unittest <file>           the unit tests in <file>
 #   shell <file>              `bash <file>`
+#   slot <file>               `tools/py <file>`, under the Gradle slot lock
 #   unswept <path> <why>      a gate file with nothing to run: the sweep reports it instead of passing it
 # <root> is the tree whose files are read (the gate PR's head).
 gate_targets() {
@@ -77,7 +78,7 @@ gate_targets() {
         tasks)
           for task in $args; do found="${found:+$found$'\n'}gradle	$task"; done
           ;;
-        tool | unittest | shell)
+        tool | unittest | shell | slot)
           [[ -z $gone ]] || continue
           target=${args:-$path}
           case $verb in
@@ -105,4 +106,33 @@ gate_targets() {
       printf '%s\n' "$record"
     done <<<"$found"
   done
+}
+
+# nothing_swept_line <sha> <files>: the body line of a PR none of whose gate files can be swept (#2594), as tools/gate-sweep.sh
+# prints it. The merge gate refuses it while $NOTHING_SWEPT_HAND is still in it.
+NOTHING_SWEPT_HAND='what you checked, and on which open PRs'
+nothing_swept_line() { echo "Gate sweep ($1): nothing swept ($2). Checked by hand: <$NOTHING_SWEPT_HAND>"; }
+
+# gate_unswept_files <root> <path>...: the gate paths among them with nothing a sweep can run, one per line, no repeats. The one
+# answer to "can this file be swept", for tools/gate-sweep.sh and the merge gate (#2594).
+gate_unswept_files() {
+  local root=$1 path records seen=$'\n'
+  shift
+  for path in "$@"; do
+    is_gate_path "$path" || continue
+    [[ $seen != *$'\n'"$path"$'\n'* ]] || continue
+    seen+="$path"$'\n'
+    records=$(gate_targets "$root" "$path") || return 1
+    grep -qE $'^(gradle|py|unittest|shell|slot)\t' <<<"$records" || printf '%s\n' "$path"
+  done
+}
+
+# gate_map_unswept <path>: a gate path for which the map alone says nothing can run, whatever the tree holds: every action of
+# its rule is `unswept`.
+gate_map_unswept() {
+  local action
+  is_gate_path "$1" || return 1
+  while IFS= read -r action; do
+    [[ $action =~ ^[[:space:]]*unswept([[:space:]]|$) ]] || return 1
+  done <<<"${gate_actions//;/$'\n'}"
 }

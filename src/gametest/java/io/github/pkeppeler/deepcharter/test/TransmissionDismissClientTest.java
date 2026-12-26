@@ -26,11 +26,13 @@ import io.github.pkeppeler.deepcharter.test.support.HeldMoleTransmission;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.StoppedSounds;
+import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -40,9 +42,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.FormattedCharSequence;
 
 /**
  * Client GameTest for #1949 and the panel side of #1954.
@@ -57,6 +62,7 @@ import net.minecraft.server.level.ServerPlayer;
  *   <li>A joiner's transmission (#1954) says on its panel how many came before it, and with both keys bound to long
  *       names on the narrowest GUI (320 x 240), every line the panel draws stays inside it, and the panel on the
  *       screen.
+ *   <li>A header or a radio line that a resource pack leaves empty is drawn as a blank row (#1128).
  * </ul>
  */
 public class TransmissionDismissClientTest implements FabricClientGameTest {
@@ -104,6 +110,7 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
             aPressClearsADirectivePopup(context);
             aJoinersPanelCountsWhatCameBeforeAndLongBindingsStayInside(context);
             theHandbooksCommsSheetNamesTheKey(context);
+            anEmptyTextIsDrawnAsABlankRow(context);
         }
     }
 
@@ -300,5 +307,66 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
 
     private static Identifier id(String name) {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name);
+    }
+
+    private static void anEmptyTextIsDrawnAsABlankRow(ClientGameTestContext context) {
+        context.runOnClient(client -> client.gui.setScreen(null));
+        drawsWithEmpty(
+                context,
+                "deepcharter.transmission.framing.live",
+                client -> TransmissionOverlay.enqueue(new TransmissionPayload(id("t01"), CREW_NAME, "Director", 0)));
+        drawsWithEmpty(context, RadioLine.BOARD.bodyKey(), client -> TransmissionOverlay.radio(RadioLine.BOARD));
+    }
+
+    /** Draws the panel of what {@code send} puts up while {@code key} is empty text: a throw would end the client. */
+    private static void drawsWithEmpty(ClientGameTestContext context, String key, Consumer<Minecraft> send) {
+        Language shipped = context.computeOnClient(client -> Language.getInstance());
+        try {
+            context.runOnClient(client -> {
+                Language.inject(emptied(shipped, key));
+                TransmissionOverlay.reset();
+                send.accept(client);
+            });
+            ClientWait.until(context, "a panel with " + key + " empty", client -> TransmissionOverlay.active());
+            context.waitTicks(2); // tick-wait: frames that draw it
+            context.runOnClient(client -> require(
+                    TransmissionHud.lineBoxes(
+                                    client,
+                                    client.getWindow().getGuiScaledWidth(),
+                                    client.getWindow().getGuiScaledHeight())
+                            .stream()
+                            .anyMatch(box -> box.what().startsWith("header line")),
+                    "the panel keeps its header row with " + key + " empty"));
+        } finally {
+            context.runOnClient(client -> {
+                TransmissionOverlay.reset();
+                Language.inject(shipped);
+            });
+        }
+    }
+
+    /** {@code shipped} with the text of {@code key} empty. */
+    private static Language emptied(Language shipped, String key) {
+        return new Language() {
+            @Override
+            public String getOrDefault(String id, String fallback) {
+                return id.equals(key) ? "" : shipped.getOrDefault(id, fallback);
+            }
+
+            @Override
+            public boolean has(String id) {
+                return shipped.has(id);
+            }
+
+            @Override
+            public boolean isDefaultRightToLeft() {
+                return shipped.isDefaultRightToLeft();
+            }
+
+            @Override
+            public FormattedCharSequence getVisualOrder(FormattedText text) {
+                return shipped.getVisualOrder(text);
+            }
+        };
     }
 }

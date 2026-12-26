@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -71,7 +72,7 @@ public class HaulRoadTest {
     /** The road's own columns, as blocks either side of the road head's Z. */
     private static final int HALF_ROAD = 2;
 
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD, maxTicks = MAX_TICKS)
     public void theStopsStandWhereHaulRoadSays(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         HaulRoad road = road(helper);
@@ -200,7 +201,7 @@ public class HaulRoadTest {
     }
 
     /** A pod has no step-up, so every column of the road from its head to the pad is at one height with room above. */
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD, maxTicks = MAX_TICKS)
     public void theRoadRunsLevelFromItsHeadToThePad(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
@@ -228,7 +229,7 @@ public class HaulRoadTest {
         });
     }
 
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_ROAD, maxTicks = MAX_TICKS)
     public void theLampsLightAheadOfASignedOnPlayerOnly(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();

@@ -6,7 +6,6 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expect
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
@@ -265,7 +264,11 @@ public class ObjectiveLineTest {
                                     server, pilot.player().getUUID())
                             .orElseThrow();
                     Scene scene = new Scene(
-                            helper, server, pilot, madeSince(helper, before).getLast(), charter);
+                            helper,
+                            server,
+                            pilot,
+                            Hangar.moleOf(server, pilot.player().getUUID()).orElseThrow(),
+                            charter);
                     sampleDone(server, charter);
                     scene.done("back_online/power_town", "meet_the_mole/board_mole");
                     // Without the spare biofuel of a first issue: each case puts in the pack what it needs.

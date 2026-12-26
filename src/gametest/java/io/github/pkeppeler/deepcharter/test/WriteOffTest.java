@@ -862,6 +862,45 @@ public class WriteOffTest {
                 }));
     }
 
+    /** #2534: a press on a pod that is gone by then names it, since it can stand above another pod's terms. */
+    @GameTest(maxTicks = MAX_TICKS + TELL_TICKS)
+    public void aPressOnAPodThatIsGoneNamesIt(GameTestHelper helper) {
+        MockPlayer[] director = {null};
+        String[] serial = {""};
+        scene(
+                helper,
+                "Late Presser",
+                scene -> {
+                    director[0] = scene.director();
+                    PodEntity prospector = scene.pod(Chassis.PROSPECTOR, true);
+                    serial[0] =
+                            PodComponents.registration(prospector).orElseThrow().serial();
+                    scene.lose(prospector, 40);
+                    scene.view(scene.director());
+                    scene.giveUp(scene.director(), prospector.getUUID());
+                    expectRefused(
+                            helper,
+                            press(scene.director(), scene.console(), HangarTerminal.WRITE_OFF, prospector.getUUID()),
+                            "a press on the pod just given up");
+                },
+                () -> helper.runAfterDelay(TELL_TICKS - 1, () -> {
+                    List<Object> named = director[0].actionBarMessages().stream()
+                            .map(Component::getContents)
+                            .filter(TranslatableContents.class::isInstance)
+                            .map(TranslatableContents.class::cast)
+                            .filter(line -> line.getKey().equals("deepcharter.hangar.refusal.write_off_gone_named"))
+                            .map(line -> line.getArgs()[0])
+                            .toList();
+                    expect(
+                            helper,
+                            named.size() == 1 && named.getFirst().toString().contains(serial[0]),
+                            "the refusal names %s: %s",
+                            serial[0],
+                            director[0].actionBarMessages());
+                    helper.succeed();
+                }));
+    }
+
     /** A pod lost above ground is said to be that, and not lost 0 m down. */
     @GameTest(maxTicks = MAX_TICKS + TELL_TICKS)
     public void aPodLostAboveGroundIsNotSaidToLieZeroMetresDown(GameTestHelper helper) {
@@ -1067,10 +1106,7 @@ public class WriteOffTest {
             PodEntity mole = scene.mole();
             scene.lose(mole, 500);
             mole.setPos(scene.home());
-            expectDone(
-                    helper,
-                    act(scene.director().player(), scene.console(), HangarTerminal.SCRAP_WRECK),
-                    "scrapping the wreck");
+            expectDone(helper, MoleSlotTest.scrap(helper, scene.director(), scene.console()), "scrapping the wreck");
             expect(helper, scene.view(scene.director()).lastMole() == 500, "the console prices the next by 500 m");
             expectDone(
                     helper,
@@ -1100,8 +1136,7 @@ public class WriteOffTest {
                     data(helper).slotOf(leaver.player().getUUID()).orElseThrow().pod());
             scene.lose(mole, 500);
             mole.setPos(scene.home());
-            expectDone(
-                    helper, act(leaver.player(), scene.console(), HangarTerminal.SCRAP_WRECK), "scrapping the wreck");
+            expectDone(helper, MoleSlotTest.scrap(helper, leaver, scene.console()), "scrapping the wreck");
             expect(
                     helper,
                     Charters.leave(server(helper), leaver.player().getUUID()).isEmpty(),
@@ -1126,10 +1161,7 @@ public class WriteOffTest {
             PodComponents.installAndDropReplaced(mole, theirs);
             scene.lose(mole, 0);
             mole.setPos(scene.home());
-            expectDone(
-                    helper,
-                    act(scene.director().player(), scene.console(), HangarTerminal.SCRAP_WRECK),
-                    "scrapping the wreck");
+            expectDone(helper, MoleSlotTest.scrap(helper, scene.director(), scene.console()), "scrapping the wreck");
             expect(
                     helper,
                     scene.view(scene.director()).lost().isEmpty()
@@ -1140,7 +1172,7 @@ public class WriteOffTest {
                                             scene.console())
                                     .stream()
                                     .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                            && contents.getKey().equals("deepcharter.hangar.scrapped_bare")),
+                                            && contents.getKey().equals("screen.deepcharter.hangar.scrap.done_bare")),
                     "the line should say only that the hold is in the pack");
         });
     }

@@ -82,8 +82,7 @@ public final class PodFuel {
         }
         // A fouled engine burns more, and so does a sprint (#1276); what the engine burns is what leaves soot (#1280).
         Activity activity = activity(pod);
-        float sprint =
-                activity == Activity.MOVING && PodSprint.boosting(pod) ? PodSteeringTuning.DEFAULT.sprintBurn() : 1f;
+        float sprint = activity == Activity.MOVING && PodSprint.hot(pod) ? PodSteeringTuning.DEFAULT.sprintBurn() : 1f;
         float before = pod.fuel();
         float fuel =
                 Math.max(0f, before - drainPercentPerTick(stats, activity) * EngineSoot.burnMultiplier(pod) * sprint);
@@ -111,7 +110,10 @@ public final class PodFuel {
             return Activity.DRILLING;
         }
         // A straining rotor burns as a flying one does: the engine works as hard, it only lifts less (#1963).
-        boolean driving = pod.getDeltaMovement().horizontalDistanceSqr() > 0 || pod.flying() || pod.straining();
+        boolean driving = pod.getDeltaMovement().horizontalDistanceSqr() > 0
+                || pod.flying()
+                || pod.straining()
+                || PodSprint.racing(pod);
         return driving ? Activity.MOVING : Activity.IDLE;
     }
 

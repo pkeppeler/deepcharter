@@ -15,6 +15,8 @@ import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.TowJobSite;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -155,16 +157,12 @@ public class FirstTowScenario extends EvidenceScenario {
             still(context, "the-job-taken-at-320");
             context.runOnClient(client -> held.resize(
                     client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
-            UUID wreckId = singleplayer
-                    .getServer()
-                    .computeOnServer(server -> wreck(server).getFirst().getUUID());
+            UUID wreckId = singleplayer.getServer().computeOnServer(FirstTowScenario::jobWreck);
             context.clickScreenButton("TUG: FREE");
             await(context, singleplayer, server -> !tugs(server).isEmpty());
             context.setScreen(() -> null);
             context.runOnClient(client -> TransmissionOverlay.reset());
-            UUID tugId = singleplayer
-                    .getServer()
-                    .computeOnServer(server -> tugs(server).getFirst().getUUID());
+            UUID tugId = singleplayer.getServer().computeOnServer(FirstTowScenario::boughtTug);
             film(context, 40);
             screenshot(context, "the-line-on-foot-after-the-free-tug");
 
@@ -411,16 +409,7 @@ public class FirstTowScenario extends EvidenceScenario {
 
     // The player's own Mole in the bay.
     private static PodEntity mole(MinecraftServer server) {
-        BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
-        // entity-query: the bay is round the player at the console, so its chunks tick
-        return server
-                .overworld()
-                .getEntitiesOfClass(
-                        PodEntity.class,
-                        new AABB(anchor).inflate(HangarTuning.DEFAULT.bayRadius() + 2),
-                        pod -> !pod.chassis().isTug())
-                .stream()
-                .findFirst()
+        return Hangar.moleOf(server, player(server).getUUID())
                 .orElseThrow(() -> new AssertionError("no Mole in the bay"));
     }
 
@@ -482,6 +471,22 @@ public class FirstTowScenario extends EvidenceScenario {
         });
         context.waitTicks(3); // tick-wait: the crosshair picks what is looked at on the next frame
         context.getInput().pressKey(options -> options.keyUse);
+    }
+
+    /** The wreck the charter's tow job lays: the one in all the shafts. */
+    private static UUID jobWreck(MinecraftServer server) {
+        List<PodEntity> wrecks = wreck(server);
+        if (wrecks.size() != 1) {
+            throw new AssertionError("the job lays one wreck, found " + wrecks);
+        }
+        return wrecks.getFirst().getUUID();
+    }
+
+    private static UUID boughtTug(MinecraftServer server) {
+        return HangarData.readable(server)
+                .flatMap(data -> data.tugOf(player(server).getUUID()))
+                .orElseThrow(() -> new AssertionError("no tug on record"))
+                .pod();
     }
 
     private static List<PodEntity> wreck(MinecraftServer server) {

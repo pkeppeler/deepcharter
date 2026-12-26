@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
@@ -34,7 +35,7 @@ final class Losses {
                     .flatMap(data -> data.slotHolding(pod.getUUID()))
                     .map(HangarData.Slot::player);
             Optional<PlayLogData.Dive> dive = Dives.of(state, pod);
-            Optional<UUID> rider = pod.getControllingPassenger() instanceof ServerPlayer player
+            Optional<UUID> rider = PodSeats.onWatch(pod) instanceof ServerPlayer player
                     ? Optional.of(player.getUUID())
                     : Optional.empty();
             Optional<UUID> whose =

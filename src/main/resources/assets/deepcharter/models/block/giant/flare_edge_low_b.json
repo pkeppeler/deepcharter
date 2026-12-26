@@ -1,0 +1,190 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "flare": "deepcharter:block/parasol_root",
+    "particle": "deepcharter:block/parasol_root"
+  },
+  "elements": [
+    {
+      "from": [
+        -3.5269,
+        -8,
+        6.4357
+      ],
+      "to": [
+        -0.2269,
+        -1,
+        16.9979
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            6.35,
+            0,
+            9.65,
+            16
+          ],
+          "texture": "#flare"
+        },
+        "north": {
+          "uv": [
+            6.35,
+            0,
+            9.65,
+            16
+          ],
+          "texture": "#flare"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#flare"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#flare"
+        }
+      },
+      "rotation": {
+        "origin": [
+          -1.8769,
+          -1,
+          6.4357
+        ],
+        "x": -18.778,
+        "y": 81,
+        "z": 0
+      }
+    },
+    {
+      "from": [
+        4.6123,
+        -4.96,
+        7.8436
+      ],
+      "to": [
+        9.4123,
+        2.04,
+        19.7513
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.6,
+            0,
+            10.4,
+            16
+          ],
+          "texture": "#flare"
+        },
+        "north": {
+          "uv": [
+            5.6,
+            0,
+            10.4,
+            16
+          ],
+          "texture": "#flare"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#flare"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#flare"
+        }
+      },
+      "rotation": {
+        "origin": [
+          7.0123,
+          2.04,
+          7.8436
+        ],
+        "x": -22.5162,
+        "y": 81,
+        "z": 0
+      }
+    },
+    {
+      "from": [
+        19.8153,
+        2.0,
+        3.6383
+      ],
+      "to": [
+        25.8153,
+        9.0,
+        17.0547
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.0,
+            0,
+            11.0,
+            16
+          ],
+          "texture": "#flare"
+        },
+        "north": {
+          "uv": [
+            5.0,
+            0,
+            11.0,
+            16
+          ],
+          "texture": "#flare"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#flare"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#flare"
+        }
+      },
+      "rotation": {
+        "origin": [
+          22.8153,
+          9.0,
+          10.3465
+        ],
+        "x": -26.5651,
+        "y": 81,
+        "z": 0
+      }
+    }
+  ],
+  "ambientocclusion": false
+}

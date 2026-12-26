@@ -1,0 +1,10 @@
+{
+  "skin": "#EDFFFF",
+  "skinRest": 0.66,
+  "foldShade": 0.8,
+  "skinRipple": 0.5,
+  "blockLight": 0.035,
+  "vein": "#C2E6FF",
+  "veinRest": 0.3,
+  "veinFold": 0.2
+}

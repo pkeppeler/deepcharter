@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -52,7 +53,7 @@ public class PartEffectsScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             UpgradeTerminalClientTest.Scene scene =
                     singleplayer.getServer().computeOnServer(UpgradeTerminalClientTest::setUp);
-            singleplayer.getServer().runOnServer(server -> {
+            UUID prospector = singleplayer.getServer().computeOnServer(server -> {
                 PodEntity mole = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
                 CharterId charter =
                         PodComponents.registration(mole).orElseThrow().owner();
@@ -65,6 +66,7 @@ public class PartEffectsScenario extends EvidenceScenario {
                 for (ComponentTrack track : TRACKS) {
                     PodComponents.install(pod, ComponentItems.mint(server, track, 2, charter));
                 }
+                return pod.getUUID();
             });
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
             ClientWait.screen(context, UpgradeScreen.class);
@@ -81,24 +83,16 @@ public class PartEffectsScenario extends EvidenceScenario {
                 context.runOnClient(client -> client.gui.toastManager().clear());
                 still(context, "part-effects-" + track.id().replace('_', '-'));
             }
-            holdOverItsSize(context, singleplayer);
+            holdOverItsSize(context, singleplayer, prospector);
         }
     }
 
-    private void holdOverItsSize(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    private void holdOverItsSize(ClientGameTestContext context, TestSingleplayerContext singleplayer, UUID prospector) {
         context.runOnClient(client -> ClientSession.player(client).closeContainer());
         ClientWait.until(context, "the terminal closed", client -> client.gui.screen() == null);
         int id = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            PodEntity pod =
-                    player
-                            .level()
-                            .getEntitiesOfClass(
-                                    PodEntity.class, player.getBoundingBox().inflate(16))
-                            .stream()
-                            .filter(near -> near.getType() == PodRegistry.PROSPECTOR)
-                            .findFirst()
-                            .orElseThrow();
+            PodEntity pod = TestEntities.require(player.level(), prospector, PodEntity.class);
             CharterId owner = PodComponents.registration(pod).orElseThrow().owner();
             PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.FUEL_TANK, 2, owner));
             pod.setFuel(100f);

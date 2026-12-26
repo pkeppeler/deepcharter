@@ -4,7 +4,7 @@
     "top": "deepcharter:block/parasol_cap_top",
     "side": "deepcharter:block/parasol_cap_side",
     "skirt": "deepcharter:block/parasol_rim",
-    "gills": "deepcharter:block/parasol_gills",
+    "gills": "deepcharter:block/parasol_gills_rim",
     "particle": "deepcharter:block/parasol_cap_top"
   },
   "elements": [
@@ -55,15 +55,6 @@
             3
           ],
           "texture": "#side"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            3
-          ],
-          "texture": "#side"
         }
       },
       "rotation": {
@@ -79,12 +70,12 @@
     {
       "from": [
         0,
-        13,
+        0,
         0
       ],
       "to": [
-        21.4709,
-        13,
+        19.2354,
+        0,
         16
       ],
       "faces": {
@@ -102,11 +93,11 @@
       "rotation": {
         "origin": [
           0,
-          13,
+          0,
           8.0
         ],
         "axis": "z",
-        "angle": -27.7585
+        "angle": 8.9726
       },
       "light_emission": 15
     },
@@ -160,6 +151,32 @@
         }
       },
       "light_emission": 12
+    },
+    {
+      "from": [
+        18.9,
+        3,
+        0
+      ],
+      "to": [
+        18.9,
+        6,
+        16
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            13,
+            0,
+            16,
+            16
+          ],
+          "rotation": 90,
+          "texture": "#gills",
+          "shade": false
+        }
+      },
+      "light_emission": 15
     }
   ],
   "ambientocclusion": false

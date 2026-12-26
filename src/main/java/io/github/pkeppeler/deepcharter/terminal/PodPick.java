@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -29,6 +30,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Which parked pod a pod terminal serves a player (#1657): the fuel pump fills it, the repair station mends and fits
@@ -88,7 +90,20 @@ public final class PodPick {
     private static final Set<Identifier> TYPES = new HashSet<>();
     private static final Map<Identifier, BiPredicate<PodEntity, Optional<Charter>>> WORKS_ON = new HashMap<>();
 
+    /** The action running that did not register on a pod, so may not ask for one. Server thread only. */
+    private static @Nullable Identifier offPod;
+
     private PodPick() {}
+
+    /** Runs {@code run}, the handler of {@code action}, which no pod is served to. */
+    static <T> T withoutPod(Identifier action, Supplier<T> run) {
+        offPod = action;
+        try {
+            return run.get();
+        } finally {
+            offPod = null;
+        }
+    }
 
     static void init() {
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodPick::notePilot);
@@ -135,6 +150,11 @@ public final class PodPick {
      * that they may use.
      */
     public static Optional<PodEntity> served(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
+        if (offPod != null) {
+            // It would act on a pod the page may not have shown (#2518).
+            throw new IllegalStateException(
+                    offPod + " acts on a pod, so it registers with TerminalActions.registerOnPod");
+        }
         List<PodEntity> parked = parked(player, pos, charter);
         return pick(player, parked, offered(player, pos, parked, charter));
     }

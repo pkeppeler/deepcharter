@@ -286,14 +286,12 @@ public final class ContractTerminal {
         return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
     }
 
+    /** The refusal as the page says it; a refused player is shown where they stand now, since the page was behind. */
     private static Optional<Component> report(TerminalAction.Context context, Optional<CharterRefusal> refusal) {
         if (refusal.isEmpty()) {
             return Optional.empty();
         }
-        send(
-                context.player(),
-                stateOf(context.server(), context.player().getUUID())
-                        .withNotice(refusal.get().translationKey()));
+        refresh(context.server(), context.player().getUUID());
         return Optional.of(refusal.get().message());
     }
 
@@ -330,7 +328,6 @@ public final class ContractTerminal {
                         0,
                         charter.outpostsShared(),
                         charter.open(),
-                        Optional.empty(),
                         ContractState.Crew.NONE);
             }
             List<String> applicants = charter.applications().stream()
@@ -348,7 +345,6 @@ public final class ContractTerminal {
                     charter.applications().size(),
                     charter.outpostsShared(),
                     charter.open(),
-                    Optional.empty(),
                     crewOf(server, charter, player));
         }
         Optional<Charter> applied = CharterData.get(server).applicationOf(player);
@@ -364,7 +360,6 @@ public final class ContractTerminal {
                     0,
                     false,
                     false,
-                    Optional.empty(),
                     ContractState.Crew.NONE);
         }
         List<ContractState.Listing> joinable = Charters.allOrThrow(server).stream()
@@ -386,7 +381,6 @@ public final class ContractTerminal {
                 0,
                 false,
                 false,
-                Optional.empty(),
                 ContractState.Crew.NONE);
     }
 

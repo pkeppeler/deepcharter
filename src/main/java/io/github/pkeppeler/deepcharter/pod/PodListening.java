@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,11 +14,15 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -36,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
  * never the listener's own workings.
  */
 public final class PodListening {
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     /**
      * What the pod's listener hears now.
@@ -67,6 +72,28 @@ public final class PodListening {
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_listening"),
             builder -> builder.initializer(() -> Versioned.of(State.EMPTY))
                     .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
+
+    /**
+     * What moves and is no entity (#920).
+     *
+     * @param id   its own, so that one heard again updates its contact
+     * @param kind the id the fossil sensor names it by
+     */
+    public record Voice(UUID id, Identifier kind, Vec3 at) {}
+
+    /** Asked at every listen for what moves in a level now that no entity query finds. Never throws. */
+    public static final Event<Voices> VOICES = EventFactory.createArrayBacked(Voices.class, listeners -> level -> {
+        List<Voice> all = new ArrayList<>();
+        for (Voices listener : listeners) {
+            all.addAll(listener.voices(level));
+        }
+        return all;
+    });
+
+    @FunctionalInterface
+    public interface Voices {
+        List<Voice> voices(ServerLevel level);
+    }
 
     private PodListening() {}
 
@@ -151,7 +178,19 @@ public final class PodListening {
                 contacts.put(
                         creature.getUUID(),
                         new HeardContact(
-                                creature.getUUID(), creature.getType(), creature.blockPosition(), (float) away, now));
+                                creature.getUUID(),
+                                EntityType.getKey(creature.getType()),
+                                creature.blockPosition(),
+                                (float) away,
+                                now));
+            }
+        }
+        for (Voice voice : VOICES.invoker().voices(level)) {
+            double away = voice.at().distanceTo(origin);
+            if (away <= range) {
+                contacts.put(
+                        voice.id(),
+                        new HeardContact(voice.id(), voice.kind(), BlockPos.containing(voice.at()), (float) away, now));
             }
         }
         return contacts.values().stream()

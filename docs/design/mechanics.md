@@ -831,7 +831,7 @@ So a broke pilot scrapes once, makes one slow trip, and pays for a near-full ser
 - **Overflow lies outside the shell (#1055, A).** What does not fit the inventory lies at the builder when the builder stands outside the shell. Else, after the cut, it lies on the first of: the cell just outside the wall on the builder's side if that is air; an air cell with a sturdy top under it, up to 4 cells further out on that line and in no other outpost's hall; a cell inside the new hall that the cut leaves as air (not entombed, and not lootable, as the hall is sealed). No block is ever set, so a neighbour's wall, a placed block or a fluid is never carved.
 - **Another charter's items are not swept (#1055, A).** An item thrown by a player who is not on the builder's charter refuses the kit (`occupied_items`, naming that player), so a build never loots another crew's death pile and never buries it. The builder's charter's items, and items nobody threw, are swept. An item whose thrower is offline or unloaded counts as nobody's.
 - **The terminals are the owner's, unless the owner shares (#752, A).** A pump or a sell terminal at depth serves the charter whose hall it stands in (`OutpostAccess`, wrapped round every pump and processor action). Another charter is served only while the owner's Director has opened the charter's outposts to others; a terminal that stands in no hall (one placed by hand) serves no one (`not_yours`).
-- **Sharing is one charter setting, default off** (`Charter.outpostsShared`, charter data version 3; older saves read as closed). SPEC section 6 gives the toggle to the charter, not to each outpost. Only the Director may flip it, as only the Director answers applications; crew see its state. It is on the contract terminal: the Director's `OUTPOSTS: PRIVATE/SHARED` button, and for crew a status line ending `OUTPOSTS SHARED.` or `OUTPOSTS PRIVATE.`. A guest at a closed hall is told `message.deepcharter.outpost.closed`.
+- **Sharing is one charter setting, default off** (`Charter.outpostsShared`, charter data version 3; older saves read as closed). SPEC section 6 gives the toggle to the charter, not to each outpost. Only the Director may flip it, as only the Director answers applications; crew see its state. It is on the contract terminal: the Director's `OUTPOSTS: PRIVATE/SHARED` button, and for crew a status line ending `OUTPOSTS SHARED.` or `OUTPOSTS PRIVATE.`. A guest at a closed hall is told `message.deepcharter.outpost.closed`, and at a dormant charter's hall `message.deepcharter.outpost.closed_dormant`.
 - **A dormant charter's outposts are closed to guests.** A charter with no Director cannot close its outposts, so `OutpostAccess` refuses a guest while the owner is dormant. The flag is kept: a revived charter is open again as it was left.
 - **A guest pays the outpost's own prices and the owner takes no cut.** Rates read the level, not the charter (`OutpostRates`), and SPEC section 6 forbids money passing between charters.
 - The shell is sealed against lava and gas before the cut (`RoomSeal`), and the outposts are saved per charter in `OutpostData` (version 1, `Unreadable` fallback).
@@ -2383,7 +2383,7 @@ Densestone was called Company Rock until #1607; ADRs keep the old name, and the 
 - **The blast volume** is the bore square (2 x 2 for a Mole) under the pod's feet, `chargeDepth` rows deep (2 here, 4 since [#1458](#explosive-tiers-1458-a)). A margin of 1 was built first and measured worse: the 4 x 4 chamber it opens is more air for the liner to ring (rack ran dry in 61 bores of 100 against 6 with no margin, below).
 - **What goes.** Blocks of `deepcharter:undiggable` (Densestone) and `deepcharter:natural_rock` (stone, deepslate, tuff, ores and gas pockets), and only in loaded chunks and under the ceiling row. Spared: slag bricks, lining, liner rings, any structure or build, the breach crust, bedrock, every fluid. A gas pocket in the volume goes with the blast and vents no more (the same rule as a pocket in a gas blast, so a charge is also a safe way to clear a pocket the pilot knows of). Lava is not touched, and the hole lets it flow in as a bore does. Ore in the volume is destroyed, not collected: the cost of the rule that a blast does not gather (dynamite does the same).
 - **Hurts the pod too close.** A pod within `chargeReach` (3 blocks) of the volume takes `chargeDamage` (20 hull) times its share of the way in: 20 for a pod that sat on the blast, 10 for one 1.5 blocks away, none beyond 3. Every pod in reach takes it, the setter's too, and another charter's (the risk of a shared shaft); a wreck takes nothing. The action bar warns "Charge set under the pod: CLIMB 3 blocks clear" when the charge is set (#1613). The seated pilot is shielded, as from lava (#288).
-- **Feedback.** The action bar counts the fuse down once a second ("Charge set: blast in 3"), the joints of the Densestone the blast will clear widen and glow hotter in two steps, a third and two thirds of the way through the fuse (#539, [ADR 0056](../adr/0056-company-rock-has-a-host-state-and-a-crack-state-so-its-look-follows-its-layer-and-a-blast.md): a state, no block entity; they close again if no blast follows), flames and smoke rise from the slab every fourth tick, the fuse sound is dynamite's primed sound and the blast is the plastic explosives' (no new audio). The fuse lives on the pod and is not saved: a pod that unloads before the blast loses its charge.
+- **Feedback.** The action bar counts the fuse down once a second ("Charge: blast in 3 s"), the joints of the Densestone the blast will clear widen and glow hotter in two steps, a third and two thirds of the way through the fuse (#539, [ADR 0056](../adr/0056-company-rock-has-a-host-state-and-a-crack-state-so-its-look-follows-its-layer-and-a-blast.md): a state, no block entity; they close again if no blast follows), flames and smoke rise from the slab every fourth tick, the fuse sound is dynamite's primed sound and the blast is the plastic explosives' (no new audio). The fuse lives on the pod and is not saved: a pod that unloads before the blast loses its charge.
 - **Sideways (#1613, [ADR 0121](../adr/0121-a-charge-is-set-on-the-face-ahead-of-the-pod-as-well-as-under-it.md), A).** A pod boring sideways into a Densestone band had to go round or down. Now, when the pod's next sideways slab holds Densestone, the same right click sets the charge on that face, even with Densestone under the pod too: the pilot aims with the facing. The pod must be square to the compass (within `alignDegrees` of its nearest compass direction); off it, the charge is refused with "Face N, E, S or W to blast ahead; leave the wall to blast down", never quietly set under the pod. In a bore the grid has already squared the pod. With no Densestone ahead, the charge goes under the pod as before. The blasting charge clears the bore's face, 2 x 3 for a Mole, `chargeSideDepth` (2) slabs along the facing, by the same tags; the shaped charge clears Densestone along the facing to the first other block, at most `shapedSideDepth` (8) slabs (it stays at 8, not the 12 of the downward run: a sideways run is a tunnel, and a tunnel of 12 slabs for one charge leaves nothing to bore). The pod stands at the face, so the way out is backing away: out of `chargeReach` in the fuse spares the hull, and the bar says "Charge set ahead: BACK AWAY 3 blocks, blast in 3 s" (under the pod: "CLIMB 3 blocks clear"). The hull guard counts the blast alone (nothing drops), and its refusal says so. The refusals hold: lava at the end of a shaped run, no Densestone on the face or under the pod. Lining, bricks, structures, bedrock, crust and fluids stay. The blast is computed from a `ChargeSite` (volume and facing) that `ChargeSite.forPod` picks, not from the pod, so a charge dropped from flight (#1644) or set by hand (#1656) only builds a site. The handbook's controls page "The Mole: blasting" teaches it. Tests: `SidewaysChargeTest`. Knobs: `RepairTuning` `chargeSideDepth`, `shapedSideDepth`; the spec sheet shows CLEARS BELOW and CLEARS AHEAD.
 - **The way out is the rotor.** A pod climbs by its rotor, and the rotor's lift is the engine power less the bay's mass, so a pod with a light bay clears the reach in about a second and a pod with a full bay of heavy ore barely moves in 3 seconds. That is the trade-off: sell or jettison before you blast, or pay hull. The measurements below hold the bot to a bot's skill: it holds the rotor and never jettisons.
 
@@ -2665,7 +2665,7 @@ The price order inside each pair follows the blast. Across them it does not: a b
 
 **Knobs.** `RepairTuning` `dropFuseTicks` (40), `looseWidth` (2); the depths, fuse and reach are the pod's. **Tests:** `DroppedChargeTest`, `HandChargeTest`, and `ThrownKitTest` (a charge sticks to a wall).
 
-**Open.** Whether a dropped charge should be steerable (a pilot moving sideways throws it forward), and whether the charge launcher replaces the drop at layer 4.
+**Open.** Whether a dropped charge should be steerable (a pilot moving sideways throws it forward). The charge launcher does not replace the drop: it refuses what lands near the pod.
 
 ## The Kells' shaft (#716, A)
 
@@ -2732,7 +2732,7 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 | The bank | rubble 3 high just ahead of the pod, falling away | what stopped it |
 | The lamps | four of the Prospector's caged lamps (the Company's lamp, breakable here) at the pod's corners, dark | what the crash shook loose |
 | The hold | the pod's +v side: goldium and platinium ore spilled (7 spots, each on a 60% roll, a third platinium), one Company steel crate always and a second on a roll | its cargo; each crate breaks into layer 2's deep crate table |
-| The camp | the pod's -v side: an oak prop to the cracked roof with the foreman's notice (N11) on a plank at its foot (timber taken from the rail line), a lunch pail on the scorch of a cold fire, two bedrolls, the locker | the crew who waited |
+| The camp | the pod's -v side: a timber-beam prop to the cracked roof with the foreman's notice (N11) on a plank at its foot (timber taken from the rail line), a lunch pail on the scorch of a cold fire, two bedrolls, the locker | the crew who waited |
 | Plating | torn riveted plate and bent grating (the colony's plate and grating by look, breakable) on 5% of the free floor | the hull it shed |
 
 Only PROSPECTOR-0002's site is lit: one of the four lamps is lit, and it keeps Ines's log (N10) on a plank and the cabin phonograph (#861) at u 5, v 5, as before. An ordinary site is dark until a lamp comes in, after the art direction: dread is absence, a camp with nobody in it.
@@ -3299,7 +3299,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 
 **Problem.** Slice A ([the shell's exposure rule](#the-shells-exposure-rule-1239-a)) made a closed shell keep creatures out, but nothing yet drew a creature to an outpost or broke a block while the crew was there, and the CREATURES promise of damping had no block. Rule: [ADR 0179](../adr/0179-a-creature-hears-through-the-same-open-space-it-reaches-and-felt-is-a-seal-pods-pass.md).
 
-**The rule.** A machine (a terminal or a furnace), a parked pod's engine or a pad is heard when the shell's rule reaches it: it faces outside air. In the Hollows, while a player is within 48 blocks, the loudest heard source draws Drifters as a drill does (24 blocks). An armed drifter that reaches it bursts, and the gas breaks the nearest two blocks it reaches that the depth does not rate, from a closed set of what players build with (`deepcharter:burst_breaks`), never a worldgen or structure block. Fungal felt, pressed from glowcaps, has no collision for a pod or a person and is a full block to everything else, so a curtain of it closes a pocket for reach and sound without stopping the pod.
+**The rule.** A machine (a terminal or a furnace), a parked pod's engine or a pad is heard when the shell's rule reaches it: it faces outside air. In the Hollows, while a player is within 48 blocks, the loudest heard source draws Drifters as a drill does (24 blocks). An armed drifter that reaches it bursts, and the gas breaks the nearest two blocks it reaches that the depth does not rate, from a closed set of what players build with (`deepcharter:burst_breaks`), never the world's own rock, landmarks or crates. The mine's timbering is of that building wood too (#2443), and stands in layers 1 and 2 alone, where nothing is rated and so a burst breaks nothing. Fungal felt, pressed from glowcaps, has no collision for a pod or a person and is a full block to everything else, so a curtain of it closes a pocket for reach and sound without stopping the pod.
 
 **What the player sees.**
 - A drifter drawn to the hall: "Machines lure a pale glow. Seal up, or hang felt in rated walls." in the action bar of the nearest player, with the hiss.
@@ -3422,7 +3422,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Problem.** CREATURES section 8 gives the operator flares, decoys and charge rounds, and a crew on foot has nothing: the Hush's solo answer is "fused charges and thrown decoys on timers", the Great Listener's is "set a decoy, plant, retreat", and the Retained on foot are kept off by a light in hand, which is also the thing a person needs both hands for. The kit is the operator's rounds by hand, and every throw is bought (pillar 1).
 
-**The three.** Each is a consumable the repair station sells, used from the hand on foot. A throw from a seat is refused and kept. It flies like a snowball. A flare or a decoy lands on the top face of a block; a wall or a creature turns it back and it drops. A charge sticks to the face it hits, wall or floor, and blasts into it ([#1656](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)); a ceiling or a creature turns it back.
+**The three.** Each is a consumable the repair station sells, used from the hand on foot. A throw from a seat is refused and kept; a Badger's operator fires the flare and the decoy instead ([Flare and decoy rounds](#flare-and-decoy-rounds-2469-a)). It flies like a snowball. A flare or a decoy lands on the top face of a block; a wall or a creature turns it back and it drops. A charge sticks to the face it hits, wall or floor, and blasts into it ([#1656](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)); a ceiling or a creature turns it back.
 
 | Item | Lands, then | Reads as | Costs |
 |---|---|---|---|
@@ -3430,7 +3430,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 | Decoy | rings a tin gong every second for 45 s | a noise source: `DrawSources.noiseTarget` hands a creature within 40 blocks the decoy instead of the drill. Drifters (#918) steer at it, and it is on sale | $25 |
 | Charge | burns a 3 second fuse, then blasts | the pod's blasting charge, through `PodCharge.detonate`: the 3 x 3 column under it, 1 row deep (2 before [#1458](#explosive-tiers-1458-a), when it shared the seated charge's depth), clears Densestone and natural rock only where the column holds Densestone, spares what is built, bedrock and fluids, hurts a pod in reach by distance | $65 ($55 before #1458) |
 
-**Ladder.** By hand: the kit is the hand stage of the operator's flare rounds, decoy rounds and charge launcher (layer 4 and the Badger), which fire the same three from a seat at range. A crew with the operator throws less; a solo player on foot throws more.
+**Ladder.** By hand: the kit is the hand stage of the operator's charge launcher (the Badger), which fires the flare and the decoy from a seat at range (#2469); a thrown charge stays in the hand. A crew with the operator throws less; a solo player on foot throws more.
 
 **Counterplay and its limits.** A flare keeps a Retained off a dark pod or a person on foot, and frees no one already held: the cutter or a blow still ends a grip (CREATURES section 3). A charge hurts a person at the blast, but never kills: it leaves half a heart at worst, so the cost of a bad throw is health and a lesson, not a run. Who is hurt is a rule (below). A decoy does nothing to Moloch's things: they are drawn to the dark.
 
@@ -3451,7 +3451,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Decisions (A).**
 - The flare is a block, not an entity with a virtual light: the light engine and every light rule see it with no special case, and a scheduled tick puts it out through an unload. Its reach for pods is the one part a block cannot carry (a pod's lights are not block light), so `DrawSources` holds it, and only counts it while the block still stands ([ADR 0078](../adr/0078-draw-sources-are-the-one-place-thrown-things-speak-to-creatures.md)).
-- The decoy's hook is `DrawSources.noiseTarget(level, from, drillAt)`: `Drifter.steer` calls it, so the decoy is on sale (#975); the Listeners and the Hush add their own call when they land.
+- The decoy's hook is `DrawSources.noiseTarget(level, from, drillAt)`: `Drifter.steer` calls it, so the decoy is on sale (#975); the Hush makes its own (#920), and the Listeners add theirs when they land.
 - A flare that finds no footing goes out and is given back, with a message: a throw into a flooded bore is a lesson, not a loss.
 - Friendly fire is deliberate. A thrown charge hurts the thrower and their own charter's crew (the fuse and the GET CLEAR bar warn them), and other players only where the server allows PvP. It never hurts a pod that another charter owns; an unowned pod and one of the thrower's charter are hurt as the pod's own charge hurts them.
 - A thrown charge clears rock only where its column holds Densestone, the pod's own rule, kept in one place in `PodCharge`: otherwise a $65 throw would be dynamite that outranges the seat.
@@ -3588,9 +3588,9 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Steps.** Layer 3's fill, lining and growth stand in decoration steps no other biome uses, so they reseed no feature of layers 1 and 2 ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)'s amendment), and its growth and lining never write outside their own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)).
 
-**Tuning knobs.** The noise in `campaign.json` (column threshold 0.40, 0.62 in the Quiet; shelf thickness and holes), `line_hollows.json` (`depth`), `groove` in the two basalt blockstates (`GROOVE` in `tools/layer_concepts/make.py`), the glowcap counts in `glowcaps_<zone>.json`, the fills in `fill_<zone>.json`, `LayerTuning.glowcapLight`.
+**Tuning knobs.** The noise in `campaign.json` (column threshold 0.40, 0.62 in the Quiet; shelf thickness and holes), `line_hollows.json` (`depth`), `groove` in the two basalt blockstates (`GROOVE` in `tools/layer_concepts/make.py`), the glowcap counts in `glowcaps_<zone>.json`, the fills in `fill_<zone>.json`, `LayerTuning.glowcapLight`, and the giants' looks in `tools/fungus/make.py` (`GLOW`, `ROOTS`).
 
-**Look calls.** The user picked from the concept stills (#1147): the shipped fog, glow, ambient light, bare Quiet and cold basalt with lava kept in the rock stay; the spore gas is the denser haze. The giant fungi grow mixed ([#1202](https://github.com/pkeppeler/deepcharter/issues/1202)): great stalks, parasols and spire clusters, weighted per zone. The Garden grows all three forms, the Spore Fields mostly spires, and the Quiet lone parasols, with some spires and no great stalks. Each giant stays inside its own chunk, at most 15 blocks across, and glows: a parasol's rim and gills, a spire cluster's tips. Drifters and Overgrowth are #975 and #976.
+**Look calls.** The user picked from the concept stills (#1147): the shipped fog, glow, ambient light, bare Quiet and cold basalt with lava kept in the rock stay; the spore gas is the denser haze. The giant fungi grow mixed ([#1202](https://github.com/pkeppeler/deepcharter/issues/1202)): great stalks, parasols and spire clusters, weighted per zone. The Garden grows all three forms, the Spore Fields mostly spires, and the Quiet lone parasols, with some spires and no great stalks. Each giant stays inside its own chunk, at most 15 blocks across, and glows: a parasol's rim and gills, a spire cluster's tips. A parasol's gills are dark between and brightest at the rim, and dim veins of the same cold light run down its stem from the cap to the ground ([#1329](https://github.com/pkeppeler/deepcharter/issues/1329)). Drifters and Overgrowth are #975 and #976.
 
 **Open questions.** The Garden and the Spore Fields borrow layer 2's drone and music until layer 3 has its own; the Quiet is silent on purpose.
 
@@ -3639,7 +3639,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **Crate caves.** Each zone tries for crate caves, with more places the more of it is water, since a cave needs solid rock round it, so each zone holds about as many as layers 2 and 3 do (21, 21, 17 and 23 deep crates in 36 chunks, `OrePlacementTest`). A crate cave is carved only in solid rock, and water is not, so every one is a dry, sealed room in the drowned rock until a bore opens it. Its crates roll `deep_layer_4.json`: layer 3's table with a survey slip in 50% and a tier 3 unit in 12%, since the unit ladders stop at tier 3.
 
-**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and no creatures: the limpets (#921) and the Undertow (#922) key on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
+**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and one creature, the [limpets](#limpets-and-the-operators-arm-921-a): they key, as the Undertow (#922) will, on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
 
 **Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
 
@@ -3765,7 +3765,7 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 **The ladder.**
 1. **By hand.** Keep out of the water, or keep the dive short: a leaking cab gives the crew 30 s of air before drowning starts, and the HUD names the leak the moment a rider's head goes under. Leaving the water stops the cost; a repair at the colony stops a hull leak.
 2. **The hull track.** Each hull tier seals the cab to a pressure rating, the same axis the outposts and the suit read (`RatingTuning`). The stock hull, and every hull a Mole can fit, holds pressure 2: all of layer 3. Tier 3, a Prospector's best, holds 3; tier 5 holds 4 and tier 6, the top, every depth.
-3. **Mastery.** A later chassis (the Badger, the Crawler that leans to armour against pressure) takes the tiers that seal the deep caverns. Limpets (#921) later attack this seal: they crack it, so a sound hull leaks where they cling.
+3. **Mastery.** A later chassis (the Badger, the Crawler that leans to armour against pressure) takes the tiers that seal the deep caverns. [Limpets](#limpets-and-the-operators-arm-921-a) attack this seal: each cracks one level off it.
 
 **The rules.**
 - **A sealed cab.** While the seals hold, every rider whose head is under water keeps a full breath (the pilot and a crew seat alike; the rule keys on the pod, not the chassis). Seals are passive: a stranded pod or one with no power seals as well.
@@ -3792,7 +3792,6 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 **Open questions.**
 - The readout's OVERLOADED: FALLS LAND HARD line and the SINK gauge's free-fall sums (`HardLanding.freeFallSpeed`) count a fall as in air: in water a fall never lands hard, so they overstate the danger there.
 - Whether a pod should sink slowly in water (a `PodEvents` hook would be needed), and whether it should be buoyant when its bay is empty.
-- Whether a leaking cab should also cost the hull, as CREATURES' limpets do ("leaks first, then pressure damage").
 
 **Cues (#2171).** The leak has a sound of its own, `pod.cab_leak`: water gushing into a small space, so it is never taken for the sounder's seep hiss. As the air line turns red, `pod.air_low` taps three times on a hollow air bottle. Both go to the pod's riders only, at their ears: the water is coming into the cab, and a player outside has nothing to act on. They sit on the UI slider with the pod's other warnings (the hull and fuel alarms), so turning creatures or the engine loops down does not lose them. Each plays again only once its cause has been gone for `cueQuietSeconds` (10 s), so a pod bobbing at the surface cues once.
 
@@ -3878,9 +3877,9 @@ Every style is in the game, and no two layers use the same pair: layer 1 drifts,
 | Prospector's Run | cold slate-blue | The deep's light reaching up toward layer 3's blue-black |
 | The Garden | cold blue-black (the basalt core's home colour, as layer 3 always looked) | The user's pick of cold basalt (#1147) |
 | The Spore Fields | a spore-teal cast | The zone of the spore haze and the most gas pockets |
-| The Quiet | drained grey with a cold violet edge | The silent hall: colour leaves the rock as sound leaves the air |
+| The Quiet | drained grey with a cold violet edge (`767CC0`) | The silent hall: colour leaves the rock as sound leaves the air |
 
-Neighbouring zones are at least 40 apart in tint (of 441); on the scanner the texture scales that down, most in layer 3's dark basalt, so its zones read as a shift of cast more than a step, as the layer's darkness wants. The Quiet's drained grey sits close to the scanner's open-space colour, so the scanner barely tells it from a cavern: it is a colour for the world, seen in the lamp's light on a wall or a drilled face, more than for the scanner. Green shale out of layer 2's rows (layer 1's floor, layer 3's top beds) keeps its home colour. Layer 3's columns, a cavern's lining and a shaft's alike, are drawn in the Garden's basalt and take each zone's cast over it (`RockTint.columnCast`), so dug and lined rock read as one, on the scanner too (#2485).
+Neighbouring zones are at least 40 apart in tint (of 441); on the scanner the texture scales that down, most in layer 3's dark basalt, so its zones read as a shift of cast more than a step, as the layer's darkness wants. The colours are what the rock is multiplied by, not what it looks like: a lamp's light is warm, so the Quiet's tint is bluer than the drained grey with a cold violet edge that it reads as on a wall or a drilled face. The scanner has no lamp, so the Quiet shows bluer there than in the world, and its dark rock still sits close to the scanner's open-space colour: it is a colour for the world more than for the scanner (#2511). Green shale out of layer 2's rows (layer 1's floor, layer 3's top beds) keeps its home colour. Layer 3's columns, a cavern's lining and a shaft's alike, are drawn in the Garden's basalt and take each zone's cast over it (`RockTint.columnCast`), so dug and lined rock read as one, on the scanner too (#2485).
 
 **Colour, not blocks.** The long gradient's drift is a render-time tint (`RockTint`), not intermediate rock blocks. The hardpan, the packed shale and the black shale are drawn in one neutral grey, and a client block colour multiplies it by a colour that moves in a straight line in RGB from one rock's colour to the next over a gradient, by the block's height. The switch between the two rock blocks is dithered over the same rows, and a block of either has the same colour there, so no speckle shows: only the colour moves, a channel at most 2 a row. The rocks are the same blocks as before (hardness, drill time, spoil, drops, tags), so no pacing moves. The scanner multiplies each rock cell's texture by the same function at the cell's height, so a wide scan shows the drift and a tier-1 slice, a few rows tall, barely does. An ore takes its host's colour (its model's host layer carries the tint). A rock outside its own rows (a placed one) and any other block keep their own colour. For ore, a blended block is its own host rock (a hardpan block is a hardpan host whatever the tint), and the ore tables follow the zone by height as before.
 
@@ -4084,6 +4083,10 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 - A Mole removed any way but a wreck holds its place for good. Nothing removes one today.
 - Should the hangar show where a wrecked Mole went down? The charter is told in chat when it happens (#67).
 
+## A scrap asks first (#2499, A)
+
+SCRAP ends a pod for good, so it asks, as the write-off does: a screen with the pod's serial, what drops, where the hold goes, what restoring it costs instead, and then two presses inside thirty seconds. For a Mole it says what the next one costs; for a Prospector or a Badger, that it is gone for good. A wreck restored or towed off between the two presses is not scrapped.
+
 ## The parts a scrap drops fit by hand (#2482, A)
 
 **Problem.** A scrap dropped the wreck's parts, and nothing took them: only a unit fitted by hand, no terminal buys a part, and Move Parts works between two standing pods.
@@ -4125,7 +4128,7 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig and tows only a wreck (reversed 2026-12-22: any pod, and no cap), with tiered fuel tanks and fuel managed as in any pod (2026-11-30).
 
-**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows any pod a Mole can tow, wreck or working, at one fixed load whatever that pod holds (#2276), under the same rules on whose pod it is. A member may buy any number of tugs (#2271), but a tug never keeps a due Mole out: four Mole places are kept from sales, and a Mole with no place moves a parked tug off one or takes it back for its price. A working pod loaded past its own climb limit is refused, so a tug is no freight lift. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
+**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows any pod a Mole can tow, wreck or working, at one fixed load whatever that pod holds (#2276), under the same rules on whose pod it is. A member may buy any number of tugs (#2271), but a tug never keeps a due Mole out: four Mole places are kept from sales, and a Mole with no place moves a parked tug off one or takes it back for its price. A working pod loaded past its own climb limit is refused, so a tug is no freight lift. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place. A tow falls behind only where it does not fit: while a loaded tow in the tug's own level is out of the cable's reach, the tug does not dock. It waits in the bay, and once it is on the ground it says how far back the tow is, with a chime and then again every ten seconds, until the pilot flies back for it or gets out and takes the cable off it (#2578). So a wide wreck never comes home through a bore only the tug fits.
 
 **Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $1,100), 17.5 (tier 3, $3,800, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank every built layer's (layer 3: 831 m, about 11.5 L). **A full fuel can does the same for $10:** 7 L and the can's 10 cover the round trip to every built layer's floor, and the can (8) with the tow (30) stays under the climb limit (50). So the console's write-off screen says to take one below layer 1, and the tow is the tenth it promises (`RescueTugTest`).
 
@@ -4172,7 +4175,7 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **The seats.** Three abreast in one wide cab (`PodRegistry`, the model's `seat_*` bones, [ADR 0127](../adr/0127-riders-sit-in-a-tub-on-seat-bones-and-the-prospectors-crew-sit-side-by-side.md)): the pilot on the left and the navigator on the right, as in a Prospector, and the operator between them, each 16 pixels, a rider's shoulders, apart. Seats are boarding order (`PodSeat`): the first aboard pilots, the second navigates, the third operates; when the pilot gets off, each moves up a seat. A rider steps out on its own side; the operator, on the middle line, on the left, as the Mole's pilot does.
 
-**The operator seat, until #923.** The operator's arm and charge launcher are #923's. Until they land, the operator's panel (`OperatorHud`) stands where the navigator's sonar scope does and says what the seat will work, so it never reads as a dead seat: "OPERATOR / ARM AND LAUNCHER NOT ISSUED / Will fire charges, work an arm." It wears the scope's look, so no theme keys are added, and is as wide as its widest line, so a seat with nothing to work takes little of the screen; its lines are in the scope's dim hint colour, so it does not read as an alert. The operator sees the scanner, as the navigator does, and none of the pilot's gauges or alarms.
+**The operator seat.** It fires charges: [The charge launcher](#the-charge-launcher-923-a). Its panel (`OperatorHud`) stands where the navigator's sonar scope does and wears its look. The operator sees the scanner, as the navigator does, and none of the pilot's gauges or alarms. A rider may take the seat while it is free ([ADR 0260](../adr/0260-a-rider-may-take-the-operators-seat-while-it-is-free-and-no-pod-is-left-to-fly-itself.md)). The attack button sends its manipulator arm to what is on the hull ([Limpets](#limpets-and-the-operators-arm-921-a)).
 
 **The wreck: a shrine in the Quiet.** One per world. `BadgerShrine.chunk(seed)` draws one chunk 96 to 192 blocks from the world's origin, at an angle the seed picks; the colony stands at the world spawn, near the origin, so the shrine is a walk across the Quiet's floor from the Conduit's shaft. The feature (`BadgerShrineFeature`) stands in layer 3's step 10 after the crate caves, where it sorts after every feature already there and so reseeds none of them (ADR 0015's amendment), and it runs after the fill, the lining and the growth, so it clears and builds on what they made; steps 0 to 4 run before them and step 9 is the surface's. It draws from the seed alone, never the decoration random, so a feature added later in the same step cannot move it. It writes only its own chunk, 3 blocks clear of its sides (ADR 0088). In the chunk's middle it clears an 8 by 8 floor, 7 rows high, and seals the shell round it:
 
@@ -4192,13 +4195,170 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Ladder.** The chassis is the mastery rung of the drill: a Badger's slab is wider and quicker than any part makes a Prospector's. The Prospector keeps a niche as the cheaper spare and the spotter.
 
-**Trade-offs.** The restore's price and the trip down to the Quiet; a wider ring of lining per step; a wider bore that lava and gas find more often; and the Hush (#920) over the wreck once it lands.
+**Trade-offs.** The restore's price and the trip down to the Quiet; a wider ring of lining per step; a wider bore that lava and gas find more often; and [the Hush](#the-hush-920-a) over the wreck.
 
 **Knobs.** `Chassis.BADGER` (seats, cap, size), `BadgerTuning.drillTimeShare`, `HangarTuning.restoreCosts` ("badger"), `BadgerShrine` (`MIN_RADIUS`, `MAX_RADIUS`, the offering), the shrine's layout in `BadgerShrineFeature`, the look in `tools/pod_concepts.py` and `pod/badger.json`.
 
 **Open questions.**
 - No Note leads to the shrine yet: a lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat. Until then the wreck locator is what finds it ([The wreck locator](#the-wreck-locator-1676-user-decision-and-a)).
-- Until #920 the wreck is reachable with no boss fight.
+
+## The charge launcher (#923, A)
+
+**Problem.** The Badger's third seat had nothing to work, and a pod could blast only under itself, on the face ahead or where a charge fell. A caved-in passage, a Densestone wall across a cavern or a drifter hanging in the way meant driving up to it or climbing out.
+
+**What it does.** From the operator's seat a right click with an explosive in hand fires it along the operator's view (`ChargeLauncher`). It flies as a thrown thing does, sticks to the first floor or wall and is a loose charge from there ([Explosives without a resting pod](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)): the same site, 2 second fuse, blast and cave-in as a dropped one, and the same things spared (the grained crust, lava, anything built). Ore in the blast is lost, as in every blast. Charges come from the operator's own pack at the store's prices.
+
+**The aim.** The panel names the charge in hand and how many are in the pack, and says READY with the distance, RELOADING, or why the shot would be refused. A mark stands in the view where the charge would land. The server makes the same sum when the button is pressed, so what the panel says is what happens, and a refused shot keeps the charge. The one difference: the server also refuses a landing in a chunk that does not tick yet, which the panel cannot know. The launcher's reach lies inside the lowest simulation distance, so that is only a chunk still loading:
+
+| The panel says | When | The cure, on the panel and in the bar |
+|---|---|---|
+| TOO CLOSE TO THE POD | the blast would reach the pod | aim farther off |
+| WON'T STICK TO A ROOF | it would hit the underside of a block | a wall or a floor |
+| NOTHING WITHIN 48 M (30 M from under water) | nothing to stick to within the launcher's reach | nearer rock |
+| SOMEONE IS IN THE WAY | a crewmate, an animal or another pod is in the line of fire, and would turn the charge back | past them |
+| THROWN BY HAND ONLY | a thrown charge is in hand | a flare, a decoy or an explosive |
+| NO FLOOR WITHIN 48 M (30 M) | a flare or a decoy reaches no floor in reach | aim lower or nearer |
+| NO DRY FOOTING THERE | a flare would land with no dry room to stand | open, dry floor |
+| NO DENSESTONE THERE | a blasting or shaped charge at plain rock | dynamite |
+| NO ROCK TO CLEAR | dynamite or plastic where no natural rock lies | natural rock only |
+| LAVA BEHIND IT | a shaped charge whose run ends on lava | a blasting charge |
+
+**It sees past the pod and holds still.** In the chase view the operator's camera stands over the pod, so the pod is not in front of the target. Where there is no room over it, under a low roof or in a bore, the camera goes to the launcher's sight, just past the hull along the view ([ADR 0169](../adr/0169-a-chase-view-with-no-room-behind-the-rider-goes-to-its-eyes-through-one-mixin.md)). The operator's view does not turn with the pod or settle behind it, as every other seat's does, and a shot does not carry the pod's speed. So a mark held while the pilot drives is where the charge lands.
+
+**Near is the pilot's, far is the operator's.** A charge that would reach its own pod is refused, so the launcher does not replace the charge set under the pod. The same goes for a shot at a creature beside the pod, which would drop back into reach. A pod that moves into the blast after the shot is hit, but always keeps 1 hull: the blast of its own shot never wrecks a crew, though the gas of a drifter it pops can still drain what is left. Everyone aboard is told to get clear for as long as the pod is in reach.
+
+**Against creatures (A).** A fired charge that strikes a creature takes 6 health from it: it pops a drifter (4) and ends a Retained (12) in two. It is then spent even where it finds nothing to clear, and the bar says what it hit and what stopped it, or a blasting charge over plain rock would be a round that costs nothing. And every charge's blast, at rest under a pod, dropped, set by hand, thrown or fired, now harms the creatures in its reach by the rule a hull has, 8 at the blast and less with distance. [Drifters](#drifters-and-the-alarm-973-a) had promised that since #973 and it was not so. The Retained do not feel a blast, by their own rule. A drifter popped raises the alarm, as any kill does.
+
+**Alone, or two.** A lone pilot lands, takes the seat from the pod's screen, fires and takes the controls back. Alone at the launcher they keep the pod's gauges and alarms. Two players are a pilot and an operator, and they can change over in flight.
+
+**Heard and seen from the seat.** A charge's blast carries 64 blocks, past the launcher's reach, and is no louder beside it than before.
+
+**What it costs, and why it is no cheap drill.** A shot costs what the same charge costs dropped, and clears the same cells:
+
+| Charge | Price | Clears into a floor | A block costs |
+|---|---|---|---|
+| Dynamite | $120 | 9 of natural rock (its cube's other rows are the air over the floor) | $13.33 |
+| Plastic explosives | $400 | 50 of natural rock | $8.00 |
+| Blasting charge | $60 | 16, only where Densestone lies among them | $3.75 |
+| Shaped charge | $175 | up to 48, Densestone only | $3.65 at best |
+
+The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger's slab of 16 blocks that takes as long as 30 s costs 2 litres, $2 at the pump and $4 at an outpost, 12 to 25 cents a block. The cheapest shot at plain rock is 30 times that, and the two cheaper ones work only on Densestone, which the drill refuses. (Worked out from `PodTuning.Fuel` and the prices, not measured.) Every blast destroys the ore in it, so a shot gathers nothing: $0 of ore for a dollar of charge in every zone, where the balance model's dives bring home $0.60 (Prospector's Run) to $73 (the Topsoil Claims) for each dollar spent. What the launcher sells is reach.
+
+**Under water** (#2469) a fired round, charge, flare or decoy, keeps 0.95 of its speed each tick, against a thrown one's 0.8, and carries about 30 blocks where a throw carries 9: layer 4 is flooded, and the seat has to work there. A shot from a submerged muzzle reaches 30 blocks, and the refusal names that figure; a dry muzzle's reaches 48 whatever water the shot then crosses. No current moves a fired round. The panel's sum is the flight's, through the surface both ways. A decoy rings where it lies under water; a flare would drown there and is refused. What a thrown thing does is unchanged.
+
+**Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, in water 0.95 a tick and 30 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
+
+**Closed (#2469, A).** Water is kinder to a fired round than to a thrown one: it carries about 30 blocks, above.
+
+## Limpets and the operator's arm (#921, A)
+
+**Problem.** Layer 4 had water and pressure and nothing living in it, and the Badger's operator had one tool. CREATURES gives the layer the limpet: a stone-shelled thing of the Sleeper's that comes to a drill's heat, seals onto the hull where the cutter cannot reach it, and works at the seals. It is the first creature that needs the third seat, so the manipulator arm arrives with it.
+
+**What a crew meets, in order.**
+
+| When | What happens | What they see and hear |
+|---|---|---|
+| After 8 s of drilling under water in layer 4 | A drill draws one: 1.2 a minute of drilling in the Seep, 1.5 in the Drowned Road, 1.8 in Black Water, 2.2 in the Basin | nothing yet |
+| It stirs, 3 s | A lump of the rock 8 to 16 blocks off, with a way through the water to the drill, lifts and shows a pale rim | stone grinding, and "Stone stirs near. Stop drilling 10 s and it gives up." |
+| It swims, 3 blocks a second | Its foot comes first. If the drill is quiet for a second it hangs where it is, and after 10 s it gives up | the lit rim in the dark; the navigator's ping reads it as something that moved |
+| It seals on, on the back, a side or the roof, wherever open water lies beside the hull | No cost | three knocks through the hull for everyone aboard; the readout "LIMPETS 1: SEAL CRACKS IN 30 S" with the nearest cure and its keys under it; the first time ever a chat line with all of them, and the handbook page |
+| 30 s later (60 s for a crew's first) | The seal under it cracks | the knock again; "SEAL CRACKED: CAB LEAKS", the cab's own air line, and "HULL EATEN IN 30 S", or the next crack where that is sooner |
+| 30 s after the seals first fall short of the depth | The water presses in: 1.5 hull a second for each crack that leaves them short | the knock, and "LIMPETS 1: WATER EATS THE HULL" |
+| The last one goes | A crack goes with its limpet | "The limpet is off. The seals hold again." |
+
+The action bar lies over the pod's readout, so a rider who sees the readout gets the settling, the cracks, the count and the pressing from the readout and the knock alone, and the other seats get them in the bar.
+
+**One rule for the leak.** A crack takes one level off the pressure the hull's seals hold (`PodSeals.seal`), and the leak, its air and its cues are the cab's own ([The pod under water](#the-pod-under-water-2163-a)). So a better hull has cracks to spare. Layer 4 asks pressure 3:
+
+| Hull | Its seals hold | In layer 4 with no limpet | Cracks before it leaks |
+|---|---|---|---|
+| stock to tier 2 | 2 | leaks already, for the depth | it leaks as before, and each crack costs hull |
+| tiers 3 and 4 | 3 | sealed | the first |
+| tier 5 | 4 | sealed | the second |
+| tier 6 | 5 | sealed | the third |
+
+No chassis built takes a hull past tier 4, so today the first crack always leaks there; `LimpetTest` tries a seal to spare in layer 3, which asks less. Only cracks that leave the seals short cost hull, and the 30 s run from when they first do, so a second crack on such a hull gives them too. Coolant and the heat shield answer lava and do nothing here.
+
+**Off again.** The readout names the way nearest to hand.
+
+- **The operator's arm.** From the Badger's operator's seat the attack button sends it: 1 s to the limpet that has been on longest, 2 s until it can go again, at no cost. While there is one on the hull the operator's panel is the arm's: how many, the seconds to the next crack, which side the arm takes next, the button, and the corners of a box round it. With none, the panel and the button are as they were.
+- **Stop drilling** while one is still on its way: after 10 s it gives up. That works in every zone, with any pod.
+- **A hand on foot** has one off the hull in one pull. None settles but where open water lies beside the hull: in a bore that is the roof, where the pilot climbs out onto it. It keeps its spot, so a pod that bores on with one on its side or back shuts it in between the hull and the rock, where no hand gets at it. Then the gauges say "NO ROOM TO PULL IT: BACK OUT" in place of "GET OUT AND PULL", until the pod is out in the open again. A pod with no power can neither sprint nor climb, so it is told to pull where a hand has room and "NO ROOM TO PULL IT: REFUEL" where none has. A stock suit has 39 s there. From a seat it is out of reach.
+- **Leave the water,** and all of them let go after 3 s. Water never rises in layer 4, but it runs down a bore, so a pod's shaft is dry only down to the first cavern it opened. Measured in 80 bores through real terrain (`CaveSurvey.air`), for a stock engine, unladen, at 7 blocks a second:
+
+| Zone | Rows of a bore that are wet | Rows up to dry air (10th, 50th, 90th of 100) | Climb |
+|---|---|---|---|
+| The Seep | 77% | 5, 25, 45 | 1, 4, 6 s |
+| The Drowned Road | all | 56, 81, 107 | 8, 12, 15 s |
+| Black Water | all | 120, 145, 171 | 17, 21, 24 s |
+| The Basin | all | 184, 208, 232 | 26, 30, 33 s |
+
+  So the readout names it only where open water leads straight up to air within 48 rows, and how far that is. Elsewhere it says to get out and pull.
+- **A hot hull.** With a radiator fitted, a sprint runs the engine's heat out through the plates and all of them let go: after 8, 6, 5, 4 and 3 s for tiers 1 to 5. The stock radiator cannot. It burns what a sprint burns and nothing more. In a bore as wide as itself a pod cannot sprint: there the same keys race the engine with the drill off, for the same fuel (`PodSprint.races`): at the rock's face the pod is held, partway along a sideways tunnel it drives on at its cruise.
+
+**On foot.** One on its way to a pod turns to a person in the water within 5 blocks, and a block dug by hand under water counts as 2 s of drilling. It sits on the front of the suit, where they can look down at it. After 4 s it cracks the suit's seal and the suit drains twice as fast; the gauge says why. Three pulls of their own hand, by the attack or the use button, have it off, one of a crewmate's, or leaving the water, or getting into a pod.
+
+**The ladder.** By hand: stop the drill, climb out, or get out and pull. A part: the radiator, and the hull's better seals. Mastery: a crew with an operator goes on drilling.
+
+**What it is not.** No kill: a hit on its way makes it shut and sink, so it raises no alarm, pays nothing and drops nothing. A blast shuts one on its way as a hit does; neither it nor a launched charge moves one that is sealed on, and the hull pays only what the charge costs it anyway. It never touches the fuel, the cargo or a block. A parked pod with nobody aboard is as its crew left it, for however long, and a wreck has none. Nothing comes on Peaceful or with `spawn_mobs` off.
+
+**What it costs the server.** Each pod and each digger counts its own drilling, and a roll falls once in 5 s of it, so nothing runs for a pod that waits. When a roll comes up, the water is followed out from the drill once, each cell of it at most, to 16 blocks: 3 to 4 ms measured in a cavern of some 5,000 cells once the server is warm, and at most 17,000 cells in open water. That also keeps one from starting in water behind the rock, from which it could never arrive. One comes to a pod at a time, at most three sit on a hull, and at most 6 are on their way within 48 blocks, whoever drew them.
+
+**State.** What is on a hull is `PodLimpets`, on the pod: saved, crossing a breach with it, gone with a pod that is given up. What is on a suit is `SuitLimpet`, on the player: saved, not kept across a death. The creature on the hull is only their body, and is made again where it is missing. How the arm swings is not saved.
+
+**The look.** A ridged cone, which reads as a lump of the rock until it moves: the user's pick on [#921](https://github.com/pkeppeler/deepcharter/issues/921), out of three. `tools/limpet.py` writes it.
+
+**What they cost a dive.** The balance model meets them (`Hazards.limpets`, `BalanceModelTest`). Its best pod drills for about half a minute of a dive in layer 4, so the first numbers, 20 s of grace and one every two minutes, would have let nearly every dive pass with none. With these a dive draws 0.5 of them in the Seep and 0.75 to 0.92 below it, rolled as the game rolls. The model has each waited out with no radiator, and sprinted off with one, so it costs time and a little fuel, and no hull:
+
+| One player, best main parts | Before | With limpets | Pay a minute |
+|---|---|---|---|
+| No radiator: they stop the drill 10 s for each | 167 to 184 s a dive, $10,500 to $19,200 | 3.0 to 3.9 s more, less than $1 | 1.8 to 2.1% less |
+| Radiator tier 2 | 194 to 211 s, $13,400 to $26,200 | 2.4 to 3.7 s more, $1 | 1.2 to 1.7% less |
+| Radiator tier 4 | 217 to 276 s, $16,100 to $36,700 | 2.0 to 3.6 s more, $1 | 0.9 to 1.3% less |
+
+Everything of layer 4 is bought a minute later at most: after 359 minutes for one player, not 358, and after 359 with or without them for a crew of four with a pod each. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. The averages hide that nine dives in ten turn back early there: a dive in the Basin that goes its whole length meets 0.92 of them and gives 10 s for each, about 5% of its time. Only a pod that bores without a pause pays more, 22 s of waiting for each minute of drilling in the Basin, and no dive of the model does that.
+
+**Left alone.** On a stock Mole, the weakest pod there is, `LimpetTest` measures 124 s from the knock to the wreck with one limpet and 80 s with three that knock at once, 30 s more for a crew's first. The gauges name a cure from the knock on, so all of it is left to act in. That Mole's cab leaks at this depth with no limpet too, so its crew has its own air to think of first.
+
+**Two pods.** A limpet goes for the pod whose drill drew it, and only to a person in the water within 5 blocks instead. A pod with nobody in it draws none and gets none, even when it is the nearer.
+
+**Decisions (A).**
+- The arm takes the limpet that has been on longest and needs no aim. From the chase view a limpet is behind the pod's own hull as often as not, so an aim would ask for a camera and not a decision. The operator's choice is the seat, the moment and the order against a shot.
+- The panel is the arm's while there is something on the hull, even with a charge in hand. The use button still fires it.
+- They come to drilling alone. Convoy Nine and Hal's Mole are not built yet: whoever builds them keeps limpets from appearing there, in `Limpets.rocks`, as nothing hunts near them.
+- A limpet does not raise the Sleeper's alarm. Nothing kills one, and the alarm is for killing.
+
+**Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.
+
+**Open questions.** Whether a sprint should heat a hull at all with the stock radiator, slowly; whether the arm should be aimed once the Undertow (#922) gives it more to take.
+
+## Flare and decoy rounds (#2469, A)
+
+**Problem.** The launcher cleared rock and hurt what it struck, and did nothing about what a charge is the wrong answer to: the Retained and the Tallies, which want the dark, and what comes to the drill.
+
+**What it does.** From the operator's seat a right click with a flare or a decoy in hand fires it (`ChargeLauncher`). The rounds are the thrown items at the thrown prices ($12, $25): no new item, recipe or price, so the balance model reads the same. From the muzzle on it is the thrown one (`ThrownKitEntity`): it lands on the top face of a block, a wall, a roof or anyone in its way turns it back and it drops, and it lights or rings for the thrown time with the thrown reach. So everything that reacts to a thrown one reacts to a fired one, through `DrawSources` and the flare's block light, and a creature added later needs no launcher code.
+
+| Family | Flare round | Decoy round |
+|---|---|---|
+| Moloch's: the Retained, Tallies | none takes hold of a pod or person within 10 blocks of it; it frees no one already held | nothing: they want the dark |
+| The Sleeper's: drifters | nothing | they head for it instead of the drill, within 40 blocks |
+| The Sleeper's: the Hush | the shot itself is a report it hears | the shot, then the decoy: it comes down on the noise |
+
+**The aim.** The panel names what is loaded and what it does where it lands (NO GRABS IN 10 M, LURES 40 M), the distance to the landing with the turns counted, and how long it burns or rings. A shot that would be wasted is refused and keeps the round: no floor within the launcher's 48 blocks, or a flare with no dry footing. A decoy rings under water. There is no blast, so nothing is too close, and a flare at the pod's own feet is a fair shot.
+
+**Against a tower.** A tower turns Moloch's things away; a flare only means that none takes a new hold near it, and frees nobody already held. The difference is what a tower is for.
+
+**Under water** the refusals for reach say that the water cut it.
+
+**Your own pod.** A fired flare or decoy never strikes the pod that fired it, so a round turned back by a wall beside the pod still lands on the mark. The Retained and the Tallies test the light at the pod, so the panel says whether a flare's landing COVERS POD or leaves the POD OUTSIDE its 10 blocks. That is a warning, never a refusal: a far flare can cover a friend on foot.
+
+**A chunk still loading** takes no shot; only the server knows it, and says so.
+
+**The reload** is the launcher's: one shot of anything holds up everything it takes for 1.5 s.
+
+**A choice made (A).** A thrown charge stays a thing for the hand: the launcher's explosives already do its work, and a third kind of charge in the seat would only be a worse blasting charge.
+
+**Tests:** `LauncherRoundsTest`, `OperatorLauncherClientTest`.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
 
@@ -4248,6 +4408,8 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 - A found wreck reads YOURS, UNOWNED or OTHER CREW in words, not only colour, and under it MOLE, PROSPECTOR or BADGER when the kind is known. A wreck whose saved parts cannot be read is OTHER CREW. Of two equally near, the one at the lower block position is pointed to.
 - Tier 2's hold lines name the two best kinds (ore by what it sells for, then anything else by count), then `+N MORE KINDS`, or HOLD EMPTY, or HOLD UNKNOWN for a wreck never seen. The hold is the bay, the hopper and the rack: what a salvage gives anyone, not the crew's packs. A long name wraps.
 - A wreck on this pod's own cable is skipped: it is the one being brought home, so the needle points to the next.
+- A wreck within the hangar console's reach, the distance RESTORE works at, is at home and skipped, whoever owns it (#2573). One towed past that distance is found again. The answer comes from the block the wreck stands in, so a wreck at rest does not change it.
+- An unowned wreck on another crew's cable is skipped: that crew is bringing it in. If the pod towing it is itself a wreck, nothing is being brought in, and it is shown. A pilot's own wreck stays shown. The cable is read only while both pods are loaded.
 - A short high ping (the scanner's ping sound at pitch 1.6, above the sonar's) plays at the pod when a reading first finds a wreck, if anyone is aboard. Otherwise the panel is passive.
 - On foot there is no panel: the locator is a pod part, and the suit has no instrument for it.
 - The reading syncs to every client tracking the pod, not only its riders. Fabric's sync predicates are evaluated when tracking starts and on a change, so a riders-only one would leave a player who boards later with nothing until the next change (the sonar's finding, above). A reading is a few bytes, sent at most once a second and only when it changes.
@@ -4276,6 +4438,56 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 **Knobs.** `HangarTuning.repaintPrice`; the colours in `theme/pod.json`.
 
 **Open questions.** Chat and action-bar lines name pods in plain text, since the server does not know the theme's colours; a pack-independent tint would need the colours on the server.
+
+## The Hush (#920, A)
+
+**Problem.** The Badger lay in its shrine for whoever walked up with a tow line. CREATURES section 6 sets the Quiet's boss over it: a pale membrane across the cavern's roof that hears, lowers toward the loudest thing and crushes what it reaches. It is the first boss, so it also has to teach what a boss is here: driven off, never killed, and a gate on the ladder, not on the depth.
+
+**The skin.** It has no blocks and no entity. `HushShape` is a height over every column of the Quiet, the same numbers on the server, which decides what it touches, and on the client, which draws it: tendons on a jittered lattice, a sag between them, and a lobe drawn down out of it. It hangs a mean 48 rows over the zone's lowest row, about 29 over the shrine's floor, because the Quiet's fog closes at 48 blocks: a skin at the roof, 62 up, would never be seen. It is over the whole Quiet. A pod or a person passes through it where it rests. It is drawn only where the cavern is open: about 4% of its height is basalt column, and a shaft or a small room dug in one shows none of it, but a lobe that comes down is always shown.
+
+**What it hears.** Every noise in the Quiet shows as a ripple across the skin over it, seen and heard from the floor, stronger and longer the louder it is, whether or not the Hush is awake, so a crew has seen what ripples before anything comes down.
+
+| Noise | Loudness |
+|---|---|
+| A step (none for one who sneaks or stands) | 6 |
+| A sprint | 18 |
+| A block broken by hand | 24, for a second |
+| A pod under its pilot's hand | 26 |
+| A cut at the growth | 30 |
+| A bolt driven or fired, a launcher's shot, a pod that crashes | 40, for 2 s |
+| A pod that tows | 44 |
+| A drill | 50 |
+| A decoy, a tether's winch | 60, and before all of these |
+| A sonar ping | 90, for 3 s: over all but a decoy and a charge |
+| A charge of any kind, a gas pocket | 100, looked for over 8 s, and before a decoy |
+
+Silent: sneaking, standing, falling, placing blocks, a flare, an idling pod.
+
+Each block across the floor from the tip takes 0.4 off. It goes to the loudest that is left, faster the louder it is: at a decoy's loudness 5.6 blocks a second across and 3.4 down, at a step's about 40% of that. Rock over a noise stops it: it comes down onto the rock.
+
+**What it does.** Its tip holds what it reaches. A person is slowed to a crawl, and after a second and a half loses 1.5 health a second (a step out of its reach and back within two seconds buys no new wait); a pod is pinned, and loses 3% of its hull a second. It lets go when it has heard nothing for 2.5 seconds: stand still, or take your hands off the controls. It says so, and hears nothing for three seconds more, so that the freed can get away. A pod it let go of, or was driven off, in the air is set down slowly until it lands or climbs, so hands off never costs a fall, nor does logging off in its hold. Nothing is lost before it has said "It is over you", with its sound, and closed.
+
+**The ladder.**
+1. By hand: silence. Sneak, stand still, let go of the keys.
+2. The thrown kit: a decoy draws it off, but sound dies under it, so it smothers one it has lain on for 8 seconds. A charge set far off calls it away; one within 5 blocks of its lowered body makes it recoil, up and deaf for 20 seconds.
+3. The Badger's operator (#923), who fires charges at range, for the crews who come after: the first Badger is won by hand.
+
+**The Badger grown in.** Eight strands run from the wreck up into the skin. Each takes 5 blows on the wreck, from anyone on foot, one every three quarters of a second for each person. A grown-in wreck takes no line (`PodTowing.Refusal.GROWN_IN`). The first cut wakes the Hush.
+
+**Once for a charter.** Whether it is awake and how much is cut are the wreck's own saved state (`PodGrowth`), and the charters that are done with it are the world's (`HushData`). So whoever dies, leaves or logs out, whatever pod is wrecked under it, and however often the server stops, the same wreck lies there, as cut as it was, for that charter or the next. It ends when the Badger leaves the Quiet, up or down: every charter with someone in the Quiet within 72 blocks of it, and the tower's, is done with it. A world whose Badger left the shrine before this, or was handed out by a later start, has no growth and wakes nothing.
+
+**Scaling.** One charge drives it off one person with one pod. It counts who is in the Quiet, not a crew in the Spore Fields above. Each pod past the first asks half a charge more and each person on foot past the first a quarter, both counted to 8.
+
+**Trade-offs.** The cuts are loud and take 30 seconds alone; decoys cost $25 each and buy about 15 seconds. Silence costs air: a stock suit lasts about a minute and a half in the Quiet, and a pod's seat fills it in 12 seconds. Leaving is up through the skin, so the tow has to be timed against a recoil or a decoy.
+
+**Pacing.** *Measured*: `HushSoloTest` plays it with one mock player, a Prospector and store goods alone. It cuts, throws, hooks the tether and flies by the items and the pod's keys, but the test teleports it between those places instead of walking it there: 45 seconds, 3 decoys and 1 charge ($140), nothing lost. That player never misses, never looks for anything and starts beside the wreck. *Modelled*: a person needs two to three times that, near the three minutes and $230 the thrown kit was priced for ([The thrown kit](#the-thrown-kit-985-a)).
+
+**Knobs.** `HushTuning`; the look in `theme/hush.json` and `tools/hush.py`; the sounds in `tools/sounds/recipes.py` (`hush_*`).
+
+**Decisions (A).**
+- No entity and no blocks ([ADR 0262](../adr/0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md)): the cost does not grow with the cavern.
+- The passive listener hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
+- It pays nothing but the Badger.
 
 ## Passive listening (#1028, A)
 
@@ -4553,7 +4765,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Night vision (A).** It helps you see built layers and does nothing for the dark. It lights rock and ore as far as the fog lets you see, and leaves every fog under the surface as it looks without it. The surface keeps vanilla's night vision. No layer looks different without it. The rule and the options weighed: [ADR 0248](../adr/0248-a-biome-says-how-much-of-night-visions-fog-lift-it-keeps.md).
 
-**Water (A).** The surface's water fog is Topsoil Claims' `#1d1700`; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four tints are in the Drowned Deep's table. Under water in a biome of ours, vanilla's mote takes the biome's tint (#2453).
+**Water (A).** The surface's water fog is Topsoil Claims'; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four tints are in the Drowned Deep's table. Under water in a biome of ours, vanilla's mote takes the biome's tint (#2453).
 
 | Where | Water tint |
 |---|---|

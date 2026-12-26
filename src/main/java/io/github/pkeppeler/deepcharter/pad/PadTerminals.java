@@ -11,12 +11,14 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /** The pads' buttons: a trip from the fuel pump or the Hoist House, and a plate sold at the Hoist House. */
@@ -32,12 +34,24 @@ public final class PadTerminals {
     /** The owner charter's UUID, as a string. */
     public static final String OWNER_KEY = "owner";
 
+    /** The trip, whose page names who carries what. */
+    private static final TerminalAction SENDING = new TerminalAction() {
+        @Override
+        public Optional<Component> run(Context context) {
+            return send(context);
+        }
+
+        @Override
+        public Component pageLine(ServerPlayer player, Component refusal) {
+            return PadTravel.pageLine(player, refusal);
+        }
+    };
+
     private PadTerminals() {}
 
     static void init() {
-        TerminalActions.registerRefreshing(
-                TerminalTypes.FUEL_PUMP, SEND, OutpostAccess.guarded(PadTerminals::send), PadTravel::pageLine);
-        TerminalActions.registerRefreshing(PadRegistry.HOIST_HOUSE, SEND, PadTerminals::send, PadTravel::pageLine);
+        TerminalActions.register(TerminalTypes.FUEL_PUMP, SEND, OutpostAccess.guarded(SENDING));
+        TerminalActions.register(PadRegistry.HOIST_HOUSE, SEND, SENDING);
         TerminalActions.register(PadRegistry.HOIST_HOUSE, BUY_PLATE, PadTerminals::buyPlate);
         TerminalFeatures.register(TerminalTypes.FUEL_PUMP, PadView.STREAM_CODEC, PadTravel::view);
         TerminalFeatures.register(PadRegistry.HOIST_HOUSE, PadView.STREAM_CODEC, PadTravel::view);
@@ -73,6 +87,7 @@ public final class PadTerminals {
             return Optional.of(refused.get().message());
         }
         context.player().getInventory().add(new ItemStack(PadRegistry.PLATE_ITEM));
+        Terminals.say(context.player(), Terminals.packed(context.player(), PadRegistry.PLATE_ITEM));
         return Optional.empty();
     }
 

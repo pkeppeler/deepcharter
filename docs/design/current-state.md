@@ -401,13 +401,13 @@ These stills use night vision.
 
 | Kind | Layer and zone | Source | Size (blocks) | Made of | Look now |
 |---|---|---|---|---|---|
-| Topsoil shaft | 1, Topsoil Claims | `StructureKind.java:21` | 3 x 3, full zone height | Stone-brick floor and collar, oak plank collars every 8, a ladder, a candle niche with Note N05 | A square shaft with a ladder |
+| Topsoil shaft | 1, Topsoil Claims | `StructureKind.java:21` | 3 x 3, full zone height | Stone-brick floor and collar, salvage-timber collars every 8, a ladder, a candle niche with Note N05 | A square shaft with a ladder |
 | Benches shaft | 1, Stone Benches | `:28` | as above | as above, Note N06 | as above |
 | Deep shaft | 1, Deep Claim | `:35` | as above | as above, Note N07 | as above |
-| Gallery | 2, Upper Levels | `:45` | 27 x 5 x 4 | Cobblestone floor, a rail, oak-fence props with plank caps, raw-iron blocks, rubble at one end, a black-concrete board with Note N08 | A collapsed mine gallery |
+| Gallery | 2, Upper Levels | `:45` | 27 x 5 x 4 | Cobblestone floor, a rail, timber-post props with salvage-timber caps, raw-iron blocks, rubble at one end, a black-concrete board with Note N08 | A collapsed mine gallery |
 | Punch clock | 2, Shift Change | `:81` | 17 x 17 x 5 | Polished-andesite floor, two rails, stone-brick pillars, bookshelves, an iron-block clock with a sea lantern, Note N09 | A square station hall |
-| Rails | 2, Prospector's Run | `:106` | 65 x 5 x 4 | Coarse-dirt floor, one rail with gaps, oak-log and plank timbering every 8 | A long timbered drift |
-| Wreck | 2, Prospector's Run | `:155`, `ProspectorWrecks.java` | 41 x 19, roof 4 to 9 high (#1678) | Green-shale floor; a breach chimney with a rubble heap and hanging chains; the rail line it fell across, cut; a blackstone furrow between rubble ridges to the wrecked Prospector at hull 0; the rubble bank it stopped against; four of its caged lamps shaken loose; its hold split open (goldium or platinium ore, one or two deep crates); the crew's camp (an oak prop, Note N11 on a plank, a lunch pail on a cold scorch, two bedrolls, the locker barrel); torn plate and grating. Every site is dark but PROSPECTOR-0002's, which has one lamp lit, Note N10 on a plank and the cabin phonograph | A crash scar several times the pod's size, with the crew's camp |
+| Rails | 2, Prospector's Run | `:106` | 65 x 5 x 4 | Coarse-dirt floor, one rail with gaps, timber-beam and salvage-timber sets every 8 | A long timbered drift |
+| Wreck | 2, Prospector's Run | `:155`, `ProspectorWrecks.java` | 41 x 19, roof 4 to 9 high (#1678) | Green-shale floor; a breach chimney with a rubble heap and hanging chains; the rail line it fell across, cut; a blackstone furrow between rubble ridges to the wrecked Prospector at hull 0; the rubble bank it stopped against; four of its caged lamps shaken loose; its hold split open (goldium or platinium ore, one or two deep crates); the crew's camp (a timber-beam prop, Note N11 on a plank, a lunch pail on a cold scorch, two bedrolls, the locker barrel); torn plate and grating. Every site is dark but PROSPECTOR-0002's, which has one lamp lit, Note N10 on a plank and the cabin phonograph | A crash scar several times the pod's size, with the crew's camp |
 
 ![structure-topsoil-shaft-looking-down](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/structure-topsoil-shaft-looking-down.png?raw=true) ![structure-topsoil-shaft-note-niche](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/structure-topsoil-shaft-note-niche.png?raw=true)
 ![structure-topsoil-shaft-looking-up](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/structure-topsoil-shaft-looking-up.png?raw=true) ![structure-benches-shaft-looking-down](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/structure-benches-shaft-looking-down.png?raw=true)
@@ -504,7 +504,7 @@ Swap **(c)**.
 
 ### Hangar Console screen
 
-Source `client/hangar/HangarScreen.java`. Sells a bare Mole to a player who has none (the first is issued free), restores or scraps the nearest wreck, and writes off the player's own wreck for debt.
+Source `client/hangar/HangarScreen.java`. Sells a bare Mole to a player who has none (the first is issued free), restores the nearest wreck or scraps one after asking (#2499), and writes off the player's own wreck for debt.
 
 ![screen-hangar-console-online](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-hangar-console-online.png?raw=true)
 
@@ -512,7 +512,7 @@ Swap **(c)**.
 
 ### Contract Terminal screen
 
-Source `client/charter/terminal/ContractScreen.java`; the one terminal that is online from the start. Refusal text colour at `ContractScreen.java:48`.
+Source `client/charter/terminal/ContractScreen.java`; the one terminal that is online from the start. A refused press is told under the header on every terminal's page, in the `refusalColor` of `theme/crt.json` (`client/terminal/TerminalViewScreen.java`). A press that worked and shows nowhere else on its page (parts moved, a tug, a restore, salvage crates, the pump's reserve tank) is told in the same place, in the phosphor colour (#2534).
 
 ![screen-contract-terminal](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-contract-terminal.png?raw=true)
 
@@ -626,7 +626,7 @@ Only names and uses are given here. No audio is copied, played into a recording,
   notes (`hymn.chapter`, about four seconds) play to each online member when a handbook chapter's last directive is done (`handbook/HandbookEvents.CHAPTER_COMPLETED`, fired by
   `HandbookProgress.sweep`, never for progress already held on joining). The phrase is queued: it plays on the next tick at the earliest, not
   while a repaired machine's chord rings, and not at all if that player's hymn is still playing then (#1267).
-- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and the line running down `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
+- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, the operator's launcher `pod.launcher_fire` and arm `pod.arm_reach`, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and the line running down `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
   plastic), cargo (collect, jettison, full), fuel (low, refuel), repair (nanobots), breach (rumble), the roof bolt, the crashed lander coming down (`lander.fall`, heard 64 blocks off, #471), scanner (ping), UI (typewriter, hover, select, confirm,
   purchase, sale, error, refused), terminal (power on, online chord, teleport; a repair that brings a terminal online plays the power-on and the chord in the world where the repairer stands, `main/sound/TerminalSounds.java`, #1267), transmission (incoming, menace), alarms (fuel critical, hull critical), the suit (warning).
 - Music: `deepcharter:music.layer_1` plays in layer 1 and `music.layer_2` in layer 2, each every 600 to 1800 ticks, set in the dimension types; the shipped sound is three seconds of

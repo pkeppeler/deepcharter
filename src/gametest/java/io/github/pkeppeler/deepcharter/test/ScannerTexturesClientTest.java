@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest.HudShot;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
+import io.github.pkeppeler.deepcharter.test.support.LogGateMarkers;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestPacks;
@@ -60,6 +61,7 @@ public class ScannerTexturesClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
+        LogGateMarkers.assertStillLogged();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             OpenGround.prepare(context, singleplayer.getServer());
             TestServerContext server = singleplayer.getServer();

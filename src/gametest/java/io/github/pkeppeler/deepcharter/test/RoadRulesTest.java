@@ -42,6 +42,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoadLamps;
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -86,7 +87,6 @@ public class RoadRulesTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
     private static final ResourceKey<Level> SAMPLE =
             ResourceKey.create(Registries.DIMENSION, Identifier.parse("deepcharter:campaign_sample"));
-    private static final String BATCH = "deepcharter-test:road_pool";
 
     /** The players of the tests of this class, in the order joined. */
     private static final List<MockPlayer> JOINED = new ArrayList<>();
@@ -217,7 +217,7 @@ public class RoadRulesTest {
      * #2201: a player bound for the pool is told of their salvage lot once, when they stand in the lit town, whatever
      * became of their Mole. A world with no road has nobody bound for the pool.
      */
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void aHeldSalvageLotIsToldOnceInTheLitTown(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer[] founder = new MockPlayer[1];
@@ -261,7 +261,7 @@ public class RoadRulesTest {
     }
 
     /** A can is kept once poured (#2275): the hauler fills that one again, and gives no second. */
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void theHaulerFillsAPouredCanAgain(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer mock = member(helper, "poured");
@@ -282,7 +282,7 @@ public class RoadRulesTest {
     }
 
     /** #2372: a can whose litres another version saved is no can to live on: the hauler gives a new one. */
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void theHaulerGivesACanToOneWhoseOnlyCanCannotBeRead(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer mock = member(helper, "unread-can");
@@ -311,7 +311,7 @@ public class RoadRulesTest {
     }
 
     /** The road's line names getting out to a seated player with a can, and at a dark town's gate the fuse. */
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void theRoadLineNamesGettingOutAndTheGatesFuse(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer mock = member(helper, "seated");
@@ -349,7 +349,7 @@ public class RoadRulesTest {
     }
 
     /** A dry Mole on the road, a player who wakes in the dark town, and a wreck: the line says what can be done. */
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void theRoadLineFollowsADryOrWreckedMole(GameTestHelper helper) {
         atThePool(helper, () -> {
             HaulRoad road = road(helper);
@@ -392,7 +392,7 @@ public class RoadRulesTest {
     }
 
     /** A crewmate brings the Mole onto the lit pad while its owner is on the death screen (#2201). */
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void theSpareWaitsForADeadOwnerToRespawn(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer mock = member(helper, "dead-owner");
@@ -424,7 +424,7 @@ public class RoadRulesTest {
     }
 
     /** Ore aboard that does not pay yet names both figures, over the shaft and in the pit. */
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void aShortHaulIsToldHowMuchMoreToDig(GameTestHelper helper) {
         atThePool(helper, () -> {
             HaulRoad road = road(helper);
@@ -459,7 +459,7 @@ public class RoadRulesTest {
     }
 
     /** Power this build cannot read must not take the server down on the line's tick. */
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void theLineSurvivesUnreadablePower(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer unsigned = player(helper, "power-unsigned", besideTheBays(road(helper)));
@@ -479,7 +479,7 @@ public class RoadRulesTest {
     }
 
     /** With the town still dark, a road Mole low on fuel in a layer is told of its fuel and not of Prosperity. */
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void inALayerTheLowFuelLineOutranksTheRoad(GameTestHelper helper) {
         ServerLevel sample = Objects.requireNonNull(server(helper).getLevel(SAMPLE), "the campaign sample level");
         Vec3 deep = new Vec3(8, CampaignBands.LAYER_1.maxY() - 5, 8); // fixed-pos: any place in the layer's band
@@ -524,7 +524,7 @@ public class RoadRulesTest {
                 .toList();
     }
 
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void theToolboxReplacesALostCanUntilTheMoleIsFirstFuelled(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer lost = member(helper, "loses-cans");
@@ -578,7 +578,7 @@ public class RoadRulesTest {
         });
     }
 
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void theSpareThatDoesNotFitDropsAtTheFeetAndUnreadableRecordsHandNothingOver(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer mock = member(helper, "slot-taken");
@@ -624,7 +624,7 @@ public class RoadRulesTest {
         });
     }
 
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void aBayWithAPlayerInItIsPassedOverAndAMoleIssuedAgainIsNotPutInThePool(GameTestHelper helper) {
         atThePool(helper, () -> {
             HaulRoad road = road(helper);
@@ -654,7 +654,7 @@ public class RoadRulesTest {
         });
     }
 
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void aPlayerOnTheFirstPlacePastTheBaysSendsTheMoleToTheNext(GameTestHelper helper) {
         atThePool(helper, () -> {
             HaulRoad road = road(helper);
@@ -685,7 +685,7 @@ public class RoadRulesTest {
         });
     }
 
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void eachLineFollowsWhereThePlayerAndTheirMoleAre(GameTestHelper helper) {
         atThePool(helper, () -> {
             HaulRoad road = road(helper);
@@ -736,7 +736,7 @@ public class RoadRulesTest {
                 chat(mock));
     }
 
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void onlyTheRoadHeadOffersTheWayToTownAndOnlyToAPlayerWithNoMole(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer mock = member(helper, "asks-elsewhere");
@@ -770,7 +770,7 @@ public class RoadRulesTest {
         return Terminals.act(mock.player(), terminal, ContractActions.REPORT_STRAIGHT, new CompoundTag());
     }
 
-    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void aPlayerWhoHasPlayedIsNotTurnedAndAWorldWithNoRoadKeepsTheTownWelcome(GameTestHelper helper) {
         atThePool(helper, () -> {
             Vec3 spot =

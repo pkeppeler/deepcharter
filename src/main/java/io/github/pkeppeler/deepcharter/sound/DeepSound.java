@@ -23,6 +23,7 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the Continuity Event's sounds, {@code continuity.*} (#1337)
  *   <li>the Tally's take and the Retained's dread bed, {@code creature.tally_take} and
  *       {@code creature.retained_dread} (#1450)
+ *   <li>the Hush's own, {@code creature.hush_*} (#920)
  *   <li>a find set down on its plinth and the pit bell of a whole set, {@code find_set.*} (#1878)
  *   <li>a light going out, {@code light.out}, and a refused charge's fuse fizzling, {@code light.fizzle}: one file, two
  *       events, so the subtitle says which (#1937). {@code continuity.lamp_out} stays apart: a switched lamp, not a
@@ -36,6 +37,7 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the cab starting to flood and its air running low, {@code pod.cab_leak} and {@code pod.air_low} (#2171)
  *   <li>an engine's soot scraped out, {@code repair.scrape}: the file of {@code repair.nanobots}, and the wreck
  *       locator's find, {@code scanner.locator}: the file of {@code scanner.ping}, each with its own subtitle (#1700)
+ *   <li>the limpets, {@code creature.limpet_*}, and the operator's arm, {@code pod.arm_reach} (#921)
  *   <li>the grained crust, {@code grain.*}, and the drill skating on it, {@code drill.skate} (#2448)
  *   <li>the tools in the hand, {@code tool.*}, and a stalk bursting, {@code stalk.collapse} (#2448)
  *   <li>the suit's warning as its reserve runs low, {@code suit.*} (#1700)
@@ -51,6 +53,12 @@ public enum DeepSound {
     POD_ENGINE_DRILL_SIDE("pod.engine_drill_side"),
     POD_ENGINE_DRILL_DOWN("pod.engine_drill_down"),
     POD_ROTOR("pod.rotor"),
+    /** The operator's charge launcher firing (#923). */
+    POD_LAUNCHER_FIRE("pod.launcher_fire"),
+    /** The operator's manipulator arm going out (#921). */
+    POD_ARM_REACH("pod.arm_reach"),
+    /** The seal of a person's suit cracking under a limpet (#921). */
+    SUIT_LIMPET_CRACK("suit.limpet_crack"),
     POD_CRASH("pod.crash"),
     POD_EXPLOSION("pod.explosion"),
     POD_HULL_BURNING("pod.hull_burning"),
@@ -73,6 +81,20 @@ public enum DeepSound {
     CREATURE_TALLY_BREAK("creature.tally_break"),
     CREATURE_TALLY_TAKE("creature.tally_take"),
     CREATURE_RETAINED_DREAD("creature.retained_dread"),
+    /** The Hush (#920): a noise crosses its skin, it comes down, it closes on something, a charge drives it up. */
+    CREATURE_HUSH_RIPPLE("creature.hush_ripple"),
+    CREATURE_HUSH_LOWER("creature.hush_lower"),
+    CREATURE_HUSH_HOLD("creature.hush_hold"),
+    CREATURE_HUSH_LET_GO("creature.hush_let_go"),
+    CREATURE_HUSH_RECOIL("creature.hush_recoil"),
+    /** A cut at the growth that holds the Badger. */
+    CREATURE_HUSH_STRAND("creature.hush_strand"),
+    /** A limpet grinding loose from the rock (#921). */
+    CREATURE_LIMPET_STIR("creature.limpet_stir"),
+    /** A limpet settling on the hull, heard through it: three knocks. */
+    CREATURE_LIMPET_KNOCK("creature.limpet_knock"),
+    /** A limpet's seal letting go. */
+    CREATURE_LIMPET_PRY("creature.limpet_pry"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),
     DRILL_SKATE("drill.skate"),

@@ -53,8 +53,11 @@ public final class RockTint {
     static final int GARDEN = 0x6E84B1;
     /** The Spore Fields: a sickly spore-teal cast. */
     static final int SPORE_FIELDS = 0x70C8A8;
-    /** The Quiet: drained of colour, a grey with a cold violet edge. */
-    static final int QUIET = 0x8C8CA4;
+    /**
+     * The Quiet: drained of colour, a grey with a cold violet edge, as it reads by a lamp. The lamp is warm, so the
+     * tint itself is a good deal bluer than the rock looks (#2511).
+     */
+    static final int QUIET = 0x767CC0;
     /** The Seep's siltstone: a wet mud grey-brown, where the water first comes through; the siltstone's home colour. */
     static final int SEEP = 0x8A7E62;
     /** The Drowned Road: a dim grey-teal, the silt the convoy's road was cut through. */

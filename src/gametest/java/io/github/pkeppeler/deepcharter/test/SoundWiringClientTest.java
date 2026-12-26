@@ -40,6 +40,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -430,8 +431,8 @@ public class SoundWiringClientTest implements FabricClientGameTest {
             context.clickScreenButton("SELL ALL CARRIED CARGO");
             await(context, heard, "ui.sale", client -> count(heard, "ui.sale") > 0);
             require(count(heard, "ui.error") == 0, "a sale that works is not an error");
-            context.runOnClient(client -> ClientPlayNetworking.send(
-                    new TerminalActionPayload(scene.processor(), OreProcessor.SELL_INVENTORY, new CompoundTag())));
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalActionPayload(
+                    scene.processor(), Optional.empty(), OreProcessor.SELL_INVENTORY, new CompoundTag())));
             await(context, heard, "ui.error", client -> count(heard, "ui.error") > 0);
             require(count(heard, "ui.sale") == 1, "a refused sale makes no sale sound");
 

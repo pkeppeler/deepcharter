@@ -283,6 +283,7 @@ apply(from = "gradle/clientlock.gradle.kts")
 apply(from = "gradle/lambdynamiclights.gradle.kts")
 apply(from = "gradle/resolve-client-runtime.gradle.kts")
 apply(from = "gradle/run-jvm.gradle.kts")
+apply(from = "gradle/log-gate.gradle.kts")
 
 tasks.processResources {
 	val modVersion = project.version.toString()

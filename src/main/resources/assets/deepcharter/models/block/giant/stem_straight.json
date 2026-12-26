@@ -2,6 +2,7 @@
   "parent": "minecraft:block/block",
   "textures": {
     "stem": "deepcharter:block/parasol_stem",
+    "veins": "deepcharter:block/parasol_stem_veins",
     "particle": "deepcharter:block/parasol_stem"
   },
   "elements": [
@@ -92,7 +93,7 @@
             16.0,
             16.0
           ],
-          "texture": "#stem"
+          "texture": "#veins"
         },
         "south": {
           "uv": [
@@ -101,7 +102,7 @@
             16.0,
             16.0
           ],
-          "texture": "#stem"
+          "texture": "#veins"
         },
         "east": {
           "uv": [
@@ -110,7 +111,7 @@
             16.0,
             16.0
           ],
-          "texture": "#stem"
+          "texture": "#veins"
         },
         "west": {
           "uv": [
@@ -119,7 +120,7 @@
             16.0,
             16.0
           ],
-          "texture": "#stem"
+          "texture": "#veins"
         },
         "up": {
           "uv": [
@@ -128,7 +129,7 @@
             16.0,
             16.0
           ],
-          "texture": "#stem"
+          "texture": "#veins"
         },
         "down": {
           "uv": [
@@ -137,7 +138,7 @@
             16.0,
             16.0
           ],
-          "texture": "#stem"
+          "texture": "#veins"
         }
       },
       "rotation": {
@@ -148,7 +149,8 @@
         ],
         "axis": "y",
         "angle": 45
-      }
+      },
+      "light_emission": 15
     }
   ],
   "ambientocclusion": false

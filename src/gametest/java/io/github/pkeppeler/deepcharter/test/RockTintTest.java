@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Locale;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -187,6 +188,27 @@ public class RockTintTest {
                     "layer %s: the top or the floor is not its zone's colour",
                     layer);
         }
+        helper.succeed();
+    }
+
+    /**
+     * The design's Quiet is "drained grey with a cold violet edge" (mechanics.md), and it is read by a lamp, whose
+     * light is warm: the pictures of #2511 showed a tint through it multiplied by about (1, 0.905, 0.724). So the tint
+     * is judged as that light shows it. Grey is a saturation of at most a quarter; cold is blue over red and over
+     * green; the violet edge is red over green.
+     */
+    @GameTest
+    public void theQuietReadsByLampAsAGreyWithAColdVioletEdge(GameTestHelper helper) {
+        int tint = RockTint.layerColour(3, middle(band(3), 2));
+        double red = channel(tint, 16);
+        double green = channel(tint, 8) * 0.905;
+        double blue = channel(tint, 0) * 0.724;
+        double most = Math.max(red, Math.max(green, blue));
+        double least = Math.min(red, Math.min(green, blue));
+        String seen = String.format(Locale.ROOT, "(%.0f, %.0f, %.0f)", red, green, blue);
+        expect(helper, (most - least) / most <= 0.25, "the Quiet by lamp is %s, not a grey", seen);
+        expect(helper, blue > red && blue > green, "the Quiet by lamp is %s, not cold", seen);
+        expect(helper, red - green >= 3, "the Quiet by lamp is %s, with no violet edge", seen);
         helper.succeed();
     }
 

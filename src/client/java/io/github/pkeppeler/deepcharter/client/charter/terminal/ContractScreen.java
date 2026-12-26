@@ -12,13 +12,11 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTextField;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,7 +29,6 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -45,12 +42,12 @@ import org.jspecify.annotations.Nullable;
  * The contract terminal's screen: found a charter, join one, revive a dormant one it was once a member of, answer
  * applications, remove crew and set approval as Director, and leave. What it shows is the last {@link ContractState}
  * the server sent; until the first one arrives it shows only the greeting. It decides nothing: every press is a
- * request, the server checks it, and a refusal comes back in the next state, shown under the status.
+ * request, and the server checks it.
  *
- * <p>It implements {@link TerminalViewScreen}, so the server's answer to a press updates it in place and the name being typed
+ * <p>It is a {@link TerminalViewScreen}, so the server's answer to a press updates it in place and the name being typed
  * survives.
  */
-public final class ContractScreen extends CrtScreen implements TerminalViewScreen {
+public final class ContractScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int ROW_HEIGHT = 16;
     private static final int ROW_PITCH = 20;
@@ -79,7 +76,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     /** The y, from the top of the rows, of a Director's approval button, under the applications. */
     private static final int APPROVAL_Y = ContractTerminalTuning.DEFAULT.applicantRows() * ROW_PITCH;
 
-    private TerminalView view;
     private final Typewriter typewriter;
     private Optional<ContractState> state = Optional.empty();
     private @Nullable CrtTextField nameField;
@@ -103,26 +99,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private final Map<CrtButton, UUID> crewButtons = new HashMap<>();
 
     public ContractScreen(TerminalView view) {
-        super(Component.translatable("block.deepcharter.contract_terminal"));
-        this.view = view;
+        super(Component.translatable("block.deepcharter.contract_terminal"), view, MARGIN);
         this.typewriter = typewriter(
                 () -> AccountText.greeting(Component.translatable("screen.deepcharter.contract.intro")),
                 new TypewriterSound());
-    }
-
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    /**
-     * The server's answer to a press. Its one news for this screen is whether the road head offers the way to town; the
-     * {@link ContractState} that follows carries the rest.
-     */
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
     }
 
     private boolean offersRoad() {
@@ -232,10 +212,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return Math.max(1, (closeY - rowsTop() + ROW_PITCH - ROW_HEIGHT - 2) / ROW_PITCH);
     }
 
-    /** The refusal the server last sent, as the screen shows it. */
-    public Optional<Component> refusal() {
-        return state.flatMap(ContractState::notice)
-                .map(key -> Component.translatable("screen.deepcharter.contract.refused", Component.translatable(key)));
+    /** The crew list has no greeting. */
+    @Override
+    protected Optional<Component> keptOfGreeting() {
+        return crewShown ? Optional.empty() : super.keptOfGreeting();
     }
 
     /** The y of the status line: the same distance below the top of the content as before the panel. */
@@ -298,7 +278,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         columnWidth,
                         ROW_HEIGHT,
                         Component.translatable("screen.deepcharter.contract.found"),
-                        button -> send(ContractActions.FOUND, name.getValue())));
+                        button -> send(button, ContractActions.FOUND, name.getValue())));
                 rows(
                         shown.revivable(),
                         left,
@@ -350,7 +330,9 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                                         ? "screen.deepcharter.contract.approval.toggle_off"
                                         : "screen.deepcharter.contract.approval.toggle_on"),
                         button -> send(
-                                shown.open() ? ContractActions.REQUIRE_APPROVAL : ContractActions.OPEN_SIGNING, "")));
+                                button,
+                                shown.open() ? ContractActions.REQUIRE_APPROVAL : ContractActions.OPEN_SIGNING,
+                                "")));
                 if (offersRoad()) {
                     reportButton(rightX, rowsTop() + APPROVAL_Y, columnWidth);
                 }
@@ -378,6 +360,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         ROW_HEIGHT,
                         share,
                         button -> send(
+                                button,
                                 shown.outpostsShared() ? ContractActions.KEEP_OUTPOSTS : ContractActions.SHARE_OUTPOSTS,
                                 "")));
             }
@@ -398,7 +381,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                     REQUIRE_APPROVAL_WIDTH,
                     ROW_HEIGHT,
                     Component.translatable("screen.deepcharter.contract.crew.require_approval"),
-                    button -> send(ContractActions.REQUIRE_APPROVAL, "")));
+                    button -> send(button, ContractActions.REQUIRE_APPROVAL, "")));
         }
         crewList.beginLayout();
         int barWidth = CrtTuning.current().scrollBarWidth();
@@ -421,7 +404,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                             member.name().toUpperCase(Locale.ROOT)),
                     // The confirming press says it is one: a plain press only ever arms.
                     pressed -> sendRemoval(
-                            confirm ? ContractActions.CONFIRM_REMOVE : ContractActions.REMOVE, member.id()));
+                            pressed, confirm ? ContractActions.CONFIRM_REMOVE : ContractActions.REMOVE, member.id()));
             button.active = !(confirm && confirmLocked);
             crewButtons.put(button, member.id());
             addRenderableWidget(crewList.shown(button));
@@ -431,7 +414,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
 
     private void showCrew(boolean shown) {
         crewShown = shown;
-        rebuildWidgets();
+        turnPage();
     }
 
     /** A button at the right end of the header line, where the pod terminals have their pod switch. */
@@ -468,13 +451,18 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 button -> {
                     // The welcome sends them down the road, which is not where they are going.
                     TransmissionOverlay.withdraw(ROAD_WORDS);
-                    send(ContractActions.REPORT_STRAIGHT, "");
+                    send(button, ContractActions.REPORT_STRAIGHT, "");
                 }));
     }
 
     private void leaveButton(int x, int y, int width, String labelKey) {
         addRenderableWidget(new CrtButton(
-                x, y, width, ROW_HEIGHT, Component.translatable(labelKey), button -> send(ContractActions.LEAVE, "")));
+                x,
+                y,
+                width,
+                ROW_HEIGHT,
+                Component.translatable(labelKey),
+                button -> send(button, ContractActions.LEAVE, "")));
     }
 
     /** One button per name in a column, {@code offsetY} pixels below the top of the rows, each sending its action with the full name. */
@@ -492,19 +480,19 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 columnWidth,
                 ROW_HEIGHT,
                 Component.translatable(labelKey, shownName.toUpperCase(Locale.ROOT)),
-                button -> send(action, name)));
+                button -> send(button, action, name)));
     }
 
-    private void send(Identifier action, String name) {
+    private void send(Button button, Identifier action, String name) {
         CompoundTag args = new CompoundTag();
         args.putString(ContractActions.NAME_KEY, name);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, args));
+        press(button, action, args);
     }
 
-    private void sendRemoval(Identifier action, UUID member) {
+    private void sendRemoval(Button button, Identifier action, UUID member) {
         CompoundTag args = new CompoundTag();
         args.putString(ContractActions.ID_KEY, member.toString());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, args));
+        press(button, action, args);
     }
 
     private Component status(ContractState shown) {
@@ -656,8 +644,14 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
             drawTypewriter(graphics, typewriter, contentLeft(MARGIN), greetingY(), contentWidth(MARGIN));
         }
         int textY = crewShown ? greetingY() : statusY();
-        CrtDraw.glowText(graphics, font, statusLine().getString(), contentLeft(MARGIN), textY, tuning.phosphorColor());
-        List<Component> details = state.map(this::details).orElse(List.of());
+        // The crew list's lines stand in the greeting's place, so they give way to a refusal as it does.
+        boolean givesWay = crewShown && saying();
+        if (!givesWay) {
+            CrtDraw.glowText(
+                    graphics, font, statusLine().getString(), contentLeft(MARGIN), textY, tuning.phosphorColor());
+        }
+        List<Component> details =
+                givesWay ? List.of() : state.map(this::details).orElse(List.of());
         for (int i = 0; i < details.size(); i++) {
             CrtDraw.glowText(
                     graphics,
@@ -667,19 +661,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                     textY + (i + 1) * (font.lineHeight + 1),
                     tuning.phosphorColor());
         }
-        // Under more than one line the refusal loses a pixel of gap, so it ends above the first row.
-        int refusalY = textY
-                + (details.isEmpty()
-                        ? font.lineHeight + 4
-                        : (details.size() + 1) * font.lineHeight + details.size() - 1);
-        refusal()
-                .ifPresent(message -> CrtDraw.glowText(
-                        graphics,
-                        font,
-                        message.getString().toUpperCase(Locale.ROOT),
-                        contentLeft(MARGIN),
-                        refusalY,
-                        tuning.refusalColor()));
         state.filter(shown -> shown.revivableCount() > shown.revivable().size())
                 .ifPresent(shown -> CrtDraw.glowText(
                         graphics,

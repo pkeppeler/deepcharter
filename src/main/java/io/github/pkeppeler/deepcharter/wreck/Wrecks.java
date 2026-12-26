@@ -148,6 +148,13 @@ public final class Wrecks {
         return counts;
     }
 
+    /** True when the wreck's pack holds a stack that another than {@code player} carried. Never throws. */
+    public static boolean holdsPackOfAnother(PodEntity pod, UUID player) {
+        return Versioned.readable(pod, WreckRegistry.PACK).stream()
+                .flatMap(pack -> pack.entries().stream())
+                .anyMatch(entry -> !entry.pilot().equals(player));
+    }
+
     /**
      * True when the wreck's pack holds a stack that {@link #returnPack} could not give anyone now: its pilot and the
      * Mole's owner are both offline or dead.

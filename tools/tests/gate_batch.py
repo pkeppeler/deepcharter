@@ -1,7 +1,7 @@
 """Runs every gate-check fixture tree through one Gradle invocation (checkGametestFixtures in gradle/gametest.gradle.kts).
 
 Each *_gate_check.py module declares its fixtures as CASES; gate_checks.py gathers them, calls run once and publishes the outcome in
-RESULTS, which the modules' tests assert on.
+RESULTS, which the modules' tests assert on. The stub files and helpers more than one check builds its cases from live here too.
 """
 import json
 import subprocess
@@ -14,15 +14,42 @@ from typing import Literal
 REPO = Path(__file__).resolve().parents[2]
 PACKAGE = "io/github/pkeppeler/deepcharter/test"
 EXCHANGE = REPO / "build/gate-checks"
+SERVER_TEST = """
+public class FixtureTest {
+    @GameTest
+    public void passes(GameTestHelper helper) {
+    }
+}
+"""
+CLIENT_SCENARIO = """
+public class FixtureScenario extends EvidenceScenario {
+}
+"""
+
+
+def fixture(clean: Mapping[str, str], extra: Mapping[str, str], client_scenario: str = CLIENT_SCENARIO) -> dict[str, str]:
+    """A case's tree: a passing server test and an evidence scenario, then the check's clean files and the case's own, which may replace any of them."""
+    return {"FixtureTest.java": SERVER_TEST, "FixtureScenario.java": client_scenario, **clean, **extra}
+
+
+def client_wait_source(class_line: str, statement: str) -> str:
+    """A client-side class whose one method takes the test context and runs `statement`; the statement is on line 4."""
+    return f"""
+{class_line} {{
+    void wait(ClientGameTestContext context) {{
+        {statement}
+    }}
+}}
+"""
 
 
 @dataclass(frozen=True)
 class Case:
     """One tree for the scan: `files` (relative to the test package) are written into a fresh tree, or a Path is scanned where it is.
-    `gate` names a gate to run over the tree instead of the gametest entrypoint scan (`entity_query`, `fixed_pos`, `record_holder`, `keep_clear`, `orphan_comment`, `keybind`, `vanilla_sound`, `null_marked`, `null_marked_roots`)."""
-    files: Mapping[str, str] | Path
+    `gate` names a gate to run over the tree instead of the gametest entrypoint scan (`entity_query`, `fixed_pos`, `record_holder`, `keep_clear`, `orphan_comment`, `keybind`, `vanilla_sound`, `null_marked`, `null_marked_roots`, `run_log`)."""
+    files: Mapping[str, str | bytes] | Path
     client_tests: str | None
-    gate: Literal["entity_query", "fixed_pos", "record_holder", "keep_clear", "orphan_comment", "keybind", "vanilla_sound", "null_marked", "null_marked_roots"] | None = None
+    gate: Literal["entity_query", "fixed_pos", "record_holder", "keep_clear", "orphan_comment", "keybind", "vanilla_sound", "null_marked", "null_marked_roots", "run_log"] | None = None
     client_shard: str | None = None
     client_weights: Mapping[str, int] | None = None
     server_filter: str | None = None
@@ -74,6 +101,11 @@ def result(name: str) -> Result:
     return Observed(name, RESULTS[name])
 
 
+def outcome(module: str, label: str) -> Result:
+    """result() of the case `label` in the CASES of the gate-check module named `module`."""
+    return result(f"{module}/{label}")
+
+
 def unread_message(cases: Mapping[str, Case]) -> str | None:
     """Names each case whose result no assertion read: a fixture that is built and run but proves nothing."""
     unread = [name for name in cases if name not in READ]
@@ -99,7 +131,7 @@ def run(cases: Mapping[str, Case]) -> Mapping[str, Result]:
                 for relative, body in files.items():
                     path = root / PACKAGE / relative
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text(body)
+                    path.write_bytes(body) if isinstance(body, bytes) else path.write_text(body)
             manifest.append({"name": name, "root": str(root), "clientTests": case.client_tests, "clientShard": case.client_shard, "clientWeights": case.client_weights, "serverFilter": case.server_filter, "serverShard": case.server_shard, "serverWeights": case.server_weights, "serverUnitLimit": case.server_unit_limit, "gate": case.gate})
         # Fixed paths: the properties are inputs of Gradle's configuration cache, so a new path each run would add a cache entry each run.
         cases_file = EXCHANGE / "cases.json"

@@ -112,7 +112,7 @@ public final class PodLavaWatch {
         if (read.isEmpty()) {
             return;
         }
-        boolean watching = pod.getControllingPassenger() != null && !Wrecks.isWreck(pod);
+        boolean watching = PodSeats.onWatch(pod) != null && !Wrecks.isWreck(pod);
         State now = !watching
                 ? State.CLEAR
                 : pod.tickCount % PodLavaWatchTuning.DEFAULT.scanEveryTicks() == 0

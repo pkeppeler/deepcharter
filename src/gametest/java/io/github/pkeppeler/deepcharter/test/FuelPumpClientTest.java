@@ -50,6 +50,7 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -86,7 +87,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
     }
 
     /** What the scene gives the test. */
-    public record Scene(BlockPos pump, CharterId charter) {}
+    public record Scene(BlockPos pump, CharterId charter, UUID pod) {}
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -162,7 +163,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                         Charters.findOrThrow(server, scene.charter())
                                 .orElseThrow()
                                 .account());
-                pod(server).setFuel(0f);
+                pod(server, scene).setFuel(0f);
             });
             ClientWait.until(
                     context,
@@ -175,12 +176,13 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                     "with an empty account no buy button is live");
             CompoundTag args = new CompoundTag();
             args.putInt(FuelPump.LITRES_KEY, 1);
-            context.runOnClient(
-                    client -> ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), FuelPump.BUY, args)));
+            Optional<UUID> shown = Optional.of(scene.pod());
+            context.runOnClient(client ->
+                    ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), shown, FuelPump.BUY, args)));
             context.waitTicks(20);
             float afterRefusal = singleplayer
                     .getServer()
-                    .computeOnServer(server -> pod(server).fuel());
+                    .computeOnServer(server -> pod(server, scene).fuel());
             require(
                     afterRefusal == 0f,
                     "a purchase with an empty account must not fuel the pod, fuel is " + afterRefusal);
@@ -212,7 +214,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                 "with no coolant system COOLANT is greyed and says why");
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            ScannerPods.fit(server, player, pod(server), ComponentTrack.COOLANT, 2);
+            ScannerPods.fit(server, player, pod(server, scene), ComponentTrack.COOLANT, 2);
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
@@ -255,15 +257,15 @@ public class FuelPumpClientTest implements FabricClientGameTest {
             });
         }
         context.clickScreenButton("COOLANT");
+        // The button is inactive from the press: only the rack reading full says the answer has come.
         ClientWait.until(
                 context,
                 "a full coolant rack",
-                client -> !screen.coolantButton().active,
+                client -> screen.coolantGreyed(clientPod(client, scene))
+                        .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.full")),
                 client -> "greyed " + screen.coolantGreyed(clientPod(client, scene)));
-        require(
-                context.computeOnClient(client -> screen.coolantGreyed(clientPod(client, scene))
-                        .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.full"))),
-                "a full rack greys COOLANT and says so");
+        context.waitTicks(2);
+        require(context.computeOnClient(client -> !screen.coolantButton().active), "a full rack greys COOLANT");
     }
 
     /**
@@ -346,7 +348,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
             ClientGameTestContext context, TestSingleplayerContext singleplayer, FuelPumpScreen screen, Scene scene) {
         String line = Component.translatable("message.deepcharter.fuel.wreck").getString();
         float hull = singleplayer.getServer().computeOnServer(server -> {
-            PodEntity pod = pod(server);
+            PodEntity pod = pod(server, scene);
             float full = pod.hull();
             pod.setFuel(START_FUEL_PERCENT);
             TestMoney.deposit(server, scene.charter(), 1_000);
@@ -369,7 +371,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.getInventory().add(new ItemStack(Items.COAL, 3));
-            require(PodMenu.open(player, pod(server)).isEmpty(), "the pod screen should open");
+            require(PodMenu.open(player, pod(server, scene)).isEmpty(), "the pod screen should open");
         });
         ClientWait.screen(context, PodScreen.class);
         PodScreen pod = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
@@ -402,7 +404,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         }
         context.setScreen(() -> null);
         singleplayer.getServer().runOnServer(server -> {
-            Wrecks.restore(pod(server), hull);
+            Wrecks.restore(pod(server, scene), hull);
             server.getPlayerList().getPlayers().getFirst().getInventory().clearContent();
         });
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
@@ -447,7 +449,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             PodEntity pod = clientPod(client, scene).orElseThrow();
             PodChoice.Option shown = new PodChoice.Option(pod.getUUID(), "MOLE-0001", Optional.empty());
-            screen.update(new TerminalView(
+            screen.take(new TerminalView(
                     scene.pump(),
                     TerminalTypes.FUEL_PUMP.id(),
                     Optional.empty(),
@@ -514,14 +516,12 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         PodComponents.register(pod, charter);
         pod.setFuel(START_FUEL_PERCENT);
         pod.addTag(FROZEN);
-        return new Scene(pump, charter);
+        return new Scene(pump, charter, pod.getUUID());
     }
 
-    /** The test's own pod: the colony's hangar holds a derelict Mole too. Public for the evidence scenarios. */
-    public static PodEntity pod(MinecraftServer server) {
-        return server.overworld()
-                .getEntities(PodRegistry.POD, entity -> entity.entityTags().contains(FROZEN))
-                .getFirst();
+    /** The pod {@link #setUp} parked, not the colony's derelict Mole. Public for the evidence scenarios. */
+    public static PodEntity pod(MinecraftServer server, Scene scene) {
+        return TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
     }
 
     private static float litres(Minecraft client, Scene scene) {

@@ -1,0 +1,14 @@
+# Log lines the run-log gate (gradle/log-gate.gradle.kts, #1561) lets pass. One a line, three fields, two or more spaces apart:
+#   <test class>  <text the logged message holds>  <why the test provokes it>
+#   <test class or *>  <text the logged message holds>  #<open issue> <why it is not fixed yet>
+# A client class covers only lines logged while it ran. A server log does not say which test logged a line, so a server class's text
+# must be narrow enough to stand alone. An entry whose class ran and logged nothing it names is warned about as stale, on a shard too;
+# a * entry only in a run of a whole suite, which CI, always sharded, never is.
+
+BoreTripsClientTest  Player Player0 standing on air  its positive control drops the client on a block the server removed
+ForceSendRateClientTest  Player Player0 standing on air  it measures the conditions that make vanilla force-send (#1343)
+OnFootForceSendClientTest  Player Player0 standing on air  its control drops the player on blocks the server removed
+OnFootTetherForceSendClientTest  Player Player0 standing on air  its control, and the excused stale-move race of vanilla (#1331)
+ScannerTexturesClientTest  minecraft:block/scanner_no_such_texture  its resource pack names a texture that is not there
+ForceSendProbeTest  Player force-send-floor standing on air  the probe's own landing on a floor the server holds
+ForceSendProbeTest  Player force-send-air standing on air  the probe's own landing on no block

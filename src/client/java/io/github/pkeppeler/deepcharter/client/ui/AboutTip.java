@@ -105,6 +105,22 @@ public final class AboutTip {
                 bounds.introBottom() - bounds.introY() + 2 * HALO);
     }
 
+    /** {@link #introArea}, grown over what {@code screen} says in the intro's place. */
+    private static Rect introArea(Bounds bounds, Screen screen) {
+        Rect intro = introArea(bounds);
+        return said(screen)
+                .map(room -> {
+                    int top = Math.min(intro.y(), room.y());
+                    int bottom = Math.max(intro.y() + intro.height(), room.y() + room.height());
+                    return new Rect(intro.x(), top, intro.width(), bottom - top);
+                })
+                .orElse(intro);
+    }
+
+    private static Optional<Rect> said(Screen screen) {
+        return screen instanceof CrtScreen crt ? crt.saidRoom() : Optional.empty();
+    }
+
     /** The area a box may take: the content area, and the title's halo and rule ends past it. */
     public static Rect allowed(Font font, Bounds bounds) {
         Rect title = titleArea(font, bounds);
@@ -175,7 +191,7 @@ public final class AboutTip {
         });
         // Over the intro, or over the title and the intro: each covers the whole of what it is over, halo and rule
         // ends included, so no line of it shows in part under the box's edge.
-        Rect introArea = introArea(bounds);
+        Rect introArea = introArea(bounds, screen);
         Box intro = stretched(font, button, introArea, introArea.y() + introArea.height());
         candidates.add(intro);
         // A one-line intro leaves the box too little room above the account: take the title's line too.
@@ -238,6 +254,11 @@ public final class AboutTip {
         pointed(screen, mouseX, mouseY).ifPresent(button -> {
             CrtTuning tuning = CrtTuning.current();
             Box box = boxFor(font, bounds, screen, button, readouts, spare);
+            if (screen instanceof CrtScreen crt
+                    && crt.tipYields()
+                    && said(screen).filter(box::covers).isPresent()) {
+                return;
+            }
             graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), tuning.backgroundColor());
             CrtDraw.border(
                     graphics, box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), tuning.phosphorColor());

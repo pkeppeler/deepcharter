@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -83,7 +84,9 @@ public class PodLoopStaleClientTest implements FabricClientGameTest {
                 copy.setPos(old.position());
                 copy.setNoGravity(true);
                 copy.setFuel(100f);
-                copy.setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(List.of(player.getUUID()), true)));
+                copy.setAttached(
+                        PodSeats.STATE,
+                        Versioned.of(new PodSeats.State(List.of(player.getUUID()), true, Optional.empty(), false)));
                 ((ClientLevelEntityStorageAccess) level)
                         .deepcharter$entityStorage()
                         .addEntity(copy);

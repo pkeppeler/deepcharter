@@ -58,7 +58,8 @@ public class DebtMoneyScenario extends EvidenceScenario {
     }
 
     private void record(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        BlockPos processor = singleplayer.getServer().computeOnServer(DebtMoneyScenario::setUp);
+        Scene scene = singleplayer.getServer().computeOnServer(DebtMoneyScenario::setUp);
+        BlockPos processor = scene.processor();
         ClientWait.until(context, "the charter", client -> ClientCharter.view().isPresent());
         show(context, "line");
 
@@ -76,9 +77,7 @@ public class DebtMoneyScenario extends EvidenceScenario {
 
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            PodEntity pod = server.overworld()
-                    .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(8))
-                    .getFirst();
+            PodEntity pod = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
             if (!player.startRiding(pod)) {
                 throw new AssertionError("the player should mount the pod");
             }
@@ -138,7 +137,9 @@ public class DebtMoneyScenario extends EvidenceScenario {
         still(context, name);
     }
 
-    private static BlockPos setUp(MinecraftServer server) {
+    private record Scene(BlockPos processor, UUID pod) {}
+
+    private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         if (Charters.found(server, player.getUUID(), CHARTER).isPresent()
                 || TestMoney.borrow(
@@ -160,6 +161,6 @@ public class DebtMoneyScenario extends EvidenceScenario {
         server.overworld().addFreshEntity(pod);
         pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.PLATINIUM));
-        return at;
+        return new Scene(at, pod.getUUID());
     }
 }

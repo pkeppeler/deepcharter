@@ -810,6 +810,88 @@ def tally_clamp():
     return _world(out, 0.3, 0.2)
 
 
+def launcher_fire():
+    """The operator's launcher (#923): a catch lets go, a slug of compressed air punches the charge out of its tube, and
+    the tube rings hollow while the air bleeds off."""
+    rng = random.Random(923)
+    out = [0.0] * dsp.seconds(0.7)
+    _place(out, 0.0, _tick(rng, 0.02, 2600, 0.004), 0.5)
+    body = dsp.seconds(0.4)
+    _place(out, 0.02, _sub(body, 150, 48, 0.09, 0.003), 1.0)
+    _place(out, 0.02, _brass(body, 210, ((1.0, 0.7, 0.07), (2.4, 0.3, 0.04))), 0.5)
+    air = dsp.seconds(0.6)
+    _place(out, 0.03, _hit(dsp.filt(dsp.noise(rng, air), "bp", 900, 0.7), 0.13, 0.004), 0.9)
+    return _world(out, 0.3, 0.2)
+
+
+def limpet_stir():
+    """A limpet grinds loose from the rock (#921): stone dragged on stone in short catches, low, and a little grit falling."""
+    rng = random.Random(921)
+    out = [0.0] * dsp.seconds(1.3)
+    at = 0.0
+    for step in range(9):
+        length = dsp.seconds(rng.uniform(0.08, 0.16))
+        rub = dsp.filt(dsp.noise(rng, length), "bp", 330 + 40 * step, 1.6)
+        _place(out, at, dsp.times(rub, dsp.swell(length, 1.0)), 1.6 * (0.5 + 0.06 * step))
+        _place(out, at, _thump(rng, dsp.seconds(0.12), 85, 0.03), 0.35)
+        at += rng.uniform(0.07, 0.13)
+    for _ in range(6):
+        _place(out, rng.uniform(0.5, 1.1), _tick(rng, 0.03, rng.uniform(1200, 2000), 0.004), 0.12)
+    # Quieter than the rest: its grit comes out of the encoder well over its peak.
+    return _world(out, 0.4, 0.2, 0.5)
+
+
+def limpet_knock():
+    """A limpet settles on the hull (#921), heard inside it: three slow knocks of stone on a plate, each with the hull's low ring."""
+    rng = random.Random(9210)
+    out = [0.0] * dsp.seconds(1.7)
+    for at, level in ((0.0, 0.8), (0.42, 1.0), (0.8, 0.65)):
+        body = dsp.seconds(0.6)
+        _place(out, at, _thump(rng, body, 105, 0.07), 1.0 * level)
+        _place(out, at, _brass(body, 196, ((1.0, 1.0, 0.16), (2.31, 0.4, 0.1), (3.9, 0.2, 0.05))), 0.5 * level)
+        _place(out, at, _tick(rng, 0.03, 1500, 0.005), 0.5 * level)
+    return _world(out, 0.5, 0.25)
+
+
+def limpet_pry():
+    """A limpet's seal lets go (#921): a wet suck that breaks with a pop, and the shell scraping off the plate."""
+    rng = random.Random(9211)
+    out = [0.0] * dsp.seconds(0.8)
+    suck = dsp.seconds(0.18)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, suck), "bp", 520, 2.0), dsp.ramp(suck, 0.1, 1.0)), 1.4)
+    _place(out, 0.18, _sub(dsp.seconds(0.2), 260, 90, 0.04, 0.002), 1.0)
+    scrape = dsp.seconds(0.35)
+    _place(out, 0.22, dsp.times(dsp.filt(dsp.noise(rng, scrape), "bp", 1100, 1.2), dsp.decay(scrape, 0.09)), 0.7)
+    return _world(out, 0.3, 0.2)
+
+
+def limpet_crack():
+    """A suit's seal cracks (#921): a glassy snap at the ear, and the air that hisses out after it."""
+    rng = random.Random(9213)
+    out = [0.0] * dsp.seconds(1.0)
+    for at, level in ((0.0, 1.0), (0.05, 0.6)):
+        _place(out, at, _tick(rng, 0.05, 1700, 0.008), 1.0 * level)
+        _place(out, at, _thump(rng, dsp.seconds(0.2), 180, 0.03), 0.8 * level)
+    hiss = dsp.seconds(0.8)
+    _place(out, 0.1, dsp.times(dsp.filt(dsp.noise(rng, hiss), "bp", 1400, 0.8), dsp.decay(hiss, 0.3)), 0.9)
+    # Driven, so that a warning about a life is a little louder than `suit_warning`, and still under `suit_critical`.
+    return _world(dsp.shape(dsp.normalize(Clip(out, out), 1.0).left, 2.0), 0.4, 0.15, 0.47)
+
+
+def arm_reach():
+    """The operator's arm goes out (#921): a pump takes up, a ram slides, and iron fingers close on a shell."""
+    rng = random.Random(9212)
+    out = [0.0] * dsp.seconds(1.1)
+    ram = dsp.seconds(0.75)
+    whine = [math.sin(p) for p in dsp.phase_of(dsp.ramp(ram, 150, 210))]
+    hiss = dsp.filt(dsp.noise(rng, ram), "bp", 800, 1.0)
+    _place(out, 0.0, dsp.times(dsp.plus(dsp.scale(whine, 0.35), dsp.scale(hiss, 0.5)), dsp.swell(ram, 0.6)), 1.0)
+    for at, level in ((0.72, 0.8), (0.79, 1.0)):
+        _place(out, at, _brass(dsp.seconds(0.3), 430, ((1.0, 1.0, 0.05), (2.7, 0.5, 0.03))), 0.6 * level)
+        _place(out, at, _thump(rng, dsp.seconds(0.2), 120, 0.04), 0.7 * level)
+    return _world(out, 0.3, 0.2)
+
+
 def tally_break():
     """A Tally breaks: a crack, flat cracked brass, and its wheels and springs fall out in a rattle."""
     rng = random.Random(1455)
@@ -856,6 +938,89 @@ def retained_dread_loop():
         return dsp.plus(low, dsp.scale(drag, 1.5), dsp.scale(glass, 0.012))
 
     return _loop(length, voice)
+
+
+def _skin(seed, length, start, end, tau):
+    """A great wet skin struck far off: a low tone that sags from `start` to `end` Hz, and the breath of the air it moves."""
+    rng = random.Random(seed)
+    count = dsp.seconds(length)
+    tone = [math.sin(p) + 0.35 * math.sin(1.59 * p) + 0.2 * math.sin(2.14 * p) for p in dsp.phase_of(dsp.ramp(count, start, end))]
+    air = dsp.filt(dsp.noise(rng, count), "bp", start * 3.2, 1.2)
+    return dsp.times(dsp.plus(tone, dsp.scale(air, 0.7)), [min(1.0, i / (RATE * 0.06)) * math.exp(-i / (RATE * tau)) for i in range(count)])
+
+
+def _taut(seed, length, freqs, rate):
+    """Hide stretched slowly: a band of noise that catches and lets go, `rate` times a second, along `freqs`."""
+    rng = random.Random(seed)
+    count = dsp.seconds(length)
+    swept = dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, *freqs), 9)
+    catch = [0.25 + 0.75 * abs(v) ** 3 for v in dsp.sine(count, rate)]
+    return dsp.times(swept, dsp.times(catch, dsp.swell(count, 1.0)))
+
+
+def hush_ripple():
+    """A noise crosses the Hush's skin (#920): one soft beat of a skin the size of a hall."""
+    out = [0.0] * dsp.seconds(1.8)
+    _place(out, 0.0, _skin(920, 1.8, 74, 58, 0.45), 1.0)
+    return _world(out, 1.0, 0.45, 0.6)
+
+
+def hush_lower():
+    """The Hush comes down on someone (#920): hide stretching overhead, and a groan under it that sinks."""
+    length = 3.6
+    out = [0.0] * dsp.seconds(length)
+    _place(out, 0.0, _taut(921, length, (520, 240), 5.0), 0.8)
+    count = dsp.seconds(length)
+    sink = dsp.times([math.sin(p + 0.8 * math.sin(0.5 * p)) for p in dsp.phase_of(dsp.ramp(count, 88, 47))], dsp.swell(count, 1.0))
+    _place(out, 0.0, sink, 0.9)
+    return _world(out, 1.2, 0.4)
+
+
+def hush_hold():
+    """The Hush closes on what it has reached (#920): a blunt, wet clench, and all the air gone out of the room."""
+    rng = random.Random(922)
+    out = [0.0] * dsp.seconds(1.4)
+    _place(out, 0.0, _skin(923, 1.4, 96, 44, 0.25), 1.0)
+    wrap = dsp.seconds(0.5)
+    _place(out, 0.02, dsp.times(dsp.filt(dsp.noise(rng, wrap), "bp", 380, 1.0), dsp.decay(wrap, 0.12)), 0.6)
+    _place(out, 0.3, _taut(924, 1.0, (300, 420), 7.0), 0.5)
+    return _world(out, 0.3, 0.15)
+
+
+def hush_let_go():
+    """The Hush lets go of what it held (#920): the skin peels off with a soft kiss, and the air comes back."""
+    rng = random.Random(932)
+    out = [0.0] * dsp.seconds(1.2)
+    _place(out, 0.0, _skin(933, 0.5, 118, 150, 0.09), 0.7)
+    breath = dsp.seconds(1.0)
+    _place(out, 0.08, dsp.times(dsp.filt(dsp.noise(rng, breath), "bp", 620, 0.8), dsp.swell(breath, 1.6)), 0.5)
+    return _world(out, 0.3, 0.2, 0.5)
+
+
+def hush_recoil():
+    """A charge drives the Hush up (#920): a shudder through the whole skin, and a groan that flees upward."""
+    length = 3.0
+    out = [0.0] * dsp.seconds(length)
+    count = dsp.seconds(length)
+    flee = [math.sin(p + 1.4 * math.sin(0.5 * p)) for p in dsp.phase_of(dsp.ramp(count, 62, 190))]
+    shudder = [0.6 + 0.4 * v for v in dsp.sine(count, 11.0)]
+    _place(out, 0.0, dsp.times(dsp.times(flee, shudder), dsp.decay(count, 0.9)), 1.0)
+    for beat in range(5):
+        _place(out, 0.12 + 0.24 * beat, _skin(925 + beat, 1.2, 84 - 6 * beat, 60 - 4 * beat, 0.2), 0.6 - 0.09 * beat)
+    return _world(out, 1.4, 0.45)
+
+
+def hush_strand():
+    """A strand of the growth is cut (#920): a gut string let go, and its slack end slapping the hull."""
+    rng = random.Random(931)
+    out = [0.0] * dsp.seconds(0.9)
+    count = dsp.seconds(0.8)
+    string = [math.sin(p) + 0.5 * math.sin(2.01 * p) + 0.25 * math.sin(3.03 * p) for p in dsp.phase_of(dsp.ramp(count, 172, 118))]
+    _place(out, 0.0, dsp.times(string, dsp.decay(count, 0.14)), 0.8)
+    snap = dsp.seconds(0.12)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, snap), "bp", 1300, 0.9), dsp.decay(snap, 0.012)), 0.9)
+    _place(out, 0.16, _thump(rng, dsp.seconds(0.3), 130, 0.05), 0.5)
+    return _world(out, 0.4, 0.25)
 
 
 MINOR_SECOND = 1.0595  # the ratio of a semitone: two saws this far apart grate
@@ -1611,6 +1776,7 @@ def transmission_menace():
 
 RECIPES = {
     "pod/cab_leak": cab_leak,
+    "pod/launcher_fire": launcher_fire,
     "pod/air_low": air_low,
     "pod/coolant_quench": coolant_quench,
     "ambient/surface_loop": surface_loop,
@@ -1665,7 +1831,18 @@ RECIPES = {
     "creature/tally_click_2": tally_click_2,
     "creature/tally_clamp": tally_clamp,
     "creature/tally_break": tally_break,
+    "creature/limpet_stir": limpet_stir,
+    "creature/limpet_knock": limpet_knock,
+    "creature/limpet_pry": limpet_pry,
+    "pod/arm_reach": arm_reach,
+    "suit/limpet_crack": limpet_crack,
     "creature/retained_dread_loop": retained_dread_loop,
+    "creature/hush_ripple": hush_ripple,
+    "creature/hush_lower": hush_lower,
+    "creature/hush_hold": hush_hold,
+    "creature/hush_let_go": hush_let_go,
+    "creature/hush_recoil": hush_recoil,
+    "creature/hush_strand": hush_strand,
     "find_set/place": find_set_place,
     "find_set/complete": find_set_complete,
     "cargo/collect_1": ore_drop_1,
@@ -1719,6 +1896,7 @@ MONO = frozenset(
         "continuity/lamp_out",
         "light/out",
         "pod/coolant_quench",
+        "pod/launcher_fire",
         "layer/cave_in",
         "surface/lander_fall",
         "creature/tally_take",
@@ -1726,6 +1904,17 @@ MONO = frozenset(
         "creature/tally_click_2",
         "creature/tally_clamp",
         "creature/tally_break",
+        "creature/hush_ripple",
+        "creature/hush_lower",
+        "creature/hush_hold",
+        "creature/hush_let_go",
+        "creature/hush_recoil",
+        "creature/hush_strand",
+        "creature/limpet_stir",
+        "creature/limpet_knock",
+        "creature/limpet_pry",
+        "pod/arm_reach",
+        "suit/limpet_crack",
         "find_set/place",
         "find_set/complete",
         "pod/engine_idle_loop",

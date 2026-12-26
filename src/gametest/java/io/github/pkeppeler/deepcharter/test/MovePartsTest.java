@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.ItemSpawns;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -190,6 +191,10 @@ public class MovePartsTest {
                         "the console says what moved, what went back and that one part (the hull) is held to a cap;"
                                 + " the pilot was told %s",
                         pilot.actionBarMessages());
+                long confirms = pilot.soundsHeard().stream()
+                        .filter(DeepSound.UI_CONFIRM.event().location()::equals)
+                        .count();
+                expect(helper, confirms == 1, "a move should sound once, the pilot heard %s", pilot.soundsHeard());
                 mole.discard();
                 prospector.discard();
                 clearFloor(helper);

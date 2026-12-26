@@ -1,12 +1,19 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.pod.CockpitDecay;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.OreBlock;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.ZoneFillFeature;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -17,14 +24,18 @@ import io.github.pkeppeler.deepcharter.test.support.ColumnarScene.CaveWall;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -38,6 +49,8 @@ import net.minecraft.world.phys.Vec3;
  * shaft dug into it, where dug rock and the generated lining stand side by side, and the same mouth from inside the
  * shaft, and in the lower two the scanner and the explored map there; a cavern's wall across each of the two contacts
  * between zones; then a slab and a stair set against dug rock, seen down the groove between its columns. All by lamp.
+ * The Quiet also has its cavern from a pod's seat by the pod's own lamp, a dug face with each of its ores, and the
+ * HUD's small map at the narrowest GUI (#2511).
  */
 public class ColumnarZonesScenario extends EvidenceScenario {
     private static final List<String> ZONES = List.of("garden", "spore-fields", "quiet");
@@ -45,6 +58,8 @@ public class ColumnarZonesScenario extends EvidenceScenario {
     private static final int CLEAR = 32;
 
     private static final int SHAFT_LENGTH = 9;
+    private static final int LIGHTS_TIER = 4;
+    private static final int NARROW_SCALE = 2;
     private static final int SCANNER_TIER = 3;
     /** The explored map's zoom, close enough to read a cell's texture. */
     private static final int MAP_SCALE = 8;
@@ -84,6 +99,10 @@ public class ColumnarZonesScenario extends EvidenceScenario {
         });
         Vec3[] wall = cave.view();
         still(context, server, "cavern-" + name, wall[0], wall[1]);
+        if (zone == ColumnarScene.QUIET) {
+            seat(context, server, cave);
+            ores(context, server, corner);
+        }
 
         Direction way = cave.way();
         Direction across = way.getClockWise();
@@ -117,6 +136,57 @@ public class ColumnarZonesScenario extends EvidenceScenario {
         }
     }
 
+    /** The cavern's wall from the seat of a pod, by the pod's own lamp. */
+    // seats-pod: the pod hangs in a generated cavern, and nothing is carved after it is boarded
+    private void seat(ClientGameTestContext context, TestServerContext server, CaveWall cave) {
+        // The lamp of the cavern's still goes, so that only the pod lights this one.
+        server.runOnServer(minecraftServer -> TestLayers.level(minecraftServer, ColumnarScene.LAYER)
+                .setBlock(cave.eye(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL));
+        BlockPos seat = cave.eye().relative(cave.way(), 3).below();
+        board(context, server, seat, cave.way(), ComponentTrack.LIGHTS, LIGHTS_TIER);
+        ScanMarksScenario.quiet(context);
+        ClientWait.lightSettled(context, server, ColumnarScene.LAYER, seat.getX(), seat.getZ(), 8);
+        ClientWait.worldDrawn(context);
+        shoot(context, "seat-quiet");
+        ScannerHudTest.leavePod(context, server);
+        server.runOnServer(minecraftServer -> TestLayers.level(minecraftServer, ColumnarScene.LAYER)
+                .setBlock(cave.eye(), ColumnarScene.lamp(), Block.UPDATE_ALL));
+    }
+
+    /** A dug face with each ore that the Quiet's zone fill places: four in the upper row, the rest under them. */
+    private void ores(ClientGameTestContext context, TestServerContext server, BlockPos corner) {
+        BlockPos at = server.computeOnServer(minecraftServer -> {
+            ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
+            BlockPos here = corner.offset(24, 0, 24).atY(ColumnarScene.middleRow(level, ColumnarScene.QUIET));
+            ColumnarScene.fill(level, here.offset(-5, -4, -2), here.offset(5, 4, 8), LayerBlocks.BASALT_CORE);
+            ColumnarScene.fill(level, here.offset(-3, -2, 0), here.offset(3, 2, 5), Blocks.AIR);
+            List<OreBlock> ores = quietOres(level);
+            if (ores.size() > 7) {
+                throw new AssertionError("the face has seven places and the Quiet places " + ores.size() + " ores");
+            }
+            for (int i = 0; i < ores.size(); i++) {
+                level.setBlock(
+                        here.offset(i < 4 ? 3 - 2 * i : 2 - 2 * (i - 4), i < 4 ? 1 : -1, 6),
+                        ores.get(i).defaultBlockState().setValue(OreBlock.HOST, OreBlock.Host.BASALT_CORE),
+                        Block.UPDATE_ALL);
+            }
+            level.setBlock(here.offset(0, 0, 2), ColumnarScene.lamp(), Block.UPDATE_ALL);
+            return here;
+        });
+        still(context, server, "ores-quiet", Vec3.atCenterOf(at).add(0, 0, 0.6), Vec3.atCenterOf(at.offset(0, 0, 6)));
+    }
+
+    private static List<OreBlock> quietOres(ServerLevel level) {
+        return level.registryAccess().lookupOrThrow(Registries.FEATURE).stream()
+                .flatMap(feature -> feature instanceof ZoneFillFeature fill
+                                && fill.layer() == ColumnarScene.LAYER
+                                && fill.zone() == ColumnarScene.QUIET
+                        ? fill.ores().stream().map(ZoneFillFeature.Entry::block)
+                        : Stream.empty())
+                .filter(block -> OreRegistry.typeOf(block).isPresent())
+                .toList();
+    }
+
     /** The shaft and the cavern as a pod in the shaft's mouth scans them, and then as its map remembers them. */
     // seats-pod: the pod is added and boarded here, in a shaft that was lit for the stills before
     private void maps(ClientGameTestContext context, TestSingleplayerContext singleplayer, String name, CaveWall cave) {
@@ -128,21 +198,43 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 level.setBlock(
                         cave.wall().relative(cave.way(), along).below(2), ColumnarScene.ore(), Block.UPDATE_CLIENTS);
             }
+        });
+        board(context, server, seat, cave.way(), ComponentTrack.SCANNER, SCANNER_TIER);
+        context.waitTicks(4 * ScannerTuning.DEFAULT.rescanTicks());
+        if (name.equals(ZONES.get(ColumnarScene.QUIET))) {
+            narrowHud(context, server);
+        }
+        screen(context, "scanner-" + name, ScannerViewScreen.class);
+        ScanMarksScenario.fitMapParts(context, singleplayer);
+        screen(context, "map-" + name, ExploredViewScreen.class);
+        ScannerHudTest.leavePod(context, server);
+    }
+
+    /** Seats the player in a new hovering pod at {@code seat}, facing {@code way}, with a {@code track} part fitted. */
+    private void board(
+            ClientGameTestContext context,
+            TestServerContext server,
+            BlockPos seat,
+            Direction way,
+            ComponentTrack track,
+            int tier) {
+        server.runOnServer(minecraftServer -> {
+            ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
             player.setGameMode(GameType.CREATIVE);
             Vec3 at = Vec3.atBottomCenterOf(seat);
-            player.teleportTo(level, at.x, at.y, at.z, Set.of(), cave.way().toYRot(), 0f, true);
+            player.teleportTo(level, at.x, at.y, at.z, Set.of(), way.toYRot(), 0f, true);
         });
         ClientWait.arrived(context, server);
         server.runOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
             PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
             pod.setPos(Vec3.atBottomCenterOf(seat));
-            pod.setYRot(cave.way().toYRot());
+            pod.setYRot(way.toYRot());
             pod.setNoGravity(true);
             pod.setFuel(100f);
             player.level().addFreshEntity(pod);
-            ScannerPods.fit(minecraftServer, player, pod, SCANNER_TIER);
+            ScannerPods.fit(minecraftServer, player, pod, track, tier);
             if (!player.startRiding(pod)) {
                 throw new AssertionError("the player could not mount the pod");
             }
@@ -151,11 +243,42 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 context,
                 "the client riding a pod",
                 client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
-        context.waitTicks(4 * ScannerTuning.DEFAULT.rescanTicks());
-        screen(context, "scanner-" + name, ScannerViewScreen.class);
-        ScanMarksScenario.fitMapParts(context, singleplayer);
-        screen(context, "map-" + name, ExploredViewScreen.class);
-        ScannerHudTest.leavePod(context, server);
+    }
+
+    /** The HUD's small map from the pod in its bore, at the narrowest GUI. */
+    private void narrowHud(ClientGameTestContext context, TestServerContext server) {
+        ScanMarksScenario.quiet(context);
+        int[] window = context.computeOnClient(client ->
+                new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
+        int scale = context.computeOnClient(client -> client.options.guiScale().get());
+        ClientChecks.withHudShown(context, () -> {
+            context.getInput().resizeWindow(320 * NARROW_SCALE, 240 * NARROW_SCALE);
+            context.runOnClient(client -> client.options.guiScale().set(NARROW_SCALE));
+            context.waitTicks(20); // tick-wait: the HUD is laid out for the new window
+            // Signal decay darkens the map in bursts this deep: the still is of a moment between them.
+            ClientWait.until(context, "the map free of a decay fault", ColumnarZonesScenario::mapReads);
+            server.runCommand("tick freeze");
+            context.waitTicks(5); // tick-wait: the freeze reaches the client
+            for (int step = 0; !context.computeOnClient(ColumnarZonesScenario::mapReads); step++) {
+                if (step > 200) {
+                    throw new AssertionError("the map stayed faulted");
+                }
+                server.runCommand("tick step 1");
+                context.waitTicks(3); // tick-wait: the one stepped tick reaches the client
+            }
+            resizedStill(context, "hud-quiet");
+            server.runCommand("tick unfreeze");
+            context.getInput().resizeWindow(window[0], window[1]);
+            context.runOnClient(client -> client.options.guiScale().set(scale));
+            context.waitTicks(20); // tick-wait: the window is back before the next still
+        });
+    }
+
+    private static boolean mapReads(Minecraft client) {
+        return client.player != null
+                && client.player.getVehicle() instanceof PodEntity pod
+                && CockpitDecay.of(client, pod, CockpitLook.current()).fault(CockpitHud.Part.SCANNER)
+                        == SignalDecay.Fault.NONE;
     }
 
     private void screen(ClientGameTestContext context, String name, Class<? extends Screen> view) {

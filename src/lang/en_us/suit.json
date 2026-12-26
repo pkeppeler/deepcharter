@@ -4,6 +4,7 @@
   "hud.deepcharter.suit.axis.flooding": "FLOODING",
   "hud.deepcharter.suit.axis.heat": "HEAT",
   "hud.deepcharter.suit.axis.pressure": "PRESSURE",
+  "hud.deepcharter.suit.limpet": "LIMPET: AIR X%s, PULL IT OFF",
   "hud.deepcharter.suit.breached": "SUIT BREACHED",
   "hud.deepcharter.suit.holds": "SUIT HOLDS",
   "hud.deepcharter.suit.refilling": "SUIT REFILLING",

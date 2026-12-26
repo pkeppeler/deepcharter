@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
+import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -642,7 +643,9 @@ public class ContractTerminalTest {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos pos = place(helper);
         ServerPlayer former = visitor(helper, "Departed", pos).player();
-        ServerPlayer outsider = visitor(helper, "Passerby", pos).player();
+        MockPlayer passerby = visitor(helper, "Passerby", pos);
+        passerby.announceChannel(TerminalViewPayload.TYPE);
+        ServerPlayer outsider = passerby.player();
         // A name that sorts first, so the row cap cannot hide it.
         String charter = "!" + uniqueName("Dormant");
         expectDone(helper, Terminals.act(former, pos, ContractActions.FOUND, name(charter)), "founding");
@@ -675,8 +678,8 @@ public class ContractTerminalTest {
         expectPushed(
                 helper,
                 outsider,
-                state -> state.notice().equals(Optional.of(CharterRefusal.NOT_A_FORMER_MEMBER.translationKey())),
-                "the refusal says why");
+                state -> state.role() == Role.NONE && state.revivable().isEmpty(),
+                "a refused player is shown where they stand");
         if (!Charters.findOrThrow(server, before.id()).orElseThrow().equals(before)) {
             throw failure(helper, "a refused revival changes nothing");
         }
@@ -710,7 +713,18 @@ public class ContractTerminalTest {
                 helper,
                 Terminals.act(outsider, pos, ContractActions.REVIVE, name(charter)),
                 "reviving a charter that has a Director");
-        helper.succeed();
+        // The mock reads what it was sent on the ticks after.
+        helper.runAfterDelay(5, () -> {
+            List<Optional<Component>> told = passerby.payloadsOf(TerminalViewPayload.class).stream()
+                    .map(sent -> sent.view().refusal())
+                    .toList();
+            if (!told.equals(List.of(
+                    Optional.of(CharterRefusal.NOT_A_FORMER_MEMBER.message()),
+                    Optional.of(CharterRefusal.NOT_DORMANT.message())))) {
+                throw failure(helper, "the page should say why each revival was refused, got %s", told);
+            }
+            helper.succeed();
+        });
     }
 
     @GameTest

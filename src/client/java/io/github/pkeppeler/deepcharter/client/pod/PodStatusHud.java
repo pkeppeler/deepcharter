@@ -14,8 +14,11 @@ import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
+import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
@@ -29,6 +32,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -236,11 +240,75 @@ public final class PodStatusHud {
         }
         return switch (PodSeals.leak(pod)) {
             case SEALED -> Optional.empty();
+            // What to do is on the limpets' own lines.
+            case LIMPETS -> Optional.of(Component.translatable("hud.deepcharter.pod.leak_limpets"));
             case DEPTH -> Optional.of(depthLeakLine(pod, PodSeals.pressureAt(pod)));
             case HULL ->
                 Optional.of(Component.translatable(
                         "hud.deepcharter.pod.leak_hull", Math.round(PodWaterTuning.DEFAULT.leakHullShare() * 100)));
         };
+    }
+
+    /**
+     * The two lines shown while limpets are on the hull (#921): how many, and what the worst of them has come to; then
+     * the way off that is nearest to hand now. Nothing on a clean hull.
+     */
+    public static List<Component> limpetLines(PodEntity pod) {
+        PodLimpets.State state = PodLimpets.of(pod);
+        int on = state.grips().size();
+        if (on == 0) {
+            return List.of();
+        }
+        OptionalInt crack = state.nextCrack();
+        int eaten = PodLimpetTuning.DEFAULT.pressSeconds() - state.leaked();
+        boolean leaks = PodLimpets.leaks(pod);
+        Component what;
+        if (leaks && state.presses()) {
+            what = Component.translatable("hud.deepcharter.pod.limpets_press", on);
+        } else if (leaks && (crack.isEmpty() || eaten <= crack.getAsInt())) {
+            what = Component.translatable("hud.deepcharter.pod.limpets_eaten", on, eaten);
+        } else if (crack.isPresent()) {
+            what = Component.translatable(
+                    state.cracked() == 0 ? "hud.deepcharter.pod.limpets_crack" : "hud.deepcharter.pod.limpets_next",
+                    on,
+                    crack.getAsInt());
+        } else {
+            what = Component.translatable("hud.deepcharter.pod.limpets_hold", on);
+        }
+        return List.of(what, limpetFix(pod, state));
+    }
+
+    private static Component limpetFix(PodEntity pod, PodLimpets.State state) {
+        int hot = PodLimpets.heatSeconds(pod);
+        if (!pod.isInWater()) {
+            return Component.translatable(
+                    "hud.deepcharter.pod.limpets_dry", Math.max(1, PodLimpetTuning.DEFAULT.drySeconds() - state.dry()));
+        }
+        if (PodSprint.hot(pod) && hot > 0) {
+            return Component.translatable("hud.deepcharter.pod.limpets_heating", state.heat(), hot);
+        }
+        if (pod.getPassengers().stream().anyMatch(rider -> PodSeat.isOperator(pod, rider))) {
+            return Component.translatable("hud.deepcharter.pod.limpets_fix_arm");
+        }
+        // A pod with no power neither sprints nor climbs: a hand is all that is left.
+        boolean powered = PodEvents.isPowered(pod);
+        if (powered && hot > 0) {
+            return Component.translatable(
+                    "hud.deepcharter.pod.limpets_fix_hot",
+                    hot,
+                    Component.keybind("key.sprint"),
+                    Component.keybind("key.forward"));
+        }
+        OptionalInt air = powered ? PodLimpets.airAbove(pod) : OptionalInt.empty();
+        if (air.isPresent()) {
+            return Component.translatable("hud.deepcharter.pod.limpets_fix_dry", air.getAsInt());
+        }
+        if (PodLimpets.inReach(pod)) {
+            return Component.translatable("hud.deepcharter.pod.limpets_fix_hand", Component.keybind("key.attack"));
+        }
+        // It cannot back out dry either: the pod's fuel lines say how to feed it.
+        return Component.translatable(
+                powered ? "hud.deepcharter.pod.limpets_fix_room" : "hud.deepcharter.pod.limpets_fix_refuel");
     }
 
     /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
@@ -253,7 +321,7 @@ public final class PodStatusHud {
 
     /** The air clock under a leak (#2163): the cockpit hides vanilla's bubbles, so seconds left, then DROWNING. */
     public static Optional<Component> airLine(LocalPlayer player, PodEntity pod) {
-        if (leakLine(pod).isEmpty() || !player.isUnderWater()) {
+        if (PodSeals.leak(pod) == PodSeals.Leak.SEALED || !player.isUnderWater()) {
             return Optional.empty();
         }
         return Optional.of(
@@ -446,8 +514,71 @@ public final class PodStatusHud {
         ALERT
     }
 
-    /** The kind of each line of the readout, by its lang key. A line with a key not here fails the readout, so a new line must say what it is. */
-    public static final Map<String, Kind> KINDS = Map.ofEntries(
+    /**
+     * The warnings, the most urgent first: where a cockpit's plate has no room for them all, the last ones here give
+     * way ({@link CockpitHud#fitting}). What is taking the hull comes first, then drowning, the limpets' cures, which
+     * say how to get out of it, the air left, what holds the lava off, what the limpets have done, the leaks' causes,
+     * a blow that slowing down still saves the hull from, the ground ahead, a cracked seal that holds, gas, a tank that
+     * is running out, and what only slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is
+     * without a place in the order.
+     */
+    public static final List<String> URGENCY = List.of(
+            "hud.deepcharter.pod.burning",
+            "hud.deepcharter.pod.glaze_spent",
+            "hud.deepcharter.pod.coolant_dry",
+            "hud.deepcharter.pod.drowning",
+            "hud.deepcharter.pod.limpets_fix_hot",
+            "hud.deepcharter.pod.limpets_fix_dry",
+            "hud.deepcharter.pod.limpets_fix_hand",
+            "hud.deepcharter.pod.limpets_fix_arm",
+            "hud.deepcharter.pod.limpets_fix_room",
+            "hud.deepcharter.pod.limpets_fix_refuel",
+            "hud.deepcharter.pod.limpets_heating",
+            "hud.deepcharter.pod.limpets_dry",
+            "hud.deepcharter.pod.air_left",
+            "hud.deepcharter.pod.glaze_holding",
+            "hud.deepcharter.pod.coolant_priming",
+            "hud.deepcharter.pod.limpets_press",
+            "hud.deepcharter.pod.limpets_eaten",
+            "hud.deepcharter.pod.leak_hull",
+            "hud.deepcharter.pod.leak_depth",
+            "hud.deepcharter.pod.leak_too_deep",
+            "hud.deepcharter.pod.leak_limpets",
+            "hud.deepcharter.pod.limpets_crack",
+            "hud.deepcharter.pod.limpets_next",
+            "hud.deepcharter.pod.hard_landing",
+            "hud.deepcharter.pod.void_below",
+            "hud.deepcharter.pod.void_below_heavy",
+            "hud.deepcharter.pod.crust_in_drop",
+            "hud.deepcharter.pod.crust_in",
+            "hud.deepcharter.pod.crust_ahead_drop",
+            "hud.deepcharter.pod.crust_ahead",
+            "hud.deepcharter.pod.limpets_hold",
+            "hud.deepcharter.pod.seepage_bleeding",
+            "hud.deepcharter.pod.seepage",
+            "hud.deepcharter.pod.seepage_beside",
+            "hud.deepcharter.pod.no_fuel_carried",
+            "hud.deepcharter.pod.no_fuel_can",
+            "hud.deepcharter.pod.no_fuel_bring",
+            "hud.deepcharter.pod.stranded",
+            "hud.deepcharter.pod.low_fuel_carried",
+            "hud.deepcharter.pod.low_fuel_can",
+            "hud.deepcharter.pod.drifter_alarm",
+            "hud.deepcharter.pod.overloaded_falls",
+            "hud.deepcharter.pod.overloaded",
+            "hud.deepcharter.pod.loose",
+            "hud.deepcharter.pod.soot_limp",
+            "hud.deepcharter.pod.brace_dry",
+            "hud.deepcharter.pod.brace_dear",
+            "hud.deepcharter.pod.brace_waits",
+            "hud.deepcharter.pod.coolant_low",
+            "hud.deepcharter.pod.lining_dry");
+
+    /**
+     * The kind of each line of the readout, by its lang key: the standing values and the notes named here, and every
+     * warning of {@link #URGENCY}. A line with a key in neither fails the readout, so a new line must say what it is.
+     */
+    public static final Map<String, Kind> KINDS = kinds(Map.ofEntries(
             Map.entry("hud.deepcharter.pod.hull", Kind.BASE),
             Map.entry("hud.deepcharter.pod.fuel", Kind.BASE),
             Map.entry("hud.deepcharter.pod.cargo", Kind.BASE),
@@ -461,46 +592,27 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot", Kind.INFO),
-            Map.entry("hud.deepcharter.pod.soot_limp", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),
             Map.entry("hud.deepcharter.pod.water_drag", Kind.INFO),
             Map.entry("hud.deepcharter.pod.brace_working", Kind.INFO),
-            Map.entry("hud.deepcharter.pod.burning", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.low_fuel_carried", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.no_fuel_carried", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.low_fuel_can", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.no_fuel_can", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.no_fuel_bring", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.overloaded", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.overloaded_falls", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.loose", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.leak_depth", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.leak_hull", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.leak_too_deep", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.air_left", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.drowning", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.glaze_holding", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.glaze_spent", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.coolant", Kind.INFO),
-            Map.entry("hud.deepcharter.pod.coolant_dry", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.coolant_low", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.coolant_priming", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.stranded", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.crust_ahead", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.crust_in", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.crust_ahead_drop", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.crust_in_drop", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.void_below", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.void_below_heavy", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.brace_waits", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.brace_dry", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.brace_dear", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.seepage", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.seepage_beside", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.seepage_bleeding", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.lining_dry", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.hard_landing", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.drifter_alarm", Kind.ALERT));
+            Map.entry("hud.deepcharter.pod.more", Kind.INFO)));
+
+    private static Map<String, Kind> kinds(Map<String, Kind> calm) {
+        Map<String, Kind> kinds = new HashMap<>(calm);
+        for (String warning : URGENCY) {
+            if (calm.containsKey(warning)) {
+                throw new IllegalStateException(warning + " is in URGENCY and among the calm lines");
+            }
+            if (kinds.put(warning, Kind.ALERT) != null) {
+                throw new IllegalStateException(warning + " is in URGENCY twice");
+            }
+        }
+        if (calm.containsValue(Kind.ALERT)) {
+            throw new IllegalStateException("A warning is listed in PodStatusHud.URGENCY, which ranks it: " + calm);
+        }
+        return Map.copyOf(kinds);
+    }
 
     /** A line of the readout and the colour it is drawn in. */
     public record Line(Component text, int color) {
@@ -520,6 +632,15 @@ public final class PodStatusHud {
             }
             return kind;
         }
+
+        /** Where the line stands in {@link #URGENCY}, 0 the most urgent; a line that is no warning comes after all. */
+        public int urgencyRank() {
+            if (kind() != Kind.ALERT) {
+                return URGENCY.size();
+            }
+            String key = ((TranslatableContents) text.getContents()).getKey();
+            return URGENCY.indexOf(key);
+        }
     }
 
     /** Every line the pilot's readout shows now, in the order it is drawn: the plain HUD's text and the cockpit's plate show the same. */
@@ -532,6 +653,7 @@ public final class PodStatusHud {
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        limpetLines(pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         airLine(player, pod).ifPresent(line -> readout.add(new Line(line, airColor(player, look))));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         coolantBurnLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
@@ -583,8 +705,13 @@ public final class PodStatusHud {
                         lines.size() * pitch - look.podStatusLineGap())));
     }
 
+    /** The box the plain readout covers now on a GUI {@code guiWidth} x {@code guiHeight}; empty when not drawn. */
+    public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
+        return block(client, guiWidth, guiHeight).map(Block::box);
+    }
+
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        block(client, guiWidth, guiHeight).ifPresent(block -> into.add(block.box()));
+        box(client, guiWidth, guiHeight).ifPresent(into::add);
     }
 
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {

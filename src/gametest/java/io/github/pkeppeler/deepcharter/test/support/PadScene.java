@@ -36,6 +36,12 @@ public final class PadScene {
         if (!Buildings.wake(player, Building.HOIST_HOUSE)) {
             throw new AssertionError("the Hoist House should wake");
         }
+        setPlate(server, scene);
+    }
+
+    /** Sets the charter's plate in the hall, from the first player's hand. */
+    public static void setPlate(MinecraftServer server, Scene scene) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         BlockPos floor = scene.floor().offset(PLATE);
         ItemStack plate = new ItemStack(PadRegistry.PLATE_ITEM);
         player.setItemInHand(InteractionHand.MAIN_HAND, plate);

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.ore;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
@@ -193,8 +194,9 @@ public final class OreEncumbrance {
             speed.addOrUpdateTransientModifier(
                     new AttributeModifier(LOAD, -slowdown, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
-        // A pod carries its pilot at its own speed, so a rider is not slowed and the status would say otherwise.
-        showStatus(player, player.isPassenger() ? 0 : slowdown);
+        // A pod carries its pilot at its own speed, so a rider is not slowed and the status would say otherwise. Nor is
+        // it a load that slows one whom the Hush holds.
+        showStatus(player, player.isPassenger() || Hush.isHeld(player) ? 0 : slowdown);
         // A load too light to slow is carried free, so the line that says it slows waits for one that does.
         if (slowdown > 0 && load.packTenths() > 0) {
             explainFirstLoad(player);

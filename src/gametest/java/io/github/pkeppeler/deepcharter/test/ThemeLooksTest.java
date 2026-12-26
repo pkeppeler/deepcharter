@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.ContinuityLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
+import io.github.pkeppeler.deepcharter.client.theme.HushLook;
 import io.github.pkeppeler.deepcharter.client.theme.MarkerLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.theme.PlinthLook;
@@ -288,7 +289,10 @@ public class ThemeLooksTest {
                         0xA0000000,
                         // #2251: the band under the margin slider, and its edge.
                         0x70FFB000,
-                        0xFFFFE9A8),
+                        0xFFFFE9A8,
+                        // #2557: the backing of the line above the item bar where it is moved.
+                        0xFF101010,
+                        0xFF8A8060),
                 HudLook.of(area("hud", null)));
         expect(
                 helper,
@@ -356,6 +360,11 @@ public class ThemeLooksTest {
                         14),
                 SonarLook.of(area("sonar", null)));
         expect(helper, "plinth", new PlinthLook(0xFFF0D184, 0xFFFFF4C8, 0.0145), PlinthLook.of(area("plinth", null)));
+        expect(
+                helper,
+                "hush",
+                new HushLook(0xFFEDFFFF, 0.66, 0.8, 0.5, 0.035, 0xFFC2E6FF, 0.3, 0.2),
+                HushLook.of(area("hush", null)));
         expect(
                 helper,
                 "suit",
@@ -937,6 +946,7 @@ public class ThemeLooksTest {
                 "wreck_marker",
                 "waypoint",
                 "plinth",
+                "hush",
                 "xray")) {
             areas.put(name, area(name, null));
         }

@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
@@ -19,15 +18,14 @@ import io.github.pkeppeler.deepcharter.pad.PadPrices;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pad.PadTerminals;
 import io.github.pkeppeler.deepcharter.pad.PadView;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 
@@ -36,7 +34,7 @@ import net.minecraft.network.chat.Component;
  * page the fuel pump's PADS button opens, so that a pilot presses it from the seat. A row the server would refuse is
  * greyed and says why; a refused press leaves the page open; a press that starts the count closes it.
  */
-public final class PadScreen extends CrtScreen implements TerminalViewScreen {
+public final class PadScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_HEIGHT = 18;
     private static final int CLOSE_WIDTH = 80;
@@ -45,18 +43,12 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     /** Rows of the header: the intro's two lines, the account, who goes and why nobody can. */
     private static final int HEAD_LINES = 5;
 
-    private TerminalView view;
-    /** The notices the page was opened with: a press's refusal is this page's alone, and may soon be untrue. */
-    private final List<Component> openedWith;
-
     private final Typewriter typewriter;
     private final List<CrtButton> buttons = new ArrayList<>();
     private int page;
 
     public PadScreen(TerminalView view) {
-        super(Component.translatable("screen.deepcharter.pad.title"));
-        this.view = view;
-        this.openedWith = view.notices();
+        super(Component.translatable("screen.deepcharter.pad.title"), view, MARGIN);
         this.typewriter = typewriter(Component.translatable("screen.deepcharter.pad.fare"), new TypewriterSound());
     }
 
@@ -76,12 +68,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     }
 
     @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
+    protected void update(TerminalView newer) {
         view = newer;
         if (pads().map(PadView::departing).orElse(false)) {
             minecraft.gui.setScreen(null);
@@ -145,7 +132,9 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 closeY,
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
-                Component.translatable("screen.deepcharter.terminal.close"),
+                // From a fuel pump it goes back to the pump.
+                Component.translatable(
+                        atDesk() ? "screen.deepcharter.terminal.close" : "screen.deepcharter.hangar.paint.back"),
                 button -> close()));
         if (atDesk()) {
             Optional<Component> why = deskLine();
@@ -155,8 +144,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                     BUY_WIDTH,
                     BUTTON_HEIGHT,
                     Component.translatable("screen.deepcharter.pad.buy", Money.format(PadPrices.plate())),
-                    button -> ClientPlayNetworking.send(
-                            new TerminalActionPayload(view.pos(), PadTerminals.BUY_PLATE, new CompoundTag()))));
+                    button -> pressForEach(PadTerminals.BUY_PLATE, new CompoundTag())));
             buy.about(why.orElseGet(
                     () -> TerminalWares.about(PadRegistry.HOIST_HOUSE, PadTerminals.BUY_PLATE.getPath())));
             buy.active = why.isEmpty();
@@ -180,7 +168,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                     Component.translatable("screen.deepcharter.pad.more", page + 1, pages),
                     button -> {
                         page = (page + 1) % pages;
-                        rebuildWidgets();
+                        stepPage();
                     }));
         }
         int columnWidth = (contentWidth(MARGIN) - (columns - 1) * GAP) / columns;
@@ -192,7 +180,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                     columnWidth,
                     BUTTON_HEIGHT,
                     label(destination),
-                    button -> go(destination)));
+                    button -> go(button, destination)));
             Optional<Component> why = greyed(destination);
             why.ifPresent(row::about);
             row.active = why.isEmpty();
@@ -200,8 +188,8 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
         }
     }
 
-    /** The room the view's notices take under the header, a refused press's reason among them. */
-    private int noticeHeight() {
+    @Override
+    protected int noticeHeight() {
         return TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
     }
 
@@ -221,17 +209,16 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
             onClose();
         } else {
             // Back to the pump, built from the newest view.
-            minecraft.gui.setScreen(new FuelPumpScreen(
-                    new TerminalView(view.pos(), view.type(), view.feature(), openedWith, view.pods())));
+            minecraft.gui.setScreen(new FuelPumpScreen(view));
         }
     }
 
-    private void go(PadView.Destination destination) {
+    private void go(Button button, PadView.Destination destination) {
         CompoundTag args = new CompoundTag();
         args.putInt(PadTerminals.LAYER_KEY, destination.layer());
         args.putString(PadTerminals.OWNER_KEY, destination.owner().toString());
         args.putLong(PadTerminals.FARE_KEY, destination.fare());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), PadTerminals.SEND, args));
+        press(button, PadTerminals.SEND, args);
     }
 
     /** Who would go: the person alone, or the pod by its serial and those aboard besides. */
@@ -276,7 +263,8 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 .map(balance -> Component.translatable("screen.deepcharter.terminal.account", Money.format(balance))
                         .getString())
                 .orElse("");
-        int y = below + GAP;
+        // The head keeps two lines for the intro, so what is under it stands still as it types out.
+        int y = Math.max(below, introTop + 2 * step) + GAP;
         CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), y, tuning.phosphorColor());
         Optional<Component> debt = AccountText.debtLine();
         int whoY = y + step;

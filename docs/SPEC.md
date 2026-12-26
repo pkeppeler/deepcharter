@@ -341,7 +341,7 @@ Passengers are allowed. Example: the Prospector's second seat, until the navigat
 | Navigator | The eyes: active sonar. Pings cost power and are loud enough to draw creatures; echoes are ambiguous (ore, gas, empty cave, something that moved) and must be read. Marks targets on the pilot's HUD. Only the navigator sees past the headlights. |
 | Operator | The hands: manipulator arm (grabs artifacts and wall ore the drill would destroy) and charge launcher (clears cave-ins, used in boss fights). A turret comes later. |
 
-- **Seats follow the chassis ladder:** the Mole has 1 seat (pilot), the Prospector adds the navigator, the Badger adds the operator.
+- **Seats follow the chassis ladder:** the Mole has 1 seat (pilot), the Prospector adds the navigator, the Badger adds the operator. A rider may take the operator's seat while it is free, so one player or two can use it ([ADR 0260](adr/0260-a-rider-may-take-the-operators-seat-while-it-is-free-and-no-pod-is-left-to-fly-itself.md)).
 - **Robots** are components that fill the navigator or operator seat with less skill. Bigger chassis add more systems, so robots matter more as the pod grows.
 - Engineer and quartermaster roles are cut for now (or exist only as robots).
 - Prototype navigator and operator first.

@@ -26,7 +26,6 @@ import net.minecraft.network.codec.StreamCodec;
  * @param applicantCount every application waiting, listed or not
  * @param outpostsShared for a Director or crew member: whether the charter's outposts are open to other charters; false otherwise
  * @param open       for a Director or crew member: whether a player joins the charter without approval; false otherwise
- * @param notice     the translation key of the refusal the last request met, or empty
  * @param crew       for {@link Role#DIRECTOR}: the crew, and the removal waiting for its second press
  */
 public record ContractState(
@@ -40,7 +39,6 @@ public record ContractState(
         int applicantCount,
         boolean outpostsShared,
         boolean open,
-        Optional<String> notice,
         Crew crew) {
     /** How long a first press on a removal stays armed for the second, in ticks: thirty seconds. */
     public static final int ARM_WINDOW_TICKS = 600;
@@ -141,8 +139,6 @@ public record ContractState(
             ContractState::outpostsShared,
             ByteBufCodecs.BOOL,
             ContractState::open,
-            ByteBufCodecs.optional(ByteBufCodecs.stringUtf8(MAX_TEXT)),
-            ContractState::notice,
             Crew.STREAM_CODEC,
             ContractState::crew,
             ContractState::new);
@@ -161,21 +157,5 @@ public record ContractState(
         charters = List.copyOf(charters);
         revivable = List.copyOf(revivable);
         applicants = List.copyOf(applicants);
-    }
-
-    public ContractState withNotice(String key) {
-        return new ContractState(
-                role,
-                charter,
-                charters,
-                charterCount,
-                revivable,
-                revivableCount,
-                applicants,
-                applicantCount,
-                outpostsShared,
-                open,
-                Optional.of(key),
-                crew);
     }
 }

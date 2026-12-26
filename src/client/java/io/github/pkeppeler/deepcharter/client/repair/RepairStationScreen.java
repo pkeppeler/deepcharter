@@ -11,7 +11,6 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HoveredItemScreen;
@@ -35,7 +34,6 @@ import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitShop;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -47,7 +45,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
@@ -68,7 +65,7 @@ import org.jspecify.annotations.Nullable;
  * and Page Down or the bar move the list. The screen never decides anything: it sends the press and the
  * server checks it, charges the account and answers with a new {@link TerminalView}.
  */
-public final class RepairStationScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
+public final class RepairStationScreen extends TerminalViewScreen implements HoveredItemScreen {
     private static final int MARGIN = 24;
     private static final int COLUMN_WIDTH = 190;
     private static final int BUTTON_HEIGHT = 20;
@@ -137,7 +134,6 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
      */
     private static final Map<UUID, Tab> LAST_TAB = new HashMap<>();
 
-    private TerminalView view;
     /** The terminal whose screen this is: the repair station, or the Company Store. */
     private final TerminalType type;
     /** The labels of the rows as the list was last built, so {@link #tick} rebuilds it only when one changes. */
@@ -152,8 +148,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     private final Typewriter typewriter;
 
     public RepairStationScreen(TerminalView view) {
-        super(Component.translatable(typeOf(view).block().getDescriptionId()));
-        this.view = view;
+        super(Component.translatable(typeOf(view).block().getDescriptionId()), view, MARGIN);
         this.type = typeOf(view);
         this.typewriter = typewriter(
                 () -> AccountText.greeting(Component.translatable(
@@ -197,22 +192,11 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         }
         tab = shown;
         playerId().ifPresent(id -> LAST_TAB.put(id, shown));
-        rebuildWidgets();
+        turnPage();
     }
 
     private ScrollList scroll() {
         return scrolls.get(tab.ordinal());
-    }
-
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
     }
 
     @Override
@@ -542,8 +526,13 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                     COLUMN_WIDTH,
                     buttonHeight(),
                     row.label(),
-                    pressed ->
-                            ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), row.action(), row.args())));
+                    pressed -> {
+                        if (soldByThePiece(row)) {
+                            pressForEach(row.action(), row.args());
+                        } else {
+                            press(pressed, row.action(), row.args());
+                        }
+                    });
             row.about().ifPresent(button::about);
             button.active = row.active();
             addRenderableWidget(scroll.shown(button));
@@ -559,6 +548,22 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                 buttonHeight(),
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
+    }
+
+    /**
+     * Whether a second press of {@code row} is a second purchase of something that is used up: hull points, a catalyst,
+     * an item that is consumed. A kept tool is bought once, so its row is held (#2553).
+     */
+    private static boolean soldByThePiece(Row row) {
+        if (row.action().equals(RepairStation.BUY)) {
+            return row.args()
+                    .getString(RepairStation.ITEM_KEY)
+                    .map(Identifier::tryParse)
+                    .flatMap(Consumable::byItemId)
+                    .filter(item -> item.kind() == Consumable.Kind.CONSUMED)
+                    .isPresent();
+        }
+        return row.action().equals(RepairStation.REPAIR) || row.action().equals(CatalystShop.BUY_CATALYST);
     }
 
     @Override

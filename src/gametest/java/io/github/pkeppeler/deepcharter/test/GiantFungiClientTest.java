@@ -24,8 +24,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 /**
  * The giant fungi's looks as the client bakes them (#1202), which a bad model or blockstate would break with no error a
  * server sees: every state of every giant block draws a model of its own, never the missing one, from textures that
- * loaded; the glow is drawn where the design puts it (the rim's line, the gills, the spire tips) and nowhere else (a
- * cap's top and a stem stay dark); and the rim, whose edge is scalloped, is drawn cut out.
+ * loaded; the glow is drawn where the design puts it (the rim's line, the gills, the veins of a stem, the spire tips)
+ * and nowhere else (a cap's top stays dark), with dark bark between a stem's veins (#1329); and the rim, whose edge is
+ * scalloped, is drawn cut out.
  */
 public class GiantFungiClientTest implements FabricClientGameTest {
     private static final List<String> BLOCKS = List.of(
@@ -39,10 +40,10 @@ public class GiantFungiClientTest implements FabricClientGameTest {
             "spire_tip",
             "spire_base");
     /** The blocks whose every state draws some glow, and those that draw none. */
-    private static final List<String> GLOWING = List.of("parasol_gills", "parasol_rim", "spire_tip");
+    private static final List<String> GLOWING =
+            List.of("parasol_stem", "parasol_ring", "parasol_gills", "parasol_rim", "spire_tip");
 
-    private static final List<String> DARK =
-            List.of("parasol_stem", "parasol_cap", "fungal_flare", "spire", "spire_base");
+    private static final List<String> DARK = List.of("parasol_cap", "fungal_flare", "spire", "spire_base");
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -93,6 +94,13 @@ public class GiantFungiClientTest implements FabricClientGameTest {
                 int glow = most(quads, quad -> quad.materialInfo().lightEmission());
                 if (GLOWING.contains(path)) {
                     require(glow > 0, state + " draws no glow");
+                    if (path.equals("parasol_stem") || path.equals("parasol_ring")) {
+                        require(
+                                quads.stream()
+                                        .anyMatch(quad -> quad.direction().getAxis() != Direction.Axis.Y
+                                                && quad.materialInfo().lightEmission() == 0),
+                                state + " has no dark bark between its veins");
+                    }
                 } else if (DARK.contains(path)) {
                     require(glow == 0, state + " glows at " + glow + ": the mass of a giant stays dark");
                 }

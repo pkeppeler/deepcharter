@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
@@ -11,6 +10,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -112,7 +112,8 @@ public class FirstDiveTest {
                 MockPlayer mock = member(helper, "First Diver");
                 stand(helper, mock, hangarAnchor(helper));
                 expect(helper, MoleIssue.issue(server(helper), mock.player()), "a new hire in town is issued a Mole");
-                PodEntity issued = madeSince(helper, before).getFirst();
+                PodEntity issued =
+                        Hangar.moleOf(server(helper), mock.player().getUUID()).orElseThrow();
                 int packed = mock.player().getInventory().countItem(FuelRegistry.BIOFUEL);
                 expect(
                         helper,

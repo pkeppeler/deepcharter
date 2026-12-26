@@ -52,9 +52,6 @@ import net.minecraft.world.phys.Vec3;
  * any member gives up a pod that is the crew's, which is one registered to the charter that holds no player's place.
  */
 public final class WriteOff {
-    /** The pod to give up, in the arguments of both presses. */
-    public static final String POD_KEY = "pod";
-
     private static final int TICKS_PER_SECOND = 20;
     /** How often, in ticks, a loaded wreck's depth is looked at. */
     private static final int LOOK_TICKS = 10;
@@ -63,16 +60,19 @@ public final class WriteOff {
     /** How long, in ticks, the console still says what a press did when its page is sent again. */
     private static final int DONE_TICKS = 200;
 
-    /** A first press: what it was for, at what depth, and the game time. */
-    private record Armed(UUID pod, int depth, long at) {}
-
-    /** The first press of each player. Forgotten when the server stops; a lapsed one is ignored. */
-    private static final Map<UUID, Armed> ARMED = new HashMap<>();
+    /** The first presses. Forgotten when the server stops. */
+    private static final TwoPress ARMED = new TwoPress();
 
     /** What a player's last write-off or scrap did, and the game time. */
     private record Done(Component line, long at) {}
 
     private static final Map<UUID, Done> DONE = new HashMap<>();
+
+    /**
+     * What the console has called each lost pod it listed: a press on one that is gone by then names it, though no
+     * record of it is left. Forgotten when the server stops, as the open pages are.
+     */
+    private static final Map<UUID, Component> LISTED = new HashMap<>();
 
     private WriteOff() {}
 
@@ -86,9 +86,10 @@ public final class WriteOff {
         ServerLifecycleEvents.SERVER_STARTED.register(WriteOff::started);
         // A pack waits in a given-up wreck for its pilot.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> lookForGivenUp(server));
+        ARMED.register();
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            ARMED.clear();
             DONE.clear();
+            LISTED.clear();
         });
         TerminalNotices.register((server, player, charter, pos) -> {
             Done done = DONE.get(player.getUUID());
@@ -105,6 +106,18 @@ public final class WriteOff {
         DONE.put(
                 player.getUUID(),
                 new Done(TerminalNotices.good(line), server.overworld().getGameTime()));
+    }
+
+    /** Notes what the console calls the lost {@code pods} it is about to list. */
+    static void listed(List<LostPods.Lost> pods) {
+        pods.forEach(pod -> LISTED.put(pod.pod(), name(pod)));
+    }
+
+    private static Component name(LostPods.Lost pod) {
+        return pod.serial()
+                .<Component>map(Component::literal)
+                .orElseGet(() -> Component.translatable(
+                        "deepcharter.chassis." + pod.chassis().id()));
     }
 
     /** Records a loaded wreck of a crew at the depth it lies now. Cheap for every other pod. Never throws. */
@@ -281,29 +294,34 @@ public final class WriteOff {
         });
     }
 
+    /** Takes back the first press of {@code player}: their next is a first press again. */
+    static Optional<Component> cancel(ServerPlayer player) {
+        ARMED.forget(player.getUUID());
+        return Optional.empty();
+    }
+
+    /** Takes {@link #say}'s line off the page of {@code player}. */
+    static void unsay(ServerPlayer player) {
+        DONE.remove(player.getUUID());
+    }
+
     /** Forgets a first press for {@code pod}: restored and lost again, it needs two presses anew. */
     static void disarm(UUID pod) {
-        ARMED.values().removeIf(armed -> armed.pod().equals(pod));
+        ARMED.disarm(pod);
+        Scrap.disarm(pod);
     }
 
     /** Makes {@code player}'s first press {@code ticks} older, as if they had waited. */
     // test-seam: a test that works within one tick stands in for the wait before the second press
     public static void ageArming(UUID player, long ticks) {
-        ARMED.computeIfPresent(player, (id, armed) -> new Armed(armed.pod(), armed.depth(), armed.at() - ticks));
+        ARMED.age(player, ticks);
     }
 
     /** The first press that {@code player} may still confirm, for one of {@code open}. */
     static Optional<HangarView.Asked> asked(UUID player, List<LostPods.Lost> open, long now) {
-        return Optional.ofNullable(ARMED.get(player))
-                .filter(armed -> open.stream().anyMatch(pod -> asksFor(armed, pod))
-                        && now - armed.at() < HangarView.ARM_WINDOW_TICKS)
-                .map(armed ->
-                        new HangarView.Asked(armed.pod(), (int) (HangarView.ARM_WINDOW_TICKS - (now - armed.at()))));
-    }
-
-    /** A wreck that has sunk since costs more than was asked, so it is asked again. */
-    private static boolean asksFor(Armed armed, LostPods.Lost pod) {
-        return armed.pod().equals(pod.pod()) && armed.depth() == pod.depth();
+        return ARMED.of(player, now)
+                .filter(first -> open.stream().anyMatch(pod -> first.asksFor(pod.pod(), pod.depth())))
+                .map(first -> first.asked(now));
     }
 
     private static Optional<Component> refuse(String reason) {
@@ -317,6 +335,10 @@ public final class WriteOff {
      */
     static Optional<Component> press(TerminalAction.Context context, boolean confirm) {
         MinecraftServer server = context.server();
+        // As Scrap.press: a refused first press keeps no earlier news.
+        if (!confirm) {
+            unsay(context.player());
+        }
         Optional<HangarData> hangar = HangarData.readable(server);
         Optional<LostPods> lost = LostPods.readable(server);
         if (hangar.isEmpty() || lost.isEmpty()) {
@@ -326,14 +348,16 @@ public final class WriteOff {
         Charter charter = context.charter()
                 .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
         ServerPlayer player = context.player();
-        Optional<UUID> named = context.args().read(POD_KEY, UUIDUtil.CODEC);
+        Optional<UUID> named = context.args().read(HangarTerminal.POD_KEY, UUIDUtil.CODEC);
         Optional<LostPods.Lost> found = open(server, data, lost.get(), charter.id(), player.getUUID()).stream()
                 .filter(pod -> named.filter(pod.pod()::equals).isPresent())
                 .findFirst();
         if (found.isEmpty()) {
             Optional<HangarData.Slot> slot = named.flatMap(data::slotHolding);
             if (slot.isEmpty()) {
-                return refuse("write_off_gone");
+                return Optional.of(named.map(LISTED::get)
+                        .map(name -> Component.translatable("deepcharter.hangar.refusal.write_off_gone_named", name))
+                        .orElseGet(() -> Component.translatable("deepcharter.hangar.refusal.write_off_gone")));
             }
             return refuse(slot.get().player().equals(player.getUUID()) ? "write_off_works" : "write_off_members");
         }
@@ -357,22 +381,22 @@ public final class WriteOff {
         }
         long now = server.overworld().getGameTime();
         long price = HangarPrices.writeOff(pod.depth());
-        Optional<Armed> armed = Optional.ofNullable(ARMED.get(player.getUUID()))
-                .filter(first -> first.pod().equals(pod.pod()) && now - first.at() < HangarView.ARM_WINDOW_TICKS);
-        if (confirm && armed.filter(first -> !asksFor(first, pod)).isPresent()) {
-            ARMED.put(player.getUUID(), new Armed(pod.pod(), pod.depth(), now));
+        Optional<TwoPress.Armed> armed =
+                ARMED.of(player.getUUID(), now).filter(first -> first.pod().equals(pod.pod()));
+        if (confirm
+                && armed.filter(first -> !first.asksFor(pod.pod(), pod.depth())).isPresent()) {
+            ARMED.arm(player.getUUID(), pod.pod(), pod.depth(), now);
             return Optional.of(Component.translatable(
                     "deepcharter.hangar.refusal.write_off_sunk", pod.depth(), Money.format(price)));
         }
         if (!confirm || armed.isEmpty()) {
-            ARMED.put(player.getUUID(), new Armed(pod.pod(), pod.depth(), now));
+            ARMED.arm(player.getUUID(), pod.pod(), pod.depth(), now);
             DONE.remove(player.getUUID());
             player.sendOverlayMessage(Component.translatable(
                     "deepcharter.hangar.write_off_armed", HangarView.ARM_WINDOW_TICKS / TICKS_PER_SECOND));
             return Optional.empty();
         }
-        // The second click of a double click is not a confirmation.
-        if (now - armed.get().at() < HangarView.CONFIRM_DELAY_TICKS) {
+        if (armed.get().tooSoon(now)) {
             return Optional.empty();
         }
         Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
@@ -414,7 +438,7 @@ public final class WriteOff {
         if (refusal.isPresent()) {
             throw new IllegalStateException("a write-off's debt was refused: " + refusal.get());
         }
-        ARMED.remove(player.getUUID());
+        ARMED.forget(player.getUUID());
         Hangar.destroyWreck(server, data, pod.pod(), ownMole ? Optional.of(player.getUUID()) : Optional.empty());
         lost.get().forget(pod.pod());
         HangarEvents.LOSS_PAID.invoker().onLossPaid(server, pod.pod(), HangarEvents.WayBack.GIVEN_UP, price);
@@ -423,10 +447,7 @@ public final class WriteOff {
             MoleIssue.replaced(server, data, charter, player, made.get());
         }
         String bare = PodComponents.registration(made.get()).orElseThrow().serial();
-        Component given = pod.serial()
-                .<Component>map(Component::literal)
-                .orElseGet(() -> Component.translatable(
-                        "deepcharter.chassis." + pod.chassis().id()));
+        Component given = name(pod);
         boolean inBay = place.get().inBay();
         say(
                 server,

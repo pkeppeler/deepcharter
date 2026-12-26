@@ -63,6 +63,8 @@ public final class PodSeals {
         SEALED,
         /** The depth asks more pressure than the hull's seals hold: a better hull, or a shallower dive, fixes it. */
         DEPTH,
+        /** The hull would hold here, but limpets have cracked its seals (#921): getting them off fixes it. */
+        LIMPETS,
         /** The hull is under its leak share: leaving the water, then a repair, fixes it. */
         HULL
     }
@@ -75,8 +77,13 @@ public final class PodSeals {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> AIR_RED_AT.clear());
     }
 
-    /** The pressure the pod's seals hold: its hull tier's. */
+    /** The pressure the pod's seals hold: its hull tier's, less a level for each seal a limpet has cracked (#921). */
     public static int seal(PodEntity pod) {
+        return Math.max(0, tierSeal(pod) - PodLimpets.of(pod).cracked());
+    }
+
+    /** The pressure the hull tier's seals hold when none is cracked. */
+    static int tierSeal(PodEntity pod) {
         return PodWaterTuning.DEFAULT.seal(PodComponents.effectiveTier(pod, ComponentTrack.HULL));
     }
 
@@ -94,8 +101,11 @@ public final class PodSeals {
 
     /** Whether the cab would leak where the depth asks {@code pressure}, and why. */
     public static Leak leakAt(PodEntity pod, int pressure) {
-        if (pressure > seal(pod)) {
+        if (pressure > tierSeal(pod)) {
             return Leak.DEPTH;
+        }
+        if (pressure > seal(pod)) {
+            return Leak.LIMPETS;
         }
         return pod.hull() < pod.maxHull() * PodWaterTuning.DEFAULT.leakHullShare() ? Leak.HULL : Leak.SEALED;
     }
@@ -197,7 +207,7 @@ public final class PodSeals {
         int pressure = DepthRatings.forLayer(FLOODED_LAYER)
                 .map(row -> row.of(RatingAxis.PRESSURE))
                 .orElse(RatingTuning.DEFAULT.maxLevel());
-        if (pressure <= seal(pod)) {
+        if (pressure <= tierSeal(pod)) {
             return;
         }
         OptionalInt tier = fittableTierSealing(pod, pressure);
@@ -223,6 +233,10 @@ public final class PodSeals {
 
     /** The first leak of each cause gets one chat line, with its own mark so neither hides the other. */
     private static void explainFirstLeak(ServerPlayer player, Leak leak) {
+        // A limpet's leak was explained as the limpet settled.
+        if (leak == Leak.LIMPETS) {
+            return;
+        }
         Identifier mark = leak == Leak.DEPTH ? FIRST_DEPTH_LEAK_MARK : FIRST_HULL_LEAK_MARK;
         if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, mark)) {
             return;

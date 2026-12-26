@@ -8,7 +8,6 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expect
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.pod;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
@@ -20,6 +19,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.WreckMarkerPayload;
 import io.github.pkeppeler.deepcharter.hangar.WreckMarkers;
@@ -37,7 +37,6 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -68,7 +67,7 @@ public class WreckMarkerTest {
             Crew crew = Crew.of(helper);
             List<WreckMarkerPayload.Spot> at = new ArrayList<>();
             withFreshWorld(helper, () -> {
-                PodEntity mole = crew.takeMole(helper, before);
+                PodEntity mole = crew.takeMole(helper);
                 MinecraftServer server = server(helper);
                 WreckMarkers.check(server);
                 // The crew's Prospector-like pod, registered to the charter but nobody's Mole, is never marked.
@@ -104,7 +103,7 @@ public class WreckMarkerTest {
             Crew crew = Crew.of(helper);
             List<Optional<WreckMarkerPayload.Spot>> expected = new ArrayList<>();
             withFreshWorld(helper, () -> {
-                PodEntity mole = crew.takeMole(helper, before);
+                PodEntity mole = crew.takeMole(helper);
                 MinecraftServer server = server(helper);
                 mole.damageHull(mole.maxHull());
                 WreckMarkers.check(server);
@@ -152,7 +151,7 @@ public class WreckMarkerTest {
             Crew crew = Crew.of(helper);
             List<Optional<WreckMarkerPayload.Spot>> expected = new ArrayList<>();
             withFreshWorld(helper, () -> {
-                PodEntity mole = crew.takeMole(helper, before);
+                PodEntity mole = crew.takeMole(helper);
                 MinecraftServer server = server(helper);
                 mole.damageHull(mole.maxHull());
                 WreckMarkers.check(server);
@@ -185,7 +184,7 @@ public class WreckMarkerTest {
         inTheHangar(helper, before -> {
             Crew crew = Crew.of(helper);
             withFreshWorld(helper, () -> {
-                PodEntity mole = crew.takeMole(helper, before);
+                PodEntity mole = crew.takeMole(helper);
                 MinecraftServer server = server(helper);
                 ServerPlayer owner = crew.owner().player();
                 Waypoint own = new Waypoint(7, "Mine", WaypointMark.RING, new Waypoint.Spot(0, 40, 0), true);
@@ -222,7 +221,7 @@ public class WreckMarkerTest {
             List<WreckMarkerPayload.Spot> at = new ArrayList<>();
             List<MockPlayer> back = new ArrayList<>();
             withFreshWorld(helper, () -> {
-                PodEntity mole = crew.takeMole(helper, before);
+                PodEntity mole = crew.takeMole(helper);
                 MinecraftServer server = server(helper);
                 mole.damageHull(mole.maxHull());
                 WreckMarkers.check(server);
@@ -249,7 +248,7 @@ public class WreckMarkerTest {
             Crew crew = Crew.of(helper);
             List<Optional<WreckMarkerPayload.Spot>> expected = new ArrayList<>();
             withFreshWorld(helper, () -> {
-                PodEntity mole = crew.takeMole(helper, before);
+                PodEntity mole = crew.takeMole(helper);
                 MinecraftServer server = server(helper);
                 mole.damageHull(mole.maxHull());
                 WreckMarkers.check(server);
@@ -281,7 +280,7 @@ public class WreckMarkerTest {
             Crew crew = Crew.of(helper);
             List<MockPlayer> back = new ArrayList<>();
             withFreshWorld(helper, () -> {
-                PodEntity mole = crew.takeMole(helper, before);
+                PodEntity mole = crew.takeMole(helper);
                 MinecraftServer server = server(helper);
                 mole.damageHull(mole.maxHull());
                 WreckMarkers.check(server);
@@ -499,10 +498,12 @@ public class WreckMarkerTest {
         }
 
         /** Takes the owner's Mole at the console and brings it to the test's floor, out of the console's reach. */
-        PodEntity takeMole(GameTestHelper helper, Set<UUID> before) {
+        PodEntity takeMole(GameTestHelper helper) {
             foundTheHangar(helper);
             expectDone(helper, act(owner.player(), consoleAt, HangarTerminal.TAKE_MOLE), "taking the Mole");
-            PodEntity mole = madeSince(helper, before).getLast();
+            PodEntity mole = Hangar.moleOf(
+                            helper.getLevel().getServer(), owner.player().getUUID())
+                    .orElseThrow();
             mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
             return mole;
         }

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.pod;
 import io.github.pkeppeler.deepcharter.client.pod.mixin.ChatComponentAccess;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -29,6 +30,9 @@ public final class ChatKeepsClear {
     /** The narrowest chat vanilla offers (its width option at 0), which the cap never goes under. */
     private static final int NARROWEST = ChatComponent.getWidth(0.0);
 
+    /** How long vanilla's closed chat shows a line: 10 seconds. */
+    private static final int SHOWN_TICKS = 200;
+
     /** The widest chat may wrap now, in GUI pixels; no cap while the plate is clear of chat. */
     private static int cap = Integer.MAX_VALUE;
 
@@ -49,6 +53,40 @@ public final class ChatKeepsClear {
     /** The width chat wraps to, in GUI pixels: vanilla's {@code vanilla}, or the cap when that is narrower. Mixin. */
     public static int width(int vanilla) {
         return Math.min(vanilla, cap);
+    }
+
+    /**
+     * The rows of chat showing now on a GUI {@code guiHeight} high, from the left edge to their backdrop's right;
+     * empty while none shows.
+     */
+    public static Optional<HudKeepClear.Rect> showing(Minecraft client, int guiHeight) {
+        ChatComponent chat = client.gui.hud.getChat();
+        double scale = client.options.chatScale().get();
+        if (!(scale > 0)) {
+            return Optional.empty();
+        }
+        boolean open = chat.isChatFocused();
+        int ticks = client.gui.hud.getGuiTicks();
+        long lines = ((ChatComponentAccess) chat)
+                .deepcharter$trimmedMessages().stream()
+                        .limit(chat.getLinesPerPage())
+                        .filter(line -> open || ticks - line.addedTime() < SHOWN_TICKS)
+                        .count();
+        if (lines == 0) {
+            return Optional.empty();
+        }
+        int width = width(ChatComponent.getWidth(client.options.chatWidth().get()));
+        int height = (int) Math.ceil(lines * rowHeight(client) * scale);
+        return Optional.of(column(guiHeight, width, scale, (int) Math.ceil(height / scale)));
+    }
+
+    /** One row of chat in GUI pixels, at the player's chat scale and line spacing. */
+    public static double rowPitch(Minecraft client) {
+        return rowHeight(client) * client.options.chatScale().get();
+    }
+
+    private static int rowHeight(Minecraft client) {
+        return (int) (client.font.lineHeight * (client.options.chatLineSpacing().get() + 1.0));
     }
 
     private static void tick(Minecraft client) {
