@@ -238,13 +238,29 @@ public class TugTripTest {
                     case HOME -> {
                         // Docked: the tug is gone, and the Mole it towed stands in the bay.
                         if (tug.isRemoved()) {
+                            String where = "the tug gone (%s) at %s, the tow at %s in %s, anchor %s"
+                                    .formatted(
+                                            tug.getRemovalReason(),
+                                            tug.position(),
+                                            towed.position(),
+                                            towed.level().dimension().identifier(),
+                                            anchor);
                             expect(
                                     helper,
-                                    !towed.isRemoved() && !PodTowing.isTowed(towed) && towed.hull() == hull[0],
-                                    "%s is let go in the bay unharmed, hull %s of %s",
+                                    !towed.isRemoved(),
+                                    "%s is still in the world, removed by %s: %s",
+                                    what,
+                                    towed.getRemovalReason(),
+                                    where);
+                            expect(helper, !PodTowing.isTowed(towed), "%s is off the cable: %s", what, where);
+                            expect(
+                                    helper,
+                                    towed.hull() == hull[0],
+                                    "%s is unharmed, hull %s of %s: %s",
                                     what,
                                     towed.hull(),
-                                    hull[0]);
+                                    hull[0],
+                                    where);
                             Vec3 middle = Vec3.atBottomCenterOf(anchor);
                             expect(
                                     helper,
