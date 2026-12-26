@@ -640,6 +640,11 @@ public final class PodStatusHud {
             return kind;
         }
 
+        boolean hasKey(String key) {
+            return text.getContents() instanceof TranslatableContents contents
+                    && contents.getKey().equals(key);
+        }
+
         /** Where the line stands in {@link #URGENCY}, 0 the most urgent; a line that is no warning comes after all. */
         public int urgencyRank() {
             if (kind() != Kind.ALERT) {
@@ -686,11 +691,11 @@ public final class PodStatusHud {
     /** What a readout beside chat is fitted from: two that are equal fit alike. */
     private record Fit(
             List<CockpitHud.Row> rows,
+            List<String> reads,
             List<Integer> widths,
             int top,
             int floor,
             int guiWidth,
-            int guiHeight,
             Optional<HudKeepClear.Rect> altimeter,
             HudLook look,
             CockpitLook cockpit) {}
@@ -733,16 +738,20 @@ public final class PodStatusHud {
      */
     private static Optional<Block> aboveChat(
             Minecraft client, List<CockpitHud.Row> rows, HudKeepClear.Rect chat, int guiWidth, int guiHeight) {
-        // The widths too: a rebound key or a new language changes what a line reads without changing the line.
+        // What the lines read and how wide they are too: a rebound key, or a new font, changes either without making
+        // a line unequal to the one before, and a line keeps the glyphs it was first drawn with.
         Fit fit = new Fit(
                 rows,
+                rows.stream()
+                        .flatMap(row -> row.cells().stream())
+                        .map(cell -> cell.line().text().getString())
+                        .toList(),
                 rows.stream()
                         .map(row -> row.width(client.font, CockpitLook.current()))
                         .toList(),
                 HudTop.margin(client) + HudLook.current().podStatusMargin(),
                 chat.y(),
                 guiWidth,
-                guiHeight,
                 BreachHud.altimeterBox(client, guiWidth, guiHeight),
                 HudLook.current(),
                 CockpitLook.current());
@@ -786,7 +795,7 @@ public final class PodStatusHud {
     private static Block fitted(Minecraft client, Fit fit, int top) {
         HudLook look = fit.look();
         CockpitLook cockpit = fit.cockpit();
-        int pitch = client.font.lineHeight + look.podStatusLineGap();
+        int pitch = CockpitHud.rowPitch(client.font);
         int maxRows = Math.max(1, (fit.floor() - top + look.podStatusLineGap()) / pitch);
         int across = fit.guiWidth() - 2 * look.podStatusMargin();
         return block(
@@ -809,7 +818,6 @@ public final class PodStatusHud {
                 .mapToInt(row -> row.width(client.font, cockpit))
                 .max()
                 .orElse(0);
-        int pitch = client.font.lineHeight + look.podStatusLineGap();
         return new Block(
                 rows,
                 new HudKeepClear.Rect(
@@ -817,7 +825,7 @@ public final class PodStatusHud {
                         look.podStatusMargin(),
                         top,
                         widest,
-                        rows.size() * pitch - look.podStatusLineGap()));
+                        rows.size() * CockpitHud.rowPitch(client.font) - look.podStatusLineGap()));
     }
 
     /** The box the plain readout covers now on a GUI {@code guiWidth} x {@code guiHeight}; empty when not drawn. */
@@ -843,16 +851,22 @@ public final class PodStatusHud {
         if (block.isEmpty()) {
             return;
         }
-        HudLook look = HudLook.current();
         int y = block.get().box().y();
         CockpitLook cockpit = CockpitLook.current();
         for (CockpitHud.Row row : block.get().rows()) {
             int x = block.get().box().x();
             for (CockpitHud.Cell cell : row.cells()) {
-                graphics.text(client.font, cell.line().text(), x, y, cell.line().color());
+                // What vanilla draws for a Component, asked for here so a test sees the glyphs: a Component keeps them
+                // until the language changes, and getString resolves afresh.
+                graphics.text(
+                        client.font,
+                        cell.line().text().getVisualOrderText(),
+                        x,
+                        y,
+                        cell.line().color());
                 x += cell.width(client.font, cockpit) + row.gap(cockpit);
             }
-            y += client.font.lineHeight + look.podStatusLineGap();
+            y += CockpitHud.rowPitch(client.font);
         }
     }
 }

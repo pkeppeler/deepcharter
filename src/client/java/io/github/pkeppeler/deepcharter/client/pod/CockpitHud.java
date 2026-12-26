@@ -51,7 +51,6 @@ import net.minecraft.client.resources.metadata.gui.GuiMetadataSection;
 import net.minecraft.client.resources.metadata.gui.GuiSpriteScaling;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -1032,7 +1031,7 @@ public final class CockpitHud {
                 kept.remove(i);
             }
         }
-        if (kept.size() > maxRows && isTally(kept.getFirst())) {
+        if (kept.size() > maxRows && kept.getFirst().first().hasKey(TALLY)) {
             kept.removeFirst();
         }
         if (kept.size() <= maxRows) {
@@ -1078,15 +1077,7 @@ public final class CockpitHud {
      * the hull.
      */
     private static int removalRank(Line line) {
-        return line.text().getContents() instanceof TranslatableContents contents
-                        && contents.getKey().equals(HULL)
-                ? 2 * PodStatusHud.URGENCY.indexOf(OVERLOADED_FALLS) - 1
-                : 2 * line.urgencyRank();
-    }
-
-    private static boolean isTally(Row row) {
-        return row.first().text().getContents() instanceof TranslatableContents contents
-                && contents.getKey().equals(TALLY);
+        return line.hasKey(HULL) ? 2 * PodStatusHud.URGENCY.indexOf(OVERLOADED_FALLS) - 1 : 2 * line.urgencyRank();
     }
 
     /** A row for each of {@code cells}; the shortest then share rows until no more than {@code maxRows} are left. */
@@ -1213,7 +1204,7 @@ public final class CockpitHud {
         return Math.max(1, room / rowPitch(font));
     }
 
-    private static int rowPitch(Font font) {
+    static int rowPitch(Font font) {
         return font.lineHeight + HudLook.current().podStatusLineGap();
     }
 

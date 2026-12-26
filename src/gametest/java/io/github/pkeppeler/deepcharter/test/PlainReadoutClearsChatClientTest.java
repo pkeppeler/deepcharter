@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
@@ -38,6 +39,7 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
@@ -95,6 +97,7 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
                     fillChat(context);
                     ScreenInk.shot(context, "plain-readout-full-chat-" + window[0] / 2);
                     problems.addAll(context.computeOnClient(client -> overChatProblems(client, "beside a full chat")));
+                    problems.addAll(context.computeOnClient(PlainReadoutClearsChatClientTest::reboundProblems));
 
                     context.setScreen(() -> new ChatScreen("", false));
                     context.waitTicks(3); // tick-wait: the open chat draws its taller page
@@ -116,17 +119,61 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
 
     /** A top margin that leaves no row above the open chat: no readout is drawn over it. */
     private static List<String> underATopMargin(ClientGameTestContext context) {
-        context.runOnClient(client -> {
-            HudTop.pretendFullscreen(true);
-            HudTop.option().set(TALL_MARGIN);
-        });
-        List<String> drawn = context.computeOnClient(
-                client -> drawn(client).stream().map(DrawnText.Drawn::text).toList());
-        context.runOnClient(client -> {
-            HudTop.option().set(0);
-            HudTop.pretendFullscreen(null);
-        });
+        List<String> drawn;
+        try {
+            context.runOnClient(client -> {
+                HudTop.pretendFullscreen(true);
+                HudTop.option().set(TALL_MARGIN);
+            });
+            drawn = context.computeOnClient(
+                    client -> drawn(client).stream().map(DrawnText.Drawn::text).toList());
+        } finally {
+            context.runOnClient(client -> {
+                HudTop.option().set(0);
+                HudTop.pretendFullscreen(null);
+            });
+        }
         return drawn.isEmpty() ? List.of() : List.of("under a tall top margin, over an open chat, drawn: " + drawn);
+    }
+
+    /**
+     * A key rebound to one as wide, beside a full chat: the line that names it names the new one, though no line of the
+     * readout and no width has changed.
+     */
+    private static List<String> reboundProblems(Minecraft client) {
+        KeyMapping forward = client.options.keyUp;
+        String before = hotLine(client);
+        String drawnBefore = joined(client);
+        require(drawnBefore.contains(before), "the line with its key is drawn: " + drawnBefore);
+        try {
+            forward.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_E));
+            KeyMapping.resetMapping();
+            String after = hotLine(client);
+            require(
+                    !after.equals(before) && client.font.width(after) == client.font.width(before),
+                    "the rebind changes the line and keeps its width: " + before + " to " + after);
+            String drawn = joined(client);
+            return drawn.contains(after)
+                    ? List.of()
+                    : List.of("on " + size(client) + " after a rebind, \"" + after + "\" is not drawn: " + drawn);
+        } finally {
+            forward.setKey(forward.getDefaultKey());
+            KeyMapping.resetMapping();
+        }
+    }
+
+    /** The limpets' line that names the sprint and forward keys, as it reads now. */
+    private static String hotLine(Minecraft client) {
+        return readout(client).stream()
+                .filter(line -> key(line).equals("hud.deepcharter.pod.limpets_fix_hot"))
+                .map(line -> line.text().getString())
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static String joined(Minecraft client) {
+        return String.join(
+                " | ", drawn(client).stream().map(DrawnText.Drawn::text).toList());
     }
 
     private static void stage(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
@@ -359,9 +406,7 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
     private static List<String> keysOf(List<CockpitHud.Row> rows) {
         return rows.stream()
                 .flatMap(row -> row.cells().stream())
-                .map(cell -> cell.line().text().getContents() instanceof TranslatableContents contents
-                        ? contents.getKey()
-                        : "")
+                .map(cell -> key(cell.line()))
                 .toList();
     }
 
@@ -392,8 +437,11 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
 
     private static List<String> keys(Minecraft client) {
         return readout(client).stream()
-                .map(line ->
-                        line.text().getContents() instanceof TranslatableContents contents ? contents.getKey() : "")
+                .map(PlainReadoutClearsChatClientTest::key)
                 .toList();
+    }
+
+    private static String key(PodStatusHud.Line line) {
+        return line.text().getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
     }
 }
