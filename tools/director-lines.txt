@@ -9,4 +9,4 @@ screen.deepcharter.contract.status.applicant_waits  tells an applicant who answe
 screen.deepcharter.contract.status.director  shown only to the Director, over their applications
 screen.deepcharter.contract.status.director_open  shown only to the Director, over their charter
 deepcharter.hangar.refusal.not_your_place  a refusal that says who may scrap it
-message.deepcharter.outpost.closed  says who opens a live charter's outposts
+message.deepcharter.outpost.closed  says who can open the outposts
