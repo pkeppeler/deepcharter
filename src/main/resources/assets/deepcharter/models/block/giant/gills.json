@@ -89,22 +89,7 @@
           "texture": "#gills",
           "cullface": "west",
           "shade": false
-        }
-      },
-      "light_emission": 15
-    },
-    {
-      "from": [
-        0,
-        0,
-        0
-      ],
-      "to": [
-        16,
-        0,
-        16
-      ],
-      "faces": {
+        },
         "down": {
           "uv": [
             0,

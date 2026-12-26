@@ -21,10 +21,15 @@ ROD_PIECE = make.ROOT / "src/main/java/io/github/pkeppeler/deepcharter/surface/R
 BLOCKS = make.ROOT / "src/main/java/io/github/pkeppeler/deepcharter/surface/GiantFungusBlocks.java"
 
 
+def lumas(texture: str) -> list[float]:
+    """The brightness of each pixel of a block texture, row by row, 0 to 1."""
+    pixels = pngio.decode((make.ASSETS / f"textures/block/{texture}.png").read_bytes(), texture).pixels
+    return [(0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]) / 255 for i in range(0, len(pixels), 4)]
+
+
 def mean_luma(texture: str) -> float:
     """The mean brightness of a block texture, 0 to 1."""
-    pixels = pngio.decode((make.ASSETS / f"textures/block/{texture}.png").read_bytes(), texture).pixels
-    luma = [(0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]) / 255 for i in range(0, len(pixels), 4)]
+    luma = lumas(texture)
     return sum(luma) / len(luma)
 
 
@@ -55,8 +60,7 @@ def looks(variant) -> list[dict]:
 
 def column_lumas(texture: str) -> list[float]:
     """The mean brightness of each column of a 16 x 16 block texture, 0 to 1."""
-    pixels = pngio.decode((make.ASSETS / f"textures/block/{texture}.png").read_bytes(), texture).pixels
-    luma = [(0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]) / 255 for i in range(0, len(pixels), 4)]
+    luma = lumas(texture)
     return [sum(luma[x::16]) / 16 for x in range(16)]
 
 

@@ -312,11 +312,12 @@ def cap_models() -> dict[str, dict]:
     return out
 
 
-def gill_sides(emission: int) -> dict:
-    """The sides of a gill cell, gills too: beside a rim's corner a wedge of one shows under the cap, and a dark one reads as a hole
-    (#1329). Between two gill cells they are culled."""
+def gill_faces(emission: int) -> dict:
+    """The glowing faces of a gill cell: its underside, and its sides, gills too, since beside a rim's corner a wedge of one shows under
+    the cap and a dark one reads as a hole (#1329). Between two gill cells the sides are culled."""
     faces = {side: {"uv": [0, 0, 16, 16], "rotation": 90, "texture": "#gills", "cullface": side, "shade": False}
              for side in ("north", "south", "east", "west")}
+    faces["down"] = {"uv": [0, 0, 16, 16], "texture": "#gills", "cullface": "down", "shade": False}
     return {"from": [0, 0, 0], "to": [16, 16, 16], "faces": faces, "light_emission": emission}
 
 
@@ -327,10 +328,7 @@ def gill_models() -> dict[str, dict]:
             gills = tex(f"parasol_gills{'_lamp' if lamp else ''}{'_diagonal' if diagonal else ''}")
             elements = [
                 cube(16, {"up": "#side"}, cull=True),
-                gill_sides(GLOW["lamp" if lamp else "gills"]),
-                {"from": [0, 0, 0], "to": [16, 0, 16],
-                 "faces": {"down": {"uv": [0, 0, 16, 16], "texture": "#gills", "cullface": "down", "shade": False}},
-                 "light_emission": GLOW["lamp" if lamp else "gills"]},
+                gill_faces(GLOW["lamp" if lamp else "gills"]),
             ]
             out[f"gills{'_lamp' if lamp else ''}{'_diagonal' if diagonal else ''}"] = model(
                 elements, {"side": tex("parasol_cap_side"), "gills": gills, "particle": tex("parasol_cap_side")}, ao=True)
@@ -474,7 +472,7 @@ def rim_models() -> dict[str, dict]:
 
 # ---------------------------------------------------------------------------------------------------------------- the rest
 
-def root(name: str, high: float, width: float, turn: float) -> tuple[str, dict]:
+def root(high: float, width: float, turn: float) -> dict:
     """A root of a parasol's foot (#1329): it rises from the floor over the outer cell and runs on up over the tall flare in the cell inside
     it, to `high` pixels at the foot of the stem, turned `turn` degrees about its own cell. Only a parasol grows a low flare."""
     # Drawn toward south, as a corner is, then turned to face east: a thin tip out of the floor, thicker and steeper toward the stem, whose
@@ -485,7 +483,7 @@ def root(name: str, high: float, width: float, turn: float) -> tuple[str, dict]:
         faces = {side: {"uv": [r(8 - half), 0, r(8 + half), 16], "texture": "#flare"} for side in ("up", "north")}
         faces |= {side: {"uv": [0, 0, 16, 8], "texture": "#flare"} for side in ("east", "west")}
         elements.append(plate_south(z0, y0 if y0 < 0 else y0 * high, z1, y1 * high, 8 - half, 8 + half, 7, faces))
-    return name, model(turned_about_y(elements, 90 + turn), {"flare": tex("parasol_root"), "particle": tex("parasol_root")})
+    return model(turned_about_y(elements, 90 + turn), {"flare": tex("parasol_root"), "particle": tex("parasol_root")})
 
 
 def flare_models() -> dict[str, dict]:
@@ -500,9 +498,9 @@ def flare_models() -> dict[str, dict]:
     corner = [plate_south(z0 - 2, -1, 8 + 3, high * 0.8, 8 - 5, 8 + 5, 8, faces)]
     out["flare_corner_tall"] = model(turned_about_y(corner, 45), textures)
     for letter, (rise, width, turn) in ROOTS.items():
-        out |= dict([root(f"flare_edge_low_{letter}", rise, width, turn)])
+        out[f"flare_edge_low_{letter}"] = root(rise, width, turn)
         # A corner's root runs to the corner between east and south, and lower: no arm of the stem stands there.
-        out |= dict([root(f"flare_corner_low_{letter}", rise * 0.7, width, turn - 45)])
+        out[f"flare_corner_low_{letter}"] = root(rise * 0.7, width, turn - 45)
     return out
 
 
