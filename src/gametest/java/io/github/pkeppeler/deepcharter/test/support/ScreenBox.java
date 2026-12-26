@@ -8,8 +8,8 @@ import java.util.Arrays;
 import javax.imageio.ImageIO;
 
 /**
- * The box in the middle of a still that the sky and water fog tests read, about 16 degrees across and 10 up and down,
- * with its median on each channel.
+ * A box of a still that the sky and water fog tests read, with its median on each channel. The one in the middle is
+ * about 16 degrees across and 10 up and down.
  */
 public final class ScreenBox {
     /** Half the width of the box, in pixels. */
@@ -38,18 +38,26 @@ public final class ScreenBox {
 
     /** Reads the box in the middle of {@code shot}. */
     public static ScreenBox boxMedian(Path shot) {
+        return box(shot, 0, HALF_WIDTH, HALF_HEIGHT);
+    }
+
+    /**
+     * Reads a box of {@code 2 * halfWidth} by {@code 2 * halfHeight} pixels of {@code shot}, level with its middle and
+     * {@code aside} of the picture's width right of it, negative for left.
+     */
+    public static ScreenBox box(Path shot, double aside, int halfWidth, int halfHeight) {
         BufferedImage image;
         try {
             image = ImageIO.read(shot.toFile());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        int cx = image.getWidth() / 2;
+        int cx = image.getWidth() / 2 + (int) (image.getWidth() * aside);
         int cy = image.getHeight() / 2;
-        int[][] channels = new int[3][(2 * HALF_WIDTH) * (2 * HALF_HEIGHT)];
+        int[][] channels = new int[3][(2 * halfWidth) * (2 * halfHeight)];
         int i = 0;
-        for (int y = cy - HALF_HEIGHT; y < cy + HALF_HEIGHT; y++) {
-            for (int x = cx - HALF_WIDTH; x < cx + HALF_WIDTH; x++) {
+        for (int y = cy - halfHeight; y < cy + halfHeight; y++) {
+            for (int x = cx - halfWidth; x < cx + halfWidth; x++) {
                 int rgb = image.getRGB(x, y);
                 channels[0][i] = (rgb >> 16) & 0xFF;
                 channels[1][i] = (rgb >> 8) & 0xFF;
@@ -58,6 +66,11 @@ public final class ScreenBox {
             }
         }
         return new ScreenBox(channels);
+    }
+
+    /** The median as {@code 0xRRGGBB}. */
+    public int medianRgb() {
+        return median[0] << 16 | median[1] << 8 | median[2];
     }
 
     /** How many pixels the box holds. */

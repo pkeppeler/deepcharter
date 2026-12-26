@@ -227,11 +227,30 @@ def form_textures(layer: int) -> dict[str, dict]:
     return out
 
 
+# The variants that have a cross-joint, and the texture row of its crack. Two of them: with more, the cracks of columns side by
+# side line up across a wall and look ruled.
+CRACK_ROWS = {1: 3, 3: 11}
+
+
+def cracked(side: art.Grid, row: int) -> art.Grid:
+    """A column's side with a cross-joint drawn on it as a crack: one joined line, a shade darker than the grain and fading at its ends,
+    that steps a texel down half way. It lies where every side of the column shows at least four of its texels, so none is left as a lone
+    square. Only the texture shows the joint: the column itself is one piece (shapes.prism)."""
+    out = [list(at) for at in side]
+    for x in range(5, 11):
+        out[row + (x > 7)][x] = SHADES[3][2]
+    out[row + 1][7] = SHADES[3][2]
+    return out
+
+
 def column_grids() -> dict[str, art.Grid]:
     """The textures of layer 3's own blocks, by name: the Grain pack's column sides and ends, the textures the user picked, and the core in as
     many sides and ends as a rock of layers 1 and 2 has, so an ore has the same number of looks in it (overlays.json). Core 0 is the pack's."""
     rock, _ = LAYER_3_STEMS
     columns = {name.replace(rock, COLUMNS): grid for name, grid in rock_grids(3).items() if name.startswith(rock)}
+    # The rows are far apart, so the cracks of columns side by side do not line up into one stripe along a wall.
+    for i, row in CRACK_ROWS.items():
+        columns[f"{COLUMNS}_{i}"] = cracked(columns[f"{COLUMNS}_{i}"], row)
     grey = art.ramp(CLAIM_GREY, 6)
     core = {f"{CORE}_{i}": art.core(grey, CORE_SEED + i) for i in range(ROCK_VARIANTS[1])}
     ends = {f"{CORE}_end_{j}": art.core(grey, CORE_SEED + ROCK_VARIANTS[1] + j) for j in range(END_VARIANTS)}

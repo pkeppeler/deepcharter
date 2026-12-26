@@ -56,10 +56,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Staging for the look of layer 3's rock (#504), shared by {@code ColumnarSurfacesClientTest} and the {@code
- * columnar-surfaces}, {@code columnar-use} and {@code columnar-zones} scenarios: a room cut by a wall of that rock with
- * a bright backdrop behind it, where any gap in the wall shows, the camera that looks at it, and the faces a place is
- * drawn with.
+ * Staging for the look of layer 3's rock (#504), shared by {@code ColumnarSurfacesClientTest}, {@code
+ * ColumnarEdgesClientTest} and the {@code columnar-surfaces}, {@code columnar-use} and {@code columnar-zones}
+ * scenarios: a room cut by a wall of that rock with a bright backdrop behind it, where any gap in the wall shows, the
+ * camera that looks at it, and the faces a place is drawn with.
  */
 public final class ColumnarScene {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarScene.class);
@@ -127,6 +127,75 @@ public final class ColumnarScene {
             level.setBlock(corner.offset(x, 1, LENGTH - 1), lamp(), Block.UPDATE_CLIENTS);
             level.setBlock(corner.offset(x, HEIGHT - 2, 2), lamp(), Block.UPDATE_CLIENTS);
         }
+    }
+
+    /** A piece of rock that a look goes round, with the turns, in degrees, its camera takes. */
+    public enum Edge {
+        /** One block across. */
+        PILLAR("pillar", 0, 45, 135, 225, 315),
+        /** The end of a wall one block thick, which runs off to the east: open to the north, west and south. */
+        WALL_END("wall-end", 0, 225, 270, 315),
+        /** The block of that wall next to its end, open on two opposite sides only. */
+        BESIDE_END("beside-end", 1, 210, 330),
+        /** Where a wall that runs east meets one that runs south, seen from outside: open to the north and west. */
+        CORNER("corner", 0, 285, 300, 315, 345);
+
+        private final String slug;
+        private final int east;
+        private final List<Integer> turns;
+
+        Edge(String slug, int east, Integer... turns) {
+            this.slug = slug;
+            this.east = east;
+            this.turns = List.of(turns);
+        }
+
+        public String slug() {
+            return slug;
+        }
+
+        /** How many blocks east of the end block the block its camera looks at stands. */
+        public int east() {
+            return east;
+        }
+
+        public List<Integer> turns() {
+            return turns;
+        }
+    }
+
+    /**
+     * Makes the whole room the lit backdrop, floor, roof and walls, with the {@code edge} of {@code rock} in it, its
+     * end block at {@link #edgeFoot}, clear of the floor and the roof.
+     */
+    public static void edgeRoom(ServerLevel level, BlockPos corner, Edge edge, Block rock) {
+        fill(level, corner.offset(-1, -1, -1), corner.offset(WIDTH, HEIGHT, LENGTH), Blocks.CONCRETE.magenta());
+        fill(level, corner, corner.offset(WIDTH - 1, HEIGHT - 1, LENGTH - 1), Blocks.AIR);
+        // Lamps close together: a dim corner of the backdrop would read as something in front of it.
+        for (int x = 0; x < WIDTH; x += 2) {
+            for (int y = 0; y < HEIGHT; y += 2) {
+                for (int z = 0; z < LENGTH; z += 2) {
+                    level.setBlock(corner.offset(x, y, z), lamp(), Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+        BlockPos foot = edgeFoot(corner);
+        BlockPos top = foot.above(HEIGHT - 3);
+        fill(level, foot, top, rock);
+        if (edge != Edge.PILLAR) {
+            fill(level, foot, top.east(2), rock);
+        }
+        if (edge == Edge.CORNER) {
+            fill(level, foot, top.south(2), rock);
+        }
+    }
+
+    /**
+     * Where the lowest end block of an {@link #edgeRoom} stands. The column a block shows goes by where it stands: the
+     * place was chosen because the column it had while the joint was built of two drums had the shifted joint (#2510).
+     */
+    public static BlockPos edgeFoot(BlockPos corner) {
+        return corner.offset(4, 1, 6);
     }
 
     /** Lays one row of {@code rock} on the room's floor and one under its roof; returns the middle block of each. */
