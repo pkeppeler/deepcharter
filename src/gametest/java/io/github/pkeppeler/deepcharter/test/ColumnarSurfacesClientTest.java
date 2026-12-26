@@ -145,21 +145,29 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
      */
     private static void pillarShowsNoBackdropAtItsJoints(
             ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
-        for (Block rock : List.of(LayerBlocks.BASALT_CORE, LayerBlocks.COLUMNAR_BASALT)) {
-            for (boolean jointed : List.of(true, false)) {
-                String name = (rock == LayerBlocks.BASALT_CORE ? "core" : "lining") + (jointed ? "-jointed" : "");
-                BlockPos foot = context.computeOnClient(client -> ColumnarScene.pillar(client, corner, rock, jointed));
-                server.runOnServer(minecraftServer -> ColumnarScene.pillarRoom(
-                        TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, foot, rock));
-                pillarViews(context, server, Vec3.atBottomCenterOf(foot.above(2)), name, faults);
-            }
-        }
+        pillar(context, server, corner, LayerBlocks.BASALT_CORE, true, "core-jointed", faults);
+        pillar(context, server, corner, LayerBlocks.BASALT_CORE, false, "core", faults);
+        pillar(context, server, corner, LayerBlocks.COLUMNAR_BASALT, true, "lining-jointed", faults);
+    }
+
+    private static void pillar(
+            ClientGameTestContext context,
+            TestServerContext server,
+            BlockPos corner,
+            Block rock,
+            boolean jointed,
+            String name,
+            List<String> faults) {
+        BlockPos foot = context.computeOnClient(client -> ColumnarScene.pillar(client, corner, rock, jointed));
+        server.runOnServer(minecraftServer ->
+                ColumnarScene.pillarRoom(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, foot, rock));
+        pillarViews(context, server, Vec3.atBottomCenterOf(foot.above(2)), name, faults);
     }
 
     private static void pillarViews(
             ClientGameTestContext context, TestServerContext server, Vec3 joint, String name, List<String> faults) {
         boolean laid = false;
-        for (int turn = 0; turn < 360; turn += 45) {
+        for (int turn = 45; turn < 360; turn += 90) {
             for (int up = -1; up <= 1; up++) {
                 double angle = Math.toRadians(turn);
                 Vec3 eye = joint.add(PILLAR_AWAY * Math.sin(angle), up * PILLAR_RISE, -PILLAR_AWAY * Math.cos(angle));

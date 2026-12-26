@@ -24,6 +24,7 @@ The four slanted sides of a column also came out near black, a limit round 2 of 
 - **A column's face takes the light of the open cell it looks into**, with no ambient occlusion.
 - **The rock takes its zone's colour, dug or lined** ([#2485](https://github.com/pkeppeler/deepcharter/issues/2485), amended 2026-12-25). The columns are multiplied by the core's tint at their height over its home tint (`RockTint.columnCast`), the core's and the lining's alike, so a shaft in the Spore Fields or the Quiet has the cast its cubes had and the cavern beside it has the same. The Garden's cast is white: nothing changes there. The scanner reads the same function, so its lined cells take the cast too.
 - **The core draws the face its neighbour leaves out** ([#2494](https://github.com/pkeppeler/deepcharter/issues/2494), amended 2026-12-25). For culling the core is a full cube, so a slab, a stair or any other block that leaves part of its cell open drops the face it has against the core, and down the groove one looked into it. The model emits that very face, from the neighbour's own model, wherever the game's own rule (`Block.shouldRenderFace`) left it out. Lava is no such block and keeps its rule.
+- **A pillar keeps its ledges** ([#2510](https://github.com/pkeppeler/deepcharter/issues/2510), amended 2026-12-26). Open on all four sides, a rock's body is a post that a look goes round. Where a shifted drum stands off the one it meets, at a cross-joint or at the block's end, the model then keeps the column's level faces on the closed sides too, or the backdrop showed through the ledge. The flanks also run the full height of the block, and only the end caps are staggered.
 - **The core is columned in layer 3's rows only** (`CampaignBands.LAYER_3`), as `RockTint` colours a rock by its rows.
 - **The lining stays one block deep.** The body hides whatever is behind it, so a deeper lining would look the same and only change what a digger picks up.
 
@@ -53,6 +54,8 @@ Faces within 24 blocks of the camera in the `columnar-surfaces` scenario, after 
 The fall comes from the caverns' lining, which drew every side of every column. Core gets dearer: a block in a shaft's flat wall draws 4 to 9 faces, by its look and turn, where its cube drew 1.
 
 The amendments of 2026-12-25 leave every figure in the After column as it is. A block that leaves a face out against the core adds that face.
+
+The amendment of 2026-12-26 adds 9 faces to the cave view and 6 each to the two shaft views, the thin rock and the flooded shaft, all in pillars. The other two views are unchanged.
 
 ## Consequences
 
