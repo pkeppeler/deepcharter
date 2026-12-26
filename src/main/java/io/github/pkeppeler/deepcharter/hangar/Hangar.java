@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.hangar;
 
+import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
@@ -27,6 +28,7 @@ import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
@@ -34,14 +36,15 @@ import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.Event;
@@ -50,10 +53,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -118,10 +119,21 @@ public final class Hangar {
     private record CameIn(long since, Set<UUID> told) {}
 
     /**
-     * Each launched tug in the bay whose wait has started, server thread only. Weak, so a tug that goes another way
-     * holds nothing; not saved, so after a restart a tug in the bay waits for a player to board and tells them again.
+     * Each launched tug in the bay whose wait has started, server thread only. Weak by identity, so a tug that goes
+     * another way holds nothing; not saved, so after a restart a tug in the bay waits for a player to board and tells
+     * them again.
      */
-    private static final Map<PodEntity, CameIn> CAME_IN = new WeakHashMap<>();
+    private static final Map<PodEntity, CameIn> CAME_IN =
+            new MapMaker().weakKeys().makeMap();
+
+    /**
+     * For each tug in the bay with a stuck tow, the players aboard who have been told and the game tick each was last
+     * told at. A player is forgotten when they get off, and the tug when it leaves the bay or its tow is seen to be no
+     * longer stuck: an empty tug returns before the tow is looked at, so its entry stays, with no players in it, until
+     * someone boards. Server thread only, weak and not saved, as {@link #CAME_IN}.
+     */
+    private static final Map<PodEntity, Map<UUID, Long>> TOLD_STUCK =
+            new MapMaker().weakKeys().makeMap();
 
     private static final Identifier AFTER_UNLOADS =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_after_unloads");
@@ -592,7 +604,9 @@ public final class Hangar {
      * the tick it comes in or the tick they board it there; a tug in the bay with nobody aboard waits for a player.
      * Docking uses it up: its pilot steps out, what it carries drops in the bay, the pod it tows comes off the cable
      * (a wreck stays in reach of the console, to restore or scrap; a working pod is {@link #setDown}), and the tug is
-     * gone at the end of the tick. A tug the player has not yet taken out of the bay stays. Never throws.
+     * gone at the end of the tick. It does not dock while a tow of its level lags out of the cable's reach (#2578):
+     * a tow lags only where it does not fit, so docking never brings it in. A tug the player has not yet taken out of
+     * the bay stays. Never throws.
      */
     private static void watchTug(PodEntity pod) {
         if (!pod.chassis().isTug()
@@ -609,11 +623,37 @@ public final class Hangar {
         if (!inBay(level, server, anchor.get(), pod)) {
             PodTug.markLaunched(pod);
             CAME_IN.remove(pod);
+            TOLD_STUCK.remove(pod);
             return;
         }
         if (!PodTug.launched(pod)) {
             return;
         }
+        Map<UUID, Long> toldStuck = TOLD_STUCK.get(pod);
+        if (toldStuck != null) {
+            toldStuck
+                    .keySet()
+                    .retainAll(pod.getPassengers().stream().map(Entity::getUUID).toList());
+        }
+        // Nobody to tell and no wait running: nothing to look for, so an empty parked tug walks no entities.
+        if (pod.getPassengers().isEmpty() && !CAME_IN.containsKey(pod)) {
+            return;
+        }
+        List<PodEntity> brought = PodTowing.towed(pod);
+        OptionalDouble stuck = PodTowing.onCable(pod).stream()
+                .filter(towed -> towed.level() == level && !brought.contains(towed))
+                .mapToDouble(pod::distanceTo)
+                .max();
+        if (stuck.isPresent()) {
+            // The wait starts over once the tow is back in reach or off the cable.
+            CAME_IN.remove(pod);
+            // Only once it has landed: the line then takes the place of the landing's own, in the same tick.
+            if (pod.onGround()) {
+                tellStuck(level, pod, stuck.getAsDouble());
+            }
+            return;
+        }
+        TOLD_STUCK.remove(pod);
         long now = level.getGameTime();
         CameIn came = CAME_IN.get(pod);
         Set<UUID> told = came == null ? new HashSet<>() : came.told();
@@ -626,7 +666,7 @@ public final class Hangar {
             // Each player aboard hears it before the wait starts for them, so docking never takes one unawares
             // (#1941): the tick a tug comes in, or the tick a player boards one already in the bay.
             for (ServerPlayer player : untold) {
-                tellOverBay(level, player);
+                tellOverBay(player);
                 told.add(player.getUUID());
             }
             CAME_IN.put(pod, new CameIn(now, told));
@@ -638,7 +678,6 @@ public final class Hangar {
         }
         CAME_IN.remove(pod);
         // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
-        List<PodEntity> brought = PodTowing.towed(pod);
         boolean towing = !brought.isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());
         // Before it retires: retiring drops the hold in the bay.
@@ -672,19 +711,35 @@ public final class Hangar {
         CAME_IN.computeIfPresent(tug, (pod, came) -> new CameIn(came.since() - ticks, came.told()));
     }
 
+    /**
+     * Says to each player aboard how far back the tug's stuck tow is and what to do: with a chime the first time, then
+     * the line alone every {@link HangarTuning#tugStuckRepeatTicks}.
+     */
+    private static void tellStuck(ServerLevel level, PodEntity tug, double blocks) {
+        Map<UUID, Long> told = TOLD_STUCK.computeIfAbsent(tug, key -> new HashMap<>());
+        long now = level.getGameTime();
+        for (Entity member : tug.getPassengers()) {
+            if (!(member instanceof ServerPlayer player)) {
+                continue;
+            }
+            Long last = told.get(player.getUUID());
+            if (last != null && now - last < HangarTuning.DEFAULT.tugStuckRepeatTicks()) {
+                continue;
+            }
+            // action-bar: deepcharter.hangar.tug_tow_stuck
+            player.sendOverlayMessage(Component.translatable("deepcharter.hangar.tug_tow_stuck", Math.round(blocks)));
+            if (last == null) {
+                SoundPackets.playTo(player, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
+            }
+            told.put(player.getUUID(), now);
+        }
+    }
+
     /** The over-bay line and chime, to one player aboard a tug that came into the bay. */
-    private static void tellOverBay(ServerLevel level, ServerPlayer player) {
+    private static void tellOverBay(ServerPlayer player) {
         player.sendOverlayMessage(Component.translatable(
                 "deepcharter.hangar.tug_over_bay", HangarTuning.DEFAULT.dockSettleTicks() / TICKS_PER_SECOND));
-        player.connection.send(new ClientboundSoundPacket(
-                BuiltInRegistries.SOUND_EVENT.wrapAsHolder(DeepSound.UI_CONFIRM.event()),
-                SoundSource.NEUTRAL,
-                player.getX(),
-                player.getY(),
-                player.getZ(),
-                1f,
-                1f,
-                level.getRandom().nextLong()));
+        SoundPackets.playTo(player, DeepSound.UI_CONFIRM, SoundSource.NEUTRAL);
     }
 
     /**
@@ -891,7 +946,8 @@ public final class Hangar {
                 && !PodTug.retiring(pod)
                 && pod.getPassengers().isEmpty()
                 && !PodTowing.isTowed(pod)
-                && PodTowing.towed(pod).isEmpty()
+                // Wherever its tow is: taking the tug back would leave the pod cabled to nothing.
+                && PodTowing.onCable(pod).isEmpty()
                 && !TowJob.isJobTug(server, pod.getUUID());
     }
 
