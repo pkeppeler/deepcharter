@@ -51,3 +51,4 @@
 - Vanilla container gestures loop over all `menu.slots` without asking `isActive`: a hidden slot refuses them itself.
 - **Screens:** a screen that hands control back to a container screen on a mouse press does it on the release instead, or the release reaches the container with the carried stack (`RecipeConsoleScreen`).
 - **`StringSplitter.splitLines` returns no lines for an empty string;** code that wraps lang text never assumes a first line.
+- **Loaded means there to read now** (#2584). Server code asks `scanner/LoadedBlocks` (`isLoaded`, or `canChange` before a block is set), never `Level.isLoaded` or `hasChunk`: vanilla says yes as soon as a chunk is asked for, and the read then holds the server until it is made. `getChunk(x, z, FULL, false)` waits too. The answer can be a moment late, so work that is done once and never looked at again goes through `scanner/LateGround.whenHere`.

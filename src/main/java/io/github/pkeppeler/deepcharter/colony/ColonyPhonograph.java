@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographBlockEntity;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
@@ -65,7 +66,7 @@ public final class ColonyPhonograph {
         Colony.anchor(server, ColonyAnchor.LAMP_AND_PICK).ifPresent(anchor -> {
             BlockPos pos = anchor.offset(FROM_ANCHOR);
             // Never loads the pad: with nobody near the chunk, the phonograph has no audience either.
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof PhonographBlockEntity phonograph) {
+            if (LoadedBlocks.isLoaded(level, pos) && level.getBlockEntity(pos) instanceof PhonographBlockEntity phonograph) {
                 autoPlay(level, phonograph, level.getRandom());
             }
         });

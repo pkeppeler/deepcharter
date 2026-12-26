@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.colony.plinth;
 
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
@@ -255,7 +256,7 @@ public final class FindSets {
     private static boolean gone(MinecraftServer server, GlobalPos pos) {
         ServerLevel level = server.getLevel(pos.dimension());
         return level != null
-                && level.isLoaded(pos.pos())
+                && LoadedBlocks.isLoaded(level, pos.pos())
                 && !(level.getBlockEntity(pos.pos()) instanceof PlinthBlockEntity);
     }
 

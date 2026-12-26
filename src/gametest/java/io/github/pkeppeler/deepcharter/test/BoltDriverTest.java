@@ -28,8 +28,11 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.test.support.BlockingLoads;
+import io.github.pkeppeler.deepcharter.test.support.BoltRoom;
 import io.github.pkeppeler.deepcharter.test.support.BoltRoom.Corridor;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LateChunk;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -83,6 +86,8 @@ public class BoltDriverTest {
     private static final BoltDriverTuning DRIVER = BoltDriverTuning.DEFAULT;
     private static final int LENGTH = 14;
     private static final int SPARE_SLOT = 40;
+    /** The corridor whose ground comes late. */
+    private static final int LATE_SLOT = 50;
 
     private static final float EAST = -90f;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 1200;
@@ -1222,6 +1227,31 @@ public class BoltDriverTest {
                                         level.getBlockState(cell));
                             }
                         }));
+    }
+
+    /** #2584: a person can be shaken where the ground is asked for and not there to read yet, as just after a trip. */
+    @GameTest(maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 1200)
+    public void aCaveInOverGroundThatIsOnItsWayIsNeitherWaitedForNorLost(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        BlockPos feet = BoltRoom.at(LATE_SLOT, 7);
+        BlockPos roof = feet.above(2);
+        UnloadedChunk.cycle(
+                helper,
+                level,
+                feet,
+                new UnloadedChunk.Stages(
+                        () -> cut(level, LENGTH, LATE_SLOT),
+                        () -> {
+                            LateChunk.ask(helper, level, feet.getX() >> 4, feet.getZ() >> 4);
+                            BlockingLoads.arm(helper.getBounds());
+                            CaveIns.shake(level, feet);
+                            List<BlockingLoads.Load> waits = BlockingLoads.disarm(helper.getBounds());
+                            expect(helper, waits.isEmpty(), "the shake held the server for %s", waits);
+                        },
+                        () -> level.getChunkSource().getChunkNow(feet.getX() >> 4, feet.getZ() >> 4) != null
+                                && !level.getBlockState(roof).is(Blocks.STONE),
+                        () -> "the roof over the shaken place never fell",
+                        () -> {}));
     }
 
     // A stop empties every cave-in of the server, so no other test may be running its own: this is a batch of its own.

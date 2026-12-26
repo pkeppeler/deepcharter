@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.scanner.LateGround;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.test.support.BlockingLoads;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
@@ -38,6 +39,20 @@ public class LoadedBlocksTest {
         expect(helper, !loaded && !changes, "it is not there: loaded %s, canChange %s", loaded, changes);
         expect(helper, read.isAir() && dry, "it reads as air, it read %s", read);
 
+        // Work that is done once waits for the ground without the server waiting, and none waits for ground nobody asked
+        // for.
+        boolean[] readable = {false};
+        int[] runs = {0};
+        LateGround.whenHere(level, rock, rock, () -> {
+            runs[0]++;
+            readable[0] = LoadedBlocks.isLoaded(level, rock);
+        });
+        expect(helper, runs[0] == 0, "work round a chunk that is on its way ran at once");
+        BlockPos nowhere = rock.offset(4096, 0, 0);
+        boolean[] ran = {false};
+        LateGround.whenHere(level, nowhere, nowhere, () -> ran[0] = true);
+        expect(helper, ran[0] && !LoadedBlocks.isLoaded(level, nowhere), "work round unasked ground runs at once");
+
         FarChunks.whenBlocksLoaded(helper, List.of(new FarChunks.At(level, LATE >> 4, LATE >> 4)), () -> {
             expect(
                     helper,
@@ -46,7 +61,16 @@ public class LoadedBlocksTest {
                     "once it is made its rock is there, at %s it reads %s",
                     rock.toShortString(),
                     blocks.getBlockState(rock));
-            helper.succeed();
+            helper.startSequence()
+                    // The work runs at the end of a tick, and this step in the middle of one.
+                    .thenIdle(1)
+                    .thenExecute(() -> expect(
+                            helper,
+                            runs[0] == 1 && readable[0],
+                            "the work ran %d times, its ground there: %s",
+                            runs[0],
+                            readable[0]))
+                    .thenSucceed();
         });
     }
 }

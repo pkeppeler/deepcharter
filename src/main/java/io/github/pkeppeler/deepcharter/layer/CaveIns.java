@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.layer;
 
+import io.github.pkeppeler.deepcharter.scanner.LateGround;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -57,6 +59,10 @@ public final class CaveIns {
     /** A rock's next step down is at most this far: gravity twice over, so a rock is caught before it reaches a person, never after. */
     private static final double STEP_DOWN = 0.08;
 
+    /** How far, flat, a cave-in reads round the place it was started: its stretch, and the bolts that can hold that. */
+    private static final int SPAN =
+            CaveInTuning.DEFAULT.stretchRadius() + (int) Math.ceil(CaveInTuning.DEFAULT.boltReach());
+
     private CaveIns() {}
 
     public static void init() {
@@ -102,9 +108,14 @@ public final class CaveIns {
     /**
      * Starts a cave-in over {@code feet}, the stretch of roof round a person standing there, and warns the people under
      * it. Does nothing when the roof is bolted, built, or not there, or when a cave-in is already coming over that
-     * place.
+     * place. Over ground that is on its way it starts once that is there to read.
      */
     public static void shake(ServerLevel level, BlockPos feet) {
+        BlockPos at = feet.immutable();
+        LateGround.whenHere(level, at.offset(-SPAN, 0, -SPAN), at.offset(SPAN, 0, SPAN), () -> start(level, at));
+    }
+
+    private static void start(ServerLevel level, BlockPos feet) {
         List<Pending> pending = PENDING.computeIfAbsent(level.dimension(), key -> new ArrayList<>());
         for (Pending other : pending) {
             if (other.feet().distSqr(feet) <= SAME_PLACE_BLOCKS * SAME_PLACE_BLOCKS) {
@@ -114,7 +125,7 @@ public final class CaveIns {
         if (looseRoof(level, feet).isEmpty()) {
             return;
         }
-        pending.add(new Pending(feet.immutable(), level.getGameTime() + CaveInTuning.DEFAULT.warnTicks()));
+        pending.add(new Pending(feet, level.getGameTime() + CaveInTuning.DEFAULT.warnTicks()));
         shedDust(level, feet);
         creak(level, feet);
         tellNear(level, feet, "deepcharter.layer.cave_in_warn");
@@ -201,7 +212,7 @@ public final class CaveIns {
     }
 
     private static boolean loaded(ServerLevel level, BlockPos at) {
-        return level.getChunkSource().hasChunk(at.getX() >> 4, at.getZ() >> 4);
+        return LoadedBlocks.isLoaded(level, at);
     }
 
     /** Whether another roof bolt hangs within {@code spacing} blocks of the cell {@code at}. */
@@ -228,6 +239,11 @@ public final class CaveIns {
             while (each.hasNext()) {
                 Pending cave = each.next();
                 if (now >= cave.fallsAt()) {
+                    if (LoadedBlocks.isOnItsWay(
+                            level, cave.feet().offset(-SPAN, 0, -SPAN), cave.feet().offset(SPAN, 0, SPAN))) {
+                        // Read now, a roof that is not there yet would be no roof, and the cave-in lost.
+                        continue;
+                    }
                     each.remove();
                     fall(level, cave.feet());
                     continue;

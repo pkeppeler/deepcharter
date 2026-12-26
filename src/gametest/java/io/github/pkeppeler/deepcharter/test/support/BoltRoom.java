@@ -108,6 +108,11 @@ public final class BoltRoom {
         return new Corridor(level, x, length, new Arrival<>("the corridor", "the far chunk ticks"));
     }
 
+    /** The floor of slot {@code k}'s corridor, {@code along} blocks from its start, before it is cut or after. */
+    public static BlockPos at(int k, int along) {
+        return new BlockPos(FIRST_X + STRIDE * k + 1 + along, FLOOR, Z);
+    }
+
     private static int bedStart(int x) {
         return x - BED_MARGIN;
     }
