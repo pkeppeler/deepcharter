@@ -25,12 +25,14 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -57,6 +59,16 @@ public class DrifterTest {
     private static final int EASE_TICKS = 20;
 
     private static final int MEASURE_TICKS = 20;
+    /**
+     * Ticks after which a chain has turned to the noise or away, whichever way it faced and turned before, and those it
+     * is watched for from then on. It never turns more than about 9.4 degrees in a tick: a half turn, begun while it
+     * still turned the other way.
+     */
+    private static final int SETTLE_TICKS = 50;
+
+    private static final int TURN_TICKS = SETTLE_TICKS + 20;
+    private static final float MOST_TURN = 10f;
+    private static final float OFF_THE_NOISE = 10f;
     /** Ticks the tests that must see nothing happen are watched. */
     private static final int QUIET_TICKS = 200;
 
@@ -127,6 +139,133 @@ public class DrifterTest {
             made[0].pilot().setInput(SPRINT);
             drifter[0] = made[0].drifter(made[0].at(-5, 2, 0));
         });
+    }
+
+    /**
+     * A chain drawn to a drill turns its head to it (#1206), softly, and stays on it; a jellyfish and a sac drawn to
+     * the same drill face as they did.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + HEAR_TICKS + TURN_TICKS + 60)
+    public void onlyAChainTurnsToTheNoise(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DrifterArenas.slot(11);
+        Arena[] made = {null};
+        List<Drifter> drifters = new ArrayList<>();
+        List<Float> madeFacing = new ArrayList<>();
+        long[] drawnAt = {-1};
+        float[] before = {0f};
+        TestTicks.each(helper, () -> {
+            Arena arena = made[0];
+            if (arena == null) {
+                return;
+            }
+            if (drawnAt[0] < 0) {
+                if (drifters.stream().allMatch(Drifter::isDrawn)) {
+                    drawnAt[0] = helper.getTick();
+                } else if (helper.getTick() > FarChunks.AWAIT_BUDGET_TICKS + HEAR_TICKS) {
+                    throw failure(helper, "not every drifter heard a pod drilling 10 blocks away");
+                }
+            }
+            for (Drifter drifter : drifters) {
+                if (drifter.variant() != DrifterVariant.CHAIN) {
+                    float faced = madeFacing.get(drifter.variant().ordinal());
+                    expect(
+                            helper,
+                            drifter.getYRot() == faced && Math.abs(drifter.yBodyRot) < 7f,
+                            "a %s made facing %s, up to 6.3 at random, faces %s, its body %s",
+                            drifter.variant(),
+                            faced,
+                            drifter.getYRot(),
+                            drifter.yBodyRot);
+                }
+            }
+            Drifter chain = drifters.get(DrifterVariant.CHAIN.ordinal());
+            float yaw = chain.getYRot();
+            float turned = Mth.degreesDifference(before[0], yaw);
+            before[0] = yaw;
+            Vec3 to = arena.pod().position().subtract(chain.position());
+            float left = Mth.degreesDifference(yaw, headingOf(to));
+            expect(helper, Math.abs(turned) <= MOST_TURN, "the chain turned %s degrees in a tick", turned);
+            long drawn = drawnAt[0] < 0 ? 0 : helper.getTick() - drawnAt[0];
+            if (drawn >= SETTLE_TICKS) {
+                expect(helper, Math.abs(left) < OFF_THE_NOISE, "the chain faces %s degrees off the noise", left);
+            }
+            if (drawn == TURN_TICKS) {
+                expect(helper, chain.yBodyRot == yaw, "its body faces %s, not %s", chain.yBodyRot, yaw);
+                drifters.forEach(Drifter::discard);
+                arena.clear();
+                helper.succeed();
+            }
+        });
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> {
+            made[0] = Arena.build(helper, level, origin);
+            made[0].pilot().setInput(SPRINT);
+            for (DrifterVariant variant : DrifterVariant.values()) {
+                Drifter drifter = made[0].drifter(made[0].at(-5, 2, 0));
+                drifter.setVariant(variant);
+                drifters.add(drifter);
+                madeFacing.add(drifter.getYRot());
+                before[0] = drifter.getYRot();
+            }
+        });
+    }
+
+    /**
+     * The pilot stops: the chain, which faced the pod, turns away as softly, and once calm it faces the way it drifts
+     * (#1206), so that nobody who went quiet is looked at.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + HEAR_TICKS + 2 * TURN_TICKS + 120)
+    public void aCalmedChainTurnsToTheWayItDrifts(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DrifterArenas.slot(12);
+        Arena[] made = {null};
+        Drifter[] chain = {null};
+        long[] drawnAt = {-1};
+        long[] calmAt = {-1};
+        float[] before = {0f};
+        Vec3[] was = {null};
+        TestTicks.each(helper, () -> {
+            Arena arena = made[0];
+            if (arena == null) {
+                return;
+            }
+            float yaw = chain[0].getYRot();
+            float turned = Mth.degreesDifference(before[0], yaw);
+            before[0] = yaw;
+            expect(helper, Math.abs(turned) <= MOST_TURN, "the chain turned %s degrees in a tick", turned);
+            if (drawnAt[0] < 0) {
+                drawnAt[0] = chain[0].isDrawn() ? helper.getTick() : -1;
+            } else if (helper.getTick() - drawnAt[0] == TURN_TICKS) {
+                float left = Mth.degreesDifference(
+                        yaw, headingOf(arena.pod().position().subtract(chain[0].position())));
+                expect(helper, Math.abs(left) < OFF_THE_NOISE, "drawn, the chain faces %s degrees off the pod", left);
+                arena.pilot().releaseInput();
+            } else if (calmAt[0] < 0 && helper.getTick() - drawnAt[0] > TURN_TICKS && !chain[0].isDrawn()) {
+                calmAt[0] = helper.getTick();
+            } else if (calmAt[0] >= 0 && helper.getTick() - calmAt[0] == SETTLE_TICKS) {
+                was[0] = chain[0].position();
+            } else if (calmAt[0] >= 0 && helper.getTick() - calmAt[0] == SETTLE_TICKS + 5) {
+                // Well before it takes a new heading, 100 ticks after the last one.
+                Vec3 drifted = chain[0].position().subtract(was[0]);
+                float left = Mth.degreesDifference(yaw, headingOf(drifted));
+                expect(helper, Math.abs(left) < 15f, "calm, the chain faces %s degrees off its drift", left);
+                chain[0].discard();
+                arena.clear();
+                helper.succeed();
+            }
+        });
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> {
+            made[0] = Arena.build(helper, level, origin);
+            made[0].pilot().setInput(SPRINT);
+            chain[0] = made[0].drifter(made[0].at(-6, 2.5, 0));
+            chain[0].setVariant(DrifterVariant.CHAIN);
+            before[0] = chain[0].getYRot();
+        });
+    }
+
+    /** The yaw that looks along {@code way}. */
+    private static float headingOf(Vec3 way) {
+        return (float) (Mth.atan2(-way.x, way.z) * Mth.RAD_TO_DEG);
     }
 
     /**

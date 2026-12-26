@@ -5,6 +5,7 @@ import math
 import re
 import sys
 import unittest
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -13,7 +14,7 @@ import drifter  # noqa: E402
 import drifter_forms.kit as kit  # noqa: E402
 import libm_nudge  # noqa: E402
 import pngio  # noqa: E402
-from drifter_forms import sac  # noqa: E402
+from drifter_forms import chain, sac  # noqa: E402
 
 BLOCK = 16
 FORMS = tuple(drifter.FORMS)
@@ -21,7 +22,7 @@ FORMS = tuple(drifter.FORMS)
 BRIGHT_SHARE = 0.12
 # The most bones, cubes and faces drawn at rest a form may have, about a quarter over what each has, so that it stays cheap
 # to draw: a frame pays for each face.
-BUDGET = {"jellyfish": (52, 198, 585), "sac": (54, 380, 1055), "chain": (20, 80, 315)}
+BUDGET = {"jellyfish": (52, 198, 585), "sac": (54, 380, 1055), "chain": (51, 80, 315)}
 
 
 def bones(ident):
@@ -168,14 +169,14 @@ class Look(unittest.TestCase):
         self.assertEqual(sorted(radii, reverse=True), radii, "the links taper towards the tail")
         self.assertLess(radii[-1], radii[0] / 2.5)
         self.assertEqual(2, sum(1 for name in held if name.startswith("feeler_") and name.endswith("_a")), "two hooked feelers")
-        self.assertTrue(any(cube.faces[0] == "up" and cube.size[1] == 0 for cube in held["bulb_0"]["cubes"]), "a maw on the head")
+        self.assertTrue(any(cube.faces[0] == "up" and cube.size[1] == 0 for cube in held["link_0"]["cubes"]), "a maw on the head")
 
     def test_the_chains_halos_do_not_wash_out_its_links(self):
         glow = form("chain")[2]
         model = form("chain")[0]
         found = False
         for i in range(8):
-            for cube in model.bones[f"bulb_{i}"]["cubes"]:
+            for cube in model.bones[f"halo_{i}"]["cubes"]:
                 if cube.size[2] == 0 and cube.density == 3.0 and cube.paint.__qualname__.startswith("halo_painter"):
                     found = True
                     x, y, w, h = cube.uv[cube.faces[0]]
@@ -358,6 +359,172 @@ class Motion(unittest.TestCase):
                 self.assertAlmostEqual(a, b, places=6)
 
 
+def read(frames, time):
+    """A channel of the file at a moment, on the straight line between two keyframes."""
+    line = sorted((float(at), value) for at, value in frames.items())
+    return [kit.fading([(at, value[i]) for at, value in line], max(time, line[0][0])) for i in range(3)]
+
+
+def drawn_bones(ident, *layers):
+    """How the game places each bone of a form with `layers`, pairs of a motion and a moment of it, laid on one another:
+    a function from a point of the model at rest to where it is drawn. A motion over a loop stills it as `DrifterMotion`
+    does. A bone moves, turns about its pivot and grows, in that order (GeckoLib 5.5.7's `prepMatrixForBone`)."""
+    model, pose = form(ident)[0], {}
+    for name, time in layers:
+        moved = animation(ident, name)["bones"]
+        left = read(moved[kit.LOOPS]["scale"], time)[0] if kit.LOOPS in moved else 1.0
+        for bone, channels in moved.items():
+            was = pose.get(bone, {})
+            turn = [a * left for a in was.get("rotation", (0, 0, 0))]
+            place = [a * left for a in was.get("position", (0, 0, 0))]
+            size = [1 + (a - 1) * left for a in was.get("scale", (1, 1, 1))]
+            pose[bone] = {
+                "rotation": kit.add(turn, read(channels["rotation"], time)) if "rotation" in channels else turn,
+                "position": kit.add(place, read(channels["position"], time)) if "position" in channels else place,
+                "scale": [a * b for a, b in zip(size, read(channels["scale"], time))] if "scale" in channels else size,
+            }
+
+    def placed(name):
+        if name is None:
+            return lambda point: point
+        bone, held, outer = model.bones[name], pose.get(name, {}), placed(model.bones[name]["parent"])
+        matrix = kit.rotation_matrix(*(a * s for a, s in zip(held.get("rotation", (0, 0, 0)), kit.TURN)))
+        size, stands = held.get("scale", (1, 1, 1)), kit.add(bone["pivot"], held.get("position", (0, 0, 0)))
+
+        def place(point):
+            local = tuple((point[i] - bone["pivot"][i]) * size[i] for i in range(3))
+            return outer(kit.add(stands, kit.apply(matrix, local)))
+
+        return place
+
+    return {name: placed(name) for name in model.bones}
+
+
+class ChainMotion(unittest.TestCase):
+    LINKS = range(chain.BULBS)
+
+    def loops(self, name, looks=16):
+        """Moments of a loop, on its keyframes and between them."""
+        length = animation("chain", name)["animation_length"]
+        return [(name, length * k / (2 * looks)) for k in range(2 * looks)]
+
+    def joints(self, *layers):
+        """Where the links are drawn, from the head."""
+        placed = drawn_bones("chain", *layers)
+        return [placed[f"link_{i}"](chain_centre(i)) for i in self.LINKS]
+
+    def test_every_link_stays_on_its_filament_until_the_burst(self):
+        held = bones("chain")
+        poses = [[look] for name in ("idle", "drawn") for look in self.loops(name)]
+        poses += [[loop, ("swell", 0.1 * k)] for name in ("idle", "drawn") for loop in self.loops(name, 2) for k in range(31)]
+        for layers in poses:
+            placed = drawn_bones("chain", *layers)
+            for i in self.LINKS[:-1]:
+                (strut,) = held[f"string_{i}"]["cubes"]
+                ends = [
+                    placed[f"string_{i}"](strut.world((strut.pivot[0], strut.origin[1] + k * strut.size[1], strut.pivot[2])))
+                    for k in (0, 1)
+                ]
+                for link, end, reach in ((i, ends[0], 0.55 * chain.radius(i)), (i + 1, ends[1], 0.55 * chain.radius(i + 1))):
+                    middle = placed[f"link_{link}"](chain_centre(link))
+                    grown = math.dist(middle, placed[f"link_{link}"](kit.add(chain_centre(link), (1.0, 0.0, 0.0))))
+                    self.assertLess(math.dist(end, middle), reach * grown, f"filament {i} has left link {link} at {layers}")
+
+    def test_a_wave_travels_down_the_chain(self):
+        rest = [chain_centre(i) for i in self.LINKS]
+        frames = [self.joints(look) for look in self.loops("idle")]
+        crests = []
+        for i in self.LINKS[1:]:
+            lifts = [(at[i][1] - at[i - 1][1]) - (rest[i][1] - rest[i - 1][1]) for at in frames]
+            crests.append(lifts.index(max(lifts)))
+        late = [(b - a) % len(frames) for a, b in zip(crests, crests[1:])]
+        self.assertTrue(all(2 <= lag <= 6 for lag in late), f"each link follows the one before it by an eighth: {crests}")
+
+    def test_the_chain_straightens_when_drawn(self):
+        def taut(at):
+            return math.dist(at[0], at[-1]) / sum(math.dist(a, b) for a, b in zip(at, at[1:]))
+
+        self.assertLess(max(taut(self.joints(look)) for look in self.loops("idle")), 0.93, "at rest it hangs in an S")
+        self.assertGreater(min(taut(self.joints(look)) for look in self.loops("drawn")), 0.93, "drawn, it is all but straight")
+        for look in self.loops("drawn"):
+            at = self.joints(look)
+            self.assertLess(at[0][2], min(place[2] for place in at[1:]), "head first")
+
+    def test_the_middle_of_the_chain_stays_in_its_box(self):
+        box = chain.BOX
+        for layers in [[look] for name in ("idle", "drawn") for look in self.loops(name)] + [[("swell", 0.1 * k)] for k in range(31)]:
+            at = self.joints(*layers)
+            middle = [sum(place[i] for place in at) / len(at) / BLOCK for i in range(3)]
+            self.assertLess(max(abs(middle[0]), abs(middle[2])), box.width / 4, str(layers))
+            self.assertLess(abs(middle[1] - box.hang - box.height / 2), box.height / 4, str(layers))
+
+    def test_a_bulge_of_light_runs_down_the_chain_from_the_head(self):
+        swell = animation("chain", "swell")["bones"]
+        # How large a link and its halo are as the light passes, and what they keep.
+        for part, most, left in (("link", 1.28, 0.88), ("halo", 1.5, 1.0)):
+            sizes = [{float(t): v[0] for t, v in swell[f"{part}_{i}"]["scale"].items()} for i in self.LINKS]
+            crests = [max(held, key=held.get) for held in sizes]
+            self.assertEqual(sorted(crests), crests, f"{part}: link after link")
+            self.assertGreater(crests[-1] - crests[0], 1.5, "it is seen to run")
+            self.assertGreater(sizes[0][0.3], 1.0, "the head shows it at once")
+            for i in self.LINKS:
+                self.assertGreater(max(sizes[i].values()), kit.lerp(1, most, 0.7), f"{part} {i} swells as it passes")
+                self.assertAlmostEqual(left, sizes[i][3.0], delta=0.01, msg=f"{part} {i} is a light of its own at the end")
+        self.assertAlmostEqual(1.2, swell["root"]["scale"]["3.000"][0], msg="while the whole chain grows by a fifth")
+
+    def test_a_swollen_chain_reaches_no_further_than_a_third_past_its_rest(self):
+        held = {name: bone for name, bone in bones("chain").items() if not name.startswith("halo_")}
+
+        def reaches(*layers):
+            placed = drawn_bones("chain", *layers)
+            points = [placed[name](corner) for name, bone in held.items() for cube in bone["cubes"] for corner in corners(cube)]
+            middle = (0, (chain.BOX.hang + chain.BOX.height / 2) * BLOCK, 0)
+            return [sign * (max(sign * p[i] for p in points) - sign * middle[i]) for i in range(3) for sign in (1, -1)]
+
+        rest = [abs(r) for r in reaches()]
+        for k in range(1, 11):
+            for way, (most, now) in enumerate(zip(rest, reaches(("swell", 0.3 * k)))):
+                self.assertLessEqual(abs(now), 1.32 * most, f"at {0.3 * k:.1f} s, along {'xyz'[way // 2]}")
+
+    def test_the_chain_shivers_in_the_last_half_second_and_only_then(self):
+        for i in self.LINKS:
+            frames = {float(t): v for t, v in animation("chain", "swell")["bones"][f"bulb_{i}"]["rotation"].items()}
+            self.assertTrue(all(v == [0.0] * 3 for t, v in frames.items() if t <= 2.5), f"link {i} holds still first")
+            sides = [v[1] for t, v in sorted(frames.items()) if v[1]]
+            self.assertGreaterEqual(sum(1 for a, b in zip(sides, sides[1:]) if a * b < 0), 4, "to and fro")
+            self.assertEqual(sorted(map(abs, sides)), [abs(side) for side in sides], "wider and wider")
+            self.assertEqual([0.0] * 3, frames[3.0], "a full swell that is held is no longer astir")
+
+    def test_a_swelling_chain_holds_still_for_its_loops(self):
+        moved = set(animation("chain", "swell")["bones"])
+        for name in ("idle", "drawn"):
+            self.assertLessEqual(set(animation("chain", name)["bones"]), moved, f"what {name} moves is stilled")
+        left = [v[0] for _, v in sorted(animation("chain", "swell")["bones"]["loops"]["scale"].items())]
+        self.assertEqual([1.0, 0.0], left[:2], "within a third of a second")
+
+    def test_the_chain_snaps_scatters_and_pops_from_the_head_down(self):
+        burst = animation("chain", "burst")
+        for i in self.LINKS[:-1]:
+            self.assertEqual([0.0] * 3, burst["bones"][f"string_{i}"]["scale"]["0.050"], "the filaments are gone in a tick")
+        gone = []
+        for i in self.LINKS:
+            gone.append(min(float(t) for t, v in burst["bones"][f"link_{i}"]["scale"].items() if v[0] == 0))
+        for a, b in zip(gone, gone[1:]):
+            self.assertAlmostEqual(0.05, b - a, places=6, msg="a tick apart, from the head")
+        self.assertLessEqual(gone[-1], 0.45, "all within the ten ticks of the husk")
+        swollen, late = self.joints(("swell", 3.0)), self.joints(("swell", 3.0), ("burst", 0.4))
+        ways = [kit.sub(b, a) for a, b in zip(swollen, late)]
+        for i, way in enumerate(ways):
+            # Its own throw, and not those of the links before it as well: to one side and the other by turns.
+            aside = kit.unit(kit.cross(kit.sub(chain_centre(min(i + 1, 7)), chain_centre(min(i, 6))), (0.0, 1.0, 0.0)))
+            side = dot(way, aside) * (1 if i % 2 else -1)
+            self.assertTrue(0.4 * BLOCK < side < 2.0 * BLOCK, f"link {i} flies {side / BLOCK:.2f} blocks to its side")
+        puffs = sorted((float(t), effect["locator"]) for t, effect in burst["particle_effects"].items())
+        self.assertEqual([f"bulb_{i}" for i in self.LINKS], [bone for _, bone in puffs], "each lets out its puff")
+        for (at, _), end in zip(puffs, gone):
+            self.assertAlmostEqual(end - 0.05, at, places=6, msg="as it pops")
+
+
 class EngineUv(unittest.TestCase):
     def test_every_face_lies_where_geckolib_puts_it(self):
         # Expected values come from GeckoLib 5.5.7's VertexSet and GeometryQuadUvs, the loader they were checked
@@ -395,16 +562,138 @@ class EngineShape(unittest.TestCase):
                 model = form(ident)[0]
                 written = {bone["name"]: bone.get("cubes", []) for bone in model.geo()["minecraft:geometry"][0]["bones"]}
                 worst = max(
-                    math.dist(meant, drawn)
+                    # A plane with a skin is written a leaf thick, half to each side.
+                    abs(math.dist(meant, drawn) - (LEAF / 2 if cube.leaf else 0))
                     for name, bone in model.bones.items()
                     for cube, held in zip(bone["cubes"], written[name], strict=True)
                     for meant, drawn in zip(corners(cube), engine_corners(held, model.drop))
                 )
-                if ident == "chain":
-                    # Until #1206 straightens its links: then take this out, and `chain.ASKEW` with it.
-                    self.assertGreater(worst, 0.01, "the chain stands as built: it is no exception any more")
-                else:
-                    self.assertLess(worst, 0.01, "pixels between the shape built here and the one in the game")
+                self.assertLess(worst, 0.001, "pixels between the shape built here and the one in the game")
+
+
+# How thick a plane with a skin is written, in pixels, and the alpha a texel of the skin needs for the game to draw it.
+LEAF = 0.005
+ALPHA_CUT = 25
+# The corners of each face of a cube, in the order `engine_corners` gives them, one after the other round it.
+SIDES = {"east": (0, 1, 3, 2), "west": (4, 5, 7, 6), "down": (0, 1, 5, 4), "up": (2, 3, 7, 6), "north": (0, 2, 6, 4), "south": (1, 3, 7, 5)}
+
+
+def dot(a, b):
+    return sum(p * q for p, q in zip(a, b))
+
+
+def overlap(one, other):
+    """What two flat, convex outlines share, each a list of (x, y): its area, and its outline."""
+
+    def turn(a, b, p):
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+
+    def area(outline):
+        return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1])) / 2
+
+    left = one
+    other = other if area(other) > 0 else other[::-1]
+    for a, b in zip(other, other[1:] + other[:1]):
+        kept = []
+        for p, q in zip(left, left[1:] + left[:1]):
+            here, there = turn(a, b, p), turn(a, b, q)
+            if here >= 0:
+                kept.append(p)
+            if (here >= 0) != (there >= 0):
+                t = here / (here - there)
+                kept.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        left = kept
+        if not left:
+            return 0.0, []
+    return abs(area(left)), left
+
+
+@dataclass
+class Side:
+    """A face with a skin of a committed model: its cube, its corners in the game and the way it looks."""
+
+    cube: kit.Cube
+    face: str
+    corners: list
+
+    def __post_init__(self):
+        a, b, _, d = self.corners
+        self.across = kit.unit(kit.sub(b, a))
+        # The way out of the cube, whichever way round the corners run.
+        normal = kit.unit(kit.cross(self.across, kit.sub(d, a)))
+        out = kit.apply(self.cube.matrix, self.cube.face_point(self.face, 0.5, 0.5)[1])
+        self.normal = normal if dot(normal, out) > 0 else kit.scale(normal, -1)
+        self.down = kit.cross(self.normal, self.across)
+
+    def __str__(self):
+        return f"{self.cube.paint.__qualname__.split('.')[0]} {self.face}"
+
+    def flat(self, points):
+        return [(dot(kit.sub(p, self.corners[0]), self.across), dot(kit.sub(p, self.corners[0]), self.down)) for p in points]
+
+    def colour(self, place):
+        """What its painter gives the skin at a place of the model."""
+        start, along, up = (self.cube.world(self.cube.face_point(self.face, *at)[0]) for at in ((0, 0), (1, 0), (0, 1)))
+        u, v = kit.sub(along, start), kit.sub(up, start)
+        way = kit.sub(place, start)
+        return self.cube.paint(kit.Texel(*place, *self.normal, dot(way, u) / dot(u, u), dot(way, v) / dot(v, v)))[0]
+
+
+class NoFlicker(unittest.TestCase):
+    def sides(self, model, skin, committed):
+        for bone in committed:
+            held = []
+            for cube, written in zip(model.bones[bone["name"]]["cubes"], bone.get("cubes", []), strict=True):
+                at = list(engine_corners(written, model.drop))
+                for face in written["uv"]:
+                    x, y, w, h = cube.uv[face]
+                    if any(skin.pixels[(j * skin.size + i) * 4 + 3] > ALPHA_CUT for j in range(y, y + h) for i in range(x, x + w)):
+                        held.append(Side(cube, face, [at[k] for k in SIDES[face]]))
+            yield bone["name"], held
+
+    def fights(self, model, skin, committed):
+        """The pairs of faces of one bone that flicker: they lie on one another, and it shows which is drawn. The skin is
+        drawn from both sides, so of two faces in one plane chance shows one or the other, texel by texel."""
+        found = []
+        for name, held in self.sides(model, skin, committed):
+            for i, one in enumerate(held):
+                for other in held[:i]:
+                    facing = dot(one.normal, other.normal)
+                    if abs(facing) < 0.9999 or max(abs(dot(one.normal, kit.sub(p, one.corners[0]))) for p in other.corners) > 0.002:
+                        continue
+                    if other.cube is not one.cube and facing < 0 and 0 not in one.cube.size + other.cube.size:
+                        # Two solids that touch: what they share is shut in between them.
+                        continue
+                    area, outline = overlap(one.flat(one.corners), one.flat(other.corners))
+                    if area < 0.05:
+                        continue
+                    if other.cube is not one.cube:
+                        # The strips of a round slab are painted by where a texel lies: the same colour, whichever is drawn.
+                        spots = [*outline, tuple(sum(p[k] for p in outline) / len(outline) for k in (0, 1))]
+                        places = [kit.add(one.corners[0], kit.add(kit.scale(one.across, x), kit.scale(one.down, y))) for x, y in spots]
+                        if all(max(abs(a - b) for a, b in zip(one.colour(at), other.colour(at))) < 2 for at in places):
+                            continue
+                    found.append(f"{name}: {one} on {other}")
+        return found
+
+    def committed(self, ident):
+        return json.loads(drifter.paths(ident)["model"].read_text())["minecraft:geometry"][0]["bones"]
+
+    def test_no_two_faces_with_a_skin_lie_on_one_another(self):
+        for ident in FORMS:
+            with self.subTest(form=ident):
+                model, skin, _, _ = form(ident)
+                self.assertEqual([], self.fights(model, skin, self.committed(ident)))
+
+    def test_strips_of_a_slab_may_share_a_plane_only_in_one_colour(self):
+        model, skin, _, _ = form("sac")
+        strip = next(cube for cube in model.bones["bag"]["cubes"] if "up" in cube.faces and cube.paint.__qualname__ == "paint_skin")
+        painted = strip.paint
+        strip.paint = lambda texel: ((255, 0, 0, 255), None)
+        try:
+            self.assertTrue(self.fights(model, skin, self.committed("sac")), "a strip in another colour is seen to flicker")
+        finally:
+            strip.paint = painted
 
 
 class Files(unittest.TestCase):
@@ -447,7 +736,7 @@ class Files(unittest.TestCase):
         order = list(form("jellyfish")[0].bones)
         self.assertLess(order.index("core"), order.index("bell"))
         order = list(form("chain")[0].bones)
-        self.assertLess(order.index("bulb_0"), order.index("veil"))
+        self.assertLess(order.index("link_0"), order.index("veil"))
 
 
 if __name__ == "__main__":
