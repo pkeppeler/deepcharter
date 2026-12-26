@@ -5,6 +5,7 @@ import math
 import re
 import sys
 import unittest
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -579,7 +580,7 @@ def dot(a, b):
 
 
 def overlap(one, other):
-    """The area two flat, convex outlines share, each a list of (x, y)."""
+    """What two flat, convex outlines share, each a list of (x, y): its area, and its outline."""
 
     def turn(a, b, p):
         return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
@@ -600,50 +601,96 @@ def overlap(one, other):
                 kept.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
         left = kept
         if not left:
-            return 0.0
-    return abs(area(left))
+            return 0.0, []
+    return abs(area(left)), left
+
+
+@dataclass
+class Side:
+    """A face with a skin of a committed model: its cube, its corners in the game and the way it looks."""
+
+    cube: kit.Cube
+    face: str
+    corners: list
+
+    def __post_init__(self):
+        a, b, _, d = self.corners
+        self.across = kit.unit(kit.sub(b, a))
+        # The way out of the cube, whichever way round the corners run.
+        normal = kit.unit(kit.cross(self.across, kit.sub(d, a)))
+        out = kit.apply(self.cube.matrix, self.cube.face_point(self.face, 0.5, 0.5)[1])
+        self.normal = normal if dot(normal, out) > 0 else kit.scale(normal, -1)
+        self.down = kit.cross(self.normal, self.across)
+
+    def __str__(self):
+        return f"{self.cube.paint.__qualname__.split('.')[0]} {self.face}"
+
+    def flat(self, points):
+        return [(dot(kit.sub(p, self.corners[0]), self.across), dot(kit.sub(p, self.corners[0]), self.down)) for p in points]
+
+    def colour(self, place):
+        """What its painter gives the skin at a place of the model."""
+        start, along, up = (self.cube.world(self.cube.face_point(self.face, *at)[0]) for at in ((0, 0), (1, 0), (0, 1)))
+        u, v = kit.sub(along, start), kit.sub(up, start)
+        way = kit.sub(place, start)
+        return self.cube.paint(kit.Texel(*place, *self.normal, dot(way, u) / dot(u, u), dot(way, v) / dot(v, v)))[0]
 
 
 class NoFlicker(unittest.TestCase):
-    # Round slabs, whose strips are painted by where a texel lies, so that where their ends lie in one plane they are
-    # the same colour: bone and painter.
-    SLABS = {("core", "paint_stomach"), ("bag", "paint_skin"), ("bag", "paint_dimple")}
-
-    def sides(self, ident):
-        """The faces with a skin of the committed model, by bone: the cube, its painter, the face and its corners."""
-        model, skin, _, _ = form(ident)
-        committed = json.loads(drifter.paths(ident)["model"].read_text())["minecraft:geometry"][0]["bones"]
+    def sides(self, model, skin, committed):
         for bone in committed:
             held = []
             for cube, written in zip(model.bones[bone["name"]]["cubes"], bone.get("cubes", []), strict=True):
-                at = list(engine_corners(written, 0))
+                at = list(engine_corners(written, model.drop))
                 for face in written["uv"]:
                     x, y, w, h = cube.uv[face]
                     if any(skin.pixels[(j * skin.size + i) * 4 + 3] > kit.ALPHA_CUT for j in range(y, y + h) for i in range(x, x + w)):
-                        held.append((cube, cube.paint.__qualname__.split(".")[0], face, [at[k] for k in SIDES[face]]))
+                        held.append(Side(cube, face, [at[k] for k in SIDES[face]]))
             yield bone["name"], held
 
+    def fights(self, model, skin, committed):
+        """The pairs of faces of one bone that flicker: they lie on one another, and it shows which is drawn. The skin is
+        drawn from both sides, so of two faces in one plane chance shows one or the other, texel by texel."""
+        found = []
+        for name, held in self.sides(model, skin, committed):
+            for i, one in enumerate(held):
+                for other in held[:i]:
+                    facing = dot(one.normal, other.normal)
+                    if abs(facing) < 0.9999 or max(abs(dot(one.normal, kit.sub(p, one.corners[0]))) for p in other.corners) > 0.02:
+                        continue
+                    if other.cube is not one.cube and facing < 0 and 0 not in one.cube.size + other.cube.size:
+                        # Two solids that touch: what they share is shut in between them.
+                        continue
+                    area, outline = overlap(one.flat(one.corners), one.flat(other.corners))
+                    if area < 0.05:
+                        continue
+                    if other.cube is not one.cube:
+                        # The strips of a round slab are painted by where a texel lies: the same colour, whichever is drawn.
+                        spots = [*outline, tuple(sum(p[k] for p in outline) / len(outline) for k in (0, 1))]
+                        places = [kit.add(one.corners[0], kit.add(kit.scale(one.across, x), kit.scale(one.down, y))) for x, y in spots]
+                        if all(max(abs(a - b) for a, b in zip(one.colour(at), other.colour(at))) < 2 for at in places):
+                            continue
+                    found.append(f"{name}: {one} on {other}")
+        return found
+
+    def committed(self, ident):
+        return json.loads(drifter.paths(ident)["model"].read_text())["minecraft:geometry"][0]["bones"]
+
     def test_no_two_faces_with_a_skin_lie_on_one_another(self):
-        # The skin is drawn from both sides: of two faces in one plane, chance shows one or the other, texel by texel.
         for ident in FORMS:
-            for name, held in self.sides(ident):
-                planes = []
-                for cube, paint, face, at in held:
-                    across = kit.unit(kit.sub(at[1], at[0]))
-                    normal = kit.unit(kit.cross(across, kit.sub(at[3], at[0])))
-                    planes.append((cube, paint, face, at, across, normal))
-                for i, (cube, paint, face, at, across, normal) in enumerate(planes):
-                    down = kit.cross(normal, across)
+            with self.subTest(form=ident):
+                model, skin, _, _ = form(ident)
+                self.assertEqual([], self.fights(model, skin, self.committed(ident)))
 
-                    def flat(outline, at=at, across=across, down=down):
-                        return [(dot(kit.sub(p, at[0]), across), dot(kit.sub(p, at[0]), down)) for p in outline]
-
-                    for other, other_paint, other_face, there, _, other_normal in planes[:i]:
-                        if (name, paint) in self.SLABS and (name, other_paint) in self.SLABS and other is not cube:
-                            continue
-                        if abs(dot(normal, other_normal)) < 0.9999 or max(abs(dot(normal, kit.sub(p, at[0]))) for p in there) > 0.02:
-                            continue
-                        self.assertLess(overlap(flat(at), flat(there)), 0.05, f"{ident} {name}: {paint} {face} on {other_paint} {other_face}")
+    def test_strips_of_a_slab_may_share_a_plane_only_in_one_colour(self):
+        model, skin, _, _ = form("sac")
+        strip = next(cube for cube in model.bones["bag"]["cubes"] if "up" in cube.faces and cube.paint.__qualname__ == "paint_skin")
+        painted = strip.paint
+        strip.paint = lambda texel: ((255, 0, 0, 255), None)
+        try:
+            self.assertTrue(self.fights(model, skin, self.committed("sac")), "a strip in another colour is seen to flicker")
+        finally:
+            strip.paint = painted
 
 
 class Files(unittest.TestCase):

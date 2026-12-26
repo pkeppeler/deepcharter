@@ -323,7 +323,7 @@ def shiver(i):
     link against the next, so that the burst is seen to come."""
     frames = {"0.000": [0.0, 0.0, 0.0]}
     for tick in range(SHIVER_TICKS + 1):
-        wide = SHIVER * tick / SHIVER_TICKS * (-1) ** i * math.sin(math.pi * tick / 2)
+        wide = SHIVER * tick / SHIVER_TICKS * (-1 if i % 2 else 1) * math.sin(math.pi * tick / 2)
         frames[f"{kit.SWELL_SECONDS - (SHIVER_TICKS - tick) / 20:.3f}"] = [round(stable(v), 4) + 0.0 for v in (0.5 * wide, wide, 0.0)]
     return frames
 
