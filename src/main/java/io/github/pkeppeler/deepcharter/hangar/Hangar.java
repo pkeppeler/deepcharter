@@ -632,16 +632,15 @@ public final class Hangar {
         if (toldStuck != null) {
             toldStuck
                     .keySet()
-                    .removeIf(id -> pod.getPassengers().stream()
-                            .noneMatch(rider -> rider.getUUID().equals(id)));
+                    .retainAll(pod.getPassengers().stream().map(Entity::getUUID).toList());
         }
         // Nobody to tell and no wait running: nothing to look for, so an empty parked tug walks no entities.
         if (pod.getPassengers().isEmpty() && !CAME_IN.containsKey(pod)) {
             return;
         }
-        List<PodEntity> near = PodTowing.towed(pod);
+        List<PodEntity> brought = PodTowing.towed(pod);
         OptionalDouble stuck = PodTowing.onCable(pod).stream()
-                .filter(towed -> towed.level() == level && !near.contains(towed))
+                .filter(towed -> towed.level() == level && !brought.contains(towed))
                 .mapToDouble(pod::distanceTo)
                 .max();
         if (stuck.isPresent()) {
@@ -678,7 +677,6 @@ public final class Hangar {
         }
         CAME_IN.remove(pod);
         // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
-        List<PodEntity> brought = near;
         boolean towing = !brought.isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());
         // Before it retires: retiring drops the hold in the bay.
