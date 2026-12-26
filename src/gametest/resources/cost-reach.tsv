@@ -150,6 +150,7 @@ src/main/resources/data/deepcharter/worldgen/placed_feature/claim_cave_ores.json
 src/main/resources/data/deepcharter/worldgen/placed_feature/claim_salvage_caches.json	layer_1
 src/main/resources/data/deepcharter/worldgen/placed_feature/claim_shafts.json	layer_1
 src/main/resources/data/deepcharter/worldgen/placed_feature/crate_caves.json	layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/placed_feature/deep_claim_cave_ores.json	layer_1
 src/main/resources/data/deepcharter/worldgen/placed_feature/fill_basin.json	layer_4
 src/main/resources/data/deepcharter/worldgen/placed_feature/fill_black_water.json	layer_4
 src/main/resources/data/deepcharter/worldgen/placed_feature/fill_deep_claim.json	layer_1

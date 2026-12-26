@@ -5,19 +5,19 @@
   "ores": [
     {
       "block": "deepcharter:ironium_ore",
-      "chance": 0.019667
+      "chance": 0.006
     },
     {
       "block": "deepcharter:bronzium_ore",
-      "chance": 0.0236
+      "chance": 0.011
     },
     {
       "block": "deepcharter:silverium_ore",
-      "chance": 0.005583
+      "chance": 0.03
     },
     {
       "block": "deepcharter:goldium_ore",
-      "chance": 0.001117
+      "chance": 0.0031
     },
     {
       "block": "deepcharter:platinium_ore",
