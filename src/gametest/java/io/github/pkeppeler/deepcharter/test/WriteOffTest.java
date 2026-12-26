@@ -953,21 +953,35 @@ public class WriteOffTest {
                             PodStrongbox.STATE,
                             Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.DIAMOND, 3))));
                     pilot[0].leave();
+                    // Not in the world, as one on ground that is not loaded.
+                    PodEntity tug = TestEntities.create(PodRegistry.TUG, pod.level());
+                    tug.setPos(pod.position());
+                    PodTowing.attach(tug, pod);
                 },
                 () -> {
                     MinecraftServer server = server(helper);
+                    expect(helper, PodTowing.isOnCable(server, far.id), "the wreck left her cable as she unloaded");
                     Set<UUID> before = new HashSet<>(data(helper).held(far.charter()));
                     WorldData.with(
                             server,
                             TownPower.TYPE,
                             TownPowers.on(),
                             () -> giveUp(helper, far.director, far.console, far.id));
+                    expect(helper, !PodTowing.isOnCable(server, far.id), "a tug still waits for the wreck given up");
                     data(helper).held(far.charter()).stream()
                             .filter(id -> !before.contains(id))
                             .forEach(id -> Hangar.podOf(server, id).ifPresent(PodEntity::discard));
                 },
                 List.of(
-                        new Step("the press to load the chunk", far::isLoaded, () -> {}),
+                        // Kept for its pack, it is off the cable the tick it loads.
+                        new Step(
+                                "the press to load the chunk",
+                                far::isLoaded,
+                                () -> expect(
+                                        helper,
+                                        !PodTowing.isTowed(Hangar.podOf(server(helper), far.id)
+                                                .orElseThrow()),
+                                        "the wreck given up is still on a cable")),
                         new Step("the chunk to unload with the pack still in it", () -> !far.isLoaded(), () -> {
                             pilot[0] = MockPlayers.join(
                                     helper, "Far Pilot", pilot[0].player().getUUID());
