@@ -132,10 +132,7 @@ public class MineTimberScenario extends EvidenceScenario {
 
     private static void light(TextureTestWorld world, StructureSite site, int u, int y, int v) {
         world.serverDo(server -> TestLayers.level(server, site.kind().layer())
-                .setBlock(
-                        BlockPos.containing(at(site, u, y, v)),
-                        TextureTestWorld.lamp(LAMP),
-                        Block.UPDATE_ALL));
+                .setBlock(BlockPos.containing(at(site, u, y, v)), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL));
     }
 
     private static StructureSite site(TextureTestWorld world, StructureKind kind) {
@@ -178,9 +175,7 @@ public class MineTimberScenario extends EvidenceScenario {
             }
             level.setBlock(
                     ROOM.offset(0, 0, 1),
-                    SurfaceBlocks.TIMBER_BEAM
-                            .defaultBlockState()
-                            .setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z),
+                    SurfaceBlocks.TIMBER_BEAM.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z),
                     Block.UPDATE_ALL);
             level.setBlock(ROOM.offset(0, 2, -2), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
         });
