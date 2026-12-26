@@ -3421,7 +3421,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Problem.** CREATURES section 8 gives the operator flares, decoys and charge rounds, and a crew on foot has nothing: the Hush's solo answer is "fused charges and thrown decoys on timers", the Great Listener's is "set a decoy, plant, retreat", and the Retained on foot are kept off by a light in hand, which is also the thing a person needs both hands for. The kit is the operator's rounds by hand, and every throw is bought (pillar 1).
 
-**The three.** Each is a consumable the repair station sells, used from the hand on foot. A throw from a seat is refused and kept. It flies like a snowball. A flare or a decoy lands on the top face of a block; a wall or a creature turns it back and it drops. A charge sticks to the face it hits, wall or floor, and blasts into it ([#1656](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)); a ceiling or a creature turns it back.
+**The three.** Each is a consumable the repair station sells, used from the hand on foot. A throw from a seat is refused and kept; a Badger's operator fires the flare and the decoy instead ([Flare and decoy rounds](#flare-and-decoy-rounds-2469-a)). It flies like a snowball. A flare or a decoy lands on the top face of a block; a wall or a creature turns it back and it drops. A charge sticks to the face it hits, wall or floor, and blasts into it ([#1656](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)); a ceiling or a creature turns it back.
 
 | Item | Lands, then | Reads as | Costs |
 |---|---|---|---|
@@ -4217,7 +4217,9 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 | WON'T STICK TO A ROOF | it would hit the underside of a block | a wall or a floor |
 | NOTHING WITHIN 48 M | nothing to stick to within the launcher's reach | nearer rock |
 | SOMEONE IS IN THE WAY | a crewmate, an animal or another pod is in the line of fire, and would turn the charge back | past them |
-| THROWN BY HAND ONLY | a flare, a decoy or a thrown charge is in hand | dynamite, plastic, a blasting or a shaped charge |
+| THROWN BY HAND ONLY | a thrown charge is in hand | a flare, a decoy or an explosive |
+| NO FLOOR WITHIN 48 M | a flare or a decoy reaches no floor in reach | aim lower or nearer |
+| NO DRY FOOTING THERE | a flare would land with no dry room to stand | open, dry floor |
 | NO DENSESTONE THERE | a blasting or shaped charge at plain rock | dynamite |
 | NO ROCK TO CLEAR | dynamite or plastic where no natural rock lies | natural rock only |
 | LAVA BEHIND IT | a shaped charge whose run ends on lava | a blasting charge |
@@ -4248,6 +4250,25 @@ The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger
 **Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
 
 **Open question.** Whether water should be kinder to a charge in the Drowned Deep, once the limpets and the Undertow are there to fire at.
+
+## Flare and decoy rounds (#2469, A)
+
+**Problem.** The launcher cleared rock and hurt what it struck, and did nothing about what a charge is the wrong answer to: the Retained and the Tallies, which want the dark, and what comes to the drill.
+
+**What it does.** From the operator's seat a right click with a flare or a decoy in hand fires it (`ChargeLauncher`). The rounds are the thrown items at the thrown prices ($12, $25): no new item, recipe or price, so the balance model reads the same. From the muzzle on it is the thrown one (`ThrownKitEntity`): it lands on the top face of a block, a wall, a roof or anyone in its way turns it back and it drops, and it lights or rings for the thrown time with the thrown reach. So everything that reacts to a thrown one reacts to a fired one, through `DrawSources` and the flare's block light, and a creature added later needs no launcher code.
+
+| Family | Flare round | Decoy round |
+|---|---|---|
+| Moloch's: the Retained, Tallies | a pod or person within 10 blocks of it draws none; it frees no one already held | nothing: they want the dark |
+| The Sleeper's: drifters | nothing | they head for it instead of the drill, within 40 blocks |
+
+**The aim.** The panel names what is loaded and what it does where it lands (KEEPS OFF 10 M, LURES 40 M), the distance to the landing with the turns counted, and how long it burns or rings. A shot that would be wasted is refused and keeps the round: no floor within the launcher's 48 blocks, or a flare with no dry footing. A decoy rings under water. There is no blast, so nothing is too close, and a flare at the pod's own feet is a fair shot.
+
+**The reload** is the launcher's: one shot of anything holds up everything it takes for 1.5 s.
+
+**A choice made (A).** A thrown charge stays a thing for the hand: the launcher's explosives already do its work, and a third kind of charge in the seat would only be a worse blasting charge.
+
+**Tests:** `LauncherRoundsTest`, `OperatorLauncherClientTest`.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
 

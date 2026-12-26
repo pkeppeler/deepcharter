@@ -40,8 +40,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A thrown flare, decoy or charge (#985), or an explosive dropped from a flying pod, fired by its operator (#923) or
- * set by hand ({@link LooseCharges}), in the air and where it lies. It flies as a snowball does. A flare or a decoy
+ * A thrown flare, decoy or charge (#985), an explosive dropped from a flying pod or set by hand ({@link
+ * LooseCharges}), or one of these or a flare or decoy fired by an operator (#923, #2469), in the air and where it
+ * lies. It flies as a snowball does. A flare or a decoy
  * lands on the top face of a block; any other face or a creature turns it back, and it drops to the floor. A charge
  * sticks to any face it reaches but the underside of a block, a wall as well as a floor (#1656), and blasts into that
  * face. What it does then depends on what it is:
@@ -140,7 +141,8 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     }
 
     /**
-     * A loose charge {@code operator} fires from {@code pod}'s launcher at {@code from}, {@code speed} blocks a tick.
+     * A loose charge, a flare or a decoy that {@code operator} fires from {@code pod}'s launcher at {@code from},
+     * {@code speed} blocks a tick.
      */
     static ThrownKitEntity launched(
             ServerLevel level, PodEntity pod, ServerPlayer operator, Consumable kind, Vec3 from, Vec3 speed) {
@@ -243,6 +245,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         super.onHitEntity(hit);
         if (!level().isClientSide()) {
             if (launcher != null
+                    && LooseCharges.isLoose(kind)
                     && PodCharge.isCreature(hit.getEntity())
                     && hit.getEntity()
                             .hurtServer(
@@ -262,10 +265,19 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
 
     /** Off a wall or a ceiling, it keeps a little of its speed and falls. */
     private void turnBack(Direction face) {
+        setDeltaMovement(turnedBack(getDeltaMovement(), face));
+        setPos(offTheFace(position(), face));
+    }
+
+    /** The speed left of {@code speed} off the {@code face} of a block: mirrored in it, and a little of it. */
+    static Vec3 turnedBack(Vec3 speed, Direction face) {
         Vec3 normal = Vec3.atLowerCornerOf(face.getUnitVec3i());
-        Vec3 speed = getDeltaMovement();
-        setDeltaMovement(speed.subtract(normal.scale(2 * speed.dot(normal))).scale(TURN_BACK_KEEPS));
-        setPos(position().add(normal.scale(OFF_THE_FACE)));
+        return speed.subtract(normal.scale(2 * speed.dot(normal))).scale(TURN_BACK_KEEPS);
+    }
+
+    /** Where a thing turned back off the {@code face} it struck {@code at} is put. */
+    static Vec3 offTheFace(Vec3 at, Direction face) {
+        return at.add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(OFF_THE_FACE));
     }
 
     /** Comes to rest where {@code hit} struck. */
@@ -426,32 +438,41 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     }
 
     /**
-     * Stands the flare in the floor where it landed, or a cell above if the first is taken. A flare that finds no room drowns: the thrower is told and
-     * gets it back, so a throw into a flooded bore is a lesson, not a loss.
+     * Where a flare that landed with {@code cell} over its floor would stand: that cell, or the one above if it is
+     * taken. Empty where there is no dry room, which drowns it. Both sides; loads no chunk.
      */
-    private void lightFlare(ServerLevel level) {
+    static Optional<BlockPos> flareSpot(Level level, BlockPos cell) {
         LoadedBlocks blocks = new LoadedBlocks(level);
-        boolean stood = false;
         for (BlockPos spot : new BlockPos[] {cell, cell.above()}) {
             BlockState there = blocks.getBlockState(spot);
             if (blocks.canChange(spot)
                     && there.canBeReplaced()
                     && there.getFluidState().isEmpty()) {
-                level.setBlock(spot, RepairRegistry.FLARE_LIGHT.defaultBlockState(), Block.UPDATE_ALL);
-                level.scheduleTick(
-                        spot, RepairRegistry.FLARE_LIGHT, tuning.flare().burnTicks());
-                DrawSources.addFlare(
-                        level,
-                        spot,
-                        RepairRegistry.FLARE_LIGHT,
-                        tuning.flare().keepOffBlocks(),
-                        level.getGameTime() + tuning.flare().burnTicks());
-                level.playSound(null, spot, DeepSound.LIGHT_FLARE.event(), SoundSource.BLOCKS);
-                stood = true;
-                break;
+                return Optional.of(spot);
             }
         }
-        if (!stood && getOwner() instanceof ServerPlayer thrower) {
+        return Optional.empty();
+    }
+
+    /**
+     * Stands the flare in the floor where it landed ({@link #flareSpot}). A flare that finds no room drowns: the
+     * thrower is told and gets it back, so a throw into a flooded bore is a lesson, not a loss.
+     */
+    private void lightFlare(ServerLevel level) {
+        Optional<BlockPos> stand = flareSpot(level, cell);
+        if (stand.isPresent()) {
+            BlockPos spot = stand.get();
+            level.setBlock(spot, RepairRegistry.FLARE_LIGHT.defaultBlockState(), Block.UPDATE_ALL);
+            level.scheduleTick(
+                    spot, RepairRegistry.FLARE_LIGHT, tuning.flare().burnTicks());
+            DrawSources.addFlare(
+                    level,
+                    spot,
+                    RepairRegistry.FLARE_LIGHT,
+                    tuning.flare().keepOffBlocks(),
+                    level.getGameTime() + tuning.flare().burnTicks());
+            level.playSound(null, spot, DeepSound.LIGHT_FLARE.event(), SoundSource.BLOCKS);
+        } else if (getOwner() instanceof ServerPlayer thrower) {
             level.playSound(null, cell, DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.4f, 1f);
             thrower.sendOverlayMessage(Component.translatable("message.deepcharter.repair.thrown_flare_drowned"));
             handBack(thrower, new ItemStack(RepairRegistry.item(Consumable.THROWN_FLARE)));

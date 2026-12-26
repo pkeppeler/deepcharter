@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
@@ -11,7 +12,7 @@ import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.ConsumableItem;
 import io.github.pkeppeler.deepcharter.repair.LauncherTuning;
-import io.github.pkeppeler.deepcharter.repair.LooseCharges;
+import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -28,9 +29,9 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The operator's panel (#2164, #923), at the left of the screen, and the mark where a charge would land, both drawn
- * only for the player in a Badger's operator seat. The panel says which charge the launcher holds and how many are left
- * in the pack, whether it is ready, reloading or would refuse the shot and why ({@link ChargeLauncher#aim}, the sum the
+ * The operator's panel (#2164, #923), at the left of the screen, and the mark where a shot would land, both drawn
+ * only for the player in a Badger's operator seat. The panel says which charge, flare or decoy the launcher holds, how
+ * many are left in the pack and what a flare or a decoy does, whether it is ready, reloading or would refuse the shot and why ({@link ChargeLauncher#aim}, the sum the
  * server makes), and what to press or where to aim instead. The mark stands at the landing place, since the chase view
  * has no crosshair and a charge falls as it flies. The panel stands where the navigator's sonar scope does, a seat the
  * same rider cannot hold at once, and wears the scope's look ({@link SonarLook}). It is as wide as the widest line it
@@ -71,7 +72,7 @@ public final class OperatorHud {
     /**
      * What the launcher would do now.
      *
-     * @param charge    the explosive the use button fires, empty when it fires none
+     * @param charge    the explosive, flare or decoy the use button fires, empty when it fires none
      * @param thrown    whether what the hand holds instead is thrown by hand, which no launcher takes
      * @param left      how many of the charge are in the whole pack
      * @param reloading whether the wait after the last shot still runs
@@ -91,7 +92,7 @@ public final class OperatorHud {
             if (!(held.getItem() instanceof ConsumableItem item)) {
                 return new Reading(Optional.empty(), false, 0, false, Optional.empty());
             }
-            if (!LooseCharges.isLoose(item.consumable())) {
+            if (!ChargeLauncher.takes(item.consumable())) {
                 boolean thrown = item.consumable().use() == Consumable.Use.THROWN;
                 return new Reading(Optional.empty(), thrown, 0, false, Optional.empty());
             }
@@ -127,7 +128,7 @@ public final class OperatorHud {
             Component next = aim.get()
                     .refusal()
                     .map(refusal -> line(refusal.key() + CURE))
-                    .orElseGet(() -> reloading ? Component.empty() : Component.translatable(FIRE, USE));
+                    .orElseGet(() -> reloading ? Component.empty() : fire(charge.get()));
             return List.of(loaded(charge.get(), left), status(pod, aim.get()), next);
         }
 
@@ -149,8 +150,26 @@ public final class OperatorHud {
     private static final String LANDS = "hud.deepcharter.operator.lands";
     private static final String STRIKES = "hud.deepcharter.operator.strikes";
     private static final String FIRE = "hud.deepcharter.operator.fire";
+    private static final String FIRE_FLARE = "hud.deepcharter.operator.fire_flare";
+    private static final String FIRE_DECOY = "hud.deepcharter.operator.fire_decoy";
     private static final Component USE = Component.keybind("key.use");
     private static final Component INVENTORY = Component.keybind("key.inventory");
+
+    /** What to press, and for a flare or a decoy how long it lasts from where it lands. */
+    private static Component fire(Consumable item) {
+        ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
+        if (item == Consumable.THROWN_FLARE) {
+            return Component.translatable(FIRE_FLARE, USE, seconds(tuning.flare().burnTicks()));
+        }
+        if (item == Consumable.THROWN_DECOY) {
+            return Component.translatable(FIRE_DECOY, USE, seconds(tuning.decoy().noiseTicks()));
+        }
+        return Component.translatable(FIRE, USE);
+    }
+
+    private static int seconds(int ticks) {
+        return PodCharge.seconds(ticks);
+    }
 
     /** The panel's word for a refusal: out of range names the range. */
     private static Component why(ChargeLauncher.Refusal refusal) {
@@ -162,9 +181,18 @@ public final class OperatorHud {
         return Component.translatable("hud.deepcharter.operator." + key);
     }
 
-    private static Component loaded(Consumable charge, int left) {
-        return Component.translatable(
-                "hud.deepcharter.operator.loaded." + charge.itemId().getPath(), left);
+    /** What is loaded and how many; for a flare or a decoy, how far what it does reaches from where it lands. */
+    private static Component loaded(Consumable item, int left) {
+        String key = "hud.deepcharter.operator.loaded." + item.itemId().getPath();
+        ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
+        if (item == Consumable.THROWN_FLARE) {
+            return Component.translatable(
+                    key, left, Math.round(tuning.flare().keepOffBlocks()));
+        }
+        if (item == Consumable.THROWN_DECOY) {
+            return Component.translatable(key, left, Math.round(tuning.decoy().pullBlocks()));
+        }
+        return Component.translatable(key, left);
     }
 
     /** The reading of the last tick, for whom and which tick: a flight is worked out once a tick, not once a frame. */
@@ -198,15 +226,15 @@ public final class OperatorHud {
                 Component.translatable("hud.deepcharter.operator.seat", INVENTORY),
                 line("reloading"),
                 Component.translatable(LANDS, MOST_LEFT),
-                Component.translatable(STRIKES, MOST_LEFT),
-                Component.translatable(FIRE, USE)));
+                Component.translatable(STRIKES, MOST_LEFT)));
         for (ChargeLauncher.Refusal refusal : ChargeLauncher.Refusal.values()) {
             lines.add(why(refusal));
             lines.add(line(refusal.key() + CURE));
         }
-        for (Consumable charge : Consumable.values()) {
-            if (LooseCharges.isLoose(charge)) {
-                lines.add(loaded(charge, MOST_LEFT));
+        for (Consumable item : Consumable.values()) {
+            if (ChargeLauncher.takes(item)) {
+                lines.add(loaded(item, MOST_LEFT));
+                lines.add(fire(item));
             }
         }
         return lines;
