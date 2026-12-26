@@ -44,8 +44,8 @@ import net.minecraft.world.level.storage.TagValueOutput;
 
 /**
  * Server GameTests for the crust warning and the breach brace (#378). Layer 1 is crust at local y 0 to 2 (its lowest rows) (3 rows of 8 hull each), so a pod with its
- * feet at y 3 stands on top of the crust, and a pod at local y 10 is 7 slabs above it. The pods here are not added to the world: the tests read
- * the warning and the brace from their state and run the brace's tick by hand.
+ * feet at y 3 stands on top of the crust, and a pod at local y 10 is 7 slabs above it. The tests read the warning and
+ * the brace from a pod's state and run the brace's tick by hand; only the load test adds a pod to the world.
  */
 public class PodBraceTest {
     private static final AtomicInteger OWNERS = new AtomicInteger();

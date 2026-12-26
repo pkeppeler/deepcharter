@@ -169,7 +169,7 @@ public class PodBraceClientTest implements FabricClientGameTest {
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().teleportTo(0, FEET_Y, 0));
             ClientWait.arrived(context, reopened.getServer());
-            // Its state is read the first time the client has it again, before any wait of its own for the state.
+            // This case and the login one cover the sync to a client that newly tracks the pod, so it is read at once.
             ClientWait.until(context, "the pod back in view", client -> clientPod(client, podId) != null);
             context.runOnClient(client -> {
                 PodEntity pod = Objects.requireNonNull(clientPod(client, podId), "the pod the client just had");
