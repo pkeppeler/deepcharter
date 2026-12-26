@@ -275,14 +275,15 @@ class CommentLengthGateTest(unittest.TestCase):
         self.assertEqual(len(self.violations()), 1)
 
 
-# The lengths of the comment lines #1330 added to these two files, which nothing flagged (#1341).
+# The comment lines #1330 added to these two files, at their real lengths, which nothing flagged (#1341).
 YAML_1330 = "    # " + "word " * 29
-WEIGHTS_1330 = ("# " + "word " * 57, "# " + "word " * 32)
-SHA = "a" * 40
+WEIGHTS_1330 = ("# " + "word " * 56 + "x", "# " + "word " * 32)
+# gradle/vanilla-sound-gate.gradle.kts:24: a raw string that ends in a quote.
+RAW_STRING = 'val literal = Regex(""\""([^"\\\\\\n]+)""\"")'
 
 
 class OtherKindsTest(unittest.TestCase):
-    """#1341: what counts as a comment outside Java, one failing and one passing fixture per kind."""
+    """#1341: outside Java, a line that starts with a comment marker is judged."""
 
     setUp = CommentLengthGateTest.setUp
     git = CommentLengthGateTest.git
@@ -303,71 +304,54 @@ class OtherKindsTest(unittest.TestCase):
                 self.assertEqual(self.found(relative, text), lines)
 
     def test_the_1330_lines_fail(self):
-        self.assertEqual([len(YAML_1330), *map(len, WEIGHTS_1330)], [151, 287, 162])
+        self.assertEqual([len(YAML_1330), *map(len, WEIGHTS_1330)], [151, 283, 162])
         workflow = f"jobs:\n  shard:\n{YAML_1330}\n    runs-on: ubuntu-latest\n"
         self.assertEqual(self.found(".github/workflows/client-tests.yml", workflow), [3])
         weights = "\n".join(("# Weights.", *WEIGHTS_1330, "BeamsClientTest 17", ""))
         self.assertEqual(self.found("gradle/client-test-weights.txt", weights), [2, 3])
 
-    def test_yaml(self):
-        self.check(".github/workflows/x.yml", {
-            "full line": (f"a: 1\n# {LONG}\n", [2]),
-            "trailing": (f"a: 1  # {LONG}\n", [1]),
-            "apostrophe in a plain scalar": (f"name: the PR's head  # {LONG}\n", [1]),
-            "after a quoted value": (f"- 'a'  # {LONG}\n", [1]),
-            "shell comment in run": (f"  - run: |\n      # {LONG}\n      true\n", [2]),
-            "trailing in run": (f"    run: |\n      echo it\\'s  # {LONG}\n", [2]),
-            "after a heredoc": (f"run: |\n  cat <<'EOF'\n  EOF\n  # {LONG}\n", [4]),
-            "after a block scalar": (f"run: |\n  echo \"\n# {LONG}\n", [3]),
-            "double-quoted": (f'a: "x # {LONG}"\n', []),
-            "quoted over two lines": (f'a: "x\n  # {LONG}"\n', []),
-            "flow list": (f"a: ['x', ' # {LONG}']\n", []),
-            "string in run": (f"run: |\n  echo 'x # {LONG}'\n", []),
-            "string over lines in run": (f"run: |\n  echo \"\n  # {LONG}\"\n", []),
-            "heredoc in run": (f"run: |\n  cat <<EOF\n  # {LONG}\n  EOF\n", []),
-            "a # inside a word": (f"run: |\n  echo ${{#a}} $# x#{LONG}\n", []),
-            "a value block": (f"path: |\n  # {LONG}\nif: >-\n  # {LONG}\n", []),
-            "colour and issue number": (f"a: x#1341 {LONG}\n", []),
-        })
-        self.check(".github/actions/y/action.yml", {"full line": (f"# {LONG}\n", [1])})
+    def test_every_path_is_read(self):
+        hashed = (
+            ".github/workflows/x.yml", ".github/workflows/x.yaml", ".github/actions/y/action.yml",
+            ".github/actions/y/action.yaml", "gradle.properties", "gradle/x.toml", "osv-scanner.toml", "gradle/x.txt",
+            "tools/x.txt", "tools/tests/x.txt", "balance/x.txt", "src/gametest/resources/x.txt",
+        )
+        for relative in hashed:
+            self.check(relative, {
+                "comment line": (f"a=1\n  # {LONG}\n", [2]),
+                "not at the start": (f"a=1  # {LONG}\n// {LONG}\n", []),
+            })
+        for relative in ("build.gradle.kts", "settings.gradle.kts", "gradle/x.gradle.kts", "gradle/a/x.kts"):
+            self.check(relative, {
+                "slashes": (f"\t// {LONG}\n", [1]),
+                "block opener": (f"/** {LONG}*/\n", [1]),
+                "starred line": (f"/*\n * {LONG}\n */\n", [2]),
+                "not at the start": (f"val a = 1 // {LONG}\n# {LONG}\n", []),
+            })
 
-    def test_a_pinned_uses_line_cannot_trip_on_a_renovate_bump(self):
-        action = "owner/" + "a" * 100
-        self.check(".github/workflows/x.yml", {
-            "version comment": (f"    - uses: {action}@{SHA} # v7.0.1\n", []),
-            "long version comment": (f"    - uses: {action}@{SHA} # v7.0.1-{'rc' * 40}\n", []),
-            "prose after a pin": (f"    - uses: a/b@{SHA} # v7 {LONG}\n", [1]),
-        })
-
-    def test_gradle_kotlin(self):
-        url = "https://example.invalid/x"
+    def test_a_raw_string_ending_in_a_quote_hides_nothing(self):
         self.check("build.gradle.kts", {
-            "line comment": (f"// {LONG}\n", [1]),
-            "trailing": (f"val a = 1 // {LONG}\n", [1]),
-            "nested block": (f"/* a /* b */\n{LONG}\n*/\n", [2]),
-            "after a template": (f'val a = "${{f("}}")}}" // {LONG}\n', [1]),
-            "url in a string": (f'val a = uri("{url}") ; val b = "{LONG}"\n', []),
-            "string in a template": (f'val a = "${{x.joinToString("//")}} {LONG}"\n', []),
-            "raw string": (f'val a = """\n// {LONG}\n"""\n', []),
+            "long comment after": (f"{RAW_STRING}\n// {LONG}\n", [2]),
+            "long string after": (f'{RAW_STRING}\nval s = "// {LONG}"\n', []),
         })
-        self.check("gradle/x.gradle.kts", {"line comment": (f"\t// {LONG}\n", [1])})
 
-    def test_data_files(self):
-        for directory in ("gradle", "tools", "tools/tests", "balance", "src/gametest/resources"):
-            self.check(f"{directory}/x.txt", {"header": (f"# {LONG}\n", [1])})
+    def test_one_token_passes(self):
+        url = "https://example.invalid/" + "a" * 120
+        self.check("gradle/x.txt", {"hash": (f"## {url}\n", [])})
+        self.check("build.gradle.kts", {"slashes": (f"// {url}\n", [])})
+
+    def test_a_generated_data_file_passes(self):
         self.check("gradle/x.txt", {
-            "indented": (f"a 1\n  # {LONG}\n", [2]),
-            "a # in a data line": (f"A 1  #1341 {LONG}\nB #ff0000 {LONG}\n", []),
-            "one token": (f"# https://example.invalid/{'a' * 120}\n", []),
-            "generated by": (f"# Weights.\n# Generated by tools/x.py, never by hand. {LONG}\nA 1\n", []),
+            "generated by": (f"# Weights.\n\n# Generated by tools/x.py, never by hand. {LONG}\nA 1\n", []),
             "generated colon": (f"# {LONG} Generated: tools/balance.sh\n", []),
             "generated below the header": (f"# {LONG}\nA 1\n# Generated by tools/x.py\n", [1]),
+            "no tool named": (f"# Generated by hand. {LONG}\n", [1]),
         })
+        self.check("gradle/x.toml", {"data files only": (f"# Generated by tools/x.py {LONG}\n", [1])})
 
     def test_other_paths_are_not_read(self):
-        for relative in ("docs/x.txt", "tooling/x/build.gradle.kts", "tools/x.py"):
+        for relative in ("docs/x.txt", "tooling/x/build.gradle.kts", "tooling/x/gradle.properties", "tools/x.py"):
             self.check(relative, {"long": (f"# {LONG}\n// {LONG}\n", [])})
-
 
 if __name__ == "__main__":
     unittest.main()
