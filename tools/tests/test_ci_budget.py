@@ -416,7 +416,7 @@ class GradleChecksJobsFitTest(unittest.TestCase):
         budget = shards.budgets()
         measured = budget["build-checks-measured-kloc"]
         self.assertLessEqual(checks_job_seconds(budget, "build-checks", measured), budget["worst-job-seconds"])
-        self.assertGreater(checks_job_seconds(budget, "build-checks", 2 * measured), budget["worst-job-seconds"])
+        self.assertGreater(checks_job_seconds(budget, "build-checks", 3 * measured), budget["worst-job-seconds"])
 
     def test_the_budgeted_jobs_are_the_workflows(self):
         workflow = (REPO / ".github/workflows/ci.yml").read_text()

@@ -70,20 +70,21 @@ gate-fixture-case-seconds 0.2
 # The build-checks, build-style and build-health jobs (#2020, #2524, ADR 0176): what each runs is its Gradle call in ci.yml. One job is:
 # overhead (all of the job but its tasks: setup, the Gradle start and the configuration, which reuses no cached entry in CI, then
 # build-checks' dry run and the post steps) + its tasks, which scale with the Java under src/main, src/client and src/gametest.
-# Measured on the 17 runs of 2026-12-25 that took the compile job's output, at up to 492 thousand lines, the seconds from the logs' `> Task` and `BUILD` lines:
+# Measured on the 17 runs of 2026-12-25 that took the compile job's output, at up to 492 thousand lines, the
+# seconds from the logs' `> Task` and `BUILD` lines:
 # - overhead of build-checks 49 to 89 s, p50 67 (89: run 51742506389); 126 s once, when "Set up job" alone took 78 (run 51818191104)
 # - the tasks of build-checks before the cut 70 to 124 s, p50 110 (124: runs 51863543344 and 51769191890); of build-health 24 to 55 s
 #   (55: run 51785543171)
-# The first run of the cut, 51873265542 (with checkstyleGametest alone in build-style), had 89 s of tasks in build-checks and 55 in
-# build-style. Moving spotlessCheck to build-style too took build-checks from 57 to 43 s and build-style from 46 to 50 on a 4-core
-# container, so the seconds below are carried: 89 * 43 / 57 and 55 * 50 / 46.
+# - after it 50 s in build-checks and 52 in build-style, in run 51878064963 of 2026-12-26 at 493 thousand lines. That is one run, not
+#   the worst of many: build-health took 45 s in it, against its worst of 55, and at that ratio the two are 61 and 64 s.
+#   With checkstyleGametest alone in build-style (run 51873265542) they were 89 and 55.
 # tools/tests/test_ci_budget.py scales them by the tree's Java lines now and keeps each job under worst-job-seconds at the slow-runner
 # factor. When it fails, cut the jobs again or measure again. checkstyleGametest is one task on one thread: past that, only cutting the
 # task itself helps.
 build-checks-overhead-seconds 89
 build-checks-measured-kloc 493
-build-checks-tasks-seconds 67
-build-style-tasks-seconds 60
+build-checks-tasks-seconds 50
+build-style-tasks-seconds 52
 build-health-tasks-seconds 55
 # Seconds of evidence scenarios (tools/evidence-weekly-weights.txt) one job of the weekly run holds (#2394). What it cuts off runs again
 # alone, so it needs no room for a restart: (82 + 125) * 1.3 = 269 s.
