@@ -21,8 +21,9 @@ from stable_floats import dumps, stable
 # The signs between this file's rotations and the numbers in the files, for a cube and for a bone's keyframes alike:
 # GeckoLib mirrors the model's x and turns by the file's (-x, -y, z) (`GeometryCube.bake`, `BoneSnapshot`).
 TURN = (-1, 1, -1)
-# How thick a plane is written that has a skin (`Cube.leaf`), in pixels.
-LEAF = 0.2
+# How thick a plane is written that has a skin (`Cube.leaf`), in pixels: enough for the depth test to tell its two faces
+# apart, and too thin for the edge of the far one, whose light is not drawn, to be seen beside the near one.
+LEAF = 0.05
 # The game leaves out a texel of the skin with less alpha than this.
 ALPHA_CUT = 25
 FACES = ("north", "south", "east", "west", "up", "down")
