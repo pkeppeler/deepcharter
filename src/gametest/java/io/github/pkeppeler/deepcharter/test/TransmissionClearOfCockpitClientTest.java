@@ -94,8 +94,8 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
     private record Allowed(String scene, int guiWidth, String body, String part) {}
 
     /**
-     * Every {@link Allowed}, and nothing else. On foot it is never the suit gauge. One that no body needs any more fails
-     * the test.
+     * Every {@link Allowed}, and nothing else. On foot it is never the suit gauge. One that no body needs any more
+     * fails the test.
      */
     private static final Set<Allowed> NO_ROOM_FOR = Stream.of(
                     allowed(ON_FOOT, 320, "t01", "status rows"),
