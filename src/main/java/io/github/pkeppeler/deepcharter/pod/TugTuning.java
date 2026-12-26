@@ -12,7 +12,7 @@ package io.github.pkeppeler.deepcharter.pod;
  *                  and back, a tier 2 tank layer 2's, a tier 3 tank the last layer's
  */
 public record TugTuning(float towLoad, float tankShare) {
-    public static final TugTuning DEFAULT = new TugTuning(30f, 0.73f);
+    public static final TugTuning DEFAULT = new TugTuning(30f, 0.75f);
 
     public TugTuning {
         if (!(towLoad >= 0f)) {
