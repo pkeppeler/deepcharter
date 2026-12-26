@@ -527,7 +527,7 @@ public final class RepairStationScreen extends TerminalViewScreen implements Hov
                     buttonHeight(),
                     row.label(),
                     pressed -> {
-                        if (soldByThePiece(row.action())) {
+                        if (soldByThePiece(row)) {
                             pressForEach(row.action(), row.args());
                         } else {
                             press(pressed, row.action(), row.args());
@@ -550,11 +550,20 @@ public final class RepairStationScreen extends TerminalViewScreen implements Hov
                 button -> onClose()));
     }
 
-    /** Whether a second press of a row of {@code action} is a second purchase of the same thing. */
-    private static boolean soldByThePiece(Identifier action) {
-        return action.equals(RepairStation.REPAIR)
-                || action.equals(RepairStation.BUY)
-                || action.equals(CatalystShop.BUY_CATALYST);
+    /**
+     * Whether a second press of {@code row} is a second purchase of something that is used up: hull points, a catalyst,
+     * an item that is consumed. A kept tool is bought once, so its row is held (#2553).
+     */
+    private static boolean soldByThePiece(Row row) {
+        if (row.action().equals(RepairStation.BUY)) {
+            return row.args()
+                    .getString(RepairStation.ITEM_KEY)
+                    .map(Identifier::tryParse)
+                    .flatMap(Consumable::byItemId)
+                    .filter(item -> item.kind() == Consumable.Kind.CONSUMED)
+                    .isPresent();
+        }
+        return row.action().equals(RepairStation.REPAIR) || row.action().equals(CatalystShop.BUY_CATALYST);
     }
 
     @Override

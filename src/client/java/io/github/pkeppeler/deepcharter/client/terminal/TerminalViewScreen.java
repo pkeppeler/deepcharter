@@ -37,7 +37,8 @@ import net.minecraft.world.entity.Entity;
  *
  * <p>Its presses name the pod the page shows (#2518). A button whose second press would mean something else than its
  * first presses with {@link #press}: it is inactive until the answer, and the second click of a double click on it does
- * nothing, however soon the answer came. Goods sold by the piece use {@link #pressForEach} (#2553).
+ * nothing, however soon the answer came. Goods that are used up, sold by the piece, use
+ * {@link #pressForEach} (#2553).
  */
 public abstract class TerminalViewScreen extends CrtScreen {
     /** The rows a refusal may take. */

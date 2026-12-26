@@ -18,7 +18,7 @@ PAYLOAD = re.compile(r"\bTerminalActionPayload\b")
 SEND = re.compile(
     r"\bClientPlayNetworking\s*(\.|::)\s*send\b"
     r"|\bimport\s+static\s+[\w.]*\bClientPlayNetworking\s*\.\s*(send\b|\*)"
-    r"|\bsendPacket\b|\bServerboundCustomPayloadPacket\b"
+    r"|\bsendPacket\b|\bcreateServerboundPacket\b|\bServerboundCustomPayloadPacket\b"
 )
 MESSAGE = (
     "send a terminal's press with TerminalScreens.press (client/terminal), which ties the answer to its page; a button of"
@@ -54,6 +54,7 @@ class TerminalPressDoorTest(unittest.TestCase):
             "Reference.java": "class A {\n    Consumer<TerminalActionPayload> c = ClientPlayNetworking::send;\n}\n",
             "Static.java": "import static a.b.ClientPlayNetworking.send;\nclass A { TerminalActionPayload p; }\n",
             "Sender.java": "class A {\n    void a(PacketSender s, TerminalActionPayload p) { s.sendPacket(p); }\n}\n",
+            "Packet.java": "class A {\n    Object a(TerminalActionPayload p) {\n        return createServerboundPacket(p);\n    }\n}\n",
             "Other.java": "class A {\n    void a() { ClientPlayNetworking.send(new SonarPingPayload()); }\n}\n",
             "Named.java": "// ClientPlayNetworking.send(TerminalActionPayload)\nclass A {\n"
             "    boolean b = ClientPlayNetworking.canSend(TerminalActionPayload.TYPE);\n}\n",
@@ -68,7 +69,7 @@ class TerminalPressDoorTest(unittest.TestCase):
             here = door.parent.relative_to(root).as_posix()
             self.assertEqual(
                 second_senders(root),
-                [f"{here}/{name}" for name in ("Direct.java:2", "Held.java:4", "Reference.java:2", "Sender.java:2",
+                [f"{here}/{name}" for name in ("Direct.java:2", "Held.java:4", "Packet.java:3", "Reference.java:2", "Sender.java:2",
                                                "Static.java:1")],
             )
 

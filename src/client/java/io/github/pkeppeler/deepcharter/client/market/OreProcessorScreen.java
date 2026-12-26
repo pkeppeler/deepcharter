@@ -428,6 +428,12 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 button -> press(button, OreProcessor.PRESS_CRATES, new CompoundTag())));
     }
 
+    /** BACK leaves CLOSE under the pointer, so the second click of a double click on it does nothing (#2553). */
+    private void leaveSheet(Button back, Runnable to) {
+        spend(back);
+        to.run();
+    }
+
     private void startWithdrawing() {
         withdrawing = true;
         turnPage();
@@ -593,7 +599,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.back"),
-                button -> showPrices(false)));
+                button -> leaveSheet(button, () -> showPrices(false))));
     }
 
     /** Draws the price sheet's list, column by column, dearest first. */
@@ -715,7 +721,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.back"),
-                button -> stopWithdrawing()));
+                button -> leaveSheet(button, () -> stopWithdrawing())));
         listedHolds.clear();
         holdRows.clear();
         holds.beginLayout();
@@ -845,7 +851,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.back"),
-                button -> showOrders(false)));
+                button -> leaveSheet(button, () -> showOrders(false))));
         int perPage = Math.max(1, rowsIn(backY - GAP - sheetRowsTop()));
         layoutOrderPage(sheetRowsTop(), perPage);
     }

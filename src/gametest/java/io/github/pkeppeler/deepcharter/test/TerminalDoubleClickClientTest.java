@@ -7,10 +7,12 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.hangar.TowJobData;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
@@ -20,11 +22,15 @@ import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
+import io.github.pkeppeler.deepcharter.test.support.RepairRows;
+import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -33,6 +39,7 @@ import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -48,6 +55,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * #2553: a double click on a button whose second press would mean something else than its first presses it once,
@@ -84,6 +92,7 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             aDoubleClickOnTakeAllTakesOneOre(context, server, at);
             aDoubleClickOnDeliverHandsInOneRound(context, server, at);
             aDoubleClickOnTheFreeTugBuysNoSecond(context, server, at);
+            aDoubleClickBuysOneKeptToolAndTwoOfWhatIsUsedUp(context, server, at);
             context.setScreen(() -> null);
         }
     }
@@ -195,6 +204,15 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
                 .mapToInt(ore -> RefusalScene.pod(world, pod).cargo().count(ore))
                 .sum());
         require(left == 1, "a double click on TAKE ALL should take one ore, " + left + " left in the hold");
+        // BACK leaves CLOSE under the pointer: the second click of a double click must not close the page.
+        Spot back = spot(context, "BACK");
+        context.runOnClient(client -> {
+            require(press(back, false), "BACK should be taken");
+            press(back, true);
+        });
+        require(
+                context.computeOnClient(client -> client.gui.screen() instanceof OreProcessorScreen),
+                "a double click on BACK closed the page");
         server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
     }
 
@@ -241,6 +259,47 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         doubleClickAcrossTheAnswer(context, free);
         long paid = funds - server.computeOnServer(TerminalDoubleClickClientTest::account);
         require(paid == 0, "a double click on the free tug should buy nothing more, it cost $" + paid);
+        require(
+                !server.computeOnServer(world -> TowJob.owesTug(world, RefusalScene.charter(world))),
+                "the first press should have taken the free tug");
+    }
+
+    /** A tether is kept, so the second click buys none; flares are used up, so each click buys one. */
+    private static void aDoubleClickBuysOneKeptToolAndTwoOfWhatIsUsedUp(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        server.runOnServer(world -> RefusalScene.player(world).getInventory().clearContent());
+        RefusalScene.open(context, server, at, TerminalTypes.REPAIR_STATION, RepairStationScreen.class);
+        context.clickScreenButton(RepairRows.label(RepairStationScreen.Tab.SUPPLIES));
+        for (Consumable item : List.of(Consumable.THROWN_FLARE, Consumable.TETHER)) {
+            Spot row = rowSpot(
+                    context,
+                    "BUY "
+                            + new ItemStack(RepairRegistry.item(item))
+                                    .getHoverName()
+                                    .getString()
+                                    .toUpperCase(Locale.ROOT));
+            doubleClickInOneFrame(context, row);
+            context.waitTicks(ANSWERED_TICKS);
+            int held = server.computeOnServer(
+                    world -> RefusalScene.player(world).getInventory().countItem(RepairRegistry.item(item)));
+            int want = item.kind() == Consumable.Kind.TOOL ? 1 : 2;
+            require(held == want, "a double click on " + item + " should leave " + want + ", the pack holds " + held);
+        }
+    }
+
+    /** The row whose label starts with {@code name}, scrolled to if the list does not show it. */
+    private static Spot rowSpot(ClientGameTestContext context, String name) {
+        for (int first = 0;
+                context.computeOnClient(client -> RefusalScene.button(client, name))
+                        .isEmpty();
+                first++) {
+            require(first < 40, "no row " + name);
+            int from = first;
+            context.runOnClient(
+                    client -> ScreenScroll.scrollTo((RepairStationScreen) RefusalScene.screen(client), from));
+            context.waitTicks(1);
+        }
+        return spot(context, name);
     }
 
     private static long account(MinecraftServer server) {
