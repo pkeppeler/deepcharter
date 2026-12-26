@@ -18,6 +18,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -124,23 +125,43 @@ public class ItemSourcesTest {
     }
 
     /**
-     * Only an item no recipe makes is sent with places, never more than the payload holds, and a block is never named
-     * as the source of itself.
+     * An item is sent with places when no recipe makes it, or when it has a place and nothing its recipes take has
+     * one, or a recipe, of its own: gaining a recipe costs an item no source a new crew can reach (#2443). Never more
+     * places than the payload holds, and a block is never named as the source of itself.
      */
     @GameTest
-    public void onlyItemsNoRecipeMakesAreSentWithPlaces(GameTestHelper helper) {
+    public void anItemFoundBeforeItIsMadeIsSentWithPlaces(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         RecipeUnlocksPayload payload = RecipeUnlocksPayload.of(server);
-        payload.sources().forEach((item, places) -> {
-            if (payload.unlockers().containsKey(item)) {
-                throw helper.assertionException(
-                        "%s is made by a recipe, yet is sent with places", BuiltInRegistries.ITEM.getKey(item));
-            }
-            if (places.isEmpty() || places.size() > RecipeUnlocksPayload.MAX_PLACES) {
-                throw helper.assertionException(
-                        "%s is sent with %s places", BuiltInRegistries.ITEM.getKey(item), places.size());
+        Map<Item, List<ItemSources.Place>> all = ItemSources.of(server);
+        List<String> wrong = new ArrayList<>();
+        all.keySet().forEach(item -> {
+            // The unlockers sent leave out the item itself and what the world does not yield.
+            List<Item> takes = payload.unlockers().get(item);
+            boolean way = takes != null
+                    && takes.stream()
+                            .anyMatch(each ->
+                                    all.containsKey(each) || payload.unlockers().containsKey(each));
+            if (way == payload.sources().containsKey(item)) {
+                wrong.add(BuiltInRegistries.ITEM.getKey(item)
+                        + (way ? " can be made from what is named, yet has places" : " lost its places"));
             }
         });
+        payload.sources().forEach((item, places) -> {
+            if (places.isEmpty() || places.size() > RecipeUnlocksPayload.MAX_PLACES) {
+                wrong.add(BuiltInRegistries.ITEM.getKey(item) + " is sent with " + places.size() + " places");
+            }
+        });
+        Item timber = SurfaceBlocks.SALVAGE_TIMBER.asItem();
+        Component crate = SurfaceBlocks.SALVAGE_CRATE.getName();
+        if (!payload.unlockers().containsKey(timber)
+                || !payload.sources().getOrDefault(timber, List.of()).contains(crate)) {
+            wrong.add("salvage timber, cut from a beam, is not sent with the salvage crate, but "
+                    + payload.sources().get(timber));
+        }
+        if (!wrong.isEmpty()) {
+            throw helper.assertionException("sources sent wrongly: %s", wrong);
+        }
         ItemSources.of(server)
                 .forEach((item, places) -> places.forEach(place -> {
                     Block block = blockOf(place.table());

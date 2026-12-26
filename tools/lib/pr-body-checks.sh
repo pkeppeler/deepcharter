@@ -155,27 +155,98 @@ check_px_review() {
 # A PR that changes gate code (tools/gate-map.txt says which paths) must say what `tools/gate-sweep.sh <pr>` found among the open
 # PRs, so a new or tightened gate does not break review-passed PRs after it lands (#1639): a body line
 # `Gate sweep (<sha>): none affected` or `Gate sweep (<sha>): #N fixed, #M notified`, where <sha> is the PR head the sweep ran
-# at and must be an ancestor of (or be) the current head. The line is a prompt to look, not proof the sweep ran. A PR numbered
-# below GATE_SWEEP_FIRST_PR was open before the rule and is exempt. Needs $pr_files, $pr, $sha and $body.
+# at and must be an ancestor of (or be) the current head. A PR with no gate file that can be swept has a line of its own
+# instead (check_nothing_swept). When the map alone says that of every gate file, a swept line is refused: no sweep can print
+# one. A file that has nothing to run only because of what the tree holds (a script that registers no check, a list no script
+# names, a removed file) is not judged on a swept line: that would take a fetch on every gate PR. The line is a prompt to
+# look, not proof the sweep ran. A PR numbered below GATE_SWEEP_FIRST_PR was open before the rule and is exempt. Needs
+# $pr_files, $pr, $sha and $body.
 GATE_SWEEP_FIRST_PR=1643
+NOTHING_SWEPT_FORM="'$(nothing_swept_line '<sha>' '<file>, <file>')'"
+SWEPT_FORMS="'Gate sweep (<sha>): none affected' or 'Gate sweep (<sha>): #N fixed, #M notified'"
 check_gate_sweep() {
-  local gate_file= path previous swept status
+  local path previous swept unswept_line map_unswept=1
   local pr_ref='#[0-9]+ (fixed|notified)'
+  local -a gate_files=()
   [[ $pr -ge $GATE_SWEEP_FIRST_PR ]] || return 0
   while IFS=$'\t' read -r _ path previous; do
-    if is_gate_path "$path"; then gate_file=$path; break; fi
-    if is_gate_path "$previous"; then gate_file=$previous; break; fi
+    ! is_gate_path "$path" || gate_files+=("$path")
+    ! is_gate_path "$previous" || gate_files+=("$previous")
   done <<<"$pr_files"
-  [[ -n $gate_file ]] || return 0
+  [[ ${#gate_files[@]} -gt 0 ]] || return 0
+  for path in "${gate_files[@]}"; do
+    gate_map_unswept "$path" || map_unswept=
+  done
   swept=$(sed -nE "s/^Gate sweep \(([0-9a-f]{7,40})\): (none affected|$pr_ref(, $pr_ref)*)[[:space:].]*\$/\1/p" <<<"$body" | head -1)
-  [[ -n $swept ]] \
-    || refuse "changes gate code ($gate_file) but its body has no 'Gate sweep (<sha>): none affected' or 'Gate sweep (<sha>): #N fixed, #M notified' line: run tools/gate-sweep.sh $pr, fix or notify each PR it lists, and paste the line it prints"
-  # Fail closed: a compare that cannot be read leaves the sha unverified, and an unverified sha is not let through.
-  status=$(gh api "repos/$repo/compare/$swept...$sha" --jq .status 2>/dev/null) || status=
+  unswept_line=$(sed -nE '/^Gate sweep \([0-9a-f]{7,40}\): nothing swept/p' <<<"$body" | head -1)
+  if [[ -n $swept ]]; then
+    [[ -z $map_unswept ]] \
+      || refuse "has a 'Gate sweep' line that says a sweep ran, but none of its gate files can be swept (first ${gate_files[0]}): replace it with $NOTHING_SWEPT_FORM, as tools/gate-sweep.sh $pr prints it"
+    check_sweep_sha "$swept"
+  elif [[ -n $unswept_line ]]; then
+    check_nothing_swept "$unswept_line" "${gate_files[@]}"
+  elif [[ -n $map_unswept ]]; then
+    refuse "changes gate code (${gate_files[0]}), none of which can be swept, but its body has no $NOTHING_SWEPT_FORM line: run tools/gate-sweep.sh $pr, check by hand what it lists, and finish the line it prints"
+  else
+    refuse "changes gate code (${gate_files[0]}) but its body has no $SWEPT_FORMS line, or, when no gate file can be swept, $NOTHING_SWEPT_FORM: run tools/gate-sweep.sh $pr, fix or notify each PR it lists, and paste the line it prints"
+  fi
+}
+
+# check_sweep_sha <sha>: the sha of a Gate sweep line is the head $sha or an ancestor of it. Fails closed: a compare that
+# cannot be read leaves the sha unverified, and an unverified sha is not let through.
+check_sweep_sha() {
+  local status
+  status=$(gh api "repos/$repo/compare/$1...$sha" --jq .status 2>/dev/null) || status=
   [[ -n $status ]] \
-    || refuse "has a 'Gate sweep ($swept)' line, but the sweep sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/gate-sweep.sh $pr again and update the line"
+    || refuse "has a 'Gate sweep ($1)' line, but the sweep sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/gate-sweep.sh $pr again and update the line"
   [[ $status == identical || $status == ahead ]] \
-    || refuse "has a 'Gate sweep ($swept)' line for a commit that is not an ancestor of the head $sha (compare: $status): the branch was rebased or reset since the sweep; run tools/gate-sweep.sh $pr again and update the line"
+    || refuse "has a 'Gate sweep ($1)' line for a commit that is not an ancestor of the head $sha (compare: $status): the branch was rebased or reset since the sweep; run tools/gate-sweep.sh $pr again and update the line"
+}
+
+# check_nothing_swept <line> <gate file>...: the line of a PR whose gate files have nothing to run (nothing_swept_line in
+# tools/lib/gate-paths.sh). The line's claim is not trusted: the files are judged here (sets $unswept_files), and it must name
+# every one. Needs $pr, $sha and $body.
+check_nothing_swept() {
+  local line=$1 measured named hand path sweepable=
+  shift
+  # A file name may hold parentheses, so the list ends at `). Checked by hand:`.
+  [[ $line =~ ^Gate\ sweep\ \(([0-9a-f]+)\):\ nothing\ swept\ \((.*)\)\.\ Checked\ by\ hand:(.*)$ ]] \
+    || refuse "has a 'nothing swept' line that is not of the form $NOTHING_SWEPT_FORM: run tools/gate-sweep.sh $pr and paste the line it prints"
+  measured=${BASH_REMATCH[1]}
+  named=", ${BASH_REMATCH[2]}, "
+  hand=${BASH_REMATCH[3]}
+  [[ $hand != *"$NOTHING_SWEPT_HAND"* && $(wc -w <<<"$hand") -ge 3 ]] \
+    || refuse "has a 'nothing swept' line with the tool's placeholder, or under three words, after 'Checked by hand:': do the manual steps tools/gate-sweep.sh $pr lists, then finish $NOTHING_SWEPT_FORM with what you checked, on that same line"
+  check_sweep_sha "$measured"
+  judge_unswept "$@"
+  for path in "$@"; do
+    [[ $'\n'"$unswept_files"$'\n' == *$'\n'"$path"$'\n'* ]] || sweepable=$path
+  done
+  [[ -z $sweepable ]] \
+    || refuse "has a 'nothing swept' line, but the gate file $sweepable can be swept: run tools/gate-sweep.sh $pr and replace the line with the $SWEPT_FORMS line it prints"
+  while IFS= read -r path; do
+    [[ $named == *", $path, "* ]] \
+      || refuse "has a 'nothing swept' line that does not name the gate file $path: check it by hand too, then list it in $NOTHING_SWEPT_FORM, as tools/gate-sweep.sh $pr prints it"
+  done <<<"$unswept_files"
+}
+
+# judge_unswept <gate file>...: sets $unswept_files to those with nothing to run, judged as tools/gate-sweep.sh judges them: on
+# the head $sha merged with origin/main. Only what the judgment reads is written out: gradle/ and the files themselves.
+judge_unswept() {
+  local merged dir files path ok=1 fetch_doubt=
+  fetch_main_and_head || refuse "has a 'nothing swept' line that cannot be checked: $fetch_doubt; fix that and retry"
+  merged=$(git merge-tree --write-tree origin/main "$sha" 2>&1) \
+    || refuse "has a 'nothing swept' line that cannot be checked: git could not merge $sha with origin/main (${merged//$'\n'/ }): merge main into the branch, push, and run tools/gate-sweep.sh $pr again"
+  merged=${merged%%$'\n'*}
+  files=$(git -c core.quotePath=false ls-tree -r --name-only "$merged" -- gradle "$@") && dir=$(mktemp -d) \
+    || refuse "has a 'nothing swept' line that cannot be checked: could not list the merged tree into a temporary directory; retry"
+  while IFS= read -r path; do
+    [[ -n $path ]] || continue
+    mkdir -p "$dir/$(dirname "$path")" && git show "$merged:$path" >"$dir/$path" || ok=
+  done <<<"$files"
+  [[ -z $ok ]] || unswept_files=$(gate_unswept_files "$dir" "$@") || ok=
+  rm -rf "${dir:?}"
+  [[ -n $ok ]] || refuse "has a 'nothing swept' line that cannot be checked: could not read the gate files of $sha; retry"
 }
 
 # cost_code_untouched <old rev> <new rev> <path>...: 0 only when tools/cost_inert.py proves that neither a listed path
@@ -211,19 +282,24 @@ cost_code_untouched() {
   fi
 }
 
-# cost_pr_untouched <path>...: cost_code_untouched between the PR head $sha and its merge base with origin/main, which is
-# the PR's own change: main's tip would add what others landed. Fetches both without writing FETCH_HEAD, which a running
-# tools/merge-batch.sh reads, and names origin/main's refspec, since a clone's own may not cover main. A shallow clone (a
-# cloud session's) has no merge base to trust, so it gets its history first, which can take minutes. Needs $pr and $sha.
-cost_pr_untouched() {
-  local base
+# fetch_main_and_head: fetches origin/main and the PR head without writing FETCH_HEAD, which a running tools/merge-batch.sh
+# reads, and names origin/main's refspec, since a clone's own may not cover main. A shallow clone (a cloud session's) has no
+# merge base to trust, so it gets its history first, which can take minutes. Fails with $fetch_doubt set. Needs $pr.
+fetch_main_and_head() {
   local -a deepen=()
   [[ $(git rev-parse --is-shallow-repository 2>/dev/null) != true ]] || deepen=(--unshallow)
   git fetch -q --no-write-fetch-head ${deepen[@]+"${deepen[@]}"} origin \
     +refs/heads/main:refs/remotes/origin/main "refs/pull/$pr/head" >/dev/null 2>&1 \
-    || { cost_doubt="could not fetch origin/main and the PR head${deepen[0]+ with the older history of this shallow clone}"; return 1; }
+    || { fetch_doubt="could not fetch origin/main and the PR head${deepen[0]+ with the older history of this shallow clone}"; return 1; }
   [[ $(git rev-parse --is-shallow-repository 2>/dev/null) != true ]] \
-    || { cost_doubt="this clone is still shallow, so its merge base cannot be trusted"; return 1; }
+    || { fetch_doubt="this clone is still shallow, so its merge base cannot be trusted"; return 1; }
+}
+
+# cost_pr_untouched <path>...: cost_code_untouched between the PR head $sha and its merge base with origin/main, which is
+# the PR's own change: main's tip would add what others landed. Needs $pr and $sha.
+cost_pr_untouched() {
+  local base fetch_doubt=
+  fetch_main_and_head || { cost_doubt=$fetch_doubt; return 1; }
   base=$(git merge-base --all origin/main "$sha" 2>/dev/null) || base=
   [[ $base =~ ^[0-9a-f]{40}$ ]] || { cost_doubt="found no single merge base of origin/main and $sha"; return 1; }
   cost_code_untouched "$base" "$sha" "$@"
