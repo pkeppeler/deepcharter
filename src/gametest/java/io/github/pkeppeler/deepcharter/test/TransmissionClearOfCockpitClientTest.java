@@ -16,6 +16,11 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
+import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
+import io.github.pkeppeler.deepcharter.transmission.RadioLine;
+import io.github.pkeppeler.deepcharter.transmission.Transmission;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -90,6 +95,8 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                 player.teleportTo(one, 0.5, FEET_Y, 0.5, Set.of(), 0f, 0f, true);
             });
             ClientWait.arrived(context, singleplayer.getServer());
+            singleplayer.getServer().runOnServer(server -> WaypointScene.open(WreckMarkerScene.player(server)));
+            List<String> onFoot = context.computeOnClient(client -> measure(client, "on foot"));
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -103,6 +110,8 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                 }
             });
             ClientWait.until(context, "the Ribbon over the seated pilot", CockpitHud::showsReadout);
+            List<String> inPod = context.computeOnClient(client -> measure(client, "in a pod"));
+            DeepCharter.LOGGER.info("MEASURE {} overlaps\n{}", onFoot.size() + inPod.size(), String.join("\n", onFoot) + "\n" + String.join("\n", inPod));
             context.runOnClient(client -> TransmissionOverlay.enqueue(new TransmissionPayload(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director")));
             ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
@@ -160,6 +169,39 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                     after.equals(moved),
                     "once the part under it is gone the panel stays at " + moved + " while it is clear, got " + after);
         });
+    }
+
+    private static List<String> measure(Minecraft client, String scene) {
+        List<String> out = new ArrayList<>();
+        String name = "\uFF37".repeat(32);
+        DeepCharter.LOGGER.info("MEASURE widths {} {} {} {}", client.font.width("@"), client.font.width("W"), client.font.width("\uFF37"), client.font.width("\u6F22"));
+        List<Object> bodies = new ArrayList<>(TransmissionCatalog.all());
+        bodies.addAll(List.of(RadioLine.values()));
+        for (Object body : bodies) {
+            for (int[] size : new int[][] {{320, 240}, {427, 240}}) {
+                TransmissionOverlay.reset();
+                String id;
+                if (body instanceof Transmission t) {
+                    id = t.id().getPath();
+                    TransmissionOverlay.enqueue(new TransmissionPayload(t.id(), name, "W".repeat(16), 99));
+                } else {
+                    id = "radio " + ((RadioLine) body).getSerializedName();
+                    TransmissionOverlay.radio((RadioLine) body);
+                }
+                TransmissionOverlay.tick();
+                List<HudKeepClear.Rect> rects = HudKeepClear.rects(client, size[0], size[1]);
+                HudKeepClear.Rect panel = rects.stream().filter(r -> r.what().equals("transmission")).findFirst().orElseThrow();
+                String where = scene + " " + size[0] + " " + id + " " + panel.x() + "," + panel.y() + " " + panel.width() + "x" + panel.height();
+                DeepCharter.LOGGER.info("MEASURE {} :: {}", where, rects.stream().filter(r -> r != panel).map(HudKeepClear.Rect::what).distinct().toList());
+                for (HudKeepClear.Rect part : rects) {
+                    if (part != panel && panel.overlaps(part)) {
+                        out.add(where + " over " + part);
+                    }
+                }
+            }
+        }
+        TransmissionOverlay.reset();
+        return out;
     }
 
     /** The panel as the HUD lists it for popups to keep clear of, which is where it is drawn. */
