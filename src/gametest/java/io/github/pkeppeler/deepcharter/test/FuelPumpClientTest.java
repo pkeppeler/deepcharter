@@ -518,7 +518,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         return new Scene(pump, charter, pod.getUUID());
     }
 
-    /** The pod {@link #setUp} parked: the colony's hangar holds a derelict Mole too. Public for the evidence scenarios. */
+    /** The pod {@link #setUp} parked, not the colony's derelict Mole. Public for the evidence scenarios. */
     public static PodEntity pod(MinecraftServer server, Scene scene) {
         return TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
     }
