@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -143,11 +144,16 @@ public class TransmissionCrossingClientTest extends TransmissionCases implements
                             && TransmissionOverlay.headerShown().equals(FROM_PERSONNEL),
                     client -> seen() + ", fade alpha " + BreachEffects.fadeAlpha(0f) + ", "
                             + ClientWait.describe(client));
-            long overFade = greenPixels(context.takeScreenshot("transmission-over-fade"));
+            // Read before the shot: no client tick runs between this and the frame the shot draws, and ticks do run
+            // before takeScreenshot returns (#2592).
+            String atTheShot = context.computeOnClient(TransmissionCases::onScreen);
+            Path shot = context.takeScreenshot("transmission-over-fade");
+            long overFade = greenPixels(shot);
             require(
                     overFade >= 20,
                     "The transmission should be drawn over the black of the fade, not under it; the shot has "
-                            + overFade + " green pixels");
+                            + overFade + " green pixels and " + blackPixels(shot)
+                            + " pure black ones (a drawn fade leaves most of it black); at the shot: " + atTheShot);
             context.runOnClient(client -> {
                 BreachEffects.reset();
                 TransmissionOverlay.reset();
