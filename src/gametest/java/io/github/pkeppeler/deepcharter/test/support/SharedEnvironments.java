@@ -18,5 +18,12 @@ public final class SharedEnvironments {
     /** Tests of the road's motor pool: each needs its bays, and issues Moles under swapped-in hangar records. */
     public static final String ROAD_POOL = "deepcharter-test:road_pool";
 
+    /**
+     * Tests that keep a pod in the town's one bay past their tick, or that need the bay to themselves (#2578). Its
+     * batches hold one test ({@link TestBatches}), so none finds the places taken by another. A test that takes a place
+     * there and frees it in the same tick needs no environment.
+     */
+    public static final String TOWN_BAY = "deepcharter-test:town_bay";
+
     private SharedEnvironments() {}
 }

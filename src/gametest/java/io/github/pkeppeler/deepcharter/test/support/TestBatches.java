@@ -29,6 +29,12 @@ public final class TestBatches {
 
     private static final int MAX_CAMPAIGN_TESTS = 6;
 
+    /**
+     * One: a test of the town's bay ({@link SharedEnvironments#TOWN_BAY}) takes a number of its places that nothing
+     * bounds, up to all of them, and the bay is one.
+     */
+    private static final int MAX_TOWN_BAY_TESTS = 1;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(TestBatches.class);
 
     private static final List<String> CAMPAIGN = Arrays.stream(CampaignEnvironments.class.getFields())
@@ -51,6 +57,9 @@ public final class TestBatches {
 
     /** The most tests a batch of {@code environment} may hold. */
     public static int limit(String environment) {
+        if (environment.equals(SharedEnvironments.TOWN_BAY)) {
+            return MAX_TOWN_BAY_TESTS;
+        }
         return CAMPAIGN.contains(environment) ? MAX_CAMPAIGN_TESTS : MAX_TESTS;
     }
 
