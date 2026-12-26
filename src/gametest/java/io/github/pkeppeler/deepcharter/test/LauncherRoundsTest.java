@@ -631,7 +631,7 @@ public class LauncherRoundsTest {
                         ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.THROWN_FLARE);
                         expect(
                                 helper,
-                                aim.refusal().equals(java.util.Optional.of(ChargeLauncher.Refusal.NO_FOOTING)),
+                                aim.refusal().equals(Optional.of(ChargeLauncher.Refusal.NO_FOOTING)),
                                 "the panel should refuse a flare into water: %s",
                                 aim);
                         expect(

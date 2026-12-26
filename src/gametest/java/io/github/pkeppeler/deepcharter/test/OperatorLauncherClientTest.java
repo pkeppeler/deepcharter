@@ -170,16 +170,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                 "the panel says where, and whether a flare there lights the pod: " + panel(context));
         require(says(context, lasts), "the panel says how long it lasts: " + panel(context));
         if (round == Consumable.THROWN_FLARE) {
-            int drawn = context.computeOnClient(client ->
-                    DrawnText.of(graphics -> OperatorHud.extract(graphics, client.getDeltaTracker())).stream()
-                            .filter(line -> line.text().endsWith("POD OUTSIDE"))
-                            .findFirst()
-                            .orElseThrow()
-                            .color());
-            int warning = context.computeOnClient(client -> CrtTuning.current().refusalColor());
-            require(
-                    drawn == warning,
-                    "a flare that leaves the pod dark is said in amber, %08x, not %08x".formatted(warning, drawn));
+            theFlaresLineIsInItsColour(context);
         }
         context.takeScreenshot(still);
         context.getInput().resizeWindow(640, 480);
@@ -297,6 +288,30 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
             require(false, "no pitch down the flooded hall outruns the water's reach");
         });
         context.waitTicks(SETTLE_TICKS); // tick-wait: the panel reads the look once a tick
+    }
+
+    /**
+     * The flare's status line: amber while its landing leaves the pod in the dark, and in the panel's usual colour
+     * once it covers the pod. The view is left as it was found.
+     */
+    private static void theFlaresLineIsInItsColour(ClientGameTestContext context) {
+        int warning = context.computeOnClient(client -> CrtTuning.current().refusalColor());
+        int usual = context.computeOnClient(client -> SonarLook.current().titleColor());
+        int outside = colourOf(context, "POD OUTSIDE");
+        require(outside == warning, "outside should be amber, %08x, not %08x".formatted(warning, outside));
+        aimAt(context, LauncherScene.floor(2, 6));
+        int covers = colourOf(context, "COVERS POD");
+        require(covers == usual, "covering should read as ready, %08x, not %08x".formatted(usual, covers));
+        aimAt(context, LauncherScene.floor(3, 16));
+    }
+
+    private static int colourOf(ClientGameTestContext context, String ending) {
+        return context.computeOnClient(client ->
+                DrawnText.of(graphics -> OperatorHud.extract(graphics, client.getDeltaTracker())).stream()
+                        .filter(line -> line.text().endsWith(ending))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("no panel line ends " + ending))
+                        .color());
     }
 
     /** Whether the client sees the {@code round} lying at {@code marked}: a flare stands there, a decoy lies there. */

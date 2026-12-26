@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.repair.LauncherTuning;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -173,12 +172,11 @@ public final class OperatorHud {
                     .refusal()
                     .map(refusal -> line(refusal.key() + CURE))
                     .orElseGet(() -> reloading ? Component.empty() : fire(charge.get()));
-            return List.of(loaded(charge.get(), left), status(pod, aim.get()), next);
+            return List.of(loaded(charge.get(), left), status(pod, player, aim.get()), next);
         }
 
-        private Component status(PodEntity pod, ChargeLauncher.Aim aimed) {
+        private Component status(PodEntity pod, LocalPlayer player, ChargeLauncher.Aim aimed) {
             if (aimed.refusal().isPresent()) {
-                LocalPlayer player = Objects.requireNonNull(Minecraft.getInstance().player, "a reading has a player");
                 return why(aimed.refusal().get(), ChargeLauncher.reachBlocks(pod, player));
             }
             if (reloading) {
@@ -221,17 +219,13 @@ public final class OperatorHud {
         ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
         if (item == Consumable.THROWN_FLARE) {
             return Component.translatable(
-                    FIRE_FLARE, USE, seconds(tuning.flare().burnTicks()));
+                    FIRE_FLARE, USE, PodCharge.seconds(tuning.flare().burnTicks()));
         }
         if (item == Consumable.THROWN_DECOY) {
             return Component.translatable(
-                    FIRE_DECOY, USE, seconds(tuning.decoy().noiseTicks()));
+                    FIRE_DECOY, USE, PodCharge.seconds(tuning.decoy().noiseTicks()));
         }
         return Component.translatable(FIRE, USE);
-    }
-
-    private static int seconds(int ticks) {
-        return PodCharge.seconds(ticks);
     }
 
     /** The panel's word for a refusal: out of range names the range. */
