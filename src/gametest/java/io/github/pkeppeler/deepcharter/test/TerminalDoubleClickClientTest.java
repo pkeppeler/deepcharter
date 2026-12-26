@@ -7,10 +7,13 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
@@ -21,13 +24,17 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pad.PadRegistry;
+import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -41,6 +48,7 @@ import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
+import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +56,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -107,6 +116,8 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
             aDoubleClickOnThePaintShopsBackStopsAtTheConsole(context, server, at);
             aDoubleClickOnTheCrewListsBackLeavesItShut(context, server, at);
             aDoubleClickOnWithdrawOreTakesNoneAtTheNarrowestGui(context, server, at);
+            aDoubleClickOnAPagerTurnsTwoPages(context);
+            aDoubleClickIntoAndOutOfTheRecipeConsolePressesOnce(context, server, at);
             context.setScreen(() -> null);
         }
     }
@@ -416,6 +427,67 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(1);
+    }
+
+    /** A pager stays where it was, so a second click on it is not held. */
+    private static void aDoubleClickOnAPagerTurnsTwoPages(ClientGameTestContext context) {
+        List<PadView.Destination> many = IntStream.range(0, 60)
+                .mapToObj(i -> new PadView.Destination(false, 2, new UUID(0, i), "", 100 + i, false))
+                .toList();
+        TerminalView view = new TerminalView(
+                BlockPos.ZERO,
+                PadRegistry.HOIST_HOUSE.id(),
+                Optional.of(new PadView(true, false, many, Optional.empty(), "", 0, Optional.empty())),
+                List.of(),
+                PodChoice.NONE);
+        context.setScreen(() -> TerminalScreens.create(view));
+        realDoubleClick(context, spot(context, "MORE 1/"));
+        require(
+                context.computeOnClient(
+                        client -> RefusalScene.button(client, "MORE 3/").isPresent()),
+                "a double click on MORE should turn two pages: " + context.computeOnClient(RefusalScene::drawn));
+        context.setScreen(() -> null);
+    }
+
+    /**
+     * The upgrade terminal's unlock line opens the recipe console, which a click off its casing leaves: the unlock line
+     * is off it, and so is the right end of BUY.
+     */
+    private static void aDoubleClickIntoAndOutOfTheRecipeConsolePressesOnce(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        UUID pod = server.computeOnServer(
+                world -> parked(world, PodRegistry.PROSPECTOR).getUUID());
+        RefusalScene.open(context, server, at, TerminalTypes.UPGRADE_TERMINAL, UpgradeScreen.class);
+        Spot buy = rightEnd(context, "BUY TIER 1");
+        context.runOnClient(
+                client -> UpgradeShown.reveal((UpgradeScreen) RefusalScene.screen(client), ComponentTrack.STRONGBOX));
+        context.clickScreenButton("STRONGBOX  T0");
+        Spot unlock = rightEnd(context, "FROM A LAYER");
+        realDoubleClick(context, unlock);
+        require(
+                context.computeOnClient(client -> client.gui.screen() instanceof RecipeConsoleScreen),
+                "a double click on the unlock line should open the console and leave it open");
+
+        RefusalScene.open(context, server, at, TerminalTypes.UPGRADE_TERMINAL, UpgradeScreen.class);
+        long funds = server.computeOnServer(TerminalDoubleClickClientTest::account);
+        context.runOnClient(client -> client.gui.setScreen(new RecipeConsoleScreen(
+                RefusalScene.screen(client), PartUnits.unit(ComponentTrack.DRILL), CatalogueState.Mode.RECIPES)));
+        realDoubleClick(context, buy);
+        require(
+                context.computeOnClient(client -> client.gui.screen() instanceof UpgradeScreen),
+                "a click off the console's casing should leave it");
+        require(
+                server.computeOnServer(TerminalDoubleClickClientTest::account) == funds,
+                "a double click that leaves the console should buy nothing");
+        server.runOnServer(world -> RefusalScene.pod(world, pod).discard());
+    }
+
+    private static Spot rightEnd(ClientGameTestContext context, String label) {
+        spot(context, label);
+        return context.computeOnClient(client -> {
+            Button button = RefusalScene.button(client, label).orElseThrow();
+            return new Spot(button.getRight() - 2, button.getY() + button.getHeight() / 2.0);
+        });
     }
 
     /** One click of the real mouse, and whatever it opens laid out. */

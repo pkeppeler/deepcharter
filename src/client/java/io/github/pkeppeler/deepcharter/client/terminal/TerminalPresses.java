@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
@@ -18,38 +17,12 @@ final class TerminalPresses {
     /** A press, and the page it was made on. */
     private record Sent(TerminalActionPayload press, Optional<Screen> page) {}
 
-    /** A button whose click showed another page or sheet, and when. */
-    private record Turn(ScreenRectangle button, long millis) {}
-
-    /** As long as vanilla's {@code MouseHandler} counts a second click as the other half of a double click. */
-    private static final long DOUBLE_CLICK_MILLIS = 250;
-
     private static final List<Sent> UNANSWERED = new ArrayList<>();
-    /** It outlives the page: the click it holds off lands on the next one, where vanilla flags no double click. */
-    private static Optional<Turn> turn = Optional.empty();
 
     private TerminalPresses() {}
 
     static void init() {
-        ClientDisconnect.onLeave("terminal presses", () -> {
-            UNANSWERED.clear();
-            turn = Optional.empty();
-        });
-    }
-
-    /** A click on {@code button} at {@code millis} showed another page or sheet. */
-    static void turned(ScreenRectangle button, long millis) {
-        turn = Optional.of(new Turn(button, millis));
-    }
-
-    /**
-     * Whether a click at {@code x}, {@code y} at {@code millis} is the second of a double click on the button that
-     * showed what is on screen now.
-     */
-    static boolean secondOfTurn(double x, double y, long millis) {
-        return turn.filter(last -> millis - last.millis() < DOUBLE_CLICK_MILLIS
-                        && last.button().containsPoint((int) x, (int) y))
-                .isPresent();
+        ClientDisconnect.onLeave("terminal presses", UNANSWERED::clear);
     }
 
     static void sent(TerminalActionPayload press, @Nullable Screen page) {

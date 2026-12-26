@@ -132,7 +132,9 @@ public final class PadScreen extends TerminalViewScreen {
                 closeY,
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
-                Component.translatable("screen.deepcharter.terminal.close"),
+                // From a fuel pump it goes back to the pump.
+                Component.translatable(
+                        atDesk() ? "screen.deepcharter.terminal.close" : "screen.deepcharter.hangar.paint.back"),
                 button -> close()));
         if (atDesk()) {
             Optional<Component> why = deskLine();

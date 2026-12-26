@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.DoubleClickHold;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
@@ -42,9 +43,7 @@ import net.minecraft.world.entity.Entity;
  * nothing, however soon the answer came. Goods that are used up, sold by the piece, use
  * {@link #pressForEach} (#2553).
  *
- * <p>A click that shows another page or sheet holds its button's place for the length of a double click, so the second
- * click presses nothing that has come under the pointer (#2596). A page gets this from leaving by
- * {@code setScreen} or from {@link #turnPage}; {@link #stepPage} is for a button that stays what it was.
+ * <p>A click that leaves by {@code setScreen} or {@link #turnPage} holds its button's place (ADR 0292, #2596).
  */
 public abstract class TerminalViewScreen extends CrtScreen {
     /** The rows a refusal may take. */
@@ -168,7 +167,7 @@ public abstract class TerminalViewScreen extends CrtScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         long now = Util.getMillis();
-        if (TerminalPresses.secondOfTurn(event.x(), event.y(), now)) {
+        if (DoubleClickHold.holds(event.x(), event.y(), now)) {
             return true;
         }
         if (!doubleClick) {
@@ -181,7 +180,7 @@ public abstract class TerminalViewScreen extends CrtScreen {
         turned = false;
         boolean taken = super.mouseClicked(event, doubleClick);
         if (turned || minecraft.gui.screen() != this) {
-            button.ifPresent(place -> TerminalPresses.turned(place, now));
+            button.ifPresent(place -> DoubleClickHold.hold(place, now));
         }
         return taken;
     }
