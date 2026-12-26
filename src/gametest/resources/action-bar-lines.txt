@@ -202,6 +202,13 @@ message.deepcharter.repair.hull_full
 message.deepcharter.repair.launch_fired  2
 message.deepcharter.repair.launch_in_the_way
 message.deepcharter.repair.launch_no_target  48
+message.deepcharter.repair.launch_no_target_water  30
+message.deepcharter.repair.launch_no_floor  48
+message.deepcharter.repair.launch_no_floor_water  30
+message.deepcharter.repair.launch_no_footing
+message.deepcharter.repair.launch_unready
+message.deepcharter.repair.launch_flare_away
+message.deepcharter.repair.launch_decoy_away  45
 message.deepcharter.repair.launch_get_clear  2
 message.deepcharter.repair.launch_roof
 message.deepcharter.repair.launch_too_close
@@ -214,6 +221,7 @@ message.deepcharter.repair.scrape_pod_left
 message.deepcharter.repair.tank_full
 message.deepcharter.repair.teleport_blocked
 message.deepcharter.repair.throw_from_seat
+message.deepcharter.repair.throw_or_fire_from_seat
 message.deepcharter.repair.thrown_charge_down  3
 message.deepcharter.repair.thrown_flare_drowned
 message.deepcharter.repair.wreck

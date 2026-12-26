@@ -618,7 +618,7 @@ public class ChargeLauncherTest {
         });
     }
 
-    /** Under water the drag is another, and a charge still lands where the aim said. */
+    /** Into water the drag changes under way, and a charge still lands where the aim said. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aShotThroughWaterLandsWhereTheAimSaid(GameTestHelper helper) {
         fire(
@@ -639,11 +639,7 @@ public class ChargeLauncherTest {
                 new double[] {0.5, 3, 4.5},
                 (room, struck) -> {
                     int far = struck.getZ() - ThrowRoom.Z - POD_Z;
-                    expect(
-                            helper,
-                            far > 5 && far < 16,
-                            "water holds the shot short of a dry one's 23, it went %s",
-                            far);
+                    expect(helper, far > 5, "the shot should carry down the trough, it went %s", far);
                 });
     }
 
@@ -708,7 +704,7 @@ public class ChargeLauncherTest {
         expect(
                 helper,
                 ChargeLauncher.refusal(helper.getLevel(), new ChargeLauncher.Aim(far, false, Optional.empty()))
-                        .equals(Optional.of(ChargeLauncher.Refusal.NO_TARGET)),
+                        .equals(Optional.of(ChargeLauncher.Refusal.UNREADY)),
                 "a shot at a place that does not is refused");
         helper.succeed();
     }

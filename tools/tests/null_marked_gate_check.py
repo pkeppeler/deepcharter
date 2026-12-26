@@ -2,6 +2,7 @@
 naming the package and the fix (step 7c of #550), and the gate scans every src/*/java tree.
 Usage: tools/py tools/tests/gate_checks.py null_marked
 """
+import functools
 import unittest
 from pathlib import Path
 
@@ -61,8 +62,7 @@ CASES = {
 }
 
 
-def outcome(label: str) -> gate_batch.Result:
-    return gate_batch.result(f"{__name__}/{label}")
+outcome = functools.partial(gate_batch.outcome, __name__)
 
 
 class NullMarkedGateTest(unittest.TestCase):
