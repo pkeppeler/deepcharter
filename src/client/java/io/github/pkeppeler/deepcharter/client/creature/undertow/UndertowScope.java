@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.creature.undertow;
 
-import io.github.pkeppeler.deepcharter.client.theme.Colors;
+import com.mojang.blaze3d.platform.NativeImage;
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.UndertowLook;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Part;
@@ -8,8 +9,13 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.SonarTuning;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -18,6 +24,9 @@ import org.jspecify.annotations.Nullable;
  * The Undertow on the navigator's scope (#922): the outline of the body the last ping found, filled with a weave, over
  * the faint outline of the ping before it, so that two pings tell which way it goes; and, where it lay still, brackets
  * that beat round its mouth, which is where a charge should go. All of its drawing is here.
+ *
+ * <p>The body is one small texture, drawn again only when the pod has moved a pixel, turned or pinged: a fill for each of
+ * its few hundred pixels was measured at 1 to 2 ms a frame.
  */
 public final class UndertowScope {
     private static final int BEAT_TICKS = 20;
@@ -29,11 +38,12 @@ public final class UndertowScope {
     /** The last drawing. Render thread only. */
     private static @Nullable Drawing drawn;
 
-    private record Key(int pod, long at, Direction facing, int x, int z, int radius) {}
+    private static final Identifier PICTURE = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "undertow_scope");
 
-    private record Dot(int x, int y) {}
+    /** What a drawing was worked out for: it holds until the pod has moved a pixel, turned or pinged. */
+    private record Key(int pod, long at, Direction facing, int x, int z, int radius, UndertowLook look) {}
 
-    private record Drawing(Key key, List<Dot> ghost, List<Dot> edge, List<Dot> weave) {}
+    private record Drawing(Key key, DynamicTexture texture) {}
 
     private UndertowScope() {}
 
@@ -51,10 +61,20 @@ public final class UndertowScope {
             return;
         }
         UndertowLook look = UndertowLook.current();
-        Drawing drawing = drawing(pod, picture, radius);
-        fill(graphics, drawing.ghost(), cx, cy, faded(look.ghostColor(), strength));
-        fill(graphics, drawing.weave(), cx, cy, faded(look.fillColor(), strength));
-        fill(graphics, drawing.edge(), cx, cy, faded(look.edgeColor(), strength));
+        draw(pod, picture, key(pod, picture, radius, look));
+        int side = 2 * radius + 1;
+        graphics.blit(
+                RenderPipelines.GUI_TEXTURED,
+                PICTURE,
+                cx - radius,
+                cy - radius,
+                0f,
+                0f,
+                side,
+                side,
+                side,
+                side,
+                ARGB.white(0.35f + 0.65f * strength));
         picture.mouth().ifPresent(mouth -> {
             Vec3 at = onScope(pod, mouth, radius);
             if (Math.hypot(at.x, at.y) <= radius) {
@@ -67,10 +87,6 @@ public final class UndertowScope {
                         look.mouthColor());
             }
         });
-    }
-
-    private static int faded(int colour, float strength) {
-        return Colors.withAlpha(colour, Math.round((colour >>> 24) * (0.35f + 0.65f * strength)));
     }
 
     private static Vec3 onScope(PodEntity pod, Vec3 at, int radius) {
@@ -109,8 +125,8 @@ public final class UndertowScope {
         return nearest;
     }
 
-    /** The pixels of {@code body} inside the scope's circle: its edge, and every other one within it. */
-    private static void trace(List<Spot> body, int radius, List<Dot> edge, List<Dot> weave) {
+    /** Draws {@code body} inside the scope's circle: its edge, and every other pixel within it when {@code weave} is set. */
+    private static void trace(NativeImage image, List<Spot> body, int radius, int edge, int weave) {
         if (body.isEmpty()) {
             return;
         }
@@ -120,23 +136,16 @@ public final class UndertowScope {
                     continue;
                 }
                 double off = outside(body, x, y);
-                if (off <= -1 && (x + y & 1) == 0) {
-                    weave.add(new Dot(x, y));
-                } else if (off <= 0 && off > -1) {
-                    edge.add(new Dot(x, y));
+                if (off <= 0 && off > -1) {
+                    image.setPixel(x + radius, y + radius, edge);
+                } else if (off <= -1 && weave != 0 && (x + y & 1) == 0) {
+                    image.setPixel(x + radius, y + radius, weave);
                 }
             }
         }
     }
 
-    private static void fill(GuiGraphicsExtractor graphics, List<Dot> dots, int cx, int cy, int colour) {
-        for (Dot dot : dots) {
-            graphics.fill(cx + dot.x(), cy + dot.y(), cx + dot.x() + 1, cy + dot.y() + 1, colour);
-        }
-    }
-
-    /** What {@link #drawn} was worked out for: it holds until the pod has moved a pixel, turned or pinged. */
-    private static Key key(PodEntity pod, UndertowSigns.Picture picture, int radius) {
+    private static Key key(PodEntity pod, UndertowSigns.Picture picture, int radius, UndertowLook look) {
         double scale = (double) radius / SonarTuning.DEFAULT.rangeBlocks();
         return new Key(
                 pod.getId(),
@@ -144,20 +153,34 @@ public final class UndertowScope {
                 pod.getDirection(),
                 Mth.floor(pod.getX() * scale),
                 Mth.floor(pod.getZ() * scale),
-                radius);
+                radius,
+                look);
     }
 
-    private static Drawing drawing(PodEntity pod, UndertowSigns.Picture picture, int radius) {
-        Key key = key(pod, picture, radius);
-        if (drawn == null || !drawn.key().equals(key)) {
-            List<Dot> ghost = new ArrayList<>();
-            List<Dot> edge = new ArrayList<>();
-            List<Dot> weave = new ArrayList<>();
-            trace(spots(pod, picture.before(), radius), radius, ghost, new ArrayList<>());
-            trace(spots(pod, picture.body(), radius), radius, edge, weave);
-            drawn = new Drawing(key, ghost, edge, weave);
+    private static void draw(PodEntity pod, UndertowSigns.Picture picture, Key key) {
+        if (drawn != null && drawn.key().equals(key)) {
+            return;
         }
-        return drawn;
+        int radius = key.radius();
+        DynamicTexture texture;
+        if (drawn != null && drawn.key().radius() == radius) {
+            texture = drawn.texture();
+        } else {
+            // Registering under its name closes the one of another size.
+            texture = new DynamicTexture(() -> "deepcharter undertow scope", 2 * radius + 1, 2 * radius + 1, true);
+            Minecraft.getInstance().getTextureManager().register(PICTURE, texture);
+        }
+        NativeImage image = texture.getPixels();
+        image.fillRect(0, 0, image.getWidth(), image.getHeight(), 0);
+        trace(image, spots(pod, picture.before(), radius), radius, key.look().ghostColor(), 0);
+        trace(
+                image,
+                spots(pod, picture.body(), radius),
+                radius,
+                key.look().edgeColor(),
+                key.look().fillColor());
+        texture.upload();
+        drawn = new Drawing(key, texture);
     }
 
     private static void brackets(GuiGraphicsExtractor graphics, int x, int y, int reach, int colour) {
