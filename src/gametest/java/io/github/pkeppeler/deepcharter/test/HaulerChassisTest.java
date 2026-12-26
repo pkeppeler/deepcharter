@@ -110,6 +110,38 @@ public class HaulerChassisTest {
         }
     }
 
+    /** Its hull is thicker than another chassis' with the same part, at every tier a Badger takes too. */
+    @GameTest
+    public void itsHullIsThickerWithTheSamePart(GameTestHelper helper) {
+        CharterId charter = charter(helper);
+        PodEntity hauler = helper.spawn(PodRegistry.HAULER, new Vec3(4, 2, 4));
+        PodEntity badger = helper.spawn(PodRegistry.BADGER, new Vec3(4, 7, 4));
+        try {
+            for (int tier = 0; tier <= Chassis.BADGER.tierCap(); tier++) {
+                for (PodEntity pod : List.of(hauler, badger)) {
+                    if (tier == 0) {
+                        PodComponents.register(pod, charter);
+                    } else {
+                        PodComponents.install(
+                                pod,
+                                ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.HULL, tier, charter));
+                    }
+                }
+                expect(
+                        helper,
+                        Math.abs(hauler.maxHull() - HaulerTuning.DEFAULT.hullTimes() * badger.maxHull()) < 0.01f,
+                        "with a tier %s hull part a Hauler has %s hull and a Badger %s",
+                        tier,
+                        hauler.maxHull(),
+                        badger.maxHull());
+            }
+            helper.succeed();
+        } finally {
+            hauler.discard();
+            badger.discard();
+        }
+    }
+
     /**
      * The lean (SPEC section 7), weighed: the same ore in the same bay puts its share on a Hauler's rotor, any tier.
      */

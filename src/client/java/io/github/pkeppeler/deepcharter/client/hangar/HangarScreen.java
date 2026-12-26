@@ -458,6 +458,7 @@ public final class HangarScreen extends TerminalViewScreen {
                             hauler.tierCap(),
                             hauler.boreWidth(),
                             hauler.boreHeight(),
+                            Math.round((HaulerTuning.DEFAULT.hullTimes() - 1f) * 100),
                             Math.round((1f - HaulerTuning.DEFAULT.oreWeightShare()) * 100)));
         }
         if (!near.chassis().equals(Chassis.BADGER)) {

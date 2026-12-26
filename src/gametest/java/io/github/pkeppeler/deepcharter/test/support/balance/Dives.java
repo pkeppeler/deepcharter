@@ -53,6 +53,23 @@ public final class Dives {
         return best;
     }
 
+    /**
+     * What the typical pilot takes home a minute from the whole of {@code layer} in a {@code chassis} with {@code tier}
+     * parts, on every track or on the main ones alone.
+     */
+    public static double dollarsAMinute(int layer, Chassis chassis, int tier, boolean everyPart) {
+        Map<ComponentTrack, Integer> parts = new EnumMap<>(ComponentTrack.class);
+        for (ComponentTrack track : ComponentTrack.values()) {
+            if (track.source() == ComponentTrack.Source.SOLD && (everyPart || Buy.CORE.contains(track))) {
+                parts.put(track, Math.min(track.maxTier(), tier));
+            }
+        }
+        return Digging.wholeLayer(
+                        RealPods.fit(chassis, parts),
+                        ProgressionModel.ground(Pilot.TYPICAL, layer, ProgressionModel.WhatIf.AS_IT_IS))
+                .dollarsAMinute();
+    }
+
     /** The typical pilot's dive into each built zone, by the zone's name. */
     public static Map<String, Dive> byZone() {
         Map<String, Dive> dives = new LinkedHashMap<>();

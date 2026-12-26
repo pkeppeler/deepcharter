@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
@@ -21,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Dive;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.test.support.balance.HullChance;
+import io.github.pkeppeler.deepcharter.test.support.balance.Limits;
 import io.github.pkeppeler.deepcharter.test.support.balance.Prices;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
@@ -98,6 +100,31 @@ public class BalanceModelTest {
                 Map.entry(OreType.SILVERIUM.sale(), 100.0),
                 Map.entry(OreType.GOLDIUM.sale(), 250.0),
                 Map.entry(OreType.PLATINIUM.sale(), 750.0)));
+    }
+
+    /**
+     * #2550: a crew that buys a Hauler earns more in it than in the Badger it was bought with from its first dive, with
+     * the parts that the Badger held: the main ones alone, as a crew has that only goes deeper, or every one.
+     */
+    @GameTest
+    public void aHaulerPaysFromTheDayItIsBought(GameTestHelper helper) {
+        int tier = Chassis.BADGER.tierCap();
+        double least = Limits.value("payoff_least");
+        for (boolean everyPart : List.of(false, true)) {
+            double badger = Dives.dollarsAMinute(ConvoyNine.LAYER, Chassis.BADGER, tier, everyPart);
+            double hauler = Dives.dollarsAMinute(ConvoyNine.LAYER, Chassis.HAULER, tier, everyPart);
+            LOGGER.info("[balance] layer 4, every part {}: Badger ${}, Hauler ${} a minute", everyPart, badger, hauler);
+            expect(
+                    helper,
+                    hauler >= badger * (1 + least),
+                    "with %s at tier %s a Hauler brings $%s a minute and a Badger $%s, under %s more",
+                    everyPart ? "every part" : "the main parts",
+                    tier,
+                    Math.round(hauler),
+                    Math.round(badger),
+                    least);
+        }
+        helper.succeed();
     }
 
     @GameTest

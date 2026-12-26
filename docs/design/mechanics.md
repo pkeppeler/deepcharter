@@ -4210,15 +4210,14 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **The lean.** Ore weighs `HaulerTuning.oreWeightShare` (0.6) of what it would on another chassis with the same cargo bay. It is a multiplier on a stat of its own, `PodStats.oreWeightShare`, which the bay's tier sets first ([ADR 0010](../adr/0010-pod-stats-are-a-modifier-pipeline.md)). The lean is weight and not slots: in layer 4 every pod leaves on weight long before its hold is full, and half as many slots again moved nothing in the model. `HaulerChassisTest` weighs the same ore on both pods.
 
-**What it is worth** (modelled, layer 4, by the [balance model](balance.md)):
+**The hull.** A Hauler has 1.4 times the hull of another pod with the same hull part (`HaulerTuning.hullTimes`). With the main parts alone the hull ends most dives in layer 4, long before the hold is heavy, so the lean gave a new Hauler nothing: it earned 3% less than the Badger it was bought with. With every part fitted the hull is not what ends a dive, and the thicker one changes that figure by less than half a percent.
 
-| Pod | Dollars a minute | A dive |
+**What it is worth** (modelled, layer 4, by the [balance model](balance.md); `BalanceModelTest.aHaulerPaysFromTheDayItIsBought` holds both rows to 5%):
+
+| Parts, at tier 4 | Badger, dollars a minute | Hauler |
 |---|---|---|
-| Badger, every part at tier 4 | 4,720 | 4.1 min, $19,500 |
-| Hauler, the same parts | 5,340 (+13%) | 5.8 min, $30,900 |
-| Hauler, main parts only | 4,050 (-2% on a Badger with the same) | 3.0 min, $12,300 |
-
-With the main parts alone the hull ends most dives before the weight does, and the Badger's drill is quicker. So a Hauler pays a crew that has bought what guards a pod too.
+| The main ones | 4,070 | 4,450 (+9%) |
+| Every one | 4,660 | 5,210 (+12%) |
 
 **Tier 5 (A).** It has a pod now, so each part has to pay for itself by 5% like the ones below. Two did not, and were raised: the tier 5 cargo bay bears 50% of the ore's weight (it was 40%), and the tier 5 engine lifts 4.4 times the stock one (it was 4). Tier 6's engine went up with it, and no chassis takes it. No price moved.
 
@@ -4245,7 +4244,7 @@ With the main parts alone the hull ends most dives before the weight does, and t
 
 **The look.** `tools/pod_concepts.py`'s `hauler`: the Badger's cab further forward, and behind it a closed hold as wide as the hull that runs on over the cab's roof, with a hazard lip, two hatches and a stack at each rear corner. Its cutters are smaller than the Badger's. Its wreck is worn by still water, with every lamp lit. The drowned pods are `tools/convoy_models.py`'s.
 
-**Trade-offs.** The restore's price, the trip to two places in the dark, a bigger ring of lining, a drill no faster than a Prospector's, and dives half as long again, so more harm a dive.
+**Trade-offs.** The restore's price, the trip to two places in the dark, a bigger ring of lining, a drill no faster than a Prospector's, and with every part fitted dives half as long again, so more harm a dive.
 
 **Knobs.** `Chassis.HAULER`, `HaulerTuning`, `HangarTuning.restoreCosts` ("hauler"), `ConvoyNine` (radius, spacing), `WreckTuning` (`convoy...`), `UpgradeTuning`'s tier 5.
 

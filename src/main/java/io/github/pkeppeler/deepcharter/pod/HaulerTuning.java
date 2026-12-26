@@ -8,14 +8,20 @@ package io.github.pkeppeler.deepcharter.pod;
  *                       cargo bay, so 0.6 lets it climb with two thirds more. The lean is weight and not slots: deep
  *                       ore is so heavy that every pod leaves layer 4 on weight, and half as many slots again moved
  *                       nothing in the balance model
+ * @param hullTimes      a Hauler's hull against any other chassis' with the same hull part. A pod with only its main
+ *                       parts comes home from layer 4 on its hull, long before its hold is heavy, so without a hull
+ *                       to match the lean a new Hauler earned 3% less than the Badger before it
  */
-public record HaulerTuning(float oreWeightShare) {
-    public static final HaulerTuning DEFAULT = new HaulerTuning(0.6f);
+public record HaulerTuning(float oreWeightShare, float hullTimes) {
+    public static final HaulerTuning DEFAULT = new HaulerTuning(0.6f, 1.4f);
 
     public HaulerTuning {
         if (!(oreWeightShare > 0f && oreWeightShare < 1f)) {
             throw new IllegalArgumentException(
                     "the Hauler leans toward cargo: its share of the ore's weight is under 1, got " + oreWeightShare);
+        }
+        if (!(hullTimes >= 1f)) {
+            throw new IllegalArgumentException("a Hauler's hull is no thinner than another's, got " + hullTimes);
         }
     }
 }

@@ -39,7 +39,7 @@ public record Limits(double onceIncomeDives, double choiceShareOfDive, double ke
     }
 
     /** The number on the line {@code name}. */
-    static double value(String name) {
+    public static double value(String name) {
         return BalanceFiles.read(FILE).stream()
                 .filter(line -> line.startsWith(name + " "))
                 .map(line -> Double.parseDouble(line.substring(name.length() + 1)))

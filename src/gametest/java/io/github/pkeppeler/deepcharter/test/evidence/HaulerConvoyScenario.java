@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
@@ -387,11 +388,15 @@ public class HaulerConvoyScenario extends EvidenceScenario {
         context.getInput().setCursorPos(at[0], at[1]);
     }
 
-    /** Every transmission and the chat's hints, put away so none covers a still. */
+    /** Every transmission, the chat's hints and the objective, put away so none covers a still. */
     private static void clear(ClientGameTestContext context) {
         context.runOnClient(client -> {
             TransmissionOverlay.reset();
             client.gui.hud.getChat().clearMessages(false);
+            // The objective here is a step of the test mod's sample chapter, which has no words.
+            if (ObjectiveHud.shown(client).isPresent()) {
+                ObjectiveHud.toggle();
+            }
         });
     }
 
