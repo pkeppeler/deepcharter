@@ -170,7 +170,7 @@ public final class Hangar {
         });
         WreckEvents.WRECKED.register(pod -> markWrecked(pod, true));
         WreckEvents.RESTORED.register(Hangar::onRestored);
-        WreckEvents.AT_HOME.register(Hangar::isDerelictInTheBay);
+        WreckEvents.AT_HOME.register(Hangar::isAtHome);
         // Last: a removal listener that throws then leaves the place held.
         ServerEntityEvents.ENTITY_UNLOAD.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_UNLOADS);
         ServerEntityEvents.ENTITY_UNLOAD.register(AFTER_UNLOADS, Hangar::onUnload);
@@ -498,6 +498,14 @@ public final class Hangar {
         return wreck.distanceTo(Vec3.atCenterOf(console)) <= HangarTuning.DEFAULT.wreckRadius();
     }
 
+    /** Whether a wreck in the block {@code pos} of {@code level} is home by the colony's console ({@link #isHome}). */
+    public static boolean isByTheColonyConsole(MinecraftServer server, ResourceKey<Level> level, BlockPos pos) {
+        return level == Level.OVERWORLD
+                && consolePos(server)
+                        .filter(console -> isHome(console, Vec3.atBottomCenterOf(pos)))
+                        .isPresent();
+    }
+
     /**
      * Where the wreck {@code pod} is: the pod's block while it is loaded, else where it was last seen. The wreck marker
      * and the objective line both ask this, so they never point at two places.
@@ -580,18 +588,12 @@ public final class Hangar {
     }
 
     /**
-     * Whether {@code pod}, standing at {@code pos}, is the unrepaired derelict in the bay (#2565). A tug can tow it out
-     * of the bay, and there it is a wreck like any other. False while the hangar's records cannot be read.
+     * Whether a wreck at {@code pos} stands where the console restores or scraps it ({@link #isHome}), so the locator
+     * passes over it (#2573). The derelict in the bay is one (#2565). False while the hangar's records cannot be read,
+     * or before the colony is built.
      */
-    private static boolean isDerelictInTheBay(
-            MinecraftServer server, UUID pod, ResourceKey<Level> level, BlockPos pos) {
-        return HangarData.readable(server)
-                        .filter(data -> isUnrepairedDerelict(data, pod))
-                        .isPresent()
-                && level == Level.OVERWORLD
-                && Colony.anchor(server, ColonyAnchor.HANGAR)
-                        .filter(anchor -> overTheBay(anchor, Vec3.atBottomCenterOf(pos)))
-                        .isPresent();
+    private static boolean isAtHome(MinecraftServer server, UUID pod, ResourceKey<Level> level, BlockPos pos) {
+        return HangarData.readable(server).isPresent() && isByTheColonyConsole(server, level, pos);
     }
 
     /**

@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -25,7 +26,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -143,7 +143,7 @@ public final class PadScreen extends TerminalViewScreen {
                     BUY_WIDTH,
                     BUTTON_HEIGHT,
                     Component.translatable("screen.deepcharter.pad.buy", Money.format(PadPrices.plate())),
-                    button -> ClientPlayNetworking.send(
+                    button -> TerminalScreens.press(
                             new TerminalActionPayload(view.pos(), PadTerminals.BUY_PLATE, new CompoundTag()))));
             buy.about(why.orElseGet(
                     () -> TerminalWares.about(PadRegistry.HOIST_HOUSE, PadTerminals.BUY_PLATE.getPath())));
@@ -218,7 +218,7 @@ public final class PadScreen extends TerminalViewScreen {
         args.putInt(PadTerminals.LAYER_KEY, destination.layer());
         args.putString(PadTerminals.OWNER_KEY, destination.owner().toString());
         args.putLong(PadTerminals.FARE_KEY, destination.fare());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), PadTerminals.SEND, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), PadTerminals.SEND, args));
     }
 
     /** Who would go: the person alone, or the pod by its serial and those aboard besides. */

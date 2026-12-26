@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
@@ -242,6 +243,10 @@ public final class RepairStation {
             return Optional.of(unpaid.get().message());
         }
         inventory.add(stack);
+        // Nothing on the pump's page shows the pack, where the station's and the store's shelves are one click away.
+        if (item.get() == Consumable.RESERVE_FUEL_TANK) {
+            Terminals.say(player, Component.translatable("message.deepcharter.fuel.reserve_bought"));
+        }
         RepairEvents.BOUGHT.invoker().onBought(context.server(), player, item.get());
         return Optional.empty();
     }
