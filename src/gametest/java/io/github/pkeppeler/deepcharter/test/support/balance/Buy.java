@@ -204,9 +204,11 @@ sealed interface Buy {
     }
 
     /**
-     * (A) True for a part that only a pod for a layer not built yet takes. It takes nobody deeper today, so a pilot who
-     * buys only what does leaves it: with the main parts alone the hull ends their dives in layer 4, and more engine or
-     * hold is only more weight to be hurt with. One who buys everything wants it, and it has to pay for itself there.
+     * (A) True for a part over the tier that the pod of the last built layer takes. The Hauler takes tier 5 and is
+     * built, but nobody needs it to go deeper until there is a layer 5, so a pilot who buys only what takes them deeper
+     * leaves its parts: with the main ones alone a tier 5 cargo bay adds 0.1% of haul to their dives in layer 4 and
+     * takes 22% of survival. One who buys everything wants them, and there each has to pay for itself (ADR 0279). It
+     * ends by itself when the last built layer's pod is the Hauler.
      */
     default boolean isAheadOfTheLayers() {
         return this instanceof Part part

@@ -4224,7 +4224,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Convoy Nine.** One line in each world, on the Drowned Road (`ConvoyNine`): the head 96 to 192 blocks from the world's origin and eleven drowned pods behind it, 7 to 18 blocks apart, traced along the noise that shapes the road, so the line bends as the road does. Two hundred seeds each give a whole line (`ConvoyNineTest`). The pods are blocks (`DrownedPodBlock`): a Prospector with no drill, for the Hauler bored for all of them, its lamps lit under the water and two of its crew at rest behind the glass. Nothing breaks one, by hand, drill or charge, and none gives anything. A click says that it is sealed from the inside.
 
-**The head.** A clearing of still water eight blocks across with the Hauler in it, Captain Okoro's log (N16) before its nose. The hymn sheet (N17) is not placed: the handbook is at its word limit, and the hymn itself is heard there. The Hauler's lamps light the water there, and that light stays when it is gone. Its cab is empty, and nothing says why. There is always one for a charter that has had none ([ADR 0279](../adr/0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)).
+**The head.** A clearing of still water eight blocks across with the Hauler in it, Captain Okoro's log (N16) before its nose. The hymn sheet (N17) is not placed: the handbook is at its word limit, and the hymn itself is heard there. The Hauler's lamps light the water there, and that light stays when it is gone. Its cab is empty, and nothing says why. There is always one for a charter that has had none, and a find that is towed off and left holds the next one up for 20 minutes at most ([ADR 0279](../adr/0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)).
 
 **How a crew finds it.**
 
@@ -4235,11 +4235,11 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 | The wreck locator, 128 or 256 blocks | The Hauler, before anyone has been there |
 | The eye | Two lamps on each pod |
 
-**The Lymphium.** One node on the Basin's floor, in the column under the head, lit, on a mound in a clearing. Okoro's log draws a pencil path to it: straight down under the lead pod. Using it gives one Lymphium to a pack that holds none, until the charter has had its Hauler. Once #922 lands, the Undertow guards the place.
+**The Lymphium.** One node on the Basin's floor, in the column under the head, lit, on a mound in a clearing. Okoro's log draws a pencil path to it: straight down under the lead pod. Using it gives one Lymphium to a pack that holds none, until the charter has had its Hauler. In a world whose layer 4 exists already its floor, or the Hauler's room on the road, is made when somebody comes near and there is none. Once #922 lands, the Undertow guards the place.
 
 **Restoring it.** $25,000 and 1 Lymphium, once; after that a loss is priced by its depth. That is 1.3 dives of a Badger with every part, and three times the Badger's price, as the Badger's was three times the Prospector's.
 
-**A crew of one** can do all of it but ping: the locator or the ear finds the line, a Badger with a tow cable or a rescue tug with a full can brings the wreck home, and the node is worked by hand.
+**A crew of one** can do all of it but ping: the locator or the ear finds the line, a Badger with a tow cable or a rescue tug with a full can brings the wreck home (up a shaft of the Badger's; in a drift, a row too low for it, the wreck waits at the mouth and comes back to the line when the Badger is where it fits), and the node is worked by hand.
 
 **The look.** `tools/pod_concepts.py`'s `hauler`: the Badger's cab further forward, and behind it a closed hold as wide as the hull that runs on over the cab's roof, with a hazard lip, two hatches and a stack at each rear corner. Its cutters are smaller than the Badger's. Its wreck is worn by still water, with every lamp lit. The drowned pods are `tools/convoy_models.py`'s.
 
