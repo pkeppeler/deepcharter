@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
-import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -99,14 +98,7 @@ public class BurningFuelScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SURVIVAL);
-                PodEntity pod = server.overworld()
-                        .getEntitiesOfClass(
-                                PodEntity.class,
-                                player.getBoundingBox().inflate(6),
-                                candidate -> PodComponents.ownerCharter(candidate)
-                                        .map(owner -> owner.id().equals(scene.charter()))
-                                        .orElse(false))
-                        .getFirst();
+                PodEntity pod = FuelPumpClientTest.pod(server, scene);
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not board the pod");
                 }

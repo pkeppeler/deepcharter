@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.List;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -72,7 +73,7 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
     }
 
     /** The scene: the pump east of the pod, the processor west of it. */
-    public record Scene(BlockPos pump, BlockPos processor, CharterId charter) {}
+    public record Scene(BlockPos pump, BlockPos processor, CharterId charter, UUID pod) {}
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -121,7 +122,7 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
                     client -> ClientSession.player(client).getInventory().setSelectedSlot(EMPTY_SLOT));
             float before = singleplayer
                     .getServer()
-                    .computeOnServer(server -> pod(server).fuel());
+                    .computeOnServer(server -> pod(server, scene).fuel());
             singleplayer
                     .getServer()
                     .runOnServer(server ->
@@ -185,7 +186,7 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
         for (OreType ore : List.of(OreType.IRONIUM, OreType.BRONZIUM, OreType.GOLDIUM)) {
             pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
         }
-        return new Scene(pump, processor, charter);
+        return new Scene(pump, processor, charter, pod.getUUID());
     }
 
     /** Seats the player in the scene's pod, holding the handbook they were given, until the client has them seated. */
@@ -195,7 +196,7 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
         ClientWait.chunksAround(context, middle.getX(), middle.getZ(), PAD + 1);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = realPlayer(server);
-            require(player.startRiding(pod(server), true, false), "the player should board the pod");
+            require(player.startRiding(pod(server, scene), true, false), "the player should board the pod");
         });
         ClientWait.until(
                 context,
@@ -231,10 +232,8 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
                 && hit.getEntity() == ClientSession.player(client).getVehicle();
     }
 
-    private static PodEntity pod(MinecraftServer server) {
-        return server.overworld()
-                .getEntities(PodRegistry.POD, entity -> entity.entityTags().contains(SEATED))
-                .getFirst();
+    private static PodEntity pod(MinecraftServer server, Scene scene) {
+        return TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
     }
 
     private static ServerPlayer realPlayer(MinecraftServer server) {

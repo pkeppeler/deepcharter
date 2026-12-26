@@ -143,7 +143,7 @@ public class PodCoolantScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             FuelPumpClientTest.Scene scene = singleplayer.getServer().computeOnServer(server -> {
                 FuelPumpClientTest.Scene staged = FuelPumpClientTest.setUp(server);
-                PodEntity pod = FuelPumpClientTest.pod(server);
+                PodEntity pod = FuelPumpClientTest.pod(server, staged);
                 ScannerPods.fit(server, server.getPlayerList().getPlayers().getFirst(), pod, ComponentTrack.COOLANT, 2);
                 PodCoolant.setQuenches(pod, PodCoolant.capacity(pod) / 2);
                 return staged;
