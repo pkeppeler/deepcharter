@@ -427,7 +427,7 @@ public class WreckLocatorTest {
             }
             List<PodEntity> placed =
                     level.getEntitiesOfClass(PodEntity.class, new AABB(origin).inflate(2), Wrecks::isWreck);
-            if (placed.isEmpty()) {
+            if (placed.size() != 1) {
                 deadline.await(helper, level, false, () -> "the site's Prospector was not placed at " + origin);
                 return;
             }
@@ -498,7 +498,7 @@ public class WreckLocatorTest {
                     PodEntity.class,
                     new AABB(BadgerShrine.at(chunk, 0, quiet.low(), 0)).inflate(4, quiet.size(), 4),
                     Wrecks::isWreck);
-            if (placed.isEmpty()) {
+            if (placed.size() != 1) {
                 deadline.await(helper, level, false, () -> "the Badger was not set on its shrine");
                 return;
             }

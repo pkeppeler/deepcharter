@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -72,7 +73,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             OpenGround.prepare(context, singleplayer.getServer());
-            BlockPos processor = singleplayer.getServer().computeOnServer(OreProcessorClientTest::setUp);
+            Scene scene = singleplayer.getServer().computeOnServer(OreProcessorClientTest::setUp);
+            BlockPos processor = scene.processor();
 
             ClientWait.until(
                     context,
@@ -172,23 +174,26 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // not charged.
             singleplayer
                     .getServer()
-                    .runOnServer(
-                            server -> PodLining.modify(parkedPod(server), state -> LiningStocks.withSpoil(state, 4)));
+                    .runOnServer(server ->
+                            PodLining.modify(parkedPod(server, scene), state -> LiningStocks.withSpoil(state, 4)));
             context.clickScreenButton("MAKE SLAG BRICK");
             ClientWait.until(
                     context,
                     "two bricks in the rack",
                     () -> singleplayer
                                     .getServer()
-                                    .computeOnServer(server ->
-                                            PodLining.of(parkedPod(server)).bricks())
+                                    .computeOnServer(server -> PodLining.of(parkedPod(server, scene))
+                                            .bricks())
                             == 2,
                     () -> "rack "
-                            + singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server))));
+                            + singleplayer
+                                    .getServer()
+                                    .computeOnServer(server -> PodLining.of(parkedPod(server, scene))));
             require(
                     hud(context).equals("$" + Money.format(cargo + carried)),
                     "fusing is free, the HUD shows '" + hud(context) + "'");
-            PodLining.State fused = singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server)));
+            PodLining.State fused =
+                    singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server, scene)));
             require(fused.bricks() == 2 && fused.spoil() == 0, "four spoil make two bricks in the rack, got " + fused);
             // #1649: the result stays on screen: the rack and the pack as they are after the fuse.
             String rack = "RACK 2/" + PodLining.rackSize(0);
@@ -202,8 +207,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // #470: forty-eight spoil are two salvage crates in the pack, and the account is not charged.
             singleplayer
                     .getServer()
-                    .runOnServer(
-                            server -> PodLining.modify(parkedPod(server), state -> LiningStocks.withSpoil(state, 48)));
+                    .runOnServer(server ->
+                            PodLining.modify(parkedPod(server, scene), state -> LiningStocks.withSpoil(state, 48)));
             context.clickScreenButton("PRESS CRATE");
             ClientWait.until(
                     context,
@@ -222,13 +227,14 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     "pressing is free, the HUD shows '" + hud(context) + "'");
             int spoilLeft = singleplayer
                     .getServer()
-                    .computeOnServer(server -> PodLining.of(parkedPod(server)).spoil());
+                    .computeOnServer(
+                            server -> PodLining.of(parkedPod(server, scene)).spoil());
             require(spoilLeft == 0, "forty-eight spoil press two crates and leave none, left " + spoilLeft);
 
             // #536: withdrawing moves cargo ore to the pack for no money. The ore is added after the screen's last
             // view, so the processor is opened again to refresh it.
             singleplayer.getServer().runOnServer(server -> {
-                PodEntity pod = parkedPod(server);
+                PodEntity pod = parkedPod(server, scene);
                 for (int i = 0; i < 4; i++) {
                     pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.BRONZIUM));
                 }
@@ -763,7 +769,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
      * The player founds a charter, carries two ores, and has a powered processor and a pod with two ores in its bay
      * beside them.
      */
-    private static BlockPos setUp(MinecraftServer server) {
+    private record Scene(BlockPos processor, UUID pod) {}
+
+    private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), CHARTER).isEmpty(), "founding should succeed");
         BlockPos processor = player.blockPosition().relative(Direction.EAST, 2);
@@ -780,18 +788,12 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         server.overworld().addFreshEntity(pod);
         pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.PLATINIUM));
-        return processor;
+        return new Scene(processor, pod.getUUID());
     }
 
-    /**
-     * The pod {@link #setUp} parked beside the processor: the colony's wreck is another pod in the same level, so the
-     * first one found is not it.
-     */
-    private static PodEntity parkedPod(MinecraftServer server) {
-        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-        return server.overworld()
-                .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(8))
-                .getFirst();
+    /** The pod {@link #setUp} parked beside the processor. */
+    private static PodEntity parkedPod(MinecraftServer server, Scene scene) {
+        return TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
     }
 
     /**

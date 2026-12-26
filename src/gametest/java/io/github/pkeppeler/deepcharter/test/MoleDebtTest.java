@@ -115,7 +115,7 @@ public class MoleDebtTest {
         expect(helper, MoleIssue.issue(server(helper), mock.player()), "a Mole should be issued");
         List<PodEntity> pods = madeSince(helper, before);
         expect(helper, pods.size() == made + 1, "one new pod, got %s", pods.size() - made);
-        return pods.getLast();
+        return Hangar.moleOf(server(helper), mock.player().getUUID()).orElseThrow();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -242,10 +242,7 @@ public class MoleDebtTest {
                     long restore = HangarPrices.newMole(0);
 
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "a tug with $0");
-                    PodEntity tug = madeSince(helper, before).stream()
-                            .filter(made -> made.chassis().isTug())
-                            .findFirst()
-                            .orElseThrow();
+                    PodEntity tug = TowJobTest.tugOf(helper, pilot);
                     expect(
                             helper,
                             tug.cargo().takeAll(tug, HoldReason.DUMPED).stream()
@@ -331,9 +328,8 @@ public class MoleDebtTest {
 
                     fileWriteOff(helper, pilot, console);
 
-                    PodEntity next = madeSince(helper, before).stream()
-                            .filter(made -> !made.isRemoved())
-                            .findFirst()
+                    PodEntity next = Hangar.moleOf(
+                                    server(helper), pilot.player().getUUID())
                             .orElseThrow();
                     expect(
                             helper,

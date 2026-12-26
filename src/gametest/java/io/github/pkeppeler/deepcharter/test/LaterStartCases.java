@@ -743,13 +743,12 @@ abstract class LaterStartCases implements FabricClientGameTest {
         ServerLevel level = server.overworld();
         BlockPos at = LayerStructures.prospector(level).orElseThrow().origin();
         level.getChunkAt(at);
-        return level
-                .getEntitiesOfClass(
-                        PodEntity.class,
-                        new AABB(at).inflate(4),
-                        pod -> pod.chassis().equals(Chassis.PROSPECTOR))
-                .stream()
-                .findFirst();
+        List<PodEntity> wrecks = level.getEntitiesOfClass(
+                PodEntity.class, new AABB(at).inflate(4), pod -> pod.chassis().equals(Chassis.PROSPECTOR));
+        if (wrecks.size() != 1) {
+            return Optional.empty();
+        }
+        return Optional.of(wrecks.getFirst());
     }
 
     /**

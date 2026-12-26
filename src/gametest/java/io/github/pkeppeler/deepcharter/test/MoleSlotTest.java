@@ -167,7 +167,7 @@ public class MoleSlotTest {
         expectDone(helper, act(mock.player(), console, HangarTerminal.TAKE_MOLE), what);
         List<PodEntity> pods = madeSince(helper, before);
         expect(helper, pods.size() == made + 1, "%s makes one pod, the hangar holds %s new", what, pods.size());
-        return pods.getLast();
+        return Hangar.moleOf(server(helper), mock.player().getUUID()).orElseThrow();
     }
 
     /** Moves a Mole from the bay to the floor of the test, so the console at the test's floor has it in reach. */
@@ -535,10 +535,11 @@ public class MoleSlotTest {
                             "the write-off is $%s of debt and takes no cash: %s",
                             cost,
                             charterOf(helper, owner));
-                    PodEntity next = madeSince(helper, before).stream()
+                    List<PodEntity> arrived = madeSince(helper, before).stream()
                             .filter(made -> made != mole && !made.isRemoved())
-                            .findFirst()
-                            .orElseThrow(() -> failure(helper, "a bare Mole should arrive at once"));
+                            .toList();
+                    expect(helper, arrived.size() == 1, "a bare Mole should arrive at once, got %s", arrived);
+                    PodEntity next = arrived.getFirst();
                     expect(
                             helper,
                             mole.isRemoved()

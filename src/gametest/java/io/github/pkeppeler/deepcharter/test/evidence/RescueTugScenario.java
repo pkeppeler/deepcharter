@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -493,15 +494,12 @@ public class RescueTugScenario extends EvidenceScenario {
         return new BlockPos(x, FLOOR_Y, z);
     }
 
+    /** The tug the hangar sold the player. */
     private static Optional<PodEntity> tug(MinecraftServer server) {
-        BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
-        // entity-query: the bay is round the player at the console, so its chunks tick
-        List<PodEntity> tugs = server.overworld()
-                .getEntitiesOfClass(
-                        PodEntity.class,
-                        new AABB(anchor).inflate(HangarTuning.DEFAULT.bayRadius() + 2),
-                        pod -> pod.getType() == PodRegistry.TUG);
-        return tugs.stream().findFirst();
+        UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
+        return HangarData.readable(server)
+                .flatMap(data -> data.tugOf(player))
+                .flatMap(tug -> Hangar.podOf(server, tug.pod()));
     }
 
     static PodEntity pod(MinecraftServer server, UUID id) {
