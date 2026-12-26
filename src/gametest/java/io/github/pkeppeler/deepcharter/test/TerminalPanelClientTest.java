@@ -286,11 +286,8 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
         ServerLevel level = server.overworld();
         level.getEntitiesOfClass(PodEntity.class, new AABB(scene.upgrade()).inflate(32))
                 .forEach(Entity::discard);
-        EntityType<PodEntity> type = chassis.equals(Chassis.MOLE)
-                ? PodRegistry.POD
-                : chassis.equals(Chassis.PROSPECTOR) ? PodRegistry.PROSPECTOR : PodRegistry.BADGER;
+        EntityType<PodEntity> type = PodRegistry.typeOf(chassis);
         PodEntity pod = TestEntities.create(type, level);
-        require(pod.chassis().equals(chassis), "no pod type here for the chassis " + chassis.id());
         BlockPos here = player.blockPosition();
         pod.setPos(here.getX() + 0.5, here.getY(), here.getZ() + 5.5);
         level.addFreshEntity(pod);

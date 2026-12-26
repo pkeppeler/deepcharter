@@ -374,10 +374,11 @@ public final class OutpostBuilder {
         placeTerminal(level, TerminalTypes.ORE_PROCESSOR.block(), north.offset(2, 1, 0));
         place(level, ColonyKit.WALL_LAMP, north.offset(-2, 3, 0), Direction.SOUTH);
         place(level, ColonyKit.WALL_LAMP, north.offset(2, 3, 0), Direction.SOUTH);
-        place(level, ColonyKit.WALL_LAMP, north.offset(0, 4, 0), Direction.SOUTH);
-        place(level, ColonyKit.WALL_LAMP, floor.offset(0, 4, RADIUS_BLOCKS), Direction.NORTH);
-        place(level, ColonyKit.WALL_LAMP, floor.offset(-RADIUS_BLOCKS, 4, 0), Direction.EAST);
-        place(level, ColonyKit.WALL_LAMP, floor.offset(RADIUS_BLOCKS, 4, 0), Direction.WEST);
+        // In the top row, over the tallest pod: beside an opened floor a Hauler has only the strip along a wall (#2550).
+        place(level, ColonyKit.WALL_LAMP, north.offset(0, HEIGHT, 0), Direction.SOUTH);
+        place(level, ColonyKit.WALL_LAMP, floor.offset(0, HEIGHT, RADIUS_BLOCKS), Direction.NORTH);
+        place(level, ColonyKit.WALL_LAMP, floor.offset(-RADIUS_BLOCKS, HEIGHT, 0), Direction.EAST);
+        place(level, ColonyKit.WALL_LAMP, floor.offset(RADIUS_BLOCKS, HEIGHT, 0), Direction.WEST);
     }
 
     private static void placeTerminal(ServerLevel level, Block block, BlockPos pos) {

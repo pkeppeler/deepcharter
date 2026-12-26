@@ -202,8 +202,8 @@ public class HangarHatchTest {
     @GameTest(
             environment = "deepcharter-test:hangar_hatch_badger",
             maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
-    public void theWidestWreckPassesTheHatchUnderATug(GameTestHelper helper) {
-        lower(helper, PodRegistry.TUG, PodRegistry.BADGER, "hatch-badger");
+    public void theWidestAndTallestWreckPassesTheHatchUnderATug(GameTestHelper helper) {
+        lower(helper, PodRegistry.TUG, PodRegistry.HAULER, "hatch-hauler");
     }
 
     /**

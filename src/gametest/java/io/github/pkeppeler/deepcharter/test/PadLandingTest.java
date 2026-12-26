@@ -36,7 +36,7 @@ public class PadLandingTest {
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 400 + 3 * REST_TICKS;
     private static final List<EntityType<PodEntity>> PODS =
-            List.of(PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.BADGER);
+            List.of(PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.BADGER, PodRegistry.HAULER);
 
     /** The holes by low and high cell from the middle: none, a Prospector's, a Badger's four, and two Badgers'. */
     private static final int[][] HOLES = {
