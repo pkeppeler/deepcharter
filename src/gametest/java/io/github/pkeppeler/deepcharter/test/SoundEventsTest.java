@@ -71,6 +71,12 @@ public class SoundEventsTest {
             "creature.tally_break",
             "creature.tally_take",
             "creature.retained_dread",
+            "creature.hush_ripple",
+            "creature.hush_lower",
+            "creature.hush_hold",
+            "creature.hush_let_go",
+            "creature.hush_recoil",
+            "creature.hush_strand",
             "pod.engine_idle",
             "pod.engine_drive",
             "pod.engine_drill_side",
@@ -275,6 +281,7 @@ public class SoundEventsTest {
                 || path.startsWith("creature.limpet_")
                 || path.equals("pod.arm_reach")
                 || path.equals("creature.retained_dread")
+                || path.startsWith("creature.hush_")
                 || path.equals("fuel.return_chime")
                 || path.startsWith("pad.")
                 || path.equals("pod.cab_leak")
