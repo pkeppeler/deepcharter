@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.HullAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSprint;
@@ -1684,7 +1685,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         List<PodStatusHud.Line> notes = List.of(
                 line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
                 line("liner", 3),
-                line("lining_lava", lining.brickCapacity()),
+                line("lining_lava", PodLining.rackSize(0)),
                 line("brace_working"),
                 line(
                         "soot",
@@ -1707,7 +1708,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         // The lining shows one part at a time (#1673): the lava line stands for it among the notes, and the lid and the
         // ring are fitted alone.
         cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
-        cases.add(rowsOf(head, List.of(line("lining_ring", lining.brickCapacity()))));
+        cases.add(rowsOf(head, List.of(line("lining_ring", PodLining.rackSize(0)))));
         cases.add(rowsOf(
                 head,
                 Stream.concat(

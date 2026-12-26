@@ -34,7 +34,7 @@ or `...-as-played` show what a player sees; the other layer stills use night vis
 | Structures | The colony's structure files (the square with the Host, the processor's pipe, the service apron, the streets, the Works, the headframe, the hoist house, the hangar, the Continuity Office, the chapel, the bunkhouse, the two offices, the Lamp and Pick, and the Host's hands) placed from one layout file, the road out of the west gate that the builder lays past the pad (#1908), the Conduit, and 7 layer structure kinds; the colony kit (`tools/colony/kit.py`) and 12 signs they are built from |
 | Screens | 9 shot (handbook, fuel pump, ore processor, upgrade, repair station, hangar console, contract, pod cargo, vanilla inventory), 1 not reachable (CRT demo) |
 | HUDs | 6 (pod status, scanner, altimeter, account, transmission overlay, breach fade) |
-| Particles | 3 (`deepcharter:dust_mote`, `spore_gas` and its `spore_mote`; the tow line is a rendered chain since #508) |
+| Particles | 4 (`deepcharter:dust_mote`, `spore_gas` and its `spore_mote`, `spore_puff`; the tow line is a rendered chain since #508) |
 | Sound events | The drones, the Lamp Hymn and the pod, drill, terminal and UI sounds are ours (#249), so are most cues (#1700), the rest are vanilla placeholders; plus the music events |
 | Fonts | 1 (`deepcharter:terminal`, Unscii, for the terminal screens since #246; everything else is the vanilla font) |
 | Tour stills | 144 |
@@ -111,7 +111,7 @@ Darker and with a shorter fog than layer 1. Fog colours are blue-grey rather tha
 ### Ore and hazard placement
 
 Each zone has a `zone_fill` feature (`data/deepcharter/worldgen/feature/fill_<zone>.json`, class `main/ore/ZoneFillFeature.java`) with a chance per block
-for each ore and hazard. Chances differ by zone (for example Ironium 0.0200 in Topsoil Claims and Stone Benches, 0.0126 in Prospector's Run;
+for each ore and hazard. Chances differ by zone (for example Ironium 0.022 in Topsoil Claims and 0.0115 in Stone Benches, 0.0126 in Prospector's Run;
 Platinium 0.000033 in Deep Claim, 0.000908 in Prospector's Run). Hazards (Densestone, lava, Gas Pocket) appear from Stone Benches (Densestone
 only) down. **Swap: (b)** the feature JSON.
 
@@ -201,6 +201,7 @@ All item textures in one sheet (nearest-neighbour, 5 times scale; alphabetical o
 | Seep sounder part | `part_sounder` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_sounder.png` (16x16, a brass listening horn over three yellow arcs) | **(a)** `assets/deepcharter/textures/item/part_sounder.png` |
 | Passive listener part | `part_listener` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_listener.png` (16x16, a brass-rimmed hydrophone with a cold glass face and sound arcs) | **(a)** `assets/deepcharter/textures/item/part_listener.png` |
 | Return gauge part | `part_return_gauge` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_return_gauge.png` (16x16, a steel-rimmed dial with a cold face, a brass needle and a red mark at the top) | **(a)** `assets/deepcharter/textures/item/part_return_gauge.png` |
+| Slag rack part | `part_brick_rack` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_brick_rack.png` (16x16, a brass rack with three steel shelves of slag brick) | **(a)** `assets/deepcharter/textures/item/part_brick_rack.png` |
 | Colony strongbox part | `part_strongbox` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_strongbox.png` (16x16, a riveted steel box with a brass lock and a red seal) | **(a)** `assets/deepcharter/textures/item/part_strongbox.png` |
 | Colony Strongbox | `strongbox_unit` | Reward unit (#1878): from the first colony's vault, fitted by use | `main/upgrade/PartUnits.java` | `textures/item/strongbox_unit.png` (16x16, as the part) | **(a)** `assets/deepcharter/textures/item/strongbox_unit.png` |
 | Fossil sensor part | `part_fossil_sensor` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_fossil_sensor.png` (16x16, a brass-rimmed bone-white dish with a cold eye) | **(a)** `assets/deepcharter/textures/item/part_fossil_sensor.png` |
@@ -314,9 +315,9 @@ Built from the user's pick, C, the Reacher, of [figure-concepts.md](figure-conce
 | | |
 |---|---|
 | Source | `main/creature/Drifter.java` (the draw, the swell, the burst), `client/creature/DrifterRenderer.java` and `DrifterMotion.java` |
-| Models | `assets/deepcharter/geckolib/models/creature/drifter_<form>.geo.json`, one each for the jellyfish (51 bones, 158 cubes), the sac (24, 256) and the chain (17, 64); written by `tools/drifter.py` |
+| Models | `assets/deepcharter/geckolib/models/creature/drifter_<form>.geo.json`, one each for the jellyfish (51 bones, 158 cubes), the sac (43, 305: 65 of the cubes are the skin it tears into, drawn only as it bursts) and the chain (17, 64); written by `tools/drifter.py` |
 | Texture and light | `assets/deepcharter/textures/entity/drifter_<form>.png` and `_glowmask.png`, 512 x 512; a swelling form's glowmask is drawn again on top, up to 2.5 times over, as its flare |
-| Animations | `assets/deepcharter/geckolib/animations/creature/drifter_<form>.animation.json`: `idle` and `drawn` loop; `swell`, `burst` and `flicker` are read at the moment the drifter's own state says. The sac and the chain swell and burst with a plain stand-in until #1205 and #1206 |
+| Animations | `assets/deepcharter/geckolib/animations/creature/drifter_<form>.animation.json`: `idle` and `drawn` loop; `swell`, `burst` and `flicker` are read at the moment the drifter's own state says. A form whose `swell` moves the bone `loops` stills its loop as it swells: the sac holds its breath. The sac's loops name the moments it puffs `spore_puff`s (`DrifterPuffs`). The chain swells and bursts with a plain stand-in until #1206 |
 | Variants | 3 forms, each at rest, drawn, swollen and torn |
 | Vanilla | sounds: **yes**, the hiss and the burst |
 | Swap | **(a)** the texture, model and animation files, and the glowmask, each a pack file ([skins.md](skins.md)) |
@@ -596,7 +597,7 @@ There are no advancement or recipe toasts and no beginner tutorial hints (see Ad
 
 ### Particles
 
-The mod defines `deepcharter:dust_mote`, and for a Drifter's gas `spore_gas`, which draws nothing and strews `spore_mote`s to its edge. The tow line is not a particle since #508: `client/pod/TowChainRenderer` draws links along a hanging curve (`TowChain`) from `textures/item/tow_chain.png` and `theme/tow.json`. Vanilla: **no**. Swap: **(a)** that texture, or **(b)** the `tow` theme area.
+The mod defines `deepcharter:dust_mote`, and for a Drifter's gas `spore_gas`, which draws nothing and strews `spore_mote`s to its edge, and `spore_puff`, the breath of a spore sac. The tow line is not a particle since #508: `client/pod/TowChainRenderer` draws links along a hanging curve (`TowChain`) from `textures/item/tow_chain.png` and `theme/tow.json`. Vanilla: **no**. Swap: **(a)** that texture, or **(b)** the `tow` theme area.
 Not shot: it needs two pods and a tow cable in motion (the `m2-towing` scenario shows it).
 
 ### Lighting
