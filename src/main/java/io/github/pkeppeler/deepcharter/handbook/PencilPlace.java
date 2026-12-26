@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
+import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -35,6 +37,20 @@ public sealed interface PencilPlace {
         public boolean reached(ServerLevel level, BlockPos pos, Set<Identifier> found) {
             return LayerStructures.prospector(level)
                     .filter(site -> PencilPaths.near(site, pos))
+                    .isPresent();
+        }
+    }
+
+    /** The Basin's Lymphium node, straight under the head of Convoy Nine ({@link ConvoyNine}). */
+    record LymphiumNode() implements PencilPlace {
+        @Override
+        public boolean reached(ServerLevel level, BlockPos pos, Set<Identifier> found) {
+            // The rows first: the line is traced only for somebody who is in the Basin.
+            return ConvoyNine.band(level)
+                    .map(band -> Zones.span(band, ConvoyNine.BASIN_ZONE))
+                    .filter(basin -> pos.getY() >= basin.low() && pos.getY() <= basin.high())
+                    .map(basin -> ConvoyNine.head(level, pos.getY()))
+                    .filter(node -> node.closerThan(pos, HandbookTuning.DEFAULT.pencilReachBlocks()))
                     .isPresent();
         }
     }

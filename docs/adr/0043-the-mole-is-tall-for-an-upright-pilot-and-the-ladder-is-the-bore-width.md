@@ -24,3 +24,5 @@ Amends [ADR 0030](0030-art-direction-decisions.md) (the pod ladder) and [ADR 004
 - `ChassisChecks` runs on both shipped chassis (`ShippedChassisTest`), and its harness stands an odd-width pod on a block's middle, as the drill centres it. Until #400 only even widths ran those checks.
 
 Amended by [ADR 0127](0127-riders-sit-in-a-tub-on-seat-bones-and-the-prospectors-crew-sit-side-by-side.md): a seat is no longer 0.6 blocks up with the rider's feet on the pod's floor; the feet are 2.5 pixels up, so the hips rest on the floor of a tub sunk into the hull.
+
+Amended by #2550: the Hauler is as wide as the Badger, because the doors stop the ladder there, and a row taller: 3.9 by 3.9, a 4 x 4 bore (64 cells of box). It takes the last size that fits through the town, so the Crawler and the Behemoth can have no bigger bore until the town grows.

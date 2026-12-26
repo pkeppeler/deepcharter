@@ -93,7 +93,10 @@ public class PencilPathsTest {
     public void theShippedPathsArePinned(GameTestHelper helper) {
         List<String> ids =
                 PencilPaths.ALL.stream().map(path -> path.id().toString()).toList();
-        if (!ids.equals(List.of("deepcharter:pencil/ones_below", "deepcharter:pencil/old_shaft"))) {
+        if (!ids.equals(List.of(
+                "deepcharter:pencil/ones_below",
+                "deepcharter:pencil/old_shaft",
+                "deepcharter:pencil/under_the_lead"))) {
             throw Failures.failure(helper, "the shipped path ids changed: %s", ids);
         }
         List<Integer> notes = PencilPaths.ALL.stream().map(PencilPath::fromNote).toList();
@@ -149,7 +152,7 @@ public class PencilPathsTest {
             throw Failures.failure(helper, "a path is drawn for the charter that found the Note, not for anyone else");
         }
         find(helper, crew, 10, FindResult.FOUND);
-        if (!drawn(server, director).equals(PencilPaths.ALL)) {
+        if (!drawn(server, director).equals(List.of(PencilPaths.ONES_BELOW, PencilPaths.OLD_SHAFT))) {
             throw Failures.failure(
                     helper, "N10 draws the second path, in the sheet's order: %s", drawn(server, director));
         }

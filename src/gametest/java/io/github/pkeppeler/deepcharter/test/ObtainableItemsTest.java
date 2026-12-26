@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
+import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
@@ -549,15 +550,17 @@ public class ObtainableItemsTest {
         unknownSteps.removeAll(steps);
         expect(helper, unknownSteps.isEmpty(), "OPENS_LAYER names steps no chapter holds: %s", unknownSteps);
         // Where each chassis is first met: the hangar console issues a Mole in the colony, a Prospector lies wrecked
-        // at its site, and the Badger at its shrine in the Quiet.
+        // at its site, the Badger at its shrine in the Quiet, and a Hauler at the head of Convoy Nine.
         Map<String, Integer> met = Map.of(
                 Chassis.MOLE.id(),
                 colony,
                 Chassis.PROSPECTOR.id(),
                 prospectorLayer,
                 Chassis.BADGER.id(),
-                BadgerShrine.LAYER);
-        restores.forEach((chassis, cost) -> cost.catalyst().ifPresent(catalyst -> {
+                BadgerShrine.LAYER,
+                Chassis.HAULER.id(),
+                ConvoyNine.LAYER);
+        restores.forEach((chassis, cost) -> cost.rare().ifPresent(rare -> {
             Integer layer = met.get(chassis);
             expect(
                     helper,
@@ -567,7 +570,7 @@ public class ObtainableItemsTest {
             costs.add(new Cost(
                     "the " + chassis + " restore",
                     Math.max(Objects.requireNonNull(layer), LayerChain.SURFACE + 1),
-                    List.of(OreRegistry.item(catalyst.ore()))));
+                    List.of(rare.item())));
         }));
         return costs;
     }
@@ -1196,7 +1199,12 @@ public class ObtainableItemsTest {
                     LayerBlocks.KNEELING_SHAPE,
                     LayerBlocks.PRAYER_CARD,
                     LayerBlocks.GLOWCAP,
-                    BadgerShrine.offering().getBlock()));
+                    BadgerShrine.offering().getBlock()),
+            // Convoy Nine (#2550), once on layer 4's Drowned Road, and the node under its head in the Basin.
+            "deepcharter:convoy_nine",
+            List.of(LayerBlocks.DROWNED_POD, HandbookRegistry.NOTE, LayerBlocks.SILTSTONE),
+            "deepcharter:lymphium_node",
+            List.of(LayerBlocks.LYMPHIUM_NODE, LayerBlocks.SILTSTONE));
 
     /**
      * The blocks the campaign world's data names, each into the band it stands in: the blocks of its material rule by

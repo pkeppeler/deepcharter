@@ -234,6 +234,29 @@ public final class LayerBlocks {
                             .noOcclusion()
                             .noLootTable(),
                     Block.box(3, 0, 2, 13, 15, 15)));
+    /**
+     * A drowned pod of Convoy Nine (#2550). The lamp it burns lights the water round it. Nothing breaks it, and it has
+     * no item.
+     */
+    public static final Block DROWNED_POD = registerBlockOnly(
+            id("drowned_pod"),
+            key -> new DrownedPodBlock(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(-1.0F, 3_600_000.0F)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> state.getValue(DrownedPodBlock.PART) == DrownedPodBlock.Part.HULL ? 9 : 0)
+                    .noOcclusion()
+                    .noLootTable()));
+    /** The Basin's Lymphium node (#2550), which gives the item and is never used up. It has no item of its own. */
+    public static final Block LYMPHIUM_NODE = registerBlockOnly(
+            id("lymphium_node"),
+            key -> new LymphiumNodeBlock(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(-1.0F, 3_600_000.0F)
+                    .sound(SoundType.HONEY_BLOCK)
+                    .lightLevel(state -> 11)
+                    .noOcclusion()
+                    .noLootTable()));
     /** Broken rock of layer 1, for the rubble heaps of its formation. */
     public static final Block PACKED_SHALE_RUBBLE = registerBlock(id("packed_shale_rubble"), LayerBlocks::rubble);
     /** Broken rock of layer 2, for the rubble heaps of its formation. */

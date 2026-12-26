@@ -8,8 +8,8 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 /**
- * Server GameTests for #400: the {@link ChassisChecks} of #399 run on the two chassis the game ships, the Mole (1.9 wide, 2.9 tall: a
- * 2-wide, 3-tall bore) and the Prospector (2.9 by 2.9: a 3 by 3 bore), so a change to either size is checked against every behaviour that
+ * Server GameTests for #400: the {@link ChassisChecks} of #399 run on every chassis the game ships, from the Mole (1.9 wide, 2.9 tall: a
+ * 2-wide, 3-tall bore) to the Hauler (3.9 by 3.9: a 4 by 4 bore), so a change to either size is checked against every behaviour that
  * reads it. The first test pins the sizes and the ladder between them.
  */
 public class ShippedChassisTest {
@@ -18,13 +18,19 @@ public class ShippedChassisTest {
             new ChassisChecks(Chassis.PROSPECTOR, PodRegistry.typeOf(Chassis.PROSPECTOR), 3000);
     private static final ChassisChecks BADGER =
             new ChassisChecks(Chassis.BADGER, PodRegistry.typeOf(Chassis.BADGER), 4000);
+    private static final ChassisChecks HAULER =
+            new ChassisChecks(Chassis.HAULER, PodRegistry.typeOf(Chassis.HAULER), 5000);
+
+    /** Blocks across and high of the colony's doors: no pod is bigger until the town grows (ADR 0043). */
+    private static final int COLONY_DOOR = 4;
 
     /**
      * The sizes are literals, so a change to one is a change to this test and to the table in mechanics.md. The ladder (ADR 0043): each
-     * chassis of {@link Chassis#all()} is wider than the one before it, and so has more cells in a slab and in the bore a sideways step cuts.
+     * chassis of {@link Chassis#all()} is wider than the one before it, and so has more cells in a slab and in the bore a sideways step cuts;
+     * at the width of the colony's doors it is taller instead (#2550).
      */
     @GameTest
-    public void theMoleTheProspectorAndTheBadgerHaveTheSizesOfTheLadder(GameTestHelper helper) {
+    public void eachChassisHasItsSizeOnTheLadder(GameTestHelper helper) {
         if (Chassis.MOLE.width() != 1.9f || Chassis.MOLE.height() != 2.9f) {
             throw failure(helper, "the Mole is %s x %s, not 1.9 x 2.9", Chassis.MOLE.width(), Chassis.MOLE.height());
         }
@@ -46,6 +52,10 @@ public class ShippedChassisTest {
                     Chassis.BADGER.boreWidth(),
                     Chassis.BADGER.boreHeight());
         }
+        if (Chassis.HAULER.width() != 3.9f || Chassis.HAULER.height() != 3.9f) {
+            throw failure(
+                    helper, "the Hauler is %s x %s, not 3.9 x 3.9", Chassis.HAULER.width(), Chassis.HAULER.height());
+        }
         if (Chassis.MOLE.boreWidth() != 2
                 || Chassis.MOLE.boreHeight() != 3
                 || Chassis.PROSPECTOR.boreWidth() != 3
@@ -61,14 +71,18 @@ public class ShippedChassisTest {
         Chassis smaller = null;
         for (Chassis chassis : Chassis.all()) {
             if (smaller != null) {
-                if (chassis.boreWidth() <= smaller.boreWidth()
-                        || chassis.slabCells() <= smaller.slabCells()
+                // Wider, until the colony's 4 x 4 doors: from there it grows a row taller (#2550).
+                boolean atTheDoors = smaller.boreWidth() == COLONY_DOOR;
+                if ((atTheDoors
+                                ? chassis.boreWidth() != COLONY_DOOR || chassis.boreHeight() <= smaller.boreHeight()
+                                : chassis.boreWidth() <= smaller.boreWidth())
+                        || chassis.boreHeight() > COLONY_DOOR
                         || chassis.height() < smaller.height()
                         || chassis.boreWidth() * chassis.boreWidth() * chassis.boreHeight()
                                 <= smaller.boreWidth() * smaller.boreWidth() * smaller.boreHeight()) {
                     throw failure(
                             helper,
-                            "the %s should be bigger than the %s in width, slab and bore, and no lower",
+                            "the %s should be bigger than the %s in width, or in height at the doors' width, and no lower",
                             chassis.id(),
                             smaller.id());
                 }
@@ -241,5 +255,60 @@ public class ShippedChassisTest {
     @GameTest(maxTicks = ChassisChecks.TICKS)
     public void aBadgerBayParksInPlacesThatFitAndNeverOverlap(GameTestHelper helper) {
         BADGER.parksInBayPlacesThatFitAndNeverOverlap(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aHaulerBoresDownTheWholeOfItsFootprintAndNothingMore(GameTestHelper helper) {
+        HAULER.boresDownTheWholeFootprintAndNothingMore(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aHaulerBoresSidewaysTheWholeOfItsHeightAndWidth(GameTestHelper helper) {
+        HAULER.boresSidewaysTheWholeHeightAndWidth(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS + 1500)
+    public void aHaulerLinesTheRingOfItsWholeFootprintAndBoxHeight(GameTestHelper helper) {
+        HAULER.linesTheRingOfTheWholeFootprintAndBoxHeight(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aHaulerSounderHearsAPocketInTheFarCornerOfItsFootprint(GameTestHelper helper) {
+        HAULER.soundsAPocketInTheFarCornerOfTheFootprint(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aHaulerSounderMarksTheSideOfAPocketAtTheTopOfItsBox(GameTestHelper helper) {
+        HAULER.soundsTheSideOfAPocketAtTheTopOfTheBox(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aHaulerThermalScannerMarksLavaAMarginBeyondItsWholeBore(GameTestHelper helper) {
+        HAULER.scansLavaAMarginBeyondTheWholeBore(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aHaulerLandsHardBySinkSpeedAndTheHullTakesIt(GameTestHelper helper) {
+        HAULER.landsHardBySinkSpeedAndTheHullTakesIt(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aHaulerTowedByAnotherTrailsWithoutTheTwoHullsOverlapping(GameTestHelper helper) {
+        HAULER.trailsTowedWithoutTheTwoHullsOverlapping(helper);
+    }
+
+    @GameTest
+    public void aHaulerBoreHoldsOreInProportionToTheCellsOfItsSlab(GameTestHelper helper) {
+        HAULER.holdsOreInProportionToTheCellsOfASlab(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aHaulerWreckKeepsItsBoxAndTheBayParksClearOfIt(GameTestHelper helper) {
+        HAULER.wreckKeepsItsBoxAndTheBayParksClearOfIt(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aHaulerBayParksInPlacesThatFitAndNeverOverlap(GameTestHelper helper) {
+        HAULER.parksInBayPlacesThatFitAndNeverOverlap(helper);
     }
 }

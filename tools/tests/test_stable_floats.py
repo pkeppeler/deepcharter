@@ -19,7 +19,7 @@ import stable_floats  # noqa: E402
 
 # The sources of the generators that write floats that come out of libm, and of every other script that takes --check.
 SOURCES = (
-    "cockpit_ribbon.py", "colony/*.py", "drifter.py", "drifter_forms/*.py", "find_set_models.py", "fungus/*.py",
+    "cockpit_ribbon.py", "colony/*.py", "convoy_models.py", "drifter.py", "drifter_forms/*.py", "find_set_models.py", "fungus/*.py",
     "lampless_figure.py", "layer_concepts/*.py", "pod_concepts.py", "sounds/dsp.py", "sounds/recipes.py", "sounds/soundgen.py",
     "tally.py", "terminal_art.py", "terminal_concepts.py", "textures/*.py",
 )

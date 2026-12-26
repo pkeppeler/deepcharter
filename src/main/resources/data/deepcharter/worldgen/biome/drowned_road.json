@@ -68,7 +68,8 @@
     [],
     [],
     [
-      "deepcharter:crate_caves"
+      "deepcharter:crate_caves",
+      "deepcharter:convoy_nine"
     ]
   ],
   "has_precipitation": false,

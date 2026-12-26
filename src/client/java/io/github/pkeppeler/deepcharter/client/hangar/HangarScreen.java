@@ -19,9 +19,9 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.market.Money;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HaulerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
@@ -133,18 +133,21 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.PAINT_POD))));
         // The restore prices are text under the restore button, wrapped to the screen, so no price can run off
         // its edge.
-        HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
-        HangarTuning.Catalyst badgerCatalyst =
-                tuning.restoreCost(Chassis.BADGER).catalyst().orElseThrow();
+        HangarTuning.Rare prospector = tuning.prospectorCatalyst();
+        HangarTuning.Rare badger = tuning.restoreCost(Chassis.BADGER).rare().orElseThrow();
+        HangarTuning.Rare hauler = tuning.restoreCost(Chassis.HAULER).rare().orElseThrow();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
                         Money.format(HangarPrices.restoringOwn(0)),
                         Money.format(HangarPrices.restoring(Chassis.PROSPECTOR)),
-                        catalyst.count(),
-                        oreName(catalyst),
+                        prospector.count(),
+                        capitals(prospector),
                         Money.format(HangarPrices.restoring(Chassis.BADGER)),
-                        badgerCatalyst.count(),
-                        oreName(badgerCatalyst))
+                        badger.count(),
+                        capitals(badger),
+                        Money.format(HangarPrices.restoring(Chassis.HAULER)),
+                        hauler.count(),
+                        capitals(hauler))
                 .getString();
         List<String> status = wrap(moleLine(hangar));
         // A wreck's own line says what bringing it home costs, so the price list gives way to it. The first tow's line
@@ -430,14 +433,14 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
     }
 
-    /** A catalyst ore's name as the price line writes it, in capitals. */
-    private static String oreName(HangarTuning.Catalyst catalyst) {
-        return OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT);
+    /** The name of what a restore takes as the price line writes it, in capitals. */
+    static String capitals(HangarTuning.Rare rare) {
+        return rare.title().toUpperCase(Locale.ROOT);
     }
 
     /**
      * The restore button's tooltip: what it does, which wreck it would take when that is the crew's own, and when it
-     * is a Badger, what a Badger is (#2164), since no other screen says.
+     * is a Badger or a Hauler, what that is (#2164, #2550), since no other screen says.
      */
     private static Component restoreAbout(Optional<HangarView.Restore> wreck) {
         Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.RESTORE_WRECK));
@@ -452,6 +455,18 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                             "screen.deepcharter.hangar.about.restore_own",
                             near.serial().orElse(""),
                             near.depth()));
+        }
+        if (near.chassis().equals(Chassis.HAULER)) {
+            Chassis hauler = Chassis.HAULER;
+            return and(
+                    about,
+                    Component.translatable(
+                            "screen.deepcharter.hangar.about.restore_hauler",
+                            hauler.seats(),
+                            hauler.tierCap(),
+                            hauler.boreWidth(),
+                            hauler.boreHeight(),
+                            Math.round((1f - HaulerTuning.DEFAULT.oreWeightShare()) * 100)));
         }
         if (!near.chassis().equals(Chassis.BADGER)) {
             return about;

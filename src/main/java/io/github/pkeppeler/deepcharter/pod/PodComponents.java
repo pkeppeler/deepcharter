@@ -127,7 +127,7 @@ public final class PodComponents {
     /** The lore mark of a pod, saved and not synced: only the server reads it. */
     public static final AttachmentType<Versioned<PodLore>> LORE = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_lore"),
-            builder -> builder.persistent(Versioned.codec(PodLore.VERSION, PodLore.BODY))
+            builder -> builder.persistent(Versioned.codec(PodLore.VERSION, PodLore.BODY, PodLore.BEFORE))
                     .initializer(() -> Versioned.of(PodLore.NONE)));
 
     /** The stats of each track. The other tracks move none: they are read through {@link #effectiveTier}. */
@@ -218,30 +218,38 @@ public final class PodComponents {
         });
     }
 
-    /** Server only: marks the pod as the wreck that holds {@link Serials#FAMOUS_PROSPECTOR}, for {@link #registerLoreWreck}. */
-    public static void markFamousProspector(PodEntity pod) {
+    /**
+     * Server only: marks the pod as the wreck of lore that {@code serial} is kept for ({@link Serials#FAMOUS_PROSPECTOR},
+     * {@link Serials#FAMOUS_HAULER}), for {@link #registerLoreWreck}.
+     */
+    public static void markLore(PodEntity pod, String serial) {
         requireServer(pod);
-        Versioned.modifyOrThrow(pod, LORE, lore -> PodLore.FAMOUS_PROSPECTOR);
+        Versioned.modifyOrThrow(pod, LORE, lore -> new PodLore(Optional.of(serial)));
     }
 
-    /** True for the wreck marked by {@link #markFamousProspector} that no restore has registered yet. Unreadable lore reads as false (logged once). */
+    /** The serial kept for a wreck marked by {@link #markLore} that no restore has registered yet. Unreadable lore reads as none (logged once). */
+    public static Optional<String> loreSerial(PodEntity pod) {
+        return Versioned.readable(pod, LORE).flatMap(PodLore::serial);
+    }
+
+    /** True for the story Prospector's wreck, which the Notes lead to, until a restore registers it. */
     public static boolean isFamousProspector(PodEntity pod) {
-        return Versioned.readable(pod, LORE).map(PodLore::famousProspector).orElse(false);
+        return loreSerial(pod).filter(Serials.FAMOUS_PROSPECTOR::equals).isPresent();
     }
 
     /**
-     * Server only: registers the marked wreck to {@code owner} under {@link Serials#FAMOUS_PROSPECTOR} and clears the mark. Throws
-     * for a pod that is not the marked wreck or is registered already, and on a second claim of the number on any pod.
+     * Server only: registers the marked wreck to {@code owner} under the serial kept for it and clears the mark. Throws
+     * for a pod that is no marked wreck or is registered already, and on a second claim of the number on any pod.
      */
     public static void registerLoreWreck(PodEntity pod, CharterId owner) {
         MinecraftServer server = requireServer(pod);
-        if (!Versioned.orThrow(pod, LORE).famousProspector()) {
-            throw new IllegalStateException(
-                    "pod " + pod.getUUID() + " is not the wreck that holds " + Serials.FAMOUS_PROSPECTOR);
-        }
+        String serial = Versioned.orThrow(pod, LORE)
+                .serial()
+                .orElseThrow(() ->
+                        new IllegalStateException("pod " + pod.getUUID() + " is a wreck that no serial is kept for"));
         requireUnregistered(pod);
-        Serials.get(server).claimFamousProspector();
-        change(pod, state -> new State(Optional.of(new Registration(owner, Serials.FAMOUS_PROSPECTOR)), state.parts()));
+        Serials.get(server).claim(serial);
+        change(pod, state -> new State(Optional.of(new Registration(owner, serial)), state.parts()));
         Versioned.modifyOrThrow(pod, LORE, lore -> PodLore.NONE);
         PodEvents.REGISTERED.invoker().onRegistered(pod, owner);
     }
@@ -429,7 +437,8 @@ public final class PodComponents {
         for (ComponentTrack track : AXES.keySet()) {
             result = withPart(result, track, effectiveTier(pod, track));
         }
-        return result;
+        return result.withOreWeightShare(result.oreWeightShare()
+                * UpgradeTuning.DEFAULT.oreWeightShare(effectiveTier(pod, ComponentTrack.CARGO_BAY)));
     }
 
     /**

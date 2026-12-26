@@ -137,10 +137,10 @@ sealed interface Buy {
             return Entries.of("restore/" + chassis.id());
         }
 
-        /** Where its wreck lies (SPEC section 7). */
+        /** Where its wreck lies (SPEC section 7): in the layer the chassis before it is built for. */
         @Override
         public int fromLayer() {
-            return chassis.equals(Chassis.PROSPECTOR) ? 2 : 3;
+            return chassis.tierCap() - 1;
         }
     }
 
@@ -178,16 +178,39 @@ sealed interface Buy {
     /** The main parts: a layer's best pod has each at the best tier that its chassis takes. */
     List<ComponentTrack> CORE = FIRST;
 
-    /** True when a pilot who works {@code layer} in its own pod can want it. */
+    /**
+     * True when a pilot who works {@code layer} can want it: a part for its own pod, or in the last built layer for the
+     * pod whose wreck lies there too, since nobody takes that one deeper yet (#2550).
+     */
     default boolean buyableIn(int layer) {
         Chassis pod = CaveSurvey.podOf(layer);
+        Chassis best = layer < CampaignBands.lastLayer() ? pod : bestThere();
         return layer >= fromLayer()
                 && switch (this) {
-                    case Part part -> pod.takes(part.track()) && pod.tierCap() >= part.tier();
+                    case Part part -> best.takes(part.track()) && best.tierCap() >= part.tier();
                     case Suit suit -> true;
                     case Tool tool -> true;
                     case Restore restore -> restore.chassis().tierCap() == pod.tierCap() + 1;
                 };
+    }
+
+    /** The best pod of the last built layer: the one whose wreck lies in it, or its own when none does. */
+    static Chassis bestThere() {
+        Chassis pod = CaveSurvey.podOf(CampaignBands.lastLayer());
+        return Chassis.all().stream()
+                .filter(chassis -> chassis.tierCap() == pod.tierCap() + 1)
+                .findFirst()
+                .orElse(pod);
+    }
+
+    /**
+     * (A) True for a part that only a pod for a layer not built yet takes. It takes nobody deeper today, so a pilot who
+     * buys only what does leaves it: with the main parts alone the hull ends their dives in layer 4, and more engine or
+     * hold is only more weight to be hurt with. One who buys everything wants it, and it has to pay for itself there.
+     */
+    default boolean isAheadOfTheLayers() {
+        return this instanceof Part part
+                && part.tier() > CaveSurvey.podOf(CampaignBands.lastLayer()).tierCap();
     }
 
     /** True when a pilot in any built layer can want it. */

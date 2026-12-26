@@ -256,6 +256,14 @@ class HymnLengthTest(unittest.TestCase):
         made = [ticks_played(f"hymn/{name}") for name in ("colony", "layer_1", "layer_2")]
         self.assertEqual(made, ticks)
 
+    def test_the_game_knows_how_long_the_convoys_hymn_plays(self):
+        # ConvoyHymn sings the next round only once this one is over (#2550): it counts WreckTuning.convoyHymnTicks.
+        java = (SOUND_TUNING.parents[1] / "wreck/WreckTuning.java").read_text()
+        fields = re.search(r"record WreckTuning\((.*?)\)\s*\{", java, re.S).group(1)
+        names = [part.split()[-1] for part in fields.split(",")]
+        values = re.split(r",(?![^(]*\))", re.search(r"new WreckTuning\((.*?)\);", java, re.S).group(1))
+        self.assertEqual(ticks_played("hymn/convoy"), int(values[names.index("convoyHymnTicks")]))
+
     def test_the_game_knows_how_long_the_chapter_phrase_plays(self):
         # The chapter phrase follows the hymns' rule (#1267): HymnMoments counts SoundTuning.chapterPhraseTicks, which must match the file.
         ticks = tuning("chapterPhraseTicks")

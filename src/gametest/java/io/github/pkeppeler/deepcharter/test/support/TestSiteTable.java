@@ -47,6 +47,10 @@ final class TestSiteTable {
         claim("BadgerChassisTest", 1, 20993, 21039, 2993, 3007);
         // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.
         claim("BadgerChassisTest", 3, -208, 207, -208, 207);
+        // Convoy Nine and the node under its head: a line of layer 4 up to about 200 blocks long from a head up to 192
+        // out.
+        claim("ConvoyNineTest", 4, -416, 415, -416, 415);
+        exempt("HaulerChassisTest", "only in the test structure");
 
         claim("PadLandingTest", 1, 8251, 8269, 9491, 9509);
         // The halls at the floors of layers 1, 3 and the last, and the rock a Badger bores on into.
@@ -688,6 +692,7 @@ final class TestSiteTable {
         row("ChassisChecks", 1, 10992, 11008, 48, 10, 8992, 9008);
         row("ChassisChecks", 1, 11992, 12008, 48, 10, 8992, 9008);
         row("ChassisChecks", 1, 12992, 13008, 48, 10, 8992, 9008);
+        row("ChassisChecks", 1, 13992, 14008, 48, 10, 8992, 9008);
 
         claim("StructureLightBorderTest", 1, 15456, 15503, 15456, 15519);
         claim("StructureLightBorderTest", 1, 18464, 18527, 15584, 15647);

@@ -10,14 +10,39 @@ import java.util.List;
  * @param locatorOwnAndUnownedTiers the locator tiers that find only the wrecks of the pod's own charter and nobody's;
  *     the tiers above find any, and read its hold
  * @param locatorScanTicks ticks between two readings of a locator
+ * @param convoyTicks ticks between two looks at the head of Convoy Nine (#2550)
+ * @param convoyNear a player this near the head, in blocks, has the Hauler set there: past the locator's first tier
+ * @param convoyUnseen a later Hauler is set only with nobody this near the head, past where the road's water hides it
+ * @param convoyFloor rows of the Drowned Road's floor over the zone's lowest, about: what a locator says of a head
+ *     nobody has been to
+ * @param convoyAnswers a ping this near the head, in blocks across, is answered with the hymn
+ * @param convoyHymnNear a player this near the head hears the hymn from it with no sonar
+ * @param convoyHymnTicks how long the hymn plays, which must match its file (test_soundgen.py)
+ * @param convoyRestTicks ticks of quiet between two rounds of it at the head
  */
-public record WreckTuning(List<Integer> locatorRanges, int locatorOwnAndUnownedTiers, int locatorScanTicks) {
-    public static final WreckTuning DEFAULT = new WreckTuning(List.of(128, 256), 1, 20);
+public record WreckTuning(
+        List<Integer> locatorRanges,
+        int locatorOwnAndUnownedTiers,
+        int locatorScanTicks,
+        int convoyTicks,
+        double convoyNear,
+        double convoyUnseen,
+        int convoyFloor,
+        int convoyAnswers,
+        double convoyHymnNear,
+        int convoyHymnTicks,
+        int convoyRestTicks) {
+    public static final WreckTuning DEFAULT =
+            new WreckTuning(List.of(128, 256), 1, 20, 20, 128, 48, 10, 192, 48, 332, 200);
 
     public WreckTuning {
         locatorRanges = List.copyOf(locatorRanges);
         if (locatorScanTicks < 1) {
             throw new IllegalArgumentException("a locator reads at least every tick, got " + locatorScanTicks);
+        }
+        if (convoyTicks < 1 || !(convoyUnseen < convoyNear)) {
+            throw new IllegalArgumentException(
+                    "a Hauler is set out of sight of a player who is near: " + convoyUnseen + " against " + convoyNear);
         }
     }
 

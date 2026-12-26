@@ -11,9 +11,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -26,13 +31,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * {@link #NOTE} is the Note's number (N07 is 7), so the world stores nothing more than a block. A number with no text yet shows
  * a message and files nothing. Where the blocks stand is level design (#79).
  */
-public final class NoteBlock extends Block {
+public final class NoteBlock extends Block implements SimpleWaterloggedBlock {
     public static final IntegerProperty NOTE = IntegerProperty.create("note", 1, Notes.MAX_NUMBER);
+    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     private static final VoxelShape SHAPE = Shapes.box(0.125, 0, 0.125, 0.875, 0.0625, 0.875);
 
     NoteBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(NOTE, 1));
+        registerDefaultState(stateDefinition.any().setValue(NOTE, 1).setValue(WATERLOGGED, false));
     }
 
     /** The state of the block for Note number {@code number}. */
@@ -40,9 +46,19 @@ public final class NoteBlock extends Block {
         return HandbookRegistry.NOTE.defaultBlockState().setValue(NOTE, number);
     }
 
+    /** {@link #stateOf} for a Note that lies in still water (#2550): the sheet is wet and can still be read. */
+    public static BlockState underWater(int number) {
+        return stateOf(number).setValue(WATERLOGGED, true);
+    }
+
+    @Override
+    protected FluidState getFluidState(BlockState state) {
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(NOTE);
+        builder.add(NOTE, WATERLOGGED);
     }
 
     @Override

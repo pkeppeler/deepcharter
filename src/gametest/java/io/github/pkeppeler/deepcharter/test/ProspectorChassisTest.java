@@ -617,7 +617,7 @@ public class ProspectorChassisTest {
                             FoundingMoleHangarTest.charterOf(helper, owner).id();
                     PodEntity wreck = prospectorWreck(helper);
                     wreck.setCustomName(Component.literal("PROSPECTOR-0002"));
-                    PodComponents.markFamousProspector(wreck);
+                    PodComponents.markLore(wreck, Serials.FAMOUS_PROSPECTOR);
                     FoundingMoleHangarTest.deposit(helper, owner, FoundingMoleHangarTest.RICH);
                     FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS + 1);
                     expect(helper, !fired(helper, charter), "T17 has not fired yet");
@@ -698,7 +698,7 @@ public class ProspectorChassisTest {
                     FoundingMoleHangarTest.deposit(helper, owner, 2 * PRICE);
                     FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, 2 * CATALYSTS);
                     PodEntity holder = prospectorWreck(helper);
-                    PodComponents.markFamousProspector(holder);
+                    PodComponents.markLore(holder, Serials.FAMOUS_PROSPECTOR);
                     FoundingMoleHangarTest.expectDone(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
@@ -712,7 +712,7 @@ public class ProspectorChassisTest {
                             "the control wreck holds PROSPECTOR-0002");
 
                     PodEntity second = prospectorWreck(helper);
-                    PodComponents.markFamousProspector(second);
+                    PodComponents.markLore(second, Serials.FAMOUS_PROSPECTOR);
                     long account = FoundingMoleHangarTest.balance(helper, owner);
                     int pack = FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM);
                     expect(
@@ -750,7 +750,7 @@ public class ProspectorChassisTest {
     @GameTest
     public void theLoreMarkSurvivesSaveAndLoad(GameTestHelper helper) {
         PodEntity wreck = helper.spawn(PodRegistry.PROSPECTOR, 2, 2, 2);
-        PodComponents.markFamousProspector(wreck);
+        PodComponents.markLore(wreck, Serials.FAMOUS_PROSPECTOR);
         ServerLevel level = helper.getLevel();
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         wreck.saveWithoutId(output);
@@ -792,7 +792,7 @@ public class ProspectorChassisTest {
                             PodComponents.registration(unmarked).isEmpty(),
                             "the refused registration left the wreck unowned");
                     PodEntity marked = prospectorWreck(helper);
-                    PodComponents.markFamousProspector(marked);
+                    PodComponents.markLore(marked, Serials.FAMOUS_PROSPECTOR);
                     PodComponents.registerLoreWreck(marked, charter);
                     expect(
                             helper,
@@ -805,7 +805,7 @@ public class ProspectorChassisTest {
                             helper,
                             () -> PodComponents.registerLoreWreck(marked, charter),
                             "registering the lore serial a second time");
-                    PodComponents.markFamousProspector(unmarked);
+                    PodComponents.markLore(unmarked, Serials.FAMOUS_PROSPECTOR);
                     expectThrows(
                             helper,
                             () -> PodComponents.registerLoreWreck(unmarked, charter),

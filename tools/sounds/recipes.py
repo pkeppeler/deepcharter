@@ -238,6 +238,33 @@ def hymn_layer_2():
     return _hymn(2499, HYMNS["layer_2"])
 
 
+def hymn_convoy():
+    """Convoy Nine (#2550): five voices on the hymn, each a little late and a little off the others, through water. They have sung it for 38
+    years and are in no hurry. Played at the convoy's head, so it is mono."""
+    rng = random.Random(2550)
+    beat = 1.15
+    count = dsp.seconds(sum(beats for _, beats in HYMN) * beat + 1.0)
+    out = [0.0] * count
+    # Two men, two women an octave over them, and one between: each a hum with few overtones.
+    for octave, level in ((0, 1.0), (0, 0.8), (1, 0.45), (1, 0.4), (0, 0.7)):
+        late = rng.uniform(0.0, 0.16)
+        off = rng.uniform(-22, 22)
+        shake = [0.004 * v for v in dsp.sine(count, rng.uniform(4.2, 5.4), rng.uniform(0, 6))]
+        at = late
+        for step, beats in HYMN:
+            freq = A3 * math.pow(2, octave + (step * 100 + off + rng.uniform(-9, 9)) / 1200) / 2
+            start = dsp.seconds(at)
+            span = min(dsp.seconds(beats * beat + 0.25), count - start)
+            phases = dsp.phase_of([freq * (1 + shake[start + i]) for i in range(span)])
+            for i, p in enumerate(phases):
+                hum = math.sin(p) + 0.5 * math.sin(2 * p) + 0.3 * math.sin(3 * p) + 0.12 * math.sin(4 * p)
+                out[start + i] += level * hum * min(1.0, i / dsp.seconds(0.22)) * min(1.0, (span - i) / dsp.seconds(0.4))
+            at += beats * beat
+    soft = dsp.filt(dsp.scale(out, 0.2), "lp", 900, 0.7)
+    sung = dsp.reverb(dsp.fade(soft, 0.1, 0.5), 3.5, 0.45)
+    return dsp.normalize(Clip(sung, list(sung)), 0.6)
+
+
 def hymn_chapter():
     """A handbook chapter is done: the hymn's first three notes on the colony reed, rising and held on the step where the whole motif
     stalls, with a shorter room, so it is over in a little over four seconds."""
@@ -1640,6 +1667,7 @@ RECIPES = {
     "hymn/layer_1": hymn_layer_1,
     "hymn/layer_2": hymn_layer_2,
     "hymn/chapter": hymn_chapter,
+    "hymn/convoy": hymn_convoy,
     "pod/engine_idle_loop": engine_idle,
     "pod/engine_drive_loop": engine_drive,
     "pod/engine_drill_side_loop": engine_drill_side,
@@ -1731,6 +1759,7 @@ RECIPES = {
 # recipe makes a Clip whose two channels are the same.
 MONO = frozenset(
     {
+        "hymn/convoy",
         "continuity/lamp_out",
         "light/out",
         "pod/coolant_quench",

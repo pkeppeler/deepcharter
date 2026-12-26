@@ -1,4 +1,13 @@
 {
+  "block.deepcharter.drowned_pod": "Drowned Pod",
+  "block.deepcharter.lymphium_node": "Lymphium Node",
+  "item.deepcharter.lymphium": "Lymphium",
+  "message.deepcharter.convoy.answer": "Voices answer the ping: a hymn, %s m %s",
+  "message.deepcharter.convoy.sealed": "Sealed from the inside. The lamp is still lit.",
+  "message.deepcharter.lymphium.carried": "You carry Lymphium already: a Hauler takes one",
+  "message.deepcharter.lymphium.closed": "It closes. Your charter has had its Hauler",
+  "message.deepcharter.lymphium.pack_full": "Your pack is full: free a slot for the Lymphium",
+  "message.deepcharter.lymphium.taken": "Lymphium, for a Hauler. Take it to the HANGAR",
   "block.deepcharter.basalt_core": "Basalt Core",
   "block.deepcharter.siltstone": "Siltstone",
   "block.deepcharter.black_shale": "Black Shale",

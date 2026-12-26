@@ -555,7 +555,8 @@ public final class LaterStart {
                         "the world refused a " + rig.chassis().id()));
         ObjectiveMemory.practised(player, Optional.of(mole.get().getUUID()));
         data.fitted(id);
-        if (rig.chassis().equals(Chassis.BADGER)) {
+        // A crew in a Hauler came down in the Badger before it (#2550), so its shrine is empty too.
+        if (rig.chassis().equals(Chassis.BADGER) || rig.chassis().equals(Chassis.HAULER)) {
             data.setBadger();
         }
         boolean inBay = pod.getX() < bay.get().getX() + APRON_EAST / 2.0;

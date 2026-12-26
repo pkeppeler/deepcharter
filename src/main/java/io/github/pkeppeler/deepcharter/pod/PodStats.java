@@ -32,6 +32,7 @@ import net.minecraft.resources.Identifier;
  * @param crustHullDamage         hull lost for each crust slab bored
  * @param alignSpeed              blocks per tick the pod slides to centre itself in its bore
  * @param cargoSlots              how many ore the bay holds
+ * @param oreWeightShare          the share of the hold's weight that is on the rotor: the bay's frame bears the rest
  * @param tankLitres              the size of the tank; fuel is a percentage of it
  * @param idleLitresPerSecond     fuel burned standing still
  * @param movingLitresPerSecond   fuel burned driving or climbing
@@ -49,6 +50,7 @@ public record PodStats(
         float crustHullDamage,
         float alignSpeed,
         int cargoSlots,
+        float oreWeightShare,
         float tankLitres,
         float idleLitresPerSecond,
         float movingLitresPerSecond,
@@ -91,6 +93,7 @@ public record PodStats(
         if (cargoSlots < 0) {
             throw new IllegalArgumentException("pod stat cargoSlots must not be negative, got " + cargoSlots);
         }
+        requirePositive("oreWeightShare", oreWeightShare);
         requirePositive("tankLitres", tankLitres);
         requireNotNegative("idleLitresPerSecond", idleLitresPerSecond);
         requireNotNegative("movingLitresPerSecond", movingLitresPerSecond);
@@ -120,6 +123,7 @@ public record PodStats(
                 drill.crustHullDamage(),
                 (float) drill.alignSpeed(),
                 tuning.cargo().slots(),
+                1f,
                 fuel.tankLitres(),
                 fuel.idleLitresPerSecond(),
                 fuel.movingLitresPerSecond(),
@@ -139,6 +143,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -158,6 +163,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -177,6 +183,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -196,6 +203,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -215,6 +223,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -236,6 +245,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -257,6 +267,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -276,6 +287,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -297,6 +309,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -316,6 +329,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -335,12 +349,35 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
                 drillingLitresPerSecond);
     }
 
+    public PodStats withOreWeightShare(float oreWeightShare) {
+        return new PodStats(
+                maxHull,
+                horizontalSpeed,
+                enginePower,
+                thrustAcceleration,
+                maxClimbSpeed,
+                hardLandingSpeed,
+                hullDamagePerSpeed,
+                ticksPerHardness,
+                crustHullDamage,
+                alignSpeed,
+                cargoSlots,
+                oreWeightShare,
+                tankLitres,
+                idleLitresPerSecond,
+                movingLitresPerSecond,
+                drillingLitresPerSecond);
+    }
+
+    // test-seam: ADR 0010 names the withers as how a MODIFY listener derives its copy (stats.withEnginePower(...)), so
+    // the set stays whole, one per stat
     public PodStats withTankLitres(float tankLitres) {
         return new PodStats(
                 maxHull,
@@ -354,6 +391,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -375,6 +413,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -394,6 +433,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
@@ -413,6 +453,7 @@ public record PodStats(
                 crustHullDamage,
                 alignSpeed,
                 cargoSlots,
+                oreWeightShare,
                 tankLitres,
                 idleLitresPerSecond,
                 movingLitresPerSecond,
