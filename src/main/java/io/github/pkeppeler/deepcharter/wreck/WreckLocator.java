@@ -213,7 +213,7 @@ public final class WreckLocator {
                         own,
                         PodComponents.registration(wreck).map(PodComponents.Registration::owner),
                         WreckSightings.Sighting.unclaimable(wreck));
-                if (whose != Whose.NOBODY || !onAnotherCrewsCable(level, own, wreck)) {
+                if (whose != Whose.NOBODY || !onAnotherCrewsCable(server, own, wreck)) {
                     nearest.consider(
                             wreck.blockPosition(),
                             whose,
@@ -247,16 +247,13 @@ public final class WreckLocator {
      * a wreck brings nothing in, and may keep the cable for good. A wreck that is not loaded has no cable on record, so
      * it is not asked.
      */
-    private static boolean onAnotherCrewsCable(ServerLevel level, Optional<CharterId> own, PodEntity wreck) {
-        return PodTowing.towerId(wreck)
-                // entity-query: a tower that is not loaded has no crew to read, and showing the wreck gates nothing
-                .map(level::getEntity)
-                .filter(tower -> tower instanceof PodEntity pod
-                        && !Wrecks.isWreck(pod)
+    private static boolean onAnotherCrewsCable(MinecraftServer server, Optional<CharterId> own, PodEntity wreck) {
+        return PodTowing.tower(wreck)
+                .filter(tower -> !Wrecks.isWreck(tower)
                         && whose(
-                                        level.getServer(),
+                                        server,
                                         own,
-                                        PodComponents.registration(pod).map(PodComponents.Registration::owner),
+                                        PodComponents.registration(tower).map(PodComponents.Registration::owner),
                                         false)
                                 == Whose.OTHER)
                 .isPresent();
