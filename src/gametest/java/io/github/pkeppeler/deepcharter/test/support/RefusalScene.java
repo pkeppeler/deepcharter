@@ -83,7 +83,8 @@ public final class RefusalScene {
                 client -> button(client, label).orElseThrow().getMessage().getString()));
     }
 
-    private static Optional<Button> button(Minecraft client, String label) {
+    /** The first live button whose label starts with {@code label}. */
+    public static Optional<Button> button(Minecraft client, String label) {
         return ClientChecks.buttons(screen(client)).stream()
                 .filter(button ->
                         button.active && button.getMessage().getString().startsWith(label))
@@ -98,17 +99,17 @@ public final class RefusalScene {
                 client -> "the page says " + drawn(client));
     }
 
-    /** What the page draws in the refusal's colour, its rows joined. */
+    /** What the page draws in the refusal's colour, its rows joined, with the pointer where it is. */
     public static String refusals(Minecraft client) {
         int colour = CrtTuning.current().refusalColor();
-        return DrawnText.of(screen(client)).stream()
+        return DrawnText.atCursor(screen(client)).stream()
                 .filter(line -> line.color() == colour)
                 .map(DrawnText.Drawn::text)
                 .collect(Collectors.joining(" "));
     }
 
     public static List<String> drawn(Minecraft client) {
-        return DrawnText.of(screen(client)).stream().map(DrawnText.Drawn::text).toList();
+        return DrawnText.atCursor(screen(client)).stream().map(DrawnText.Drawn::text).toList();
     }
 
     public static Screen screen(Minecraft client) {

@@ -10,19 +10,28 @@ import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
+import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
+import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -45,6 +54,7 @@ public class RefusalOnScreenClientTest implements FabricClientGameTest {
             theContractTerminalSaysTheNameIsTaken(context, server, at);
             UUID pod = server.computeOnServer(RefusalScene::charterWithAPod);
             thePumpSaysThePackIsFull(context, server, at);
+            theTipOfThePressedRowKeepsOffTheRefusal(context, server, at);
             theUpgradeTerminalSaysThePodIsGone(context, server, at, pod);
             theOreProcessorSaysThereIsNothingToSell(context, server, at);
             // From here the crew has spent the account.
@@ -114,6 +124,65 @@ public class RefusalOnScreenClientTest implements FabricClientGameTest {
         server.runOnServer(world -> RefusalScene.player(world).getInventory().clearContent());
         RefusalScene.press(context, "TANK $");
         awaitNoRefusal(context, "Your inventory is full");
+    }
+
+    /**
+     * In the narrowest GUI a row's tip takes the greeting's place. The pointer still rests on the row just pressed, and
+     * its tip must not hide why the press was refused; another row's tip shows again.
+     */
+    private static void theTipOfThePressedRowKeepsOffTheRefusal(
+            ClientGameTestContext context, TestServerContext server, BlockPos at) {
+        context.getInput().resizeWindow(640, 480);
+        try {
+            RefusalScene.open(context, server, at, TerminalTypes.FUEL_PUMP, FuelPumpScreen.class);
+            server.runOnServer(RefusalScene::fillPack);
+            pointAt(context, "TANK $");
+            ClientWait.until(
+                    context,
+                    "the tip over the greeting's place",
+                    client -> !strangersInTheRoom(client).isEmpty(),
+                    client -> "no tip there");
+            RefusalScene.press(context, "TANK $");
+            RefusalScene.awaitRefusal(context, "Your inventory is full");
+            require(
+                    context.computeOnClient(client -> strangersInTheRoom(client))
+                            .isEmpty(),
+                    "the pressed row's tip covers the refusal: "
+                            + context.computeOnClient(client -> strangersInTheRoom(client)));
+            pointAt(context, "CAN $");
+            ClientWait.until(
+                    context,
+                    "another row's tip",
+                    client -> !strangersInTheRoom(client).isEmpty(),
+                    client -> "no tip");
+            server.runOnServer(
+                    world -> RefusalScene.player(world).getInventory().clearContent());
+            context.setScreen(() -> null);
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+        }
+    }
+
+    private static void pointAt(ClientGameTestContext context, String label) {
+        double[] middle = context.computeOnClient(client -> {
+            Button button = RefusalScene.button(client, label).orElseThrow();
+            return new double[] {button.getX() + button.getWidth() / 2.0, button.getY() + button.getHeight() / 2.0};
+        });
+        ClientCursor.moveTo(context, middle[0], middle[1]);
+    }
+
+    /** The lines in the refusal's room that are neither the greeting nor a refusal: a tip's. */
+    private static List<String> strangersInTheRoom(Minecraft client) {
+        TerminalViewScreen page = (TerminalViewScreen) RefusalScene.screen(client);
+        AboutTip.Rect room = page.refusalRoom();
+        int refusal = CrtTuning.current().refusalColor();
+        return DrawnText.atCursor(page).stream()
+                .filter(line -> line.color() != refusal
+                        && !page.typewriter().text().contains(line.text())
+                        && ClientChecks.overlaps(
+                                line.box(), new ClientChecks.Box(room.x(), room.y(), room.width(), room.height())))
+                .map(DrawnText.Drawn::text)
+                .toList();
     }
 
     private static void theUpgradeTerminalSaysThePodIsGone(
