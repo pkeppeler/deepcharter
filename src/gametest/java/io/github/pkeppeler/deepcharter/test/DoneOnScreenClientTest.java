@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DoneScene;
 import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -69,6 +70,7 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
 
             aClosedPageLeavesItToTheActionBar(context, places);
             aPageOpenedSinceThePressDoesNotSayIt(context, places);
+            anAnswerIsNotDrawnOnAPageThatPressedSince(context, places);
             aPageOpenedSinceThePressStillSaysARefusal(context, places);
             context.setScreen(() -> null);
         }
@@ -94,8 +96,8 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
         DoneScene.open(context, places.console());
         context.runOnClient(client -> {
             client.gui.hud.setOverlayMessage(Component.empty(), false);
-            TerminalScreens.press(
-                    new TerminalActionPayload(places.console(), HangarTerminal.BUY_TUG, new CompoundTag()));
+            TerminalScreens.press(new TerminalActionPayload(
+                    places.console(), Optional.empty(), HangarTerminal.BUY_TUG, new CompoundTag()));
             TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
             client.gui.setScreen(TerminalScreens.create(pressed.view()));
         });
@@ -108,8 +110,8 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             ClientGameTestContext context, DoneScene.Places places) {
         DoneScene.open(context, places.console());
         context.runOnClient(client -> {
-            TerminalScreens.press(
-                    new TerminalActionPayload(places.console(), HangarTerminal.TAKE_MOLE, new CompoundTag()));
+            TerminalScreens.press(new TerminalActionPayload(
+                    places.console(), Optional.empty(), HangarTerminal.TAKE_MOLE, new CompoundTag()));
             TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
             client.gui.setScreen(TerminalScreens.create(pressed.view()));
         });
@@ -122,6 +124,26 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
                 "the tug's line on the action bar",
                 client -> actionBar(client).startsWith("Tug "),
                 client -> "the action bar says '" + actionBar(client) + "'");
+    }
+
+    /**
+     * A second press, from a page opened after the first and before its answer: the first answer is still not that
+     * page's (#2518). The second is done and says nothing.
+     */
+    private static void anAnswerIsNotDrawnOnAPageThatPressedSince(
+            ClientGameTestContext context, DoneScene.Places places) {
+        DoneScene.open(context, places.console());
+        context.runOnClient(client -> {
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
+            TerminalScreens.press(new TerminalActionPayload(
+                    places.console(), Optional.empty(), HangarTerminal.BUY_TUG, new CompoundTag()));
+            TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
+            client.gui.setScreen(TerminalScreens.create(pressed.view()));
+            TerminalScreens.press(new TerminalActionPayload(
+                    places.console(), Optional.empty(), HangarTerminal.CANCEL_SCRAP, new CompoundTag()));
+        });
+        awaitTugOnTheActionBar(context);
+        require(line(context).isEmpty(), "the page that pressed since says " + line(context));
     }
 
     /** Presses {@code button}, and waits for {@code words} on the page, which the action bar does not get too. */
@@ -147,8 +169,8 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
         DoneScene.open(context, places.console());
         context.runOnClient(client -> {
             client.gui.hud.setOverlayMessage(Component.empty(), false);
-            ClientPlayNetworking.send(
-                    new TerminalActionPayload(places.console(), HangarTerminal.BUY_TUG, new CompoundTag()));
+            ClientPlayNetworking.send(new TerminalActionPayload(
+                    places.console(), Optional.empty(), HangarTerminal.BUY_TUG, new CompoundTag()));
             client.gui.setScreen(null);
         });
         awaitTugOnTheActionBar(context);

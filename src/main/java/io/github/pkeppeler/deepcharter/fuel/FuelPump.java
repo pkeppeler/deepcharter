@@ -55,8 +55,8 @@ public final class FuelPump {
     private FuelPump() {}
 
     static void init() {
-        TerminalActions.register(TerminalTypes.FUEL_PUMP, BUY, OutpostAccess.guarded(FuelPump::buy));
-        TerminalActions.register(TerminalTypes.FUEL_PUMP, FILL, OutpostAccess.guarded(FuelPump::fill));
+        TerminalActions.registerOnPod(TerminalTypes.FUEL_PUMP, BUY, OutpostAccess.guarded(FuelPump::buy));
+        TerminalActions.registerOnPod(TerminalTypes.FUEL_PUMP, FILL, OutpostAccess.guarded(FuelPump::fill));
         PodPick.register(TerminalTypes.FUEL_PUMP);
         TerminalWares.register(TerminalTypes.FUEL_PUMP, BUY, ware(BUY), "screen.deepcharter.fuel_pump.about.buy");
         TerminalWares.register(TerminalTypes.FUEL_PUMP, FILL, ware(FILL), "screen.deepcharter.fuel_pump.about.fill");
@@ -119,7 +119,7 @@ public final class FuelPump {
         if (charter.isEmpty()) {
             return Optional.of(CharterRefusal.NOT_ON_A_CHARTER.message());
         }
-        Optional<PodEntity> parked = PodPick.served(context.player(), context.pos(), context.charter());
+        Optional<PodEntity> parked = context.pod();
         if (parked.isEmpty()) {
             return Optional.of(Component.translatable("message.deepcharter.fuel.no_pod"));
         }

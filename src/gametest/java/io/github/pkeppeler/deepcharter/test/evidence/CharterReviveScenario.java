@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContractShown;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -77,8 +78,8 @@ public class CharterReviveScenario extends EvidenceScenario {
             // A request for a charter the player was never in, as a hand-made packet would send it.
             CompoundTag args = new CompoundTag();
             args.putString(ContractActions.NAME_KEY, THEIRS);
-            context.runOnClient(client ->
-                    ClientPlayNetworking.send(new TerminalActionPayload(terminal, ContractActions.REVIVE, args)));
+            context.runOnClient(client -> ClientPlayNetworking.send(
+                    new TerminalActionPayload(terminal, Optional.empty(), ContractActions.REVIVE, args)));
             awaitState(context, open -> open.refusal().isPresent());
             hold(context);
             clearToasts(context);

@@ -21,17 +21,14 @@ import org.jspecify.annotations.Nullable;
 public final class TerminalScreens {
     private static final Map<TerminalType, Function<TerminalView, ? extends Screen>> ONLINE = new HashMap<>();
 
-    /** The page that was open at the latest press, until a terminal is next opened. */
-    private static Optional<Screen> pressedOn = Optional.empty();
-
     private TerminalScreens() {}
 
     /**
-     * Sends a page's press. Every page presses through here, so that what it did is not said on a page opened since
-     * (#2534). Call on the client thread.
+     * Sends a page's press. Every page presses through here, so that each answer is known for the page it was pressed
+     * on, and its line is not drawn on another (#2534). Call on the client thread.
      */
     public static void press(TerminalActionPayload press) {
-        pressedOn = Optional.ofNullable(Minecraft.getInstance().gui.screen());
+        TerminalPresses.sent(press, Minecraft.getInstance().gui.screen());
         ClientPlayNetworking.send(press);
     }
 
@@ -57,8 +54,11 @@ public final class TerminalScreens {
      */
     static void show(TerminalView view) {
         Minecraft client = Minecraft.getInstance();
+        Optional<Screen> pressedOn = Optional.empty();
         if (view.opens()) {
-            pressedOn = Optional.empty();
+            TerminalPresses.opened();
+        } else {
+            pressedOn = TerminalPresses.answered();
         }
         if (client.gui.screen() instanceof TerminalViewScreen open && open.accepts(view)) {
             if (pressedOn.isEmpty() || pressedOn.get() == open) {
