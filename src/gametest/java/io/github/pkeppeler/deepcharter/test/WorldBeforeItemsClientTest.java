@@ -28,8 +28,7 @@ public class WorldBeforeItemsClientTest implements FabricClientGameTest {
         expectRefused("runTest before ClientTestLog.start", beforeTheStartLine);
         expectRefused("a helper's static initializer", refusal(() -> LateHolder.STACK));
         expectRefused("the gametest thread", refusal(Items.DIRT::getDefaultInstance));
-        context.runOnClient(client ->
-                expectRefused("the client thread", refusal(() -> new ItemStack(Items.DIRT))));
+        context.runOnClient(client -> expectRefused("the client thread", refusal(() -> new ItemStack(Items.DIRT))));
     }
 
     /** What building the stack threw, as text with its cause, or "nothing" when it was built. */

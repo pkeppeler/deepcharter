@@ -15,7 +15,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ClientGameTestRunnerMixin {
     @Inject(method = "setupInitialGameTestState", at = @At("TAIL"))
     private static void deepcharter$armBeforeTheClassIsCreated(CallbackInfo ci) {
-        WorldBeforeItems.begin(
-                FabricClientGameTestRunner.currentlyRunningGameTest.getDefinition());
+        WorldBeforeItems.begin(FabricClientGameTestRunner.currentlyRunningGameTest.getDefinition());
     }
 }
