@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -32,7 +31,7 @@ public final class CoolantPump {
     private CoolantPump() {}
 
     static void init() {
-        TerminalActions.register(TerminalTypes.FUEL_PUMP, LOAD, OutpostAccess.guarded(CoolantPump::load));
+        TerminalActions.registerOnPod(TerminalTypes.FUEL_PUMP, LOAD, OutpostAccess.guarded(CoolantPump::load));
         TerminalWares.register(
                 TerminalTypes.FUEL_PUMP,
                 LOAD,
@@ -56,7 +55,7 @@ public final class CoolantPump {
         if (charter.isEmpty()) {
             return Optional.of(CharterRefusal.NOT_ON_A_CHARTER.message());
         }
-        Optional<PodEntity> parked = PodPick.served(context.player(), context.pos(), context.charter());
+        Optional<PodEntity> parked = context.pod();
         if (parked.isEmpty()) {
             return Optional.of(Component.translatable("message.deepcharter.fuel.no_pod"));
         }

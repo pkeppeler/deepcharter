@@ -289,7 +289,10 @@ public class ThemeLooksTest {
                         0xA0000000,
                         // #2251: the band under the margin slider, and its edge.
                         0x70FFB000,
-                        0xFFFFE9A8),
+                        0xFFFFE9A8,
+                        // #2557: the backing of the line above the item bar where it is moved.
+                        0xFF101010,
+                        0xFF8A8060),
                 HudLook.of(area("hud", null)));
         expect(
                 helper,

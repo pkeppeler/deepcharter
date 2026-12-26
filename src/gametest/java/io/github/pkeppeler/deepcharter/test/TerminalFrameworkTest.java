@@ -42,6 +42,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -647,6 +648,7 @@ public class TerminalFrameworkTest {
         RegistryFriendlyByteBuf buf =
                 new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
         BlockPos.STREAM_CODEC.encode(buf, pos);
+        ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC).encode(buf, Optional.of(UUID.randomUUID()));
         Identifier.STREAM_CODEC.encode(buf, Identifier.fromNamespaceAndPath("deepcharter_test", "any_action"));
         ByteBufCodecs.COMPOUND_TAG.encode(buf, args);
         try {

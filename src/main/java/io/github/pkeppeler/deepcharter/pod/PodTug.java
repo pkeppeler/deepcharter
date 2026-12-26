@@ -72,8 +72,9 @@ public final class PodTug {
 
     /**
      * Server only: the tug leaves the world for good (it docks, or is lost). What it carries and its fitted tank drop
-     * where it stands ({@link #spill}), the pods it tows come off the cable, and it is removed at the end of this
-     * server tick, so the listeners still running on it this tick see it whole. Its riders are the caller's.
+     * where it stands ({@link #spill}), every loaded pod on its cable comes off it, however far behind
+     * ({@link PodTowing#releaseTowed}), and it is removed at the end of this server tick, so the listeners still
+     * running on it this tick see it whole. Its riders are the caller's.
      */
     public static void retire(PodEntity tug, PodReason why) {
         if (!tug.chassis().isTug() || tug.level().isClientSide()) {
