@@ -27,6 +27,8 @@ public enum ComponentTrack implements StringRepresentable {
     SCANNER("scanner", 5),
     LIGHTS("lights", 4),
     SPOIL_HOPPER("spoil_hopper", 1),
+    /** The slag brick rack (#2311): every pod has the stock one, and a tier holds more ({@code PodLining.rackSize}). */
+    BRICK_RACK("brick_rack", 1),
     LINER("liner", 2),
     SOUNDER("sounder", 2),
     BRACE("brace", 1),
@@ -113,6 +115,7 @@ public enum ComponentTrack implements StringRepresentable {
                     SCANNER,
                     LIGHTS,
                     SPOIL_HOPPER,
+                    BRICK_RACK,
                     LINER,
                     SOUNDER,
                     BRACE,
@@ -132,12 +135,12 @@ public enum ComponentTrack implements StringRepresentable {
 
     /**
      * True when the track has a unit item, fitted by use ({@link PartUnits}): a deep crate's, a find set's, or one a
-     * player holds from before tier 1 was sold (#2195). The passive listener, the return gauge and the map parts never
-     * had one.
+     * player holds from before tier 1 was sold (#2195). The brick rack, the passive listener, the return gauge and
+     * the map parts never had one.
      */
     public boolean hasUnit() {
         return switch (this) {
-            case LISTENER, RETURN_GAUGE, MAP_MEMORY, MAP_ABOVE, MAP_OUTLINES, MAP_CREW, MAP_XRAY -> false;
+            case BRICK_RACK, LISTENER, RETURN_GAUGE, MAP_MEMORY, MAP_ABOVE, MAP_OUTLINES, MAP_CREW, MAP_XRAY -> false;
             case DRILL,
                     HULL,
                     ENGINE,
@@ -174,6 +177,7 @@ public enum ComponentTrack implements StringRepresentable {
                     SCANNER,
                     LIGHTS,
                     SPOIL_HOPPER,
+                    BRICK_RACK,
                     LINER,
                     SOUNDER,
                     BRACE,

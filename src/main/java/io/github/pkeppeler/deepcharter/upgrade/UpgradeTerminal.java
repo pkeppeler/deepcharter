@@ -165,6 +165,7 @@ public final class UpgradeTerminal {
                     SCANNER,
                     LIGHTS,
                     SPOIL_HOPPER,
+                    BRICK_RACK,
                     LINER,
                     SOUNDER,
                     BRACE,

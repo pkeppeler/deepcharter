@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Serials;
@@ -754,6 +755,34 @@ public class UpgradeTerminalTest {
                 if (!drops(helper, scene).isEmpty()) {
                     throw failure(helper, "every tier 1 was traded in, but %s dropped", drops(helper, scene));
                 }
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /** #2311: the larger slag rack is sold at its price, keeps the bricks of the stock one and holds a slot more. */
+    @GameTest
+    public void theLargerSlagRackIsSoldAndKeepsTheBricksThere(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            try {
+                ComponentTrack track = ComponentTrack.BRICK_RACK;
+                PodLining.modify(scene.pod(), state -> state.racking(24));
+                expectEqual(helper, "the stock rack", 24, PodLining.rackSize(scene.pod()));
+                expectDone(helper, buy(scene, track, 1), "buying the larger slag rack");
+                expectEqual(
+                        helper,
+                        "the rack at its price",
+                        10_000 - UpgradeTuning.DEFAULT.price(track, 1),
+                        balance(helper, scene));
+                expectEqual(helper, "the larger rack", 48, PodLining.rackSize(scene.pod()));
+                expectEqual(
+                        helper,
+                        "the bricks in it",
+                        24,
+                        PodLining.of(scene.pod()).bricks());
                 helper.succeed();
             } finally {
                 clean(helper, scene);

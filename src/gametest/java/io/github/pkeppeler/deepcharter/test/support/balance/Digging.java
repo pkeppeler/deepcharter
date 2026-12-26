@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,24 +18,32 @@ final class Digging {
     private int zone;
     private double rowsInZone;
     private double walls;
+    /** Slag bricks at hand for the next dive. */
+    private double racked;
     /** True once a zone has been dug to its floor. */
     private boolean done;
     /** True once every zone has been dug to its floor. */
     private boolean toured;
 
-    Digging(Ground ground) {
-        this(ground, 0, 0);
+    /** @param racked slag bricks at hand */
+    Digging(Ground ground, double racked) {
+        this(ground, 0, 0, racked);
     }
 
     /** As one who has dug {@code zone} down to {@code rows} already. */
-    private Digging(Ground ground, int zone, double rows) {
+    private Digging(Ground ground, int zone, double rows, double racked) {
         this.ground = ground;
         this.zone = zone;
         this.rowsInZone = rows;
+        this.racked = racked;
     }
 
     int layer() {
         return ground.layer();
+    }
+
+    double racked() {
+        return racked;
     }
 
     int zone() {
@@ -57,11 +66,13 @@ final class Digging {
                 zone * zoneRows + rowsInZone,
                 zoneRows - rowsInZone,
                 walls,
+                racked,
                 luck,
                 ground.prices(),
                 ground.ballast());
         rowsInZone += dive.rows();
         walls = dive.wallsLeft();
+        racked = dive.racked();
         if (rowsInZone >= zoneRows && walls < 1) {
             zone = (zone + 1) % zones.size();
             done = true;
@@ -123,31 +134,44 @@ final class Digging {
 
     private static Work work(RealPods.Fit fit, Ground ground) {
         List<Dive> dives = new ArrayList<>();
+        double racked = PodLining.rackSize(0);
         for (int zone = 0; zone < ground.zones().size(); zone++) {
-            dives.addAll(dives(fit, ground, zone));
+            Dug dug = dig(fit, ground, zone, racked);
+            dives.addAll(dug.dives());
+            racked = dug.racked();
         }
         return Work.of(dives);
     }
 
     /** What {@code fit} makes of one zone of {@code ground}. */
     static Work wholeZone(RealPods.Fit fit, Ground ground, int zone) {
-        return Work.of(dives(fit, ground, zone));
+        return Work.of(dig(fit, ground, zone, PodLining.rackSize(0)).dives());
     }
+
+    /** The dives of a zone, and the slag bricks at hand after the last of them. */
+    private record Dug(List<Dive> dives, double racked) {}
 
     /**
      * A zone is dug from its top {@link #STARTS} times over, each time a part of a dive further down. The last dive
      * of a zone is a short one, and how short is chance: without this a pod that lifts a twentieth more could seem to
      * earn a tenth more, or nothing.
      */
-    private static List<Dive> dives(RealPods.Fit fit, Ground ground, int zone) {
+    private static Dug dig(RealPods.Fit fit, Ground ground, int zone, double racked) {
+        // The zone once over without counting it: the bricks at hand settle at what the pod burns and makes there.
+        Digging before = new Digging(ground, zone, 0, racked);
+        double rows = before.dive(fit, null).rows();
+        for (int dive = 1; dive < MOST_DIVES && !before.done; dive++) {
+            before.dive(fit, null);
+        }
         List<Dive> dives = new ArrayList<>();
-        double rows = new Digging(ground, zone, 0).dive(fit, null).rows();
+        double atHand = before.racked;
         for (int start = 0; start < STARTS; start++) {
-            Digging digging = new Digging(ground, zone, rows * start / STARTS);
+            Digging digging = new Digging(ground, zone, rows * start / STARTS, atHand);
             for (int dive = 0; dive < MOST_DIVES && !digging.done; dive++) {
                 dives.add(digging.dive(fit, null));
             }
+            atHand = digging.racked;
         }
-        return dives;
+        return new Dug(dives, atHand);
     }
 }

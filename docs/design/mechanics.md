@@ -327,7 +327,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 - Spoil: it fills the bay in about 16 slabs, so a bay is 32 bricks. A pilot must go back to the processor for more.
 - Honest limits: the pod lines only at rest. In a fall through a cave nothing can be done by hand.
 
-**Tuning knobs.** `PodLiningTuning`: `spoilCapacity` (64), `spoilPerBrick` (2), `brickCapacity` (24, [#442](#liner-economy-after-432-442-a); it was 32), `ticksPerBrick` (8), `spoilMass` (0.1), `brickMass` (0.2). The tag `data/deepcharter/tags/block/waste_rock.json`. `PodLining.FLOOR_DEPTH` (2). The hopper's price: `UpgradeTuning` `SPOIL_HOPPER`, tier 1 ($100). The brick's stack size is the vanilla default of 64. Skins: the block texture, model and loot table, the hopper's item model and icon, the sound `pod.lining_place`, the lang keys, and `theme/hud.json` `podLiningColor` and `podLiningDryColor`.
+**Tuning knobs.** `PodLiningTuning`: `spoilCapacity` (64), `spoilPerBrick` (2), `bricksPerSlot` (24, a stock rack, [#442](#liner-economy-after-432-442-a); it was 32), `ticksPerBrick` (8), `spoilMass` (0.1), `brickMass` (0.2). The tag `data/deepcharter/tags/block/waste_rock.json`. `PodLining.FLOOR_DEPTH` (2). The hopper's price: `UpgradeTuning` `SPOIL_HOPPER`, tier 1 ($100). The brick's stack size is the vanilla default of 64. Skins: the block texture, model and loot table, the hopper's item model and icon, the sound `pod.lining_place`, the lang keys, and `theme/hud.json` `podLiningColor` and `podLiningDryColor`.
 
 ### Cover the lava, then the ring (#1673, A)
 
@@ -422,7 +422,7 @@ The no-lining column is a new run of the #300 bot: a pod with no hopper keeps no
 - Cargo and mass: the rack is the one the hopper has; the liner adds none.
 - Honest limits: the liner holds lava and nothing else. Most of the bores it saves from lava die of gas (below).
 
-**Tuning knobs.** `PodLinerTuning`: for each tier `ringEverySlabs` (4, 3), `cellsPerBrick` (1, 2), `drillSpeedPenalty` (0.10, 0.15), `linesWhileFalling` (false, true). The prices: `UpgradeTuning` `LINER`, $500 and $1,000. The rack: `PodLiningTuning.brickCapacity` (24, [#442](#liner-economy-after-432-442-a); the build of #339 had 32). The liner's view of lava ([#432](#lava-and-the-taller-moles-lining-432-a)): `PodLinerTuning.lavaSpread` (3) and `lavaAbove` (4). `PodLining.cellsToLine(pod, reach, lavaOnly)`. Skins: the part's item icon, model and lang keys, the HUD line `hud.deepcharter.pod.liner` and its colour, `theme/hud.json` `podLinerColor`.
+**Tuning knobs.** `PodLinerTuning`: for each tier `ringEverySlabs` (4, 3), `cellsPerBrick` (1, 2), `drillSpeedPenalty` (0.10, 0.15), `linesWhileFalling` (false, true). The prices: `UpgradeTuning` `LINER`, $500 and $1,000. The rack: `PodLiningTuning.bricksPerSlot` (24, [#442](#liner-economy-after-432-442-a); the build of #339 had 32). The liner's view of lava ([#432](#lava-and-the-taller-moles-lining-432-a)): `PodLinerTuning.lavaSpread` (3) and `lavaAbove` (4). `PodLining.cellsToLine(pod, reach, lavaOnly)`. Skins: the part's item icon, model and lang keys, the HUD line `hud.deepcharter.pod.liner` and its colour, `theme/hud.json` `podLinerColor`.
 
 ### Liner vs. hand lining vs. a straight bore: measured
 
@@ -1432,7 +1432,7 @@ The tier 1 part equals its bound to the bore and the tier 2 part beats it by 3, 
 
 `PodLinerTest` pack-split cases set the rack by hand and pin the draw on the pack after the rack. The evidence scenarios `pod-liner` and `pod-liner-dry` start with a full rack of 24.
 
-**Tuning knob.** `PodLiningTuning.brickCapacity` (24). A rack above the capacity (an old save) keeps what it has and is not topped up.
+**Tuning knob.** The stock rack's 24, in `UpgradeTuning`'s `brick_rack` row ([the larger rack](#the-larger-slag-rack-2311-a)). A rack above the capacity (an old save) keeps what it has and is not topped up.
 
 **Open questions.**
 - Lava that flows into a lined stretch from beyond the view is not lined. Answered by [#454](#the-lava-watch-454-a): every pod watches for it, and the liner stays as it is. Since [#1663](https://github.com/pkeppeler/deepcharter/issues/1663) the watch draws no line; the thermal scanner is the pilot's cue.
@@ -4518,7 +4518,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Problem.** The pod kept spoil as a number and showed a readout. The user asked twice for real blocks that move like any inventory (#1649, #2274).
 
-- **The stores are stacks.** The pod screen has 12 hopper slots (two rows of 6, right of the parts) and the rack's slot (one for each stack of its limit, so a larger rack gets more). The hopper takes only `deepcharter:waste_rock` blocks, 64 in all in any mix; the rack takes only slag brick, 24. A drag, a shift-click and Q work as on the hold. A shift-click from the pack tries the hopper or rack first, onto its own kind before an empty slot, and passes what they do not take to the hold; past the hopper's limit the screen says so.
+- **The stores are stacks.** The pod screen has 12 hopper slots (two rows of 6, right of the parts) and the rack's slot (one for each 24 bricks, so a [larger rack](#the-larger-slag-rack-2311-a) has more). The hopper takes only `deepcharter:waste_rock` blocks, 64 in all in any mix; the rack takes only slag brick. A drag, a shift-click and Q work as on the hold. A shift-click from the pack tries the hopper or rack first, onto its own kind before an empty slot, and passes what they do not take to the hold; past the hopper's limit the screen says so.
 - **The drill keeps the block it broke** (stone, not cobblestone). Over the limit, or with a new kind of rock and no slot free, the rock is lost as before; a loss for want of a slot, under the limit, is told to the pilot once. 12 slots are more than a run's kinds of rock.
 - **The Brickworks takes from the hopper's slots in order**, any mix: 2 blocks a brick, and a crate's price as before.
 - **Weight.** A mined block weighs 0.1 and a slag brick 0.2 aboard a pod: in the hopper, the rack, the hold and a rider's pack, so moving one to the pack never makes the pod lighter with its pilot aboard. On foot neither weighs anything, so the opening is no slower. The pod screen's MASS line counts the hopper and rack with the hold, as flight does.
@@ -4526,9 +4526,25 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 - **Older saves.** A version 2 state, which counted the stores, loads as stone and slag brick.
 - **Seated, the rack is a slot by the hotbar** with its count and the lining key, on the side the off-hand is not.
 
-**Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `brickCapacity` and `spoilMass`.
+**Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `bricksPerSlot` and `spoilMass`.
 
-**Open.** The larger rack is #2311. The screen has room for a rack of five stacks (`PodMenu.RACK_ROOM`), which grows to the right from its one slot.
+## The larger slag rack (#2311, A)
+
+**Problem.** A liner in layer 2 burns 16 bricks on an average dive and more than 24 on a bad one, so a stock rack runs dry with lava still ahead. The user decided (2026-11-28, #1649) that an upgrade makes the rack larger.
+
+**The part.** The upgrade terminal sells the slag rack (`brick_rack`) for $600: 48 bricks in two slots of 24, where the stock rack has one. A Mole takes it. The ore processor fills it like the stock one, so all 32 bricks of a full hopper go to the pod and none to the pack.
+
+**Why one tier.** A second only adds weight, and 25 minutes or more to layer 2: [ADR 0258](../adr/0258-the-larger-slag-rack-has-one-tier-because-a-second-only-adds-weight.md).
+
+**Trade-off.** Each brick weighs 0.2, so a full larger rack weighs 9.6, about as much as the ore a stock Mole can lift. A pilot can carry fewer.
+
+**The ladder.** By hand: bricks in the pilot's pack work and weigh the same, but they take pack slots, and they are not there for the next pilot. The part: the pod carries them. Mastery: coolant and a heat shield need fewer bricks.
+
+**No brick is lost.** A smaller rack comes after a larger one only when Move Parts takes the larger to a bigger pod. The rack then follows the cargo bay's rule (#2267): it keeps every brick, shows them, gives them out and takes none until they fit. The console says so in chat, and a brick put in is refused with how many have to go. A buy keeps the bricks that were there. A salvage, a scrap and a delivered wreck hand on every brick, over the size or not. The part has no crafted unit. One that a scrapped wreck dropped is fitted by hand (#2482), only over a smaller rack, so it shrinks none.
+
+**Knobs.** `UpgradeTuning` (the sizes and the price) and `PodLiningTuning.bricksPerSlot`. The pod screen has room for five rack slots (`PodMenu.RACK_ROOM`).
+
+**What it does not sell.** 24 bricks in the pack do for the liner what the part does. The part sells pack slots, bricks that stay with the pod, and a press at the processor that puts all 32 bricks of a full hopper in the pod.
 
 ## Night vision, fog and water under the surface (#1201, #1213, A)
 
