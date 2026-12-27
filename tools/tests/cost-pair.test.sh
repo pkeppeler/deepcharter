@@ -6,8 +6,8 @@
 # the body line for a clean tree only, the judge's exit status passed on, and the status file (running with the
 # script's PID, then the exit code from the EXIT trap, a signal's code after TERM, `running` left with a dead PID
 # after a KILL, which is how a reader tells a died run), a TERM during a long run ending the script and its run at
-# once, a window only the branch's CampaignCostTest names run in the branch alone, and a reused or planted (dangling
-# symlink) status or pool file refused. Resume (#2180): a run killed in pair 3
+# once, a window only the branch's CampaignCostTest names run in no pair but in the full-list runs (#2687), a window
+# declared over several lines read as one, and a reused or planted (dangling symlink) status or pool file refused. Resume (#2180): a run killed in pair 3
 # resumes with pairs 1 and 2 kept, the half-finished pair 3 dropped from both pools and measured again with pair 4, and
 # the usual body line, over a leftover plain base-tree directory; a ledger line torn to three fields is ignored; a
 # resume is refused, leaving <dir> as it was and its lock released, when any recorded key differs (base and branch
@@ -21,7 +21,7 @@
 # takes the recorded worlds, and a reach that cannot be worked out stops the session. The full-list runs (#2516): a short
 # list ends with those the judge says are missing, a LOADED one taken again, and a resume keeps the ones it finds. It runs in a temp git repo whose
 # tools/cost-run.sh, gradlew, cost_pair.py and cost_reach.py are stubs (no JVM, no Python judge; the reach is
-# test_cost_reach.py's).
+# test_cost_reach.py's; the stub hands --worlds to the real cost_reach.py).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null
@@ -97,12 +97,16 @@ if sys.argv[1:2] == ["--missing"]:
     had = lines(sys.argv[5])
     print(max(0, (wanted if had < wanted else int(os.environ.get("STUB_FULL_MORE", "0"))) - had))
 elif __name__ == "__main__":
-    print("judge", *[p.rsplit("/", 1)[1] for p in sys.argv[1:]], "full", lines(sys.argv[4]))
+    print("judge", *[p.rsplit("/", 1)[-1] for p in sys.argv[1:]], "full", lines(sys.argv[4]))
     sys.exit(int(open(sys.argv[1].rsplit("/", 1)[0] + "/judge-status").read()))
 S
 # The reach: every window, or the lines of the file STUB_REACH names; its two commits go to the log's reach file.
+# STUB_WORLDS_EXIT makes --worlds exit with that status after it printed every world.
 cat >"$repo/tools/cost_reach.py" <<'S'
-import os, sys
+import os, subprocess, sys
+if sys.argv[1] == "--worlds":
+    done = subprocess.run([sys.executable, "-I", os.environ["REAL_REACH"], *sys.argv[1:]])
+    sys.exit(done.returncode or int(os.environ.get("STUB_WORLDS_EXIT", "0")))
 print(*sys.argv[1:], file=open(os.environ["STUB_LOG"] + ".reach", "a"))
 if sys.argv[1] == "--dirty":
     print("campaign_layer_1\treached\tevery band: uncommitted changes")
@@ -114,14 +118,17 @@ if "STUB_REACH" in os.environ:
 for band in ("surface", "layer_1", "layer_2", "layer_3", "layer_4"):
     print(f"campaign_{band}\treached\tevery band: a stub")
 S
+export REAL_REACH=$tools/cost_reach.py
 all_bands="surface layer_1 layer_2 layer_3 layer_4"
 # The base's cost test has no layer 4 window; the branch's adds it (a PR that adds a band).
 cost_test=$repo/src/gametest/java/io/github/pkeppeler/deepcharter/test/CampaignCostTest.java
 mkdir -p "$(dirname "$cost_test")"
 {
-  for w in campaign_surface campaign_layer_1 campaign_layer_2 campaign_layer_3; do
+  for w in campaign_surface campaign_layer_1 campaign_layer_3; do
     printf '            new Window(BAND, "%s", "%s_floor"),\n' "$w" "$w"
   done
+  printf '            new Window(\n                    BAND,\n                    "%s",\n                    "%s_floor"),\n' \
+    campaign_layer_2 campaign_layer_2
   echo '    private static final String REFERENCE = "tall_layer";'
   echo '    private static final String REFERENCE_FLOOR = "tall_layer_floor";'
   # A name in a comment is not a window: the base must not run layer 4's.
@@ -204,8 +211,35 @@ run 0
 same "the judge's PAIRS is the default count" "$(grep -vc '^build' "$work/log")" 8
 same "the default worlds are every window and floor and the reference" "$(sed -n 3p "$work/log")" \
   "base 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor tall_layer tall_layer_floor base.tsv wait=600"
-same "a window only the branch's cost test names runs in the branch alone" "$(sed -n 4p "$work/log")" \
-  "branch 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor campaign_layer_4 campaign_layer_4_floor tall_layer tall_layer_floor branch.tsv wait=600"
+same "both trees of every pair run the same worlds in the same order" \
+  "$(grep -v '^build' "$work/log" | cut -d' ' -f2- | sed 's/ [a-z]*\.tsv / /' | sort -u | wc -l | tr -d ' ')" 1
+has "a window only the branch's cost test names is said to be in no pair" "only the branch names campaign_layer_4: no pair runs it"
+has "and the judge is told that it is new" "judge base.tsv branch.tsv reach full.tsv campaign_layer_4 full 0"
+STUB_FULL=2 run 0 --pairs 2
+same "the full-list runs of the branch hold it, beside the reference" "$(tail -n 2 "$work/log" | sort -u)" \
+  "branch 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor campaign_layer_4 campaign_layer_4_floor tall_layer tall_layer_floor full-run.tsv wait=600"
+has "and the body line names it" "Cost pair (${branch_sha:0:12}): every band within, 2 pairs against ${base_sha:0:12}, judged $all_bands"
+
+# What could not be judged however it read is refused before a build.
+unmeasurable() { # unmeasurable <description> <text the refusal names>: the last run
+  same "$1: refused" "$status" 2
+  has "$1: names it" "$2"
+  same "$1: before any build or run" "$(wc -l <"$work/log" | tr -d ' ')" 0
+}
+STUB_WORLDS_EXIT=2 run 0 --pairs 2
+unmeasurable "worlds that cannot be read" "cannot read the worlds of $base_sha"
+run 0 --pairs 2 campaign_layer_4 campaign_layer_4_floor
+unmeasurable "a list with no world of the base's" "names none of the worlds"
+sed -i.bak '/new Window(BAND, "campaign_layer_3"/d' "$cost_test"
+rm "$cost_test.bak"
+gitc commit --quiet -am "layer 3 removed"
+run 0 --pairs 2
+unmeasurable "a band the branch removes" "the branch's CampaignCostTest does not name campaign_layer_3"
+gitc reset --quiet --hard HEAD~1
+sed -i.bak 's/print("campaign_layer_1\\treached/print("campaign_layer_4\\treached/' "$repo/tools/cost_reach.py"
+run 0 --pairs 2
+unmeasurable "a new band on a dirty tree" "campaign_layer_4 is new, and is measured in runs of the branch's commit"
+mv "$repo/tools/cost_reach.py.bak" "$repo/tools/cost_reach.py"
 
 run 1 --pairs 2
 same "a band over: exit 1" "$status" 1
@@ -343,7 +377,7 @@ git -C "$repo" worktree prune
 STUB_KILL_AT=5 run 0 --pairs 4
 same "the killed run ends with the KILL's status" "$status" 137
 same "the run record holds what makes it resumable" "$(tr '\n' '|' <"$work/pools/run")" \
-  "base $base_sha|branch $branch_sha|clean 1|pairs 4|rounds 6|worlds $(grep -m1 '^branch [0-9]' "$work/log" | cut -d' ' -f3-14)|"
+  "base $base_sha|branch $branch_sha|clean 1|pairs 4|rounds 6|worlds $(printf 'campaign_%s ' surface{,_floor} layer_{1,2,3,4}{,_floor})tall_layer tall_layer_floor|"
 same "the ledger lists the two whole pairs" "$(tr '\n' '|' <"$work/pools/pairs")" "1 1 1|2 2 2|"
 # A write torn to three fields (`3 3 13` cut short) has no newline: ignored, not read as pair 3.
 printf '3 3 1' >>"$work/pools/pairs"
@@ -465,6 +499,36 @@ printf '1 1 1\nx\n' >"$dir/pairs"
 kept=$(snapshot "$dir")
 resume --pairs 4
 refused "a garbled ledger line" "line 2 reads 'x'"
+# A tool from before #2687 ran a new band's window in the branch's half of a pair (#2687): half way or ended, such pairs
+# are not judged or added to. Pairs of one list of worlds, whoever ran them, go on.
+readings() { # readings <file> <world>...: two runs of the worlds, a line each
+  local file=$1 run world
+  shift
+  for run in 1 2; do for world in "$@"; do printf 'run%s\ttree\t289\t%s\t16\t5.0\n' "$run" "$world"; done; done >"$file"
+}
+damaged unlike
+readings "$dir/base.tsv" campaign_layer_3 tall_layer
+readings "$dir/branch.tsv" campaign_layer_3 campaign_layer_4 tall_layer
+printf '1 2 3\n2 4 6\n' >"$dir/pairs"
+kept=$(snapshot "$dir")
+before=$(wc -l <"$work/log")
+resume --pairs 4
+refused "pairs of an old tool with a new band in them" "its pairs ran campaign_layer_4 in one tree alone"
+has "and which lines of its branch.tsv count" "its first 6 lines count as the new run's full.tsv"
+sed -i.bak 's/^pairs 4$/pairs 2/' "$dir/run"
+resume --pairs 2
+refused "an ended run of them" "its pairs ran campaign_layer_4 in one tree alone"
+same "with nothing built or run" "$(wc -l <"$work/log")" "$before"
+damaged alike
+echo 0 >"$dir/judge-status"
+cp "$work/log" "$work/log.died"
+readings "$dir/base.tsv" campaign_layer_3 tall_layer
+readings "$dir/branch.tsv" campaign_layer_3 tall_layer
+printf '1 2 2\n2 4 4\n' >"$dir/pairs"
+resume --pairs 4
+same "pairs of an old tool of one list of worlds go on" "$status" 0
+has "and are kept" "pairs 1 to 2 kept"
+mv "$work/log.died" "$work/log"
 for f in pairs base-tree; do
   damaged "link-$f"
   rm -rf "${dir:?}/$f"
@@ -480,7 +544,7 @@ dir=
 before=$(wc -l <"$work/log")
 resume --pairs 4
 same "the resume ends within" "$status" 0
-same "it takes the recorded worlds" "$(tail -n 1 "$work/log" | cut -d' ' -f3-14)" "$(sed -n 's/^worlds //p' "$work/pools/run" | cut -d' ' -f1-8) tall_layer tall_layer_floor base.tsv wait=600"
+same "it takes the recorded worlds that both trees name" "$(tail -n 1 "$work/log" | cut -d' ' -f3-14)" "$(sed -n 's/^worlds //p' "$work/pools/run" | cut -d' ' -f1-8) tall_layer tall_layer_floor base.tsv wait=600"
 has "it keeps pairs 1 and 2 and drops the half pair's base line" \
   "pairs 1 to 2 kept; dropped 1 base and 0 branch lines of a half-finished pair"
 same "both trees build again, then only pairs 3 and 4 run, in A B B A order" \
