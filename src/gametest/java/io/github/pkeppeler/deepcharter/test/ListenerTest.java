@@ -609,6 +609,7 @@ public class ListenerTest {
     public void aStunnedOneCountsAsWhatItWas(GameTestHelper helper) {
         Room[] into = {null};
         Vec3[] decoy = {null};
+        boolean[] alarm = {false};
         int held = 2000;
         room(helper, 14, PodRegistry.PROSPECTOR, into)
                 .thenExecute(() -> {
@@ -638,18 +639,23 @@ public class ListenerTest {
                         Listeners.stun(room.level, walker.position(), 0.5, held);
                     }
                     room.stand(11, 0, 0);
+                    room.stand(11, 0, 2);
+                    alarm[0] = DrifterAlarm.isRinging(room.level, FLOOR);
                 })
-                .thenIdle(2 * BODY.wakeEvery() + 40)
+                .thenIdle(4 * BODY.wakeEvery() + 40)
                 .thenExecute(() -> {
                     Room room = into[0];
-                    // Under another test's alarm there is room for a third.
-                    if (!DrifterAlarm.isRinging(room.level, FLOOR)) {
-                        expect(
-                                helper,
-                                room.listeners.getLast().phase() == Phase.STAND,
-                                "two that are held as they walk are the two that may be awake, a third is %s",
-                                room.listeners.getLast().phase());
-                    }
+                    // Another test's alarm may ring in this zone, and leaves room for more.
+                    boolean rings = alarm[0] || DrifterAlarm.isRinging(room.level, FLOOR);
+                    long more = room.listeners.subList(4, 6).stream()
+                            .filter(listener -> listener.phase() != Phase.STAND)
+                            .count();
+                    expect(
+                            helper,
+                            more <= (rings ? BODY.awakeAlarm() : 0),
+                            "two that are held as they walk are two of those awake, %s more woke, alarm %s",
+                            more,
+                            rings);
                     DrawSources.removeDecoy(room.level, decoy[0]);
                 })
                 .thenExecute(end(into));
