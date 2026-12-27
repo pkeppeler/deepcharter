@@ -106,7 +106,7 @@ public class ListenerLinesScenario extends EvidenceScenario {
                     "decoy",
                     "lines-3-a-decoy",
                     player -> DrawSources.addDecoy(
-                            level(player), decoy, 40, level(player).getGameTime() + 100));
+                            level(player), decoy, 40, level(player).getGameTime() + 30));
             Rings.listen(level -> machine
                     ? List.of(new Rings.Ring(
                             ListenerScene.at(-4, 0, -4), 24, level.getGameTime() + 1, Rings.Cause.MACHINE, null))

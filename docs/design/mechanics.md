@@ -4505,8 +4505,10 @@ At most two are awake for each crewed pod within 48 blocks, three under the alar
 | Zone | One wakes every | With a damped head | Share of the drilling that is in crystal |
 |---|---|---|---|
 | Geode Fields | 4 min (8) | 32 min (1) | 16% |
-| Singing Halls | 11 min (3) | never (0) | 46% |
+| Singing Halls | 16 min (2) | never (0) | 46% |
 | Switchboard | 16 min (2) | 16 min (2) | 11% |
+
+Cells of 40 blocks with 4, 3 and 3 at most in 64 were tried on the same walk: one in 8 minutes (4), in 32 (1) and in 16 (2). The aim is one in 4 to 6 minutes in the Geode Fields, so the cells stay at 32 and the most at 12, 4 and 4.
 
 To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance model names both parts as stated, not measured, as it does lights and scanners (the user's decision of 2026-12-27): its pilot flies alone and waits every Listener out, so it has no use for a quieter drill or a burst.
 

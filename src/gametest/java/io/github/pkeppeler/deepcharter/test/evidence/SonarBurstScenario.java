@@ -124,7 +124,8 @@ public class SonarBurstScenario extends EvidenceScenario {
             context.getInput().pressKey(SonarKeys.PING);
             until(context, "one that walks to the ping", Listener.Phase.WALK);
             context.getInput().holdKey(SonarKeys.PING);
-            film(context, SonarBurstTuning.DEFAULT.holdTicks() / TICKS_PER_FRAME / 2);
+            // A frame takes a tick or two of its own, so the hold is about half over after these.
+            film(context, 2);
             screenshot(context, "burst-held-half-way");
             zoomScope(context, "burst-held-half-way");
             film(context, SonarBurstTuning.DEFAULT.holdTicks() / TICKS_PER_FRAME / 2);
