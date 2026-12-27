@@ -24,8 +24,8 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 
 /**
  * {@link ChunkWrites} leaves a chunk as {@code ProtoChunk.setBlockState} does (#2563), at each edge of its guard: the
- * rows round each heightmap's top, a chunk with no heightmap yet, and one that already keeps light. The chunks are built
- * by hand and belong to no level's chunk map.
+ * rows round each heightmap's top, a chunk with no heightmap yet, and one that already keeps light. The chunks are
+ * built by hand and belong to no level's chunk map.
  */
 public class ChunkWritesTest {
     private static final int CHUNK = 1_000_300;
