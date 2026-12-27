@@ -1620,7 +1620,7 @@ public class UndertowTest {
         });
     }
 
-    /** It hunts one that hides at each draw, so every draw is in vain. Its pilot is the first that {@code each} is given. */
+    /** It hunts one that hides at each draw, so each is in vain. {@code each} is given its pilot, then the other's. */
     private static void byOneThatDucks(
             GameTestHelper helper, int index, String name, BiConsumer<UndertowPool, MockPlayer[]> each) {
         Vec3 out = new Vec3(-6.5, 0, 0.5);
