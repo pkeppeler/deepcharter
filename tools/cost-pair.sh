@@ -23,12 +23,10 @@
 # band. Each band needs its floor. Worlds given by hand are measured as given, but a reached band left out is not judged
 # (exit 2).
 #
-# Both trees of a pair run the same worlds in the same order (#2687): those of the list that both commits'
-# CampaignCostTest names. The rounds turn the order round, and a world's CPU holds leftovers of the one before it, so
-# a world in one tree's run alone moves its neighbours there. A band only the branch names (a new band) is therefore
-# in no pair: the full-list runs above hold it beside the reference, 3 of them (about half an hour) or 10. It needs a
-# clean tree, since they measure the commit. A world the branch no longer names is refused before any build: the judge
-# has no rule for a band that is gone.
+# Both trees of a pair run the same worlds in the same order (#2687, ADR 0124): those of the list that both commits'
+# CampaignCostTest declares. A band only the branch declares (a new band) is in no pair: the full-list runs judge it, so
+# it needs a clean tree. A world the branch's commit does not declare (gone, mistyped or not committed) is refused before
+# any build.
 #
 # The bands (#2451): tools/cost_reach.py works out from both commits' files which bands the change can reach, and its
 # header says how; in doubt, every one. Its answer goes to <dir>/reach, and the judge judges the reached bands and prints
@@ -75,9 +73,10 @@
 # runs are missing, a resume takes them and no pair. Runs of every world that an earlier session took of the branch sha
 # count too, with as many rounds: put their pool file at <dir>/full.tsv. A pool does not say how loaded the machine was,
 # so only runs whose [cost-run] line says (quiet) may go there, from the same kind of machine, and every one taken.
-# Pairs whose two trees ran different worlds are refused, before anything is cut or built: a tool older than #2687 ran a
-# new band's window in the branch's half of them. Such a run's branch.tsv is still good as the full.tsv of a new run of
-# the same branch sha when its runs started every world; put it there while the new pairs run.
+# Pairs whose two trees ran different worlds, as a tool older than #2687 ran a new band's, are refused before anything
+# is cut or built. Where such a run's branch runs started every world, the lines of its branch.tsv that <dir>/pairs
+# covers are good as the full.tsv of a new run of the same branch sha: put them there while the new pairs run. The lines
+# after them may be of a half-finished or LOADED pair.
 # On resume a failed fetch of <ref> is a warning: the local ref still names the base the record is checked against. The
 # PID check covers a lost container, where the whole tree died: a kill of this script alone (the OOM
 # killer) can leave its cost-run.sh and JVM appending to a pool, so stop them before a resume. The judge still sees N
@@ -149,13 +148,12 @@ with_floors() {
   floored=()
   for band in "$@" tall_layer; do floored+=("$band" "${band}_floor"); done
 }
-cost_test=src/gametest/java/io/github/pkeppeler/deepcharter/test/CampaignCostTest.java
-# declared <commit>: the lines of its CampaignCostTest that declare a world, as a window (`new Window(<band>, "<world>",
-# "<floor>")`) or a world-name constant (`String <NAME> = "<world>";`). A name in a comment or elsewhere does not count.
+# declared <commit>: the worlds its CampaignCostTest declares, in one line with a space around each.
 declared() {
-  local source
-  source=$(git show "$1:$cost_test") || { echo "cost-pair.sh: cannot read $cost_test of $1" >&2; exit 2; }
-  grep -E '^[[:space:]]*new Window\(|static final String [A-Z_]+ = "' <<<"$source" || true
+  local names
+  names=$("$here/tools/py" "$here/tools/cost_reach.py" --worlds "$1") \
+    || { echo "cost-pair.sh: cannot read the worlds of $1" >&2; exit 2; }
+  echo " ${names//$'\n'/ } "
 }
 # split_worlds: sets $paired to those of $worlds that both commits name, in the list's order, and $new_bands to the
 # bands among them that only the branch names. Exits 2 when the pairs could not be judged whatever they read.
@@ -166,13 +164,13 @@ split_worlds() {
   paired=()
   new_bands=()
   for world in "${worlds[@]}" "${bands[@]}"; do
-    if [[ $in_branch != *"\"$world\""* ]]; then
-      echo "cost-pair.sh: the branch's CampaignCostTest does not name $world: a band or world that is gone cannot be judged" >&2
+    if [[ $in_branch != *" $world "* ]]; then
+      echo "cost-pair.sh: the branch's CampaignCostTest does not name $world: a band or world that is gone, or is not committed, cannot be judged" >&2
       exit 2
     fi
   done
   for world in "${worlds[@]}"; do
-    if [[ $in_base == *"\"$world\""* ]]; then
+    if [[ $in_base == *" $world "* ]]; then
       paired+=("$world")
     elif [[ " ${bands[*]} " == *" $world "* ]]; then
       new_bands+=("$world")
@@ -284,7 +282,7 @@ if [[ -n $resume ]]; then
   if ((done_pairs)); then
     alone=$(comm -3 <(worlds_of "$out/base.tsv" "$base_keep") <(worlds_of "$out/branch.tsv" "$branch_keep") | tr -d '\t' | tr '\n' ' ')
     [[ -z $alone ]] || refuse "its pairs ran ${alone% } in one tree alone, as this tool did before #2687, so they compare no band: \
-start a new run with --out. Where the runs in its branch.tsv started every world, they count as the new run's full.tsv (see the header)"
+start a new run with --out. Where the runs in its branch.tsv started every world, its first $branch_keep lines count as the new run's full.tsv (the rest may be of a half-finished or LOADED pair)"
   fi
   split_worlds
   cut_to "$out/base.tsv" "$base_keep"

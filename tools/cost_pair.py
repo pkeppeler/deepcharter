@@ -284,7 +284,7 @@ def reached_bands(branch, reach, new):
     return [band for band in sorted({*branch.bands(), *new}) if reach.get(band, (True, ""))[0]]
 
 
-def limit_of(band, new):
+def ceiling_of(band, new):
     """What a band's ratio to the reference is held to."""
     return CEILINGS.get(band, BAR if band in new else CEILING)
 
@@ -300,7 +300,7 @@ def lacking(branch, reach, every, new):
     if taken < FULL_RUNS:
         return FULL_RUNS - taken
     if taken == FULL_RUNS and all(
-        ratio <= limit_of(band, new)
+        ratio <= ceiling_of(band, new)
         for band in reached_bands(branch, reach, new)
         for ratio in reference_ratios(every, band)
     ):
@@ -336,7 +336,7 @@ def judge(base, branch, reach, full, new, limit=LIMIT):
         # Of FULL_RUNS runs each is at or under the limit here (lacking), so the dearest says more than the bound.
         few = len(per_run) == FULL_RUNS
         bound = max(per_run) if few else lower_bound(per_run)
-        ceiling = limit_of(band, new)
+        ceiling = ceiling_of(band, new)
         tracked = (f"{REFERENCE} ratio over {len(every.runs)} runs of every world {reference_ratio(every, band):.3f}x pooled"
                    f" (runs {' '.join(f'{r:.3f}' for r in per_run)}), {'each at most' if few else 'at least'} {bound:.3f}x")
         if band in new:

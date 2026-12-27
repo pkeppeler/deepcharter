@@ -6,8 +6,8 @@
 # the body line for a clean tree only, the judge's exit status passed on, and the status file (running with the
 # script's PID, then the exit code from the EXIT trap, a signal's code after TERM, `running` left with a dead PID
 # after a KILL, which is how a reader tells a died run), a TERM during a long run ending the script and its run at
-# once, a window only the branch's CampaignCostTest names run in no pair but in the full-list runs (#2687), and a reused or planted (dangling
-# symlink) status or pool file refused. Resume (#2180): a run killed in pair 3
+# once, a window only the branch's CampaignCostTest names run in no pair but in the full-list runs (#2687), a window
+# declared over several lines read as one, and a reused or planted (dangling symlink) status or pool file refused. Resume (#2180): a run killed in pair 3
 # resumes with pairs 1 and 2 kept, the half-finished pair 3 dropped from both pools and measured again with pair 4, and
 # the usual body line, over a leftover plain base-tree directory; a ledger line torn to three fields is ignored; a
 # resume is refused, leaving <dir> as it was and its lock released, when any recorded key differs (base and branch
@@ -21,7 +21,7 @@
 # takes the recorded worlds, and a reach that cannot be worked out stops the session. The full-list runs (#2516): a short
 # list ends with those the judge says are missing, a LOADED one taken again, and a resume keeps the ones it finds. It runs in a temp git repo whose
 # tools/cost-run.sh, gradlew, cost_pair.py and cost_reach.py are stubs (no JVM, no Python judge; the reach is
-# test_cost_reach.py's).
+# test_cost_reach.py's; the stub hands --worlds to the real cost_reach.py).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null
@@ -103,6 +103,8 @@ S
 # The reach: every window, or the lines of the file STUB_REACH names; its two commits go to the log's reach file.
 cat >"$repo/tools/cost_reach.py" <<'S'
 import os, sys
+if sys.argv[1] == "--worlds":
+    os.execv(sys.executable, [sys.executable, "-I", os.environ["REAL_REACH"], *sys.argv[1:]])
 print(*sys.argv[1:], file=open(os.environ["STUB_LOG"] + ".reach", "a"))
 if sys.argv[1] == "--dirty":
     print("campaign_layer_1\treached\tevery band: uncommitted changes")
@@ -114,14 +116,17 @@ if "STUB_REACH" in os.environ:
 for band in ("surface", "layer_1", "layer_2", "layer_3", "layer_4"):
     print(f"campaign_{band}\treached\tevery band: a stub")
 S
+export REAL_REACH=$tools/cost_reach.py
 all_bands="surface layer_1 layer_2 layer_3 layer_4"
 # The base's cost test has no layer 4 window; the branch's adds it (a PR that adds a band).
 cost_test=$repo/src/gametest/java/io/github/pkeppeler/deepcharter/test/CampaignCostTest.java
 mkdir -p "$(dirname "$cost_test")"
 {
-  for w in campaign_surface campaign_layer_1 campaign_layer_2 campaign_layer_3; do
+  for w in campaign_surface campaign_layer_1 campaign_layer_3; do
     printf '            new Window(BAND, "%s", "%s_floor"),\n' "$w" "$w"
   done
+  printf '            new Window(\n                    BAND,\n                    "%s",\n                    "%s_floor"),\n' \
+    campaign_layer_2 campaign_layer_2
   echo '    private static final String REFERENCE = "tall_layer";'
   echo '    private static final String REFERENCE_FLOOR = "tall_layer_floor";'
   # A name in a comment is not a window: the base must not run layer 4's.
@@ -505,6 +510,7 @@ kept=$(snapshot "$dir")
 before=$(wc -l <"$work/log")
 resume --pairs 4
 refused "pairs of an old tool with a new band in them" "its pairs ran campaign_layer_4 in one tree alone"
+has "and which lines of its branch.tsv count" "its first 6 lines count as the new run's full.tsv"
 sed -i.bak 's/^pairs 4$/pairs 2/' "$dir/run"
 resume --pairs 2
 refused "an ended run of them" "its pairs ran campaign_layer_4 in one tree alone"
