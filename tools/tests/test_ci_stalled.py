@@ -23,10 +23,13 @@ LIMIT = 90
 # The step's script, which the runner echoes into the log before it runs it.
 ECHO = '2026-12-27T12:37:48.7524821Z \x1b[36;1mecho "Setup before this step took ${setup_seconds} s; the run has"\x1b[0m'
 CRASH = "2026-12-27T12:39:50.2685707Z [12:39:50] [Render thread/ERROR] (FabricLoader) Minecraft has crashed!"
+# The first sign of the failed test in shard 28's log; the game crashed 47 ms later there, and need not have.
+TEST_FAILED = "2026-12-27T12:39:49.2212135Z [12:39:49] [Test thread/ERROR] (fabric-client-gametest-api-v1) Client gametests failed with an exception"
+END = "2026-12-27T12:40:10.2000000Z Cleaning up orphan processes"
 TASK_FAILED = "2026-12-27T12:39:51.7804277Z > Task :runClientGameTest FAILED"
 
 
-def log(set_up=143, extra=(), last="12:39:54", ended=True):
+def log(set_up=143, extra=(), last="12:39:54", ended=True, after=(END,)):
     lines = [
         "\ufeff2026-12-27T12:35:22.0000000Z Current runner version",
         ECHO,
@@ -39,7 +42,7 @@ def log(set_up=143, extra=(), last="12:39:54", ended=True):
     if ended:
         lines += [f"2026-12-27T12:39:55.5362079Z ##[error]Client GameTests out of time: {set_up} s of setup before the step left {270 - set_up} s",
                   "2026-12-27T12:40:07.9608095Z ##[error]Process completed with exit code 1."]
-    return "\n".join(lines)
+    return "\n".join([*lines, *after])
 
 
 def job(number=58, conclusion="failure", seconds=289, steps=(("Set up job", "success"),), status="completed"):
@@ -63,7 +66,10 @@ class JudgeTest(unittest.TestCase):
         self.judged(False, "after a usual set-up of 89 s", log(89))
 
     def test_a_failed_test_or_a_crash_is_red_however_long_the_set_up(self):
-        for line in (CRASH, TASK_FAILED, "2026-12-27T12:39:51.0Z ---- Minecraft Crash Report ----",
+        for line in (TEST_FAILED, CRASH, TASK_FAILED,
+                     "2026-12-27T12:39:51.0Z [12:39:51] [Server thread/ERROR] (Minecraft) Encountered an unexpected exception",
+                     "2026-12-27T12:39:51.0Z [12:39:51] [Server thread/ERROR] (Minecraft) Exception stopping the server",
+                     "2026-12-27T12:39:51.0Z [12:39:51] [Test thread/FATAL] (fabric-client-gametest-api-v1) anything", "2026-12-27T12:39:51.0Z ---- Minecraft Crash Report ----",
                      "2026-12-27T12:39:51.0Z # A fatal error has been detected by the Java Runtime Environment:",
                      "2026-12-27T12:39:51.0Z [12:39:51] [Watchdog/ERROR] (ClientTestWatchdog) CLIENT-GAMETEST TIMEOUT XClientTest ran longer than 180 s",
                      "2026-12-27T12:39:51.0Z java.lang.OutOfMemoryError: Java heap space", "2026-12-27T12:39:57.0Z BUILD FAILED in 56s"):
@@ -75,11 +81,23 @@ class JudgeTest(unittest.TestCase):
         self.judged(False, "a hang", log(49 + 94, last="12:38:55"))
         self.judged(False, "after a usual set-up", log(49, last="12:38:55"))
 
+    def test_a_line_written_after_the_deadline_does_not_hide_a_hang(self):
+        late = "2026-12-27T12:40:01.0000000Z [12:40:01] [Render thread/INFO] (Minecraft) Stopping!"
+        self.judged(False, "a hang", log(143, last="12:38:55", after=(late, END)))
+
+    def test_a_game_that_never_wrote_a_line_is_a_hang(self):
+        silent = [line for line in log().splitlines() if not ci_stalled.GAME_LINE.search(line)]
+        self.judged(False, "wrote nothing for 127 s", "\n".join(silent))
+
+    def test_a_log_cut_short_is_red(self):
+        self.judged(False, "cut short", log(143, after=()))
+        self.judged(False, "cut short", "2026-12-27T12:35:31.0Z Getting action download info", seconds=294)
+
     def test_another_end_than_the_deadline_is_red(self):
         self.judged(False, "did not end at the client action's deadline", log(143, ended=False))
 
     def test_a_job_that_never_began_its_tests(self):
-        early = "2026-12-27T12:35:31.0Z Getting action download info"
+        early = "2026-12-27T12:35:31.0Z Getting action download info\n" + END
         self.judged(True, "could not set up its job", early, seconds=20, steps=(("Set up job", "failure"),))
         self.judged(True, "300 s without reaching its tests", early, seconds=300, conclusion="cancelled")
         self.judged(True, "could not be downloaded", early + "\n2026-12-27T12:35:51.0Z ##[error]Failed to download archive 'https://x' after 3 attempts.", seconds=60)

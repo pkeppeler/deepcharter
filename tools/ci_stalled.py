@@ -2,15 +2,15 @@
 """Usage: tools/py tools/ci_stalled.py <shard-count>
 
 Decides which client shards of this run get a second try (#2670, ADR 0303). Runs in client-tests.yml's client-gametest-stalls job, only
-when a shard did not succeed. A shard is stalled when its job's log shows that GitHub held up its set-up and that nothing but the time
-went wrong (`judge` is the whole rule):
+when a shard did not succeed. `judge` is the whole rule. It looks for a real failure first: any line of FAILED, which no green log has.
+What is left is a stall only when the log is whole and shows that GitHub held up the set-up:
 
   the tests began     the client action ended the run at its deadline, its set-up took client-stalled-setup-seconds or more
-                      (gradle/ci-budget.txt), no test failed or crashed, and the game still wrote to its log in the last QUIET_SECONDS.
+                      (gradle/ci-budget.txt), and the game still wrote to its log in the last QUIET_SECONDS.
   no test began       the job failed in "Set up job", could not download an action, or lasted that many seconds without reaching the tests.
 
 Everything else stays red at once: a failed test, a crash, a hang, a shard too heavy after a usual set-up, a set-up step that failed
-fast, and a job whose log cannot be read.
+fast, and a job whose log cannot be read or has no end.
 
 Appends to GITHUB_OUTPUT `again=[12,58]`, the matrix of the second try, and `stalled=12, 58` for the aggregate's message. Both are empty,
 so there is no second try, when any failed shard is not stalled (the run is red whatever the others do) or more than client-again-shards
@@ -43,8 +43,12 @@ SET_UP = re.compile(r"Z Setup before this step took (\d+) s;")
 OUT_OF_TIME = re.compile(r"Z ##\[error\]Client GameTests out of time: \d+ s of setup")
 TESTS_BEGAN = re.compile(r"Z > Task :runClientGameTest\b|\(ClientTestLog\) CLIENT-GAMETEST START ")
 GAME_LINE = re.compile(r"Z \[\d\d:\d\d:\d\d\] \[")
+# The runner's last words in every job's log, a cancelled one's too: without them the log is cut short.
+END = re.compile(r"Z Cleaning up orphan processes")
+# Fabric's runner reports a failed test first; the crash and Gradle's lines follow seconds later, or never when the shutdown hangs.
 FAILED = re.compile(
-    r"Minecraft has crashed!|---- Minecraft Crash Report ----|CLIENT-GAMETEST TIMEOUT |:runClientGameTest FAILED|Z BUILD FAILED"
+    r"/(?:ERROR|FATAL)\] \(fabric-client-gametest-api-v1\)|Encountered an unexpected exception|Exception stopping the server"
+    r"|Minecraft has crashed!|---- Minecraft Crash Report ----|CLIENT-GAMETEST TIMEOUT |:runClientGameTest FAILED|Z BUILD FAILED"
     r"|fatal error has been detected by the Java Runtime|OutOfMemoryError"
 )
 NO_DOWNLOAD = re.compile(r"Failed to download (?:action|archive)")
@@ -59,14 +63,17 @@ def judge(job: dict, log: str, limit: float) -> tuple[bool, str]:
     set_up = SET_UP.search(log)
     if set_up is None:
         return judge_unbegun(job, log, limit)
+    if not END.search(log):
+        return False, "its log is cut short"
     seconds = int(set_up[1])
     ended = next((line for line in lines if OUT_OF_TIME.search(line)), None)
     if ended is None:
         return False, "it did not end at the client action's deadline"
     if seconds < limit:
         return False, f"it ran out of time after a usual set-up of {seconds} s (stalled is {limit:.0f} s or more): too heavy, or a slow runner"
-    game = [line for line in lines[: lines.index(ended)] if GAME_LINE.search(line)]
-    quiet = (written(ended) - written(game[-1])).total_seconds() if game else 0
+    # The game's last line before the deadline, or the step's start when it wrote none.
+    alive = [line for line in lines[: lines.index(ended)] if GAME_LINE.search(line) or SET_UP.search(line)]
+    quiet = (written(ended) - written(alive[-1])).total_seconds()
     if quiet >= QUIET_SECONDS:
         return False, f"the game wrote nothing for {quiet:.0f} s before the time ran out: a hang"
     return True, f"its set-up took {seconds} s, and it ran out of time with no test failed"
@@ -80,6 +87,8 @@ def judge_unbegun(job: dict, log: str, limit: float) -> tuple[bool, str]:
         return False, "its tests ran, but the log does not say how long the set-up took"
     if any(step["name"] == "Set up job" and step["conclusion"] != "success" for step in job.get("steps") or []):
         return True, "GitHub could not set up its job"
+    if not END.search(log):
+        return False, "its log is cut short, so its tests may have run"
     if NO_DOWNLOAD.search(log):
         return True, "an action could not be downloaded, so no test began"
     seconds = (ci_await.stamp(job["completed_at"]) - ci_await.stamp(job["started_at"])).total_seconds()

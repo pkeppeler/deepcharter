@@ -8,9 +8,10 @@ GitHub is sometimes slow to hand a job its actions or its checkout. A client sha
 
 ## Decision
 
-- **The rule is one tool.** `tools/ci_stalled.py` reads the log of each shard that did not succeed. A shard is stalled when its set-up took `client-stalled-setup-seconds` (`gradle/ci-budget.txt`) or more, it ended at the client action's deadline, no test failed or crashed, and the game was still writing to its log.
+- **The rule is one tool.** `tools/ci_stalled.py` reads the log of each shard that did not succeed. A shard is stalled when its set-up took `client-stalled-setup-seconds` (`gradle/ci-budget.txt`) or more, it ended at the client action's deadline, and the game was still writing to its log. Any line that only a failed run writes (Fabric's report of a failed test, a crash, a server exception) makes it red first, whatever else the log says.
 - **A shard that never reached its tests** counts as stalled when its job could not be set up, when an action could not be downloaded, or when it lasted that long before it ended. A set-up step that failed fast is red.
-- **What cannot be read is red**: a missing or empty log, or a listing without every shard.
+- **What cannot be read is red**: a missing or empty log, one without the runner's last lines, or a listing without every shard.
+- **Waiting for the compile job counts as set-up**, so a slow compile can earn a shard its second try.
 - **One try, in the same run.** The job `client-gametest-stalls` runs only when a shard did not succeed. If every such shard is stalled, and they are no more than `client-again-shards`, `client-shard-again` runs the same steps (one YAML anchor) for those shards. One real failure among them means no second try: the run is red whatever the others do.
 - **The first try stays red, and the second one has its name.** The merge gate judges a check by its newest run, so a pass takes the stalled run's place. The aggregate `client-gametest` passes only if every second try did, and names the shards.
 - **A shard's clock starts with its job**, at the start of the runner's `Runner.Worker` process. It used to start after "Set up job", so a slow one ended in the silent kill at five minutes.
@@ -21,7 +22,7 @@ They have the same set-up, but no stall has failed one. In 14 full runs of 12-27
 
 ## Consequences
 
-- A run with no failed shard spends no runner on this. A stall costs about 30 s for the decision and one more shard, up to five minutes.
+- A run with no failed shard spends no runner on this. The merge gate leaves `client-gametest-stalls` itself out: a red one would outlive a green re-run of the whole run, which skips it. A stall costs about 30 s for the decision and one more shard, up to five minutes.
 - GitHub shows the workflow run as failed or cancelled after a stall, even when its aggregate passed. Read `tools/merge-pr.sh --check <n>`, as for every other verdict.
 - A change to a message of the client action or of the test log that the rule reads fails `tools/tests/test_ci_stalled.py`.
 

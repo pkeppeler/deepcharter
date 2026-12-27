@@ -201,6 +201,7 @@ jobs:
       # counts from here.
       - run: |
           worker=$(ps -C Runner.Worker -o etimes= | head -n 1 || true)
+          echo "Runner.Worker had run for ${worker:-(no such process found) 0} s before this step"
           echo "JOB_START=$(( $(date +%s) - ${worker:-0} ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

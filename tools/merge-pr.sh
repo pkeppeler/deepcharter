@@ -46,7 +46,7 @@
 # client-gametest-shard, when they ran) runs each recorded exactly the current origin/main as the main they merged (see the
 # check below; #979), or main differs from it only by a generated path (tools/lib/generated-paths.sh).
 # A failing-check refusal carries [client-only] when every check that is not passing is a failed, timed-out or cancelled
-# client-gametest, client-gametest-stalls or client-gametest-shard <i>, and build and tool-tests passed: the queue re-runs the whole Client tests run.
+# client-gametest or client-gametest-shard <i>, and build and tool-tests passed: the queue re-runs the whole Client tests run.
 # Refuses a base other than main. Retargets open PRs stacked on its branch to main, then squash-merges pinned to that head sha
 # and regenerates docs/ROADMAP.md. The commit title and message go through tools/merge_message.py first: the merge proxy
 # refuses a long URL there, so it is shortened in the commit only, never in the PR body (#1007); --check warns when it will.

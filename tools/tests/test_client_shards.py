@@ -56,6 +56,8 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIn("if: ${{ !cancelled() && needs.client-stalls.outputs.again != '' }}", again)
         # Neither runs, so neither takes a runner, unless a shard failed; a cancelled run starts nothing.
         self.assertIn("!cancelled() && (needs.client-shard.result == 'failure' || needs.client-shard.result == 'cancelled')", stalls)
+        self.assertIn("&& (needs.compile.result == 'success' || needs.compile.result == 'skipped') }}", stalls,
+                      "a failed compile is red: its shards ended for want of the artifact")
         self.assertEqual(1, WORKFLOW.count("*shard-steps"), "one second try, never a third")
 
     def test_a_failed_shard_does_not_cancel_the_others(self):
