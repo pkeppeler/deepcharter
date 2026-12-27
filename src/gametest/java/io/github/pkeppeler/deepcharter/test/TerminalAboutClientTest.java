@@ -201,6 +201,23 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                     "the spoil hopper line of " + track.id() + at,
                     context.computeOnClient(client -> hopperNeedProblem(screen)));
         }
+        // #2508: a pod that has the hopper is not told to get one.
+        UpgradeScreen met = openUpgrade(
+                context,
+                size,
+                Stream.of(ComponentTrack.values())
+                        .map(track -> new UpgradeView.Slot(
+                                track,
+                                track == ComponentTrack.SPOIL_HOPPER ? 1 : 0,
+                                track == ComponentTrack.SPOIL_HOPPER ? 1 : 0))
+                        .toList());
+        chooseTrack(context, met, ComponentTrack.BRICK_PRESS, 0);
+        ClientChecks.requireNone(
+                "the brick press's page with a hopper fitted" + at,
+                context.computeOnClient(client -> DrawnText.of(met).stream()
+                        .map(DrawnText.Drawn::text)
+                        .filter(text -> text.contains("NEEDS A SPOIL HOPPER"))
+                        .findFirst()));
     }
 
     private static Optional<String> needsPowerProblem(UpgradeScreen screen) {

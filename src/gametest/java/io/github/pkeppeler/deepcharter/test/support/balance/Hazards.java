@@ -45,6 +45,8 @@ final class Hazards {
     private double quenched;
     private double paused;
     private double harm;
+    private double carried;
+    private double carriedFor;
     /** Seconds the drill has worked. */
     private double drilled;
 
@@ -96,8 +98,23 @@ final class Hazards {
 
     /** What the hopper's spoil, the rack's bricks, the ballast and any dead weight weigh now. */
     double extraMass() {
+        return ballast + fit.deadWeight() + storesMass();
+    }
+
+    private double storesMass() {
         PodLiningTuning lining = PodLiningTuning.DEFAULT;
-        return ballast + fit.deadWeight() + spoil * lining.spoilMass() + bricks * lining.brickMass();
+        return spoil * lining.spoilMass() + bricks * lining.brickMass();
+    }
+
+    /** The pod has carried its spoil and bricks for {@code seconds} more. */
+    void carry(double seconds) {
+        carried += seconds * storesMass();
+        carriedFor += seconds;
+    }
+
+    /** What the spoil and bricks weighed on average so far. */
+    double stores() {
+        return carriedFor == 0 ? storesMass() : carried / carriedFor;
     }
 
     /** The drill has bored {@code blocks} of waste rock: a hopper keeps them for brick while its bay has room. */
@@ -106,16 +123,15 @@ final class Hazards {
     }
 
     /**
-     * (A) A pilot with a brick press (#2508) stops for a batch once the bricks left would not pay for one more opening
-     * of lava, and not before: what the hopper still holds in town is pressed there for nothing. The pod stands still
-     * for it.
+     * A pilot with a brick press (#2508) stops for a batch once the bricks left would not pay for the next opening of
+     * lava ({@link Assumption#PRESS_AT}). The pod stands still for it.
      */
     void press() {
         PodPressTuning tuning = PodPressTuning.DEFAULT;
         double takes = tuning.batch() * PodLiningTuning.DEFAULT.spoilPerBrick();
         while (brickMade
                 && PodPress.fitted(pod)
-                && bricks < bricksAnOpening()
+                && bricks < pilot.get(Assumption.PRESS_AT) * bricksAnOpening()
                 && bricks + tuning.batch() <= room()
                 && spoil >= takes) {
             spoil -= takes;

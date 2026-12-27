@@ -49,6 +49,7 @@ import org.jspecify.annotations.Nullable;
  * @param wreck     the chance that it ended in a wreck
  * @param limpets   limpets that come to a dive that nothing cuts short
  * @param harm      hull points that the rock takes on average from a dive that nothing cuts short
+ * @param stores    what the spoil and the slag bricks aboard weigh on average while it digs
  */
 public record Dive(
         double seconds,
@@ -65,7 +66,8 @@ public record Dive(
         double cutShort,
         double wreck,
         double limpets,
-        double harm) {
+        double harm,
+        double stores) {
     private static final double TICKS_PER_SECOND = 20;
 
     /** What sends a pilot home. */
@@ -232,6 +234,7 @@ public record Dive(
             double part = full == null ? 1 : room.most(stats, step);
             litres += part * step.litres();
             work += part * (fly + drill);
+            hazards.carry(part * (fly + drill));
             ores += part * more.ores();
             gross += part * more.value();
             mass += part * more.mass();
@@ -296,7 +299,8 @@ public record Dive(
                 cutShort,
                 wreck,
                 sealed,
-                hazards.harm());
+                hazards.harm(),
+                hazards.stores());
     }
 
     /** What an ore off a wall or a row bored puts in the hold, on average, and what it sells for. */

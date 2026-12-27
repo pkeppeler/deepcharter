@@ -48,7 +48,7 @@ import net.minecraft.world.level.block.Blocks;
  * Evidence scenario "brick-press" (#2508): the upgrade terminal's page of the brick press for a pod without a spoil
  * hopper and with one, and the part's spec sheet. Then a Mole rests at the bottom of a bore in layer 1 with a full
  * hopper and an empty rack. Its pilot presses a batch on the pod screen, starts a second, closes the screen and flies
- * up before it is done, which ends it. Lava breaks into the bore, and the bricks go over it.
+ * up before it is done, which ends it. Lava breaks into the bore, and the bricks go over it. Last, a press with too little spoil is refused.
  */
 public class BrickPressScenario extends EvidenceScenario {
     private static final int[] WIDE = {854, 480};
@@ -101,6 +101,7 @@ public class BrickPressScenario extends EvidenceScenario {
             pressABatch(context);
             cutShort(context, singleplayer);
             coverLava(context, singleplayer);
+            refused(context, singleplayer);
         }
     }
 
@@ -186,8 +187,14 @@ public class BrickPressScenario extends EvidenceScenario {
         context.getInput().resizeWindow(NARROW[0], NARROW[1]);
         context.waitTicks(3);
         resizedStill(context, "brick-press-screen-320");
+        PressButton.hover(context, screen);
+        context.waitTicks(2);
+        resizedStill(context, "brick-press-tip-320");
         context.getInput().resizeWindow(WIDE[0], WIDE[1]);
         context.waitTicks(3);
+        PressButton.hover(context, screen);
+        context.waitTicks(2);
+        screenshot(context, "brick-press-tip");
         tickFrames(context, 6);
         PressButton.click(context, screen);
         awaitPod(context, "three bricks pressed", pod -> PodPress.of(pod).made() == 3);
@@ -263,6 +270,23 @@ public class BrickPressScenario extends EvidenceScenario {
         if (!covered) {
             throw new AssertionError("the pressed bricks should stand where the lava was, with no hull lost");
         }
+    }
+
+    /** One block of spoil is not enough for a brick, and the screen says so. */
+    private void refused(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> PodLining.modify(pod(server), state -> LiningStocks.withSpoil(state, 1)));
+        PodScreen screen = openPodScreen(context);
+        PressButton.click(context, screen);
+        ClientWait.until(
+                context, "the refusal", client -> screen.getMenu().refusal().isPresent());
+        for (int[] window : new int[][] {WIDE, NARROW}) {
+            context.getInput().resizeWindow(window[0], window[1]);
+            context.waitTicks(3);
+            shoot(context, window, "brick-press-refused");
+        }
+        context.getInput().resizeWindow(WIDE[0], WIDE[1]);
     }
 
     /** Records frames until {@code done} holds for the pilot's pod on the client. */

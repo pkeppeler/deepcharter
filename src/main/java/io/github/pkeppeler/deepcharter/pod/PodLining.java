@@ -653,10 +653,16 @@ public final class PodLining {
     }
 
     private static void outOfBrick(PodEntity pod, ServerPlayer pilot) {
-        boolean awake = Buildings.isAwake(pilot.level().getServer(), Building.BRICKWORKS);
-        // action-bar: deepcharter.pod.lining.out deepcharter.pod.lining.out_shut
-        pilot.sendOverlayMessage(
-                Component.translatable(awake ? "deepcharter.pod.lining.out" : "deepcharter.pod.lining.out_shut"));
+        if (PodPress.hasSpoil(pod)) {
+            // The fix is aboard (#2508): no trip to town.
+            pilot.sendOverlayMessage(
+                    Component.translatable("deepcharter.pod.lining.out_press", Component.keybind("key.inventory")));
+        } else {
+            boolean awake = Buildings.isAwake(pilot.level().getServer(), Building.BRICKWORKS);
+            // action-bar: deepcharter.pod.lining.out deepcharter.pod.lining.out_shut
+            pilot.sendOverlayMessage(
+                    Component.translatable(awake ? "deepcharter.pod.lining.out" : "deepcharter.pod.lining.out_shut"));
+        }
         pod.level()
                 .playSound(
                         null, pod.getX(), pod.getY(), pod.getZ(), DeepSound.DRILL_BLOCKED.event(), SoundSource.NEUTRAL);

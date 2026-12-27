@@ -113,6 +113,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     /** Between the rack's last slot and the brick press's button. */
     private static final int PRESS_GAP = 3;
+    /** Wide: how far the button goes past the hold's edge, so that its count fits. */
+    private static final int PRESS_PAST = 5;
 
     private static final int NARROW_PAGES_Y = TABS_Y + PAGE_BUTTON + 6;
     /** Narrow: the hold's left edge, over the pack's, a frame in from the content's. */
@@ -275,7 +277,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         press = addRenderableWidget(new CrtButton(
                 leftPos + pressX,
                 topPos + (narrow ? NARROW_RACK_Y : PodMenu.RACK_Y) + 1,
-                (narrow ? NARROW_WIDTH : WIDE_WIDTH) - pressX,
+                (narrow ? NARROW_WIDTH : WIDE_WIDTH + PRESS_PAST) - pressX,
                 PAGE_BUTTON,
                 Component.empty(),
                 button -> {
@@ -302,7 +304,17 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         button.setMessage(
                 state.working()
                         ? Component.translatable("screen.deepcharter.pod.pressing", state.made(), state.batch())
-                        : Component.translatable("screen.deepcharter.pod.press", PodPressTuning.DEFAULT.batch()));
+                        : Component.translatable("screen.deepcharter.pod.press", brickOffer()));
+    }
+
+    /** The bricks a press of the button would make now. */
+    private int brickOffer() {
+        LocalPlayer player = minecraft.player;
+        return player == null
+                ? 0
+                : menu.pod()
+                        .map(pod -> PodPress.makes(pod, player.getInventory()))
+                        .orElse(0);
     }
 
     private static Component pressTip() {

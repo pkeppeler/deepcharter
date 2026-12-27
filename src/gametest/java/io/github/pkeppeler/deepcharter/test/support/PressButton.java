@@ -16,7 +16,7 @@ public final class PressButton {
                     String label = widget.getMessage().getString();
                     return label.startsWith(Component.translatable("screen.deepcharter.pod.press", "")
                                     .getString())
-                            || label.matches("\\d+ of \\d+");
+                            || label.matches("\\d+/\\d+ brick");
                 })
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("the pod screen shows no press button"));

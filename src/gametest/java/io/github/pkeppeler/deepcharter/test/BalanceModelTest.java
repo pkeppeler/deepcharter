@@ -582,7 +582,7 @@ public class BalanceModelTest {
             LOGGER.info("[balance] a brick press beside {} bricks in the pack: {}", packed, effects);
             expect(
                     helper,
-                    packed > 24 || !Questions.isMiss(survive, 0.05),
+                    !Questions.isMiss(survive, 0.05),
                     "with %s bricks in the pack a press lets a hull last through %.1f%% more harm: 5%% at least",
                     packed,
                     survive * 100);

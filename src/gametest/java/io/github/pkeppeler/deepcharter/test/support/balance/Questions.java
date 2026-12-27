@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
-import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
@@ -299,25 +298,28 @@ public final class Questions {
 
     /**
      * What a brick press (#2508) does for a pilot who fills the rack and carries {@code packed} bricks more, in each
-     * layer and with each part that burns them. The pod without one is as heavy: a press keeps up to two batches aboard
-     * that the other has burned, and a heavy pod turns home sooner ({@link #rackBricksSurvive}).
+     * layer and with each part that burns them. The pod without one is made as heavy as the press makes the other, by what
+     * the spoil and bricks aboard weigh on average: a heavy pod turns home sooner ({@link #rackBricksSurvive}).
      *
      * @param words takes what it does in each case, for the log
      * @return the most it adds to the harm that the hull takes, as a share
      */
     public double survivesWithPress(int packed, Map<String, String> words) {
         double best = 0;
-        float weight = 2 * PodPressTuning.DEFAULT.batch() * PodLiningTuning.DEFAULT.brickMass();
         for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
             RealPods.Fit pod = Dives.bestPod(layer).with(ComponentTrack.SPOIL_HOPPER, 1);
             for (ComponentTrack use : Buy.USE_BRICK) {
                 int tier = Math.min(use.maxTier(), pod.chassis().tierCap());
                 RealPods.Fit burns = pod.with(use, tier);
-                Effect effect = Effect.of(
-                        burns.carrying(packed).laden(weight),
-                        burns.with(ComponentTrack.BRICK_PRESS, 1).carrying(packed),
-                        ground(layer));
-                words.put("layer %d, %s %d".formatted(layer, use.id(), tier), effect.words());
+                Digging.Ground ground = ground(layer);
+                RealPods.Fit without = burns.carrying(packed);
+                RealPods.Fit with = burns.with(ComponentTrack.BRICK_PRESS, 1).carrying(packed);
+                double heavier = Digging.wholeLayer(with, ground).stores()
+                        - Digging.wholeLayer(without, ground).stores();
+                Effect effect = Effect.of(without.laden((float) Math.max(0, heavier)), with, ground);
+                words.put(
+                        "layer %d, %s %d".formatted(layer, use.id(), tier),
+                        "%s, %.1f heavier".formatted(effect.words(), heavier));
                 best = Math.max(best, effect.survive());
             }
         }

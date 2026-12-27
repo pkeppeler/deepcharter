@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -12,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodPress;
 import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
@@ -31,6 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -182,13 +186,19 @@ public class PodPressTest {
                                     && sound.at().closerThan(rig.pod().position(), 2))
                             .count();
                     expect(helper, heard == BATCH, "the press is heard for each brick, %s times", heard);
-                    said(
+                    said(helper, rig.pilot(), Component.translatable("deepcharter.pod.press.done", BATCH, rig.spoil()));
+                    expect(
                             helper,
-                            rig.pilot(),
-                            Component.translatable("deepcharter.pod.press.progress", BATCH - 1, BATCH),
-                            Component.translatable("deepcharter.pod.press.done", BATCH, rig.spoil()));
+                            rig.pilot().actionBarMessages().stream()
+                                    .noneMatch(line ->
+                                            line.getString().equals(progress(1).getString())),
+                            "the pilot's readout counts the batch, so the action bar does not");
                 })
                 .thenSucceed();
+    }
+
+    private static Component progress(int made) {
+        return Component.translatable("deepcharter.pod.press.progress", made, BATCH);
     }
 
     private static void said(GameTestHelper helper, MockPlayer mock, Component... lines) {
@@ -257,13 +267,13 @@ public class PodPressTest {
                 PodPress.Halt.MOVING);
     }
 
-    /** Nobody drives here: something else shoves the pod. */
+    /** Nobody drives here: something shoves the pod sideways along the floor. */
     @GameTest(maxTicks = 300)
     public void aPodThatIsMovedEndsTheBatch(GameTestHelper helper) {
         cutShort(
                 helper,
                 rig(helper, PodRegistry.POD, 1, FULL_HOPPER, 0),
-                rig -> rig.pod().setPos(rig.pod().position().add(0, 0.6, 0)),
+                rig -> rig.pod().setPos(rig.pod().position().add(0.5, 0, 0)),
                 PodPress.Halt.MOVING);
     }
 
@@ -353,8 +363,8 @@ public class PodPressTest {
                     said(
                             helper,
                             rider,
-                            Component.translatable(
-                                    "deepcharter.pod.press.halted", 5, BATCH, PodPress.Halt.NO_ROOM.line()));
+                            Component.translatable("deepcharter.pod.press.progress", 4, 5),
+                            Component.translatable("deepcharter.pod.press.halted", 5, 5, PodPress.Halt.NO_ROOM.line()));
                     expect(
                             helper,
                             press(helper, rig, rider).equals(Optional.of(PodPress.Halt.NO_ROOM.line())),
@@ -377,6 +387,116 @@ public class PodPressTest {
                             rig.pilot(),
                             Component.translatable("deepcharter.pod.press.done_pack", BATCH, BATCH, rig.spoil()));
                 })
+                .thenSucceed();
+    }
+
+    /** A rider who leaves the charter while seated may not use its stores any more. */
+    @GameTest(maxTicks = 300)
+    public void leavingTheCharterEndsTheBatch(GameTestHelper helper) {
+        Rig rig = rig(helper, PodRegistry.PROSPECTOR, 2, FULL_HOPPER, 0);
+        MockPlayer rider = rig.crew().get(1);
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> expect(helper, press(helper, rig, rider).isEmpty(), "a rider works the press"))
+                .thenWaitUntil(() -> expect(helper, rig.racked() == 2, "%s bricks of 2", rig.racked()))
+                .thenExecute(() -> {
+                    Optional<CharterRefusal> refused = Charters.leave(
+                            helper.getLevel().getServer(), rider.player().getUUID());
+                    expect(helper, refused.isEmpty(), "the rider should leave the charter: %s", refused);
+                    expect(helper, rider.player().getVehicle() == rig.pod(), "the rider should still be seated");
+                })
+                .thenIdle(4 * EACH)
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            rig.racked() == 2 && rig.spoil() == FULL_HOPPER - 2 * PRICE,
+                            "the rest should stay spoil: %s bricks, %s spoil",
+                            rig.racked(),
+                            rig.spoil());
+                    said(
+                            helper,
+                            rider,
+                            Component.translatable(
+                                    "deepcharter.pod.press.halted", 2, BATCH, PodPress.Halt.NOT_YOURS.line()));
+                })
+                .thenSucceed();
+    }
+
+    /** A pod that slid on its last tick, and a towed one however still it lies, are refused at the button. */
+    @GameTest(maxTicks = 200)
+    public void aSlidingPodAndATowedOneAreRefusedAtTheButton(GameTestHelper helper) {
+        Rig rig = rig(helper, PodRegistry.POD, 1, FULL_HOPPER, 0);
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    rig.pod().setPos(rig.pod().position().add(0.3, 0, 0));
+                    expectHalt(helper, rig, PodPress.Halt.MOVING);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    PodEntity tower = helper.spawn(PodRegistry.POD, 0, 2, 0);
+                    TestCleanups.onFinish(helper, tower::discard);
+                    PodTowing.attach(tower, rig.pod());
+                    expect(helper, PodTowing.isTowed(rig.pod()), "the pod should be on the cable");
+                    expectHalt(helper, rig, PodPress.Halt.MOVING);
+                    PodTowing.detach(rig.pod());
+                    expect(helper, press(helper, rig, rig.pilot()).isEmpty(), "off the cable at rest it presses");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Lava beside a pod whose rack is empty: the lining key's line names the press and the pod screen's key, and doing
+     * what it says covers the lava. With no spoil to press it sends the pilot to town as before.
+     */
+    @GameTest(maxTicks = 400)
+    public void theLineAtLavaPointsAtThePressAndItsFixCoversTheLava(GameTestHelper helper) {
+        Rig rig = rig(helper, PodRegistry.POD, 1, FULL_HOPPER, 0);
+        // Lava in the ring under the pod's feet, shut in by rock: it stays put, as in a wall about to be opened.
+        BlockPos lava = new BlockPos(4, 1, 2);
+        for (Direction side : Direction.values()) {
+            helper.setBlock(lava.relative(side), Blocks.STONE);
+        }
+        helper.setBlock(lava, Blocks.LAVA);
+        String fix = Component.translatable("deepcharter.pod.lining.out_press", Component.keybind("key.inventory"))
+                .getString();
+        ServerPlayer pilot = rig.pilot().player();
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    PodLining.modify(rig.pod(), state -> LiningStocks.withSpoil(state, 0));
+                    PodLining.toggle(pilot);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            rig.pilot().actionBarMessages().stream()
+                                    .noneMatch(line -> line.getString().equals(fix)),
+                            "with no spoil the press is no fix");
+                    PodLining.modify(rig.pod(), state -> LiningStocks.withSpoil(state, FULL_HOPPER));
+                    PodLining.toggle(pilot);
+                    expect(helper, !PodLining.working(rig.pod()), "there is no brick to line with");
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    said(
+                            helper,
+                            rig.pilot(),
+                            Component.translatable(
+                                    "deepcharter.pod.lining.out_press", Component.keybind("key.inventory")));
+                    expect(helper, press(helper, rig, rig.pilot()).isEmpty(), "the press works beside the lava");
+                })
+                .thenIdle((BATCH + 1) * EACH)
+                .thenExecute(() -> {
+                    PodLining.toggle(pilot);
+                    expect(helper, PodLining.working(rig.pod()), "with bricks aboard the pilot lines");
+                })
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        helper.getBlockState(lava).is(SlagBrick.BLOCK),
+                        "the lava is %s",
+                        helper.getBlockState(lava)))
                 .thenSucceed();
     }
 

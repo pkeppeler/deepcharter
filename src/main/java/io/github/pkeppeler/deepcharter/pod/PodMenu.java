@@ -1063,20 +1063,16 @@ public final class PodMenu extends SlottedMenu {
         return Optional.ofNullable(key).map(Component::translatable);
     }
 
-    /**
-     * Server only: says on the screen how a batch of the brick press ended, as a refusal if it was {@code halted}.
-     * False when this screen is not {@code of}'s.
-     */
-    boolean sayPress(PodEntity of, Component line, boolean halted) {
-        if (server.isEmpty() || server.get().pod() != of) {
-            return false;
-        }
-        if (halted) {
-            tell(server.get().player(), line);
-        } else {
-            sendMoved(server.get().player(), PodMovedPayload.ANY_SLOT, line);
-        }
-        return true;
+    /** Says on the screen how a batch of the brick press ended, as a refusal if it was {@code halted}. Server only. */
+    boolean sayPress(Component line, boolean halted) {
+        server.ifPresent(own -> {
+            if (halted) {
+                tell(own.player(), line);
+            } else {
+                sendMoved(own.player(), PodMovedPayload.ANY_SLOT, line);
+            }
+        });
+        return server.isPresent();
     }
 
     private void sendMoved(ServerPlayer player, int to, Component line) {

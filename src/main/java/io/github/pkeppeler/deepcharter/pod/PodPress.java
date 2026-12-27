@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The brick press (#2508): somebody aboard turns the hopper's spoil into slag brick, a batch at a time, while the pod
@@ -33,7 +34,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class PodPress {
     private static final int VERSION = 1;
-    /** Blocks a tick, squared, under which the pod stands still: a pod at rest does not move at all. */
+    /** Blocks, squared, that a pod standing still may be off its place: one at rest does not move at all. */
     private static final double STILL = 1.0e-6;
 
     /**
@@ -41,17 +42,20 @@ public final class PodPress {
      *
      * @param by     who works the press; empty for no batch
      * @param from   the pod's tick count as it began
+     * @param at     where the pod stood then
      * @param made   bricks pressed so far
      * @param packed how many of them went to the pack
      * @param batch  bricks it is for
      */
-    public record State(Optional<UUID> by, int from, int made, int packed, int batch) {
-        public static final State NONE = new State(Optional.empty(), 0, 0, 0, 0);
+    public record State(Optional<UUID> by, int from, Vec3 at, int made, int packed, int batch) {
+        public static final State NONE = new State(Optional.empty(), 0, Vec3.ZERO, 0, 0, 0);
         public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
                 ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC),
                 State::by,
                 ByteBufCodecs.VAR_INT,
                 State::from,
+                Vec3.STREAM_CODEC,
+                State::at,
                 ByteBufCodecs.VAR_INT,
                 State::made,
                 ByteBufCodecs.VAR_INT,
@@ -66,7 +70,7 @@ public final class PodPress {
         }
 
         private State pressed(boolean toRack) {
-            return new State(by, from, made + 1, packed + (toRack ? 0 : 1), batch);
+            return new State(by, from, at, made + 1, packed + (toRack ? 0 : 1), batch);
         }
     }
 
@@ -83,6 +87,8 @@ public final class PodPress {
         NO_HOPPER,
         /** Whoever works it is not aboard. */
         NOT_ABOARD,
+        /** Whoever works it may not use the pod: they left its charter while they sat in it. */
+        NOT_YOURS,
         /** A wreck, or a pod with an empty tank. */
         NO_POWER,
         /** The arm that lines and the press are not worked at once. */
@@ -127,25 +133,54 @@ public final class PodPress {
         if (of(pod).working()) {
             return Optional.empty();
         }
-        Optional<Halt> halt = halt(pod, player);
+        // Where the pod was a tick ago: one that slides or falls does not stand still, whoever moves it.
+        Optional<Halt> halt = halt(pod, player, new Vec3(pod.xo, pod.yo, pod.zo));
         if (halt.isEmpty()) {
-            int makeable = PodLining.of(pod).spoil() / PodLiningTuning.DEFAULT.spoilPerBrick();
-            int batch = Math.min(PodPressTuning.DEFAULT.batch(), makeable);
-            set(pod, new State(Optional.of(player.getUUID()), pod.tickCount, 0, 0, batch));
+            set(
+                    pod,
+                    new State(
+                            Optional.of(player.getUUID()),
+                            pod.tickCount,
+                            pod.position(),
+                            0,
+                            0,
+                            makes(pod, player.getInventory())));
         }
         return halt;
     }
 
-    /** Why {@code player} cannot press a brick in {@code pod} now. */
-    private static Optional<Halt> halt(PodEntity pod, ServerPlayer player) {
+    /**
+     * The bricks a press of the button makes now, for one with {@code pack}: a batch, or what the spoil is enough for
+     * and the rack and the pack have room for. The same on both sides.
+     */
+    public static int makes(PodEntity pod, Inventory pack) {
+        PodLining.State stores = PodLining.of(pod);
+        int racked = Math.max(0, PodLining.rackSize(pod) - stores.bricks());
+        return Math.min(
+                Math.min(PodPressTuning.DEFAULT.batch(), stores.spoil() / PodLiningTuning.DEFAULT.spoilPerBrick()),
+                racked + packRoom(pack));
+    }
+
+    /** Whether the hopper has spoil that {@code pod}'s own press can make a brick of. */
+    static boolean hasSpoil(PodEntity pod) {
+        return fitted(pod)
+                && PodLining.hasHopper(pod)
+                && PodLining.of(pod).spoil() >= PodLiningTuning.DEFAULT.spoilPerBrick();
+    }
+
+    /** Why {@code player} cannot press a brick in {@code pod}, which stood at {@code at}, now. */
+    private static Optional<Halt> halt(PodEntity pod, ServerPlayer player, Vec3 at) {
         if (!fitted(pod)) {
             return Optional.of(Halt.NO_PRESS);
         }
         if (!PodLining.hasHopper(pod)) {
             return Optional.of(Halt.NO_HOPPER);
         }
-        if (player.getVehicle() != pod || !PodLining.mayUseStores(pod, player)) {
+        if (player.getVehicle() != pod) {
             return Optional.of(Halt.NOT_ABOARD);
+        }
+        if (!PodLining.mayUseStores(pod, player)) {
+            return Optional.of(Halt.NOT_YOURS);
         }
         if (!PodEvents.isPowered(pod)) {
             return Optional.of(Halt.NO_POWER);
@@ -153,7 +188,8 @@ public final class PodPress {
         if (PodLining.working(pod)) {
             return Optional.of(Halt.LINING);
         }
-        if (!still(pod)) {
+        // A towed pod at rest is moved again on the next tick: its place wanders with the cable.
+        if (PodTowing.isTowed(pod) || !PodBrace.pilotIdle(pod) || pod.position().distanceToSqr(at) >= STILL) {
             return Optional.of(Halt.MOVING);
         }
         Optional<PodLining.State> stores = PodLining.readable(pod);
@@ -163,24 +199,25 @@ public final class PodPress {
         if (stores.get().spoil() < PodLiningTuning.DEFAULT.spoilPerBrick()) {
             return Optional.of(Halt.NO_SPOIL);
         }
-        return rackTakes(pod, stores.get()) || packTakes(player.getInventory())
-                ? Optional.empty()
-                : Optional.of(Halt.NO_ROOM);
-    }
-
-    private static boolean still(PodEntity pod) {
-        return pod.onGround()
-                && !pod.drilling()
-                && PodBrace.pilotIdle(pod)
-                && pod.distanceToSqr(pod.xo, pod.yo, pod.zo) < STILL;
+        return makes(pod, player.getInventory()) > 0 ? Optional.empty() : Optional.of(Halt.NO_ROOM);
     }
 
     private static boolean rackTakes(PodEntity pod, PodLining.State stores) {
         return stores.bricks() < PodLining.rackSize(pod);
     }
 
-    private static boolean packTakes(Inventory pack) {
-        return pack.getFreeSlot() >= 0 || pack.getSlotWithRemainingSpace(new ItemStack(SlagBrick.item())) >= 0;
+    /** How many slag bricks {@code pack} has room for, the off hand's stack of them included. */
+    private static int packRoom(Inventory pack) {
+        int most = SlagBrick.item().getDefaultMaxStackSize();
+        int room = 0;
+        for (ItemStack stack : pack.getNonEquipmentItems()) {
+            room += stack.isEmpty() ? most : 0;
+        }
+        for (int slot = 0; slot < pack.getContainerSize(); slot++) {
+            ItemStack stack = pack.getItem(slot);
+            room += stack.is(SlagBrick.item()) ? most - stack.getCount() : 0;
+        }
+        return room;
     }
 
     private static void afterTick(PodEntity pod) {
@@ -192,15 +229,10 @@ public final class PodPress {
             set(pod, State.NONE);
             return;
         }
-        Optional<Halt> halt = halt(pod, player);
+        Optional<Halt> halt = halt(pod, player, state.at());
         if (halt.isPresent()) {
             set(pod, State.NONE);
-            Component line = Component.translatable(
-                    "deepcharter.pod.press.halted",
-                    state.made(),
-                    state.batch(),
-                    halt.get().line());
-            say(pod, player, line, true);
+            say(player, halted(state, halt.get()), true);
         } else if (pod.tickCount > state.from()
                 && (pod.tickCount - state.from()) % PodPressTuning.DEFAULT.ticksPerBrick() == 0) {
             pressOne(pod, player, state);
@@ -225,21 +257,32 @@ public final class PodPress {
         State after = state.pressed(toRack);
         if (after.made() < after.batch()) {
             set(pod, after);
-            player.sendOverlayMessage(
-                    Component.translatable("deepcharter.pod.press.progress", after.made(), after.batch()));
+            // Whoever minds the pod has the readout's count; a rider with none reads it here.
+            if (PodSeats.onWatch(pod) != player) {
+                player.sendOverlayMessage(
+                        Component.translatable("deepcharter.pod.press.progress", after.made(), after.batch()));
+            }
             return;
         }
         set(pod, State.NONE);
         int left = PodLining.of(pod).spoil();
+        if (left >= PodLiningTuning.DEFAULT.spoilPerBrick() && makes(pod, player.getInventory()) == 0) {
+            say(player, halted(after, Halt.NO_ROOM), true);
+            return;
+        }
         Component done = after.packed() == 0
                 ? Component.translatable("deepcharter.pod.press.done", after.made(), left)
                 : Component.translatable("deepcharter.pod.press.done_pack", after.made(), after.packed(), left);
-        say(pod, player, done, false);
+        say(player, done, false);
+    }
+
+    private static Component halted(State state, Halt why) {
+        return Component.translatable("deepcharter.pod.press.halted", state.made(), state.batch(), why.line());
     }
 
     /** How a batch ended: on the pod's screen while it is open, which covers the action bar, or else there. */
-    private static void say(PodEntity pod, ServerPlayer player, Component line, boolean halted) {
-        if (!(player.containerMenu instanceof PodMenu menu && menu.sayPress(pod, line, halted))) {
+    private static void say(ServerPlayer player, Component line, boolean halted) {
+        if (!(player.containerMenu instanceof PodMenu menu && menu.sayPress(line, halted))) {
             // action-bar: deepcharter.pod.press.halted deepcharter.pod.press.done deepcharter.pod.press.done_pack
             player.sendOverlayMessage(line);
         }
