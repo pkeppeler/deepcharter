@@ -405,7 +405,7 @@ final class UndertowFight {
 
     /**
      * What it circles: a decoy that sounds, else a pod that drills, else the nearest pod, else the nearest swimmer. A
-     * pod it has passed over comes after every other.
+     * pod it has passed over comes after every other, the longest ago first.
      */
     private Vec3 focus(ServerLevel level, List<ServerPlayer> crew, List<PodEntity> pods) {
         lure = decoy(level);
@@ -415,11 +415,15 @@ final class UndertowFight {
         Vec3 from = body.centre();
         Comparator<Entity> nearest = Comparator.comparingDouble(one -> one.distanceToSqr(from));
         if (hunted != null && pods.stream().noneMatch(one -> one.getUUID().equals(hunted))) {
-            // It has left: the next has a turn of its own. Not at each change of the nearest, or no turn would end.
+            // It has left, and with that gives up its turn: one that is back at once would else begin a new one each
+            // time. The next has a turn of its own. Not at each change of the nearest, or no turn would end.
+            passed.remove(hunted);
+            passed.add(hunted);
             huntAnew();
         }
+        List<UUID> order = List.copyOf(passed);
         Optional<PodEntity> pod = pods.stream()
-                .min(Comparator.comparing((PodEntity one) -> passed.contains(one.getUUID()))
+                .min(Comparator.comparing((PodEntity one) -> order.indexOf(one.getUUID()))
                         .thenComparing(one -> !one.drilling())
                         .thenComparing(nearest));
         hunted = pod.map(Entity::getUUID).orElse(null);

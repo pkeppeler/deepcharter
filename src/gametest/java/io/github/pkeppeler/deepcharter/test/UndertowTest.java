@@ -90,6 +90,9 @@ public class UndertowTest {
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + UndertowPool.MOST_TURNS * LONGEST;
 
+    /** The most ticks until it has pulled at a pod in the open that it hunts: a circle, a round, the silt, and a blink. */
+    private static final int PULLED_BY = 950;
+
     /** The most ticks a whole fight takes, and what a test of one may wait for its turn and its end. */
     private static final int LONG_FIGHT = 8000;
 
@@ -1457,8 +1460,7 @@ public class UndertowTest {
     /** Pod {@code open} is in the open of its own pocket, and the other down the bore of its own. */
     private static void comesOut(UndertowPool pool, PodEntity[] pods, int open) {
         for (int i = 0; i < pods.length; i++) {
-            double x = i == 0 ? -19.5 : 20.5;
-            pods[i].setPos(i == open ? pool.at(x, 9.5) : pool.at(x, 0.5).add(0, 1 - UndertowPool.BED, 0));
+            pods[i].setPos(place(pool, i, i == open));
         }
     }
 
@@ -1668,6 +1670,83 @@ public class UndertowTest {
                     }
                     expect(helper, pool.ticks() < LONGEST, "it should have turned to the pod in the open");
                 });
+    }
+
+    /** The crew of {@code pod} gets out every ten seconds, and in again after half a second. */
+    private static void blinks(UndertowPool pool, MockPlayer pilot, PodEntity pod) {
+        int at = pool.ticks() % 200;
+        if (at == 0) {
+            pilot.player().stopRiding();
+        } else if (at == 10) {
+            pilot.player().startRiding(pod);
+        }
+    }
+
+    /** A crew that gets out of its pod in rock and in again gives up its turn: it is no way to begin it anew forever. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodInRockWhoseCrewComesAndGoesIsNoShelter(GameTestHelper helper) {
+        leftAgainAndAgain(helper, 37, "UndertowBlink", false);
+    }
+
+    /** Nor is it when the pod in the open has been passed over before: the one that left comes after it all the same. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void onePassedOverBeforeComesAheadOfOneThatIsLeftAgainAndAgain(GameTestHelper helper) {
+        leftAgainAndAgain(helper, 38, "UndertowAhead", true);
+    }
+
+    /**
+     * Pod 0 is in rock, and its crew comes and goes; pod 1 is in the open. With {@code before}, pod 1 was in rock first
+     * and was passed over for pod 0.
+     */
+    private static void leftAgainAndAgain(GameTestHelper helper, int index, String name, boolean before) {
+        PodEntity[] pods = {null, null};
+        MockPlayer[] pilots = {null, null};
+        int first = before ? 1 : 0;
+        int comesBy = TUNING.stirTicks() + 2 * TUNING.circleTicks();
+        int[] from = {-1};
+        UndertowPool.start(
+                helper,
+                index,
+                pool -> {
+                    pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
+                    pool.water(-21, 1 - UndertowPool.BED, -1, -19, -1, 1);
+                    pool.water(19, 1 - UndertowPool.BED, -1, 21, -1, 1);
+                    pilots[first] = pool.person(name + first, first == 0 ? -20 : 20, 9);
+                    pods[first] = pool.pod(PodRegistry.POD, 0, 0, pilots[first]);
+                    pods[first].setPos(place(pool, first, false));
+                    pool.wake();
+                },
+                pool -> {
+                    int second = 1 - first;
+                    if (pool.ticks() == comesBy) {
+                        pilots[second] = pool.person(name + second, 0, 0);
+                        pods[second] = pool.pod(PodRegistry.POD, 0, 0, pilots[second]);
+                        pods[second].setPos(place(pool, second, true));
+                    }
+                    if (from[0] < 0) {
+                        if (pool.ticks() >= comesBy && (!before || told(pilots[0], "undertow_turns"))) {
+                            from[0] = pool.ticks();
+                            pods[0].setPos(place(pool, 0, false));
+                            pods[1].setPos(place(pool, 1, true));
+                        }
+                        expect(helper, pool.ticks() < LONGEST, "it should have turned to the first pod");
+                    }
+                    if (from[0] < 0) {
+                        return;
+                    }
+                    blinks(pool, pilots[0], pods[0]);
+                    int waited = pool.ticks() - from[0];
+                    expect(helper, waited < PULLED_BY, "the pod in the open should be pulled by now");
+                    if (does(pods[1]) == Does.PULLS) {
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /** Where pod {@code i} is in its own pocket: in the open, or down its bore. */
+    private static Vec3 place(UndertowPool pool, int i, boolean open) {
+        double x = i == 0 ? -19.5 : 20.5;
+        return open ? pool.at(x, 9.5) : pool.at(x, 0.5).add(0, 1 - UndertowPool.BED, 0);
     }
 
     /** With every pod in rock there is none to turn to: it swims on, says why, and draws none of them. */
