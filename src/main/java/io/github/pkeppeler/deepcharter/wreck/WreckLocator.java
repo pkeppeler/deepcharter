@@ -36,9 +36,10 @@ import net.minecraft.world.phys.AABB;
  * ({@link WreckEvents#AT_HOME}).
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
- * were last seen, and the wreck sites and the Badger's shrine in ground nobody has visited, which the world's seed
- * places ({@link UnvisitedWrecks}), and the head of Convoy Nine while a Hauler is due there ({@link ConvoyWreck}). A
- * reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
+ * were last seen, the Prospectors' sites in ground nobody has visited, which the world's seed places ({@link
+ * UnvisitedWrecks}), and the Badger's shrine and the head of Convoy Nine while one is due there to the pod's charter
+ * ({@link ShrineWreck}, {@link ConvoyWreck}). A reading of nothing ({@link Reading#NONE}) claims only that no signal is
+ * in reach.
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
  * cockpit's panel reads it on the client.
@@ -251,12 +252,9 @@ public final class WreckLocator {
                 }
             }
         });
-        for (UnvisitedWrecks.Site site : UnvisitedWrecks.within(level, from, range)) {
-            nearest.consider(site.at(), Whose.NOBODY, Optional.of(site.chassis().id()), () -> WreckHold.UNKNOWN);
-        }
-        ConvoyWreck.awaited(level, own, from, range)
-                .ifPresent(at ->
-                        nearest.consider(at, Whose.NOBODY, Optional.of(Chassis.HAULER.id()), () -> WreckHold.UNKNOWN));
+        UnvisitedWrecks.prospectors(level, from, range).forEach(at -> nearest.considerUnseen(at, Chassis.PROSPECTOR));
+        ConvoyWreck.awaited(level, own, from, range).ifPresent(at -> nearest.considerUnseen(at, Chassis.HAULER));
+        ShrineWreck.awaited(level, own, from, range).ifPresent(at -> nearest.considerUnseen(at, Chassis.BADGER));
         return nearest.reading();
     }
 
@@ -329,6 +327,11 @@ public final class WreckLocator {
                         any ? Optional.of(hold.get()) : Optional.empty(),
                         chassis);
             }
+        }
+
+        /** Considers a wreck that nobody has seen: it will lie at {@code pos}, nobody's, once somebody comes near. */
+        void considerUnseen(BlockPos pos, Chassis chassis) {
+            consider(pos, Whose.NOBODY, Optional.of(chassis.id()), () -> WreckHold.UNKNOWN);
         }
 
         Reading reading() {

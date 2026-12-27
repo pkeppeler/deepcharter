@@ -301,6 +301,7 @@ deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
 deepcharter.hangar.refusal.catalyst_with_crewmate  WWWWWWWWWWWWWWWW | @item.deepcharter.einsteinium
+deepcharter.hangar.refusal.badger_had
 deepcharter.hangar.refusal.hauler_had
 deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermium
 deepcharter.hangar.refusal.missing_catalyst.hauler  1 | @item.deepcharter.lymphium
@@ -427,6 +428,9 @@ message.deepcharter.convoy.complement  192 | NW
 message.deepcharter.convoy.drill
 message.deepcharter.convoy.sealed
 message.deepcharter.lymphium.*
+
+# The Badger's shrine (#2551)
+message.deepcharter.shrine.built_on
 
 # Pads (#2208)
 message.deepcharter.pad.*

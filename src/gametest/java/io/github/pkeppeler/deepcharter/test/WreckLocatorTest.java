@@ -27,8 +27,6 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.start.StartData;
-import io.github.pkeppeler.deepcharter.start.TestLaterStart;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkHolderAccess;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -44,6 +42,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.ShrineData;
+import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.WreckHold;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
@@ -549,8 +549,7 @@ public class WreckLocatorTest {
             DeepCharter.LOGGER.info("A locator reading takes {} us", (System.nanoTime() - start) / 1_000_000.0);
             StructureSite famous = LayerStructures.prospector(level)
                     .orElseThrow(() -> failure(helper, "there is a PROSPECTOR-0002 site"));
-            if (UnvisitedWrecks.within(level, famous.origin(), 256).stream()
-                    .anyMatch(site -> site.at().equals(famous.origin()))) {
+            if (UnvisitedWrecks.prospectors(level, famous.origin(), 256).contains(famous.origin())) {
                 throw failure(helper, "PROSPECTOR-0002 is left to the Notes");
             }
             FarChunks.force(helper, level, chunk.x(), chunk.z());
@@ -623,10 +622,11 @@ public class WreckLocatorTest {
                 if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
                     throw failure(helper, "the shrine's chunk is left ungenerated");
                 }
-                WorldData.with(level.getServer(), StartData.TYPE, TestLaterStart.badgerHandedOut(), () -> {
-                    WreckLocator.Reading handedOut = WreckLocator.locate(level, pod);
-                    if (handedOut.found()) {
-                        throw failure(helper, "a Badger a late start handed out is found: %s", handedOut);
+                WorldData.with(level.getServer(), ShrineData.TYPE, new ShrineData(), () -> {
+                    ShrineWreck.serve(level.getServer(), charterOf(helper, owner));
+                    WreckLocator.Reading had = WreckLocator.locate(level, pod);
+                    if (had.found()) {
+                        throw failure(helper, "a charter that has had its Badger is led to another: %s", had);
                     }
                 });
                 estimate[0] = from.getY() + reading.dy();
@@ -1070,8 +1070,7 @@ public class WreckLocatorTest {
             if (finished.get()) {
                 throw failure(helper, "no test goes to PROSPECTOR-0002's site in campaign_full");
             }
-            if (UnvisitedWrecks.within(level, famous, 256).stream()
-                    .anyMatch(site -> site.at().equals(famous))) {
+            if (UnvisitedWrecks.prospectors(level, famous, 256).contains(famous)) {
                 throw failure(helper, "PROSPECTOR-0002 is left to the Notes");
             }
             helper.succeed();

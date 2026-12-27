@@ -39,6 +39,7 @@ import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.ConvoyWreck;
+import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -677,9 +678,12 @@ public final class HangarTerminal {
         if (unowned && lore.filter(Serials.get(server)::isHeld).isPresent()) {
             return refuse("serial_held", lore.get());
         }
-        // The next crew's: the head gives each charter one (ADR 0279).
+        // The next crew's: the head and the shrine give each charter one (ADR 0279).
         if (unowned && wreck.chassis().equals(Chassis.HAULER) && ConvoyWreck.hasHadItsHauler(server, charter.id())) {
             return refuse("hauler_had");
+        }
+        if (unowned && wreck.chassis().equals(Chassis.BADGER) && ShrineWreck.hasHadItsBadger(server, charter.id())) {
+            return refuse("badger_had");
         }
         // Only a chassis that takes something rare can be short of it: a Mole restore takes money alone (#1609).
         // Short of both, the refusal names both, so a player does not learn the second only after fixing the first.
@@ -689,8 +693,8 @@ public final class HangarTerminal {
         boolean moneyShort = !onDebt && charter.account() < price.dollars();
         boolean rareShort = rare.isPresent()
                 && count(player.getInventory(), rare.get().item()) < rare.get().count();
-        // Each chassis says where its own free one lies: the Prospector's bay's locker, the Badger's shrine
-        // (#2164), the Basin's node (#2550).
+        // Each chassis says where its own comes from: the Prospector's bay's locker, layer 3's rock for the Badger (its
+        // shrine's one goes to the first crew there, #2551), the Basin's node (#2550).
         boolean hauler = wreck.chassis().equals(Chassis.HAULER);
         boolean badger = wreck.chassis().equals(Chassis.BADGER);
         if (moneyShort && rareShort) {

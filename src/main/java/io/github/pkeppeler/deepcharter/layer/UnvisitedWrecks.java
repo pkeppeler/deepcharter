@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,10 +23,10 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 
 /**
- * The wrecks of sites in ground nobody has generated (#2420): the Prospectors' ({@link StructureSite#in}) and the
- * Badger's ({@link BadgerShrine}). Each is placed from the world's seed, so none is loaded to find it. The Badger's
- * height is where its shrine's floor will fall by the generator's noise, which the features that run before the shrine
- * may move by a few rows.
+ * Where wrecks lie in ground nobody has generated (#2420): the Prospectors' sites ({@link StructureSite#in}) and the
+ * Badger's shrine ({@link BadgerShrine}). Each is placed from the world's seed, so none is loaded to find it. The
+ * shrine's height is where its floor falls by the generator's noise, which the features that run before the shrine may
+ * move by a few rows.
  */
 public final class UnvisitedWrecks {
     /** Rows over the Quiet's lowest that {@code BadgerShrineFeature} looks for the floor in, and its fallback. */
@@ -45,22 +44,13 @@ public final class UnvisitedWrecks {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> floors = new HashMap<>());
     }
 
-    /** Where a wreck will lie, and on which chassis. */
-    public record Site(BlockPos at, Chassis chassis) {}
-
     /**
-     * The places within {@code range} blocks of {@code from} where a wreck will lie once its site's chunk is first
+     * The places within {@code range} blocks of {@code from} where a Prospector will lie once its site's chunk is first
      * generated. A site whose chunk has been finished is left out, as its pod, if it still lies there, is the server's
      * to know; so is PROSPECTOR-0002's. A site whose chunk has not been read yet is left out too, until it has
      * ({@link SiteChunks}).
      */
-    public static List<Site> within(ServerLevel level, BlockPos from, int range) {
-        List<Site> wrecks = new ArrayList<>(prospectors(level, from, range));
-        shrine(level, from, range).ifPresent(at -> wrecks.add(new Site(at, Chassis.BADGER)));
-        return wrecks;
-    }
-
-    private static List<Site> prospectors(ServerLevel level, BlockPos from, int range) {
+    public static List<BlockPos> prospectors(ServerLevel level, BlockPos from, int range) {
         StructureKind kind = StructureKind.WRECK;
         Optional<BlockPos> conduit = Colony.plannedAnchor(level.getServer(), ColonyAnchor.CONDUIT);
         Optional<Band> band = bandWithin(level, kind.layer(), from, range);
@@ -69,7 +59,7 @@ public final class UnvisitedWrecks {
         }
         int spacing = LayerTuning.DEFAULT.structureSpacing();
         Optional<StructureSite> famous = LayerStructures.prospector(level);
-        List<Site> wrecks = new ArrayList<>();
+        List<BlockPos> wrecks = new ArrayList<>();
         for (int cellX = Math.floorDiv(from.getX() - range, spacing);
                 cellX <= Math.floorDiv(from.getX() + range, spacing);
                 cellX++) {
@@ -82,29 +72,25 @@ public final class UnvisitedWrecks {
                         && !famous.filter(site::equals).isPresent()
                         && SiteChunks.isFinished(level, ChunkPos.containing(site.origin()))
                                 .equals(Optional.of(false))) {
-                    wrecks.add(new Site(site.origin(), Chassis.PROSPECTOR));
+                    wrecks.add(site.origin());
                 }
             }
         }
         return wrecks;
     }
 
-    private static Optional<BlockPos> shrine(ServerLevel level, BlockPos from, int range) {
-        Optional<Band> band = bandWithin(level, BadgerShrine.LAYER, from, range);
-        // A crew that started late has it already: its wreck is taken off the shrine when the chunk loads.
-        if (band.isEmpty() || BadgerWreck.isHandedOut(level.getServer())) {
-            return Optional.empty();
-        }
+    /**
+     * The corner of blocks a Badger is centred on at the shrine of {@code level}, whether one lies there or not: its
+     * column exact, its row a few off the floor. Empty until that is sampled, and for a level without the layer. Who
+     * finds one there is {@code wreck/ShrineWreck}'s to say.
+     */
+    public static Optional<BlockPos> shrine(ServerLevel level) {
         ChunkPos chunk = BadgerShrine.chunk(level.getSeed());
-        // The distance on the map first: the floor is worth working out only for a shrine that can be in reach.
-        BlockPos column = BadgerShrine.at(chunk, 0, from.getY(), 0);
-        if (column.distSqr(from) > (double) range * range
-                || !SiteChunks.isFinished(level, chunk).equals(Optional.of(false))) {
-            return Optional.empty();
-        }
-        return shrineFloor(level, chunk, band.get())
-                .map(floor -> BadgerShrine.at(chunk, 0, floor, 0))
-                .filter(wreck -> wreck.distSqr(from) <= (double) range * range);
+        return LayerStructures.layerBands(level).stream()
+                .filter(band -> band.layer() == BadgerShrine.LAYER)
+                .findFirst()
+                .flatMap(band -> shrineFloor(level, chunk, band))
+                .map(floor -> BadgerShrine.at(chunk, 0, floor, 0));
     }
 
     /** The floor of {@code level}'s shrine, sampled once off the server thread; empty until it is. */
@@ -121,7 +107,9 @@ public final class UnvisitedWrecks {
                                     Util.backgroundExecutor())
                             .exceptionally(error -> {
                                 DeepCharter.LOGGER.error("Could not sample the shrine's floor at {}", chunk, error);
-                                return Optional.empty();
+                                // A few rows off is better than a shrine that no crew can find a Badger at.
+                                return Optional.of(
+                                        Zones.span(band, BadgerShrine.ZONE).low() + FALLBACK_FLOOR);
                             }));
             return Optional.empty();
         }
