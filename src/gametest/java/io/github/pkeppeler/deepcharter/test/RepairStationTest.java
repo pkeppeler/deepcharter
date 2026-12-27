@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
@@ -199,18 +201,6 @@ public class RepairStationTest {
 
     private static Optional<TerminalRefusal> serviceEngine(Station station) {
         return Terminals.act(station.pilot().player(), station.pos(), RepairStation.SERVICE_ENGINE, new CompoundTag());
-    }
-
-    private static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
-        if (refusal.isPresent()) {
-            throw helper.assertionException("%s should succeed, was refused: %s", what, refusal.get());
-        }
-    }
-
-    private static void expectRefused(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
-        if (!refusal.equals(Optional.of(TerminalRefusal.ACTION_REFUSED))) {
-            throw helper.assertionException("%s should be refused by the action, got %s", what, refusal);
-        }
     }
 
     private static void expectHull(GameTestHelper helper, PodEntity pod, float expected, String what) {

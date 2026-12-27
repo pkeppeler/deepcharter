@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -204,7 +206,7 @@ public class HaulerChassisTest {
                     FoundingMoleHangarTest.deposit(helper, owner, PRICE + 1);
                     long had = FoundingMoleHangarTest.balance(helper, owner);
 
-                    FoundingMoleHangarTest.expectRefused(
+                    expectRefused(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring a Hauler with no Lymphium");
@@ -224,14 +226,14 @@ public class HaulerChassisTest {
                             mate.player());
                     mate.teleportTo(owner.player().level(), owner.player().position(), 0f, 0f);
                     FoundingMoleHangarTest.give(mate.player(), LayerItems.LYMPHIUM, 1);
-                    FoundingMoleHangarTest.expectRefused(
+                    expectRefused(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring with the Lymphium in a crewmate's pack");
                     mate.player().getInventory().clearContent();
 
                     FoundingMoleHangarTest.give(owner.player(), LayerItems.LYMPHIUM, 2);
-                    FoundingMoleHangarTest.expectDone(
+                    expectDone(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring the Hauler");
@@ -257,7 +259,7 @@ public class HaulerChassisTest {
                     PodEntity second = helper.spawn(PodRegistry.HAULER, new Vec3(6, 2, 6));
                     second.damageHull(second.maxHull());
                     FoundingMoleHangarTest.deposit(helper, owner, PRICE);
-                    FoundingMoleHangarTest.expectRefused(
+                    expectRefused(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring a second found Hauler");

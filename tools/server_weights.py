@@ -222,7 +222,7 @@ def parse_log(log: str) -> Shard:
             held_since = 0.0
         if complete:
             suite = float(complete[1]) * {"ms": 0.001, "s": 1, "min": 60}[complete[2]]
-    if suite is not None and batches and not bars:
+    if batches and not bars:
         raise ValueError("no progress bar in the log, so when each test ended is unknown")
     return Shard(batches, holds, suite)
 

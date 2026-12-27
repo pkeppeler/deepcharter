@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
@@ -234,6 +235,7 @@ public final class Scrap {
         LostPods.readable(server).ifPresent(lost -> place.ifPresent(slot -> WriteOff.scrapped(lost, slot)));
         data.release(wreck.getUUID());
         Pods.remove(wreck, PodReason.SCRAPPED);
+        ProspectorTrail.ended(server, wreck.getUUID());
         Records.salvaged(server, charter.id());
         // action-bar: deepcharter.hangar.scrapped
         player.sendOverlayMessage(Component.translatable("deepcharter.hangar.scrapped", serial));

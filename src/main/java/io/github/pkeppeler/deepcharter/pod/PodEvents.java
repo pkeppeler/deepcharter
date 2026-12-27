@@ -177,6 +177,14 @@ public final class PodEvents {
                 }
             });
 
+    /** {@code towed} has just been put on a cable from {@code tower}. Server only. */
+    public static final Event<HookedUp> HOOKED_UP =
+            EventFactory.createArrayBacked(HookedUp.class, listeners -> (tower, towed) -> {
+                for (HookedUp listener : listeners) {
+                    listener.onHookedUp(tower, towed);
+                }
+            });
+
     /** The pod's drill has just broken a slab of rock. Server only. A listener must not move or change the pod. */
     public static final Event<Bored> BORED = EventFactory.createArrayBacked(Bored.class, listeners -> pod -> {
         for (Bored listener : listeners) {
@@ -271,6 +279,11 @@ public final class PodEvents {
     @FunctionalInterface
     public interface Bored {
         void onBored(PodEntity pod);
+    }
+
+    @FunctionalInterface
+    public interface HookedUp {
+        void onHookedUp(PodEntity tower, PodEntity towed);
     }
 
     @FunctionalInterface

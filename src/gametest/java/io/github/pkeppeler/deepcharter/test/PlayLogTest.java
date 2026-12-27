@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -41,7 +42,6 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
-import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -195,16 +195,6 @@ public class PlayLogTest {
         return pos;
     }
 
-    private static void expectDone(Stage stage, MockPlayer mock, Optional<TerminalRefusal> refusal) {
-        if (refusal.isPresent()) {
-            throw failure(
-                    stage.helper(),
-                    "the terminal should do it, refused: %s, said %s",
-                    refusal.get(),
-                    mock.actionBarMessages());
-        }
-    }
-
     /** A new pod on the open ground with {@code mock} at its controls. */
     private static PodEntity boarded(Stage stage, MockPlayer mock) {
         PodEntity pod = pod(stage, PodRegistry.POD, stage.away());
@@ -219,7 +209,10 @@ public class PlayLogTest {
     }
 
     private static void sell(Stage stage, MockPlayer mock, BlockPos processor) {
-        expectDone(stage, mock, Terminals.act(mock.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));
+        expectDone(
+                stage.helper(),
+                Terminals.act(mock.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()),
+                "the press");
     }
 
     /** Out to the open ground and a look there. */
@@ -333,7 +326,7 @@ public class PlayLogTest {
             args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.SCANNER.id());
             args.putInt(UpgradeTerminal.TIER_KEY, 1);
             long before = size(stage);
-            expectDone(stage, miner, Terminals.act(miner.player(), upgrade, UpgradeTerminal.BUY, args));
+            expectDone(stage.helper(), Terminals.act(miner.player(), upgrade, UpgradeTerminal.BUY, args), "the press");
             long price = account
                     - Charters.readableFind(server, charter).orElseThrow().account();
             has(
@@ -345,7 +338,8 @@ public class PlayLogTest {
             pod.setFuel(1f);
             BlockPos pump = terminal(stage, -3, TerminalTypes.FUEL_PUMP);
             before = size(stage);
-            expectDone(stage, miner, Terminals.act(miner.player(), pump, FuelPump.FILL, new CompoundTag()));
+            expectDone(
+                    stage.helper(), Terminals.act(miner.player(), pump, FuelPump.FILL, new CompoundTag()), "the press");
             if (!one(stage, before, "money").toString().contains("\"entry\":\"fuel/litre\"")) {
                 throw failure(helper, "a fill should be logged as litres of fuel: %s", linesAfter(stage, before));
             }
@@ -353,7 +347,7 @@ public class PlayLogTest {
             args = new CompoundTag();
             args.putString(RepairStation.ITEM_KEY, Consumable.FUEL_CAN.itemId().toString());
             before = size(stage);
-            expectDone(stage, miner, Terminals.act(miner.player(), pump, RepairStation.BUY, args));
+            expectDone(stage.helper(), Terminals.act(miner.player(), pump, RepairStation.BUY, args), "the press");
             long can = Consumable.FUEL_CAN.price();
             has(
                     stage,
@@ -362,7 +356,8 @@ public class PlayLogTest {
                             + ",\"parts\":[{\"entry\":\"item/fuel_can\",\"units\":1.0," + "\"dollars\":" + can
                             + ",\"list\":" + can + "}]}");
             before = size(stage);
-            expectDone(stage, miner, Terminals.act(miner.player(), pump, FuelCan.FILL, new CompoundTag()));
+            expectDone(
+                    stage.helper(), Terminals.act(miner.player(), pump, FuelCan.FILL, new CompoundTag()), "the press");
             // This pump stands at depth, where a litre is dearer than its list price.
             int litres = FuelTuning.DEFAULT.can().shownLitres();
             long paid = litres * OutpostRates.fuelPricePerLitre(miner.player().level(), pump.getY());
@@ -644,7 +639,10 @@ public class PlayLogTest {
             CompoundTag withdrawal = new CompoundTag();
             withdrawal.putString(OreProcessor.ORE_KEY, "ironium");
             withdrawal.putInt(OreProcessor.COUNT_KEY, 1);
-            expectDone(stage, miner, Terminals.act(miner.player(), processor, OreProcessor.WITHDRAW_ORE, withdrawal));
+            expectDone(
+                    stage.helper(),
+                    Terminals.act(miner.player(), processor, OreProcessor.WITHDRAW_ORE, withdrawal),
+                    "the press");
             has(stage, one(stage, from, "dive"), "{\"result\":\"withdrawn\",\"dollars\":0}");
 
             out(stage, pod);
@@ -655,7 +653,8 @@ public class PlayLogTest {
             order.putString(WorkOrders.ORDER_KEY, WorkOrder.FOUNDERS_HANDS.id().toString());
             // The pack goes first, so it gives up the ore withdrawn above before the hold does.
             miner.player().getInventory().clearContent();
-            expectDone(stage, miner, Terminals.act(miner.player(), processor, WorkOrders.DELIVER, order));
+            expectDone(
+                    stage.helper(), Terminals.act(miner.player(), processor, WorkOrders.DELIVER, order), "the press");
             has(stage, one(stage, from, "dive"), "{\"result\":\"order\",\"dollars\":0}");
             pod.discard();
             miner.leave();
@@ -724,7 +723,8 @@ public class PlayLogTest {
             BlockPos pump = terminal(stage, -3, TerminalTypes.FUEL_PUMP);
             pod.setPos(stage.home());
             pod.setFuel(1f);
-            expectDone(stage, miner, Terminals.act(miner.player(), pump, FuelPump.FILL, new CompoundTag()));
+            expectDone(
+                    stage.helper(), Terminals.act(miner.player(), pump, FuelPump.FILL, new CompoundTag()), "the press");
             playedFor(miner.player(), START + 300 * SECOND);
             before = size(stage);
             miner.leave();
