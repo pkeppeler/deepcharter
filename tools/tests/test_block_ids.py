@@ -1,6 +1,5 @@
-"""Fails on `Block.getId` in `src/gametest`: the number can differ between two server launches (a dev run shuffles the mods'
-load order), so a before-and-after check that holds one reports a change that did not happen. A text scan, so it needs no
-JDK."""
+"""Fails on a block state's number (`Block.getId`, `BLOCK_STATE_REGISTRY`) in `src/gametest`; ADVICE says why. A text scan,
+so it needs no JDK."""
 import re
 import tempfile
 import unittest

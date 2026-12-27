@@ -410,15 +410,10 @@ class RulesWrittenOnce(unittest.TestCase):
         found = said_twice(claude_markdown())
         self.assertEqual([], found, "one list item says the same clause twice; say it once")
 
-    def test_a_clause_repeated_inside_one_item_is_caught(self):
-        aside = "only for an assertion that is meant to run after a wait on a constant"
-        item = f"# A\n- Mark it `x` ({aside}), mark it `x` ({aside}), and no more.\n"
-        self.assertEqual([("a", 2, aside)], said_twice({"a": item}))
-
-    def test_capitals_do_not_hide_a_repeated_clause(self):
-        clause = "a repeat that opens the item with a capital is still the very same clause"
-        item = f"- {clause.capitalize()}. Or so it goes: {clause}.\n"
-        self.assertEqual([("a", 1, clause)], said_twice({"a": item}))
+    def test_a_clause_repeated_inside_one_item_is_caught_whatever_its_capitals(self):
+        clause = "only for an assertion that is meant to run after a wait on a constant"
+        item = f"# A\n- {clause.capitalize()}. Mark it `x` ({clause}), and no more.\n"
+        self.assertEqual([("a", 2, clause)], said_twice({"a": item}))
 
     def test_a_long_code_span_named_twice_is_not_a_repeat(self):
         command = "`tools/gametest.sh --reverse 'a_very_long_filter_of_one_test_class*' --and-more`"
