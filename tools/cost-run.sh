@@ -18,8 +18,9 @@
 # ratio of the pooled medians. The pooled line says how many runs were LOADED and pools them anyway;
 # --quiet-only leaves LOADED runs out. Campaign: the test pools itself (ADR 0086). Every run gets
 # DEEPCHARTER_CAMPAIGN_COST_POOL, a fresh file in this script's temp directory unless the caller
-# sets that variable (made absolute; it keeps its runs across invocations), and the test judges the
-# pooled bands' tracked ratios once the pool is full (BandCost.Pool.judged: 3 runs of 6 rounds). The
+# sets that variable (made absolute; it keeps its runs across invocations; the temp one is deleted on
+# exit, so set it to keep the readings), and the test judges the pooled bands' tracked ratios once the
+# pool is full (BandCost.Pool.judged: BandCost.RUNS runs and BandCost.ROUNDS rounds). The
 # script pools nothing and computes no ratio of its own; it ends with the test's verdict line of the
 # last run. The gate is not this: tools/cost-pair.sh runs this script in main's tree and the branch's
 # in turn and judges the pair (ADR 0124).
@@ -44,7 +45,7 @@
 # as min and median, and for exactly two surface worlds the ratio of the second over the first. A
 # test that fails with readings (the campaign test's own assertion on a judged pool) has them kept.
 #
-# Exit status: 0 when every run exited 0; otherwise the worst nonzero status of a run (a campaign
+# Exit status: 0 when every run exited 0; otherwise the highest status of a run (a campaign
 # pool judged over its bar is the test's own failure), 1 when --quiet-only left nothing to pool, 3
 # when a run was refused for load, 2 for a usage error. The pooled or verdict lines print before
 # the exit. A run with no readings exits at once with its status.
@@ -279,9 +280,12 @@ pooled_lines() {
 # Pools what finished (one run too when a refusal ended the rest), or for campaign prints the
 # test's verdict, and returns the exit status.
 finish() {
-  local over=0
+  local over=0 kept=
   if [[ -n $pool_env ]]; then
-    echo "[cost-run] verdict over $finished runs ($loaded_runs LOADED), from the test's pool $pool: ${verdict_line:-no verdict line (a world list without every world the gate reads is never judged)}"
+    if [[ $pool == "$state"/* ]]; then
+      kept=" (deleted on exit: set $pool_env to keep it)"
+    fi
+    echo "[cost-run] verdict over $finished runs ($loaded_runs LOADED), from the test's pool $pool$kept: $verdict_line"
   elif [[ $finished -gt 1 || ( $finished -gt 0 && $worst -eq 3 ) ]]; then
     pooled_lines || over=1
   fi
@@ -367,12 +371,19 @@ while [[ $run -le $runs ]]; do
       exit "$status"
     fi
     if [[ $status -ne 0 ]]; then
-      worst=$status
+      if [[ $status -gt $worst ]]; then
+        worst=$status
+      fi
       tail -5 "$log" >&2
       echo "cost-run.sh: $unit: the test's own assertion failed (exit $status); its readings are kept" >&2
     fi
     if [[ -n $pool_env ]]; then
       verdict_line=$(sed -nE 's/^.*\[campaign-cost\] ((not )?judged: .*)/\1/p' "$log" | tail -1)
+      if [[ -z $verdict_line && $status -ne 0 ]]; then
+        verdict_line="no verdict line (the run failed before the test judged, as when its pool check refuses)"
+      elif [[ -z $verdict_line ]]; then
+        verdict_line="no verdict line (a world list without every world the gate reads is never judged)"
+      fi
     fi
     for world in $listed; do
       stats=$(stats "$state/run$run.cpu.$world")

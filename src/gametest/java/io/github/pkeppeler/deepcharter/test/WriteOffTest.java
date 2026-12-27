@@ -7,8 +7,6 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.charte
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.clearFloor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposit;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.give;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
@@ -22,6 +20,8 @@ import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.joinCharter;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.press;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -241,17 +243,17 @@ public class FuelCanTest {
         CharterId charter = found(helper, buyer);
         TestMoney.deposit(helper.getLevel().getServer(), charter, 13);
         WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> {
-            expect(helper, fill(buyer, pump).isPresent(), "with no can there is nothing to fill");
+            expectRefused(helper, fill(buyer, pump), "filling with no can");
             expect(helper, account(helper, charter) == 13, "and nothing is charged");
 
             buyer.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
-            expect(helper, fill(buyer, pump).isEmpty(), "an empty can is filled");
+            expectDone(helper, fill(buyer, pump), "filling an empty can");
             ItemStack can = carried(helper, buyer);
             expect(helper, FuelCan.litres(can) == CAN, "to the brim, holds %s", FuelCan.litres(can));
             expect(helper, account(helper, charter) == 3, "for $10, left with %s", account(helper, charter));
             expectTold(helper, buyer, "can_filled", "10.0");
 
-            expect(helper, fill(buyer, pump).isPresent(), "a full can is refused");
+            expectRefused(helper, fill(buyer, pump), "filling a full can");
             expect(helper, account(helper, charter) == 3, "and nothing is charged");
 
             // Poured out into a pod, then filled with what the account pays for.
@@ -260,11 +262,11 @@ public class FuelCanTest {
             buyer.player().getInventory().clearContent();
             buyer.player().setItemInHand(InteractionHand.MAIN_HAND, can.copy());
             use(buyer, pod);
-            expect(helper, fill(buyer, pump).isEmpty(), "$3 buys what it can");
+            expectDone(helper, fill(buyer, pump), "filling with $3");
             expect(helper, FuelCan.litres(held(buyer)) == 3f, "3 L, holds %s", FuelCan.litres(held(buyer)));
             expect(helper, account(helper, charter) == 0, "for all $3");
             expectTold(helper, buyer, "can_filled_short", "3.0");
-            expect(helper, fill(buyer, pump).isPresent(), "an empty account buys nothing");
+            expectRefused(helper, fill(buyer, pump), "filling from an empty account");
             expect(helper, FuelCan.litres(held(buyer)) == 3f, "and the can is as it was");
         });
         helper.succeed();
@@ -280,7 +282,7 @@ public class FuelCanTest {
         WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> {
             buyer.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
             buyer.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
-            expect(helper, fill(buyer, pump).isEmpty(), "the first can is filled");
+            expectDone(helper, fill(buyer, pump), "filling the first can");
             expect(helper, FuelCan.toFill(buyer.player()).isPresent(), "the second still has room");
             expectTold(helper, buyer, "can_filled", "10.0");
         });
@@ -311,7 +313,7 @@ public class FuelCanTest {
         TestMoney.deposit(helper.getLevel().getServer(), charter, 100);
         buyer.player().setItemInHand(InteractionHand.MAIN_HAND, loaded);
         WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> {
-            expect(helper, fill(buyer, pump).isPresent(), "the pump refuses it");
+            expectRefused(helper, fill(buyer, pump), "filling an unreadable can");
             expect(helper, account(helper, charter) == 100, "and charges nothing");
         });
         expect(

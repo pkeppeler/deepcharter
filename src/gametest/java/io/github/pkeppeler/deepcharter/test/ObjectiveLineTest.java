@@ -2,13 +2,13 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.act;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;

@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
@@ -127,7 +129,7 @@ public class WorkOrdersRepeatTest {
             long before = balance(server, player);
 
             WorkOrdersTest.carry(player, OreType.SILVERIUM, 10);
-            WorkOrdersTest.expectDone(
+            expectDone(
                     helper,
                     Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                     "the first round");
@@ -142,7 +144,7 @@ public class WorkOrdersRepeatTest {
             expectProgress(helper, server, player, MORALE, 0, 1, "after round one");
 
             WorkOrdersTest.carry(player, OreType.SILVERIUM, 4);
-            WorkOrdersTest.expectDone(
+            expectDone(
                     helper,
                     Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                     "a partial second round");
@@ -152,7 +154,7 @@ public class WorkOrdersRepeatTest {
             }
 
             WorkOrdersTest.carry(player, OreType.SILVERIUM, 20);
-            WorkOrdersTest.expectDone(
+            expectDone(
                     helper,
                     Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                     "the completing second round");
@@ -188,7 +190,7 @@ public class WorkOrdersRepeatTest {
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
             openPersonnel(server);
             WorkOrdersTest.carry(player, OreType.SILVERIUM, 25);
-            WorkOrdersTest.expectDone(
+            expectDone(
                     helper,
                     Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                     "a delivery of 25");
@@ -214,11 +216,11 @@ public class WorkOrdersRepeatTest {
             second.teleportTo(helper.getLevel(), first.player().position(), 0, 0);
             WorkOrdersTest.carry(first.player(), OreType.SILVERIUM, 10);
             WorkOrdersTest.carry(second.player(), OreType.SILVERIUM, 3);
-            WorkOrdersTest.expectDone(
+            expectDone(
                     helper,
                     Terminals.act(first.player(), processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                     "the first charter's round");
-            WorkOrdersTest.expectDone(
+            expectDone(
                     helper,
                     Terminals.act(second.player(), processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                     "the second charter's delivery");
@@ -242,7 +244,7 @@ public class WorkOrdersRepeatTest {
                         throw failure(helper, "only the Morale Initiative repeats");
                     }
                     WorkOrdersTest.carry(player, OreType.BRONZIUM, 30);
-                    WorkOrdersTest.expectDone(
+                    expectDone(
                             helper,
                             Terminals.act(
                                     player,
@@ -284,7 +286,7 @@ public class WorkOrdersRepeatTest {
                     LOCKED,
                     WorkOrders.deliver(WorkOrdersTest.context(server, player, processor), MORALE),
                     "a delivery to a shut office");
-            WorkOrdersTest.expectRefused(
+            expectRefused(
                     helper,
                     TerminalRefusal.ACTION_REFUSED,
                     Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
@@ -312,7 +314,7 @@ public class WorkOrdersRepeatTest {
             try {
                 WorkOrdersTest.carry(player, OreType.SILVERIUM, 6);
                 long before = balance(server, player);
-                WorkOrdersTest.expectDone(
+                expectDone(
                         helper,
                         Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                         "a delivery from the inventory and the cargo");
@@ -342,7 +344,7 @@ public class WorkOrdersRepeatTest {
                 // The hold alone is enough, and another ore in a nearer hold is left alone.
                 PodEntity mixed = podBeside(helper, processor, 3, ores(OreType.GOLDIUM, 2));
                 try {
-                    WorkOrdersTest.expectDone(
+                    expectDone(
                             helper,
                             Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                             "a delivery from the cargo alone");
@@ -427,7 +429,7 @@ public class WorkOrdersRepeatTest {
                                 "a delivery from unreadable cargo"));
                 paths.put(
                         "delivery through the terminal",
-                        () -> WorkOrdersTest.expectRefused(
+                        () -> expectRefused(
                                 helper,
                                 TerminalRefusal.ACTION_REFUSED,
                                 Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
@@ -437,7 +439,7 @@ public class WorkOrdersRepeatTest {
                 expectProgress(helper, server, player, MORALE, 0, 0, "after the refused deliveries");
                 // What the inventory holds still goes in: the unreadable hold is skipped, not fatal.
                 WorkOrdersTest.carry(player, OreType.SILVERIUM, 3);
-                WorkOrdersTest.expectDone(
+                expectDone(
                         helper,
                         Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                         "a delivery from the inventory beside unreadable cargo");
@@ -472,7 +474,7 @@ public class WorkOrdersRepeatTest {
             try {
                 WorkOrdersTest.carry(player, OreType.SILVERIUM, 3);
                 long before = balance(server, player);
-                WorkOrdersTest.expectDone(
+                expectDone(
                         helper,
                         Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                         "a delivery across the inventory and two holds");
@@ -691,11 +693,11 @@ public class WorkOrdersRepeatTest {
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
             openPersonnel(server);
             WorkOrdersTest.carry(player, OreType.SILVERIUM, 15);
-            WorkOrdersTest.expectDone(
+            expectDone(
                     helper,
                     Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                     "a round");
-            WorkOrdersTest.expectDone(
+            expectDone(
                     helper,
                     Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
                     "a part of the next round");

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterSidebar;
@@ -11,7 +12,6 @@ import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
-import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -80,11 +79,10 @@ public class CharterSidebarTest {
                     helper.getLevel(), new Vec3(centre.x + 2, centre.y - player.getEyeHeight(), centre.z), 0, 0);
             player.getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
             player.getInventory().add(OreRegistry.stack(OreType.EINSTEINIUM));
-            Optional<TerminalRefusal> refusal =
-                    Terminals.act(player, processor, OreProcessor.SELL_INVENTORY, new CompoundTag());
-            if (refusal.isPresent()) {
-                throw failure(helper, "selling at the processor should succeed, was refused: %s", refusal.get());
-            }
+            expectDone(
+                    helper,
+                    Terminals.act(player, processor, OreProcessor.SELL_INVENTORY, new CompoundTag()),
+                    "selling at the processor");
             long paid = (long) OreType.GOLDIUM.value() + OreType.EINSTEINIUM.value();
             Charter sold = Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
             if (sold.account() != paid) {
