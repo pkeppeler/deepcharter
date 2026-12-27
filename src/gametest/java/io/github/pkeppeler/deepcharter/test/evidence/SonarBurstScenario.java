@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -79,7 +80,7 @@ public class SonarBurstScenario extends EvidenceScenario {
                     seed++;
                 }
                 Listeners.seedEchoes(pod, RandomSource.create(seed));
-                Listeners.stage(level, ListenerScene.at(-12, 0, 3));
+                Listeners.stage(level, ListenerScene.at(3, 0, 10));
             });
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             ClientWait.until(
@@ -114,28 +115,40 @@ public class SonarBurstScenario extends EvidenceScenario {
             // From behind the pod: what the burst does to one that walks up to it.
             PodChase.setAutomatic(true);
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-            film(context, 6);
+            two.server().runOnServer(server -> {
+                ServerLevel level = ListenerScene.level(server);
+                level.getEntities(CreatureRegistry.LISTENER, one -> true).forEach(Listener::discard);
+                Listeners.stage(level, ListenerScene.at(-8, 0, 3));
+            });
+            film(context, SonarTuning.DEFAULT.cooldownTicks() / TICKS_PER_FRAME);
+            context.getInput().pressKey(SonarKeys.PING);
+            until(context, "one that walks to the ping", Listener.Phase.WALK);
             context.getInput().holdKey(SonarKeys.PING);
             film(context, SonarBurstTuning.DEFAULT.holdTicks() / TICKS_PER_FRAME);
             context.getInput().releaseKey(SonarKeys.PING);
-            ClientWait.until(
-                    context,
-                    "it is stunned",
-                    client -> ClientSession.player(client)
-                            .level()
-                            .getEntitiesOfClass(
-                                    Listener.class,
-                                    ClientSession.player(client)
-                                            .getBoundingBox()
-                                            .inflate(30))
-                            .stream()
-                            .anyMatch(listener -> listener.phase() == Listener.Phase.STUNNED));
+            until(context, "it is stunned", Listener.Phase.STUNNED);
             film(context, 10);
             screenshot(context, "burst-3-stunned");
             film(context, 40);
         } finally {
             PodChase.setAutomatic(false);
         }
+    }
+
+    private void until(ClientGameTestContext context, String what, Listener.Phase phase) {
+        for (int n = 0; n < 100; n++) {
+            if (context.computeOnClient(client -> ClientSession.player(client)
+                    .level()
+                    .getEntitiesOfClass(
+                            Listener.class,
+                            ClientSession.player(client).getBoundingBox().inflate(30))
+                    .stream()
+                    .anyMatch(listener -> listener.phase() == phase))) {
+                return;
+            }
+            film(context, 1);
+        }
+        throw new AssertionError("never saw " + what);
     }
 
     private void film(ClientGameTestContext context, int frames) {
