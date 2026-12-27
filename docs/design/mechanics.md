@@ -3668,7 +3668,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 Lava, gas and Company Rock are kept one block off open space, so the faces of a hall are crystal, rock and ore.
 
-**Hard rock ([ADR 0289](../adr/0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)).** A drill under tier 5 cuts hornfels seven times as slowly: about 12 s a slab for a tier 4 Badger, against 1.7 s. Open space, crystal and ore are as quick as anywhere. The ladder: look round in the pod you have; carry charges, each of which opens one slab whatever its size; fit drill 5 ($50,000) and it is ordinary rock.
+**Hard rock ([ADR 0289](../adr/0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)).** A drill under tier 5 cuts hornfels seven times as slowly: about 12 s a slab for a tier 4 Badger, against 1.7 s. Open space, crystal and ore are as quick as anywhere. The ladder: look round in the pod you have; carry charges, each of which opens one slab whatever its size; fit drill 5 ($50,000) and it is ordinary rock. Only a Hauler takes that drill, and most crews arrive in a Badger, so every line about the rock names the Hauler. The action bar says it half a second into each slab, which leaves the bar free for a warning the rest of the time; each of the crew reads it once in full in chat; the block readout says it on foot, since from a seat the crosshair rests on the pod; the drill's page says it to a Hauler and a Badger.
 
 | | Badger, tier 4 | Hauler, tier 4 | with drill 5 | Ready for layer 5 |
 |---|---|---|---|---|
@@ -3693,11 +3693,13 @@ The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/
 
 | Zone | Rock | Crystal | Light it throws |
 |---|---|---|---|
-| the Geode Fields | dark and fine-grained, a pale line through some blocks | grey-violet | `#eef0ff` |
+| the Geode Fields | dark and fine-grained, a pale vein that slants and forks through one block in five | grey-violet | `#eef0ff` |
 | the Singing Halls | plain | pale ice-blue | `#d6e8ff` |
 | the Switchboard | dark and chipped | threads only | `#8fc6ff` |
 
 The client picks the look from a block's place (`LatticeLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
+
+The light of a zone is its block light, so a lamp or a torch placed there takes the colour too. The ores beside a torch and a floodlight in the Switchboard still tell apart (evidence scenario `lattice-crew`).
 
 **Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). No creature lives in the layer yet, so nothing tells a player this today: the line that explains it comes with the first creature it matters to (#928).
 

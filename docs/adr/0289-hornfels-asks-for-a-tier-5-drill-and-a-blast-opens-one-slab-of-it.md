@@ -12,7 +12,7 @@ The balance model said that whoever was ready for layer 4 was ready for layer 5 
 - **Only the rock is hard.** Ore, crystal, chalcedony and Densestone in it are as they are anywhere. A slab takes as long as its hardest block, as every slab does, so ore with hornfels beside it waits for the hornfels.
 - **A blast opens one slab of hornfels, whatever the charge.** A charge that bores along a face takes the first hornfels in each run of cells; a stick takes what is open toward it. Densestone, gas and every other rock in the blast go as before.
 - **The rule is one class**, `HardRock`, with its numbers in `HardRockTuning`. The drill, the blasts, the readout and the upgrade terminal read it.
-- **The pilot learns it before it costs them.** The drill throws sparks and the action bar names the cause and both ways on while it cuts; each of the crew is told once in full; the readout says it to anyone who looks at the rock on foot (from a seat the crosshair rests on the pod); the drill's page at the upgrade terminal says it to a pod that can take the part.
+- **The pilot learns it before it costs them.** The drill throws sparks and the action bar names the cause and both ways on while it cuts; each of the crew is told once in full; the readout says it to anyone who looks at the rock on foot (from a seat the crosshair rests on the pod); the drill's page at the upgrade terminal says it to a pod that can take the part and to a Badger, which stops one tier short.
 
 ## The figures
 
