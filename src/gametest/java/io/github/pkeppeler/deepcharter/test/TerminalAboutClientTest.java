@@ -194,11 +194,12 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             ClientChecks.requireNone(
                     "the brickworks line of " + track.id() + at,
                     context.computeOnClient(client -> needsPowerProblem(screen)));
-            if (track == ComponentTrack.BRICK_RACK) {
-                ClientChecks.requireNone(
-                        "the spoil hopper line of " + track.id() + at,
-                        context.computeOnClient(client -> hopperNeedProblem(screen)));
-            }
+        }
+        for (ComponentTrack track : List.of(ComponentTrack.BRICK_RACK, ComponentTrack.BRICK_PRESS)) {
+            chooseTrack(context, screen, track, 0);
+            ClientChecks.requireNone(
+                    "the spoil hopper line of " + track.id() + at,
+                    context.computeOnClient(client -> hopperNeedProblem(screen)));
         }
     }
 
@@ -244,9 +245,9 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     /** The slag rack's need of a spoil hopper stands over the tier rows too, as it did not under them (#2630). */
     private static Optional<String> hopperNeedProblem(UpgradeScreen screen) {
         DrawnText.Drawn line = DrawnText.of(screen).stream()
-                .filter(text -> text.text().startsWith("BRICK NEEDS"))
+                .filter(text -> text.text().contains("NEEDS A SPOIL HOPPER"))
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("no line says brick needs a spoil hopper"));
+                .orElseThrow(() -> new AssertionError("no line says that it needs a spoil hopper"));
         return tierRows(screen).stream()
                 .filter(row -> line.box().y() + line.box().height() > row.getY())
                 .findFirst()

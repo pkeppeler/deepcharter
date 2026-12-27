@@ -146,6 +146,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private @Nullable Component note;
     /** Works the brick press for one batch (#2508): shown beside the rack while the pod has a press that works. */
     private @Nullable CrtButton press;
+    /** Whether the press's button has its tooltip now. */
+    private boolean pressTipped;
     /** The offer the seat button's tooltip was made for. */
     private PodSeats.@Nullable Swap tipped;
     /** Whether {@link #note} is of a swapped part, which both layouts say; a move is said in the narrow one. */
@@ -280,12 +282,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                     note = null;
                     turn(PodMenu.PRESS_BRICK);
                 }));
-        PodPressTuning tuning = PodPressTuning.DEFAULT;
-        press.setTooltip(Tooltip.create(Component.translatable(
-                "screen.deepcharter.pod.press_tip",
-                tuning.batch(),
-                tuning.batch() * PodLiningTuning.DEFAULT.spoilPerBrick(),
-                String.format(Locale.ROOT, "%.1f", tuning.batchSeconds()))));
+        pressTipped = false;
         showButtons();
     }
 
@@ -296,10 +293,25 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 drawn(View.PARTS) && menu.pod().filter(PodPress::fitted).isPresent();
         PodPress.State state = menu.pod().map(PodPress::of).orElse(PodPress.State.NONE);
         button.active = !state.working();
+        // The tip would lie on the rack's count and on what the press answers, so it goes while they have news.
+        boolean tips = !state.working() && note == null && menu.refusal().isEmpty();
+        if (tips != pressTipped) {
+            pressTipped = tips;
+            button.setTooltip(tips ? Tooltip.create(pressTip()) : null);
+        }
         button.setMessage(
                 state.working()
                         ? Component.translatable("screen.deepcharter.pod.pressing", state.made(), state.batch())
                         : Component.translatable("screen.deepcharter.pod.press", PodPressTuning.DEFAULT.batch()));
+    }
+
+    private static Component pressTip() {
+        PodPressTuning tuning = PodPressTuning.DEFAULT;
+        return Component.translatable(
+                "screen.deepcharter.pod.press_tip",
+                tuning.batch(),
+                tuning.batch() * PodLiningTuning.DEFAULT.spoilPerBrick(),
+                String.format(Locale.ROOT, "%.1f", tuning.batchSeconds()));
     }
 
     /** What the seat button would do: nothing on foot, or in a pod with no operator's seat. */

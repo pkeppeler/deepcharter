@@ -28,6 +28,13 @@ public final class PressButton {
 
     /** Clicks it with the real cursor. */
     public static void click(ClientGameTestContext context, PodScreen screen) {
+        hover(context, screen);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+    }
+
+    /** Puts the real cursor on it. */
+    public static void hover(ClientGameTestContext context, PodScreen screen) {
         double[] at = context.computeOnClient(client -> {
             AbstractWidget button = of(screen);
             double scale = client.getWindow().getGuiScale();
@@ -36,8 +43,6 @@ public final class PressButton {
             };
         });
         context.getInput().setCursorPos(at[0], at[1]);
-        context.waitTick();
-        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTick();
     }
 }

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -208,12 +209,13 @@ public class BrickPressScenario extends EvidenceScenario {
 
     private void cutShort(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         awaitPod(context, "three more bricks", pod -> PodPress.of(pod).made() == 3);
+        clearView(context);
         screenshot(context, "brick-press-readout");
         context.getInput().holdKey(options -> options.keyJump);
         awaitPod(context, "flying up to end the batch", pod -> !PodPress.of(pod).working());
-        tickFrames(context, 3);
-        screenshot(context, "brick-press-cut-short");
         context.getInput().releaseKey(options -> options.keyJump);
+        clearView(context);
+        screenshot(context, "brick-press-cut-short");
         awaitPod(context, "the pod down again", PodEntity::onGround);
         String after = singleplayer.getServer().computeOnServer(server -> {
             PodLining.State stores = PodLining.of(pod(server));
@@ -233,18 +235,23 @@ public class BrickPressScenario extends EvidenceScenario {
 
     /** The east wall gives way to lava; one press of the lining key puts bricks from the rack over it. */
     private void coverLava(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        tickFrames(context, 10);
+        clearView(context);
+        float hull =
+                singleplayer.getServer().computeOnServer(server -> pod(server).hull());
         singleplayer.getServer().runOnServer(server -> {
             ServerLevel one = TestLayers.level(server, 1);
             for (BlockPos cell : wall()) {
                 one.setBlock(cell, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         });
-        tickFrames(context, 2);
+        context.waitTicks(2);
         screenshot(context, "brick-press-lava");
         context.getInput().pressKey(LiningKeys.LINE);
         awaitPod(context, "the lining at work", PodLining::working);
         awaitPod(context, "the lava covered", pod -> !PodLining.working(pod));
-        tickFrames(context, 10);
+        tickFrames(context, 4);
+        clearView(context);
         screenshot(context, "brick-press-covered");
         boolean covered = singleplayer
                 .getServer()
@@ -252,7 +259,7 @@ public class BrickPressScenario extends EvidenceScenario {
                                 .allMatch(cell -> TestLayers.level(server, 1)
                                         .getBlockState(cell)
                                         .is(SlagBrick.BLOCK))
-                        && pod(server).hull() == pod(server).maxHull());
+                        && pod(server).hull() == hull);
         if (!covered) {
             throw new AssertionError("the pressed bricks should stand where the lava was, with no hull lost");
         }
@@ -279,11 +286,7 @@ public class BrickPressScenario extends EvidenceScenario {
 
     /** The cells of the bore's east wall that the lava breaks through. */
     private static List<BlockPos> wall() {
-        return List.of(
-                new BlockPos(X + 1, FEET_Y, Z - 1),
-                new BlockPos(X + 1, FEET_Y, Z),
-                new BlockPos(X + 1, FEET_Y + 1, Z - 1),
-                new BlockPos(X + 1, FEET_Y + 1, Z));
+        return List.of(new BlockPos(X + 1, FEET_Y + 1, Z - 1), new BlockPos(X + 1, FEET_Y + 1, Z));
     }
 
     /** A block of stone with a 2 x 2 bore down it, and lamps in its walls. */
@@ -310,6 +313,13 @@ public class BrickPressScenario extends EvidenceScenario {
         } else {
             resizedStill(context, name + "-320");
         }
+    }
+
+    /** Takes what a new charter is sent, and its toasts, off the view. */
+    private static void clearView(ClientGameTestContext context) {
+        clearToasts(context);
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        context.waitTicks(1);
     }
 
     private static void clearToasts(ClientGameTestContext context) {

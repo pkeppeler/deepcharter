@@ -149,6 +149,7 @@
   "screen.deepcharter.upgrade.locked.order_short": "TIER %s  $%s  LOCKED",
   "screen.deepcharter.upgrade.next": "TIER %s  %s",
   "screen.deepcharter.upgrade.no_pod": "NO POD OF YOURS IS PARKED AT THE TERMINAL.",
+  "screen.deepcharter.upgrade.need.brick_press": "NEEDS A SPOIL HOPPER.",
   "screen.deepcharter.upgrade.need.brick_rack": "BRICK NEEDS A SPOIL HOPPER.",
   "screen.deepcharter.upgrade.note.brick_rack": "A FULL RACK OF %3$s ADDS MASS %4$s.",
   "screen.deepcharter.upgrade.note.brick_press": "WORKED BY HAND, STANDING STILL:\nPOD SCREEN (%5$s), PRESS BUTTON.\nA BRICK TAKES %6$s SPOIL, AS IN TOWN.",

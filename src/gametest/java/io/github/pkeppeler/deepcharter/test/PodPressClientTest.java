@@ -57,12 +57,16 @@ public class PodPressClientTest implements FabricClientGameTest {
             PodScreen screen = openWithTheKey(context);
             String idle = context.computeOnClient(client -> PressButton.label(screen));
             require(idle.equals("Press " + BATCH), "the button says what a press makes, not '" + idle + "'");
+            PressButton.hover(context, screen);
+            require(tipShows(context, screen), "the button says under the cursor what a press takes");
             PressButton.click(context, screen);
             ClientWait.until(
                     context,
                     "the button counting the batch",
                     client -> PressButton.label(screen).equals("2 of " + BATCH) && !PressButton.of(screen).active,
                     client -> "the button says '" + PressButton.label(screen) + "'");
+            context.waitTicks(1);
+            require(!tipShows(context, screen), "the button's tip lies on the rack's count while the batch runs");
             // A second click during the batch starts nothing: the count below stays one batch.
             PressButton.click(context, screen);
             String done = Component.translatable("deepcharter.pod.press.done", BATCH, SPOIL - 2 * BATCH)
@@ -77,6 +81,7 @@ public class PodPressClientTest implements FabricClientGameTest {
             require(
                     context.computeOnClient(client -> PodLining.of(pod(client)).bricks()) == BATCH,
                     "two clicks in one batch make one batch");
+            require(!tipShows(context, screen), "the button's tip lies on what came of the batch");
 
             PressButton.click(context, screen);
             ClientWait.until(
@@ -113,6 +118,11 @@ public class PodPressClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context, "the hopper on the screen", client -> screen.getMenu().spoil() == SPOIL);
         return screen;
+    }
+
+    private static boolean tipShows(ClientGameTestContext context, PodScreen screen) {
+        return context.computeOnClient(client ->
+                DrawnText.atCursor(screen).stream().anyMatch(text -> text.text().startsWith("Presses up to")));
     }
 
     private static List<String> texts(PodScreen screen) {
