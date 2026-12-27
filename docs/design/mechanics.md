@@ -4427,7 +4427,7 @@ It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8
 **A tower and its tow.** It carries and coils the tower. What hangs on the cable follows on the line and is not taken itself.
 
 **What wakes it.**
-- **The Lymphium.** Whoever reaches for it before their charter has driven the Undertow down is refused, told why, and wakes it (`Undertow.guards`, which the node asks last, so nobody wakes it for a vial they could not have had). The refusal says what hull the fight takes, and is not said again for 3 seconds however often they press. It gates the ladder, not the descent.
+- **The Lymphium.** Whoever reaches for it before their charter has driven the Undertow down is refused, told why, and wakes it (`Undertow.guards`, which the node asks last, so nobody wakes it for a vial they could not have had). The refusal comes in the chat, since the action bar has the warning of what they woke. It says what hull the fight takes, and is not said again for 3 seconds however often they press. Once a crew has driven it down they may take a vial, give it away and take another: that is help between crews, and it stays. It gates the ladder, not the descent.
 - **The breach.** A charter's first drilling of the Basin's crust wakes it, once ever. The bore shelters the pod, so it can always cross. It has no fixed place: any column of the floor will do.
 - No pod can bore the Basin's crust before a layer is built under it, so until then only the Lymphium wakes it.
 - Where it is awake within 144 blocks no second one wakes: it is one creature. Whoever reaches for the Lymphium then is told how far off it is awake and which way. While one is going down they are told so, and the next to ask wakes it.

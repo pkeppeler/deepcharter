@@ -817,9 +817,7 @@ final class UndertowFight {
         } else {
             // action-bar: creature.deepcharter.undertow_struck creature.deepcharter.undertow_cut_free
             // action-bar: creature.deepcharter.undertow_circles creature.deepcharter.undertow_swims
-            // action-bar: creature.deepcharter.undertow_wall creature.deepcharter.undertow_guards
-            // action-bar: creature.deepcharter.undertow_no_charter creature.deepcharter.undertow_elsewhere
-            // action-bar: creature.deepcharter.undertow_short creature.deepcharter.undertow_sinking
+            // action-bar: creature.deepcharter.undertow_wall creature.deepcharter.undertow_short
             player.sendOverlayMessage(line);
         }
     }

@@ -9,7 +9,9 @@ import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Does;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LymphiumNodeBlock;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -32,12 +34,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -97,6 +101,7 @@ public class UndertowSeatsScenario extends EvidenceScenario {
                     client -> ObjectiveHud.shown(client).isEmpty());
             PodChase.setAutomatic(true);
             try {
+                asTaker(context, two, place);
                 isTaught(context, two, place);
                 asOperator(context, two, place);
                 asNavigator(context, two, place);
@@ -106,6 +111,44 @@ public class UndertowSeatsScenario extends EvidenceScenario {
                 PodChase.setAutomatic(false);
             }
         }
+    }
+
+    /** On foot at the Lymphium's node, a first press: why it is refused and the lesson are both in the chat. */
+    private void asTaker(ClientGameTestContext context, TwoPlayerServer two, Vec3 place) {
+        BlockPos node = BlockPos.containing(place);
+        two.server().runOnServer(server -> {
+            // SHORTCUT: the node is set down here, not found under the convoy's head.
+            level(server).setBlockAndUpdate(node, LymphiumNodeBlock.underWater());
+            real(server, two).teleportTo(level(server), place.x, place.y, place.z + 2, Set.of(), 180f, 30f, true);
+        });
+        ClientWait.until(
+                context,
+                "the node on the client",
+                client ->
+                        ClientSession.player(client).level().getBlockState(node).is(LayerBlocks.LYMPHIUM_NODE));
+        context.waitTicks(100); // tick-wait: the lines of the join have come
+        context.runOnClient(client -> {
+            client.options.setCameraType(CameraType.FIRST_PERSON);
+            LocalPlayer player = ClientSession.player(client);
+            Aim aim = Aim.from(player.getEyePosition(), Vec3.atCenterOf(node));
+            player.setYRot(aim.yaw());
+            player.setXRot(aim.pitch());
+            player.getInventory().setSelectedSlot(8);
+            client.gui.hud.getChat().clearMessages(true);
+        });
+        context.waitTicks(4); // tick-wait: the crosshair is on it
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitTicks(20); // tick-wait: both lines reach the chat
+        small(context, "undertow-seats-10-the-node-refuses-at-320");
+        screenshot(context, "undertow-seats-11-the-node-refuses");
+        two.server().runOnServer(server -> {
+            clear(server, two);
+            level(server).setBlockAndUpdate(node, Blocks.WATER.defaultBlockState());
+            // The next part shows the lesson again.
+            ReadMarks.unmark(real(server, two), Identifier.fromNamespaceAndPath("deepcharter", "hint/first_undertow"));
+        });
+        context.runOnClient(
+                client -> ClientSession.player(client).getInventory().setSelectedSlot(0));
     }
 
     /** Whoever flies when it first wakes has the whole lesson in the chat. */

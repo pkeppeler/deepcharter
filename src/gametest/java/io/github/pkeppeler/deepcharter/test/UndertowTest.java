@@ -52,7 +52,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.ToIntBiFunction;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -65,6 +64,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
@@ -107,7 +109,11 @@ public class UndertowTest {
     }
 
     private static long timesTold(MockPlayer person, String key) {
-        return Stream.concat(person.actionBarMessages().stream(), person.chatMessages().stream())
+        return times(person.actionBarMessages(), key) + times(person.chatMessages(), key);
+    }
+
+    private static long times(List<Component> lines, String key) {
+        return lines.stream()
                 .map(Component::getContents)
                 .filter(line -> line instanceof TranslatableContents contents
                         && contents.getKey().equals("creature.deepcharter." + key))
@@ -794,7 +800,7 @@ public class UndertowTest {
                     }
                     if (pool.ticks() == 6) {
                         expect(helper, does(pod[0]) == Does.STIRS, "it warns first, it %s", does(pod[0]));
-                        List<Object> way = back[0].actionBarMessages().stream()
+                        List<Object> way = back[0].chatMessages().stream()
                                 .map(Component::getContents)
                                 .filter(TranslatableContents.class::isInstance)
                                 .map(TranslatableContents.class::cast)
@@ -817,12 +823,14 @@ public class UndertowTest {
     }
 
     /**
-     * The Lymphium's node on the Basin's floor: a hand on it wakes the Undertow and gets nothing, told why once however
-     * often they press; once their charter has driven it down the node gives.
+     * The Lymphium's node on the Basin's floor: a hand on it wakes the Undertow and gets nothing. The chat says why,
+     * once however often they press, for a crew that meets it and for one that has: the action bar has its warning.
+     * Once their charter has driven it down the node gives. A pack with no room for the vial wakes nothing.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void theLymphiumIsTheirsOnceTheyHaveDrivenItDown(GameTestHelper helper) {
         MockPlayer[] taker = {null};
+        boolean[] wokeForNothing = {false};
         CharterId[] charter = {null};
         UndertowPool.start(
                 helper,
@@ -831,6 +839,13 @@ public class UndertowTest {
                     taker[0] = pool.person("UndertowTaker", 0, 0);
                     charter[0] = pool.found(taker[0]);
                     pool.level().setBlock(pool.floor(), LymphiumNodeBlock.underWater(), 2);
+                    Inventory pack = taker[0].player().getInventory();
+                    for (int slot = 0; pack.getFreeSlot() >= 0; slot++) {
+                        pack.setItem(slot, new ItemStack(Items.STONE));
+                    }
+                    useNode(pool, taker[0]);
+                    wokeForNothing[0] = !pool.body().isEmpty();
+                    pack.clearContent();
                     for (int press = 0; press < 5; press++) {
                         useNode(pool, taker[0]);
                     }
@@ -838,16 +853,18 @@ public class UndertowTest {
                     expect(helper, !pool.body().isEmpty(), "and a hand on it wakes the Undertow");
                 },
                 pool -> {
+                    expect(helper, !wokeForNothing[0], "a full pack could not take the vial, and wakes nothing");
                     if (pool.ticks() == 5) {
-                        long told = timesTold(taker[0], "undertow_guards");
-                        expect(helper, told == 1, "five presses are answered once, not %s times", told);
+                        expectRefused(helper, taker[0], 1);
+                        expect(helper, timesTold(taker[0], "undertow_wakes") == 1, "they meet it for the first time");
                     }
                     if (pool.ticks() == 70) {
+                        Undertow.sleep(pool.level(), Vec3.atCenterOf(pool.floor()));
                         useNode(pool, taker[0]);
                     }
                     if (pool.ticks() == 75) {
-                        long told = timesTold(taker[0], "undertow_guards");
-                        expect(helper, told == 2, "one press later on is answered again, %s in all", told);
+                        expectRefused(helper, taker[0], 2);
+                        expect(helper, timesTold(taker[0], "undertow_back") == 1, "they have had the lesson");
                         UndertowData.update(
                                 pool.level().getServer(), charter[0], was -> new UndertowData.Record(1, was.heard()));
                         useNode(pool, taker[0]);
@@ -855,6 +872,14 @@ public class UndertowTest {
                         pool.succeed();
                     }
                 });
+    }
+
+    /** The chat has said why {@code times} times, and the action bar as often that it stirs. */
+    private static void expectRefused(GameTestHelper helper, MockPlayer who, int times) {
+        long why = times(who.chatMessages(), "undertow_guards");
+        long stirs = times(who.actionBarMessages(), "undertow_stirs");
+        expect(helper, why == times, "the chat says why %s times, not %s", times, why);
+        expect(helper, stirs == times, "the bar says that it stirs %s times, not %s", times, stirs);
     }
 
     private static void useNode(UndertowPool pool, MockPlayer who) {

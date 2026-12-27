@@ -62,7 +62,7 @@ public final class Undertow {
     /** The lairs awake in each level. Server thread only. */
     private static final Map<ResourceKey<Level>, List<UndertowFight>> AWAKE = new HashMap<>();
 
-    /** Ticks the action bar shows a line for. */
+    /** Ticks between two refusals in the same words. */
     private static final int REFUSAL_TICKS = 60;
 
     private record Refusal(Component why, long at) {}
@@ -236,13 +236,16 @@ public final class Undertow {
         return true;
     }
 
-    /** Tells {@code taker} why, but not the same again while they still read it: a held button asks often. */
+    /**
+     * Tells {@code taker} why in the chat, since the fight that this wakes writes its warning on the action bar a tick
+     * later. Not the same again within {@link #REFUSAL_TICKS}: a held button asks often.
+     */
     private static void refuse(ServerPlayer taker, Component why) {
         long now = taker.level().getGameTime();
         Refusal last = REFUSED.get(taker);
         if (last == null || !last.why().equals(why) || now - last.at() >= REFUSAL_TICKS) {
             REFUSED.put(taker, new Refusal(why, now));
-            UndertowFight.tell(taker, why);
+            taker.sendSystemMessage(why);
         }
     }
 
