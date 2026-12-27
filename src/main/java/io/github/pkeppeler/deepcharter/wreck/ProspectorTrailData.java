@@ -136,10 +136,17 @@ public final class ProspectorTrailData extends SavedData {
         }
     }
 
-    /** Records whose cable the wreck that {@code charter} found was last seen on: its own, or another crew's. */
-    void haul(CharterId charter, boolean own) {
-        Set<CharterId> hauled = state.orThrow().hauled();
-        if (own ? hauled.add(charter) : hauled.remove(charter)) {
+    /**
+     * Records that {@code charter} has {@code wreck} on a cable of its own: it knows where she lies, and every other
+     * crew that had towed her does no more, whoever of them is online.
+     */
+    void haul(CharterId charter, UUID wreck) {
+        find(charter, wreck);
+        Live live = state.orThrow();
+        boolean changed = live.hauled()
+                .removeIf(other ->
+                        !other.equals(charter) && wreck.equals(live.found().get(other)));
+        if (live.hauled().add(charter) || changed) {
             setDirty();
         }
     }

@@ -14,7 +14,9 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
+import io.github.pkeppeler.deepcharter.handbook.ObjectivePayload;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveState;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -39,17 +41,23 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.ProspectorTrailData;
+import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
+import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -363,7 +371,36 @@ public class ProspectorTrailTest {
         PodTowing.detach(wreck);
         crew.goTo(Vec3.atBottomCenterOf(bay.above(5)));
         crew.expectLine(ObjectiveState.OPEN_STEP, "company_property.tow_prospector", "once they towed it themselves");
+        // Nobody of the crew has a look while the others have it, as when none of them is online.
+        PodTowing.attach(others.mole(), wreck);
+        PodTowing.detach(wreck);
+        crew.expectLine(ObjectiveState.EMPTY_BAY, "empty_bay.near_above", "once the others moved it, unseen");
         wreck.discard();
+        leftAtHome(wreck.getUUID(), level.getServer(), crew);
+    }
+
+    /** The wreck {@code crew} found, set down in town by the others: no way to it, but to the next. */
+    private static void leftAtHome(UUID id, MinecraftServer server, Pilot crew) {
+        ServerLevel town = server.overworld();
+        PodEntity home = TestEntities.create(PodRegistry.PROSPECTOR, town);
+        home.setUUID(id);
+        home.setNoGravity(true);
+        home.setPos(
+                Vec3.atBottomCenterOf(Hangar.consolePos(server).orElseThrow().east(3)));
+        home.setHull(0f);
+        town.addFreshEntity(home);
+        try {
+            expect(
+                    crew.helper(),
+                    WreckSightings.find(server, id).isPresent()
+                            && WreckEvents.AT_HOME
+                                    .invoker()
+                                    .isAtHome(server, id, town.dimension(), home.blockPosition()),
+                    "the wreck should be on record at home");
+            crew.expectLine(ObjectiveState.EMPTY_BAY, "empty_bay", "with it at home, brought by the others");
+        } finally {
+            home.discard();
+        }
     }
 
     /** A crew that has had a Prospector and scrapped it needs no visit to the bay, once 0002 is restored. */
@@ -514,6 +551,26 @@ public class ProspectorTrailTest {
                     c.height(),
                     Zones.of(level, to.getY()).map(Zones.Zone::id));
             expect(helper, way.equals(expected), "expected %s, it reads %s", expected, way);
+        }
+        helper.succeed();
+    }
+
+    /** The payload takes the eight points there are and refuses any other number. */
+    @GameTest
+    public void theLineTakesNoEighthTheCompassHasNot(GameTestHelper helper) {
+        for (int eighth : new int[] {-1, 0, 7, 8}) {
+            ObjectivePayload sent = new ObjectivePayload(
+                    Optional.of(new ObjectiveLine(Component.literal("way"), Optional.empty(), Optional.of(eighth))));
+            RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(
+                    Unpooled.buffer(), helper.getLevel().registryAccess());
+            ObjectivePayload.CODEC.encode(buffer, sent);
+            boolean read;
+            try {
+                read = ObjectivePayload.CODEC.decode(buffer).equals(sent);
+            } catch (DecoderException refused) {
+                read = false;
+            }
+            expect(helper, read == (eighth >= 0 && eighth < 8), "eighth %s reads back: %s", eighth, read);
         }
         helper.succeed();
     }

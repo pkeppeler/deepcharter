@@ -103,6 +103,13 @@ public final class ProspectorTrail {
                 own(level.getServer(), owner, pod);
             }
         });
+        PodEvents.HOOKED_UP.register((tower, towed) -> {
+            if (isFind(towed) && towed.level() instanceof ServerLevel level) {
+                PodComponents.registration(tower)
+                        .ifPresent(owned -> ProspectorTrailData.readable(level.getServer())
+                                .ifPresent(data -> data.haul(owned.owner(), towed.getUUID())));
+            }
+        });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             // One given up is destroyed as it loads, and is its crew's no more.
             if (entity instanceof PodEntity pod
@@ -165,17 +172,6 @@ public final class ProspectorTrail {
                 .stream()
                 .findFirst()
                 .ifPresent(pod -> data.get().find(charter.get(), pod.getUUID()));
-        noteItsCable(level, data.get(), charter.get());
-    }
-
-    /** Notes whose cable the wreck that {@code charter} found is on, if it is on one here. */
-    private static void noteItsCable(ServerLevel level, ProspectorTrailData data, CharterId charter) {
-        data.of(charter)
-                .found()
-                // entity-query: one that is not loaded is noted at a later look, or was at an earlier one
-                .flatMap(id -> level.getEntity(id) instanceof PodEntity pod ? PodTowing.tower(pod) : Optional.empty())
-                .flatMap(PodComponents::registration)
-                .ifPresent(tower -> data.haul(charter, tower.owner().equals(charter)));
     }
 
     /**
