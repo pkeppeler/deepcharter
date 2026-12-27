@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorTime;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -32,9 +33,11 @@ import io.github.pkeppeler.deepcharter.test.support.TowerRoom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -814,8 +817,7 @@ public class LightTowerTest {
 
     /**
      * What a tower costs the server: one full pass over its lattice, run in one call, and a pass where every glow is
-     * already set, each timed on the wall clock and divided into the shipped points a tick. The shipped tick must cost
-     * well under a millisecond (a tick has 50).
+     * already set.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aTowerCostsTheTickLittle(GameTestHelper helper) {
@@ -843,32 +845,78 @@ public class LightTowerTest {
                     if (ticker == null) {
                         throw failure(helper, "the tower has no ticker");
                     }
-                    long start = System.nanoTime();
-                    ticker.tick(room.level(), pos, state, tower);
-                    long setting = System.nanoTime() - start;
-                    int glows = tower.glows().size();
-                    start = System.nanoTime();
-                    ticker.tick(room.level(), pos, room.level().getBlockState(pos), tower);
-                    long holding = System.nanoTime() - start;
-                    double perTickMicros =
-                            (double) Math.max(setting, holding) / size * TUNING.surveyPointsPerTick() / 1_000;
-                    LOGGER.info(
-                            "[light-tower] a pass over {} lattice points set {} glows in {} us; a pass holding them took {} us;"
-                                    + " the shipped {} points a tick cost about {} us",
-                            size,
-                            glows,
-                            setting / 1_000,
-                            holding / 1_000,
-                            TUNING.surveyPointsPerTick(),
-                            String.format(Locale.ROOT, "%.1f", perTickMicros));
-                    expect(helper, glows > 0, "the pass set no glow");
-                    expect(
+                    expectCheapTick(
                             helper,
-                            perTickMicros < 1_000,
-                            "a shipped tick of the tower costs %.1f us, a fiftieth of a tick or more",
-                            perTickMicros);
+                            () -> ticker.tick(room.level(), pos, state, tower),
+                            () -> ticker.tick(room.level(), pos, room.level().getBlockState(pos), tower));
+                    LOGGER.info(
+                            "[light-tower] the pass set {} glows", tower.glows().size());
+                    expect(helper, !tower.glows().isEmpty(), "the pass set no glow");
                 },
                 room -> helper.succeed());
+    }
+
+    /** The limit above goes red for a pass that computes too long, and not for one that only waits as long. */
+    @GameTest
+    public void theCostLimitCountsWhatAPassComputes(GameTestHelper helper) {
+        // Twice what a full pass may compute before the shipped points cost a millisecond.
+        long tooLong = 2_000_000L * TowerLattice.of(TUNING).size() / TUNING.surveyPointsPerTick();
+        boolean refused = false;
+        try {
+            expectCheapTick(helper, () -> compute(tooLong), () -> {});
+        } catch (GameTestAssertException expected) {
+            refused = true;
+        }
+        expect(helper, refused, "a pass that computed for %d ms was judged cheap", tooLong / 1_000_000);
+        expectCheapTick(helper, () -> waitFor(tooLong), () -> {});
+        helper.succeed();
+    }
+
+    /**
+     * Judges the processor time of the two passes, each over the whole lattice: the slower, divided into the shipped
+     * points a tick, must cost under a millisecond (a tick has 50).
+     */
+    private static void expectCheapTick(GameTestHelper helper, Runnable settingPass, Runnable holdingPass) {
+        int size = TowerLattice.of(TUNING).size();
+        long setting = ProcessorTime.nanos(settingPass);
+        long holding = ProcessorTime.nanos(holdingPass);
+        double perTickMicros = (double) Math.max(setting, holding) / size * TUNING.surveyPointsPerTick() / 1_000;
+        LOGGER.info(
+                "[light-tower] a pass over {} lattice points took {} us of processor time setting glows and {} us"
+                        + " holding them; the shipped {} points a tick cost about {} us",
+                size,
+                setting / 1_000,
+                holding / 1_000,
+                TUNING.surveyPointsPerTick(),
+                String.format(Locale.ROOT, "%.1f", perTickMicros));
+        expect(
+                helper,
+                perTickMicros < 1_000,
+                "a shipped tick of the tower costs %.1f us, a fiftieth of a tick or more",
+                perTickMicros);
+    }
+
+    /** Keeps the processor busy until this thread has computed for {@code nanos}. */
+    private static void compute(long nanos) {
+        long spent = 0;
+        while (spent < nanos) {
+            spent += ProcessorTime.nanos(() -> {
+                long until = System.nanoTime() + 100_000;
+                while (System.nanoTime() < until) {
+                    Thread.onSpinWait();
+                }
+            });
+        }
+    }
+
+    /** Puts the thread off the processor for {@code nanos}, as a busy runner does. */
+    private static void waitFor(long nanos) {
+        try {
+            TimeUnit.NANOSECONDS.sleep(nanos);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted while waiting", e);
+        }
     }
 
     private static double horizontal(Vec3 a, Vec3 b) {

@@ -1,0 +1,31 @@
+package io.github.pkeppeler.deepcharter.test.support;
+
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
+
+/**
+ * What the calling thread computed while a body ran, for a test that judges a cost (#2656). The wall clock also counts the
+ * time a busy runner puts the thread aside and another thread's garbage collection. Neither clock sees what a body hands to
+ * another thread.
+ */
+public final class ProcessorTime {
+    private ProcessorTime() {}
+
+    /** Runs {@code body} and answers the nanoseconds of processor time the current thread spent in it. */
+    public static long nanos(Runnable body) {
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        long start = read(threads);
+        body.run();
+        return read(threads) - start;
+    }
+
+    /** The current thread's processor time; never the wall clock in its place. */
+    private static long read(ThreadMXBean threads) {
+        long nanos = threads.isCurrentThreadCpuTimeSupported() ? threads.getCurrentThreadCpuTime() : -1;
+        if (nanos < 0) {
+            throw new IllegalStateException("this JVM does not measure the processor time of the current thread ("
+                    + Thread.currentThread() + "), so a test cannot judge a cost");
+        }
+        return nanos;
+    }
+}
