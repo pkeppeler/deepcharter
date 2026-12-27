@@ -44,6 +44,7 @@ import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HushArena;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorTime;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -644,16 +645,17 @@ public class HushTest {
                 });
     }
 
-    /** The mean microseconds of the listeners of the wreck's tick, over enough of them to be steady. */
+    /** The mean processor microseconds of the listeners of the wreck's tick, over enough of them to be steady. */
     private static double microsATick(HushArena arena) {
         for (int i = 0; i < COST_ROUNDS; i++) {
             PodEvents.AFTER_TICK.invoker().afterTick(arena.badger());
         }
-        long start = System.nanoTime();
-        for (int i = 0; i < COST_ROUNDS; i++) {
-            PodEvents.AFTER_TICK.invoker().afterTick(arena.badger());
-        }
-        return (System.nanoTime() - start) / 1000.0 / COST_ROUNDS;
+        long spent = ProcessorTime.nanos(() -> {
+            for (int i = 0; i < COST_ROUNDS; i++) {
+                PodEvents.AFTER_TICK.invoker().afterTick(arena.badger());
+            }
+        });
+        return spent / 1000.0 / COST_ROUNDS;
     }
 
     /**
