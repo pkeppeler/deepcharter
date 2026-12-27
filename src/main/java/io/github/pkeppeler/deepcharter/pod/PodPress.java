@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import io.netty.buffer.ByteBuf;
 import java.util.Locale;
 import java.util.Optional;
@@ -83,19 +84,21 @@ public final class PodPress {
         /** No press that works, for want of the part or of a chassis or charter it counts for. */
         NO_PRESS,
         NO_HOPPER,
+        /** The pod is a wreck, which throws its crew out: asked before the seat, or the line would name that. */
+        WRECK,
         /** Whoever works it is not aboard, or is dead in the seat. */
         NOT_ABOARD,
         /** Whoever works it may not use the pod: they left its charter while they sat in it. */
         NOT_YOURS,
-        /** A wreck, or a pod with an empty tank. */
-        NO_POWER,
+        NO_FUEL,
         /** The arm that lines and the press are not worked at once. */
         LINING,
+        TOWED,
         /** The hopper and rack were saved by another version of the mod. */
         UNREADABLE,
         NO_SPOIL,
         NO_ROOM,
-        /** The pod is on a tow cable, which is asked before its stores are, or it drives, drills, flies or falls. */
+        /** The pod drives, drills, flies or falls. */
         MOVING;
 
         /** What it says, by itself at a press of the button and after the count when it ends a batch. */
@@ -177,6 +180,9 @@ public final class PodPress {
         if (!PodLining.hasHopper(pod)) {
             return Optional.of(Halt.NO_HOPPER);
         }
+        if (Wrecks.isWreck(pod)) {
+            return Optional.of(Halt.WRECK);
+        }
         // The dead keep their seat until they respawn, and what the press put in their pack would go with them.
         if (player.getVehicle() != pod || !player.isAlive()) {
             return Optional.of(Halt.NOT_ABOARD);
@@ -184,15 +190,16 @@ public final class PodPress {
         if (!PodLining.mayUseStores(pod, player)) {
             return Optional.of(Halt.NOT_YOURS);
         }
+        // With a wreck asked above, an empty tank is all that takes a pod's power.
         if (!PodEvents.isPowered(pod)) {
-            return Optional.of(Halt.NO_POWER);
+            return Optional.of(Halt.NO_FUEL);
         }
         if (PodLining.working(pod)) {
             return Optional.of(Halt.LINING);
         }
         // A towed pod at rest is moved again on the next tick: its place wanders with the cable.
         if (PodTowing.isTowed(pod)) {
-            return Optional.of(Halt.MOVING);
+            return Optional.of(Halt.TOWED);
         }
         Optional<PodLining.State> stores = PodLining.readable(pod);
         if (stores.isEmpty()) {

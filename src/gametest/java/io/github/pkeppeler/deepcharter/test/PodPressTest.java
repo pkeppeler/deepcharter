@@ -295,27 +295,17 @@ public class PodPressTest {
                 helper,
                 rig(helper, PodRegistry.POD, 1, FULL_HOPPER, 0),
                 rig -> rig.pod().setFuel(0f),
-                PodPress.Halt.NO_POWER);
+                PodPress.Halt.NO_FUEL);
     }
 
+    /** The wreck throws the pilot out of the seat, and the line names the wreck. */
     @GameTest(maxTicks = 300)
     public void aWreckEndsTheBatch(GameTestHelper helper) {
-        Rig rig = rig(helper, PodRegistry.POD, 1, FULL_HOPPER, 0);
-        helper.startSequence()
-                .thenIdle(SETTLE)
-                .thenExecute(() -> press(helper, rig, rig.pilot()))
-                .thenWaitUntil(() -> expect(helper, rig.racked() == 2, "%s bricks of 2", rig.racked()))
-                .thenExecute(() -> rig.pod().damageHull(1000f))
-                .thenIdle(4 * EACH)
-                .thenExecute(() -> expect(
-                        helper,
-                        rig.racked() == 2
-                                && rig.spoil() == FULL_HOPPER - 2 * PRICE
-                                && !PodPress.of(rig.pod()).working(),
-                        "a wreck keeps 2 bricks and the rest as spoil: %s and %s",
-                        rig.racked(),
-                        rig.spoil()))
-                .thenSucceed();
+        cutShort(
+                helper,
+                rig(helper, PodRegistry.POD, 1, FULL_HOPPER, 0),
+                rig -> rig.pod().damageHull(1000f),
+                PodPress.Halt.WRECK);
     }
 
     /** The ring round the pod is open, so the lining key starts one: the arm and the press never both work. */
@@ -519,7 +509,7 @@ public class PodPressTest {
                     TestCleanups.onFinish(helper, tower::discard);
                     PodTowing.attach(tower, rig.pod());
                     expect(helper, PodTowing.isTowed(rig.pod()), "the pod should be on the cable");
-                    expectHalt(helper, rig, PodPress.Halt.MOVING);
+                    expectHalt(helper, rig, PodPress.Halt.TOWED);
                     PodTowing.detach(rig.pod());
                     expect(helper, press(helper, rig, rig.pilot()).isEmpty(), "off the cable at rest it presses");
                 })
@@ -672,7 +662,7 @@ public class PodPressTest {
                 })
                 .thenIdle(3)
                 .thenExecute(() -> {
-                    expectHalt(helper, bare, PodPress.Halt.NO_POWER);
+                    expectHalt(helper, bare, PodPress.Halt.NO_FUEL);
                     PodEntity plain = helper.spawn(PodRegistry.POD, 3, 2, 3);
                     TestCleanups.onFinish(helper, plain::discard);
                     bare.pod().discard();

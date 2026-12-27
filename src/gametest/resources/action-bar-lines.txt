@@ -129,7 +129,7 @@ deepcharter.pod.lining.stopped  2300 | 2300
 deepcharter.pod.press.done  8 | 48
 deepcharter.pod.press.done_full  8 | 8
 deepcharter.pod.press.done_pack  8 | 8 | 48
-deepcharter.pod.press.halted  7 | 8 | @deepcharter.pod.press.moving
+deepcharter.pod.press.halted  7 | 8 | @deepcharter.pod.press.unreadable
 deepcharter.pod.press.progress  7 | 8
 deepcharter.pod.overloaded  @key.keyboard.right.control | @key.keyboard.right.control
 deepcharter.pod.overloaded_load
