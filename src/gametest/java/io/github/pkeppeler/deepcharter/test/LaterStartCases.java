@@ -64,6 +64,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -440,8 +441,16 @@ abstract class LaterStartCases implements FabricClientGameTest {
         }
     }
 
-    /** The one Badger wreck: on its shrine while nobody has a Badger, and gone once a stage has handed one out. */
+    /**
+     * The Badger's wreck: on its shrine while nobody has had one, and gone once a stage has handed one out to the only
+     * charter there is, which counts as having had it (#2551).
+     */
     private static void theShrineHasTheWreck(ClientGameTestContext context, TestServerContext server, boolean stands) {
+        server.runOnServer(running -> Charters.allOrThrow(running)
+                .forEach(charter -> require(
+                        ShrineWreck.hasHadItsBadger(running, charter.id()) != stands,
+                        "the charter " + charter.name() + " should " + (stands ? "not " : "")
+                                + "have had its Badger")));
         int[] looks = {0};
         ClientWait.until(
                 context,

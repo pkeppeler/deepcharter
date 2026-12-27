@@ -281,6 +281,7 @@ public class ObjectiveLineTest {
                     pilot.player().getInventory().clearContent();
                     Runnable after = body.apply(scene);
                     pilot.player().stopRiding();
+                    MockPlayers.backToStructure(helper);
                     helper.runAfterDelay(3, () -> {
                         after.run();
                         helper.succeed();

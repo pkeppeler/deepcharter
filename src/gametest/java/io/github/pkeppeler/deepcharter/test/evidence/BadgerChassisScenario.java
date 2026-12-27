@@ -251,7 +251,36 @@ public class BadgerChassisScenario extends EvidenceScenario {
             screenshot(context, "badger-0001-on-the-console");
             frame(context);
             context.setScreen(() -> null);
+            secondFound(context, singleplayer, console, wreckAt, wreck);
         }
+    }
+
+    /** Another found Badger in the first one's place: a crew that has had its own is refused it (#2551). */
+    private void secondFound(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            BlockPos console,
+            Vec3 at,
+            UUID restored) {
+        UUID second = singleplayer.getServer().computeOnServer(server -> {
+            TestEntities.require(server.overworld(), restored, PodEntity.class).discard();
+            PodEntity pod = TestEntities.create(PodRegistry.BADGER, server.overworld());
+            pod.setPos(at);
+            pod.setHull(0f);
+            server.overworld().addFreshEntity(pod);
+            return pod.getUUID();
+        });
+        ClientWait.until(
+                context,
+                "the second wreck in the client's world",
+                client -> ClientLight.clientLevel(client).getEntity(second) != null);
+        openConsole(context, console);
+        context.clickScreenButton("RESTORE: $" + Money.format(PRICE));
+        context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+        context.waitTicks(10); // tick-wait: the refusal reaches the page
+        screenshot(context, "badger-second-found-refused");
+        frame(context);
+        context.setScreen(() -> null);
     }
 
     /**
