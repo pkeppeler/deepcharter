@@ -219,10 +219,11 @@ jobs:
           if [ -n "$CLASSES" ]; then args+=("-PgametestClasses=$CLASSES"); fi
           tools/ci-gradle-resolve.sh runGameTest "${args[@]}" $SKIP_COMPILE
 
-  # RELAXED: no job runs `./gradlew check` by name. The build's checks run as three jobs: this one runs everything `./gradlew build` does but what the shards (runGameTest), build-style
-  # and build-health run, so a new check task lands here. The three Gradle calls below are the one list of what runs where, and
-  # tools/tests/build_jobs_gate_check.py holds them to `build`'s task graph. This one also dry-runs the client run tasks. Its job id is
-  # not the seeded `build`, so setup-gradle restores cache-seed.yml's entry through its same-OS fallback rather than the same-job-id match.
+  # RELAXED: no job runs `./gradlew check` by name. The build's checks run as three jobs: this one runs everything
+  # `./gradlew build` does but what the shards (runGameTest), build-style and build-health run, so a new check task lands here.
+  # The three Gradle calls below are the one list of what runs where, and tools/tests/build_jobs_gate_check.py holds them to
+  # `build`'s task graph. This one also dry-runs the client run tasks. Its job id is not the seeded `build`, so setup-gradle
+  # restores cache-seed.yml's entry through its same-OS fallback rather than the same-job-id match.
   checks:
     name: build-checks
     needs: [setup, plan, compile]

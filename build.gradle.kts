@@ -318,7 +318,8 @@ spotless {
 	}
 }
 
-// RELAXED: UnusedMethod and Error Prone's other unused checks would flag every injector method and its Mixin-supplied parameters; any other unused code is still reported.
+// RELAXED: UnusedMethod and Error Prone's other unused checks would flag every injector method and its Mixin-supplied
+// parameters; any other unused code is still reported.
 val mixinHandlers = (listOf("Inject", "Redirect", "ModifyArg", "ModifyArgs", "ModifyVariable", "ModifyConstant")
 	.map { "org.spongepowered.asm.mixin.injection.$it" } + listOf("ModifyExpressionValue", "wrapoperation.WrapOperation").map { "com.llamalad7.mixinextras.injector.$it" })
 	.joinToString(",")
