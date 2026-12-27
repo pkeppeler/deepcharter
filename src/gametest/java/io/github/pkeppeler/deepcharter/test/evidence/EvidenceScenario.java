@@ -102,6 +102,18 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
     /** The pace most terminal scenarios record at: see {@link #pacing}. */
     protected static final Pacing TERMINAL_PACING = new Pacing(3, 45, 8);
 
+    /**
+     * Hides the HUD and the hand, or shows them, for a picture with nothing over its subject. Show it again in a
+     * finally.
+     */
+    protected static void setHudHidden(ClientGameTestContext context, boolean hidden) {
+        context.runOnClient(client -> {
+            if (client.gui.hud.isHidden() != hidden) {
+                client.gui.hud.toggle(); // hud-toggle: the caller puts it back in a finally
+            }
+        });
+    }
+
     /** The scenario name: also the output directory name and the argument to record-evidence.sh. */
     protected abstract String name();
 

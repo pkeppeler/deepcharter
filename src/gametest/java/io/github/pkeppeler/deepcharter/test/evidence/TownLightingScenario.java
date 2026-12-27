@@ -83,6 +83,8 @@ public class TownLightingScenario extends EvidenceScenario {
                             frame(context);
                         }
                         context.waitTicks(SETTLE_TICKS); // tick-wait: the light engine settles before the stills
+                        // A dust mote close to the camera draws as a large flat square, and the README shows this still.
+                        context.runOnClient(client -> client.particleEngine.clearParticles());
                         screenshot(context, "town-from-outside-the-gate-lit");
                         look(context, singleplayer, above, aboveAim);
                         screenshot(context, "town-from-above-lit");

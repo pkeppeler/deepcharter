@@ -82,6 +82,8 @@ public class PodDrillLitScenario extends EvidenceScenario {
                 ClientSession.player(client).setXRot(LOOK_DOWN);
             });
             context.waitTicks(SETTLE_TICKS); // tick-wait: first frame is tinted until the mount fade ends
+            // The README shows this GIF, so no popup or readout covers the drill. The client stops with the test.
+            setHudHidden(context, true);
             frame(context);
 
             context.getInput().holdKey(options -> options.keySprint);
@@ -104,6 +106,8 @@ public class PodDrillLitScenario extends EvidenceScenario {
                 context.waitTicks(TICKS_PER_FRAME);
                 frame(context);
             }
+        } finally {
+            setHudHidden(context, false);
         }
     }
 

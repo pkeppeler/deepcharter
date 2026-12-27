@@ -6,7 +6,7 @@ town-lit.png	town-lighting	town-from-outside-the-gate-lit
 colony-hangar.png	design-tour	hangar-from-the-square
 pod-flying.png	pod-drive	pod-flying
 pod-paint.png	pod-colours	pods-in-their-paints
-drilling.gif	pod-drill-lit	gif	frames=1-45
+drilling.gif	pod-drill-lit	gif	frames=1-40
 scanner-map.png	explored-map	0002_02-west-east
 ore-cargo.png	m2-ore-cargo	ore-cargo-screen
 upgrade-terminal.png	m2-upgrade-terminal	scanner-tier-1-for-sale

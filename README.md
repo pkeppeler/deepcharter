@@ -86,7 +86,7 @@ The scanner draws a side view of the rock around your pod. Better scanners see f
 
 The first layer teaches the loop. Below it are collapsed mine levels, then the Fungal Hollows, then the Drowned Deep. Each layer has a floor of hard crust that any drill can get through, slowly and at a cost to the hull. Somewhere on the way you find wrecks that become better pods.
 
-![Lava burns the hull of a pod](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-lava.gif?raw=true)
+![A pod sits in lava with its hull glowing like hot metal](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-hot-hull.png?raw=true)
 
 Lava burns a pod's hull. At zero the pod is a wreck. You can line a shaft with slag brick to keep lava out, or buy parts that soak the heat. Gas pockets look like plain stone and burst when you drill them. A sounder part warns you.
 
