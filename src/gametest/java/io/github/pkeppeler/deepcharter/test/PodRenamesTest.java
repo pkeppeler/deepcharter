@@ -22,6 +22,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
@@ -98,16 +99,16 @@ public class PodRenamesTest {
         helper.succeed();
     }
 
-    private static void requireRejected(GameTestHelper helper, String old, String current, String expected) {
+    private static void requireRejected(GameTestHelper helper, String old, EntityType<?> current, String expected) {
         try {
-            PodRenames.validate(Map.of(Identifier.parse(old), Identifier.parse(current)));
+            PodRenames.validate(Map.of(Identifier.parse(old), current));
         } catch (IllegalStateException e) {
             if (!expected.equals(e.getMessage())) {
                 throw failure(helper, "expected \"%s\", got \"%s\"", expected, e.getMessage());
             }
             return;
         }
-        throw failure(helper, "the table entry %s -> %s must be rejected", old, current);
+        throw failure(helper, "the table entry %s -> %s must be rejected", old, EntityType.getKey(current));
     }
 
     @GameTest
@@ -115,17 +116,12 @@ public class PodRenamesTest {
         requireRejected(
                 helper,
                 "deepcharter:gone",
-                "deepcharter:missing",
-                "PodRenames: deepcharter:gone -> deepcharter:missing: new id is not a registered pod type");
-        requireRejected(
-                helper,
-                "deepcharter:gone",
-                "minecraft:pig",
-                "PodRenames: deepcharter:gone -> minecraft:pig: new id is not a registered pod type");
+                EntityTypes.PIG,
+                "PodRenames: deepcharter:gone -> minecraft:pig: the new type is not a pod's");
         requireRejected(
                 helper,
                 "deepcharter:pod",
-                "deepcharter:prospector",
+                PodRegistry.PROSPECTOR,
                 "PodRenames: deepcharter:pod -> deepcharter:prospector: the old id is still registered, so it is not renamed");
         helper.succeed();
     }

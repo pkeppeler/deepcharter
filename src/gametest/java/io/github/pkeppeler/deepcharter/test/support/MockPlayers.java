@@ -231,6 +231,11 @@ public final class MockPlayers {
         return null;
     }
 
+    /** The players who are online now and were joined for {@code test}. */
+    static List<MockPlayer> of(GameTestInfo test) {
+        return ACTIVE.stream().filter(mock -> mock.test() == test).toList();
+    }
+
     /**
      * Sends every player of this test back to its structure. A hire who stands in town at the end of a tick is issued a
      * Mole into the shared bay (#2611): a test that is done with the town calls this in the tick that brought them.

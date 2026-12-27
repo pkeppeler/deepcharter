@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import com.mojang.serialization.Codec;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
@@ -278,14 +279,7 @@ public class SuitTracksTest {
             SuitTracks expected = SuitTracks.STOCK;
             for (SuitTrack track : SuitTrack.values()) {
                 for (int tier = 1; tier <= track.maxTier(); tier++) {
-                    Optional<TerminalRefusal> refusal = station.act(buy(track.id(), tier));
-                    expect(
-                            helper,
-                            refusal.isEmpty(),
-                            "%s tier %s should sell, it was refused: %s",
-                            track,
-                            tier,
-                            refusal);
+                    expectDone(helper, station.act(buy(track.id(), tier)), "selling " + track + " tier " + tier);
                     account -= track.price(tier);
                     expected = expected.with(track, tier);
                     expect(

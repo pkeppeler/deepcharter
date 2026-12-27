@@ -128,7 +128,8 @@ class ServerWeightsTest(unittest.TestCase):
 
     def test_a_class_with_one_of_its_environments_cut_off_is_left_out(self):
         # The campaign batch ended when the pooled one began; the pooled one never did.
-        self.assertEqual(server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG[:3])})[0], {})
+        log = [*LOG[:3], bar(21, "+_   ")]
+        self.assertEqual(server_weights.run_seconds(self.tree, {"one.log": "\n".join(log)})[0], {})
 
     def one_batch(self, *lines: str) -> dict[str, float]:
         """The seconds of a shard of Alpha (2 tests) and Gamma (1) from a default batch of 20 s that logs these lines."""
@@ -183,6 +184,10 @@ class ServerWeightsTest(unittest.TestCase):
             with self.subTest(name), self.assertRaisesRegex(ValueError, "one.log: no progress bar"):
                 self.one_batch(*lines)
 
+    def test_a_cut_off_shard_with_no_bar_to_read_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "one.log: no progress bar"):
+            server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG[:4])})
+
     def test_a_batch_too_short_for_a_bar_is_split_evenly(self):
         seconds = server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG)})[0]
         self.assertAlmostEqual(seconds["test.BetaTest"], 10 + 2)
@@ -204,7 +209,7 @@ class ServerWeightsTest(unittest.TestCase):
                 server_weights.run_seconds(self.tree, {"one.log": "\n".join(log)})
 
     def test_a_batch_whose_first_is_lost_is_refused(self):
-        log = [f"{stamp(0)}   SHARD: 1/1", batch(10, "minecraft:default", 1).replace("batch 0", "batch 1"), batch(20, "deepcharter-test:pvp_off", 1)]
+        log = [f"{stamp(0)}   SHARD: 1/1", batch(10, "minecraft:default", 1).replace("batch 0", "batch 1"), bar(11, "_ "), batch(20, "deepcharter-test:pvp_off", 1)]
         with self.assertRaisesRegex(ValueError, "one.log: minecraft:default batch 1 has no batch 0 before it"):
             server_weights.run_seconds(self.tree, {"one.log": "\n".join(log)})
 

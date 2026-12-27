@@ -5,8 +5,6 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
@@ -47,8 +45,8 @@ public record FungalStalkFeature(boolean inChunk, double greatChance) implements
         if (random.nextDouble() < greatChance && GreatStalk.place(level, random, origin, inChunk)) {
             return true;
         }
-        Block stalk = BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("deepcharter", "fungal_stalk"));
-        BlockState state = stalk.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y);
+        BlockState state =
+                SurfaceBlocks.FUNGAL_STALK.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y);
         int span = tuning.ordinaryMaxHeight() - ORDINARY_MIN_HEIGHT + 1;
         // Biased to the bottom, as the column it replaces was: a roll of the roll.
         int height = ORDINARY_MIN_HEIGHT + random.nextInt(random.nextInt(span) + 1);

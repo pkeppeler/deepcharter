@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -160,18 +162,6 @@ public class TerminalPodPickTest {
     private static void expectFuelled(GameTestHelper helper, PodEntity pod, boolean fuelled, String which) {
         if ((pod.fuel() > 0f) != fuelled) {
             throw failure(helper, "%s should %shave fuel, has %s", which, fuelled ? "" : "not ", pod.fuel());
-        }
-    }
-
-    private static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
-        if (refusal.isPresent()) {
-            throw failure(helper, "%s should succeed, was refused: %s", what, refusal.get());
-        }
-    }
-
-    private static void expectRefused(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
-        if (!refusal.equals(Optional.of(TerminalRefusal.ACTION_REFUSED))) {
-            throw failure(helper, "%s should be refused, got %s", what, refusal);
         }
     }
 

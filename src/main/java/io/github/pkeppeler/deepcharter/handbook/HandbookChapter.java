@@ -153,8 +153,10 @@ public record HandbookChapter(int order, Component title, List<Entry> directives
         /** The items this choice names: the item, or each member of the tag. */
         public List<Item> items() {
             if (!tag) {
+                // registry-lookup: a chapter file names the item
                 return BuiltInRegistries.ITEM.getOptional(id).map(List::of).orElse(List.of());
             }
+            // registry-lookup: a chapter file names the tag
             return BuiltInRegistries.ITEM
                     .get(TagKey.create(Registries.ITEM, id))
                     .map(members -> members.stream().map(Holder::value).toList())
