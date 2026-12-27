@@ -7,8 +7,6 @@ import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
@@ -21,14 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * {@code great_stalk_cap}, so it falls as {@link StalkCollapse} says.
  */
 public final class GreatStalk {
-    private static final Block TRUNK = block("great_stalk");
-    private static final Block CAP = block("great_stalk_cap");
-
     private GreatStalk() {}
-
-    private static Block block(String path) {
-        return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("deepcharter", path));
-    }
 
     /**
      * Grows a great stalk with {@code origin} as the corner of its 3x3 footprint, unless the ground or the air does not allow one: every
@@ -65,7 +56,8 @@ public final class GreatStalk {
         layout.without(blocked).parts().forEach((cell, part) -> {
             BlockPos pos = origin.offset(cell.x(), cell.y(), cell.z());
             GiantFungus.clearStalkAbove(level, pos);
-            level.setBlock(pos, (part == Part.TRUNK ? TRUNK : CAP).defaultBlockState(), Block.UPDATE_CLIENTS);
+            Block block = part == Part.TRUNK ? SurfaceBlocks.GREAT_STALK : SurfaceBlocks.GREAT_STALK_CAP;
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
         });
         return true;
     }
