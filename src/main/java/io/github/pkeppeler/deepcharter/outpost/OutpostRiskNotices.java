@@ -62,8 +62,8 @@ public final class OutpostRiskNotices {
         if (!level.getBlockState(pos).is(TerminalTypes.FUEL_PUMP.block())) {
             return List.of();
         }
-        // light-stops: a terminal's page reaches this through TerminalNotices, a
-        // registry that names no method a test calls
+        // light-stops: the gate cannot follow the TerminalNotices registry that a terminal's page reaches this through;
+        // the one test that gets here that way asserts only that the line is there
         return data.enclosing(level.dimension(), pos)
                 .flatMap(outpost -> unattended(level, outpost))
                 .map(OutpostRiskNotices::lines)

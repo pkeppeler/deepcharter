@@ -217,7 +217,7 @@ object ReadsLightGate {
 			}
 			for (method in source.methods.filter { (it.readsLight || it in stops) && it !in used }) {
 				val what = if (method.readsLight) "is @ReadsLight" else "is marked '${LightScan.STOP_MARKER}'"
-				problems.add("${source.path}:${line(source, method.nameAt) + 1} ${method.name} $what but reads no light and calls nothing that does; delete it")
+				problems.add("${source.path}:${line(source, method.nameAt) + 1} ${method.name} $what but reads no light and calls nothing that does; delete it (fix any 'is not @ReadsLight' line first)")
 			}
 			for (method in stops.filter { it.readsLight }) {
 				problems.add("${source.path}:${line(source, method.nameAt) + 1} ${method.name} is both @ReadsLight and '${LightScan.STOP_MARKER}' on its declaration; keep one")
