@@ -32,6 +32,7 @@ public final class PodRenames {
                 throw new IllegalStateException(entry + "the old id is still registered, so it is not renamed");
             }
             try {
+                // registry-lookup: the check of the renames, at startup
                 PodRegistry.chassisOf(BuiltInRegistries.ENTITY_TYPE.getValue(current));
             } catch (IllegalArgumentException e) {
                 throw new IllegalStateException(entry + "new id is not a registered pod type", e);
@@ -41,6 +42,7 @@ public final class PodRenames {
 
     /** The current type of the entity saved in {@code input}, or empty when its id is no renamed pod type. */
     public static Optional<EntityType<?>> current(ValueInput input) {
+        // registry-lookup: a saved entity names its type
         return input.read("id", Identifier.CODEC).map(RENAMES::get).map(BuiltInRegistries.ENTITY_TYPE::getValue);
     }
 

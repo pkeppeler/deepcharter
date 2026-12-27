@@ -285,6 +285,7 @@ public final class TownLights {
             Optional<Building> building = named.filter(sites::containsKey);
             BlockPos from = building.map(sites::get).map(Site::breaker).orElse(breaker);
             lights.add(new Light(
+                    // registry-lookup: the colony's layout file names the lamp
                     pos, BuiltInRegistries.BLOCK.getValue(light.block()), building, Math.sqrt(pos.distSqr(from))));
         }
         // Drawn only where the lamp still stands: a new colony has none there.
@@ -292,6 +293,7 @@ public final class TownLights {
             BlockPos pos = centre.offset(light.at());
             lights.add(new Light(
                     pos,
+                    // registry-lookup: the colony's layout file names the lamp
                     BuiltInRegistries.BLOCK.getValue(light.block()),
                     Optional.empty(),
                     Math.sqrt(pos.distSqr(breaker))));

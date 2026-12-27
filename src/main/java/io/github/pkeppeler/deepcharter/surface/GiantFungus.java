@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
@@ -23,14 +21,11 @@ import net.minecraft.world.level.block.state.BlockState;
  * there is no room for it. It never writes outside the chunk it was fitted to (ADR 0088), and never over another giant.
  */
 public final class GiantFungus {
-    private static final Block FUNGAL_STALK =
-            BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("deepcharter", "fungal_stalk"));
-
     private GiantFungus() {}
 
     /** Whether a giant may grow into a cell that holds {@code state}: air, an ordinary stalk or a glowcap. */
     public static boolean open(BlockState state) {
-        return state.isAir() || state.is(FUNGAL_STALK) || state.is(LayerBlocks.GLOWCAP);
+        return state.isAir() || state.is(SurfaceBlocks.FUNGAL_STALK) || state.is(LayerBlocks.GLOWCAP);
     }
 
     /** The block state that draws {@code piece}. */
@@ -177,11 +172,11 @@ public final class GiantFungus {
      * Takes away the ordinary stalk a giant grows through, and what stood on it, so none of it floats over the giant.
      */
     static void clearStalkAbove(LevelAccessor level, BlockPos pos) {
-        if (!level.getBlockState(pos).is(FUNGAL_STALK)) {
+        if (!level.getBlockState(pos).is(SurfaceBlocks.FUNGAL_STALK)) {
             return;
         }
         BlockPos up = pos.above();
-        while (level.getBlockState(up).is(FUNGAL_STALK)
+        while (level.getBlockState(up).is(SurfaceBlocks.FUNGAL_STALK)
                 || level.getBlockState(up).is(LayerBlocks.GLOWCAP)) {
             level.setBlock(up, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             up = up.above();
