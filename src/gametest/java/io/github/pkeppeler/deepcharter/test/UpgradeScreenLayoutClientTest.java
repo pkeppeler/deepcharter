@@ -31,7 +31,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.AABB;
 
 /**
  * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240)
@@ -96,7 +95,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             // The longest rows (#1661, #1672): a Prospector holding tier 2 of every track it can, so each track's next
             // row names its price, the part it trades in and its credit, and the engine's its lift too; then the same
             // at the smallest GUI.
-            singleplayer.getServer().runOnServer(server -> {
+            int prospectorId = singleplayer.getServer().computeOnServer(server -> {
                 PodEntity mole = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
                 CharterId charter =
                         PodComponents.registration(mole).orElseThrow().owner();
@@ -109,6 +108,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     PodComponents.install(
                             prospector, ComponentItems.mint(server, track, Math.min(2, track.maxTier()), charter));
                 }
+                return prospector.getId();
             });
             for (int[] size : new int[][] {{WIDTH, HEIGHT}, {NARROW, HEIGHT}}) {
                 context.setScreen(() -> null);
@@ -140,7 +140,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     }
                 }
             }
-            aHaulerIsToldWhatTheTierFiveDrillIsFor(context, singleplayer, scene);
+            aHaulerIsToldWhatTheTierFiveDrillIsFor(context, singleplayer, scene, prospectorId);
             context.setScreen(() -> null);
         }
     }
@@ -149,11 +149,10 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
     private static void aHaulerIsToldWhatTheTierFiveDrillIsFor(
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
-            UpgradeTerminalClientTest.Scene scene) {
+            UpgradeTerminalClientTest.Scene scene,
+            int parked) {
         singleplayer.getServer().runOnServer(server -> {
-            PodEntity last = server.overworld()
-                    .getEntitiesOfClass(PodEntity.class, new AABB(scene.terminal()).inflate(20))
-                    .getFirst();
+            PodEntity last = TestEntities.require(server.overworld(), parked, PodEntity.class);
             CharterId charter = PodComponents.registration(last).orElseThrow().owner();
             PodEntity hauler = TestEntities.create(PodRegistry.HAULER, server.overworld());
             hauler.setPos(last.position());
