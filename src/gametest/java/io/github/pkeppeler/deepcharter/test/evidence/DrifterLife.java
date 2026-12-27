@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -148,12 +149,14 @@ final class DrifterLife {
         life(drifter, FAR_TICKS, "foot-" + variant.id());
     }
 
-    /** It comes at a pod someone has parked, with a noise beside it, and a person 5 blocks to the side watches. */
+    /** It comes at a pod someone has parked, with a noise beside it, and a person some blocks to the side watches. */
     private void fromTheSide(DrifterVariant variant) {
         Vec3 pod = new Vec3(X - 3, floor, Z - 5);
         PodEntity parked = server.computeOnServer(s -> addPod(TestLayers.level(s, LAYER), pod));
         Drifter drifter = place(variant, pod.add(7.5, 1.5, 0), false);
-        stand(pod.add(2.4, EYE_BLOCKS + 0.3, 5), pod.add(2.4, 1.7, 0));
+        // The chain is the longest: it needs more room.
+        double off = variant == DrifterVariant.CHAIN ? 7.5 : 5;
+        stand(pod.add(2.4, EYE_BLOCKS + 0.3, off), pod.add(2.4, 1.7, 0));
         noise(pod);
         life(drifter, NEAR_TICKS, "side-" + variant.id());
         server.runOnServer(s -> parked.discard());
@@ -215,6 +218,9 @@ final class DrifterLife {
             }
         });
         context.waitTicks(40); // tick-wait: the camera eases into the seat
+        LOGGER.info(
+                "[drifter-life] the pod's lamp is {}",
+                server.computeOnServer(s -> PodLights.isLit(pod)) ? "lit" : "dark");
         return pod;
     }
 

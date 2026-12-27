@@ -21,6 +21,11 @@ from stable_floats import dumps, stable
 # The signs between this file's rotations and the numbers in the files, for a cube and for a bone's keyframes alike:
 # GeckoLib mirrors the model's x and turns by the file's (-x, -y, z) (`GeometryCube.bake`, `BoneSnapshot`).
 TURN = (-1, 1, -1)
+# How thick a plane is written that has a skin (`Cube.leaf`), in pixels: enough for the depth test to tell its two faces
+# apart, and too thin for the edge of the far one, whose light is not drawn, to be seen beside the near one.
+LEAF = 0.005
+# The game leaves out a texel of the skin with less alpha than this.
+ALPHA_CUT = 25
 FACES = ("north", "south", "east", "west", "up", "down")
 PAD = 1
 
@@ -241,6 +246,10 @@ class Cube:
     cap_density: float = None
     faces: tuple = field(default=None)
     uv: dict = field(default_factory=dict)
+    # Whether it is a plane with a skin, which `Model.textures` finds out. The skin is drawn from both sides, so the two
+    # faces of a plane would lie on one another: which one shows is chance, pixel by pixel, and the light of the other is
+    # lost behind it. Such a plane is written `LEAF` thick, half to each side. One that only glows writes no depth.
+    leaf: bool = False
 
     def __post_init__(self):
         self.origin, self.size = stable((self.origin, self.size))
@@ -301,11 +310,13 @@ class Cube:
             return (ox + w * fu, oy + h, oz + d * (1 - fv)), (0, 1, 0)
         return (ox + w * fu, oy, oz + d * fv), (0, -1, 0)
 
-    def emit(self, drop, turn):
-        body = {"origin": lowered(self.origin, drop), "size": list(self.size)}
+    def emit(self, drop):
+        thick = [LEAF if self.leaf and size == 0 else 0.0 for size in self.size]
+        origin = tuple(self.origin[i] - thick[i] / 2 for i in range(3))
+        body = {"origin": lowered(origin, drop), "size": [self.size[i] + thick[i] for i in range(3)]}
         if self.rotation != (0.0, 0.0, 0.0):
             body["pivot"] = lowered(self.pivot, drop)
-            body["rotation"] = [round(self.rotation[i] * turn[i], 3) for i in range(3)]
+            body["rotation"] = [round(self.rotation[i] * TURN[i], 3) for i in range(3)]
         body["uv"] = {
             face: {"uv": [self.uv[face][0], self.uv[face][1]], "uv_size": [self.uv[face][2], self.uv[face][3]]}
             for face in self.faces
@@ -331,12 +342,10 @@ class Canvas:
 
 
 class Model:
-    def __init__(self, ident, size, bounds, drop=0.0, turn=TURN):
+    def __init__(self, ident, size, bounds, drop=0.0):
         """`drop` is how far the whole model is written below where it is built, in pixels: the box a drifter is hit in
-        stands on y 0 and is its body, and what trails hangs below it. `turn` is the signs its cubes' turns are
-        written with."""
+        stands on y 0 and is its body, and what trails hangs below it."""
         self.drop = drop
-        self.turn = turn
         self.ident = ident
         self.size = size
         self.bounds = bounds
@@ -394,6 +403,7 @@ class Model:
                             look = apply(cube.matrix, normal)
                             colour, light = cube.paint(Texel(*stable(place), *stable(look), fu, fv))
                             skin.set(x0 + i, y0 + j, colour)
+                            cube.leaf |= 0 in cube.size and colour[3] > ALPHA_CUT
                             if light is not None:
                                 glow.set(x0 + i, y0 + j, light)
         return skin, glow
@@ -406,7 +416,7 @@ class Model:
                 body["parent"] = bone["parent"]
             body["pivot"] = lowered(bone["pivot"], self.drop)
             if bone["cubes"]:
-                body["cubes"] = [cube.emit(self.drop, self.turn) for cube in bone["cubes"]]
+                body["cubes"] = [cube.emit(self.drop) for cube in bone["cubes"]]
             bones.append(body)
         return {
             "format_version": "1.12.0",
@@ -427,13 +437,18 @@ class Model:
         return [cube for bone in self.bones.values() for cube in bone["cubes"]]
 
 
+def rounded(values):
+    """The numbers of one keyframe as the file holds them."""
+    return [round(stable(v), 4) + 0.0 for v in values]
+
+
 def loop(period, values, phase=0.0, steps=8):
     """Keyframes of a loop of `period` seconds: `values(angle)` at each of `steps` points of one turn, started `phase`
     of a turn in."""
     frames = {}
     for step in range(steps + 1):
         angle = 2 * math.pi * (step / steps + phase)
-        frames[f"{period * step / steps:.2f}"] = [round(stable(v), 4) + 0.0 for v in values(angle)]
+        frames[f"{period * step / steps:.2f}"] = rounded(values(angle))
     return frames
 
 
@@ -452,10 +467,7 @@ def animation(period, bones, puffs=()):
 def keys(length, values):
     """Keyframes of a motion that runs once in `length` seconds: `values(t)` at even steps of t from 0 to 1."""
     steps = 10
-    return {
-        f"{length * step / steps:.3f}": [round(stable(v), 4) + 0.0 for v in values(step / steps)]
-        for step in range(steps + 1)
-    }
+    return {f"{length * step / steps:.3f}": rounded(values(step / steps)) for step in range(steps + 1)}
 
 
 def once(length, bones):
@@ -466,6 +478,7 @@ def once(length, bones):
 # The swell lasts the three seconds the server counts (`DrifterTuning.armTicks`), the burst the ten ticks of the husk.
 SWELL_SECONDS = 3.0
 BURST_SECONDS = 0.5
+BURST_TICKS = 10
 # The bone with nothing to draw whose scale is the form's light: how strong the glowmask is, how strong the flare on top
 # of it, and how solid the skin.
 GLOW = "glow"
@@ -496,15 +509,19 @@ def fading(values, t):
     return values[-1][1]
 
 
-def burst(bones, solid_until=0.6):
-    """One flash at the pop, then the light goes out, and the skin from `solid_until` of the burst on."""
-    light = ((0, 1), (0.6, 1), (1, 0))
+def burst(bones, solid_until=0.6, light_until=0.6, puffs=None):
+    """One flash at the pop, then the light goes out from `light_until` of the burst on, and the skin from `solid_until`.
+    `puffs` names, for a moment in seconds, the bone the client lets a puff of spores out at (`DrifterPuffs`)."""
+    light = ((0, 1), (light_until, 1), (1, 0))
     flare = ((0, 0), (0.1, FLARE), (0.4, 0.6 * FLARE), (0.8, 0), (1, 0))
     skin = ((0, 1), (solid_until, 1), (1, 0))
-    return once(
+    held = once(
         BURST_SECONDS,
         {**bones, GLOW: {"scale": keys(BURST_SECONDS, lambda t: tuple(fading(line, t) for line in (light, flare, skin)))}},
     )
+    if puffs:
+        held["particle_effects"] = {f"{at:.2f}": {"effect": "puff", "locator": bone} for at, bone in puffs.items()}
+    return held
 
 
 def flicker():
@@ -512,16 +529,6 @@ def flicker():
     flashes in any one second."""
     beats = {"0.0": 0.55, "0.2": 1.0, "0.45": 0.5, "0.75": 0.95, "0.95": 0.45, "1.2": 0.85, "1.5": 0.55}
     return animation(1.5, {GLOW: {"scale": {time: [1.0, value, 1.0] for time, value in beats.items()}}})
-
-
-def plain_swell(bone):
-    """A stand-in until a form has its own (#1206): it grows and flares."""
-    return swell({bone: {"scale": keys(SWELL_SECONDS, lambda t: (1 + 0.32 * swelling(t),) * 3)}})
-
-
-def plain_burst(bone):
-    """A stand-in until a form has its own: it flies wide and fades."""
-    return burst({bone: {"scale": keys(BURST_SECONDS, lambda t: (1 + 0.4 * smooth(1.5 * t),) * 3)}})
 
 
 def animations_json(ident, idle, drawn, swell, burst):

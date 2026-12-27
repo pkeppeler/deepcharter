@@ -92,7 +92,7 @@ public final class BoltRoom {
 
     /** As {@link #corridor}, for a test that manages its own chunk loading: {@code ready} never arrives. */
     public static Corridor cut(ServerLevel level, int length, int k) {
-        int x = FIRST_X + STRIDE * k + 1;
+        int x = at(k, 0).getX();
         int bedStart = bedStart(x);
         int bedEnd = bedEnd(x, length);
         for (Map.Entry<Integer, int[]> other : BEDS.entrySet()) {
@@ -106,6 +106,11 @@ public final class BoltRoom {
         RoomCarver.carve(level, bedStart, bedEnd, FLOOR - 3, FLOOR + 6, Z - 3, Z + 3, Blocks.STONE);
         RoomCarver.carve(level, x, x + length - 1, FLOOR, FLOOR + 1, Z, Z, Blocks.AIR);
         return new Corridor(level, x, length, new Arrival<>("the corridor", "the far chunk ticks"));
+    }
+
+    /** The floor of slot {@code k}'s corridor, {@code along} blocks from its start, before it is cut or after. */
+    public static BlockPos at(int k, int along) {
+        return new BlockPos(FIRST_X + STRIDE * k + 1 + along, FLOOR, Z);
     }
 
     private static int bedStart(int x) {

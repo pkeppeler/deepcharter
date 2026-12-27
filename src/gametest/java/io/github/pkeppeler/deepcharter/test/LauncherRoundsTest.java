@@ -71,7 +71,7 @@ public class LauncherRoundsTest {
         pod.setPos(Vec3.atLowerCornerOf(room.cell(0, 0, POD_Z)));
         pod.setYRot(0f);
         pod.setFuel(100f);
-        room.level().addFreshEntity(pod);
+        room.add(pod);
         return pod;
     }
 
@@ -263,7 +263,7 @@ public class LauncherRoundsTest {
                             drifter[0] = TestEntities.mob(CreatureRegistry.DRIFTER, room.level());
                             drifter[0].setNoAi(true);
                             drifter[0].setPos(point(room, 0.5, 1, POD_Z + 5));
-                            room.level().addFreshEntity(drifter[0]);
+                            room.add(drifter[0]);
                             target = drifter[0].getBoundingBox().getCenter();
                         }
                         aim[0] = fire(helper, room, pod[0], Consumable.THROWN_DECOY, target);

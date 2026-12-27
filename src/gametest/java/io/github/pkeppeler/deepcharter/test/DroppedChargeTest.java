@@ -182,7 +182,7 @@ public class DroppedChargeTest {
         pod.setPos(hover(room, rows));
         // No gravity, so the pod stays at its height through the tick as a pilot on the rotor holds it.
         pod.setNoGravity(true);
-        room.level().addFreshEntity(pod);
+        room.add(pod);
         expect(helper, room.thrower().player().startRiding(pod), "the person could not board the pod");
         return pod;
     }
