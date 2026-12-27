@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -22,6 +23,9 @@ import net.minecraft.world.phys.Vec3;
 public class TravelStudyTest {
     private static final String LEGS = System.getenv("DEEPCHARTER_TRAVEL");
     private static final int VIEW = 10;
+    /** The middle of layer 1. A column is made whole, so the row changes nothing it costs. */
+    private static final int ROW = CampaignBands.LAYER_1.minY() + CampaignBands.LAYER_1.height() / 2;
+
     private static final double SECONDS =
             Double.parseDouble(System.getenv().getOrDefault("DEEPCHARTER_TRAVEL_SECONDS", "40"));
     /** The time at a leg's start left out of its lowest margin and rate. */
@@ -119,9 +123,9 @@ public class TravelStudyTest {
 
     private static void place(ServerChunkCache chunks, MockPlayer mock, ServerLevel level, double x, double z) {
         if (mock.player().level() != level) {
-            mock.teleportTo(level, new Vec3(x, -150, z), 0, 0);
+            mock.teleportTo(level, new Vec3(x, ROW, z), 0, 0);
         } else {
-            mock.player().setPos(x, -150, z);
+            mock.player().setPos(x, ROW, z);
         }
         chunks.move(mock.player());
     }
