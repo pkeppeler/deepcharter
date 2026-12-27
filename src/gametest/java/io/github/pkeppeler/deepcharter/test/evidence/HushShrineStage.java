@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
  * The Badger's shrine in the real Quiet, as the scenarios of its fight stage and record it ({@link HushScenario},
  * {@link HushCutFreeScenario}, {@link HushRipplesScenario}).
  */
-final class HushFight {
+final class HushShrineStage {
     private static final int SETTLE_TICKS = 60;
     private static final int TICKS_PER_FRAME = 5;
 
@@ -47,7 +47,7 @@ final class HushFight {
     UUID badger = new UUID(0, 0);
     UUID tower = new UUID(0, 0);
 
-    HushFight(EvidenceScenario scenario) {
+    HushShrineStage(EvidenceScenario scenario) {
         this.scenario = scenario;
     }
 
@@ -55,7 +55,7 @@ final class HushFight {
      * The shrine as the world makes it. SHORTCUT: the crew's bore and its pod are set down beside it, and
      * it has no charter, whose transmissions would cover the view.
      */
-    void stage(ClientGameTestContext context, TestSingleplayerContext game) {
+    void build(ClientGameTestContext context, TestSingleplayerContext game) {
         middle = game.getServer().computeOnServer(HushScenario::shrine);
         HushScenario.look(game, at(-5, 11), middle.add(1, 13, -2));
         ClientWait.arrived(context, game.getServer());

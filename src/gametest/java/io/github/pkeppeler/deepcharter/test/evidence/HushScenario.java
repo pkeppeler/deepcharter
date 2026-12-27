@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.List;
@@ -46,22 +47,22 @@ public class HushScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             awaitWorld(context);
-            HushFight fight = new HushFight(this);
-            withRenderDistance(context, HushFight.RENDER_CHUNKS, () -> {
-                fight.stage(context, game);
-                rest(context, game, fight);
-                wakeAndHold(context, game, fight);
+            HushShrineStage stage = new HushShrineStage(this);
+            ClientChecks.withRenderDistance(context, HushShrineStage.RENDER_CHUNKS, () -> {
+                stage.build(context, game);
+                rest(context, game, stage);
+                wakeAndHold(context, game, stage);
             });
         }
     }
 
-    private void rest(ClientGameTestContext context, TestSingleplayerContext game, HushFight fight) {
+    private void rest(ClientGameTestContext context, TestSingleplayerContext game, HushShrineStage stage) {
         screenshot(context, "hush-1-at-rest-over-the-shrine");
-        fight.hold(context, 20);
+        stage.hold(context, 20);
         // Steps along the shrine's south side, which the skin over them answers.
         for (int step = 0; step < 24; step++) {
             double x = -7 + step * 0.4;
-            look(game, fight.at(x, 8), fight.middle.add(x, 26, 1));
+            look(game, stage.at(x, 8), stage.middle.add(x, 26, 1));
             context.waitTicks(2); // tick-wait: a walker's pace
             frame(context);
         }
@@ -69,34 +70,34 @@ public class HushScenario extends EvidenceScenario {
         frame(context);
     }
 
-    private void wakeAndHold(ClientGameTestContext context, TestSingleplayerContext game, HushFight fight) {
-        look(game, fight.at(0.5, 4.6), fight.middle.add(0, 2, 0));
-        fight.hold(context, 20);
+    private void wakeAndHold(ClientGameTestContext context, TestSingleplayerContext game, HushShrineStage stage) {
+        look(game, stage.at(0.5, 4.6), stage.middle.add(0, 2, 0));
+        stage.hold(context, 20);
         // It cuts, and goes on cutting under what comes down: the lesson, once.
-        fight.until(
+        stage.until(
                 context,
                 game,
                 "it is over the cutter",
                 (player, wreck) -> player.attack(wreck),
                 wreck -> lobe(wreck).depth() > 14);
-        look(game, fight.at(0.5, 4.6), fight.middle.add(0.5, 14, 2));
-        fight.hold(context, 5);
+        look(game, stage.at(0.5, 4.6), stage.middle.add(0.5, 14, 2));
+        stage.hold(context, 5);
         screenshot(context, "hush-3-it-comes-down-on-the-noise");
-        fight.until(
+        stage.until(
                 context,
                 game,
                 "it holds the player",
                 (player, wreck) -> player.attack(wreck),
                 wreck -> wreck.level().players().stream().anyMatch(Hush::isHeld));
-        fight.hold(context, 10);
+        stage.hold(context, 10);
         screenshot(context, "hush-4-it-holds-you");
-        fight.until(
+        stage.until(
                 context,
                 game,
                 "it lets go of silence",
                 (player, wreck) -> {},
                 wreck -> wreck.level().players().stream().noneMatch(Hush::isHeld));
-        fight.hold(context, 60);
+        stage.hold(context, 60);
     }
 
     /** Generates the shrine, clears the apron before it and the bore beside it, and says where its middle stands. */

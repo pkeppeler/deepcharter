@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -180,20 +181,22 @@ public class HandDrillUiScenario extends EvidenceScenario {
             done.addAll(chapter.pages());
         });
         List<HandbookPage> pages = HandbookPages.of(chapters, done);
-        // The page may name both drills at once ("hand and rock drills"), so each word is looked for by itself.
-        String drill = new ItemStack(RepairRegistry.item(Consumable.HAND_DRILL))
-                .getHoverName()
-                .getString()
-                .toLowerCase(Locale.ROOT);
-        String[] words = drill.split(" ");
+        // One page names both drills ("hand and rock drills"), and no other page of the chapter has all their words.
+        List<String> words = Stream.of(Consumable.HAND_DRILL, Consumable.ROCK_DRILL)
+                .flatMap(drill -> Arrays.stream(new ItemStack(RepairRegistry.item(drill))
+                        .getHoverName()
+                        .getString()
+                        .toLowerCase(Locale.ROOT)
+                        .split(" ")))
+                .toList();
         int index = context.computeOnClient(client -> IntStream.range(0, pages.size())
                 .filter(i -> pages.get(i) instanceof HandbookPage.ChapterText text
                         && text.id().getPath().equals(CHAPTER)
-                        && Arrays.stream(words)
+                        && words.stream()
                                 .allMatch(I18n.get(HandbookScreen.textKey(text.id(), text.part()))
                                         .toLowerCase(Locale.ROOT)::contains))
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("no text page of " + CHAPTER + " names the " + drill)));
+                .orElseThrow(() -> new AssertionError("no text page of " + CHAPTER + " has all of " + words)));
         context.setScreen(() -> new HandbookScreen(pages, id -> true, id -> {}, List.of()));
         ClientWait.screen(context, HandbookScreen.class);
         context.waitTicks(2);

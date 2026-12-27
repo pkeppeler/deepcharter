@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -55,7 +56,7 @@ public class HushRipplesScenario extends EvidenceScenario {
         PodEntity[] pod = {null};
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             awaitWorld(context);
-            withRenderDistance(context, HushFight.RENDER_CHUNKS, () -> {
+            ClientChecks.withRenderDistance(context, HushShrineStage.RENDER_CHUNKS, () -> {
                 Vec3 middle = game.getServer().computeOnServer(HushScenario::shrine);
                 stage = middle.add(-4, 0, 9);
                 Vec3 camera = stage.add(0, 0, 4.5);
