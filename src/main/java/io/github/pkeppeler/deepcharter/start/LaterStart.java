@@ -374,6 +374,14 @@ public final class LaterStart {
                                 mouth)));
     }
 
+    /** Whether {@code player}'s goal is a Prospector of their own, which others of their crew came with. */
+    public static boolean lacksProspector(MinecraftServer server, UUID player) {
+        return StartData.get(server)
+                .started()
+                .filter(started -> hasGoal(started, player) && lacksProspector(started, player))
+                .isPresent();
+    }
+
     private static boolean hasGoal(Started started, UUID player) {
         return started.stage().layer() > 2
                 && started.number(player).isPresent()

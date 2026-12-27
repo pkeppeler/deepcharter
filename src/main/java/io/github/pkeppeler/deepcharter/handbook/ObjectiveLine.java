@@ -52,6 +52,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -299,9 +300,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     riding.isEmpty() && slot.isPresent() && !moleHere()
                             ? verdict(state, Optional.of(away()))
                             : Optional.empty();
+                case EMPTY_BAY ->
+                    trail().filter(ProspectorTrail.Hint::inBay)
+                            .flatMap(hint -> verdict(state, Optional.of(toAnother(hint))));
                 case BUILDING_FUSE -> carriedFuse().flatMap(found -> verdict(state, Optional.of(found)));
                 case BARE_MOLE -> bareMole().flatMap(found -> verdict(state, Optional.of(found)));
                 case OPEN_STEP -> openStep().flatMap(found -> verdict(state, Optional.of(found)));
+                case NEXT_PROSPECTOR -> trail().flatMap(hint -> verdict(state, Optional.of(toAnother(hint))));
                 case LATE_START ->
                     LaterStart.goal(server, player.getUUID())
                             .flatMap(goal -> verdict(
@@ -311,6 +316,28 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                             GlobalPos.of(Level.OVERWORLD, goal.mouth())))));
                 case NOTHING -> verdict(state, Optional.empty());
             };
+        }
+
+        /** The way to another Prospector, for a player whose crew needs one and knows that 0002 is gone. */
+        private Optional<ProspectorTrail.Hint> trail() {
+            return ProspectorTrail.of(
+                    player,
+                    done.contains(HandbookTriggers.RESTORE_PROSPECTOR),
+                    done.contains(HandbookTriggers.TOW_PROSPECTOR),
+                    LaterStart.lacksProspector(server, player.getUUID()));
+        }
+
+        /** No arrow: a direction and a rough distance are the hint, and the find stays theirs. */
+        private static ObjectiveLine toAnother(ProspectorTrail.Hint hint) {
+            String name = hint.inBay() ? "empty_bay" : "next_prospector";
+            if (hint.way().isEmpty()) {
+                return plain(key(name + ".farther"));
+            }
+            ProspectorTrail.Way way = hint.way().get();
+            return plain(
+                    way.metres() == 0
+                            ? key(name + ".near")
+                            : key(name, way.metres(), Component.translatable("deepcharter.compass." + way.point())));
         }
 
         private boolean ownMole(UUID pod) {
@@ -1386,6 +1413,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (step.equals(HandbookTriggers.POWER_TOWN)
                     && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM))) {
                 return at(key("fuse.take", use()), ObjectivePlace.FUSE_RACK);
+            }
+            if (HandbookTriggers.NEEDS_A_PROSPECTOR.contains(step)) {
+                Optional<ProspectorTrail.Hint> hint = trail();
+                if (hint.isPresent()) {
+                    return toAnother(hint.get());
+                }
             }
             if ((entry.aboard() || step.equals(HandbookTriggers.BOARD_MOLE)) && riding.isEmpty()) {
                 return toMole();

@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -51,32 +53,76 @@ public final class UnvisitedWrecks {
      * ({@link SiteChunks}).
      */
     public static List<BlockPos> prospectors(ServerLevel level, BlockPos from, int range) {
-        StructureKind kind = StructureKind.WRECK;
         Optional<BlockPos> conduit = Colony.plannedAnchor(level.getServer(), ColonyAnchor.CONDUIT);
-        Optional<Band> band = bandWithin(level, kind.layer(), from, range);
+        Optional<Band> band = bandWithin(level, StructureKind.WRECK.layer(), from, range);
         if (conduit.isEmpty() || band.isEmpty()) {
             return List.of();
         }
         int spacing = LayerTuning.DEFAULT.structureSpacing();
-        Optional<StructureSite> famous = LayerStructures.prospector(level);
-        List<BlockPos> wrecks = new ArrayList<>();
-        for (int cellX = Math.floorDiv(from.getX() - range, spacing);
-                cellX <= Math.floorDiv(from.getX() + range, spacing);
-                cellX++) {
-            for (int cellZ = Math.floorDiv(from.getZ() - range, spacing);
-                    cellZ <= Math.floorDiv(from.getZ() + range, spacing);
-                    cellZ++) {
-                StructureSite site = StructureSite.in(
-                        level.getSeed(), kind, band.get().minY(), band.get().height(), cellX, cellZ, conduit.get());
-                if (site.origin().distSqr(from) <= (double) range * range
-                        && !famous.filter(site::equals).isPresent()
-                        && SiteChunks.isFinished(level, ChunkPos.containing(site.origin()))
-                                .equals(Optional.of(false))) {
-                    wrecks.add(site.origin());
-                }
-            }
+        return sites(
+                        level,
+                        band.get(),
+                        conduit.get(),
+                        Math.floorDiv(from.getX() - range, spacing),
+                        Math.floorDiv(from.getX() + range, spacing),
+                        Math.floorDiv(from.getZ() - range, spacing),
+                        Math.floorDiv(from.getZ() + range, spacing))
+                .filter(site -> site.origin().distSqr(from) <= (double) range * range)
+                .map(StructureSite::origin)
+                .filter(origin -> SiteChunks.isFinished(level, ChunkPos.containing(origin))
+                        .equals(Optional.of(false)))
+                .toList();
+    }
+
+    /**
+     * A Prospector's site.
+     *
+     * @param finished whether its chunk has been finished, so that its pod, if it still lies there, is the server's to
+     *     know; empty while that is being read
+     */
+    public record Site(BlockPos origin, Optional<Boolean> finished) {}
+
+    /**
+     * The Prospectors' sites, but for PROSPECTOR-0002's, in the spacing cell of {@code from} and {@code rings} rings of
+     * cells round it, at whatever height {@code from} is. Empty for a level without their layer. Loads nothing.
+     */
+    public static List<Site> sitesRound(ServerLevel level, BlockPos from, int rings) {
+        Optional<BlockPos> conduit = Colony.plannedAnchor(level.getServer(), ColonyAnchor.CONDUIT);
+        Optional<Band> band = LayerStructures.layerBands(level).stream()
+                .filter(found -> found.layer() == StructureKind.WRECK.layer())
+                .findFirst();
+        if (conduit.isEmpty() || band.isEmpty()) {
+            return List.of();
         }
-        return wrecks;
+        int spacing = LayerTuning.DEFAULT.structureSpacing();
+        int cellX = Math.floorDiv(from.getX(), spacing);
+        int cellZ = Math.floorDiv(from.getZ(), spacing);
+        return sites(level, band.get(), conduit.get(), cellX - rings, cellX + rings, cellZ - rings, cellZ + rings)
+                .map(site -> new Site(site.origin(), SiteChunks.isFinished(level, ChunkPos.containing(site.origin()))))
+                .toList();
+    }
+
+    /** How far across the ground every site is sure to be among those of {@code rings} rings, in blocks. */
+    public static int clearOf(int rings) {
+        return rings * LayerTuning.DEFAULT.structureSpacing();
+    }
+
+    /** The Prospectors' sites in these spacing cells, PROSPECTOR-0002's left out. */
+    private static Stream<StructureSite> sites(
+            ServerLevel level, Band band, BlockPos conduit, int fromX, int toX, int fromZ, int toZ) {
+        Optional<StructureSite> famous = LayerStructures.prospector(level);
+        return IntStream.rangeClosed(fromX, toX)
+                .boxed()
+                .flatMap(cellX -> IntStream.rangeClosed(fromZ, toZ)
+                        .mapToObj(cellZ -> StructureSite.in(
+                                level.getSeed(),
+                                StructureKind.WRECK,
+                                band.minY(),
+                                band.height(),
+                                cellX,
+                                cellZ,
+                                conduit)))
+                .filter(site -> !famous.equals(Optional.of(site)));
     }
 
     /**

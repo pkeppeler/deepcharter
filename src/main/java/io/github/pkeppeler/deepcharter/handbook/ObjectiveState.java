@@ -67,11 +67,18 @@ public enum ObjectiveState {
     /** Their Mole is gone. */
     FOOT_NO_MOLE,
     FOOT_MOLE_AWAY,
+    /**
+     * In PROSPECTOR-0002's bay with her gone, and no Prospector of their crew's: the way to another (#2648). Before the
+     * steps, an earlier one of which can be open still.
+     */
+    EMPTY_BAY,
     /** A shut building's fuse in the pack, in a lit town or above it: put it in (#2303). */
     BUILDING_FUSE,
     /** Their own Mole has no scanner though the crew has fitted one: earn, sell, buy (#2284). */
     BARE_MOLE,
     OPEN_STEP,
+    /** With no step open, and the crew's last Prospector scrapped: the way to another (#2648). */
+    NEXT_PROSPECTOR,
     /** With no step open, in a world started late: what its stage was started for (#2345). */
     LATE_START,
     NOTHING

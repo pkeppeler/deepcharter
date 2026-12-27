@@ -818,6 +818,8 @@ final class TestSiteTable {
         // be in a locator's reach (256).
         claim("WreckLocatorTest", 1, -1520, 5120, -5520, -4880);
         // The wreck site nobody visits, and the chunk that is saved to disk.
+        // The nine spacing cells round cell (130, -130) of layer 2, one of whose wreck sites it loads.
+        claim("ProspectorTrailTest", 2, 49536, 50687, -50304, -49153);
         claim("WreckLocatorTest", 2, 46080, 46463, -46080, -45697);
         claim("WreckLocatorTest", 1, -30000, -29985, -30000, -29985);
         claim("WreckLocatorTest", 1, -31200, -31185, -31200, -31185);
