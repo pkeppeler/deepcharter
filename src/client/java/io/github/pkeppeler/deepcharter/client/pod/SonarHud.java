@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.creature.undertow.UndertowScope;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -201,6 +202,7 @@ public final class SonarHud {
         graphics.text(client.font, title(listener), left, top - TITLE_GAP, look.titleColor());
 
         int alpha = look.minAlpha() + Math.round((255 - look.minAlpha()) * state.strength(now));
+        UndertowScope.extract(graphics, pod, now, cx, cy, radius, state.strength(now));
         for (SonarEcho echo : state.shown(now)) {
             project(pod, echo.pos(), radius)
                     .ifPresent(dot -> echo(graphics, look, echo.kind(), cx + dot.x(), cy + dot.y(), dot.rise(), alpha));

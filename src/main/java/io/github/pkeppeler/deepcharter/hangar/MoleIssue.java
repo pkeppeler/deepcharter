@@ -125,7 +125,8 @@ public final class MoleIssue {
         }
         Optional<String> refusal = place(server, data.get(), charter.get(), player);
         if (refusal.equals(Optional.of("bay_full")) && TOLD_FULL.add(player.getUUID())) {
-            player.sendSystemMessage(Component.translatable("deepcharter.hangar.issue_waits"));
+            player.sendSystemMessage(Component.translatable(Hangar.bayFullKey(
+                    "deepcharter.hangar.issue_waits", server.overworld(), anchor.get(), Chassis.MOLE)));
         }
         return refusal.isEmpty();
     }

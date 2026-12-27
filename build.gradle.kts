@@ -125,7 +125,8 @@ apply(from = "gradle/repository-allow-list.gradle.kts")
 val fabricApiModules = mapOf(
 	"api" to listOf("fabric-api-base", "fabric-data-attachment-api-v1", "fabric-menu-api-v1"),
 	"implementation" to listOf(
-		"fabric-command-api-v2", "fabric-entity-events-v1", "fabric-events-interaction-v0", "fabric-item-api-v1",
+		"fabric-command-api-v2", "fabric-content-registries-v0", "fabric-entity-events-v1", "fabric-events-interaction-v0",
+		"fabric-item-api-v1",
 		"fabric-lifecycle-events-v1", "fabric-networking-api-v1", "fabric-object-builder-api-v1", "fabric-particles-v1",
 		"fabric-registry-sync-v0", "fabric-resource-loader-v1",
 	),
