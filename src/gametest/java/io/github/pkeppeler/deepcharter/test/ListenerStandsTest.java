@@ -204,7 +204,7 @@ public class ListenerStandsTest {
      * the place, built beside it or came down near it, not where as many stand as may, and not in a clearing. Where a
      * crew came down is kept with the world.
      */
-    @GameTest(environment = IsolatedBatches.LISTENER_STANDS, maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = MAX_TICKS)
     public void eachRuleAloneKeepsOneFromStanding(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, LAYER);
         Zones.Span rows = Zones.span(TestLayers.band(level, LAYER), 1);
