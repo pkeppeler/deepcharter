@@ -76,9 +76,9 @@ public class LatticeCrewScenario extends EvidenceScenario {
             TestServerContext server = singleplayer.getServer();
             drillPage(context, server);
             BlockPos breach = openTheBreach(context, singleplayer);
-            dropAndDrill(context, singleplayer, breach);
+            int badger = dropAndDrill(context, singleplayer, breach);
             theBreachFromBelow(context, singleplayer, breach);
-            theMap(context, singleplayer, tour, breach);
+            theMap(context, singleplayer, tour, breach, badger);
             oresByALamp(context, singleplayer);
         }
     }
@@ -201,8 +201,8 @@ public class LatticeCrewScenario extends EvidenceScenario {
         }
     }
 
-    /** A Badger with the best drill it takes falls through the hole, lands on hornfels and drills. */
-    private void dropAndDrill(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos breach) {
+    /** A Badger with the best drill it takes falls through the hole, lands on hornfels and drills; answers its id. */
+    private int dropAndDrill(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos breach) {
         singleplayer.getServer().runOnServer(server -> {
             ServerLevel level = server.overworld();
             ServerPlayer player = player(server);
@@ -250,18 +250,24 @@ public class LatticeCrewScenario extends EvidenceScenario {
         tickFrames(context, 18);
         screenshot(context, "hornfels-lines-from-the-seat");
         context.getInput().releaseKey(options -> options.keySprint);
-        singleplayer.getServer().runOnServer(server -> player(server).stopRiding());
+        return singleplayer.getServer().computeOnServer(server -> {
+            int id = TestEntities.vehicle(player(server), PodEntity.class).getId();
+            player(server).stopRiding();
+            return id;
+        });
     }
 
     /** Flies a scanner down through the three zones and opens the map it leaves. */
     private void theMap(
-            ClientGameTestContext context, TestSingleplayerContext singleplayer, MineTour tour, BlockPos breach) {
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            MineTour tour,
+            BlockPos breach,
+            int pod) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
             player.setGameMode(GameType.SURVIVAL);
-            PodEntity badger = server.overworld()
-                    .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(20))
-                    .getFirst();
+            PodEntity badger = TestEntities.require(server.overworld(), pod, PodEntity.class);
             badger.setNoGravity(true);
             if (!player.startRiding(badger)) {
                 throw new AssertionError("the player could not board again");
