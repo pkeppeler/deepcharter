@@ -454,16 +454,14 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         rects.addAll(VanillaToasts.stepPopups(client));
         rects.add(new HudKeepClear.Rect(
                 "crosshair", width / 2 - CROSSHAIR, height / 2 - CROSSHAIR, 2 * CROSSHAIR, 2 * CROSSHAIR));
-        HudKeepClear.Rect readoutBox = rects.stream()
-                .filter(rect -> rect.what().equals(plate))
-                .findFirst()
-                .orElse(new HudKeepClear.Rect("no readout", 0, 0, 0, 0));
+        Optional<HudKeepClear.Rect> readoutBox =
+                rects.stream().filter(rect -> rect.what().equals(plate)).findFirst();
         for (DrawnText.Drawn row : bar) {
             HudKeepClear.Rect box = rect(row);
             // A line that only misses the panel reads as lying on its edge (#2630).
-            if (box.grow(PANEL_ROOM).overlaps(readoutBox)) {
-                problems.add(where + "the line's " + box + " is on the edge of " + readoutBox);
-            }
+            readoutBox
+                    .filter(box.grow(PANEL_ROOM)::overlaps)
+                    .ifPresent(readout -> problems.add(where + "the line's " + box + " is on the edge of " + readout));
             if (box.x() < 0 || box.right() > width || box.y() < 0 || box.bottom() > height) {
                 problems.add(where + "the line's " + box + " leaves the screen");
             }

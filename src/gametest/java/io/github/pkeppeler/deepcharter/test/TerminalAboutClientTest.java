@@ -201,13 +201,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 .filter(text -> text.text().startsWith("NEEDS THE"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no line says the part needs the brickworks"));
-        String buy = Component.translatable("screen.deepcharter.upgrade.buy", "", "", "")
-                .getString()
-                .substring(0, 3);
-        List<CrtButton> tiers = ClientChecks.buttons(screen).stream()
-                .filter(button -> button.getMessage().getString().startsWith(buy))
-                .map(CrtButton.class::cast)
-                .toList();
+        List<CrtButton> tiers = tierRows(screen);
         if (tiers.isEmpty()) {
             return Optional.of("no tier row");
         }
@@ -229,19 +223,11 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             if (tip.covers(readout)) {
                 return Optional.of("the tip " + tip + " covers the line at " + line.box());
             }
-            // Vanilla's tooltip background reaches this far past its text.
-            int frame = 4;
-            Optional<DrawnText.Drawn> over =
-                    withTooltip(screen, row.getX() + row.getWidth() / 2, row.getY() + row.getHeight() / 2).stream()
-                            .filter(text ->
-                                    !plain.contains(text.text()) && !tip.lines().contains(text.text()))
-                            .filter(text -> new AboutTip.Rect(
-                                            text.box().x() - frame,
-                                            text.box().y() - frame,
-                                            text.box().width() + 2 * frame,
-                                            text.box().height() + 2 * frame)
-                                    .overlaps(readout))
-                            .findFirst();
+            List<DrawnText.Drawn> hovered =
+                    withTooltip(screen, row.getX() + row.getWidth() / 2, row.getY() + row.getHeight() / 2);
+            Optional<DrawnText.Drawn> over = tooltipLines(hovered, plain, tip).stream()
+                    .filter(text -> tooltipBackground(text).overlaps(readout))
+                    .findFirst();
             if (over.isPresent()) {
                 return Optional.of("the tooltip '" + over.get().text() + "' lies on the line at " + line.box());
             }
@@ -360,15 +346,19 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         }
     }
 
-    private static Optional<String> tooltipOnTip(UpgradeScreen screen) {
-        Minecraft client = Minecraft.getInstance();
+    private static List<CrtButton> tierRows(UpgradeScreen screen) {
         String buy = Component.translatable("screen.deepcharter.upgrade.buy", "", "", "")
                 .getString()
                 .substring(0, 3);
-        List<CrtButton> tiers = ClientChecks.buttons(screen).stream()
+        return ClientChecks.buttons(screen).stream()
                 .filter(button -> button.getMessage().getString().startsWith(buy))
                 .map(CrtButton.class::cast)
                 .toList();
+    }
+
+    private static Optional<String> tooltipOnTip(UpgradeScreen screen) {
+        Minecraft client = Minecraft.getInstance();
+        List<CrtButton> tiers = tierRows(screen);
         if (tiers.size() != 1) {
             return Optional.of("expected one tier row, got " + tiers.size());
         }
@@ -407,22 +397,33 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     /** What the row's tooltip drew: the text new against {@code plain} that is not the tip's. */
     private static Optional<String> tooltipProblem(
             List<DrawnText.Drawn> drawn, List<String> plain, AboutTip.Box box, CrtButton row) {
-        List<DrawnText.Drawn> tooltip = drawn.stream()
-                .filter(text -> !plain.contains(text.text()) && !box.lines().contains(text.text()))
-                .toList();
+        List<DrawnText.Drawn> tooltip = tooltipLines(drawn, plain, box);
         if (tooltip.isEmpty()) {
             return Optional.of("no tooltip drawn for '" + row.getMessage().getString() + "': " + drawn);
         }
-        // Vanilla's tooltip background reaches this far past its text.
-        int frame = 4;
         return tooltip.stream()
-                .filter(text -> box.covers(new AboutTip.Rect(
-                        text.box().x() - frame,
-                        text.box().y() - frame,
-                        text.box().width() + 2 * frame,
-                        text.box().height() + 2 * frame)))
+                .filter(text -> box.covers(tooltipBackground(text)))
                 .findFirst()
                 .map(text -> "the tooltip '" + text.text() + "' at " + text.box() + " lies on the tip " + box);
+    }
+
+    /** The text of {@code drawn} that is new against {@code plain} and is not the tip's: a tooltip's. */
+    private static List<DrawnText.Drawn> tooltipLines(
+            List<DrawnText.Drawn> drawn, List<String> plain, AboutTip.Box tip) {
+        return drawn.stream()
+                .filter(text -> !plain.contains(text.text()) && !tip.lines().contains(text.text()))
+                .toList();
+    }
+
+    /** Vanilla's tooltip background under a line of its text. */
+    private static AboutTip.Rect tooltipBackground(DrawnText.Drawn text) {
+        // It reaches this far past the text.
+        int frame = 4;
+        return new AboutTip.Rect(
+                text.box().x() - frame,
+                text.box().y() - frame,
+                text.box().width() + 2 * frame,
+                text.box().height() + 2 * frame);
     }
 
     /**

@@ -176,8 +176,7 @@ public class ClaimFeaturesTest {
             placed++;
             BlockState[] after = snapshot(chunk);
             // A shaft's planks must not catch from lava by themselves (#2630).
-            LayerStructuresTest.lavaThreat(level, bounds.inflatedBy(LayerStructuresTest.LAVA_REACH))
-                    .ifPresent(alight::add);
+            LayerStructuresTest.lavaThreat(level, bounds).ifPresent(alight::add);
             for (BlockPos at : changed(chunk, before, after)) {
                 boolean inside = at.getX() >= bounds.minX()
                         && at.getX() <= bounds.maxX()

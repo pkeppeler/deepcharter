@@ -97,11 +97,6 @@ public final class ChargeLauncher {
             return this == NO_TARGET || this == NO_FLOOR;
         }
 
-        /** Whether it refuses a shot for its reach, and {@code reach} is shorter than dry air's: the water's. */
-        private boolean cutByWater(long reach) {
-            return forReach() && reach < Math.round(LauncherTuning.DEFAULT.reachBlocks());
-        }
-
         /** The panel's word for it, the last part of a {@code hud.deepcharter.operator.} key. */
         public String key() {
             return name().toLowerCase(Locale.ROOT);
@@ -124,17 +119,20 @@ public final class ChargeLauncher {
      * @param strikes whether a creature is in an explosive's way: it is fired whatever lies behind, unless it would
      *                drop back into the pod's reach
      * @param refusal why it would not be fired, empty when it would
-     * @param slowed  whether water dragged the flight, from a dry muzzle or a wet one
+     * @param slowed  whether water dragged a flight that reached nothing, from a dry muzzle or a wet one; else false
      */
     public record Aim(Vec3 at, boolean strikes, Optional<Refusal> refusal, boolean slowed) {
         public Aim(Vec3 at, boolean strikes, Optional<Refusal> refusal) {
             this(at, strikes, refusal, false);
         }
 
-        /** Whether a refusal for reach comes of water, so that its line names it; {@code reach} is the shot's. */
+        /**
+         * Whether a refusal for reach comes of water, so that its line names it: water dragged the flight, or
+         * {@code reach}, the shot's, is shorter than dry air's.
+         */
         public boolean waterStopped(long reach) {
-            return refusal.filter(why -> why.forReach() && (slowed || why.cutByWater(reach)))
-                    .isPresent();
+            return refusal.filter(Refusal::forReach).isPresent()
+                    && (slowed || reach < Math.round(LauncherTuning.DEFAULT.reachBlocks()));
         }
     }
 

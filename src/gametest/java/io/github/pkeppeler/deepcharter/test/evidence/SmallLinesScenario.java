@@ -59,8 +59,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "small-lines" for #2630, on the 320 x 240 GUI: boarding a pod with loose ore in the pack, which
- * shows vanilla's dismount line and the pod's loose-ore line, and the upgrade terminal on a part that needs the
- * brickworks, with the pointer on its tier row.
+ * shows vanilla's dismount line and the pod's loose-ore line; the upgrade terminal on a part that needs the
+ * brickworks, with the pointer on its tier row; the empty waypoint list; a full bay's refusal; and the operator's
+ * panel for a shot that water stops.
  */
 public class SmallLinesScenario extends EvidenceScenario {
     @Override
@@ -71,12 +72,13 @@ public class SmallLinesScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            OpenGround.prepare(context, singleplayer.getServer());
+            TestServerContext server = singleplayer.getServer();
+            OpenGround.prepare(context, server);
             context.getInput().resizeWindow(640, 480);
             context.waitTicks(20);
             UUID[] spawned = new UUID[1];
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            server.runOnServer(world -> {
+                ServerPlayer player = RefusalScene.player(world);
                 ServerLevel level = player.level();
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
                 pod.setPos(player.position().add(3, 0, 0));
@@ -85,15 +87,10 @@ public class SmallLinesScenario extends EvidenceScenario {
             });
             context.waitTicks(10);
             // Ore in the pack at boarding: its warnings make the plate wide enough to stand under the line.
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> server.getPlayerList()
-                            .getPlayers()
-                            .getFirst()
-                            .getInventory()
-                            .add(new ItemStack(OreRegistry.item(OreType.GOLDIUM), 8)));
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            server.runOnServer(world ->
+                    RefusalScene.player(world).getInventory().add(new ItemStack(OreRegistry.item(OreType.GOLDIUM), 8)));
+            server.runOnServer(world -> {
+                ServerPlayer player = RefusalScene.player(world);
                 PodEntity pod = TestEntities.require(player.level(), spawned[0], PodEntity.class);
                 ClientChecks.require(player.startRiding(pod), "boarding the pod");
             });
@@ -115,24 +112,13 @@ public class SmallLinesScenario extends EvidenceScenario {
             context.waitTicks(80); // tick-wait: vanilla's dismount line fades
             resizedStill(context, "loose-ore-320x240");
 
-            singleplayer
-                    .getServer()
-                    .runOnServer(server ->
-                            server.getPlayerList().getPlayers().getFirst().stopRiding());
+            server.runOnServer(world -> RefusalScene.player(world).stopRiding());
             context.waitTicks(5);
             // A charter only now: founding one puts a transmission over the boarding stills.
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> ClientChecks.require(
-                            Charters.found(
-                                            server,
-                                            server.getPlayerList()
-                                                    .getPlayers()
-                                                    .getFirst()
-                                                    .getUUID(),
-                                            "Small Lines")
-                                    .isEmpty(),
-                            "founding should succeed"));
+            server.runOnServer(world -> ClientChecks.require(
+                    Charters.found(world, RefusalScene.player(world).getUUID(), "Small Lines")
+                            .isEmpty(),
+                    "founding should succeed"));
             ClientWait.until(
                     context,
                     "the charter on the client",
@@ -176,8 +162,8 @@ public class SmallLinesScenario extends EvidenceScenario {
             resizedStill(context, "upgrade-needs-power-320x240");
             context.setScreen(() -> null);
             emptyWaypointList(context);
-            fullBayRefusal(context, singleplayer.getServer());
-            dryShotIntoWater(context, singleplayer.getServer());
+            fullBayRefusal(context, server);
+            dryShotIntoWater(context, server);
             context.getInput().resizeWindow(854, 480);
             context.waitTicks(10);
             frame(context);
@@ -220,14 +206,14 @@ public class SmallLinesScenario extends EvidenceScenario {
     private void dryShotIntoWater(ClientGameTestContext context, TestServerContext server) {
         server.runOnServer(world -> {
             LauncherScene.build(world.overworld());
-            ServerPlayer player = world.getPlayerList().getPlayers().getFirst();
+            ServerPlayer player = RefusalScene.player(world);
             LauncherScene.prepare(player);
             Vec3 at = LauncherScene.beside();
             player.teleportTo(world.overworld(), at.x, at.y, at.z, Set.of(), 0f, 0f, true);
         });
         context.waitTicks(40);
         server.runOnServer(world -> {
-            ServerPlayer player = world.getPlayerList().getPlayers().getFirst();
+            ServerPlayer player = RefusalScene.player(world);
             PodEntity pod = LauncherScene.badger(world.overworld(), player);
             pod.setOnGround(true);
             ClientChecks.require(

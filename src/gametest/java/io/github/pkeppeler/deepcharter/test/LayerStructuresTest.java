@@ -411,13 +411,14 @@ public class LayerStructuresTest {
     }
 
     /** The furthest lava sets fire from itself: two steps, each a block up and at most a block to each side. */
-    static final int LAVA_REACH = 2;
+    private static final int LAVA_REACH = 2;
 
     /**
-     * Where lava in {@code box} could light wood of this mod by vanilla's {@code LavaFluid.randomTick}, or empty. Reads
-     * only loaded blocks.
+     * Where lava in or near {@code wood} could light wood of this mod by vanilla's {@code LavaFluid.randomTick}, or
+     * empty. Reads only loaded blocks.
      */
-    static Optional<String> lavaThreat(ServerLevel level, BoundingBox box) {
+    static Optional<String> lavaThreat(ServerLevel level, BoundingBox wood) {
+        BoundingBox box = wood.inflatedBy(LAVA_REACH);
         for (BlockPos pos :
                 BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
             if (!level.isLoaded(pos) || !level.getFluidState(pos).is(FluidTags.LAVA)) {
@@ -436,7 +437,7 @@ public class LayerStructuresTest {
                         if (state.isAir()) {
                             for (Direction side : Direction.values()) {
                                 if (burnsOfOurs(level.getBlockState(to.relative(side)))) {
-                                    return Optional.of(at(pos, to.relative(side)));
+                                    return Optional.of(threat(pos, to.relative(side)));
                                 }
                             }
                         } else if (state.is(BlockTags.BLOCKS_LAVA_FIRE_SPREAD)) {
@@ -452,7 +453,7 @@ public class LayerStructuresTest {
                 if (level.isLoaded(beside)
                         && level.isEmptyBlock(beside.above())
                         && burnsOfOurs(level.getBlockState(beside))) {
-                    return Optional.of(at(pos, beside));
+                    return Optional.of(threat(pos, beside));
                 }
             }
         }
@@ -467,7 +468,7 @@ public class LayerStructuresTest {
                         .equals(DeepCharter.MOD_ID);
     }
 
-    private static String at(BlockPos lava, BlockPos wood) {
+    private static String threat(BlockPos lava, BlockPos wood) {
         return "from lava at " + lava.toShortString() + " to wood at " + wood.toShortString();
     }
 
@@ -541,8 +542,7 @@ public class LayerStructuresTest {
             unmet.add(fluid);
         }
         // A site's wood must not catch from lava by itself (#2630).
-        lavaThreat(level, site.bounds().inflatedBy(LAVA_REACH))
-                .ifPresent(threat -> unmet.add("lava sets fire " + threat));
+        lavaThreat(level, site.bounds()).ifPresent(threat -> unmet.add("lava sets fire " + threat));
         Map<Integer, BlockPos> notes = new HashMap<>();
         BoundingBox box = site.bounds();
         for (BlockPos pos :
