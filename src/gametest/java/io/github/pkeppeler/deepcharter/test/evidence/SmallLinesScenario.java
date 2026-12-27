@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
-import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -142,9 +141,8 @@ public class SmallLinesScenario extends EvidenceScenario {
             ClientWait.until(
                     context, "the greeting", client -> screen.typewriter().done());
             double[] row = context.computeOnClient(client -> {
-                CrtButton button = ClientChecks.buttons(ClientSession.screen(client, UpgradeScreen.class)).stream()
+                var button = ClientChecks.buttons(ClientSession.screen(client, UpgradeScreen.class)).stream()
                         .filter(found -> found.getMessage().getString().contains("$"))
-                        .map(CrtButton.class::cast)
                         .findFirst()
                         .orElseThrow(() -> new AssertionError("no tier row"));
                 return new double[] {button.getX() + button.getWidth() / 2.0, button.getY() + button.getHeight() / 2.0};
