@@ -85,8 +85,14 @@ import net.minecraft.world.phys.Vec3;
  * @param text   the line; a key it names is a keybind, which the client words
  * @param target where it is done, in the player's level; empty when it has no one place, or an arrow to it would
  *               point through rock
+ * @param eighth the eighth of the compass the words name, 0 for north and then clockwise, for an arrow that says no
+ *               more than they do; empty for a line that names none
  */
-public record ObjectiveLine(Component text, Optional<BlockPos> target) {
+public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<Integer> eighth) {
+    public ObjectiveLine(Component text, Optional<BlockPos> target) {
+        this(text, target, Optional.empty());
+    }
+
     private static final String KEY = "deepcharter.objective.";
 
     /** The lines that send a player drilling, which a tug cannot do. */
@@ -290,8 +296,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                             ? tugHome().flatMap(found -> verdict(state, Optional.of(found)))
                             : Optional.empty();
                 case EMPTY_BAY ->
-                    trail().filter(ProspectorTrail.Hint::inBay)
-                            .flatMap(hint -> verdict(state, Optional.of(toAnother(hint))));
+                    ProspectorTrail.isInBay(player)
+                            ? trail().flatMap(hint -> verdict(state, Optional.of(toAnother("empty_bay", hint))))
+                            : Optional.empty();
                 case FOOT_NO_MOLE ->
                     riding.isEmpty()
                                     && hangar.isPresent()
@@ -306,7 +313,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case BUILDING_FUSE -> carriedFuse().flatMap(found -> verdict(state, Optional.of(found)));
                 case BARE_MOLE -> bareMole().flatMap(found -> verdict(state, Optional.of(found)));
                 case OPEN_STEP -> openStep().flatMap(found -> verdict(state, Optional.of(found)));
-                case NEXT_PROSPECTOR -> trail().flatMap(hint -> verdict(state, Optional.of(toAnother(hint))));
+                case NEXT_PROSPECTOR ->
+                    trail().flatMap(hint -> verdict(state, Optional.of(toAnother("next_prospector", hint))));
                 case LATE_START ->
                     LaterStart.goal(server, player.getUUID())
                             .flatMap(goal -> verdict(
@@ -327,17 +335,26 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     LaterStart.lacksProspector(server, player.getUUID()));
         }
 
-        /** No arrow: a direction and a rough distance are the hint, and the find stays theirs. */
-        private static ObjectiveLine toAnother(ProspectorTrail.Hint hint) {
-            String name = hint.inBay() ? "empty_bay" : "next_prospector";
+        /** A direction, with an arrow no finer than the words, and a rough distance: the find stays theirs. */
+        private static ObjectiveLine toAnother(String name, ProspectorTrail.Hint hint) {
             if (hint.way().isEmpty()) {
                 return plain(key(name + ".farther"));
             }
             ProspectorTrail.Way way = hint.way().get();
-            return plain(
-                    way.metres() == 0
-                            ? key(name + ".near")
-                            : key(name, way.metres(), Component.translatable("deepcharter.compass." + way.point())));
+            Component zone = Component.translatable(
+                    way.zone().map(id -> id.toLanguageKey("biome")).orElse("deepcharter.compass.above_ground"));
+            if (way.metres() == 0) {
+                return plain(
+                        switch (way.height()) {
+                            case ABOVE -> key(name + ".near_above", zone);
+                            case BELOW -> key(name + ".near_below", zone);
+                            case LEVEL -> key(name + ".near", zone);
+                        });
+            }
+            return new ObjectiveLine(
+                    key(name, way.metres(), Component.translatable("deepcharter.compass." + way.point()), zone),
+                    Optional.empty(),
+                    Optional.of(way.eighth()));
         }
 
         private boolean ownMole(UUID pod) {
@@ -1417,7 +1434,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (HandbookTriggers.NEEDS_A_PROSPECTOR.contains(step)) {
                 Optional<ProspectorTrail.Hint> hint = trail();
                 if (hint.isPresent()) {
-                    return toAnother(hint.get());
+                    return toAnother("next_prospector", hint.get());
                 }
             }
             if ((entry.aboard() || step.equals(HandbookTriggers.BOARD_MOLE)) && riding.isEmpty()) {

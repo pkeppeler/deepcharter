@@ -77,10 +77,12 @@ public final class UnvisitedWrecks {
     /**
      * A Prospector's site.
      *
+     * @param height   blocks of hollow over its floor
      * @param finished whether its chunk has been finished, so that its pod, if it still lies there, is the server's to
-     *     know; empty while that is being read
+     *     know; empty while that is being read, and for good when it cannot be
+     * @param reading  whether it is being read
      */
-    public record Site(BlockPos origin, Optional<Boolean> finished) {}
+    public record Site(BlockPos origin, int height, Optional<Boolean> finished, boolean reading) {}
 
     /**
      * The Prospectors' sites, but for PROSPECTOR-0002's, in the spacing cell of {@code from} and {@code rings} rings of
@@ -98,7 +100,15 @@ public final class UnvisitedWrecks {
         int cellX = Math.floorDiv(from.getX(), spacing);
         int cellZ = Math.floorDiv(from.getZ(), spacing);
         return sites(level, band.get(), conduit.get(), cellX - rings, cellX + rings, cellZ - rings, cellZ + rings)
-                .map(site -> new Site(site.origin(), SiteChunks.isFinished(level, ChunkPos.containing(site.origin()))))
+                .map(site -> {
+                    ChunkPos chunk = ChunkPos.containing(site.origin());
+                    Optional<Boolean> finished = SiteChunks.isFinished(level, chunk);
+                    return new Site(
+                            site.origin(),
+                            site.height(),
+                            finished,
+                            finished.isEmpty() && SiteChunks.isReading(level, chunk));
+                })
                 .toList();
     }
 

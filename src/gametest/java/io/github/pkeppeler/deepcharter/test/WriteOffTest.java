@@ -504,6 +504,17 @@ public class WriteOffTest {
         });
     }
 
+    /** Whether the world's own record has {@code pod} among some crew's pods bigger than a Mole. */
+    private static boolean isOnTheTrail(GameTestHelper helper, UUID pod) {
+        ProspectorTrailData trail = server(helper).getDataStorage().computeIfAbsent(ProspectorTrailData.TYPE);
+        String saved = ProspectorTrailData.CODEC
+                .encodeStart(JsonOps.INSTANCE, trail)
+                .getOrThrow()
+                .toString();
+        // A crew's find is an id by itself; its pods are a list.
+        return saved.matches(".*\"pods\":\\[[^]]*" + pod + ".*");
+    }
+
     private static void expectBiggerPods(
             GameTestHelper helper, ProspectorTrailData trail, List<UUID> pods, String when) {
         String saved = ProspectorTrailData.CODEC
@@ -646,6 +657,7 @@ public class WriteOffTest {
                     helper,
                     act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK),
                     "buying the find");
+            expect(helper, isOnTheTrail(helper, pod.getUUID()), "the way to another Prospector knows it is theirs");
             scene.lose(pod, 600);
             List<HangarView.Lost> lost = scene.view(scene.director()).lost();
             expect(helper, lost.size() == 1 && lost.getFirst().depth() == 600, "lost again, it is theirs: %s", lost);
@@ -1034,7 +1046,10 @@ public class WriteOffTest {
                                                         && line.getKey().equals("deepcharter.find_set.strongbox_home"))
                                         && !data(helper).state().condemned().contains(far.id)
                                         && !far.isLoaded(),
-                                () -> {})));
+                                () -> expect(
+                                        helper,
+                                        !isOnTheTrail(helper, far.id),
+                                        "the pod given up came back onto the crew's books as it loaded"))));
     }
 
     /** An older world has a crew's wreck on its books and on the map and not as a loss: the start looks for it. */

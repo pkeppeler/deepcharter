@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.TestSiteChunks;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
@@ -77,6 +78,9 @@ public class ProspectorTrailTest {
     private static final String RESTORE = "company_property/restore_prospector";
     private static final String FLOOR = "company_property/reach_workings_floor";
 
+    /** Rows of hollow over a site's floor. */
+    private static final int HOLLOW = 9;
+
     /** Rows over the bay's floor that are out of the bay and in the layer still. */
     private static final int OVER_THE_BAY = 40;
 
@@ -104,6 +108,7 @@ public class ProspectorTrailTest {
             mole.setPos(at);
             level.addFreshEntity(mole);
             TestCleanups.onFinish(helper, mole::discard);
+            PodComponents.register(mole, charter);
             PodFuel.fillTank(mole);
             expect(helper, mock.player().startRiding(mole, true, false), "%s should board", mock.player());
             ObjectiveMemory.change(mock.player(), memory -> memory.withFlown().withDrilled());
@@ -153,23 +158,43 @@ public class ProspectorTrailTest {
             return line;
         }
 
-        /** The line names the way from where they are to {@code site}, by its point and in steps of 50 m. */
+        /** The line names the way from where they are to {@code site}: its point, steps of 50 m and its zone. */
         void expectWay(ObjectiveState state, String key, BlockPos site, String when) {
-            Component line = expectLine(state, key, when);
-            Object[] args = ((TranslatableContents) line.getContents()).getArgs();
-            ProspectorTrail.Way way = ProspectorTrail.way(mock.player().blockPosition(), site);
-            String point = args[1] instanceof Component word && word.getContents() instanceof TranslatableContents name
-                    ? name.getKey()
-                    : String.valueOf(args[1]);
+            Object[] args = ((TranslatableContents) expectLine(state, key, when).getContents()).getArgs();
+            ServerLevel level = mock.player().level();
+            ProspectorTrail.Way way = wayTo(level, mock.player().blockPosition(), site);
+            List<String> got = Stream.of(args)
+                    .map(arg -> arg instanceof Component word && word.getContents() instanceof TranslatableContents name
+                            ? name.getKey()
+                            : String.valueOf(arg))
+                    .toList();
             expect(
                     helper,
-                    args[0].equals(way.metres()) && point.equals("deepcharter.compass." + way.point()),
-                    "%s: expected %s, got %s m %s",
+                    got.equals(List.of(
+                            String.valueOf(way.metres()), "deepcharter.compass." + way.point(), zoneKey(level, site))),
+                    "%s: expected %s, got %s",
                     when,
                     way,
-                    args[0],
-                    point);
+                    got);
+            Optional<Integer> arrow = ObjectiveLine.of(level.getServer(), mock.player())
+                    .orElseThrow()
+                    .eighth();
+            expect(
+                    helper,
+                    arrow.equals(Optional.of(way.eighth())),
+                    "%s: the arrow is the eighth's own, %s, not %s",
+                    when,
+                    way.eighth(),
+                    arrow);
         }
+    }
+
+    private static String zoneKey(ServerLevel level, BlockPos at) {
+        return Zones.of(level, at.getY()).orElseThrow().id().toLanguageKey("biome");
+    }
+
+    private static ProspectorTrail.Way wayTo(ServerLevel level, BlockPos from, BlockPos site) {
+        return ProspectorTrail.way(level, from, new ProspectorTrail.Place(level.dimension(), site, HOLLOW));
     }
 
     private static StructureSite bay(GameTestHelper helper, ServerLevel level) {
@@ -214,8 +239,8 @@ public class ProspectorTrailTest {
         FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
             // The saved chunks round the bay are read once, off this thread.
-            Optional<BlockPos> next = ticks[0] ? ProspectorTrail.nearest(level, bay) : Optional.empty();
-            if (next.isEmpty() || isReading(level, bay)) {
+            Optional<BlockPos> next = ticks[0] ? settled(level, bay) : Optional.empty();
+            if (next.isEmpty()) {
                 deadline.await(helper, level, false, () -> "no site is known round " + bay);
                 return;
             }
@@ -254,6 +279,8 @@ public class ProspectorTrailTest {
                 second.look();
                 second.expectWay(ObjectiveState.EMPTY_BAY, "empty_bay", site, "in the empty bay");
                 PodTowing.detach(story);
+                // Set down on the way, she is still the first crew's to go back to.
+                mate.expectLine(ObjectiveState.OPEN_STEP, "company_property.tow_prospector", "they left her there");
 
                 PodComponents.register(story, first.charter());
                 first.allBut(FLOOR);
@@ -261,6 +288,14 @@ public class ProspectorTrailTest {
                 first.look();
                 first.expectLine(ObjectiveState.OPEN_STEP, "company_property.reach_workings_floor", "she is theirs");
                 mate.expectLine(ObjectiveState.OPEN_STEP, "company_property.reach_workings_floor", "and the mate's");
+
+                expect(
+                        helper,
+                        ProspectorTrail.of(first.mock().player(), true, true, false)
+                                        .isEmpty()
+                                && ProspectorTrail.of(first.mock().player(), true, true, true)
+                                        .isPresent(),
+                        "a crew that has one needs none, but for a member who came without");
 
                 second.goTo(outside);
                 second.expectWay(ObjectiveState.OPEN_STEP, "next_prospector", site, "out of the bay");
@@ -276,20 +311,79 @@ public class ProspectorTrailTest {
                 first.allBut();
                 first.expectWay(ObjectiveState.NEXT_PROSPECTOR, "next_prospector", site, "with every step done");
 
+                // While the ground round them is read what the line said stands; close by, it says up or down.
+                second.goTo(Vec3.atBottomCenterOf(site.above(HOLLOW)));
+                second.expectLine(ObjectiveState.OPEN_STEP, "next_prospector.near_below", "over the site");
+                second.goTo(Vec3.atBottomCenterOf(site));
+                second.expectLine(ObjectiveState.OPEN_STEP, "next_prospector.near", "in it");
+
+                foundAndDropped(level, bay, put, second, first);
+                knowsWithoutAVisit(level, outside, site, helper);
+
                 PodEntity back = story(level, bay);
                 put.add(back);
                 second.goTo(outside);
-                second.expectLine(ObjectiveState.OPEN_STEP, "company_property.find_prospector", "0002 is back");
+                second.expectLine(ObjectiveState.OPEN_STEP, "company_property.tow_prospector", "0002 is back");
             });
             helper.succeed();
         });
     }
 
-    /** Whether a site in the cells round {@code from} is still being read. */
-    private static boolean isReading(ServerLevel level, BlockPos from) {
-        return sites(level, from, 1).stream()
-                .anyMatch(site -> TestSiteChunks.isFinished(level, ChunkPos.containing(site))
-                        .isEmpty());
+    /**
+     * A wreck that {@code crew} has found: beside it the steps have the line. Away from it the way leads back to it,
+     * wherever {@code others} set it down, but not while it is on their cable, nor once the crew has towed it itself.
+     */
+    private static void foundAndDropped(
+            ServerLevel level, BlockPos bay, List<PodEntity> put, Pilot crew, Pilot others) {
+        BlockPos off = bay.above(2 * OVER_THE_BAY);
+        PodEntity wreck = TestEntities.create(PodRegistry.PROSPECTOR, level);
+        wreck.setNoGravity(true);
+        wreck.setPos(Vec3.atBottomCenterOf(off));
+        wreck.setHull(0f);
+        level.addFreshEntity(wreck);
+        put.add(wreck);
+        crew.goTo(Vec3.atBottomCenterOf(off.above(4)));
+        crew.look();
+        crew.expectLine(ObjectiveState.OPEN_STEP, "company_property.tow_prospector", "beside the wreck they found");
+        crew.goTo(Vec3.atBottomCenterOf(bay.above(5)));
+        crew.expectLine(ObjectiveState.EMPTY_BAY, "empty_bay.near_above", "away from it, off every site");
+        others.goTo(Vec3.atBottomCenterOf(off.above(4)));
+        PodTowing.attach(others.mole(), wreck);
+        crew.look();
+        crew.expectLine(ObjectiveState.EMPTY_BAY, "empty_bay", "with it on another crew's cable");
+        PodTowing.detach(wreck);
+        crew.expectLine(ObjectiveState.EMPTY_BAY, "empty_bay.near_above", "once they set it down");
+        crew.goTo(Vec3.atBottomCenterOf(off.above(4)));
+        PodTowing.attach(crew.mole(), wreck);
+        crew.look();
+        PodTowing.detach(wreck);
+        crew.goTo(Vec3.atBottomCenterOf(bay.above(5)));
+        crew.expectLine(ObjectiveState.OPEN_STEP, "company_property.tow_prospector", "once they towed it themselves");
+        wreck.discard();
+    }
+
+    /** A crew that has had a Prospector and scrapped it needs no visit to the bay, once 0002 is restored. */
+    private static void knowsWithoutAVisit(ServerLevel level, Vec3 at, BlockPos site, GameTestHelper helper) {
+        MinecraftServer server = level.getServer();
+        Pilot third = Pilot.found(helper, level, at, "Trail Third");
+        third.allBut();
+        PodEntity had = TestEntities.create(PodRegistry.PROSPECTOR, level);
+        PodComponents.register(had, third.charter());
+        ProspectorTrail.ended(server, had.getUUID());
+        WorldData.with(server, Serials.TYPE, new Serials(), () -> {
+            expect(
+                    helper,
+                    ObjectiveLine.of(server, third.mock().player()).isEmpty(),
+                    "with 0002 not restored they are told nothing");
+            Serials.get(server).claim(Serials.FAMOUS_PROSPECTOR);
+            third.expectWay(ObjectiveState.NEXT_PROSPECTOR, "next_prospector", site, "with her restored");
+        });
+    }
+
+    /** Where the way from {@code from} leads, once every site that could be nearer has been read. */
+    private static Optional<BlockPos> settled(ServerLevel level, BlockPos from) {
+        ProspectorTrail.Search search = ProspectorTrail.search(level, from);
+        return search.reading() ? Optional.empty() : search.best().map(ProspectorTrail.Place::pos);
     }
 
     /** The wreck sites in the cell of {@code from} and {@code rings} round it, worked out from the seed here. */
@@ -335,17 +429,16 @@ public class ProspectorTrailTest {
         int[] phase = {0};
         FarChunks.Deadline[] by = {FarChunks.deadline()};
         TestTicks.each(helper, () -> {
-            Optional<BlockPos> way = ProspectorTrail.nearest(level, from);
+            Optional<BlockPos> way = settled(level, from);
             if (phase[0] == 0) {
-                if (way.isEmpty() || isReading(level, from)) {
+                if (way.isEmpty()) {
                     by[0].await(helper, level, false, () -> "the sites round " + from + " were not read");
                     return;
                 }
                 expect(helper, way.get().equals(nearest), "it leads to the nearest site %s, not %s", nearest, way);
                 expect(
                         helper,
-                        ProspectorTrail.nearest(level, from.atY(TestLayers.worldY(1, 40)))
-                                .equals(way),
+                        settled(level, from.atY(TestLayers.worldY(1, 40))).equals(way),
                         "it leads there from any height");
                 for (BlockPos site : sites) {
                     ChunkPos at = ChunkPos.containing(site);
@@ -380,46 +473,43 @@ public class ProspectorTrailTest {
                 PodTowing.attach(tower, wreck);
                 expect(
                         helper,
-                        ProspectorTrail.nearest(level, from).equals(Optional.of(second)),
+                        settled(level, from).equals(Optional.of(second)),
                         "with her on a cable it leads to the next");
                 PodTowing.detach(wreck);
-                expect(
-                        helper,
-                        ProspectorTrail.nearest(level, from).equals(Optional.of(nearest)),
-                        "and back once she is let go there");
+                expect(helper, settled(level, from).equals(Optional.of(nearest)), "and back once she is let go there");
                 PodComponents.register(wreck, CharterId.random());
                 expect(
                         helper,
-                        ProspectorTrail.nearest(level, from).equals(Optional.of(second)),
+                        settled(level, from).equals(Optional.of(second)),
                         "once a third crew has her it leads to the next");
                 wreck.discard();
-                expect(
-                        helper,
-                        ProspectorTrail.nearest(level, from).equals(Optional.of(second)),
-                        "and it does with her gone");
+                expect(helper, settled(level, from).equals(Optional.of(second)), "and it does with her gone");
                 helper.succeed();
             }
         });
     }
 
-    /** A direction and a distance in steps of 50 m, which name no place. */
+    /** A direction and a distance in steps of 50 m, which name no place, and up or down past the hollow's own rows. */
     @GameTest
     public void theWayIsRough(GameTestHelper helper) {
-        BlockPos from = TestLayers.pos(2, 1000, 20, 1000);
-        record Case(int dx, int dz, String point, int metres) {}
+        ServerLevel level = TestLayers.level(helper, 2);
+        BlockPos from = TestLayers.pos(2, 1000, 40, 1000);
+        record Case(int dx, int dy, int dz, String point, int eighth, int metres, ProspectorTrail.Height height) {}
         for (Case c : List.of(
-                new Case(190, -190, "NE", 250),
-                new Case(0, 274, "S", 250),
-                new Case(0, 276, "S", 300),
-                new Case(-26, 0, "W", 50),
-                new Case(-24, 0, "W", 0))) {
-            ProspectorTrail.Way way = ProspectorTrail.way(from, from.offset(c.dx(), 40, c.dz()));
-            expect(
-                    helper,
-                    way.equals(new ProspectorTrail.Way(c.point(), c.metres())),
-                    "%s should read as such, it reads %s",
-                    c,
-                    way);
+                new Case(190, 0, -190, "NE", 1, 250, ProspectorTrail.Height.LEVEL),
+                new Case(0, 2, 274, "S", 4, 250, ProspectorTrail.Height.LEVEL),
+                new Case(0, 3, 276, "S", 4, 300, ProspectorTrail.Height.ABOVE),
+                new Case(-26, -8, 0, "W", 6, 50, ProspectorTrail.Height.LEVEL),
+                new Case(-24, -9, 0, "W", 6, 0, ProspectorTrail.Height.BELOW))) {
+            BlockPos to = from.offset(c.dx(), c.dy(), c.dz());
+            ProspectorTrail.Way way = wayTo(level, from, to);
+            ProspectorTrail.Way expected = new ProspectorTrail.Way(
+                    c.point(),
+                    c.eighth(),
+                    c.metres(),
+                    c.height(),
+                    Zones.of(level, to.getY()).map(Zones.Zone::id));
+            expect(helper, way.equals(expected), "expected %s, it reads %s", expected, way);
         }
         helper.succeed();
     }

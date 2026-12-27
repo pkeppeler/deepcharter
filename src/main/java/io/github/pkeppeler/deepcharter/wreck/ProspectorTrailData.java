@@ -35,14 +35,16 @@ public final class ProspectorTrailData extends SavedData {
      *
      * @param told  whether a member has stood in the empty bay
      * @param found the unowned Prospector wreck a member last came close to
+     * @param hauled whether it had that wreck on a cable of its own, the last to do so: it knows where she lies
      * @param pods  its pods bigger than a Mole, those lost and not given up included; empty (not a list of none) while
      *     none was ever on record, as in a world from before this
      */
-    record Crew(CharterId charter, boolean told, Optional<UUID> found, Optional<List<UUID>> pods) {
+    record Crew(CharterId charter, boolean told, Optional<UUID> found, boolean hauled, Optional<List<UUID>> pods) {
         private static final Codec<Crew> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         CharterId.CODEC.fieldOf("charter").forGetter(Crew::charter),
                         Codec.BOOL.fieldOf("told").forGetter(Crew::told),
                         UUIDUtil.STRING_CODEC.optionalFieldOf("found").forGetter(Crew::found),
+                        Codec.BOOL.fieldOf("hauled").forGetter(Crew::hauled),
                         UUIDUtil.STRING_CODEC.listOf().optionalFieldOf("pods").forGetter(Crew::pods))
                 .apply(instance, Crew::new));
     }
@@ -54,12 +56,18 @@ public final class ProspectorTrailData extends SavedData {
     }
 
     /** The live state, which changes in place. */
-    private record Live(Set<CharterId> told, Map<CharterId, UUID> found, Map<CharterId, Set<UUID>> pods) {
+    private record Live(
+            Set<CharterId> told, Map<CharterId, UUID> found, Set<CharterId> hauled, Map<CharterId, Set<UUID>> pods) {
+        static Live empty() {
+            return new Live(new HashSet<>(), new HashMap<>(), new HashSet<>(), new HashMap<>());
+        }
+
         Crew crew(CharterId charter) {
             return new Crew(
                     charter,
                     told.contains(charter),
                     Optional.ofNullable(found.get(charter)),
+                    hauled.contains(charter),
                     Optional.ofNullable(pods.get(charter)).map(List::copyOf));
         }
     }
@@ -76,17 +84,20 @@ public final class ProspectorTrailData extends SavedData {
     private final SavedState<Live> state;
 
     public ProspectorTrailData() {
-        this.state = SavedState.fresh(ID, VERSION, new Live(new HashSet<>(), new HashMap<>(), new HashMap<>()));
+        this.state = SavedState.fresh(ID, VERSION, Live.empty());
     }
 
     private ProspectorTrailData(Versioned<Body> loaded) {
         this.state = SavedState.load(ID, VERSION, loaded, body -> {
-            Live live = new Live(new HashSet<>(), new HashMap<>(), new HashMap<>());
+            Live live = Live.empty();
             for (Crew crew : body.crews()) {
                 if (crew.told()) {
                     live.told().add(crew.charter());
                 }
                 crew.found().ifPresent(wreck -> live.found().put(crew.charter(), wreck));
+                if (crew.hauled()) {
+                    live.hauled().add(crew.charter());
+                }
                 crew.pods().ifPresent(pods -> live.pods().put(crew.charter(), new HashSet<>(pods)));
             }
             return live;
@@ -120,6 +131,15 @@ public final class ProspectorTrailData extends SavedData {
 
     void find(CharterId charter, UUID wreck) {
         if (!wreck.equals(state.orThrow().found().put(charter, wreck))) {
+            state.orThrow().hauled().remove(charter);
+            setDirty();
+        }
+    }
+
+    /** Records whose cable the wreck that {@code charter} found was last seen on: its own, or another crew's. */
+    void haul(CharterId charter, boolean own) {
+        Set<CharterId> hauled = state.orThrow().hauled();
+        if (own ? hauled.add(charter) : hauled.remove(charter)) {
             setDirty();
         }
     }

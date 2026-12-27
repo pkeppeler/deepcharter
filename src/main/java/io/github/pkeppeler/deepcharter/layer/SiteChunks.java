@@ -59,6 +59,12 @@ final class SiteChunks {
         return answer.getNow(Optional.empty());
     }
 
+    /** Whether {@code chunk}'s saved data is being read now: no answer yet, and one to come. */
+    static boolean isReading(ServerLevel level, ChunkPos chunk) {
+        CompletableFuture<Optional<Boolean>> answer = answers.get(key(level, chunk));
+        return answer != null && !answer.isDone();
+    }
+
     /** A read that fails answers empty for good: the chunk is asked no more this run, and the site is not shown. */
     private static CompletableFuture<Optional<Boolean>> read(ServerLevel level, ChunkPos chunk) {
         return level.getChunkSource()

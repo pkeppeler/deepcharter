@@ -20,6 +20,8 @@ public record ObjectivePayload(Optional<ObjectiveLine> line) implements CustomPa
             ObjectiveLine::text,
             ByteBufCodecs.optional(BlockPos.STREAM_CODEC),
             ObjectiveLine::target,
+            ByteBufCodecs.optional(ByteBufCodecs.VAR_INT),
+            ObjectiveLine::eighth,
             ObjectiveLine::new);
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ObjectivePayload> CODEC =

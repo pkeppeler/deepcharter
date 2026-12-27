@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.UnvisitedWrecks;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -12,16 +13,23 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -49,20 +57,43 @@ public final class ProspectorTrail {
     private static final int MOST_RINGS = 4;
 
     /**
-     * The way to go.
+     * What a crew is told.
      *
-     * @param inBay whether the player stands in PROSPECTOR-0002's empty bay
-     * @param way   where the next one lies; empty while none is known, as for a moment after the first look
+     * @param way where the next one lies; empty when none is known for a long way round
      */
-    public record Hint(boolean inBay, Optional<Way> way) {}
+    public record Hint(Optional<Way> way) {}
+
+    /** Whether the hollow a wreck lies in is over a player's pod, under it, or open to it. */
+    public enum Height {
+        ABOVE,
+        BELOW,
+        LEVEL
+    }
 
     /**
-     * A direction and a rough distance.
+     * The way to go.
      *
      * @param point  the point of the compass, as {@link WreckLocator.Reading#compassPoint} names it
+     * @param eighth that point's place on the compass, 0 for north and then clockwise
      * @param metres the rough distance across the ground; 0 when it is close by
+     * @param height whether it is over or under the player
+     * @param zone   the biome of the zone it lies in; empty above ground
      */
-    public record Way(String point, int metres) {}
+    public record Way(String point, int eighth, int metres, Height height, Optional<Identifier> zone) {}
+
+    /** Where a wreck lies, and the blocks of hollow over its floor there. */
+    public record Place(ResourceKey<Level> level, BlockPos pos, int hollow) {}
+
+    /**
+     * What a search found.
+     *
+     * @param best    the nearest site with a wreck, as far as is known
+     * @param reading whether a site that could be nearer is being read, so that a later search may say otherwise
+     */
+    public record Search(Optional<Place> best, boolean reading) {}
+
+    /** Where each player was last sent, kept while a site near them is being read. Not saved. */
+    private static final Map<UUID, Place> LAST = new HashMap<>();
 
     private ProspectorTrail() {}
 
@@ -73,10 +104,17 @@ public final class ProspectorTrail {
             }
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof PodEntity pod && isBigger(pod)) {
+            // One given up is destroyed as it loads, and is its crew's no more.
+            if (entity instanceof PodEntity pod
+                    && isBigger(pod)
+                    && !pod.isRemoved()
+                    && !PodEvents.WRITTEN_OFF.invoker().isWrittenOff(pod)) {
                 PodComponents.registration(pod).ifPresent(owned -> own(level.getServer(), owned.owner(), pod));
             }
         });
+        ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, server) -> LAST.remove(handler.getPlayer().getUUID()));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> LAST.clear());
     }
 
     /** A Prospector or a pod that takes a crew deeper, after which it needs none. */
@@ -86,6 +124,13 @@ public final class ProspectorTrail {
 
     private static void own(MinecraftServer server, CharterId owner, PodEntity pod) {
         ProspectorTrailData.readable(server).ifPresent(data -> data.own(owner, pod.getUUID()));
+    }
+
+    /** {@code owner} has taken {@code pod} over from a charter that is gone. */
+    public static void takenOver(MinecraftServer server, CharterId owner, PodEntity pod) {
+        if (isBigger(pod)) {
+            own(server, owner, pod);
+        }
     }
 
     /** {@code pod} was scrapped, or given up for a bare one: it is no longer its crew's. */
@@ -120,11 +165,22 @@ public final class ProspectorTrail {
                 .stream()
                 .findFirst()
                 .ifPresent(pod -> data.get().find(charter.get(), pod.getUUID()));
+        noteItsCable(level, data.get(), charter.get());
+    }
+
+    /** Notes whose cable the wreck that {@code charter} found is on, if it is on one here. */
+    private static void noteItsCable(ServerLevel level, ProspectorTrailData data, CharterId charter) {
+        data.of(charter)
+                .found()
+                // entity-query: one that is not loaded is noted at a later look, or was at an earlier one
+                .flatMap(id -> level.getEntity(id) instanceof PodEntity pod ? PodTowing.tower(pod) : Optional.empty())
+                .flatMap(PodComponents::registration)
+                .ifPresent(tower -> data.haul(charter, tower.owner().equals(charter)));
     }
 
     /**
-     * The way for {@code player}, or empty when their crew needs none or does not know that it does. Never throws and
-     * loads nothing.
+     * The way for {@code player}, or empty when their crew needs none, does not know that it does, or no site is known
+     * yet. Never throws and loads nothing.
      *
      * @param hadOne    whether the charter has restored a Prospector
      * @param towedHome as for {@link #look}
@@ -145,52 +201,73 @@ public final class ProspectorTrail {
             return Optional.empty();
         }
         BlockPos from = player.blockPosition();
-        Optional<BlockPos> found = Optional.empty();
-        Optional<GlobalPos> lies = crew.found().flatMap(id -> lies(server, charter.get(), id, towedHome));
-        if (lies.isPresent()) {
-            BlockPos at = lies.get().pos();
-            boolean here = lies.get().dimension() == level.dimension();
-            // Once it is off its site, on a cable or in the bay, it is theirs to bring in and not to find.
-            if (!here || at.closerThan(from, BESIDE) || !isAtASite(level, at)) {
+        if (crew.found().isPresent()) {
+            UUID id = crew.found().get();
+            Optional<GlobalPos> lies = lies(server, charter.get(), id, towedHome);
+            boolean atHome = lies.filter(
+                            at -> WreckEvents.AT_HOME.invoker().isAtHome(server, id, at.dimension(), at.pos()))
+                    .isPresent();
+            // One they left on the way themselves is theirs to go back to: the steps say what to do with it.
+            if (lies.isPresent() && (atHome || crew.hauled() || isTowed(level, id))) {
                 return Optional.empty();
             }
-            found = Optional.of(at);
+            // On a cable, and with its ground not loaded nobody can say whose.
+            Optional<GlobalPos> here =
+                    lies.filter(at -> at.dimension() == level.dimension() && !PodTowing.isOnCable(server, id));
+            if (here.isPresent()) {
+                BlockPos at = here.get().pos();
+                return at.closerThan(from, BESIDE)
+                        ? Optional.empty()
+                        : Optional.of(new Hint(Optional.of(
+                                way(level, from, new Place(level.dimension(), at, Chassis.PROSPECTOR.boreHeight())))));
+            }
         }
-        Optional<Way> way = found.or(() -> nearest(level, from)).map(to -> way(from, to));
-        return Optional.of(new Hint(isInBay(player), way));
+        Search search = search(level, from);
+        Optional<Place> last =
+                Optional.ofNullable(LAST.get(player.getUUID())).filter(at -> at.level() == level.dimension());
+        if (search.reading()) {
+            // What it said stands until the sites are read, so that no line comes and goes under the reader.
+            return last.map(at -> new Hint(Optional.of(way(level, from, at))));
+        }
+        search.best().ifPresent(at -> LAST.put(player.getUUID(), at));
+        return Optional.of(new Hint(search.best().map(at -> way(level, from, at))));
     }
 
-    /** The rough way from {@code from} to {@code to}, across the ground. */
+    /** The rough way from {@code from}, the block a player's feet are in, to {@code place}. */
     // test-seam: the test checks the steps at their edges
-    public static Way way(BlockPos from, BlockPos to) {
+    public static Way way(ServerLevel level, BlockPos from, Place place) {
+        BlockPos to = place.pos();
         int dx = to.getX() - from.getX();
         int dz = to.getZ() - from.getZ();
         int metres = (int) (Math.round(Math.hypot(dx, dz) / STEP) * STEP);
-        return new Way(WreckLocator.Reading.compassPoint(dx, dz), metres);
+        Height height = to.getY() >= from.getY() + Chassis.MOLE.boreHeight()
+                ? Height.ABOVE
+                : to.getY() + place.hollow() <= from.getY() ? Height.BELOW : Height.LEVEL;
+        return new Way(
+                WreckLocator.Reading.compassPoint(dx, dz),
+                WreckLocator.Reading.compassEighth(dx, dz),
+                metres,
+                height,
+                Zones.of(level, to.getY()).map(Zones.Zone::id));
     }
 
-    /**
-     * The middle of the site nearest {@code from} across the ground that still has its wreck; empty while none is
-     * known.
-     */
+    /** The site nearest {@code from} across the ground that still has its wreck. */
     // test-seam: the test needs the place, which the line keeps to itself
-    public static Optional<BlockPos> nearest(ServerLevel level, BlockPos from) {
+    public static Search search(ServerLevel level, BlockPos from) {
         List<BlockPos> known = known(level);
-        for (int rings = 1; rings <= MOST_RINGS; rings++) {
+        for (int rings = 1; ; rings++) {
             List<UnvisitedWrecks.Site> sites = UnvisitedWrecks.sitesRound(level, from, rings);
-            Optional<BlockPos> best = sites.stream()
+            Optional<UnvisitedWrecks.Site> best = sites.stream()
                     .filter(site -> hasItsWreck(site, known))
-                    .map(UnvisitedWrecks.Site::origin)
-                    .min(Comparator.comparingDouble(at -> across(from, at)));
+                    .min(Comparator.comparingDouble(site -> across(from, site.origin())));
+            double nearest = best.map(site -> across(from, site.origin())).orElse(Double.MAX_VALUE);
+            boolean reading = sites.stream().anyMatch(site -> site.reading() && across(from, site.origin()) < nearest);
             // A farther ring can hold no nearer one than its own inner edge, and is not read before this one is.
-            double clear = UnvisitedWrecks.clearOf(rings);
-            if (best.filter(at -> across(from, at) <= clear).isPresent()
-                    || rings == MOST_RINGS
-                    || sites.stream().anyMatch(site -> site.finished().isEmpty())) {
-                return best;
+            if (reading || nearest <= UnvisitedWrecks.clearOf(rings) || rings == MOST_RINGS) {
+                return new Search(
+                        best.map(site -> new Place(level.dimension(), site.origin(), site.height())), reading);
             }
         }
-        return Optional.empty();
     }
 
     /** Whether a Prospector lies at {@code site}, or will once somebody comes; no while that is being read. */
@@ -227,11 +304,6 @@ public final class ProspectorTrail {
         return level.getEntity(id) instanceof PodEntity pod && PodTowing.isTowed(pod);
     }
 
-    private static boolean isAtASite(ServerLevel level, BlockPos wreck) {
-        return UnvisitedWrecks.sitesRound(level, wreck, 1).stream()
-                .anyMatch(site -> wreck.closerThan(site.origin(), AT_SITE));
-    }
-
     /** Where the wreck a crew found lies, while it is still there for it: on no other's cable and in no other's bay. */
     private static Optional<GlobalPos> lies(MinecraftServer server, CharterId charter, UUID id, boolean towedHome) {
         return WreckSightings.find(server, id)
@@ -262,7 +334,8 @@ public final class ProspectorTrail {
                 && PodComponents.registration(pod).isEmpty();
     }
 
-    private static boolean isInBay(ServerPlayer player) {
+    /** Whether {@code player} stands in PROSPECTOR-0002's bay, empty or not. */
+    public static boolean isInBay(ServerPlayer player) {
         return LayerStructures.prospector(player.level())
                 .filter(site -> site.bounds().inflatedBy(BAY_MARGIN).isInside(player.blockPosition()))
                 .isPresent();

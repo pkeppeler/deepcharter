@@ -145,8 +145,13 @@ public final class WreckLocator {
          * SW, W or NW.
          */
         public static String compassPoint(int dx, int dz) {
+            return POINTS[compassEighth(dx, dz)];
+        }
+
+        /** {@link #compassPoint}'s place on the compass: 0 for N, then clockwise to 7 for NW. */
+        static int compassEighth(int dx, int dz) {
             // Each point holds the 45 degrees centred on it: N from 338 to 22, NE from 23 to 67.
-            return POINTS[(bearingDegrees(dx, dz) * 2 + 45) / 90 % POINTS.length];
+            return (bearingDegrees(dx, dz) * 2 + 45) / 90 % POINTS.length;
         }
 
         /**
