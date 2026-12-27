@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.layer.BreachHud;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -49,8 +51,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
-/** Plain text readout of the ridden pod; its margin, spacing and colour are the HUD theme's. */
+/**
+ * Plain text readout of the ridden pod; its margin, spacing and colour are the HUD theme's. One line to a row, until it
+ * would lie over the lines chat shows (#2588): both hang from the left edge, so chat cannot be narrowed clear of it, as
+ * it is of the cockpit's plate, and the readout gives way instead, by the plate's rule ({@link CockpitHud#fitting}).
+ */
 public final class PodStatusHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_status");
 
@@ -515,12 +522,12 @@ public final class PodStatusHud {
     }
 
     /**
-     * The warnings, the most urgent first: where a cockpit's plate has no room for them all, the last ones here give
-     * way ({@link CockpitHud#fitting}). What is taking the hull comes first, then drowning, the limpets' cures, which
-     * say how to get out of it, the air left, what holds the lava off, what the limpets have done, the leaks' causes,
-     * a blow that slowing down still saves the hull from, the ground ahead, a cracked seal that holds, gas, a tank that
-     * is running out, and what only slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is
-     * without a place in the order.
+     * The warnings, the most urgent first: where the readout has no room for them all, on the cockpit's plate or plain
+     * beside chat, the last ones here give way ({@link CockpitHud#fitting}). What is taking the hull comes first, then
+     * drowning, the limpets' cures, which say how to get out of it, the air left, what holds the lava off, what the
+     * limpets have done, the leaks' causes, a blow that slowing down still saves the hull from, the ground ahead, a
+     * cracked seal that holds, gas, a tank that is running out, and what only slows the pod. A line is a warning
+     * ({@link Kind#ALERT}) by being here, so none is without a place in the order.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
@@ -633,6 +640,11 @@ public final class PodStatusHud {
             return kind;
         }
 
+        boolean hasKey(String key) {
+            return text.getContents() instanceof TranslatableContents contents
+                    && contents.getKey().equals(key);
+        }
+
         /** Where the line stands in {@link #URGENCY}, 0 the most urgent; a line that is no warning comes after all. */
         public int urgencyRank() {
             if (kind() != Kind.ALERT) {
@@ -673,14 +685,39 @@ public final class PodStatusHud {
         return readout;
     }
 
-    /** The readout as it is drawn: its lines and the box they cover, top left. */
-    private record Block(List<Line> lines, HudKeepClear.Rect box) {}
+    /** The readout as it is drawn: its rows and the box they cover, top left. */
+    private record Block(List<CockpitHud.Row> rows, HudKeepClear.Rect box) {}
+
+    /** What a readout beside chat is fitted from: two that are equal fit alike. */
+    private record Fit(
+            List<CockpitHud.Row> rows,
+            List<String> reads,
+            List<Integer> widths,
+            int top,
+            int floor,
+            int guiWidth,
+            Optional<HudKeepClear.Rect> altimeter,
+            HudLook look,
+            CockpitLook cockpit) {}
+
+    private record Fitted(Fit fit, Optional<Block> block) {}
+
+    private static @Nullable Fitted lastFitted;
 
     /**
-     * The plain readout on a GUI {@code guiWidth} x {@code guiHeight}: a pilot's pod and no cockpit on this GUI; empty otherwise. What is
-     * drawn and what is kept clear are this one box.
+     * The plain readout on a GUI {@code guiWidth} x {@code guiHeight}: a pilot's pod and no cockpit on this GUI; empty
+     * otherwise. What is drawn and what is kept clear are this one box. It gives way where chat's lines reach it.
      */
     private static Optional<Block> block(Minecraft client, int guiWidth, int guiHeight) {
+        return whole(client, guiWidth, guiHeight)
+                .flatMap(whole -> ChatKeepsClear.showing(client, guiHeight)
+                        .filter(whole.box()::overlaps)
+                        .map(chat -> aboveChat(client, whole.rows(), chat, guiWidth, guiHeight))
+                        .orElseGet(() -> Optional.of(whole)));
+    }
+
+    /** {@link #block} with every line, one to a row, whatever chat shows. */
+    private static Optional<Block> whole(Minecraft client, int guiWidth, int guiHeight) {
         LocalPlayer player = client.player;
         if (player == null
                 || !(player.getVehicle() instanceof PodEntity pod)
@@ -688,26 +725,120 @@ public final class PodStatusHud {
                 || CockpitHud.seated(client, guiWidth, guiHeight).isPresent()) {
             return Optional.empty();
         }
+        List<CockpitHud.Row> rows =
+                readout(player, pod).stream().map(CockpitHud.Row::of).toList();
+        return Optional.of(
+                block(client, rows, HudTop.margin(client) + HudLook.current().podStatusMargin()));
+    }
+
+    /**
+     * {@code rows} fitted to the room above {@code chat}; empty when no row fits there, which a player reaches with a
+     * window shrunk under 240 GUI pixels high, or a large top margin, and chat open. The draw, the keep-clear list and
+     * the line above the item bar all ask each frame, so the last answer is kept while its inputs stay the same.
+     */
+    private static Optional<Block> aboveChat(
+            Minecraft client, List<CockpitHud.Row> rows, HudKeepClear.Rect chat, int guiWidth, int guiHeight) {
+        // What the lines read and how wide they are too: a rebound key, or a new font, changes either without making
+        // a line unequal to the one before, and a line keeps the glyphs it was first drawn with.
+        Fit fit = new Fit(
+                rows,
+                rows.stream()
+                        .flatMap(row -> row.cells().stream())
+                        .map(cell -> cell.line().text().getString())
+                        .toList(),
+                rows.stream()
+                        .map(row -> row.width(client.font, CockpitLook.current()))
+                        .toList(),
+                HudTop.margin(client) + HudLook.current().podStatusMargin(),
+                chat.y(),
+                guiWidth,
+                BreachHud.altimeterBox(client, guiWidth, guiHeight),
+                HudLook.current(),
+                CockpitLook.current());
+        Fitted last = lastFitted;
+        if (last == null || !last.fit().equals(fit)) {
+            last = new Fitted(fit, aboveChat(client, fit));
+            lastFitted = last;
+        }
+        return last.block();
+    }
+
+    /**
+     * The altimeter hangs at the top centre: no rows are put side by side under it. Where the first row is still too
+     * long to pass it, as the one row an open chat leaves may be, the readout starts below it if chat leaves a row
+     * there.
+     */
+    private static Optional<Block> aboveChat(Minecraft client, Fit fit) {
+        if (fit.floor() - fit.top() < client.font.lineHeight) {
+            return Optional.empty();
+        }
+        Block block = fitted(client, fit, fit.top());
+        return Optional.of(fit.altimeter()
+                .filter(passed -> firstRow(client, block).overlaps(passed))
+                .map(HudKeepClear.Rect::bottom)
+                .filter(below -> below + client.font.lineHeight <= fit.floor())
+                .map(below -> fitted(client, fit, below))
+                .orElse(block));
+    }
+
+    /** The box of {@code block}'s first row alone, the one row level with the altimeter. */
+    private static HudKeepClear.Rect firstRow(Minecraft client, Block block) {
+        return new HudKeepClear.Rect(
+                "first row",
+                block.box().x(),
+                block.box().y(),
+                block.rows().getFirst().width(client.font, CockpitLook.current()),
+                client.font.lineHeight);
+    }
+
+    /** The fit's rows from {@code top} down to its floor: those that have no room give way. */
+    private static Block fitted(Minecraft client, Fit fit, int top) {
+        HudLook look = fit.look();
+        CockpitLook cockpit = fit.cockpit();
+        int pitch = CockpitHud.rowPitch(client.font);
+        int maxRows = Math.max(1, (fit.floor() - top + look.podStatusLineGap()) / pitch);
+        int across = fit.guiWidth() - 2 * look.podStatusMargin();
+        return block(
+                client,
+                CockpitHud.fitting(fit.rows(), maxRows, client.font, cockpit, row -> {
+                    int y = top + row * pitch;
+                    return fit.altimeter()
+                            .filter(box -> y < box.bottom() && box.y() < y + client.font.lineHeight)
+                            .map(box -> box.x() - cockpit.warningGap() - look.podStatusMargin())
+                            .orElse(across);
+                }),
+                top);
+    }
+
+    /** {@code rows} drawn from {@code top} down, and their box. */
+    private static Block block(Minecraft client, List<CockpitHud.Row> rows, int top) {
         HudLook look = HudLook.current();
-        List<Line> lines = readout(player, pod);
-        int widest = lines.stream()
-                .mapToInt(line -> client.font.width(line.text()))
+        CockpitLook cockpit = CockpitLook.current();
+        int widest = rows.stream()
+                .mapToInt(row -> row.width(client.font, cockpit))
                 .max()
                 .orElse(0);
-        int pitch = client.font.lineHeight + look.podStatusLineGap();
-        return Optional.of(new Block(
-                lines,
+        return new Block(
+                rows,
                 new HudKeepClear.Rect(
                         "pod readout",
                         look.podStatusMargin(),
-                        HudTop.margin(client) + look.podStatusMargin(),
+                        top,
                         widest,
-                        lines.size() * pitch - look.podStatusLineGap())));
+                        rows.size() * CockpitHud.rowPitch(client.font) - look.podStatusLineGap()));
     }
 
     /** The box the plain readout covers now on a GUI {@code guiWidth} x {@code guiHeight}; empty when not drawn. */
     public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
         return block(client, guiWidth, guiHeight).map(Block::box);
+    }
+
+    /**
+     * The box the plain readout would cover with no chat to give way to: the line above the item bar steps aside by it
+     * ({@link ActionBarStepsAside}), so it does not drop back onto the chat the readout has just made room for.
+     */
+    static Optional<HudKeepClear.Rect> wholeBox(Minecraft client, int guiWidth, int guiHeight) {
+        return whole(client, guiWidth, guiHeight).map(Block::box);
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
@@ -720,11 +851,22 @@ public final class PodStatusHud {
         if (block.isEmpty()) {
             return;
         }
-        HudLook look = HudLook.current();
         int y = block.get().box().y();
-        for (Line line : block.get().lines()) {
-            graphics.text(client.font, line.text(), block.get().box().x(), y, line.color());
-            y += client.font.lineHeight + look.podStatusLineGap();
+        CockpitLook cockpit = CockpitLook.current();
+        for (CockpitHud.Row row : block.get().rows()) {
+            int x = block.get().box().x();
+            for (CockpitHud.Cell cell : row.cells()) {
+                // What vanilla draws for a Component, asked for here so a test sees the glyphs: a Component keeps them
+                // until the language changes, and getString resolves afresh.
+                graphics.text(
+                        client.font,
+                        cell.line().text().getVisualOrderText(),
+                        x,
+                        y,
+                        cell.line().color());
+                x += cell.width(client.font, cockpit) + row.gap(cockpit);
+            }
+            y += CockpitHud.rowPitch(client.font);
         }
     }
 }

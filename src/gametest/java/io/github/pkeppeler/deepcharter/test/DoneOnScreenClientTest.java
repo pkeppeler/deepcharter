@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
@@ -27,7 +28,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * #2534: a press that worked is read on the page it was made on, in the page's own colour, where nothing else on the
- * page shows it: parts moved, a tug, a restore, salvage crates and the reserve tank. The line is not on the action bar
+ * page shows it: parts moved, a tug, a restore, salvage crates and a purchase. The line is not on the action bar
  * too, a crew mate's money does not wipe it, and the next press replaces it. A page closed before the answer comes
  * leaves it to the action bar.
  */
@@ -66,7 +67,9 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             require(line(context).contains("Left: "), "the line should say what spoil is left: " + line(context));
 
             RefusalScene.open(context, server, places.pump(), TerminalTypes.FUEL_PUMP, FuelPumpScreen.class);
-            pressSays(context, "TANK $", "Reserve Fuel Tank packed");
+            pressSays(context, "TANK $", "Reserve Fuel Tank packed. You hold 1. Use it in the pilot's seat.");
+
+            aPurchaseSaysWhatIsHeld(context, server, places);
 
             aClosedPageLeavesItToTheActionBar(context, places);
             aPageOpenedSinceThePressDoesNotSayIt(context, places);
@@ -74,6 +77,30 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             aPageOpenedSinceThePressStillSaysARefusal(context, places);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #2587: each purchase says what was packed and how many are held, and a second press replaces the line with the
+     * new count. The narrowest GUI says it whole.
+     */
+    private static void aPurchaseSaysWhatIsHeld(
+            ClientGameTestContext context, TestServerContext server, DoneScene.Places places) {
+        RefusalScene.open(context, server, places.pump(), TerminalTypes.REPAIR_STATION, RepairStationScreen.class);
+        RefusalScene.press(context, "SUPPLIES");
+        for (int held = 1; held <= 3; held++) {
+            pressSays(context, "BUY QUANTUM TELEPORTER", "Quantum Teleporter packed. You hold " + held + ".");
+        }
+        require(
+                !line(context).contains("You hold 2"),
+                "the next press should replace the line, the page says " + line(context));
+        RefusalScene.open(context, server, places.processor(), TerminalTypes.COMPANY_STORE, RepairStationScreen.class);
+        pressSays(context, "BUY HULL NANOBOTS MK 1", "Hull Nanobots MK 1 packed. You hold 1.");
+        context.runOnClient(client -> RefusalScene.screen(client).resize(320, 240));
+        DoneScene.awaitDone(context, "Hull Nanobots MK 1 packed. You hold 1.");
+        context.runOnClient(client -> RefusalScene.screen(client)
+                .resize(
+                        client.getWindow().getGuiScaledWidth(),
+                        client.getWindow().getGuiScaledHeight()));
     }
 
     /** At 320 x 240 the parts' names do not fit, so the page says the counts, and still names the pods. */

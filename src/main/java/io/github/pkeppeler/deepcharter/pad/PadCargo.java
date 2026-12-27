@@ -41,7 +41,7 @@ public final class PadCargo {
         if (Wrecks.isWreck(pod)) {
             return Optional.of("wreck");
         }
-        if (PodTowing.isTowed(pod) || !PodTowing.onCable(pod).isEmpty()) {
+        if (PodTowing.isTowed(pod) || PodTowing.isTowing(pod)) {
             return Optional.of("towing");
         }
         if (!pod.cargo().isReadable() || PodStrongbox.readable(pod).isEmpty()) {

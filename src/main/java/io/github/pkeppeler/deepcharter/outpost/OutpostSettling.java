@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Report;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Survey;
 import io.github.pkeppeler.deepcharter.outpost.VisitBreaks.Broken;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -39,6 +41,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -130,13 +133,19 @@ public final class OutpostSettling {
         boolean loaded = isLoaded(level, zone);
         // The survey and the visits share one shell, built only if something asks. The survey after the visits floods
         // afresh: a spilled heap can stand in a cell that was open air, which the shell is not told of.
-        Supplier<Shell> shell = Suppliers.memoize(() -> shell(level, outpost, zone));
-        Ledger surveyed = loaded ? ledger.withSurvey(survey(level, outpost, zone, tuning, shell)) : ledger;
+        AtomicBoolean cutShort = new AtomicBoolean();
+        Supplier<Shell> shell = Suppliers.memoize(() -> shell(outpost, zone, terrain(level, cutShort)));
+        Ledger fresh = loaded ? ledger.withSurvey(survey(level, outpost, zone, tuning, shell)) : ledger;
+        // A pocket that runs into ground on its way reads as open to the outside, so a visit would break and take from
+        // a sealed room: the survey before it stands, and the visits wait for the next sweep.
+        Ledger surveyed = cutShort.get() ? ledger : fresh;
         Ledger settled = surveyed;
         int rolled = 0;
         if (playerNear(level, outpost, tuning)) {
             settled = surveyed.withSettledTo(Math.max(surveyed.settledTo(), nowWindow));
-        } else if (surveyed.settledTo() < nowWindow) {
+        } else if (surveyed.settledTo() < nowWindow
+                // A first survey that was cut short has nothing to roll from: its windows wait for the next sweep.
+                && (surveyed.survey().isPresent() || !cutShort.get())) {
             long to = Math.min(nowWindow, surveyed.settledTo() + tuning.maxWindowsPerSweep());
             Pending visits = surveyed.survey()
                     .map(draws -> VisitRoll.roll(
@@ -151,7 +160,10 @@ public final class OutpostSettling {
             settled = surveyed.withSettledTo(to).withPending(surveyed.pending().plus(visits, tuning.pendingCap()));
         }
         if (loaded && !settled.pending().isEmpty()) {
-            settled = meet(level, outpost, zone, settled, now, tuning, shell.get());
+            Shell met = shell.get();
+            if (!cutShort.get()) {
+                settled = meet(level, outpost, zone, settled, now, tuning, met);
+            }
         }
         if (rolled > 0) {
             VisitAlerts.tell(level.getServer(), outpost);
@@ -176,7 +188,7 @@ public final class OutpostSettling {
     public static boolean isLoaded(ServerLevel level, BoundingBox zone) {
         for (int chunkX = zone.minX() >> 4; chunkX <= zone.maxX() >> 4; chunkX++) {
             for (int chunkZ = zone.minZ() >> 4; chunkZ <= zone.maxZ() >> 4; chunkZ++) {
-                if (level.getChunkSource().getChunkNow(chunkX, chunkZ) == null) {
+                if (!LoadedBlocks.isLoaded(level, chunkX, chunkZ)) {
                     return false;
                 }
             }
@@ -241,8 +253,27 @@ public final class OutpostSettling {
      * may break.
      */
     public static Shell shell(ServerLevel level, Outpost outpost, BoundingBox zone) {
+        return shell(outpost, zone, Terrain.of(level));
+    }
+
+    private static Shell shell(Outpost outpost, BoundingBox zone, Terrain terrain) {
         return OutpostShell.survey(
-                Terrain.of(level), zone, ShellTuning.DEFAULT, breakable(DepthRatings.forLayer(outpost.layer())));
+                terrain, zone, ShellTuning.DEFAULT, breakable(DepthRatings.forLayer(outpost.layer())));
+    }
+
+    /** The blocks of {@code level}, setting {@code cutShort} when a chunk that is on its way is asked for. */
+    private static Terrain terrain(ServerLevel level, AtomicBoolean cutShort) {
+        return new Terrain(level, chunk -> {
+            int chunkX = ChunkPos.getX(chunk);
+            int chunkZ = ChunkPos.getZ(chunk);
+            if (LoadedBlocks.isLoaded(level, chunkX, chunkZ)) {
+                return true;
+            }
+            if (LoadedBlocks.isOnItsWay(level, chunkX, chunkZ)) {
+                cutShort.set(true);
+            }
+            return false;
+        });
     }
 
     /**

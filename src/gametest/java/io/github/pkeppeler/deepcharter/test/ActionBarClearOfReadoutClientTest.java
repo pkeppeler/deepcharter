@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -552,11 +553,24 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         if (over.isEmpty() && width == SMALLEST_WIDTH) {
             return List.of(where + "the line found a place clear of " + chat + ", so its backing is not tried");
         }
-        List<HudKeepClear.Rect> rects = HudKeepClear.rects(client, width, height);
+        // The backing is one box behind every row, so it starts past any part level with any of them. The crosshair is
+        // left of the line once the plain readout has given way to chat (#2588) and the line holds its place.
+        List<HudKeepClear.Rect> rects = PlaceMarker.gauges(client, width, height, (c, w, h, into) -> {});
+        int top = bar.stream().mapToInt(row -> rect(row).y()).min().orElseThrow();
+        int bottom = bar.stream().mapToInt(row -> rect(row).bottom()).max().orElseThrow();
         return over.stream()
                 .filter(row -> frame.fills().stream()
                         .noneMatch(fill -> fill.color() >>> 24 == 0xFF
-                                && fill.box().x() <= beside(rects, rect(row), 0)
+                                && fill.box().x()
+                                        <= beside(
+                                                rects,
+                                                new HudKeepClear.Rect(
+                                                        "rows",
+                                                        rect(row).x(),
+                                                        top,
+                                                        rect(row).width(),
+                                                        bottom - top),
+                                                0)
                                 && fill.box().right() >= Math.min(chat.right(), before(rects, rect(row), width))
                                 && fill.box().y() <= row.box().y()
                                 && fill.box().bottom() >= row.box().bottom()))

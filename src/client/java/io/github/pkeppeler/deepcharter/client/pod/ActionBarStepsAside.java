@@ -150,12 +150,15 @@ public final class ActionBarStepsAside {
      */
     private static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight, Component line) {
         // The readout first: with none, which is every line on foot, there is nothing more to work out.
-        Optional<HudKeepClear.Rect> readout =
-                CockpitHud.plate(client, guiWidth, guiHeight).or(() -> PodStatusHud.box(client, guiWidth, guiHeight));
+        Optional<HudKeepClear.Rect> plate = CockpitHud.plate(client, guiWidth, guiHeight);
+        Optional<HudKeepClear.Rect> readout = plate.or(() -> PodStatusHud.box(client, guiWidth, guiHeight));
         if (readout.isEmpty()) {
             held = null;
             return Optional.empty();
         }
+        // Whether the line's place is taken goes by the whole readout: where it has given way, chat is there.
+        HudKeepClear.Rect taken = plate.or(() -> PodStatusHud.wholeBox(client, guiWidth, guiHeight))
+                .orElseThrow();
         HudKeepClear.Rect own = new HudKeepClear.Rect(
                 "action bar",
                 (guiWidth - client.font.width(line)) / 2 - BACKDROP,
@@ -167,7 +170,7 @@ public final class ActionBarStepsAside {
                 && kept.guiWidth() == guiWidth
                 && kept.guiHeight() == guiHeight
                 && kept.line().equals(line);
-        if (!same && !own.overlaps(readout.get())) {
+        if (!same && !own.overlaps(taken)) {
             held = null;
             return Optional.empty();
         }
@@ -178,7 +181,7 @@ public final class ActionBarStepsAside {
             return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), chat, avoid));
         }
         held = null;
-        if (!own.overlaps(readout.get())) {
+        if (!own.overlaps(taken)) {
             return Optional.empty();
         }
         Search search = new Search(line, guiWidth, guiHeight, List.copyOf(avoid), chat, readout.get());

@@ -10,12 +10,14 @@ import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import java.util.Map;
 import java.util.Objects;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
@@ -49,6 +51,13 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
         state.steady = drifter.steady(partialTick);
         state.burst = drifter.burstAge(partialTick);
         super.extractRenderState(drifter, state, partialTick);
+        if (state.variant.turnsToNoise()) {
+            // GeckoLib takes the body's yaw as it is at the tick, which steps; a husk is not ticked, and turns no more.
+            float turned = state.burst > 0f ? 1f : partialTick;
+            ((GeoRenderState) state)
+                    .addGeckolibData(
+                            DataTickets.ENTITY_BODY_YAW, Mth.rotLerp(turned, drifter.yBodyRotO, drifter.yBodyRot));
+        }
         light(state);
     }
 
@@ -78,6 +87,15 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
 
     private DrifterAssets.Motions motionsOf(DrifterRenderState state) {
         return Objects.requireNonNull(motions.get(state.variant), "read for each form");
+    }
+
+    /** Lets out the puffs of a burst, each from the bone it names. */
+    @Override
+    public void preRenderPass(RenderPassInfo<DrifterRenderState> pass, SubmitNodeCollector collector) {
+        super.preRenderPass(pass, collector);
+        if (pass.renderState().burst > 0f) {
+            DrifterPuffs.burst(pass, motionsOf(pass.renderState()).burst());
+        }
     }
 
     /** Lays the swell and the burst over the pose of the loops. */

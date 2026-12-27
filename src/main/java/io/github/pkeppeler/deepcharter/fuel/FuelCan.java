@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Locale;
@@ -261,7 +262,8 @@ public final class FuelCan {
         if (affordable < 1) {
             return Optional.of(Component.translatable("message.deepcharter.fuel.cannot_pay", Money.format(price)));
         }
-        int sold = (int) Math.min((long) Math.ceil(room - NOTHING), affordable);
+        long wanted = (long) Math.ceil(room - NOTHING);
+        int sold = (int) Math.min(wanted, affordable);
         Optional<CharterRefusal> refusal = Charters.spend(
                 context.server(), charter.get(), FuelPrices.LITRE.price(sold, OutpostRates.fuelFactor(level, y)));
         if (refusal.isPresent()) {
@@ -269,6 +271,15 @@ public final class FuelCan {
         }
         setLitres(can.get(), litres(can.get()) + Math.min(sold, room));
         level.playSound(null, context.pos(), DeepSound.FUEL_REFUEL.event(), SoundSource.BLOCKS, 1f, 1f);
+        // Said for every fill: with a second can that has room the button stays FILL CAN.
+        Terminals.say(
+                player,
+                Component.translatable(
+                        sold < wanted
+                                ? "message.deepcharter.fuel.can_filled_short"
+                                : "message.deepcharter.fuel.can_filled",
+                        shown(litres(can.get())),
+                        FuelTuning.DEFAULT.can().shownLitres()));
         return Optional.empty();
     }
 }

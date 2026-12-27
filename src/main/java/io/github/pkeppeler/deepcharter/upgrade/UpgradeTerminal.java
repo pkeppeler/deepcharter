@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -55,8 +56,22 @@ public final class UpgradeTerminal {
 
     private UpgradeTerminal() {}
 
+    /** The ware id of a track's rows. */
+    public static String ware(ComponentTrack track) {
+        return "track:" + track.id();
+    }
+
     static void register() {
         TerminalActions.registerOnPod(TerminalTypes.UPGRADE_TERMINAL, BUY, UpgradeTerminal::runBuy);
+        for (ComponentTrack track : ComponentTrack.values()) {
+            // Only map memory's line quotes the key; a line with no placeholder ignores it.
+            TerminalWares.register(
+                    TerminalTypes.UPGRADE_TERMINAL,
+                    BUY,
+                    ware(track),
+                    "screen.deepcharter.upgrade.about." + track.id(),
+                    Component.keybind("key.deepcharter.scanner_view"));
+        }
         TerminalFeatures.register(TerminalTypes.UPGRADE_TERMINAL, UpgradeView.STREAM_CODEC, UpgradeTerminal::view);
         PodPick.register(
                 TerminalTypes.UPGRADE_TERMINAL,
