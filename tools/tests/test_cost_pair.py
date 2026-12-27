@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -46,9 +47,22 @@ def layer1(*values, reference=0.05):
     return [{L1: v, REF: reference} for v in values]
 
 
-def judge(base, branch, reach=None, full=None, **kwargs):
+def judge(base, branch, reach=None, full=None, new=(), **kwargs):
     """The judge's verdict where every band of the branch is reached, so its pairs' runs started every world."""
-    return c.judge(base, branch, reach or {band: (True, "") for band in branch.bands()}, full, **kwargs)
+    return c.judge(base, branch, reach or {band: (True, "") for band in branch.bands()}, full, new, **kwargs)
+
+
+def lacks(base, branch, reach, full, new=()):
+    return c.missing_runs(base, branch, reach, full, new)
+
+
+# Where layer 1 is new, the pairs hold layer 2 and the reference alone.
+OLD = [{L2: 0.06, REF: 0.05}] * 10
+WITH_NEW = {L1: (True, ""), L2: (True, "")}
+
+
+def old_pairs():
+    return pool("a", OLD), pool("b", OLD)
 
 
 def bands(layer_1, layer_2=0.06, reference=0.05):
@@ -144,10 +158,20 @@ class CostPairTest(unittest.TestCase):
         with self.assertRaisesRegex(c.Unjudged, "campaign_layer_1 is 192 rows in the base and 208 in the branch"):
             judge(pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 10), heights=taller))
 
-    def test_a_band_the_branch_lost_is_not_judged(self):
-        base = pool("a", [{L1: 0.06, "campaign_layer_2": 0.08, REF: 0.05}] * 10)
-        with self.assertRaisesRegex(c.Unjudged, "no readings of campaign_layer_2"):
-            judge(base, pool("b", layer1(*[0.06] * 10)))
+    def test_a_world_that_one_tree_alone_ran_in_a_pair_is_not_judged(self):
+        both, one = [bands(0.06)] * 10, layer1(*[0.06] * 10)
+        # The reach names no layer 2, or names it as new: neither lets pairs through that ran other worlds.
+        for base, branch in ((one, both), (both, one), (both, [*both[:9], one[0]])):
+            for new in ((), (L2,)):
+                with self.subTest(base=len(base[-1]), branch=len(branch[-1]), new=new), self.assertRaisesRegex(
+                    c.Unjudged, r"pair (1|10) ran campaign_layer_2, campaign_layer_2_floor in one tree alone"
+                ):
+                    judge(pool("a", base), pool("b", branch), {L1: (True, "")}, full(*[1.0] * 10), new)
+
+    def test_a_pair_that_ran_its_worlds_in_two_orders_is_not_judged(self):
+        turned = [{REF: 0.05, L1: 0.06}] * 10
+        with self.assertRaisesRegex(c.Unjudged, "pair 1 ran its worlds in another order in each tree"):
+            judge(pool("a", layer1(*[0.06] * 10)), pool("b", turned))
 
     def test_a_branch_without_the_reference_is_not_judged(self):
         bare = [{L1: 0.06}] * 10
@@ -171,14 +195,6 @@ class CostPairTest(unittest.TestCase):
         mixed = readings("a", layer1(*[0.06] * 3)) + readings("x", layer1(*[0.06] * 3))
         with self.assertRaisesRegex(c.Unjudged, "2 trees"):
             c.Pool("base", mixed)
-
-    def test_a_new_band_is_held_to_the_reference_bar(self):
-        base = pool("a", [{REF: 0.05}] * 10)
-        lines, over = judge(base, pool("b", layer1(*[0.05] * 10)))
-        self.assertFalse(over)
-        self.assertIn("campaign_layer_1: new band", lines[0])
-        _, over = judge(base, pool("b", layer1(*[0.06] * 10)))
-        self.assertTrue(over)
 
     def test_the_lower_bound_takes_the_t_of_ten_or_more_runs(self):
         values = [1.0, 1.2] * 6
@@ -241,11 +257,11 @@ class CostPairTest(unittest.TestCase):
             taken = len(runs.runs) if runs else 0
             with self.assertRaisesRegex(c.Unjudged, f"holds {taken} of the 3 .*campaign_layer_1.*cost-pair.sh --resume"):
                 judge(*short, SHORT, runs)
-            self.assertEqual(c.missing_runs(*short, SHORT, runs), 3 - taken)
-        self.assertEqual(c.missing_runs(*short, SHORT, full(1.2, 1.2, 1.2)), 0)
+            self.assertEqual(lacks(*short, SHORT, runs), 3 - taken)
+        self.assertEqual(lacks(*short, SHORT, full(1.2, 1.2, 1.2)), 0)
         # Pairs that started every world are full-list runs themselves.
         every = pool("a", [bands(0.06)] * 10), pool("b", [bands(0.06)] * 10)
-        self.assertEqual(c.missing_runs(*every, SHORT, None), 0)
+        self.assertEqual(lacks(*every, SHORT, None), 0)
         self.assertFalse(judge(*every, SHORT)[1])
 
     def test_three_runs_settle_the_ceiling_only_when_each_is_under_it(self):
@@ -256,7 +272,7 @@ class CostPairTest(unittest.TestCase):
         self.assertLess(c.lower_bound(dear), c.CEILING)
         for taken, missing in ((dear, 7), ((1.2, 1.2, 1.41), 7), ((1.2,) * 4, 6), ((1.2,) * 9, 1)):
             with self.subTest(taken=taken):
-                self.assertEqual(c.missing_runs(*short, SHORT, full(*taken)), missing)
+                self.assertEqual(lacks(*short, SHORT, full(*taken)), missing)
                 with self.assertRaisesRegex(c.Unjudged, f"holds {len(taken)} of the 10 runs of every world"):
                     judge(*short, SHORT, full(*taken))
         # A band truly 5% over its ceiling, its runs scattering by 5%, is over on the ten, as it was before #2516.
@@ -267,11 +283,56 @@ class CostPairTest(unittest.TestCase):
         self.assertFalse(judge(*short, SHORT, full(1.41, *[1.2] * 9))[1])
 
     def test_a_new_band_is_held_to_its_bar_on_the_full_list_runs(self):
-        base, branch = pool("a", [{REF: 0.05}] * 10), pool("b", layer1(*[0.05] * 10))
-        self.assertFalse(judge(base, branch, SHORT, full(1.1, 1.1, 1.1))[1])
-        self.assertTrue(judge(base, branch, SHORT, full(*[1.2] * 10))[1])
-        # No paired rule stands behind the bar: one run of three over it asks for the ten.
-        self.assertEqual(c.missing_runs(base, branch, SHORT, full(1.1, 1.1, 1.16)), 7)
+        pairs = old_pairs()
+
+        def verdict(*ratios):
+            return judge(*pairs, WITH_NEW, full(*ratios), (L1,))
+
+        lines, over = verdict(*[1.1] * 10)
+        self.assertFalse(over)
+        self.assertIn("campaign_layer_1: new band, tall_layer ratio over 10 runs of every world 1.100x", lines[0])
+        self.assertIn("at least 1.100x of 1.15x (within)", lines[0])
+        self.assertIn("campaign_layer_2: 1.000x the base", lines[1])
+        lines, over = verdict(*[1.2] * 10)
+        self.assertTrue(over)
+        self.assertIn("of 1.15x (over)", lines[0])
+        # Three runs settle it when each is at or under the bar, as they do a ceiling; one over it asks for the ten.
+        lines, over = verdict(1.1, 1.1, 1.14)
+        self.assertFalse(over)
+        self.assertIn("each at most 1.140x of 1.15x (within)", lines[0])
+        for ratios, more in (((), 3), ((1.1, 1.1), 1), ((1.1, 1.1, 1.14), 0), ((1.1, 1.1, 1.16), 7), ((1.1,) * 9, 1)):
+            with self.subTest(ratios=ratios):
+                self.assertEqual(lacks(*pairs, WITH_NEW, full(*ratios) if ratios else None, (L1,)), more)
+        with self.assertRaisesRegex(c.Unjudged, "holds 3 of the 10 runs"):
+            verdict(1.1, 1.1, 1.16)
+
+    def test_a_ceilings_entry_holds_a_new_band_too(self):
+        pairs = old_pairs()
+
+        def new_band(ratio):
+            lines, over = judge(*pairs, WITH_NEW, full(*[ratio] * 10), (L1,))
+            return lines[0], over
+
+        with mock.patch.dict(c.CEILINGS, {L1: 1.5}):
+            line, over = new_band(1.45)
+            self.assertFalse(over)
+            self.assertIn("at least 1.450x of 1.50x (within)", line)
+            self.assertTrue(new_band(1.55)[1])
+        # With no entry a new band is held to the bar, and a band of both trees to the ceiling.
+        line, over = new_band(1.2)
+        self.assertTrue(over)
+        self.assertIn("of 1.15x (over)", line)
+        self.assertEqual([c.ceiling_of(b, (L1,)) for b in (L1, L2, "campaign_layer_3")], [c.BAR, 1.837, c.CEILING])
+
+    def test_a_new_band_is_only_one_the_caller_names_and_the_pairs_lack(self):
+        # A band of both trees that was left out of the pairs would pass as new without its paired rule.
+        with self.assertRaisesRegex(c.Unjudged, "reaches campaign_layer_1, which the pools do not hold"):
+            judge(*old_pairs(), WITH_NEW, full(*[1.0] * 10))
+        with self.assertRaisesRegex(c.Unjudged, "campaign_layer_1 is called new, and the base's runs hold it"):
+            judge(pool("a", [bands(0.05)] * 10), pool("b", [bands(0.05)] * 10), WITH_NEW, None, (L1,))
+        # Full-list runs without the new band are not runs of every world.
+        with self.assertRaisesRegex(c.Unjudged, "did not start campaign_layer_1, campaign_layer_1_floor"):
+            judge(*old_pairs(), WITH_NEW, pool("b", OLD, start=100), (L1,))
 
     def test_full_list_runs_that_are_not_what_they_say_are_refused(self):
         short = pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 10))
@@ -292,9 +353,9 @@ class CostPairTest(unittest.TestCase):
 
     def test_pairs_that_cannot_be_judged_ask_for_no_full_list_run(self):
         with self.assertRaisesRegex(c.Unjudged, "8 pairs"):
-            c.missing_runs(pool("a", layer1(*[0.06] * 8)), pool("b", layer1(*[0.06] * 8)), SHORT, None)
+            lacks(pool("a", layer1(*[0.06] * 8)), pool("b", layer1(*[0.06] * 8)), SHORT, None)
         with self.assertRaisesRegex(c.Unjudged, "reaches campaign_layer_2"):
-            c.missing_runs(pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 10)), {L2: (True, "")}, None)
+            lacks(pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 10)), {L2: (True, "")}, None)
 
     def test_a_mean_near_the_limit_says_so_and_what_would_settle_it(self):
         base = pool("a", layer1(*[0.06] * 10))
@@ -364,6 +425,14 @@ class CostPairTest(unittest.TestCase):
             self.assertEqual(run("--missing", a, a, str(reach), full_a), (0, "0\n"))
             self.assertEqual(run("--missing", a, absent, str(reach), full_a)[0], 2)
             self.assertEqual(run(a, b)[0], 2)
+            # The words after the pools name the new bands.
+            old = write("old", readings("a", OLD))
+            reach.write_text("campaign_layer_1\treached\tnew\ncampaign_layer_2\treached\tany\n", encoding="utf-8")
+            ten = write("ten", full(*[1.1] * 10, tree="a").readings)
+            self.assertEqual(run("--missing", old, old, str(reach), absent, L1), (0, "3\n"))
+            status, out = run(old, old, str(reach), ten, L1)
+            self.assertEqual(status, 0)
+            self.assertIn("campaign_layer_1: new band", out)
 
 
 if __name__ == "__main__":
