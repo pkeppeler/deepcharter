@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -77,7 +79,7 @@ public class TugDockingTest {
     private record Bay(ServerLevel level, PodEntity tug, Vec3 slot) {}
 
     /** The pilot boards a launched tug on the bay's floor: told at once, it docks exactly the wait later. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aTugDocksTheWholeWaitAfterItsPilotIsTold(GameTestHelper helper) {
         MockPlayer[] pilot = {null};
         Bay[] bay = {null};
@@ -97,7 +99,7 @@ public class TugDockingTest {
     }
 
     /** A tug that leaves the bay and comes back before its wait is over is told again, and waits again in full. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void leavingTheBayStartsTheWaitAgain(GameTestHelper helper) {
         MockPlayer[] pilot = {null};
         Bay[] bay = {null};
@@ -147,7 +149,7 @@ public class TugDockingTest {
      * A launched tug in the bay with nobody aboard does not dock; a player who boards it there is told and it docks the
      * whole wait after that.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void anEmptyTugWaitsForAPlayerToBoard(GameTestHelper helper) {
         MockPlayer[] pilot = {null};
         Bay[] bay = {null};
@@ -189,19 +191,19 @@ public class TugDockingTest {
      * A tug whose working Mole is stuck out of the cable's reach waits in the bay, says so once and leaves it where it
      * is; it docks once the tow is back in reach (#2578).
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aTugWithAStuckMoleWaitsAndDocksOnceItIsBack(GameTestHelper helper) {
         waitWithAStuckTow(helper, "tug-laggard", false, Stuck::bring);
     }
 
     /** As the other, for a wreck, which docks once the cable is off it (#2578). */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aTugWithAStuckWreckWaitsAndDocksOnceItIsUnhooked(GameTestHelper helper) {
         waitWithAStuckTow(helper, "tug-wreck-laggard", true, stuck -> PodTowing.detach(stuck.towed()));
     }
 
     /** A tower whose tow is out of its reach still has it: it cannot hook a second pod (#2578). */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aTugWithAStuckTowCannotHookASecondPod(GameTestHelper helper) {
         BlockPos anchor = anchor(helper);
         ServerLevel level = server(helper).overworld();
@@ -239,7 +241,7 @@ public class TugDockingTest {
     }
 
     /** A tug that is lost lets go of a tow far outside the cable's reach (#2578). */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aLostTugLetsGoOfATowThatLagsFarBehind(GameTestHelper helper) {
         BlockPos anchor = anchor(helper);
         ServerLevel level = server(helper).overworld();
@@ -261,7 +263,7 @@ public class TugDockingTest {
      * A pod saved on a cable to a tug that is gone, as an older build could leave it, is freed by a click with the
      * cable (#2578).
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aPodLeftOnACableToAGoneTugIsFreedByTheCable(GameTestHelper helper) {
         BlockPos anchor = anchor(helper);
         ServerLevel level = server(helper).overworld();
@@ -269,6 +271,9 @@ public class TugDockingTest {
             Bay bay = launchedTug(helper, level, anchor);
             PodEntity towed = towBehind(helper, level, bay, false);
             bay.tug().discard();
+            // A tug that goes lets go of it now: put back the cable that build left.
+            Versioned.modifyOrThrow(
+                    towed, PodTowing.STATE, state -> new PodTowing.State(Optional.of(UUID.randomUUID())));
             MockPlayer person = MockPlayers.join(
                     server(helper), "tug-orphan", level, towed.position().add(0, 0, 2));
             person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
@@ -284,7 +289,7 @@ public class TugDockingTest {
     }
 
     /** A tug coming down with a stuck tow says nothing while it is in the air, and says it once it lands (#2578). */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aStuckTowIsNotSaidUntilTheTugHasLanded(GameTestHelper helper) {
         int[] airborne = {0};
         int[] landed = {0};
@@ -308,7 +313,9 @@ public class TugDockingTest {
      * While the tug waits on the ground the line comes again every ten seconds, with one chime for the stay; a pilot
      * who gets off and on again is told afresh (#2578).
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2 * REPEAT + RUN_TICKS)
+    @GameTest(
+            environment = SharedEnvironments.TOWN_BAY,
+            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2 * REPEAT + RUN_TICKS)
     public void aStuckTowIsSaidAgainEveryTenSecondsAndChimesOncePerStay(GameTestHelper helper) {
         int off = REPEAT + 20;
         stuckTug(helper, "tug-repeat", false, 0, (stuck, age) -> {
@@ -335,7 +342,7 @@ public class TugDockingTest {
      * A tow that falls out of reach during the dock's wait stops it: the pilot is told again each time it falls out,
      * and once it is back the whole wait starts over (#2578).
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aTowThatFallsOutDuringTheWaitStartsItOver(GameTestHelper helper) {
         int[] fell = {0};
         long[] toldAt = {-1};
@@ -382,7 +389,7 @@ public class TugDockingTest {
     }
 
     /** A tug that leaves the bay with its tow stuck and comes back is told again, with the chime (#2578). */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aSecondVisitWithAStuckTowIsToldAgain(GameTestHelper helper) {
         stuckTug(helper, "tug-second-visit", false, 0, (stuck, age) -> {
             stuck.hold();
@@ -401,7 +408,7 @@ public class TugDockingTest {
     }
 
     /** A tow in another level does not hold the tug: it docks on time and the tow comes off the cable (#2578). */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aTowInAnotherLevelDoesNotHoldTheTug(GameTestHelper helper) {
         BlockPos anchor = anchor(helper);
         ServerLevel level = server(helper).overworld();
@@ -438,6 +445,11 @@ public class TugDockingTest {
                 expect(helper, lines(pilot[0], TOW_STUCK) == 0, "a tow in another level was said to be stuck");
                 expect(helper, !PodTowing.isTowed(tow[0]), "the tow in the other level is still on the cable");
                 expect(helper, tow[0].level() == below, "the tow was brought out of its level");
+                expect(
+                        helper,
+                        lines(pilot[0], "deepcharter.hangar.tug_docked") == 1
+                                && lines(pilot[0], "deepcharter.hangar.tug_docked_empty") == 0,
+                        "the pilot was not told that the cable is let go");
                 end(pilot, bay);
                 helper.succeed();
             }
@@ -445,7 +457,7 @@ public class TugDockingTest {
     }
 
     /** A pilot told the tug is over the bay who then gets off leaves it to dock, as before (#2578). */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aTugItsPilotLeftDuringTheWaitStillDocks(GameTestHelper helper) {
         MockPlayer[] pilot = {null};
         Bay[] bay = {null};
@@ -465,7 +477,7 @@ public class TugDockingTest {
     }
 
     /** A Mole whose own tow is stuck still has it: a click with the cable does not pick it (#2578). */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
     public void aCableClickOnAMoleWithAStuckTowDoesNotPickIt(GameTestHelper helper) {
         BlockPos anchor = anchor(helper);
         ServerLevel level = server(helper).overworld();
@@ -696,6 +708,8 @@ public class TugDockingTest {
         Vec3 slot = Hangar.freeSlot(level, anchor, Chassis.TUG)
                 .orElseThrow(() -> failure(helper, "the bay has no free place for a tug"));
         PodEntity tug = TestEntities.create(PodRegistry.TUG, level);
+        // A test that times out runs no end(), and its tug would hold the place for the rest of the run.
+        TestCleanups.onFinish(helper, tug::discard);
         tug.setPos(slot);
         level.addFreshEntity(tug);
         PodTug.markLaunched(tug);

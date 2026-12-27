@@ -101,6 +101,8 @@ final class TestSiteTable {
         claim("BoltDriverTest", 1, 4509, 4530, 7396, 7404);
         claim("BoltDriverTest", 1, 3261, 3314, 7396, 7404);
         claim("BoltDriverTest", 1, 4605, 4632, 7396, 7404);
+        claim("BoltDriverTest", 1, 4797, 4818, 7396, 7404);
+        claim("BoltDriverTest", 1, 4861, 4882, 7396, 7404);
         row("BoltDriverTest", 1, 4349, 4370, 32, 4, 7396, 7404);
 
         claim("BreachCrossingTest", 1, 1199, 1201, 1199, 1201);
@@ -117,6 +119,8 @@ final class TestSiteTable {
         row("BreachCrustMoversTest", 4, 31040, 31056, 32, 10, 31168, 31184);
         claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31174, 31178);
 
+        claim("CampaignCrossingTest", 1, 21200, 21215, 21200, 21215);
+        claim("CampaignCrossingTest", 2, 21200, 21215, 21200, 21215);
         claim("CampaignCrossingTest", 1, 21395, 21404, 21395, 21404);
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
 
@@ -198,6 +202,8 @@ final class TestSiteTable {
         claim("DrifterTest", 0, 9216, 9232, 9728, 9744);
         claim("DrifterTest", 0, 9216, 9232, 9792, 9808);
         claim("DrifterTest", 0, 9216, 9232, 9856, 9872);
+        claim("DrifterTest", 0, 9216, 9232, 9920, 9936);
+        claim("DrifterTest", 0, 9216, 9232, 9984, 10000);
         claim("DrifterTest", 1, 25992, 26015, 25992, 26015);
         claim("DrifterTest", 4, 25992, 26015, 25992, 26015);
 
@@ -468,6 +474,8 @@ final class TestSiteTable {
         claim("OutpostNoiseSweepTest", 1, 12976, 13023, 9472, 9519);
 
         claim("OutpostRiskLineTest", UNBUILT, 6823, 6833, 7395, 7405);
+
+        claim("OutpostLateGroundTest", 1, 15344, 15391, 9584, 9615);
 
         claim("OutpostSettlingReloadTest", 1, 10353, 10383, 9585, 9615);
 
@@ -870,6 +878,8 @@ final class TestSiteTable {
         exempt("HangarPodReachTest", spawn);
         claim("HangarHatchTest", 0, 170000, 170031, 170000, 170015);
         claim("CrashedLanderTest", 0, 172019, 172133, 171000, 171128);
+        claim("LateStalkTest", 0, 401600, 401631, 401600, 401615);
+        claim("LoadedBlocksTest", 1, 400000, 400015, 400000, 400015);
         exempt("HaulRoadLampReachTest", spawn);
         exempt("HaulRoadSalvageTest", "sets a pad in campaign_sample's yard and restores it within the one tick");
         exempt("HaulRoadToolboxTest", spawn);
@@ -893,6 +903,9 @@ final class TestSiteTable {
                 "stands on the Haul Road the colony built, west of the pad, in batches of its own, and discards what it"
                         + " makes");
         exempt("TugDockingTest", spawn);
+        exempt("TowOutOfSightTest", spawn);
+        claim("TowOutOfSightTest", 0, 172000, 172015, 172000, 172015);
+        claim("TowOutOfSightTest", 0, 172000, 172015, 172320, 172335);
         exempt("ServiceApronTest", spawn);
         String structure =
                 "stages at its own GameTest structure, which the runner places at a different spot of the world per run";

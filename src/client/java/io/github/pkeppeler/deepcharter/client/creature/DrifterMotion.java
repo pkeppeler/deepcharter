@@ -4,6 +4,7 @@ import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import net.minecraft.util.Mth;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A motion that follows the drifter's own state and not a clock: its swell and its burst (#1212). GeckoLib plays the
@@ -52,18 +54,47 @@ final class DrifterMotion {
         }
     }
 
+    /** A moment at which the client lets out a puff of spores, in seconds, and the bone it leaves by. */
+    record Puff(float time, String bone) {}
+
     private record Bone(Optional<Track> rotation, Optional<Track> position, Optional<Track> scale) {}
 
     private final float length;
     private final Map<String, Bone> bones = new LinkedHashMap<>();
+    private final List<Puff> puffs;
 
-    /** Reads {@code animation}, one motion of a form's file. */
-    DrifterMotion(JsonObject animation) {
+    /** Reads {@code animation}, one motion of a form's file; {@code name} says which, for what is wrong with it. */
+    DrifterMotion(String name, JsonObject animation) {
         length = animation.get("animation_length").getAsFloat();
-        animation.getAsJsonObject("bones").asMap().forEach((name, channels) -> {
+        animation.getAsJsonObject("bones").asMap().forEach((bone, channels) -> {
             JsonObject held = channels.getAsJsonObject();
-            bones.put(name, new Bone(track(held, "rotation"), track(held, "position"), track(held, "scale")));
+            bones.put(bone, new Bone(track(held, "rotation"), track(held, "position"), track(held, "scale")));
         });
+        puffs = puffs(name, animation.getAsJsonObject("particle_effects"));
+    }
+
+    /** The puffs among {@code effects}; an effect of another kind is not ours to play. */
+    private static List<Puff> puffs(String name, @Nullable JsonObject effects) {
+        if (effects == null) {
+            return List.of();
+        }
+        List<Puff> held = new ArrayList<>();
+        effects.asMap().forEach((moment, value) -> {
+            if (!value.isJsonObject()) {
+                throw new IllegalStateException(
+                        "The particle effect at " + moment + " of " + name + " is not one effect: " + value);
+            }
+            JsonObject effect = value.getAsJsonObject();
+            if (effect.has("effect") && effect.get("effect").getAsString().equals("puff")) {
+                if (!effect.has("locator")) {
+                    throw new IllegalStateException(
+                            "The puff at " + moment + " of " + name + " has no locator: the bone it leaves by");
+                }
+                held.add(
+                        new Puff(Float.parseFloat(moment), effect.get("locator").getAsString()));
+            }
+        });
+        return List.copyOf(held);
     }
 
     private static Optional<Track> track(JsonObject channels, String name) {
@@ -88,6 +119,13 @@ final class DrifterMotion {
     /** Its length in seconds. */
     float length() {
         return length;
+    }
+
+    /** The puffs of the motion after {@code from} and up to {@code to}, in seconds. */
+    List<Puff> puffs(float from, float to) {
+        return puffs.stream()
+                .filter(puff -> puff.time > from && puff.time <= to)
+                .toList();
     }
 
     /** The form's light at {@code time} in seconds. */
