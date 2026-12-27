@@ -307,6 +307,7 @@ public final class ColumnCost {
             wallBefore = System.nanoTime();
             gcMsBefore = gcMillis();
             gcCountBefore = gcCollections();
+            StageClock.reset();
             forEachChunk(chunk -> FarChunks.force(helper, found, chunk[0], chunk[1]));
         }
 
@@ -322,6 +323,9 @@ public final class ColumnCost {
             double wallMs = (System.nanoTime() - wallBefore) / 1e6;
             double gcMs = gcMillis() - gcMsBefore;
             int gcCount = (int) (gcCollections() - gcCountBefore);
+            if (measured) {
+                StageClock.report(world, round, columns, cpuMs, gcMs);
+            }
             double heapMb = smoke ? 0 : (usedHeap() - heapBefore) / (1024.0 * 1024.0);
             forEachChunk(chunk -> FarChunks.release(helper, level.get(), chunk[0], chunk[1]));
             return new Measurement(
