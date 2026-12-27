@@ -191,6 +191,20 @@ public class HardRockTest {
                         hint);
             }
             pod[0].discard();
+            // On foot the crosshair reaches the rock, and the readout tells anybody.
+            Optional<Component> onFoot = BlockReadouts.SHARED
+                    .readout(rock.defaultBlockState(), level, feet.below(3), pilot.player())
+                    .orElseThrow()
+                    .hint();
+            expect(
+                    helper,
+                    pilot.player().getVehicle() == null
+                            && onFoot.filter(line -> is(line, "hint.deepcharter.hard_rock"))
+                                            .isPresent()
+                                    == HardRock.is(rock.defaultBlockState()),
+                    "the readout of %s on foot says %s",
+                    rock,
+                    onFoot);
             helper.succeed();
         });
     }

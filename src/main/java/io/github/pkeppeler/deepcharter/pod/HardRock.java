@@ -42,7 +42,7 @@ public final class HardRock {
 
     static void init() {
         BlockReadouts.SHARED.addHint((state, level, pos, viewer) ->
-                viewer.getVehicle() instanceof PodEntity pod && slows(state, drillTier(pod)) > 1
+                is(state) && !(viewer.getVehicle() instanceof PodEntity pod && slows(state, drillTier(pod)) == 1)
                         ? Optional.of(hint())
                         : Optional.empty());
     }
@@ -61,7 +61,10 @@ public final class HardRock {
         return PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
     }
 
-    /** What the readout says of the rock to a crew that looks at it from a pod whose drill is too weak for it. */
+    /**
+     * What the readout says of the rock to a person on foot, and to a crew whose drill is too weak for it. From a seat
+     * the crosshair rests on the pod itself, so there the lines of {@link #grind} say it.
+     */
     private static Component hint() {
         HardRockTuning tuning = HardRockTuning.DEFAULT;
         return Component.translatable("hint.deepcharter.hard_rock", tuning.drillTier(), tuning.slower());

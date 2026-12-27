@@ -1,9 +1,12 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.layer.BlockReadoutHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.layer.BlockReadouts.Readout;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -13,6 +16,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MineTour;
@@ -21,6 +25,8 @@ import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Set;
@@ -35,6 +41,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * Evidence scenario "lattice-crew" (#2563): what a crew in a Badger reads and sees on its way into layer 5. The drill's
@@ -45,6 +52,9 @@ import net.minecraft.world.level.block.Blocks;
 public class LatticeCrewScenario extends EvidenceScenario {
     private static final int COLUMN = 1000;
     private static final int SEARCH = 48;
+    /** The most rows of rock dug through between the water and the crust. */
+    private static final int MOST_ROCK = 60;
+
     /** Rows of the shaft under the breach. */
     private static final int DROP = 16;
 
@@ -65,8 +75,9 @@ public class LatticeCrewScenario extends EvidenceScenario {
             awaitWorld(context);
             TestServerContext server = singleplayer.getServer();
             drillPage(context, server);
-            BlockPos breach = theBreachFromBelow(context, singleplayer);
+            BlockPos breach = openTheBreach(context, singleplayer);
             dropAndDrill(context, singleplayer, breach);
+            theBreachFromBelow(context, singleplayer, breach);
             theMap(context, singleplayer, tour, breach);
             oresByALamp(context, singleplayer);
         }
@@ -82,8 +93,13 @@ public class LatticeCrewScenario extends EvidenceScenario {
             badger.setPos(player.position().add(0, 0, 5));
             world.overworld().addFreshEntity(badger);
             ScannerPods.fit(world, player, badger, ComponentTrack.DRILL, 4);
+            // Each layer's transmission would cover the stills.
+            TransmissionCatalog.all()
+                    .forEach(sent -> TransmissionData.get(world).fire(RefusalScene.charter(world), sent));
             return at;
         });
+        // tick-wait: the notes of the steps done just now leave the screen
+        context.waitTicks(300);
         RefusalScene.open(context, server, terminal, TerminalTypes.UPGRADE_TERMINAL, UpgradeScreen.class);
         RefusalScene.press(context, "DRILL");
         context.waitTicks(40); // tick-wait: the page types itself out
@@ -91,25 +107,48 @@ public class LatticeCrewScenario extends EvidenceScenario {
         context.setScreen(() -> null);
     }
 
-    /** Opens the crust under deep water and a shaft under it, as a bore would, and looks up from the shaft's foot. */
-    private BlockPos theBreachFromBelow(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    /** Opens the crust under deep water and a shaft under it as wide as a Badger's bore, its foot plain hornfels. */
+    private static BlockPos openTheBreach(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         singleplayer.getServer().runOnServer(server -> {
             player(server).setGameMode(GameType.SPECTATOR);
             player(server).teleportTo(server.overworld(), COLUMN, CRUST_TOP + 6, COLUMN, Set.of(), 0f, 0f, true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
-        BlockPos breach = singleplayer.getServer().computeOnServer(server -> {
+        return singleplayer.getServer().computeOnServer(server -> {
             ServerLevel level = server.overworld();
             BlockPos at = underWater(level);
-            // The camera's room at the foot, then the hole, with its neighbours told, so that water that can flow does.
-            open(level, at.offset(-3, -DROP, -3), at.offset(3, -DROP + 4, 3));
-            open(level, at.offset(-1, -DROP + 5, -1), at.offset(1, 0, 1));
-            level.setBlock(at.offset(-3, -DROP, -3), ColonyKit.FLOODLIGHT.defaultBlockState(), Block.UPDATE_ALL);
-            level.setBlock(at.offset(2, -DROP, 3), ColonyKit.FLOODLIGHT.defaultBlockState(), Block.UPDATE_ALL);
-            level.setBlock(at.offset(-1, -5, 0), Blocks.LIGHT.defaultBlockState(), Block.UPDATE_ALL);
-            player(server)
-                    .teleportTo(level, at.getX() + 0.5, at.getY() - DROP, at.getZ() - 0.8, Set.of(), 0f, -78f, true);
+            // Plain rock round it all, so that no lava of the layer's runs in.
+            for (BlockPos pos : BlockPos.betweenClosed(at.offset(-5, -DROP - 5, -5), at.offset(5, -4, 5))) {
+                level.setBlock(pos, LayerBlocks.HORNFELS.defaultBlockState(), Block.UPDATE_ALL);
+            }
+            // The neighbours are told, so that water that can flow does.
+            open(level, at.offset(-2, -DROP, -2), at.offset(1, 0, 1));
+            for (int row : new int[] {-DROP + 5, -6, -2, 0}) {
+                level.setBlock(at.offset(-2, row, 0), Blocks.LIGHT.defaultBlockState(), Block.UPDATE_ALL);
+            }
+            level.setBlock(
+                    at.offset(0, 4, 0),
+                    Blocks.LIGHT.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true),
+                    Block.UPDATE_ALL);
             return at;
+        });
+    }
+
+    /** Looks up through the open breach from the middle of the shaft, once the water has had time to come down it. */
+    private void theBreachFromBelow(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos breach) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            player.setGameMode(GameType.SPECTATOR);
+            player.teleportTo(
+                    server.overworld(),
+                    breach.getX(),
+                    breach.getY() - 9,
+                    breach.getZ() - 1.2,
+                    Set.of(),
+                    0f,
+                    -72f,
+                    true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
         // tick-wait: ten times as long as water takes to run to the foot
@@ -117,31 +156,43 @@ public class LatticeCrewScenario extends EvidenceScenario {
         ClientWait.until(context, "the breach drawn", ClientWait::isWorldDrawn);
         int wet = singleplayer.getServer().computeOnServer(server -> {
             int count = 0;
-            for (BlockPos pos : BlockPos.betweenClosed(breach.offset(-3, -DROP, -3), breach.offset(3, -1, 3))) {
-                count += server.overworld().getFluidState(pos).isEmpty() ? 0 : 1;
+            for (BlockPos pos : BlockPos.betweenClosed(breach.offset(-3, -DROP, -3), breach.offset(3, 0, 3))) {
+                count += server.overworld().getFluidState(pos).is(FluidTags.WATER) ? 1 : 0;
             }
             return count;
         });
         if (wet > 0) {
             throw new AssertionError(wet + " cells under the breach are wet");
         }
-        screenshot(context, "breach-from-below");
-        return breach;
+        ClientChecks.withHudHidden(context, () -> screenshot(context, "breach-from-below"));
     }
 
-    /** The middle of a hole through the crust's top row with six rows of water over it. */
+    /**
+     * The middle of a hole through the crust's top row, where the fewest rows of rock lie between it and open water;
+     * the hole through those is dug and flooded.
+     */
     private static BlockPos underWater(ServerLevel level) {
-        for (int ring = 0; ring <= SEARCH; ring += 2) {
-            for (BlockPos pos : BlockPos.betweenClosed(
-                    COLUMN - ring, CRUST_TOP - 1, COLUMN - ring, COLUMN + ring, CRUST_TOP - 1, COLUMN + ring)) {
-                if (BlockPos.betweenClosedStream(pos.offset(-2, 1, -2), pos.offset(2, 6, 2))
-                                .allMatch(cell -> level.getFluidState(cell).is(FluidTags.WATER))
-                        && level.getBlockState(pos).is(LayerBlocks.BREACH_CRUST)) {
-                    return pos.immutable();
+        BlockPos best = BlockPos.ZERO;
+        int least = Integer.MAX_VALUE;
+        for (int x = COLUMN - SEARCH; x <= COLUMN + SEARCH; x += 2) {
+            for (int z = COLUMN - SEARCH; z <= COLUMN + SEARCH; z += 2) {
+                for (int rows = 1; rows < Math.min(least, MOST_ROCK); rows++) {
+                    BlockPos over = new BlockPos(x, CRUST_TOP - 1 + rows, z);
+                    if (BlockPos.betweenClosedStream(over.offset(-1, 0, -1), over.offset(1, 4, 1))
+                            .allMatch(cell -> level.getFluidState(cell).is(FluidTags.WATER))) {
+                        least = rows;
+                        best = over.atY(CRUST_TOP - 1);
+                    }
                 }
             }
         }
-        throw new AssertionError("no breach crust under deep water near " + COLUMN);
+        if (least == Integer.MAX_VALUE) {
+            throw new AssertionError("no open water over the crust near " + COLUMN);
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(best.offset(-2, 1, -2), best.offset(1, Math.max(least, 6), 1))) {
+            level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        return best;
     }
 
     private static void open(ServerLevel level, BlockPos from, BlockPos to) {
@@ -154,14 +205,10 @@ public class LatticeCrewScenario extends EvidenceScenario {
     private void dropAndDrill(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos breach) {
         singleplayer.getServer().runOnServer(server -> {
             ServerLevel level = server.overworld();
-            BlockPos foot = breach.below(DROP + 1);
-            for (BlockPos pos : BlockPos.betweenClosed(foot.offset(-3, -3, -3), foot.offset(3, 0, 3))) {
-                level.setBlock(pos, LayerBlocks.HORNFELS.defaultBlockState(), Block.UPDATE_ALL);
-            }
             ServerPlayer player = player(server);
             player.setGameMode(GameType.SURVIVAL);
             PodEntity badger = TestEntities.create(PodRegistry.BADGER, level);
-            badger.setPos(breach.getX() + 0.5, breach.getY() + 2, breach.getZ() + 0.5);
+            badger.setPos(breach.getX(), breach.getY() + 1.5, breach.getZ());
             level.addFreshEntity(badger); // arrived-ok: the player looks up at the place from under it
             for (ComponentTrack track : List.of(
                     ComponentTrack.DRILL, ComponentTrack.HULL, ComponentTrack.FUEL_TANK, ComponentTrack.LIGHTS)) {
@@ -169,6 +216,7 @@ public class LatticeCrewScenario extends EvidenceScenario {
             }
             ScannerPods.mapParts(false).forEach(part -> ScannerPods.fit(server, player, badger, part, 1));
             ScannerPods.fit(server, player, badger, 3);
+            badger.setNoGravity(true);
             badger.setFuel(100f);
             badger.setHull(badger.maxHull());
             if (!player.startRiding(badger)) {
@@ -179,8 +227,18 @@ public class LatticeCrewScenario extends EvidenceScenario {
                 context,
                 "the pilot in the Badger",
                 client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
-        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
-        tickFrames(context, 50);
+        // tick-wait: what the boarding brings (steps done, hints, a transmission) is said and put away first
+        context.waitTicks(300);
+        context.runOnClient(client -> {
+            client.gui.hud.getChat().clearMessages(false);
+            TransmissionOverlay.reset();
+            ClientSession.player(client).setXRot(15f);
+        });
+        singleplayer
+                .getServer()
+                .runOnServer(server ->
+                        TestEntities.vehicle(player(server), PodEntity.class).setNoGravity(false));
+        tickFrames(context, 40);
         screenshot(context, "drop-chat-line");
         ClientWait.until(
                 context,
@@ -188,13 +246,11 @@ public class LatticeCrewScenario extends EvidenceScenario {
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
                         && pod.onGround()
                         && pod.getY() < breach.getY() - DROP + 1);
-        context.runOnClient(client -> ClientSession.player(client).setXRot(70f));
         context.getInput().holdKey(options -> options.keySprint);
-        tickFrames(context, 40);
+        tickFrames(context, 18);
         screenshot(context, "hornfels-lines-from-the-seat");
         context.getInput().releaseKey(options -> options.keySprint);
         singleplayer.getServer().runOnServer(server -> player(server).stopRiding());
-        context.waitTicks(20); // tick-wait: the pilot steps out and the cab's HUD goes
     }
 
     /** Flies a scanner down through the three zones and opens the map it leaves. */
@@ -202,8 +258,9 @@ public class LatticeCrewScenario extends EvidenceScenario {
             ClientGameTestContext context, TestSingleplayerContext singleplayer, MineTour tour, BlockPos breach) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
+            player.setGameMode(GameType.SURVIVAL);
             PodEntity badger = server.overworld()
-                    .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(12))
+                    .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(20))
                     .getFirst();
             badger.setNoGravity(true);
             if (!player.startRiding(badger)) {
@@ -246,10 +303,10 @@ public class LatticeCrewScenario extends EvidenceScenario {
         context.runOnClient(client -> {
             ExploredViewScreen map = ClientSession.screen(client, ExploredViewScreen.class);
             map.enlarge(1);
-            map.moveTo(at);
             map.zoomTo(zoom);
+            map.moveTo(at);
         });
-        context.waitTicks(40); // tick-wait: the picture works its pieces out over some frames
+        context.waitTicks(100); // tick-wait: the picture works its pieces out over some frames
         resizedStill(context, name);
     }
 
@@ -296,6 +353,26 @@ public class LatticeCrewScenario extends EvidenceScenario {
             ClientWait.until(context, "the ores drawn", ClientWait::isWorldDrawn);
             screenshot(context, "switchboard-ores-by-" + (lamp == Blocks.TORCH ? "torch" : "floodlight"));
         }
+        // On foot before the bare rock at the end of the wall.
+        singleplayer.getServer().runOnServer(server -> {
+            player(server).setGameMode(GameType.CREATIVE);
+            player(server)
+                    .teleportTo(
+                            server.overworld(),
+                            eye.getX() - 4.5,
+                            eye.getY() - 2,
+                            eye.getZ() + 2.5,
+                            Set.of(),
+                            0f,
+                            0f,
+                            true);
+        });
+        ClientWait.until(
+                context,
+                "what the readout says of hornfels",
+                client -> BlockReadoutHud.looked(client).flatMap(Readout::hint).isPresent());
+        context.waitTicks(20); // tick-wait: the readout fades in
+        screenshot(context, "hornfels-readout-on-foot");
     }
 
     private static ServerPlayer player(MinecraftServer server) {
