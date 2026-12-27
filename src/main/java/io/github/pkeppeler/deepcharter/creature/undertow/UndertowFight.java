@@ -132,7 +132,7 @@ final class UndertowFight {
     private int vain;
     /** Ticks it has circled and drawn in this turn: since it turned to a pod, or its water last carried one. */
     private int turn;
-    /** Whether it has lain down to draw in this turn. */
+    /** Whether it has lain down in this turn to draw the pod that it hunts. */
     private boolean drew;
     /** The pod it swims round. */
     private @Nullable UUID hunted;
@@ -346,7 +346,7 @@ final class UndertowFight {
      * It has swum round one pod in vain: behind rock, at its drill, or gone at each draw. True when it turns to another
      * that its water can reach, each in its turn: one that it has not passed over yet, else the one it passed over the
      * longest ago. It then circles as long as before any draw. One that is in reach keeps its turn until it has lain
-     * down to draw once, or has swum all round it. With no other in reach it swims on as it does round a lone pod, and
+     * down to draw it once, or has swum all round it. With no other in reach it swims on as it does round a lone pod, and
      * looks again soon.
      */
     private boolean turns(ServerLevel level, List<PodEntity> pods) {
@@ -441,6 +441,7 @@ final class UndertowFight {
         double least = UndertowTuning.DEFAULT.draw().least();
         Vec3 best = null;
         double bestRise = 0;
+        UUID drawn = null;
         for (PodEntity pod : pods) {
             Vec3 middle = pod.getBoundingBox().getCenter();
             double rise = Math.max(0, middle.y - body.centre().y);
@@ -457,6 +458,7 @@ final class UndertowFight {
                     nearest = away;
                     best = lying;
                     bestRise = rise;
+                    drawn = pod.getUUID();
                 }
             }
         }
@@ -464,7 +466,8 @@ final class UndertowFight {
             double rise = bestRise;
             body.lieDown(point -> onFloor(blocks, point, rise));
             mouth = best;
-            drew = true;
+            // The end of its body may still lie by the pod before, and draw at that one.
+            drew |= drawn != null && drawn.equals(hunted);
             UndertowSound.draw(level, mouth);
             begin(Phase.DRAWS);
         }

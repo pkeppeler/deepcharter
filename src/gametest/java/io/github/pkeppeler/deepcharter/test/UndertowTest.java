@@ -1519,7 +1519,7 @@ public class UndertowTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void twoThatHideAtEachDrawShelterNoThird(GameTestHelper helper) {
         List<PodEntity> pods = new ArrayList<>();
-        Vec3[] out = {new Vec3(-19.5, 0, -4.5), new Vec3(-19.5, 0, 5.5), new Vec3(20.5, 0, 0.5)};
+        Vec3[] out = {new Vec3(-19.5, 0, -4.5), new Vec3(-19.5, 0, 5.5)};
         Vec3[] boxes = {new Vec3(-23, 0, -16), new Vec3(-23, 0, 17)};
         UndertowPool.start(
                 helper,
@@ -1529,7 +1529,7 @@ public class UndertowTest {
                     for (Vec3 box : boxes) {
                         box(pool, box);
                     }
-                    for (int i = 0; i < out.length; i++) {
+                    for (int i = 0; i < boxes.length; i++) {
                         pods.add(pool.pod(PodRegistry.POD, out[i].x, out[i].z, pool.person("UndertowThree" + i, 0, 0)));
                     }
                     pool.wake();
@@ -1539,7 +1539,11 @@ public class UndertowTest {
                     for (int i = 0; i < boxes.length; i++) {
                         ducks(pool, pods.get(i), out[i], boxes[i]);
                     }
-                    if (does(pods.get(2)) == Does.COILS) {
+                    // By then it hunts the two.
+                    if (pool.ticks() == TUNING.stirTicks() + 2 * TUNING.circleTicks()) {
+                        pods.add(pool.pod(PodRegistry.POD, 20.5, 0.5, pool.person("UndertowThree2", 0, 0)));
+                    }
+                    if (pods.size() == 3 && does(pods.get(2)) == Does.COILS) {
                         pool.succeed();
                     }
                 });
