@@ -177,7 +177,7 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         self.assertLess(b["worst-job-seconds"], b["job-limit-minutes"] * 60)
         self.assertLessEqual((b["client-overhead-seconds"] + b["client-shard-seconds"]) * factor, b["worst-job-seconds"])
         self.assertLessEqual((b["server-overhead-seconds"] + 1.55 * b["server-shard-seconds"]) * factor, b["worst-job-seconds"])
-        self.assertLessEqual((40 + b["tool-part-seconds"]) * factor, b["worst-job-seconds"])
+        self.assertLessEqual((b["tool-part-overhead-seconds"] + b["tool-part-seconds"]) * factor, b["worst-job-seconds"])
 
     # What runs after the client action's run step, at the measured speed: the heap and artifact post steps and the runner's teardown.
     POST_STEP_SECONDS = 30
