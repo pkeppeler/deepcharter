@@ -94,6 +94,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                     client -> require(WreckMarkerHud.target(client).isEmpty(), "a Mole that works is not marked"));
             context.runOnClient(client -> require(ClientWaypoints.rows(client).isEmpty(), "nothing to list yet"));
             theKeyOpensTheListWithNoScan(context); // on foot with nothing to list
+            theEmptyListNamesWhichWreckItMarks(context);
             WreckMarkerScene.wreck(singleplayer, ground, ACROSS, DOWN);
             ClientWait.until(
                     context,
@@ -441,7 +442,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
         ClientWait.until(context, "Esc to close the list", client -> client.gui.screen() == null);
     }
 
-    private static void theKeyOpensTheListWithNoScan(ClientGameTestContext context) {
+    private static void theEmptyListNamesWhichWreckItMarks(ClientGameTestContext context) {
         WreckMarkerScene.openList(context);
         // A wreck in the hangar bay is not listed, so the line says which wreck is (#2630).
         context.runOnClient(client -> {
@@ -452,6 +453,11 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                             .toList());
             require(drawn.contains("wrecked away from the hangar"), "the empty list's line: " + drawn);
         });
+        WreckMarkerScene.closeList(context);
+    }
+
+    private static void theKeyOpensTheListWithNoScan(ClientGameTestContext context) {
+        WreckMarkerScene.openList(context);
         WreckMarkerScene.closeList(context);
     }
 

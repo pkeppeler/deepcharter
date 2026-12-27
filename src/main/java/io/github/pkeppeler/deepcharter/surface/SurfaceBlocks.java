@@ -82,7 +82,11 @@ public final class SurfaceBlocks {
                     .sound(SoundType.WOOD)
                     .noOcclusion()));
 
-    /** The Company's own dark wood in boards (#472): a broken crate's, and the planks of the mine's timbering. */
+    /**
+     * The Company's own dark wood in boards (#472): a broken crate's, and the planks of the mine's timbering. It burns
+     * from fire as planks do, but lava does not light it: the Kells' shaft stands timber over its lava, in worlds
+     * already drawn too, and would burn by itself (#2630).
+     */
     public static final Block SALVAGE_TIMBER = registerWoodBlock(
             id("salvage_timber"),
             key -> new Block(BlockBehaviour.Properties.of()
@@ -90,8 +94,7 @@ public final class SurfaceBlocks {
                     .mapColor(MapColor.WOOD)
                     .instrument(NoteBlockInstrument.BASS)
                     .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
-                    .sound(SoundType.WOOD)
-                    .ignitedByLava()));
+                    .sound(SoundType.WOOD)));
 
     /** The same wood as a beam that lies or stands on its axis (#2443): the uprights of the mine's rail line. */
     public static final Block TIMBER_BEAM = registerWoodBlock(

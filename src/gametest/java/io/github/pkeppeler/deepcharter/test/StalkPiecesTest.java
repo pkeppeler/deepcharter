@@ -159,7 +159,7 @@ public class StalkPiecesTest {
 
     /**
      * Fire, a map and a note block read our wood as they read oak's (#2630): the planks and salvage timber as oak
-     * planks, each piece as oak's.
+     * planks, each piece as oak's. Lava alone does not light salvage timber, which the layers' timbering stands over.
      */
     @GameTest
     public void ourPlanksAndPiecesBurnShowAndSoundAsOaks(GameTestHelper helper) {
@@ -178,7 +178,8 @@ public class StalkPiecesTest {
             if (mine.instrument() != theirs.instrument()) {
                 wrong.add(name + " sounds as " + mine.instrument() + " on a note block");
             }
-            if (mine.ignitedByLava() != theirs.ignitedByLava()) {
+            boolean lights = ours != SurfaceBlocks.SALVAGE_TIMBER && theirs.ignitedByLava();
+            if (mine.ignitedByLava() != lights) {
                 wrong.add(name + " lights from lava: " + mine.ignitedByLava());
             }
             FlammableBlockRegistry fire = FlammableBlockRegistry.getDefaultInstance();

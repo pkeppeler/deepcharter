@@ -179,7 +179,6 @@ public final class ActionBarStepsAside {
         }
         List<HudKeepClear.Rect> avoid = PlaceMarker.gauges(client, guiWidth, guiHeight, NONE);
         avoid.addAll(VanillaToasts.stepPopups(client));
-        avoid.add(readout.get().grow(GAP));
         Optional<HudKeepClear.Rect> chat = ChatKeepsClear.showing(client, guiHeight);
         if (kept != null && same && kept.over().containsAll(over(kept.placed().box(), avoid))) {
             return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), chat, avoid));
@@ -217,17 +216,23 @@ public final class ActionBarStepsAside {
             int guiWidth,
             int guiHeight,
             int lowest) {
-        if (chat.isPresent()) {
-            List<HudKeepClear.Rect> andChat = new ArrayList<>(avoid);
-            andChat.add(chat.get().grow(BACKDROP));
-            Optional<Placed> clear = best(client.font, line, andChat, guiWidth, lowest);
-            if (clear.isPresent()) {
-                return clear;
+        // The panel with its gap, for placing alone: the backing fills up to the panel itself. A GUI with no clear
+        // place that leaves the gap still has the line flush against the panel rather than over another part.
+        List<HudKeepClear.Rect> apart = new ArrayList<>(avoid);
+        apart.add(readout.grow(GAP));
+        for (List<HudKeepClear.Rect> parts : List.of(apart, avoid)) {
+            if (chat.isPresent()) {
+                List<HudKeepClear.Rect> andChat = new ArrayList<>(parts);
+                andChat.add(chat.get().grow(BACKDROP));
+                Optional<Placed> clear = best(client.font, line, andChat, guiWidth, lowest);
+                if (clear.isPresent()) {
+                    return clear;
+                }
             }
-        }
-        Optional<Placed> overChat = best(client.font, line, avoid, guiWidth, lowest);
-        if (overChat.isPresent()) {
-            return overChat;
+            Optional<Placed> overChat = best(client.font, line, parts, guiWidth, lowest);
+            if (overChat.isPresent()) {
+                return overChat;
+            }
         }
         List<HudKeepClear.Rect> flownBy = new ArrayList<>(CockpitHud.covers(client, guiWidth, guiHeight));
         flownBy.add(readout);
