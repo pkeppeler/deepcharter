@@ -853,7 +853,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
                 .orElse(List.of());
     }
 
-    /** What else the track's part needs before it does anything; empty for a track that needs nothing, or a pod that cannot take it. */
+    /** What else the part needs before it works; empty for a track that needs nothing or a pod that cannot take it. */
     private List<String> needLines(TrackOffer offer, int tierWidth) {
         String key = "screen.deepcharter.upgrade.need." + offer.track().id();
         return offer.takes() && Language.getInstance().has(key)
