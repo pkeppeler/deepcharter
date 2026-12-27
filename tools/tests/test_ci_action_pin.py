@@ -127,8 +127,9 @@ class PinTest(unittest.TestCase):
         except CannotRun as error:
             self.fail(f"COULD NOT CHECK the merge-main pin {pin}. Run `git fetch origin main`, then this again. {error}")
         repin = (
-            "Run `git fetch origin main`. If it still fails, repin in a PR of its own: in every `uses:` of merge-main under "
-            ".github/workflows, put the sha of `git rev-parse origin/main` and today's date in `# main@<date>`."
+            "Run `git fetch origin main`, then this again. If it still fails and origin/main already names another pin, "
+            "merge origin/main. Otherwise repin in a PR of its own: in every `uses:` of merge-main under .github/workflows, "
+            "put the sha of `git rev-parse origin/main` and today's date in `# main@<date>`."
         )
         self.assertFalse(stray, f"the merge-main pin {pin} is not a commit of origin/main. {repin}")
         self.assertEqual([], found, f"the merge-main pin {pin} lags main in the files above. {repin}")
@@ -183,12 +184,11 @@ class ScanTest(unittest.TestCase):
         self.write("tools/merge.sh", "#!/bin/sh\ngit merge\n")
         before = self.commit()
         self.write("tools/merge.sh", "#!/bin/bash\ngit merge\n")
-        self.commit()
+        bash = self.commit()
         self.assertEqual(["tools/merge.sh"], lagging(self.root, before, "main"))
-        before = need(self.root, "rev-parse", "HEAD").strip()
         (self.root / "tools/merge.sh").chmod(0o755)
         self.commit()
-        self.assertEqual(["tools/merge.sh"], lagging(self.root, before, "main"))
+        self.assertEqual(["tools/merge.sh"], lagging(self.root, bash, "main"))
 
     def test_a_branch_lags_only_once_it_holds_mains_change(self):
         need(self.root, "branch", "topic")
