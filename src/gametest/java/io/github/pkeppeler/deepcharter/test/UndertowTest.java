@@ -1685,13 +1685,13 @@ public class UndertowTest {
         }
     }
 
-    /** A crew that gets out of its pod in rock and in again gives up its turn: it is no way to begin it anew forever. */
+    /** A crew in rock that gets out of its pod and in again gives up its turn: it cannot begin it anew forever. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodInRockWhoseCrewComesAndGoesIsNoShelter(GameTestHelper helper) {
         leftAgainAndAgain(helper, 37, "UndertowBlink", false);
     }
 
-    /** Nor is it when the pod in the open has been passed over before: the one that left comes after it all the same. */
+    /** Nor can it when the pod in the open was passed over before: the one that left still comes after it. */
     @GameTest(maxTicks = MAX_TICKS)
     public void onePassedOverBeforeComesAheadOfOneThatIsLeftAgainAndAgain(GameTestHelper helper) {
         leftAgainAndAgain(helper, 38, "UndertowAhead", true);
