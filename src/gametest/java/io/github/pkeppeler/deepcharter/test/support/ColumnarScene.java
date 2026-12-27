@@ -1,11 +1,18 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -428,6 +435,34 @@ public final class ColumnarScene {
 
     public static void fill(ServerLevel level, BlockPos a, BlockPos b, Block block) {
         RoomCarver.carve(level, a, b, block.defaultBlockState());
+    }
+
+    /** A still's pixels of the backdrop's colour, row by row. */
+    public record Backdrop(BitSet seen, int width, int height) {}
+
+    /**
+     * The backdrop's pixels of a still: red over {@code least}, and red and blue well over green, which no rock of the
+     * layer is.
+     */
+    public static Backdrop backdrop(Path screenshot, int least) {
+        try (InputStream in = Files.newInputStream(screenshot);
+                NativeImage image = NativeImage.read(in)) {
+            BitSet seen = new BitSet();
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    int argb = image.getPixel(x, y);
+                    int red = (argb >> 16) & 0xFF;
+                    int green = (argb >> 8) & 0xFF;
+                    int blue = argb & 0xFF;
+                    if (red > least && red > green * 1.7 && blue > green * 1.7) {
+                        seen.set(y * image.getWidth() + x);
+                    }
+                }
+            }
+            return new Backdrop(seen, image.getWidth(), image.getHeight());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Where the camera stands for the wall's still {@code view} (0 straight on, 1 and 2 along the wall). */
