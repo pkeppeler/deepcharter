@@ -314,7 +314,7 @@ public class WaypointHudClientTest implements FabricClientGameTest {
         lookAllRound(context, "on foot");
         context.takeScreenshot("waypoints-many");
         for (EntityType<? extends PodEntity> type :
-                List.of(PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.BADGER)) {
+                List.of(PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.BADGER, PodRegistry.HAULER)) {
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = WreckMarkerScene.player(server);
                 PodEntity pod = TestEntities.create(type, player.level());

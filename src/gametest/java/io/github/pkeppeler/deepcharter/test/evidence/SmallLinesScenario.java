@@ -130,7 +130,7 @@ public class SmallLinesScenario extends EvidenceScenario {
                     BlockPos.ZERO,
                     TerminalTypes.UPGRADE_TERMINAL.id(),
                     Optional.<TerminalFeature>of(new UpgradeView(
-                            Optional.of(new UpgradeView.Pod("MOLE-0001", 3, false, false, slots)),
+                            Optional.of(new UpgradeView.Pod("MOLE-0001", Chassis.MOLE.id(), 3, false, false, slots)),
                             false,
                             List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)))),
                     List.of(),

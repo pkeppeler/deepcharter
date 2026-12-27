@@ -523,7 +523,7 @@ CATALOGUE: dict[str, KitBlock] = {block.name: block for block in [
              lambda: {"lume_band": lume_band()}, model_id("lume_band")),
     switched("breaker", "Company Breaker", breaker, "false"),
     switched("fuse_rack", "Fuse Box", fuse_rack),
-    switched("hauler_locker", "Hauler Toolbox", hauler_locker),
+    switched("hauler_locker", "Driver's Toolbox", hauler_locker),
 
 
     facing("shutter", "Company Shutter", shutter),

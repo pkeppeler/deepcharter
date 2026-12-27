@@ -269,7 +269,7 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 | 1 | Mole | 1 | Issued to each player, free | Layers 1–2 |
 | 2 | Prospector | 2 | Wreck in layer 2, at the end of onboarding | Up to layer 3. The first crew seat (navigator) |
 | 3 | Badger | 2–3 | Wreck in layer 3 or 4 | Up to layer 4. Adds the operator seat; leans toward the drill |
-| 4 | Hauler | 3 | Wreck in layer 4 or 5 | Up to layer 5. Leans toward cargo |
+| 4 | Hauler | 3 | Wreck in layer 4, at the head of Convoy Nine | Up to layer 5. Leans toward cargo |
 | 5 | Crawler | 3–4 | Wreck in layer 6 | Up to layer 7. Leans toward armour against heat and pressure |
 | 6 | Behemoth | 4–6 | Wreck in layer 7 | Everything below. Anchor mode |
 

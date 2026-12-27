@@ -41,6 +41,7 @@
   "hud.deepcharter.wreck_locator.kind.mole": "MOLE",
   "hud.deepcharter.wreck_locator.kind.prospector": "PROSPECTOR",
   "hud.deepcharter.wreck_locator.kind.badger": "BADGER",
+  "hud.deepcharter.wreck_locator.kind.hauler": "HAULER",
   "hud.deepcharter.wreck_locator.hold_empty": "HOLD EMPTY",
   "hud.deepcharter.wreck_locator.hold_unknown": "HOLD UNKNOWN"
 }
