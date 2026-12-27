@@ -4,10 +4,13 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.requireNavigator;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
 import io.github.pkeppeler.deepcharter.client.pod.SonarScope;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
+import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -23,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -42,6 +46,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -173,6 +179,7 @@ public class SonarHudClientTest implements FabricClientGameTest {
             }
 
             burstsWhenHeld(context, two);
+            namesTheAlarmByLayer(context);
 
             // A pod entity the server's assignment has not reached yet (new after a crossing, or a boarding after the
             // pod's tick) leaves no rider without a role: the visible riders take their places in the passenger list.
@@ -241,8 +248,10 @@ public class SonarHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * With the burst fitted (#928) the scope says that the key is held for it; a press of it is a ping and no burst,
-     * and held for a second it bursts, once.
+     * With the burst fitted (#928) the scope says that the key is held for it. A press of it is a ping and no burst,
+     * and presses never add up to one. Held for a second it bursts, once: the bar on the scope fills as the key is held
+     * and then shows the wait for the next, and the navigator reads what came of it, never first that the sonar still
+     * rings.
      */
     private static void burstsWhenHeld(ClientGameTestContext context, TwoPlayerServer two) {
         two.server()
@@ -257,12 +266,90 @@ public class SonarHudClientTest implements FabricClientGameTest {
                 "the burst on the client's pod",
                 client -> PodSonarBurst.fitted(TestEntities.vehicle(ClientSession.player(client), PodEntity.class)));
         int hold = SonarBurstTuning.DEFAULT.holdTicks();
+        String hint = context.computeOnClient(client ->
+                Component.translatable("deepcharter.pod.sonar.hint_burst", "V").getString());
+        require(
+                scope(context).text().stream().anyMatch(drawn -> drawn.text().equals(hint)),
+                "the scope should say '" + hint + "', it says " + scope(context).text());
         context.getInput().pressKey(SonarKeys.PING);
         context.waitTicks(hold + 10); // tick-wait: long enough for a burst that a mere press would make
         require(isCharged(context), "a press is a ping, and no burst");
-        context.getInput().holdKeyFor(SonarKeys.PING, hold + 5);
+        for (int press = 0; press < 4; press++) {
+            context.getInput().holdKeyFor(SonarKeys.PING, hold / 2);
+            context.waitTicks(2); // tick-wait: the key is up between two presses
+        }
+        require(isCharged(context), "presses add up to no burst");
+        ClientWait.until(
+                context,
+                "the refusal of a ping too soon, once the key is up",
+                client -> "deepcharter.pod.sonar.cooling_down".equals(actionBar(client)));
+
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
+        int whole = context.computeOnClient(client -> SonarLook.current().scopePixels());
+        require(burstBar(context) == whole, "charged, the bar is whole: " + burstBar(context));
+        context.getInput().holdKey(SonarKeys.PING);
+        context.waitTicks(hold / 2); // tick-wait: half of the hold
+        int half = burstBar(context);
+        require(half > whole / 4 && half < whole * 3 / 4, "half held, the bar is " + half + " of " + whole);
+        require(
+                actionBar(context).isEmpty(),
+                "whoever holds the key for a burst is not refused a ping first: " + actionBar(context));
         ClientWait.until(context, "the burst from the held key", client -> !isCharged(client));
+        ClientWait.until(
+                context,
+                "what came of the burst",
+                client -> "deepcharter.pod.sonar.burst_nobody".equals(actionBar(client)));
+        int spent = burstBar(context);
+        require(spent < whole / 4, "spent, with the key still down, the bar shows the wait: " + spent + " of " + whole);
+        context.getInput().releaseKey(SonarKeys.PING);
+        context.waitTicks(5); // tick-wait: a ping that the key coming up would send has been answered
+        require(
+                actionBar(context).equals("deepcharter.pod.sonar.burst_nobody"),
+                "the key that burst does not ping as it comes up: " + actionBar(context));
         ScopeShot.take(context, "sonar-navigator-burst");
+    }
+
+    /** What the scope draws now. */
+    private static DrawnText.Frame scope(ClientGameTestContext context) {
+        return context.computeOnClient(
+                client -> DrawnText.frame(graphics -> SonarHud.extract(graphics, client.getDeltaTracker())));
+    }
+
+    /** How long the burst's bar along the foot of the scope is, in GUI pixels: 0 when none is drawn. */
+    private static int burstBar(ClientGameTestContext context) {
+        int colour = context.computeOnClient(client -> SonarLook.current().movedColor());
+        return scope(context).fills().stream()
+                .filter(fill -> fill.color() == colour && fill.box().height() == SonarHud.BAR_HEIGHT)
+                .mapToInt(fill -> fill.box().width())
+                .max()
+                .orElse(0);
+    }
+
+    private static String actionBar(ClientGameTestContext context) {
+        return context.computeOnClient(SonarHudClientTest::actionBar);
+    }
+
+    /** The key of the line above the item bar; empty for none. */
+    private static String actionBar(Minecraft client) {
+        Component line = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
+        return line != null && line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
+    }
+
+    /** The alarm's line names the crystal in the Lattice and the Drifters above it. */
+    private static void namesTheAlarmByLayer(ClientGameTestContext context) {
+        for (int layer : new int[] {3, 5}) {
+            String key = context.computeOnClient(client -> {
+                PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, ClientLight.clientLevel(client));
+                pod.setPos(X, TestLayers.worldY(layer, 100), Z);
+                pod.setAttached(DrifterAlarm.STATE, Versioned.of(new DrifterAlarm.State(30)));
+                return PodStatusHud.drifterAlarmLine(pod).orElseThrow().getContents()
+                                instanceof TranslatableContents contents
+                        ? contents.getKey()
+                        : "";
+            });
+            String want = "hud.deepcharter.pod." + (layer == 5 ? "lattice_alarm" : "drifter_alarm");
+            require(key.equals(want), "in layer " + layer + " the alarm's line should be " + want + ", it is " + key);
+        }
     }
 
     private static boolean isCharged(ClientGameTestContext context) {

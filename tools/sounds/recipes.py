@@ -969,7 +969,7 @@ def _glass(count, freq, tau):
     return [v * min(1.0, i / dsp.seconds(0.004)) for i, v in enumerate(out)]
 
 
-def _over_a_drill(out, drive, tail, wet, level=0.6):
+def _over_a_drill(out, drive, tail, wet, level):
     """A sound at a place (`_world`) that is heard over the pod's own drill from 20 blocks off: its body is brought up toward its peaks."""
     peak = max(abs(v) for v in out)
     return _world(dsp.shape([v / peak for v in out], drive), tail, wet, level)
@@ -984,7 +984,7 @@ def listener_wake():
         _place(out, at, _glass(dsp.seconds(2.4 - at), freq, 0.55), 0.3 + 0.1 * n)
     groan = dsp.seconds(1.5)
     _place(out, 0.1, dsp.times(dsp.filt(dsp.noise(rng, groan), "bp", 210, 2.0), dsp.swell(groan, 1.0)), 1.3)
-    return _over_a_drill(out, 3.0, 0.6, 0.25)
+    return _over_a_drill(out, 3.0, 0.6, 0.25, 0.45)
 
 
 def listener_walk():
@@ -995,7 +995,7 @@ def listener_walk():
     _place(out, 0.0, _glass(dsp.seconds(0.75), 740, 0.16), 0.6)
     _place(out, 0.14, _tick(rng, 0.03, 1900, 0.004), 0.35)
     _place(out, 0.14, _glass(dsp.seconds(0.6), 880, 0.1), 0.3)
-    return _over_a_drill(out, 3.5, 0.4, 0.2, 0.52)
+    return _over_a_drill(out, 3.5, 0.4, 0.2, 0.4)
 
 
 def listener_cut():
@@ -1008,7 +1008,7 @@ def listener_cut():
     drag = dsp.seconds(0.4)
     _place(out, 0.05, dsp.times(dsp.filt(dsp.noise(rng, drag), "bp", 1700, 5.0), dsp.decay(drag, 0.12)), 2.0)
     _place(out, 0.02, _glass(dsp.seconds(1.0), 587, 0.2), 0.5)
-    return _over_a_drill(out, 4.0, 0.4, 0.2)
+    return _over_a_drill(out, 4.0, 0.4, 0.2, 0.54)
 
 
 def listener_freeze():
@@ -1031,7 +1031,7 @@ def listener_leave():
         _place(out, at, _glass(dsp.seconds(2.1 - at), freq, 0.4), 0.6 - 0.05 * n)
     settle = dsp.seconds(0.9)
     _place(out, 0.9, dsp.times(dsp.filt(dsp.noise(rng, settle), "bp", 190, 2.0), dsp.decay(settle, 0.3)), 1.0)
-    return _over_a_drill(out, 2.0, 0.6, 0.25, 0.45)
+    return _over_a_drill(out, 2.0, 0.6, 0.25, 0.37)
 
 
 def listener_break():

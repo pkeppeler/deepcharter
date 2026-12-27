@@ -100,8 +100,8 @@ public final class Listener extends PathfinderMob {
     private static final int WALK_SOUND_TICKS = 20;
     /** Heard 64 blocks off: as far as anything can wake one from. */
     private static final float WAKE_VOLUME = 4f;
-    /** Heard 40 blocks off: whoever drills hears it come the whole way. */
-    private static final float WALK_VOLUME = 2.5f;
+    /** Heard 56 blocks off: whoever drills hears it come the whole way, over the drill from 20 blocks. */
+    private static final float WALK_VOLUME = 3.5f;
 
     private static final float CUT_VOLUME = 2f;
     private static final float BREAK_VOLUME = 2f;

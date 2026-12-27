@@ -813,6 +813,36 @@ class OwnCuesTest(unittest.TestCase):
             self.assertLessEqual(len(recipes.render(self.name(entry)).left) / recipes.RATE, 0.3)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class ListenerHeardTest(unittest.TestCase):
+    """#928: a Listener is heard over the pod's own drill, which is what wakes most of them, before it is there; and its cut always is."""
+
+    def drill(self):
+        return max(OwnCuesTest.loudest(loop) for loop in OwnCuesTest.DRILLS)
+
+    def heard(self, event, blocks):
+        return OwnCuesTest.heard_at(f"creature.listener_{event}", *called(f"creature.listener_{event}"), blocks)
+
+    def test_one_that_wakes_or_walks_20_blocks_off_is_heard_over_the_drill(self):
+        for event in ("wake", "walk"):
+            with self.subTest(event=event):
+                self.assertGreater(self.heard(event, 20), self.drill() + 1)
+
+    def test_its_cut_is_heard_over_the_drill(self):
+        # On the roof of a Badger, about 4 blocks over who sits in it.
+        self.assertGreater(self.heard("cut", 4), self.drill() + 3)
+
+    def test_its_leaving_only_informs(self):
+        self.assertLess(self.heard("leave", 0), self.heard("walk", 0) - 1)
+
+    def test_none_is_over_the_hull_alarm_or_at_full_scale(self):
+        close = over_full_scale(soundgen.OUT, 0.95)
+        for event in ("wake", "walk", "cut", "leave"):
+            with self.subTest(event=event):
+                self.assertLess(self.heard(event, 0), OwnCuesTest.as_called(OwnCuesTest.HULL_ALARM))
+                self.assertNotIn(f"creature/listener_{event}", close)
+
+
 class LoudCallsTest(unittest.TestCase):
     """#2448: SoundRangeTest works out how far a sound is heard from a table of the calls louder than 1. The table has to be what the calls say."""
 

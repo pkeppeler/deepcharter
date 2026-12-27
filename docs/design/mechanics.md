@@ -4481,7 +4481,7 @@ Only what a crew does rings: a pocket of gas does not, for nobody picks one, and
 | It walks, 3 blocks a second | To the ring, by a way it can walk. It drops down a shaft without harm and climbs nothing | a ringing step from where it is; on the sonar, something that moved |
 | It is there | It raises a blade for 1 s, then cuts: 70 hull, or 5 health (2.5 hearts), every 2 s | the raise, then "It cuts the hull. Stop the drill, or fly off." |
 | Quiet | It stands where it is, in mid step or mid cut | the tone stops |
-| 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the notes it woke with, falling, heard 40 blocks off, and a line: it gives up and goes |
+| 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the notes it woke with, falling, heard 56 blocks off, and a line: it gives up and goes |
 
 At most two are awake for each crewed pod within 48 blocks, three under the alarm, and a ring wakes one in 3 s. Two at a full Badger's 1,400 hull need 20 s, and the first cut comes no sooner than 4 s after the line.
 

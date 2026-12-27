@@ -9,10 +9,14 @@ import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener.Phase;
+import io.github.pkeppeler.deepcharter.creature.listener.ListenerLandings;
+import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
+import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.creature.listener.Rings;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -27,6 +31,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
@@ -39,9 +45,11 @@ import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -52,9 +60,10 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Server GameTests for where Listeners stand (#928), in the Lattice as it generates and through the level's own tick:
- * beside crystal, out of sight as they come, at the same places when a crew comes back, and never beside what somebody
- * built or where a crew comes down. The second test digs as a crew does and counts how often one wakes; {@value
- * #DIGS_ENV}{@code =<minutes>} makes it a measurement, whose lines start with {@code [listener]}.
+ * beside crystal, at the same places when a crew comes back, and never beside what somebody built. The second test
+ * holds each rule of where one may stand by itself, in rooms built for it. The last digs as a crew does and counts how
+ * often one wakes; {@value #DIGS_ENV}{@code =<minutes>} makes it a measurement, whose lines start with {@code
+ * [listener]}.
  */
 public class ListenerStandsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ListenerStandsTest.class);
@@ -162,6 +171,129 @@ public class ListenerStandsTest {
                     expect(helper, !again.contains(built[0]), "one stands beside what somebody built at %s", built[0]);
                     before.retainAll(again);
                     expect(helper, !before.isEmpty(), "none came back to its place: %s", again);
+                    mock.leave();
+                    helper.succeed();
+                });
+    }
+
+    /** Blocks round a patch's middle that are the layer's own rock, and those of them that are open. */
+    private static final int PATCH = 7;
+
+    private static final int PATCH_OPEN = 4;
+
+    /** A room of the layer's rock over a floor of crystal in the middle of {@code chunk}: one may stand in it. */
+    private static BlockPos patch(ServerLevel level, ChunkPos chunk, int y) {
+        BlockPos middle = new BlockPos(chunk.getMinBlockX() + 8, y, chunk.getMinBlockZ() + 8);
+        for (BlockPos cell :
+                BlockPos.betweenClosed(middle.offset(-PATCH, -PATCH, -PATCH), middle.offset(PATCH, PATCH, PATCH))) {
+            int across = Math.max(Math.abs(cell.getX() - middle.getX()), Math.abs(cell.getZ() - middle.getZ()));
+            int up = cell.getY() - middle.getY();
+            boolean open = across <= PATCH_OPEN && up >= 0 && up <= PATCH_OPEN;
+            boolean floor = across <= PATCH_OPEN && up == -1;
+            level.setBlock(
+                    cell,
+                    (open ? Blocks.AIR : floor ? LayerBlocks.LATTICE_CRYSTAL : LayerBlocks.HORNFELS)
+                            .defaultBlockState(),
+                    Block.UPDATE_CLIENTS);
+        }
+        return middle;
+    }
+
+    /**
+     * Each rule by itself, in rooms made for it in the Singing Halls: one may stand there, and not once somebody sees
+     * the place, built beside it or came down near it, not where as many stand as may, and not in a clearing. Where a
+     * crew came down is kept with the world.
+     */
+    @GameTest(environment = IsolatedBatches.LISTENER_STANDS, maxTicks = MAX_TICKS)
+    public void eachRuleAloneKeepsOneFromStanding(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, LAYER);
+        Zones.Span rows = Zones.span(TestLayers.band(level, LAYER), 1);
+        int y = (rows.low() + rows.high()) / 2;
+        ListenerTuning.Stands tuning = ListenerTuning.DEFAULT.stands();
+        MockPlayer mock = MockPlayers.join(helper, "listener-rules");
+        mock.player().setGameMode(GameType.CREATIVE);
+        List<ChunkPos> clearing = new ArrayList<>();
+        List<ChunkPos> plain = new ArrayList<>();
+        ground(1).stream()
+                .map(ChunkPos::containing)
+                .forEach(chunk -> (CrystalSpireFeature.clearing(level.getSeed(), chunk) ? clearing : plain).add(chunk));
+        Vec3 away = middle(1, TestLayers.worldY(4, 60));
+        BlockPos[] at = {null, null, null};
+        boolean[] ready = {false};
+        FarChunks.awaitAllEntityTicking(helper, level, ground(1), () -> {
+            at[0] = patch(level, plain.getFirst(), y);
+            // Farther from the first than a landing or the count reaches.
+            at[1] = patch(level, plain.getLast(), y);
+            at[2] = patch(level, clearing.getFirst(), y);
+            mock.teleportTo(level, away, 0f, 0f);
+            ready[0] = true;
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, ready[0], "the ground is not ready"))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    double apart = Math.sqrt(at[0].distSqr(at[1]));
+                    expect(helper, apart > Math.max(tuning.landingBlocks(), tuning.mostBlocks()) + 20, "%s", apart);
+                    expect(helper, Listeners.mayStand(level, at[0]), "one may stand in the first room");
+                    expect(helper, Listeners.mayStand(level, at[1]), "and in the second");
+                    expect(helper, !Listeners.mayStand(level, at[2]), "but not in a clearing at %s", at[2]);
+
+                    BlockPos wall = at[0].offset(PATCH_OPEN + 1, 1, 0);
+                    level.setBlock(wall, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    expect(helper, !Listeners.mayStand(level, at[0]), "somebody has built beside it");
+                    level.setBlock(wall, LayerBlocks.HORNFELS.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    expect(helper, Listeners.mayStand(level, at[0]), "and taken it away");
+
+                    List<Listener> others = new ArrayList<>();
+                    int most = tuning.most().get(1);
+                    for (int n = 0; n < most; n++) {
+                        expect(helper, Listeners.mayStand(level, at[0]), "with %s near there is room for one more", n);
+                        others.add(Listeners.stage(level, Vec3.atBottomCenterOf(at[0].offset(n % 4, 0, 2))));
+                    }
+                    expect(helper, !Listeners.mayStand(level, at[0]), "%s stand near, and that is all", most);
+                    expect(helper, Listeners.mayStand(level, at[1]), "far off they do not count");
+                    others.forEach(Listener::discard);
+                    expect(helper, Listeners.mayStand(level, at[0]), "those that are gone do not count");
+
+                    mock.teleportTo(level, Vec3.atBottomCenterOf(at[0].offset(3, 0, 3)), 0f, 0f);
+                    expect(helper, !Listeners.mayStand(level, at[0]), "somebody would see it appear");
+                })
+                // From layer 4 to layer 5 in one step: with the next ticks a crew has come down.
+                .thenIdle(5)
+                .thenExecute(() -> mock.teleportTo(level, away, 0f, 0f))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    expect(helper, !Listeners.mayStand(level, at[0]), "a crew came down beside it");
+                    expect(helper, Listeners.mayStand(level, at[1]), "and far from the second");
+                    var written = ListenerLandings.CODEC
+                            .encodeStart(
+                                    NbtOps.INSTANCE,
+                                    level.getServer().getDataStorage().computeIfAbsent(ListenerLandings.TYPE))
+                            .getOrThrow();
+                    ListenerLandings read = ListenerLandings.CODEC
+                            .parse(NbtOps.INSTANCE, written)
+                            .getOrThrow();
+                    WorldData.with(
+                            level.getServer(),
+                            ListenerLandings.TYPE,
+                            read,
+                            () -> expect(
+                                    helper,
+                                    !Listeners.mayStand(level, at[0]),
+                                    "the landing is lost by a save and a load: %s",
+                                    written));
+                    WorldData.with(
+                            level.getServer(),
+                            ListenerLandings.TYPE,
+                            new ListenerLandings(),
+                            () -> expect(
+                                    helper, Listeners.mayStand(level, at[0]), "without the landing one may stand"));
+                    UnreadableChecks.assertSavedDataNoThrow(
+                            helper,
+                            "the landings",
+                            level.getServer(),
+                            ListenerLandings.TYPE,
+                            Map.of("a place is asked for", () -> Listeners.mayStand(level, at[0])));
                     mock.leave();
                     helper.succeed();
                 });

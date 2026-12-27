@@ -8,11 +8,14 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.creature.Drifters;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener.Phase;
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
 import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.GasHazard;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.DampedHead;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -47,6 +50,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
@@ -288,6 +292,11 @@ public class ListenerTest {
                             told(room.pilot.chatMessages(), "listener_first"),
                             "the first is explained: %s",
                             room.pilot.chatMessages());
+                    expect(
+                            helper,
+                            told(room.walker.chatMessages(), "listener_first"),
+                            "and to who is on foot near it, whoever rang: %s",
+                            room.walker.chatMessages());
                     room.pilot.setInput(Input.EMPTY);
                 });
         until(sequence, into, Phase.FREEZE, RINGING.quietTicks() + 10)
@@ -312,11 +321,17 @@ public class ListenerTest {
                 .thenExecute(end(into));
     }
 
+    private static boolean isCut(MockPlayer person) {
+        DamageSource last = person.player().getLastDamageSource();
+        return last != null && last.getMsgId().equals("deepcharter.listener");
+    }
+
     /** It goes to the place and not to the person: one who stands four blocks from what rang is safe. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void itCutsWhoStandsWhereItRangAndNobodyBesideIt(GameTestHelper helper) {
         Room[] into = {null};
         Vec3[] decoy = {null};
+        float[] health = {0, 0};
         GameTestSequence sequence = room(helper, 1, PodRegistry.PROSPECTOR, into)
                 .thenExecute(() -> {
                     Room room = into[0];
@@ -336,20 +351,30 @@ public class ListenerTest {
                 .thenIdle(60)
                 .thenExecute(() -> {
                     Room room = into[0];
-                    expect(
-                            helper,
-                            room.walker.player().getHealth()
-                                    == room.walker.player().getMaxHealth(),
-                            "it passed somebody quiet and left them alone");
+                    expect(helper, !isCut(room.walker), "it passed somebody quiet and left them alone");
                     expect(helper, room.pod.hull() == room.hull, "and the pod too");
                     room.walker.teleportTo(room.level, decoy[0].add(1, 0, 0), 0f, 0f);
                 })
-                .thenWaitUntil(() -> expect(
-                        helper,
-                        into[0].walker.player().getHealth()
-                                < into[0].walker.player().getMaxHealth(),
-                        "who stands at the ring is cut"))
+                .thenWaitUntil(() -> {
+                    float before = health[0];
+                    // Its suit may take some of it before the cut does.
+                    health[0] = into[0].walker.player().getHealth();
+                    expect(helper, isCut(into[0].walker), "who stands at the ring is cut");
+                    health[1] = before - health[0];
+                })
                 .thenExecute(() -> {
+                    expect(
+                            helper,
+                            Math.abs(health[1] - BODY.personDamage()) < 0.01,
+                            "a cut takes %s health, it took %s",
+                            BODY.personDamage(),
+                            health[1]);
+                    DamageSource last = into[0].walker.player().getLastDamageSource();
+                    expect(
+                            helper,
+                            last != null && !last.scalesWithDifficulty(),
+                            "and as much on every difficulty: %s",
+                            last);
                     DrawSources.removeDecoy(into[0].level, decoy[0]);
                     end(into).run();
                 });
@@ -449,8 +474,12 @@ public class ListenerTest {
             } else if (phase == Phase.STUNNED) {
                 sequence = sequence.thenExecute(() -> {
                     Room room = into[0];
-                    int stunned = Listeners.stun(room.level, room.pod.position(), 24, 100);
-                    expect(helper, stunned == 1, "the burst should reach it, it reached %s", stunned);
+                    Listeners.stun(room.level, room.pod.position(), 24, 100);
+                    expect(
+                            helper,
+                            room.listener().phase() == Phase.STUNNED,
+                            "the burst should reach it, it is %s",
+                            room.listener().phase());
                 });
             }
             sequence = sequence.thenExecute(() -> {
@@ -585,7 +614,22 @@ public class ListenerTest {
                 });
         sequence = until(sequence, into, Phase.WALK, 120);
         sequence = until(sequence, into, Phase.FREEZE, RINGING.echoTicks() + 20);
-        sequence = until(sequence, into, Phase.HOME, BODY.giveUpTicks() + 5);
+        sequence = until(sequence, into, Phase.HOME, BODY.giveUpTicks() + 5)
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    expect(
+                            helper,
+                            told(room.pilot.actionBarMessages(), "listener_leaves"),
+                            "the crew that pinged is told that it is over: %s",
+                            room.pilot.actionBarMessages());
+                    // A burst on the way holds it, and then it goes on as deaf as it was.
+                    Listeners.stun(room.level, room.listener().position(), 5, 40);
+                    expect(helper, room.listener().phase() == Phase.STUNNED, "the burst holds it");
+                });
+        sequence = until(sequence, into, Phase.HOME, 45)
+                .thenExecute(() ->
+                        DrawSources.addDecoy(into[0].level, into[0].at(0, 0, 4), 40, into[0].level.getGameTime() + 20));
         until(sequence, into, Phase.STAND, COMING_TICKS)
                 .thenExecute(() -> expect(
                         helper,
@@ -600,6 +644,149 @@ public class ListenerTest {
                         "who waited it out is rid of it for a while, it is %s",
                         into[0].listener().phase()))
                 .thenExecute(end(into));
+    }
+
+    /**
+     * The way home goes down six steps: it asks for no way while it falls from one to the next, and comes down to
+     * where it stood.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void itWalksHomeDownSteps(GameTestHelper helper) {
+        Room[] into = {null};
+        Vec3[] stood = {null};
+        int steps = 6;
+        GameTestSequence sequence = room(helper, 11, PodRegistry.PROSPECTOR, into)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    for (int step = 1; step <= steps; step++) {
+                        room.fill(-HALF, step - 1, 5, 5 - step, step - 1, 9, LayerBlocks.HORNFELS);
+                    }
+                    stood[0] = room.stand(10, 0, 7).position();
+                    DrawSources.addDecoy(
+                            room.level, room.at(-8, steps, 7), 40, room.level.getGameTime() + COMING_TICKS);
+                })
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        into[0].listener().getY() > FLOOR + steps - 0.1,
+                        "it should climb the steps, it is at %s",
+                        into[0].listener().position().subtract(into[0].at(0, 0, 0))))
+                .thenExecute(() -> DrawSources.removeDecoy(into[0].level, into[0].at(-8, steps, 7)));
+        sequence = until(sequence, into, Phase.HOME, BODY.giveUpTicks() + 30);
+        until(sequence, into, Phase.STAND, COMING_TICKS)
+                .thenExecute(() -> expect(
+                        helper,
+                        into[0].listener().position().distanceTo(stood[0]) < 0.1,
+                        "it stands %s from where it stood",
+                        into[0].listener().position().distanceTo(stood[0])))
+                .thenExecute(end(into));
+    }
+
+    /** One that a pod stands on gives way to a free side; with none, at the bottom of a shaft, it is dust. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void itGivesWayToAPodAndIsDustUnderOneInAShaft(GameTestHelper helper) {
+        Room[] into = {null};
+        room(helper, 12, PodRegistry.PROSPECTOR, into)
+                .thenExecute(() -> into[0].stand(0.8, 0, 0))
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    expect(
+                            helper,
+                            room.listener().phase() == Phase.STAND
+                                    && !room.listener()
+                                            .getBoundingBox()
+                                            .deflate(0.11)
+                                            .intersects(room.pod.getBoundingBox()),
+                            "it stands whole beside the hull, it is %s at %s",
+                            room.listener().phase(),
+                            room.listener().position().subtract(room.at(0, 0, 0)));
+                    room.listener().discard();
+                    room.listeners.clear();
+                    room.fill(-1, -6, -1, 1, -1, 1, Blocks.AIR);
+                    room.pod.setPos(room.at(0, -6, 0));
+                    room.pod.setOnGround(true);
+                    room.stand(0, -6, 0);
+                })
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        into[0].listener().phase() == Phase.DUST,
+                        "with no side free it is dust, it is %s",
+                        into[0].listener().phase()))
+                .thenExecute(end(into));
+    }
+
+    /**
+     * Crystal broken by hand is heard 16 blocks off, and half as far again under the alarm; a pocket of gas that goes
+     * off rings nothing, and a charge in its place does.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void theAlarmCarriesAHandFartherAndGasRingsNothing(GameTestHelper helper) {
+        Room[] into = {null};
+        boolean[] quiet = {false};
+        BlockPos[] pocket = {null};
+        GameTestSequence sequence = room(helper, 13, PodRegistry.PROSPECTOR, into)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    // 19.7 blocks from the crystal that is broken.
+                    room.stand(8, 0, -2);
+                    quiet[0] = !DrifterAlarm.isRinging(room.level, FLOOR);
+                    breakCrystal(room, -10, -10);
+                })
+                .thenIdle(RINGING.handTicks())
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    // Another test's alarm may ring in this zone.
+                    if (quiet[0] && !DrifterAlarm.isRinging(room.level, FLOOR)) {
+                        expect(
+                                helper,
+                                room.listener().phase() == Phase.STAND,
+                                "19.7 blocks off it hears no hand, it is %s",
+                                room.listener().phase());
+                    }
+                    room.listener().discard();
+                    room.listeners.clear();
+                    room.stand(8, 0, -2);
+                    DrifterAlarm.raise(room.level, FLOOR);
+                })
+                .thenIdle(BODY.wakeEvery())
+                .thenExecute(() -> breakCrystal(into[0], -11, -10));
+        sequence = until(sequence, into, Phase.WAKE, RINGING.handTicks())
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    expect(
+                            helper,
+                            told(room.walker.chatMessages(), "listener_woke_hand"),
+                            "who broke it is told so: %s",
+                            room.walker.chatMessages());
+                    room.listener().discard();
+                    room.listeners.clear();
+                    room.stand(8, 0, 6);
+                    pocket[0] = BlockPos.containing(room.at(9, -1, -9));
+                    room.level.setBlock(pocket[0], HazardBlocks.GAS_POCKET.defaultBlockState(), Block.UPDATE_CLIENTS);
+                })
+                .thenIdle(BODY.wakeEvery())
+                .thenExecute(() -> GasHazard.vent(into[0].level, pocket[0]))
+                .thenIdle(RINGING.echoTicks())
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            into[0].listener().phase() == Phase.STAND,
+                            "gas rings nothing, it is %s",
+                            into[0].listener().phase());
+                    PodCharge.BLASTED.invoker().onBlasted(into[0].level, new AABB(pocket[0]), false);
+                });
+        until(sequence, into, Phase.WAKE, RINGING.echoTicks()).thenExecute(end(into));
+    }
+
+    private static void breakCrystal(Room room, int dx, int dz) {
+        BlockPos crystal = BlockPos.containing(room.at(dx, -1, dz));
+        room.walker.teleportTo(room.level, room.at(dx - 1, 0, dz - 1), 0f, 0f);
+        expect(
+                room.helper,
+                room.walker.player().gameMode.destroyBlock(crystal),
+                "the hand should break the crystal at %s",
+                crystal);
     }
 
     /** A part of the pod's own charter, fitted. */
@@ -651,6 +838,15 @@ public class ListenerTest {
                 .thenIdle(RINGING.echoTicks())
                 .thenExecute(() -> {
                     Room room = into[0];
+                    Vec3 far = room.pod.position().add(0, burst.noiseBlocks() - 4, 0);
+                    expect(
+                            helper,
+                            Drifters.heardBy(room.level, far, 1)
+                                    .filter(noise -> noise.kind() == Drifters.Kind.BURST)
+                                    .isPresent(),
+                            "drifters %s blocks off hear it, they hear %s",
+                            burst.noiseBlocks() - 4,
+                            Drifters.heardBy(room.level, far, 1));
                     expect(
                             helper,
                             room.listeners.getLast().phase().awake(),
@@ -785,7 +981,7 @@ public class ListenerTest {
                 .thenIdle(SonarTuning.DEFAULT.cooldownTicks() + 5)
                 .thenExecute(() -> {
                     Room room = into[0];
-                    expect(helper, PodListening.heard(room.pod).isEmpty(), "the passive listener hears nothing");
+                    expect(helper, PodListening.heard(room.pod).isEmpty(), "the geophone hears nothing");
                     room.ping();
                     expect(helper, moved(room).isEmpty(), "the next ping has none: %s", moved(room));
                 })
