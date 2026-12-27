@@ -6,11 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -54,17 +53,11 @@ public final class ThrowRoom {
         ServerLevel level = TestLayers.level(helper, 1);
         @Nullable ThrowRoom[] built = {null};
         // An entity in a chunk that does not tick hangs still, so every chunk of the room must.
-        List<BlockPos> chunks = new ArrayList<>();
-        for (int chunkX = SectionPos.blockToSectionCoord(x - HALF);
-                chunkX <= SectionPos.blockToSectionCoord(x + HALF);
-                chunkX++) {
-            for (int chunkZ = SectionPos.blockToSectionCoord(Z - HALF);
-                    chunkZ <= SectionPos.blockToSectionCoord(Z + HALF);
-                    chunkZ++) {
-                chunks.add(new BlockPos(
-                        SectionPos.sectionToBlockCoord(chunkX), FLOOR, SectionPos.sectionToBlockCoord(chunkZ)));
-            }
-        }
+        List<BlockPos> chunks = ChunkPos.rangeClosed(
+                        ChunkPos.containing(new BlockPos(x - HALF, FLOOR, Z - HALF)),
+                        ChunkPos.containing(new BlockPos(x + HALF, FLOOR, Z + HALF)))
+                .map(chunk -> chunk.getMiddleBlockPosition(FLOOR))
+                .toList();
         FarChunks.awaitAllEntityTicking(helper, level, chunks, () -> {
             RoomCarver.carve(level, x - HALF, x + HALF, FLOOR - 8, FLOOR - 1, Z - HALF, Z + HALF, Blocks.STONE);
             RoomCarver.carve(level, x - HALF, x + HALF, FLOOR, FLOOR + 10, Z - HALF, Z + HALF, Blocks.AIR);
@@ -104,14 +97,14 @@ public final class ThrowRoom {
     /** The cell {@code (dx, dy, dz)} from {@code (x, FLOOR, Z)}; fails the test when it is outside the room. */
     public BlockPos cell(int dx, int dy, int dz) {
         BlockPos cell = new BlockPos(x + dx, FLOOR + dy, Z + dz);
-        requireInRoom(cell.getX(), cell.getZ());
+        requireInRoom(cell);
         requireTicking(cell);
         return cell;
     }
 
     /** Adds {@code entity}, placed already, to the room; fails the test when it stands outside it. */
     public void add(Entity entity) {
-        requireInRoom(entity.getX(), entity.getZ());
+        requireInRoom(entity.blockPosition());
         requireTicking(entity.blockPosition());
         level.addFreshEntity(entity);
     }
@@ -123,12 +116,10 @@ public final class ThrowRoom {
         }
     }
 
-    private void requireInRoom(double atX, double atZ) {
-        int blockX = Mth.floor(atX);
-        int blockZ = Mth.floor(atZ);
-        if (Math.abs(blockX - x) > HALF || Math.abs(blockZ - Z) > HALF) {
+    private void requireInRoom(BlockPos pos) {
+        if (Math.abs(pos.getX() - x) > HALF || Math.abs(pos.getZ() - Z) > HALF) {
             throw new IllegalStateException(
-                    "x " + blockX + ", z " + blockZ + " is outside the throw room (x " + (x - HALF)
+                    "x " + pos.getX() + ", z " + pos.getZ() + " is outside the throw room (x " + (x - HALF)
                             + ".." + (x + HALF) + ", z " + (Z - HALF) + ".." + (Z + HALF)
                             + "): only the room's chunks are sure to tick entities");
         }
