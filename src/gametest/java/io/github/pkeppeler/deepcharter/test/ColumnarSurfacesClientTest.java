@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.RockTint;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -9,12 +8,8 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene.Pair;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene.Wall;
+import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -58,11 +53,6 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static final int SIX_SIDES = 6;
     /** The least red of a pixel that counts as the lit backdrop's. */
     private static final int LIT = 30;
-    /**
-     * The same in the lining's still, which the core's is held against: lower, since a torch's light flickers by a step
-     * from one still to the next and would tip a pixel at the limit over it in one of them alone.
-     */
-    private static final int LIT_IN_REFERENCE = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -110,7 +100,9 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         for (int view = 0; view < VIEWS; view++) {
             stand(context, server, corner, view);
             String name = "columnar-" + wall.name().toLowerCase(Locale.ROOT) + how + "-" + view;
-            int seen = magenta(context.takeScreenshot(name), LIT).cardinality();
+            int seen = ColumnarScene.backdrop(context.takeScreenshot(name), LIT)
+                    .seen()
+                    .cardinality();
             LOGGER.info("[columnar] {}: {} pixels of the backdrop", name, seen);
             if (seen > 0) {
                 faults.add(name + " shows " + seen + " pixels of what is behind the wall");
@@ -266,9 +258,17 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     /** Beside slabs, stairs and other partial blocks a core shows no more of the backdrop than the lining does. */
     private static void nothingShowsThroughPartialBlocks(
             ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
-        List<BitSet> lined =
-                partialsWall(context, server, corner, LayerBlocks.COLUMNAR_BASALT, "lining", LIT_IN_REFERENCE);
-        List<BitSet> core = partialsWall(context, server, corner, LayerBlocks.BASALT_CORE, "core", LIT);
+        // A torch's light steps at random from tick to tick, which would tip a pixel at the limit in one still alone.
+        boolean flickerWas = EvidencePins.lightFlickerOff;
+        EvidencePins.lightFlickerOff = true;
+        List<BitSet> lined;
+        List<BitSet> core;
+        try {
+            lined = partialsWall(context, server, corner, LayerBlocks.COLUMNAR_BASALT, "lining");
+            core = partialsWall(context, server, corner, LayerBlocks.BASALT_CORE, "core");
+        } finally {
+            EvidencePins.lightFlickerOff = flickerWas;
+        }
         for (int view = 0; view < VIEWS; view++) {
             BitSet through = (BitSet) core.get(view).clone();
             through.andNot(lined.get(view));
@@ -285,18 +285,14 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     }
 
     private static List<BitSet> partialsWall(
-            ClientGameTestContext context,
-            TestServerContext server,
-            BlockPos corner,
-            Block rock,
-            String name,
-            int least) {
+            ClientGameTestContext context, TestServerContext server, BlockPos corner, Block rock, String name) {
         server.runOnServer(minecraftServer ->
                 ColumnarScene.partialsWall(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, rock));
         List<BitSet> seen = new ArrayList<>();
         for (int view = 0; view < VIEWS; view++) {
             stand(context, server, corner, view);
-            seen.add(magenta(context.takeScreenshot("columnar-partials-" + name + "-" + view), least));
+            seen.add(ColumnarScene.backdrop(context.takeScreenshot("columnar-partials-" + name + "-" + view), LIT)
+                    .seen());
         }
         return seen;
     }
@@ -328,29 +324,9 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
             ColumnarScene.fill(level, corner.offset(4, 3, 7), corner.offset(4, 3, 7), Blocks.AIR);
         });
         ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
-        int seen = magenta(context.takeScreenshot("columnar-control"), LIT).cardinality();
+        int seen = ColumnarScene.backdrop(context.takeScreenshot("columnar-control"), LIT)
+                .seen()
+                .cardinality();
         ClientChecks.require(seen > 200, "a wall with a hole in it shows only " + seen + " pixels of the backdrop");
-    }
-
-    /** The pixels of the backdrop's colour: red and blue well over green, which no rock of the layer is. */
-    private static BitSet magenta(Path screenshot, int least) {
-        try (InputStream in = Files.newInputStream(screenshot);
-                NativeImage image = NativeImage.read(in)) {
-            BitSet seen = new BitSet();
-            for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < image.getWidth(); x++) {
-                    int argb = image.getPixel(x, y);
-                    int red = (argb >> 16) & 0xFF;
-                    int green = (argb >> 8) & 0xFF;
-                    int blue = argb & 0xFF;
-                    if (red > least && red > green * 1.7 && blue > green * 1.7) {
-                        seen.set(y * image.getWidth() + x);
-                    }
-                }
-            }
-            return seen;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

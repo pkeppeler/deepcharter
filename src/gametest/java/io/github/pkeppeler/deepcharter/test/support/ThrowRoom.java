@@ -8,6 +8,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -16,8 +18,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * What the thrown kit's tests share (#985): a sealed stone room in layer 1 whose floor is at {@link #FLOOR}, a person
  * on foot at its south end who faces north-to-south along +z, and the cells round {@code (x, FLOOR, Z)}. Each test has
- * its own {@code x}. Layer 1 has no sky light, but the terrain the room is cut from holds lava, whose block light
- * outlives the carve until the light engine clears it: a test that needs the dark waits for it.
+ * its own {@code x}. Every chunk the room lies in ticks entities, so what a test puts anywhere in the room lives;
+ * {@link #cell} and {@link #add} fail the test for a place outside it, or in a chunk that does not tick. Layer 1 has no
+ * sky light, but the terrain the room is cut from holds lava, whose block light outlives the carve until the light
+ * engine clears it: a test that needs the dark waits for it.
  */
 public final class ThrowRoom {
     public static final int Z = 5400;
@@ -27,7 +31,6 @@ public final class ThrowRoom {
     /** How far south of {@code (x, Z)} the thrower stands. */
     public static final int THROWER_BACK = 11;
 
-    private static final int CHUNK = 16;
     /** How far either side of the room's middle line {@link #flare()} looks. */
     private static final int FLARE_REACH = 8;
 
@@ -43,18 +46,19 @@ public final class ThrowRoom {
     }
 
     /**
-     * Once the room's middle column ticks, carves the room, joins a person on foot (survival) and runs
+     * Once every chunk of the room ticks entities, carves the room, joins a person on foot (survival) and runs
      * {@code first} once, then {@code each} every tick with the room. Both may throw to fail the test.
      */
     public static void start(GameTestHelper helper, int x, Consumer<ThrowRoom> first, Consumer<ThrowRoom> each) {
         ServerLevel level = TestLayers.level(helper, 1);
         @Nullable ThrowRoom[] built = {null};
-        // A flying item stops in a chunk that does not tick, so every chunk of the room's column must.
-        List<BlockPos> column = new ArrayList<>();
-        for (int z = Z - HALF; z <= Z + HALF; z += CHUNK) {
-            column.add(new BlockPos(x, FLOOR, z));
-        }
-        FarChunks.awaitAllEntityTicking(helper, level, column, () -> {
+        // An entity in a chunk that does not tick hangs still, so every chunk of the room must.
+        List<BlockPos> chunks = ChunkPos.rangeClosed(
+                        ChunkPos.containing(new BlockPos(x - HALF, FLOOR, Z - HALF)),
+                        ChunkPos.containing(new BlockPos(x + HALF, FLOOR, Z + HALF)))
+                .map(chunk -> chunk.getMiddleBlockPosition(FLOOR))
+                .toList();
+        FarChunks.awaitAllEntityTicking(helper, level, chunks, () -> {
             RoomCarver.carve(level, x - HALF, x + HALF, FLOOR - 8, FLOOR - 1, Z - HALF, Z + HALF, Blocks.STONE);
             RoomCarver.carve(level, x - HALF, x + HALF, FLOOR, FLOOR + 10, Z - HALF, Z + HALF, Blocks.AIR);
             MockPlayer thrower = MockPlayers.join(helper, "thrower-" + x);
@@ -90,9 +94,35 @@ public final class ThrowRoom {
         return new Vec3(x + 0.5, FLOOR, Z - THROWER_BACK + 0.5);
     }
 
-    /** The cell {@code (dx, dy, dz)} from {@code (x, FLOOR, Z)}. */
+    /** The cell {@code (dx, dy, dz)} from {@code (x, FLOOR, Z)}; fails the test when it is outside the room. */
     public BlockPos cell(int dx, int dy, int dz) {
-        return new BlockPos(x + dx, FLOOR + dy, Z + dz);
+        BlockPos cell = new BlockPos(x + dx, FLOOR + dy, Z + dz);
+        requireInRoom(cell);
+        requireTicking(cell);
+        return cell;
+    }
+
+    /** Adds {@code entity}, placed already, to the room; fails the test when it stands outside it. */
+    public void add(Entity entity) {
+        requireInRoom(entity.blockPosition());
+        requireTicking(entity.blockPosition());
+        level.addFreshEntity(entity);
+    }
+
+    private void requireTicking(BlockPos pos) {
+        if (!level.isPositionEntityTicking(pos)) {
+            throw new IllegalStateException(
+                    "x " + pos.getX() + ", z " + pos.getZ() + " is in a chunk that does not tick entities");
+        }
+    }
+
+    private void requireInRoom(BlockPos pos) {
+        if (Math.abs(pos.getX() - x) > HALF || Math.abs(pos.getZ() - Z) > HALF) {
+            throw new IllegalStateException(
+                    "x " + pos.getX() + ", z " + pos.getZ() + " is outside the throw room (x " + (x - HALF)
+                            + ".." + (x + HALF) + ", z " + (Z - HALF) + ".." + (Z + HALF)
+                            + "): only the room's chunks are sure to tick entities");
+        }
     }
 
     /** The cell with a flare in the strip the throws land in, or null when none burns there. */
