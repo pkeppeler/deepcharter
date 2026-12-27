@@ -148,7 +148,7 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
         inRock.add(LayerBlocks.HORNFELS.defaultBlockState());
         for (LatticeLook look : LatticeLook.values()) {
             BlockPos at = TestLayers.inLook(look);
-            String part = look == LatticeLook.HOME ? "" : look.name().toLowerCase(Locale.ROOT) + "_";
+            String part = part(look);
             for (BlockState state : inRock) {
                 shows(models, level, state, at, look, "block/hornfels_" + part);
             }
@@ -171,6 +171,11 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
         }
     }
 
+    /** What a texture's name has for {@code look}: the home one has nothing. */
+    private static String part(LatticeLook look) {
+        return look == LatticeLook.HOME ? "" : look.name().toLowerCase(Locale.ROOT) + "_";
+    }
+
     /** The scanner draws the rock of the zone it scans: a cell of hornfels in each of the three. */
     private static void theScannerDrawsTheRockOfTheZone() {
         for (LatticeLook look : LatticeLook.values()) {
@@ -178,7 +183,7 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
             GridBlocks ground = new GridBlocks()
                     .fill(at.offset(-40, -20, -2), at.offset(40, 20, 2), LayerBlocks.HORNFELS.defaultBlockState());
             List<String> drawn = ScannerSpritesProbe.beside(ground, at);
-            String part = look == LatticeLook.HOME ? "" : look.name().toLowerCase(Locale.ROOT) + "_";
+            String part = part(look);
             require(
                     !drawn.isEmpty() && drawn.stream().allMatch(name -> name.matches("block/hornfels_" + part + "\\d")),
                     "the scanner draws the rock of " + look + " as " + drawn);
