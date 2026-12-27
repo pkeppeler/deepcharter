@@ -3547,7 +3547,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Decisions (A).**
 - Ratings start at layer 3; layers 1 and 2 ask nothing.
-- Slag brick is level 2: the one rated block below layer 1 that a player can make, and the reason the hopper and the processor matter from layer 3. Its pressure is 3 since layer 4 (#2162), as the Company's blocks' is, so it stays the fix in every built layer.
+- Slag brick is level 2: the one rated block below layer 1 that a player can make, and the reason the hopper and the processor matter from layer 3. Its pressure went to 3 with layer 4 (#2162) and to 4 with layer 5 (#2563), its quake to 3 with layer 5, as the Company's blocks' did, so it stays the fix in every built layer.
 - Glass and grating are rated unevenly on purpose, so the four axes mean different things and a window is a weakness in a shell.
 - A vanilla block is unrated: a pack may rate one by adding it to a tag.
 
