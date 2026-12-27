@@ -288,8 +288,9 @@ public final class SettlingRooms {
     }
 
     /**
-     * For a sequence's {@code thenWaitUntil}: throws until the light tasks that the carves of {@code rooms} queued have run, under
-     * a {@link FarChunks.Deadline}. A survey reads the hall's block light, and a carve that cut away a light leaves it lit until then.
+     * For a sequence's {@code thenWaitUntil}: throws until the light tasks that the carves of {@code rooms}
+     * queued have run, under a {@link FarChunks.Deadline}. A survey reads the hall's block light, and a carve
+     * that cut away a light leaves it lit until then.
      */
     public static Runnable requireLit(GameTestHelper helper, Room... rooms) {
         BooleanSupplier run = FarChunks.lightTasksRun(lightChunks(rooms));

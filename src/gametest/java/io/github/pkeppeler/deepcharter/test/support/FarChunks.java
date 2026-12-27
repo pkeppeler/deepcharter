@@ -294,9 +294,9 @@ public final class FarChunks {
     }
 
     /**
-     * A poll that says whether the light tasks queued by its first call at every chunk of {@code chunks} have run, for a wait under
-     * a {@link Deadline}. Call it first after the block changes whose light the test reads. A chunk's neighbours queue light of
-     * their own, so list the ring round the read too.
+     * A poll that says whether the light tasks queued by its first call at every chunk of {@code chunks} have run, for
+     * a wait under a {@link Deadline}. Call it first after the block changes whose light the test reads. A chunk's
+     * neighbours queue light of their own, so list the ring round the read too.
      */
     public static BooleanSupplier lightTasksRun(List<At> chunks) {
         CompletableFuture<?>[] queued = {null};

@@ -39,7 +39,10 @@ public final class UnloadedChunk {
         cycle(helper, level, far, () -> true, stages);
     }
 
-    /** As {@link #cycle}, but the first stage also waits until {@code firstReady}, asked once the chunk's entities are read. */
+    /**
+     * As {@link #cycle}, but the first stage also waits until {@code firstReady}, asked once the chunk's entities are
+     * read.
+     */
     public static void cycle(
             GameTestHelper helper, ServerLevel level, BlockPos far, BooleanSupplier firstReady, Stages stages) {
         int chunkX = far.getX() >> 4;

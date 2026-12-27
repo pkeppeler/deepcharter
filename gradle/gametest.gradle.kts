@@ -26,8 +26,10 @@ tasks.named("runGameTest") { dependsOn(deleteGameTestWorld) }
 //
 // The scan is GametestScan below, so it holds no state of the script: the tasks that run it (generateGametestModJson,
 // checkGametestFixtures) pass in everything it reads.
-// Methods of a Java source, for the reads-light gate and the light-wait gate: found from braces and headers in code whose comments and literals
-// are blanked, so no parser is needed. A method of an anonymous or local class, and a lambda, belong to the method around them.
+
+// Methods of a Java source, for the reads-light gate and the light-wait gate: found from braces and headers in code
+// whose comments and literals are blanked, so no parser is needed. A method of an anonymous or local class, and a
+// lambda, belong to the method around them.
 class SourceMethod(
 	val owner: String,
 	val name: String,
@@ -40,11 +42,12 @@ class SourceMethod(
 	val onlyIn: String?,
 )
 
-// lightRead names every direct read of light in 26.3: BlockAndLightGetter's getBrightness, getRawBrightness and canSeeSky, LevelReader's
-// and Entity's methods built on them, LightCoordsUtil's getLightCoords, and the light engine's listeners' getLightValue and getDataLayerData
-// (#2379). A test is also flagged for getLightEngine. In src/main it is not: there it is checkBlock, a wait, or the engine handed to a packet
-// that copies it to a client, none of which answers a caller. Not seen: vanilla methods built on light (checkSpawnRules,
-// Monster.isDarkEnoughToSpawn, Biome.shouldSnow and shouldFreeze, Level.precipitationAt).
+// directRead names every direct read of light in 26.3: BlockAndLightGetter's getBrightness, getRawBrightness and
+// canSeeSky, LevelReader's and Entity's methods built on them, LightCoordsUtil's getLightCoords, and the light engine's
+// listeners' getLightValue and getDataLayerData (#2379). A test is also flagged for getLightEngine. In src/main it is
+// not: there it is checkBlock, a wait, or the engine handed to a packet that copies it to a client, none of which
+// answers a caller. Not seen: vanilla methods built on light (checkSpawnRules, Monster.isDarkEnoughToSpawn,
+// Biome.shouldSnow and shouldFreeze, Level.precipitationAt).
 object LightScan {
 	private const val NAMES = "getBrightness|getRawBrightness|getMaxLocalRawBrightness|getEffectiveSkyBrightness|canSeeSky|canSeeSkyFromBelowWater|getLightLevelDependentMagicValue|getPathfindingCostFromLightLevels|getLightValue|getDataLayerData|getLightCoords"
 	val directRead = Regex("""\b(?:$NAMES)\b""")
@@ -59,7 +62,10 @@ object LightScan {
 	private val annotation = Regex("""@ReadsLight\b""")
 	private val packageName = Regex("""\bpackage\s+([\w.]+)""")
 
-	/** [source], already through blankLiterals, with comments and annotation arguments blanked; every offset and line is kept. */
+	/**
+	 * [source], already through blankLiterals, with comments and annotation arguments blanked; every offset and line is
+	 * kept.
+	 */
 	fun code(source: String): String {
 		val text = StringBuilder(comments.replace(source) { it.value.replace(Regex("[^\n]"), " ") })
 		for (match in annotationArguments.findAll(text.toString())) {
@@ -123,8 +129,9 @@ object LightScan {
 	}
 
 	/**
-	 * Where [code] calls or references [method]. [ownFile] says [code] is the file that declares it, the only place a private method is called.
-	 * A static method is found as `Owner.name(`, `Owner::name` or through a static import; any other by its name after any receiver.
+	 * Where [code] calls or references [method]. [ownFile] says [code] is the file that declares it, the only place a
+	 * private method is called. A static method is found as `Owner.name(`, `Owner::name` or through a static import;
+	 * any other by its name after any receiver.
 	 */
 	fun calls(code: String, method: SourceMethod, ownFile: Boolean, declarations: Set<Int>): List<Int> {
 		if (method.name !in code || (method.isPrivate && !ownFile)) return emptyList()
@@ -147,7 +154,10 @@ object LightScan {
 	}
 }
 
-/** What the reads-light gate finds in [files] (the mod's main sources): each problem as `path:line message`, the paths relative to [base]. */
+/**
+ * What the reads-light gate finds in [files] (the mod's main sources): each problem as `path:line message`, the paths
+ * relative to [base].
+ */
 object ReadsLightGate {
 	fun problems(
 		files: Collection<File>,
@@ -315,13 +325,14 @@ object GametestScan {
 	private val oneShotCheck = Regex("""\bthrow\b|\bfail\s*\(|\bassert\w*\s*\(|\bexpect\w*\s*\(\s*helper\b""")
 
 	// Block light is made on Util.backgroundExecutor(), which other tests' chunk work can fill, so a server GameTest that counts ticks for light flakes
-	// (#1042, #1048). A light read in a server GameTest class is flagged when it sits inside a thenWaitUntil or succeedWhen call, which counts ticks,
-	// or in an @GameTest method that never awaits a Deadline (`.await(` on a name declared with a `Deadline` type in the file, a `[n]` index of one
-	// included, or on `FarChunks.deadline()` inline). Wait under a Deadline, polled from TestTicks.each. A light read is a name in LightScan.testRead,
-	// a call of a method marked @ReadsLight (#1108), or a call of a same-file helper that holds one, awaits no Deadline and does not mark it. A read
-	// that is not a wait (an assertion after a deadline-based wait) carries the comment below, with a reason, on its statement or the comment line above it.
-	// Heuristic: a helper of another test or support class is not followed; an await on a Deadline anywhere in the method counts, even one that
-	// guards another wait.
+	// (#1042, #1048). A light read in a server GameTest class is flagged when it sits inside a thenWaitUntil or
+	// succeedWhen call, which counts ticks, or in an @GameTest method that never awaits a Deadline (`.await(` on a name
+	// declared with a `Deadline` type in the file, a `[n]` index of one included, or on `FarChunks.deadline()` inline).
+	// Wait under a Deadline, polled from TestTicks.each. A light read is a name in LightScan.testRead, a call of a method
+	// marked @ReadsLight (#1108), or a call of a same-file helper that holds one, awaits no Deadline and does not mark it.
+	// A read that is not a wait (an assertion after a deadline-based wait) carries the comment below, with a reason, on
+	// its statement or the comment line above it. Heuristic: a helper of another test or support class is not followed; an
+	// await on a Deadline anywhere in the method counts, even one that guards another wait.
 	private const val LIGHT_WAIT_MARKER = "// light-wait-ok:"
 	private val deadlineName = Regex("""\bDeadline\s*(?:\[\s*]\s*)*(\w+)""")
 	private val inlineDeadlineAwait = Regex("""\bFarChunks\s*\.\s*deadline\s*\([^)]*\)\s*\.\s*await\s*\(""")
@@ -1697,8 +1708,9 @@ tasks.register("checkGametestFixtures") {
 	}
 }
 
-// Reads-light gate (#1108): every method of src/main that reads light, or calls one that does, is @ReadsLight, so the light-wait gate above sees a
-// test that reads light through game code. A call whose caller depends on no light says why with '// light-stops: <reason>'.
+// Reads-light gate (#1108): every method of src/main that reads light, or calls one that does, is
+// @ReadsLight, so the light-wait gate above sees a test that reads light through game code. A call whose
+// caller depends on no light says why with '// light-stops: <reason>'.
 // tools/tests/reads_light_gate_check.py runs it over fixture trees (checkGametestFixtures).
 tasks.register("checkReadsLightGate") {
 	group = "verification"
