@@ -46,6 +46,7 @@ import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -338,51 +339,73 @@ public class SonarHudClientTest implements FabricClientGameTest {
         return line != null && line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
     }
 
-    /** On the smallest GUI the scope reaches the row of the line above the item bar: the line goes elsewhere. */
+    /**
+     * On the smallest GUI the scope reaches the row of the line above the item bar: the line goes elsewhere, and stays
+     * there while the navigator has the chat open, behind which the scope is still drawn.
+     */
     private static void keepsTheLineOffTheScope(ClientGameTestContext context) {
         try {
             for (int width : new int[] {640, 854}) {
+                String at = "at " + width / 2 + " wide";
                 context.getInput().resizeWindow(width, 480);
                 context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
-                List<String> over = context.computeOnClient(client -> {
-                    Component line = Component.translatable(
-                            "deepcharter.pod.sonar.burst_held", SonarBurstTuning.DEFAULT.stunBlocks());
-                    client.gui.hud.setOverlayMessage(line, false);
-                    List<String> words = List.of(line.getString().split(" "));
-                    HudKeepClear.Rect scope = HudKeepClear.rects(
-                                    client,
-                                    client.getWindow().getGuiScaledWidth(),
-                                    client.getWindow().getGuiScaledHeight())
-                            .stream()
-                            .filter(rect -> rect.what().equals("sonar scope"))
-                            .findFirst()
-                            .orElseThrow();
-                    List<DrawnText.Drawn> rows = DrawnText.frame(
-                                    graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
-                            .text()
-                            .stream()
-                            .filter(drawn -> drawn.text().split(" ").length > 1
-                                    && words.containsAll(List.of(drawn.text().split(" "))))
-                            .toList();
-                    require(!rows.isEmpty(), "the line should be drawn");
-                    return rows.stream()
-                            .filter(drawn -> new HudKeepClear.Rect(
-                                            "line",
-                                            drawn.box().x(),
-                                            drawn.box().y(),
-                                            drawn.box().width(),
-                                            drawn.box().height())
-                                    .overlaps(scope))
-                            .map(DrawnText.Drawn::text)
-                            .toList();
-                });
+                HudKeepClear.Rect scope =
+                        context.computeOnClient(client -> HudKeepClear.rects(
+                                        client,
+                                        client.getWindow().getGuiScaledWidth(),
+                                        client.getWindow().getGuiScaledHeight())
+                                .stream()
+                                .filter(rect -> rect.what().equals("sonar scope"))
+                                .findFirst()
+                                .orElseThrow());
+                context.runOnClient(client -> client.gui.hud.setOverlayMessage(burstLine(), false));
+                requireClearOf(context, scope, at);
                 ScopeShot.take(context, "sonar-line-" + width / 2);
-                require(over.isEmpty(), "at " + width / 2 + " wide the line lies over the scope: " + over);
+                context.setScreen(() -> new ChatScreen("", false));
+                requireClearOf(context, scope, at + ", with the chat opened under it,");
+                context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
+                scopeAndHud(context);
+                context.runOnClient(client -> client.gui.hud.setOverlayMessage(burstLine(), false));
+                requireClearOf(context, scope, at + ", sent while the chat is open,");
+                context.setScreen(() -> null);
             }
         } finally {
+            context.setScreen(() -> null);
             context.getInput().resizeWindow(854, 480);
             context.waitTicks(3); // tick-wait: as above
         }
+    }
+
+    private static Component burstLine() {
+        return Component.translatable("deepcharter.pod.sonar.burst_held", SonarBurstTuning.DEFAULT.stunBlocks());
+    }
+
+    /** What the HUD draws now, the line above the item bar with it. */
+    private static List<DrawnText.Drawn> scopeAndHud(ClientGameTestContext context) {
+        return context.computeOnClient(client -> DrawnText.frame(
+                        graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
+                .text());
+    }
+
+    private static void requireClearOf(ClientGameTestContext context, HudKeepClear.Rect scope, String when) {
+        List<String> words = context.computeOnClient(
+                client -> List.of(burstLine().getString().split(" ")));
+        List<DrawnText.Drawn> rows = scopeAndHud(context).stream()
+                .filter(drawn -> drawn.text().split(" ").length > 1
+                        && words.containsAll(List.of(drawn.text().split(" "))))
+                .toList();
+        require(!rows.isEmpty(), when + " the line should be drawn");
+        List<String> over = rows.stream()
+                .filter(drawn -> new HudKeepClear.Rect(
+                                "line",
+                                drawn.box().x(),
+                                drawn.box().y(),
+                                drawn.box().width(),
+                                drawn.box().height())
+                        .overlaps(scope))
+                .map(DrawnText.Drawn::text)
+                .toList();
+        require(over.isEmpty(), when + " the line lies over the scope: " + over);
     }
 
     /** The alarm's line names the crystal in the Lattice and the Drifters above it. */

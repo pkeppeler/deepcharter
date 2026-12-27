@@ -178,6 +178,8 @@ public final class ActionBarStepsAside {
         }
         List<HudKeepClear.Rect> avoid = PlaceMarker.gauges(client, guiWidth, guiHeight, NONE);
         avoid.addAll(VanillaToasts.stepPopups(client));
+        // With the chat open the scope keeps nothing else clear of it, and is still there to be stepped round.
+        covers.stream().filter(cover -> !avoid.contains(cover)).forEach(avoid::add);
         Optional<HudKeepClear.Rect> chat = ChatKeepsClear.showing(client, guiHeight);
         if (kept != null && same && kept.over().containsAll(over(kept.placed().box(), avoid))) {
             return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), chat, avoid));
