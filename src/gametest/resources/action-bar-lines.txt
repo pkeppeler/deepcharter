@@ -317,11 +317,14 @@ deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
 deepcharter.hangar.refusal.catalyst_with_crewmate  WWWWWWWWWWWWWWWW | @item.deepcharter.einsteinium
+deepcharter.hangar.refusal.badger_had
 deepcharter.hangar.refusal.hauler_had
 deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_catalyst.badger_shrine  1 | @item.deepcharter.fermium
 deepcharter.hangar.refusal.missing_catalyst.hauler  1 | @item.deepcharter.lymphium
 deepcharter.hangar.refusal.missing_catalyst.prospector  1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.missing_money_and_catalyst.badger  8,000 | 1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_money_and_catalyst.badger_shrine  8,000 | 1 | @item.deepcharter.fermium
 deepcharter.hangar.refusal.missing_money_and_catalyst.hauler  25,000 | 1 | @item.deepcharter.lymphium
 deepcharter.hangar.refusal.missing_money_and_catalyst.prospector  2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 2 | 2
@@ -443,6 +446,9 @@ message.deepcharter.convoy.complement  192 | NW
 message.deepcharter.convoy.drill
 message.deepcharter.convoy.sealed
 message.deepcharter.lymphium.*
+
+# The Badger's shrine (#2551)
+message.deepcharter.shrine.built_on
 
 # Pads (#2208)
 message.deepcharter.pad.*

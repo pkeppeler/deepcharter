@@ -46,7 +46,7 @@ final class TestSiteTable {
 
         claim("BadgerChassisTest", 1, 20993, 21039, 2993, 3007);
         // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.
-        claim("BadgerChassisTest", 3, -208, 207, -208, 207);
+        claim("BadgerShrineTest", 3, -208, 207, -208, 207);
         // Convoy Nine and the node under its head: a line of layer 4 up to about 200 blocks long from a head up
         // to 192 out.
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
@@ -934,6 +934,7 @@ final class TestSiteTable {
                 "stands on the Haul Road the colony built, west of the pad, in batches of its own, and discards what it"
                         + " makes");
         exempt("TugDockingTest", spawn);
+        exempt("TownBayGuardTest", spawn);
         exempt("TowOutOfSightTest", spawn);
         claim("TowOutOfSightTest", 0, 172000, 172015, 172000, 172015);
         claim("TowOutOfSightTest", 0, 172000, 172015, 172320, 172335);

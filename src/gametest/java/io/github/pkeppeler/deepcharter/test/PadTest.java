@@ -848,6 +848,7 @@ public class PadTest {
                     }
                     // Gone at once: it stands on the apron every other trip home lands on.
                     rider.getVehicle().discard();
+                    MockPlayers.backToStructure(helper);
                 },
                 () -> {
                     MockPlayer guest = guests.getFirst();

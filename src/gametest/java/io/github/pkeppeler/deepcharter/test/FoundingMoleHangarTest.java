@@ -135,7 +135,6 @@ public class FoundingMoleHangarTest {
                 return;
             }
             done[0] = true;
-            discardStrayMoles(helper);
             Set<UUID> before = new HashSet<>();
             podsInTheHangar(helper).forEach(pod -> before.add(pod.getUUID()));
             try {
@@ -147,19 +146,6 @@ public class FoundingMoleHangarTest {
                         .forEach(PodEntity::discard);
             }
         });
-    }
-
-    /**
-     * Discards the Moles the Company issued into the bay for other tests' hires who stood in town (#2196): nothing else
-     * takes them away, and the bay holds only so many pods.
-     */
-    private static void discardStrayMoles(GameTestHelper helper) {
-        HangarData.readable(server(helper))
-                .ifPresent(data -> podsInTheHangar(helper).stream()
-                        .filter(pod -> data.slotHolding(pod.getUUID()).isPresent()
-                                && !data.state().derelict().equals(Optional.of(pod.getUUID())))
-                        .toList()
-                        .forEach(PodEntity::discard));
     }
 
     /**

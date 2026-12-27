@@ -17,6 +17,7 @@
 			"io.github.pkeppeler.deepcharter.test.support.TerminalTestTypes",
 			"io.github.pkeppeler.deepcharter.test.support.TestPacks",
 			"io.github.pkeppeler.deepcharter.test.support.WorldDataGuard",
+			"io.github.pkeppeler.deepcharter.test.support.TownBayGuard",
 			"io.github.pkeppeler.deepcharter.test.support.ColonyPadPin",
 			"io.github.pkeppeler.deepcharter.test.support.TowJobStandIn"
 		],

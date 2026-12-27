@@ -514,6 +514,7 @@ public class MoleDebtTest {
                     expect(helper, Charters.found(server, id, "After Removal").isEmpty(), "founding");
                     expect(helper, owner(mole).equals(charterOf(helper, pilot).id()), "the Mole moves with them");
                     expect(helper, boards(pilot, mole) && !boards(boss, mole), "and is theirs alone now");
+                    MockPlayers.backToStructure(helper);
                     helper.runAfterDelay(2, () -> {
                         expect(
                                 helper,
@@ -911,6 +912,7 @@ public class MoleDebtTest {
                         mole.discard();
                     }
                     clearFloor(helper);
+                    MockPlayers.backToStructure(helper);
                     // A mock reads its chat on its own tick. Told once for each real move, away and back, and nothing
                     // for rejoining the charter the Mole is already with.
                     helper.runAfterDelay(2, () -> {

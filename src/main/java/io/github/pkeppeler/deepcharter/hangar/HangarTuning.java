@@ -27,8 +27,8 @@ import net.minecraft.world.item.ItemStack;
  * repair station sells more at $3,000, above its $2,000 sale value ({@link CatalystShop}).
  * <li>The Badger's restore, $8,000 and 1 Fermium (#2164): about four and a half layer 2 runs of a Prospector with
  * tier 3 parts ($1,728 net each), as the Prospector's was five and a half of a Mole's. Fermium is layer 3's, found in
- * the Quiet where the wreck lies, and its shrine holds one block of it ({@code BadgerShrineFeature}); the repair
- * station sells more at $4,500, above its $3,200 sale value.
+ * the Quiet where the wreck lies, and its shrine holds one block of it for the first crew ({@code
+ * BadgerShrineFeature}); the repair station sells more at $4,500, above its $3,200 sale value.
  * <li>The Hauler's restore, $25,000 and 1 Lymphium (#2550): a dive and a third of a Badger with all its parts in
  * layer 4, three times the Badger's price as that was the Prospector's. Lymphium is no ore and has no price: the
  * Basin's node ({@code LymphiumNodeBlock}) gives it to each charter that has had no Hauler.

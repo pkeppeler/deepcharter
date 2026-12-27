@@ -21,7 +21,8 @@ public final class Subjects {
      * Waits for {@code subject} to finish, gives {@code verdict} the message the runner failed it with ("nothing" if
      * it passed) and succeeds. Call it from the test method. The wait is a {@link FarChunks.Deadline}, not a count of
      * ticks: a test ticks only once its own chunks do, and an idle server runs 20 ticks in a few milliseconds, so a
-     * subject can start long after its reader (#2623).
+     * subject can start long after its reader (#2623). It reads one tick after it finds the subject done, because a
+     * guard can fail a test at the end of the tick it finished in ({@link TownBayGuard}).
      *
      * @throws IllegalStateException if the test's {@code maxTicks} is below {@link #MAX_TICKS}: it would end the wait
      */
@@ -33,11 +34,16 @@ public final class Subjects {
                     + MAX_TICKS + ") or more; this one has " + maxTicks);
         }
         FarChunks.Deadline deadline = FarChunks.deadline();
+        boolean[] seen = {false};
         TestTicks.each(helper, () -> {
             @Nullable GameTestInfo info = subject.get();
             boolean done = info != null && info.isDone();
             deadline.await(helper, helper.getLevel(), done, () -> "the subject has not finished (is it in this run?)");
             if (info == null || !done) {
+                return;
+            }
+            if (!seen[0]) {
+                seen[0] = true;
                 return;
             }
             @Nullable GameTestException failed = info.getError();
