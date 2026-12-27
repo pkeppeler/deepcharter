@@ -100,7 +100,7 @@ check_ci_gate() {
       pass | skipping) continue ;;
     esac
     [[ -n $first_bad ]] || first_bad="$name (newest non-skipped run: $bucket)"
-    [[ $name =~ ^client-gametest(-shard .+)?$ && $bucket =~ ^(failure|timed_out|cancelled)$ ]] || client_only=0
+    [[ $name =~ ^client-gametest(-stalls|-shard .+)?$ && $bucket =~ ^(failure|timed_out|cancelled)$ ]] || client_only=0
   done <<<"$checks"
   if [[ -n $first_bad ]]; then
     for required in "${REQUIRED_CHECKS[@]}"; do

@@ -17,6 +17,7 @@ PINNED = [
     ("ci.yml", "tool-gates", "setup"),
     ("client-tests.yml", "compile", "changes"),
     ("client-tests.yml", "client-shard", "changes"),
+    ("client-tests.yml", "client-stalls", "changes"),
 ]
 
 
