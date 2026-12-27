@@ -26,12 +26,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -132,8 +132,8 @@ final class UndertowFight {
     private int vain;
     /** The pod it swims round. */
     private @Nullable UUID hunted;
-    /** The pods it has given up: it swims round none of them while there is another. */
-    private Set<UUID> givenUp = Set.of();
+    /** The pods it has passed over, the longest ago first: it swims round none of them while there is another. */
+    private final Set<UUID> passed = new LinkedHashSet<>();
 
     private @Nullable Held held;
     /** The pods that were told it is awake round them. */
@@ -249,7 +249,7 @@ final class UndertowFight {
         if (empty > 0) {
             // They have come back, or the server has: it warns again before it does anything.
             empty = 0;
-            givenUp = Set.of();
+            passed.clear();
             begin(Phase.STIRS);
             UndertowSound.stir(level, Vec3.atCenterOf(lair));
         }
@@ -285,7 +285,14 @@ final class UndertowFight {
                     lieStill(level, pods);
                 }
                 if (phase == Phase.CIRCLES && ++vain >= tuning.vainTicks() && turns(level, pods)) {
-                    tellAboard(crew, pods, line("turns"));
+                    // A warning to whom it turns to: it is told anew each time that it is their turn.
+                    focus(level, crew, pods);
+                    tellAboard(
+                            crew,
+                            pods.stream()
+                                    .filter(pod -> pod.getUUID().equals(hunted))
+                                    .toList(),
+                            line("turns"));
                 }
                 if (phase == Phase.CIRCLES && (since - tuning.circleTicks()) % UNSEEN_TICKS == UNSEEN_TICKS / 6) {
                     tellAboard(crew, pods, line("circles"));
@@ -325,37 +332,37 @@ final class UndertowFight {
     }
 
     /**
-     * It has swum round one pod in vain: behind rock, at its drill, or gone at each draw. True when it gives that one
-     * up for another that its water can reach: it then circles as long as before any draw. With no other in reach it
-     * swims on as it does round a lone pod, and looks again soon.
+     * It has swum round one pod in vain: behind rock, at its drill, or gone at each draw. True when it turns to another
+     * that its water can reach, each in its turn: one that it has not passed over yet, else the one it passed over the
+     * longest ago. It then circles as long as before any draw. With no other in reach it swims on as it does round a
+     * lone pod, and looks again soon.
      */
     private boolean turns(ServerLevel level, List<PodEntity> pods) {
         vain = UndertowTuning.DEFAULT.circleTicks();
-        if (lure != null || hunted == null) {
+        UUID left = hunted;
+        if (lure != null || left == null || pods.size() < 2) {
             return false;
         }
         LoadedBlocks blocks = new LoadedBlocks(level);
-        Set<UUID> vainly = outOfReach(blocks, pods);
-        if (!vainly.contains(hunted)) {
-            // In reach, and still never caught: only one that it has not given up before is a better hunt.
-            vainly.addAll(givenUp);
-            vainly.add(hunted);
-            vainly.retainAll(pods.stream().map(Entity::getUUID).toList());
+        Set<UUID> others = new HashSet<>();
+        for (PodEntity pod : pods) {
+            if (!pod.getUUID().equals(left) && canReach(blocks, pod)) {
+                others.add(pod.getUUID());
+            }
         }
-        if (vainly.size() == pods.size()) {
+        if (others.isEmpty()) {
             return false;
         }
-        givenUp = vainly;
+        // One out of reach is passed over too, or it would swim round that one next.
+        pods.stream().map(Entity::getUUID).filter(id -> !others.contains(id)).forEach(passed::add);
+        passed.remove(left);
+        passed.add(left);
+        if (passed.containsAll(others)) {
+            passed.stream().filter(others::contains).findFirst().ifPresent(passed::remove);
+        }
         vain = 0;
         begin(Phase.CIRCLES);
         return true;
-    }
-
-    private Set<UUID> outOfReach(LoadedBlocks blocks, List<PodEntity> pods) {
-        return pods.stream()
-                .filter(pod -> !canReach(blocks, pod))
-                .map(Entity::getUUID)
-                .collect(Collectors.toCollection(HashSet::new));
     }
 
     /** Whether it could lie down somewhere on its circle round {@code pod} and carry it from there. */
@@ -372,7 +379,7 @@ final class UndertowFight {
 
     /**
      * What it circles: a decoy that sounds, else a pod that drills, else the nearest pod, else the nearest swimmer. A
-     * pod it has given up comes after every other.
+     * pod it has passed over comes after every other.
      */
     private Vec3 focus(ServerLevel level, List<ServerPlayer> crew, List<PodEntity> pods) {
         lure = decoy(level);
@@ -382,7 +389,7 @@ final class UndertowFight {
         Vec3 from = body.centre();
         Comparator<Entity> nearest = Comparator.comparingDouble(one -> one.distanceToSqr(from));
         Optional<PodEntity> pod = pods.stream()
-                .min(Comparator.comparing((PodEntity one) -> givenUp.contains(one.getUUID()))
+                .min(Comparator.comparing((PodEntity one) -> passed.contains(one.getUUID()))
                         .thenComparing(one -> !one.drilling())
                         .thenComparing(nearest));
         hunted = pod.map(Entity::getUUID).orElse(null);

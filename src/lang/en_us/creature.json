@@ -67,7 +67,7 @@
   "creature.deepcharter.limpets_none_mends": "The limpet is off. The seals hold again.",
   "creature.deepcharter.undertow_guards": "Drive the Undertow down first, in a pod of hull tier %s.",
   "creature.deepcharter.undertow_circles": "Rock hides you, so it circles. Open water brings it in.",
-  "creature.deepcharter.undertow_turns": "It cannot reach a pod. In the open? Get behind rock.",
+  "creature.deepcharter.undertow_turns": "It cannot catch a pod. In the open? Get behind rock.",
   "creature.deepcharter.undertow_wakes": "The Undertow wakes. It guards what lies here. You need not fight it: rock stops its pull. To drive it down, set dynamite or plastic explosives where the silt goes, or drill its coils. Blows needed: %s",
   "creature.deepcharter.undertow_stirs": "The Undertow stirs. Get behind rock.",
   "creature.deepcharter.undertow_pulls": "The water pulls at you. Get behind rock.",

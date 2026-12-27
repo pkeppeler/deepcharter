@@ -1183,20 +1183,29 @@ public class UndertowTest {
                 });
     }
 
-    /** A pod far down a tunnel in the wall, round its bend, is no shelter for one in the open (#2671). */
+    /**
+     * A pod far down a tunnel in the wall, round its bend, is no shelter for one in the open (#2671). Though its drill
+     * would call the Undertow first, it stays given up after the first draw on the other.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void itGivesUpAPodDeepInASideTunnelForOneInTheOpen(GameTestHelper helper) {
+        int face = -20;
         givesUp(
                 helper,
                 26,
                 "Bend",
                 pool -> {
                     pool.pillar(-UndertowPool.HALF, -UndertowPool.HALF, 5, UndertowPool.HALF);
-                    pool.water(-21, 0, -1, 5, 2, 1);
-                    pool.water(-21, 0, -1, -19, 2, 7);
+                    pool.water(face + 1, 0, -1, 5, 2, 1);
+                    pool.water(face + 1, 0, -1, face + 3, 2, 7);
                 },
-                new Vec3(-19.5, 0, 6.5),
-                new Vec3(14.5, 0, 12.5));
+                new Vec3(face + 2.5, 0, 6.5),
+                new Vec3(14.5, 0, 12.5),
+                2,
+                (pool, pilot, pod) -> {
+                    drillWest(helper, pool, pilot, pod, face);
+                    expect(helper, !told(pilot, "undertow_turns"), "it never turns to a pod in rock");
+                });
     }
 
     /** Nor is one in rock over it, such as in a tunnel high in the wall: the circle is then over the open water. */
@@ -1242,6 +1251,7 @@ public class UndertowTest {
         givesUp(helper, index, name, dig, hidden, open, 1, (pool, pilot, pod) -> {
             Does does = does(pod);
             expect(helper, does != Does.PULLS && does != Does.COILS, "rock shelters the first pod, it %s", does);
+            expect(helper, !told(pilot, "undertow_turns"), "it never turns to a pod in rock");
         });
     }
 
@@ -1251,8 +1261,8 @@ public class UndertowTest {
     }
 
     /**
-     * One pod is {@code hidden} and another comes by in the {@code open}. The Undertow gives the first up, says so
-     * once, circles as long as before any draw, and coils the second {@code coils} times.
+     * One pod is {@code hidden} and another comes by in the {@code open}. The Undertow gives the first up, warns the
+     * second, circles as long as before any draw, and coils it {@code coils} times.
      */
     private static void givesUp(
             GameTestHelper helper,
@@ -1312,10 +1322,9 @@ public class UndertowTest {
                         pilot[1].releaseInput();
                     }
                     if (coiled[0] == coils) {
-                        for (MockPlayer person : pilot) {
-                            long times = timesTold(person, "undertow_turns");
-                            expect(helper, times == 1, "each is told once that it turns, not %s times", times);
-                        }
+                        long times = timesTold(pilot[1], "undertow_turns");
+                        // A pod that is out of its reach for good has no turn between.
+                        expect(helper, coils == 1 || times == 1, "it stays with the second, turned %s times", times);
                         pool.succeed();
                     }
                 });
@@ -1323,7 +1332,7 @@ public class UndertowTest {
 
     /**
      * A drill that bites rock holds its pod, and calls the Undertow first: but one that goes on drilling down a
-     * straight tunnel is given up like one behind rock, and stays so after the first draw on the other.
+     * straight tunnel is given up like one behind rock.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void itGivesUpAPodThatOnlyDrillsForOneInTheOpen(GameTestHelper helper) {
@@ -1338,7 +1347,7 @@ public class UndertowTest {
                 },
                 new Vec3(face + 2.5, 0, 0.5),
                 new Vec3(14.5, 0, 12.5),
-                2,
+                1,
                 (pool, pilot, pod) -> drillWest(helper, pool, pilot, pod, face));
     }
 
@@ -1352,7 +1361,8 @@ public class UndertowTest {
         // Back from each slab it has bored, with the rock whole again: the hall is not as long as the test.
         if (pod.getX() < pool.at(face, 0).x) {
             pod.setPos(pod.position().add(3, 0, 0));
-            pool.rock(face - 5, 0, -1, face, 2, 1);
+            int z = pod.getBlockZ() - pool.floor().getZ();
+            pool.rock(face - 5, 0, z - 1, face, 2, z + 1);
         }
     }
 
@@ -1370,7 +1380,7 @@ public class UndertowTest {
                 },
                 new Vec3(face + 2.5, 0, 0.5),
                 new Vec3(18.5, 0, 0.5),
-                2,
+                1,
                 (pool, pilot, pod) -> drillWest(helper, pool, pilot, pod, face));
     }
 
@@ -1378,13 +1388,13 @@ public class UndertowTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void itGivesUpAPodThatHidesAtEachDraw(GameTestHelper helper) {
         Vec3 out = new Vec3(-20.5, 0, 0.5);
+        Vec3 box = new Vec3(-20, 0, 13);
         givesUp(
                 helper,
                 32,
                 "Duck",
                 pool -> {
-                    pool.pillar(-25, 8, -15, 16);
-                    pool.water(-22, 0, 11, -19, 3, 14);
+                    box(pool, box);
                     pool.pillar(4, -UndertowPool.HALF, 8, UndertowPool.HALF);
                 },
                 out,
@@ -1392,8 +1402,7 @@ public class UndertowTest {
                 1,
                 (pool, pilot, pod) -> {
                     expect(helper, does(pod) != Does.COILS, "it hides in time");
-                    Vec3 to = pool.mouth().isPresent() ? new Vec3(-20, 0, 13) : out;
-                    pod.setPos(pool.at(to.x, to.z));
+                    ducks(pool, pod, out, box);
                 });
     }
 
@@ -1438,7 +1447,7 @@ public class UndertowTest {
                     turns[0]++;
                     comesOut(pool, pods, 1 - open);
                     if (turns[0] == 3) {
-                        expect(helper, timesTold(people[0], "undertow_turns") >= 2, "whoever is in a pod is told");
+                        expect(helper, told(people[0], "undertow_turns"), "whom it turns back to is told");
                         expect(helper, !told(people[2], "undertow_turns"), "whoever is on foot is not");
                         pool.succeed();
                     }
@@ -1451,6 +1460,122 @@ public class UndertowTest {
             double x = i == 0 ? -19.5 : 20.5;
             pods[i].setPos(i == open ? pool.at(x, 9.5) : pool.at(x, 0.5).add(0, 1 - UndertowPool.BED, 0));
         }
+    }
+
+    /** Slips {@code pod} behind rock, in the box round {@code box}, at each draw, and else out to {@code out}. */
+    private static void ducks(UndertowPool pool, PodEntity pod, Vec3 out, Vec3 box) {
+        Vec3 to = pool.mouth().isPresent() ? box : out;
+        pod.setPos(pool.at(to.x, to.z));
+    }
+
+    /** A closed box of rock with room for one pod round {@code box}. */
+    private static void box(UndertowPool pool, Vec3 box) {
+        int x = (int) box.x;
+        int z = (int) box.z;
+        pool.pillar(x - 4, z - 4, x + 3, z + 3);
+        pool.water(x - 2, 0, z - 2, x + 1, 3, z + 1);
+    }
+
+    /** One that it gave up and that then comes out has its turn again, though the other is never caught either. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodThatComesOutIsHuntedWhileTheOtherHidesAtEachDraw(GameTestHelper helper) {
+        PodEntity[] pod = {null, null};
+        MockPlayer[] pilot = {null, null, null};
+        Vec3 box = new Vec3(20, 0, -14);
+        UndertowPool.start(
+                helper,
+                30,
+                pool -> {
+                    pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
+                    pool.water(-21, 1 - UndertowPool.BED, -1, -19, -1, 1);
+                    box(pool, box);
+                    for (int i = 0; i < 2; i++) {
+                        pilot[i] = pool.person("UndertowOut" + i, 0, 0);
+                        pod[i] = pool.pod(PodRegistry.POD, 0, 0, pilot[i]);
+                    }
+                    comesOut(pool, pod, 1);
+                    // A third stays in rock, nearer to the first than the second is.
+                    pilot[2] = pool.person("UndertowOut2", 0, 0);
+                    pool.water(-21, 1 - UndertowPool.BED, -11, -19, -1, -9);
+                    PodEntity stays = pool.pod(PodRegistry.POD, -19.5, -9.5, pilot[2]);
+                    stays.setPos(stays.position().add(0, 1 - UndertowPool.BED, 0));
+                    pool.wake();
+                },
+                pool -> {
+                    expect(helper, !told(pilot[2], "undertow_turns"), "it never turns to the pod that stays in rock");
+                    expect(helper, pool.ticks() < LONGEST, "the pod that came out should be drawn by now");
+                    ducks(pool, pod[1], new Vec3(20.5, 0, 9.5), box);
+                    if (told(pilot[1], "undertow_turns")
+                            && pod[0].getY() < pool.floor().getY()) {
+                        pod[0].setPos(pool.at(-19.5, 9.5));
+                    }
+                    if (does(pod[0]) == Does.PULLS) {
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /** Two that hide at each draw do not keep it between them: a third in the open has its turn, and is caught. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void twoThatHideAtEachDrawShelterNoThird(GameTestHelper helper) {
+        List<PodEntity> pods = new ArrayList<>();
+        Vec3[] out = {new Vec3(-19.5, 0, -4.5), new Vec3(-19.5, 0, 5.5), new Vec3(20.5, 0, 0.5)};
+        Vec3[] boxes = {new Vec3(-20, 0, -16), new Vec3(-20, 0, 17)};
+        UndertowPool.start(
+                helper,
+                40,
+                pool -> {
+                    pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
+                    for (Vec3 box : boxes) {
+                        box(pool, box);
+                    }
+                    for (int i = 0; i < out.length; i++) {
+                        pods.add(pool.pod(PodRegistry.POD, out[i].x, out[i].z, pool.person("UndertowThree" + i, 0, 0)));
+                    }
+                    pool.wake();
+                },
+                pool -> {
+                    expect(helper, pool.ticks() < LONGEST, "the third pod should be coiled by now");
+                    for (int i = 0; i < boxes.length; i++) {
+                        ducks(pool, pods.get(i), out[i], boxes[i]);
+                    }
+                    if (does(pods.get(2)) == Does.COILS) {
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /** A draw that catches nobody is in vain like the circle before it: it turns {@code vainTicks} after it began. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDrawThatCatchesNobodyIsInVainToo(GameTestHelper helper) {
+        PodEntity[] pods = {null, null};
+        MockPlayer[] pilots = {null, null};
+        Vec3[] out = {new Vec3(-7.5, 0, 0.5), new Vec3(8.5, 0, 0.5)};
+        Vec3[] boxes = {new Vec3(-8, 0, 10), new Vec3(8, 0, 10)};
+        int[] drew = {0};
+        UndertowPool.start(
+                helper,
+                41,
+                pool -> {
+                    for (int i = 0; i < 2; i++) {
+                        box(pool, boxes[i]);
+                        pilots[i] = pool.person("UndertowVain" + i, 0, 0);
+                        pods[i] = pool.pod(PodRegistry.POD, out[i].x, out[i].z, pilots[i]);
+                    }
+                    pool.wake();
+                },
+                pool -> {
+                    drew[0] += pool.mouth().isPresent() ? 1 : 0;
+                    for (int i = 0; i < 2; i++) {
+                        ducks(pool, pods[i], out[i], boxes[i]);
+                    }
+                    int late = TUNING.stirTicks() + TUNING.vainTicks() + 10;
+                    expect(helper, pool.ticks() < late, "it should have turned by now, it drew for %s ticks", drew[0]);
+                    if (told(pilots[0], "undertow_turns") || told(pilots[1], "undertow_turns")) {
+                        expect(helper, drew[0] > 0, "it drew before it turned");
+                        pool.succeed();
+                    }
+                });
     }
 
     /** With every pod in rock there is none to turn to: it swims on, says why, and draws none of them. */

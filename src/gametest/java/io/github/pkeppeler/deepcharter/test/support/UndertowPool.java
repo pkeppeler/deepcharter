@@ -41,7 +41,7 @@ public final class UndertowPool {
 
     public static final int HALLS = 6;
     /** The most tests that share a hall, for a test's {@code maxTicks}. */
-    public static final int MOST_TURNS = 6;
+    public static final int MOST_TURNS = 7;
 
     /** Rows of crust that {@link #crust} lays: a breach's. */
     private static final int CRUST_ROWS = LayerTuning.DEFAULT.crustThickness();
