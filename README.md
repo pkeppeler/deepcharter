@@ -78,9 +78,9 @@ Better parts show on the pod. Each pod also wears its own paint, so a crew can t
 
 ### 6. See through the rock
 
-![The scanner's map of the rock around a pod](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/scanner-map.png?raw=true)
+![The full screen map: the rock the pod has scanned so far, and the scan it sees now](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/scanner-map.png?raw=true)
 
-The scanner draws a side view of the rock around your pod. Better scanners see farther and show hazards, such as lava and gas. Press M in a pod to see the map full screen.
+The scanner draws a side view of the rock around your pod. Better scanners see farther and show hazards, such as lava and gas. Press M in a pod to see the map full screen. It keeps what you have scanned before.
 
 ### 7. Deeper
 

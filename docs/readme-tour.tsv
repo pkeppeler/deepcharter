@@ -1,12 +1,15 @@
 # README tour media: media name, scenario, output (tab-separated). Columns and refresh: docs/tooling/readme-tour.md.
 hero.gif	m2-towing	gif	frames=2-12
+road.png	arrival-road	road-to-town
+motor-pool.png	arrival-road	motor-pool-ahead
+town-lit.png	town-lighting	town-from-outside-the-gate-lit
 colony-hangar.png	design-tour	hangar-from-the-square
 pod-flying.png	pod-drive	pod-flying
 pod-paint.png	pod-colours	pods-in-their-paints
 drilling.gif	pod-drill-lit	gif	frames=1-45
-scanner-map.png	m2-scanner-tiers	scanner-tier-2
+scanner-map.png	explored-map	0002_02-west-east
 ore-cargo.png	m2-ore-cargo	ore-cargo-screen
-upgrade-terminal.png	m2-upgrade-terminal	hull-prices
+upgrade-terminal.png	m2-upgrade-terminal	scanner-tier-1-for-sale
 repair-station.png	m2-repair-station	station
 pod-lights.gif	m2-pod-lights	gif	frames=20-44
 pod-lava.gif	pod-lava	gif
