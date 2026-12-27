@@ -7,6 +7,7 @@ import java.util.function.ToIntFunction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.players.PlayerList;
 
 /**
@@ -14,7 +15,7 @@ import net.minecraft.server.players.PlayerList;
  * a distance until it ends, however it ends, and the last to let go puts back what the server had before the first.
  *
  * <p>Two tests that each saved and restored it themselves left it changed for the rest of the run (#2669): the second
- * saved what the first had set, and restored that last. So {@link #judge} fails a test that sets one any other way.
+ * saved what the first had set, and restored that last. So {@link #judge} fails a test that leaves one changed any other way.
  * Server thread only.
  */
 public final class ServerDistances {
@@ -70,13 +71,15 @@ public final class ServerDistances {
             }
             write.accept(players, expected);
             if (!test.hasFailed()) {
-                test.fail(Component.literal(test.id() + " set the server's " + text + " distance to " + now + ", from "
-                        + expected + ". Every server test shares it: hold it with ServerDistances, which puts it back"
+                test.fail(Component.literal(test.id() + " left the server's " + text + " distance at " + now
+                        + ", which was " + expected
+                        + ". Every server test shares it: hold it with ServerDistances, which puts it back"
                         + " when the last test that holds it ends."));
             }
         }
     }
 
+    /** Whether {@code own} is the running server's. */
     private static boolean noted;
 
     private ServerDistances() {}
@@ -91,19 +94,47 @@ public final class ServerDistances {
         Distance.VIEW.hold(helper, chunks);
     }
 
-    /** Notes the server's own distances the first time, before the tick of the first {@code test}. */
+    /**
+     * Notes the server's own distances the first time, before the tick of the first {@code test}. Later, a distance that
+     * is changed before {@code test} ticks is not its doing.
+     */
     static void note(GameTestInfo test) {
+        MinecraftServer server = test.getLevel().getServer();
         if (noted) {
+            check(server);
             return;
         }
         noted = true;
-        PlayerList players = test.getLevel().getServer().getPlayerList();
+        PlayerList players = server.getPlayerList();
         for (Distance distance : Distance.values()) {
             distance.own = distance.read.applyAsInt(players);
         }
     }
 
-    /** Fails {@code test} if it changed a distance in this tick without holding it, and puts it back. */
+    /** Throws for a distance that was changed while no test ticked. */
+    static void check(MinecraftServer server) {
+        if (!noted) {
+            return;
+        }
+        for (Distance distance : Distance.values()) {
+            int now = distance.read.applyAsInt(server.getPlayerList());
+            if (now != distance.expected()) {
+                throw new IllegalStateException("The server's " + distance.text + " distance was changed from "
+                        + distance.expected() + " to " + now + " while no test ticked, so no test can be named. Every"
+                        + " server test shares it: hold it with ServerDistances from the test's own tick.");
+            }
+        }
+    }
+
+    /** Forgets the server that has stopped: the next one in this JVM has distances of its own. */
+    static void forget() {
+        noted = false;
+        for (Distance distance : Distance.values()) {
+            distance.holders.clear();
+        }
+    }
+
+    /** Fails {@code test} if it left a distance changed in this tick without holding it, and puts it back. */
     static void judge(GameTestInfo test) {
         PlayerList players = test.getLevel().getServer().getPlayerList();
         for (Distance distance : Distance.values()) {

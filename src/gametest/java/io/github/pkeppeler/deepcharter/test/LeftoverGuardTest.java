@@ -3,15 +3,26 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.mojang.authlib.GameProfile;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LeftoverGuard;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ServerDistances;
 import io.github.pkeppeler.deepcharter.test.support.Subjects;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
 import org.jspecify.annotations.Nullable;
 
@@ -37,8 +48,8 @@ public class LeftoverGuardTest {
         return helper.getLevel().getServer().getPlayerList();
     }
 
-    private static void joinWithNoOwner(GameTestHelper helper, String name) {
-        MockPlayers.join(
+    private static MockPlayer joinWithNoOwner(GameTestHelper helper, String name) {
+        return MockPlayers.join(
                 helper.getLevel().getServer(),
                 name,
                 helper.getLevel(),
@@ -85,26 +96,107 @@ public class LeftoverGuardTest {
         });
     }
 
-    /** Fails by design. {@link #aDistanceSetByHandFailsItsTestAndIsPutBack} reads it. */
+    /** Fails by design. {@link #aDistanceLeftChangedFailsItsTestAndIsPutBack} reads it. */
     @GameTest(environment = ENVIRONMENT, required = false)
-    public void subjectSetsTheViewDistance(GameTestHelper helper) {
+    public void subjectLeavesTheViewDistance(GameTestHelper helper) {
         SET.set(MockPlayers.testInfo(helper));
         players(helper).setViewDistance(players(helper).getViewDistance() + 1);
         helper.succeed();
     }
 
     @GameTest(environment = ENVIRONMENT, maxTicks = Subjects.MAX_TICKS)
-    public void aDistanceSetByHandFailsItsTestAndIsPutBack(GameTestHelper helper) {
+    public void aDistanceLeftChangedFailsItsTestAndIsPutBack(GameTestHelper helper) {
         Subjects.whenDone(helper, SET, message -> {
             int now = players(helper).getViewDistance();
             expect(
                     helper,
-                    message.contains("subject_sets_the_view_distance set the server's view distance to " + (now + 1)
-                            + ", from " + now),
-                    "the subject's failure should say what it set, and the distance be back, now %s: %s",
+                    message.contains("subject_leaves_the_view_distance left the server's view distance at " + (now + 1)
+                            + ", which was " + now),
+                    "the subject's failure should say what it left, and the distance be back, now %s: %s",
                     now,
                     message);
         });
+    }
+
+    /** What {@code LeftoverGuard} throws now, or nothing when it finds the server as it should be. */
+    private static String refusal(MinecraftServer server) {
+        try {
+            LeftoverGuard.check(server);
+            return "";
+        } catch (IllegalStateException refused) {
+            return String.valueOf(refused.getMessage());
+        }
+    }
+
+    /** Joined past {@code MockPlayers}, all in one tick: at the end of the tick the guard would stop the run. */
+    @GameTest(environment = ENVIRONMENT)
+    public void aPlayerMockPlayersDoesNotKnowIsRefused(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        CommonListenerCookie cookie =
+                CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "stranger"), false);
+        ServerPlayer stranger =
+                new ServerPlayer(server, server.overworld(), cookie.gameProfile(), cookie.clientInformation());
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        server.getPlayerList().placeNewPlayer(connection, stranger, cookie);
+        String refused;
+        try {
+            refused = refusal(server);
+        } finally {
+            server.getPlayerList().remove(stranger);
+        }
+        expect(
+                helper,
+                refused.contains("MockPlayers does not know the online player stranger"),
+                "the guard should name the stranger: %s",
+                refused);
+        expect(helper, refusal(server).isEmpty(), "with them gone it should find nothing");
+        helper.succeed();
+    }
+
+    /** The server runs the task between its ticks, so no test is there to own the mock. */
+    @GameTest(environment = ENVIRONMENT)
+    public void aMockJoinedOutsideEveryTestsTickIsRefused(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        AtomicReference<@Nullable String> refused = new AtomicReference<>();
+        server.schedule(new TickTask(server.getTickCount(), () -> {
+            MockPlayer mock = joinWithNoOwner(helper, "nobodys-mock");
+            try {
+                refused.set(refusal(server));
+            } finally {
+                mock.leave();
+            }
+        }));
+        helper.succeedWhen(() -> {
+            String message = refused.get();
+            expect(
+                    helper,
+                    message != null
+                            && message.contains("The mock player nobodys-mock was joined with no owner while no test"),
+                    "the guard should name the mock: %s",
+                    message);
+        });
+    }
+
+    /** Set and put back in one tick: the guard is asked in between, as it asks before a test ticks. */
+    @GameTest(environment = ENVIRONMENT)
+    public void aDistanceChangedWhileNoTestTickedNamesNone(GameTestHelper helper) {
+        PlayerList players = players(helper);
+        int before = players.getViewDistance();
+        players.setViewDistance(before + 1);
+        String refused;
+        try {
+            refused = refusal(helper.getLevel().getServer());
+        } finally {
+            players.setViewDistance(before);
+        }
+        expect(
+                helper,
+                refused.contains(
+                        "view distance was changed from " + before + " to " + (before + 1) + " while no test ticked"),
+                "the guard should say what changed: %s",
+                refused);
+        helper.succeed();
     }
 
     /** Takes the distance first and lets it go first: each test restoring what it had seen left it changed then. */

@@ -62,6 +62,9 @@ public final class MockPlayers {
     private static final Identifier FINISHED_LEAVE =
             Identifier.fromNamespaceAndPath("deepcharter-test", "finished_tests_players_leave");
 
+    /** The owner of a mock joined without one. */
+    static final BooleanSupplier NO_OWNER = () -> false;
+
     private static final List<MockPlayer> ACTIVE = new ArrayList<>();
     /** Set when a mock left since the last end of tick (#723). Server thread only, like {@code ACTIVE}: {@code join} and {@code leave} run there. */
     private static boolean tickListsStale;
@@ -111,7 +114,7 @@ public final class MockPlayers {
 
     /** Join a mock player at {@code spawn} in {@code level}, facing {@code yaw} (a vanilla yaw), as the 4-argument join does otherwise. */
     public static MockPlayer join(MinecraftServer server, String name, ServerLevel level, Vec3 spawn, float yaw) {
-        MockPlayer mock = join(server, name, () -> false, true);
+        MockPlayer mock = join(server, name, NO_OWNER, true);
         mock.teleportTo(level, spawn, yaw, 0f);
         return mock;
     }
@@ -224,9 +227,15 @@ public final class MockPlayers {
 
     /** The test the player with this id, who is online, was joined for; null when there is none. */
     static @Nullable GameTestInfo testOf(UUID player) {
+        MockPlayer mock = find(player);
+        return mock == null ? null : mock.test();
+    }
+
+    /** The mock with this id, joined here and not taken away yet; null when there is none. */
+    static @Nullable MockPlayer find(UUID player) {
         for (MockPlayer mock : ACTIVE) {
             if (mock.player().getUUID().equals(player)) {
-                return mock.test();
+                return mock;
             }
         }
         return null;

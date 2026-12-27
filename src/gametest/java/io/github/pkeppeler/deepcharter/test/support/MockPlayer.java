@@ -434,6 +434,11 @@ public final class MockPlayer {
         }
     }
 
+    /** True when nothing would take this player away: joined with no owner, and outside every test's tick. */
+    boolean belongsToNobody() {
+        return ownerDone == MockPlayers.NO_OWNER && joinedBy == null;
+    }
+
     /** Disconnect and remove the player, also one that respawned (#698). Safe to call when it has already left. */
     public void leave() {
         releaseTicket();
