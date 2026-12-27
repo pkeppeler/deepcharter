@@ -348,17 +348,20 @@ public class ProspectorTrailTest {
     private static void foundAndDropped(
             ServerLevel level, BlockPos bay, List<PodEntity> put, Pilot crew, Pilot others) {
         BlockPos off = bay.above(2 * OVER_THE_BAY);
-        PodEntity wreck = TestEntities.create(PodRegistry.PROSPECTOR, level);
-        wreck.setNoGravity(true);
-        wreck.setPos(Vec3.atBottomCenterOf(off));
-        wreck.setHull(0f);
-        level.addFreshEntity(wreck);
-        put.add(wreck);
         crew.goTo(Vec3.atBottomCenterOf(off.above(4)));
+        // One they towed before says nothing of the next they find.
+        PodEntity before = wreckAt(level, off, put);
+        PodTowing.attach(crew.mole(), before);
+        PodTowing.detach(before);
+        before.discard();
+        PodEntity wreck = wreckAt(level, off, put);
         crew.look();
         crew.expectLine(ObjectiveState.OPEN_STEP, "company_property.tow_prospector", "beside the wreck they found");
         crew.goTo(Vec3.atBottomCenterOf(bay.above(5)));
-        crew.expectLine(ObjectiveState.EMPTY_BAY, "empty_bay.near_above", "away from it, off every site");
+        crew.expectLine(
+                ObjectiveState.EMPTY_BAY,
+                "empty_bay.near_above",
+                "away from it, off every site, with another towed before");
         others.goTo(Vec3.atBottomCenterOf(off.above(4)));
         PodTowing.attach(others.mole(), wreck);
         crew.look();
@@ -377,6 +380,16 @@ public class ProspectorTrailTest {
         crew.expectLine(ObjectiveState.EMPTY_BAY, "empty_bay.near_above", "once the others moved it, unseen");
         wreck.discard();
         leftAtHome(wreck.getUUID(), level.getServer(), crew);
+    }
+
+    private static PodEntity wreckAt(ServerLevel level, BlockPos at, List<PodEntity> put) {
+        PodEntity wreck = TestEntities.create(PodRegistry.PROSPECTOR, level);
+        wreck.setNoGravity(true);
+        wreck.setPos(Vec3.atBottomCenterOf(at));
+        wreck.setHull(0f);
+        level.addFreshEntity(wreck);
+        put.add(wreck);
+        return wreck;
     }
 
     /** The wreck {@code crew} found, set down in town by the others: no way to it, but to the next. */
