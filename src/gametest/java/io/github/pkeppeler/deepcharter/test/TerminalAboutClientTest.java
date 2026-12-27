@@ -115,6 +115,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                                 Set.of(FuelPump.ware(FuelCan.FILL)))));
 
                 checkUpgrade(context, size, at);
+                checkNeedsPower(context, size, at);
 
                 // With no Mole yet, and with a wreck: its line is the longest status the tip must spare.
                 for (HangarView state : HANGAR_STATES) {
@@ -173,12 +174,92 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> missing(TerminalTypes.UPGRADE_TERMINAL, seen, fuses)));
     }
 
+    /**
+     * The line that names the building a part needs stands over the tier rows, where no row's tooltip and no tip lies
+     * on it (#2630).
+     */
+    private static void checkNeedsPower(ClientGameTestContext context, int[] size, String at) {
+        List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
+                .map(track -> new UpgradeView.Slot(track, 0, 0))
+                .toList();
+        UpgradeScreen screen =
+                openUpgrade(context, size, slots, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)));
+        for (ComponentTrack track : List.of(
+                ComponentTrack.SPOIL_HOPPER,
+                ComponentTrack.BRICK_RACK,
+                ComponentTrack.LINER,
+                ComponentTrack.HEAT_SHIELD)) {
+            chooseTrack(context, screen, track, 0);
+            ClientChecks.requireNone(
+                    "the brickworks line of " + track.id() + at,
+                    context.computeOnClient(client -> needsPowerProblem(screen)));
+        }
+    }
+
+    private static Optional<String> needsPowerProblem(UpgradeScreen screen) {
+        DrawnText.Drawn line = DrawnText.of(screen).stream()
+                .filter(text -> text.text().startsWith("NEEDS THE"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no line says the part needs the brickworks"));
+        String buy = Component.translatable("screen.deepcharter.upgrade.buy", "", "", "")
+                .getString()
+                .substring(0, 3);
+        List<CrtButton> tiers = ClientChecks.buttons(screen).stream()
+                .filter(button -> button.getMessage().getString().startsWith(buy))
+                .map(CrtButton.class::cast)
+                .toList();
+        if (tiers.isEmpty()) {
+            return Optional.of("no tier row");
+        }
+        AboutTip.Rect readout = new AboutTip.Rect(
+                line.box().x(), line.box().y(), line.box().width(), line.box().height());
+        List<String> plain =
+                DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
+        for (CrtButton row : tiers) {
+            if (line.box().y() + line.box().height() > row.getY()) {
+                return Optional.of("the line at " + line.box() + " is not over the row at y " + row.getY());
+            }
+            AboutTip.Box tip = AboutTip.boxFor(
+                    Minecraft.getInstance().font,
+                    screen.tipBounds(),
+                    screen,
+                    row,
+                    screen.tipReadouts(),
+                    Optional.empty());
+            if (tip.covers(readout)) {
+                return Optional.of("the tip " + tip + " covers the line at " + line.box());
+            }
+            // Vanilla's tooltip background reaches this far past its text.
+            int frame = 4;
+            Optional<DrawnText.Drawn> over =
+                    withTooltip(screen, row.getX() + row.getWidth() / 2, row.getY() + row.getHeight() / 2).stream()
+                            .filter(text ->
+                                    !plain.contains(text.text()) && !tip.lines().contains(text.text()))
+                            .filter(text -> new AboutTip.Rect(
+                                            text.box().x() - frame,
+                                            text.box().y() - frame,
+                                            text.box().width() + 2 * frame,
+                                            text.box().height() + 2 * frame)
+                                    .overlaps(readout))
+                            .findFirst();
+            if (over.isPresent()) {
+                return Optional.of("the tooltip '" + over.get().text() + "' lies on the line at " + line.box());
+            }
+        }
+        return Optional.empty();
+    }
+
     private static UpgradeScreen openUpgrade(ClientGameTestContext context, int[] size, List<UpgradeView.Slot> slots) {
+        return openUpgrade(context, size, slots, List.of());
+    }
+
+    private static UpgradeScreen openUpgrade(
+            ClientGameTestContext context, int[] size, List<UpgradeView.Slot> slots, List<UpgradeView.Fuse> fuses) {
         TerminalView terminal = new TerminalView(
                 BlockPos.ZERO,
                 TerminalTypes.UPGRADE_TERMINAL.id(),
                 Optional.<TerminalFeature>of(new UpgradeView(
-                        Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)), false, List.of())),
+                        Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)), false, fuses)),
                 List.of(),
                 PodChoice.NONE);
         context.setScreen(() -> new UpgradeScreen(terminal));

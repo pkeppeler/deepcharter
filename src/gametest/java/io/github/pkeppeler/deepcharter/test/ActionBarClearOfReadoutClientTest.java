@@ -88,6 +88,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     private static final int VANILLA_TEXT_ABOVE = 72;
 
     private static final int SMALLEST_WIDTH = 320;
+    /** The least room between a row of the line and the readout's panel. */
+    private static final int PANEL_ROOM = 4;
     /** The loose ore in the pilot's pack. */
     private static final int PACK_ORE = 16;
     /** Ticks left of vanilla's line at which it is half faded. */
@@ -452,8 +454,16 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         rects.addAll(VanillaToasts.stepPopups(client));
         rects.add(new HudKeepClear.Rect(
                 "crosshair", width / 2 - CROSSHAIR, height / 2 - CROSSHAIR, 2 * CROSSHAIR, 2 * CROSSHAIR));
+        HudKeepClear.Rect readoutBox = rects.stream()
+                .filter(rect -> rect.what().equals(plate))
+                .findFirst()
+                .orElse(new HudKeepClear.Rect("no readout", 0, 0, 0, 0));
         for (DrawnText.Drawn row : bar) {
             HudKeepClear.Rect box = rect(row);
+            // A line that only misses the panel reads as lying on its edge (#2630).
+            if (box.grow(PANEL_ROOM).overlaps(readoutBox)) {
+                problems.add(where + "the line's " + box + " is on the edge of " + readoutBox);
+            }
             if (box.x() < 0 || box.right() > width || box.y() < 0 || box.bottom() > height) {
                 problems.add(where + "the line's " + box + " leaves the screen");
             }

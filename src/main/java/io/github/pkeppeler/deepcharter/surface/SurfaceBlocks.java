@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.surface;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -89,7 +90,8 @@ public final class SurfaceBlocks {
                     .mapColor(MapColor.WOOD)
                     .instrument(NoteBlockInstrument.BASS)
                     .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
-                    .sound(SoundType.WOOD)));
+                    .sound(SoundType.WOOD)
+                    .ignitedByLava()));
 
     /** The same wood as a beam that lies or stands on its axis (#2443): the uprights of the mine's rail line. */
     public static final Block TIMBER_BEAM = registerWoodBlock(
@@ -137,15 +139,26 @@ public final class SurfaceBlocks {
                 key -> new GreatStalkBlock(
                         BlockBehaviour.Properties.of().setId(key).strength(1.0F).sound(SoundType.FUNGUS), true));
         // Planks pressed from stalk: any recipe that takes planks takes them.
-        StalkPieces.register(registerWoodBlock(
+        Block stalkPlanks = registerWoodBlock(
                 id("stalk_planks"),
                 key -> new Block(BlockBehaviour.Properties.of()
                         .setId(key)
+                        .mapColor(MapColor.WOOD)
+                        .instrument(NoteBlockInstrument.BASS)
                         .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
-                        .sound(SoundType.WOOD))));
+                        .sound(SoundType.WOOD)
+                        .ignitedByLava()));
+        StalkPieces.register(stalkPlanks);
+        catchesAsPlanks(stalkPlanks);
+        catchesAsPlanks(SALVAGE_TIMBER);
     }
 
     private SurfaceBlocks() {}
+
+    /** Fire takes {@code block} as it takes vanilla's planks, stairs, slabs, fences and gates (#2630). */
+    static void catchesAsPlanks(Block block) {
+        FlammableBlockRegistry.getDefaultInstance().add(block, 5, 20);
+    }
 
     /** Loads the class, which registers the blocks. */
     public static void register() {}

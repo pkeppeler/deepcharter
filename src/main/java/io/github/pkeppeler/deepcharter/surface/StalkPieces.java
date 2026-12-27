@@ -30,7 +30,9 @@ import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.WoodType;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProvider;
 import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
@@ -38,8 +40,8 @@ import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntPr
 /**
  * The building pieces vanilla makes from one named wood, made of stalk planks (#2270): sign, door, trapdoor, fence,
  * fence gate, stairs, slab, button and pressure plate. Each is vanilla's own block class with oak's numbers, but the
- * strength of the stairs, slab, fence and gate is the planks' own, and like the planks none of them catches fire from
- * lava. {@code StalkPiecesTest} fails when oak has a piece that stalk has not. Their ids are permanent.
+ * strength of the stairs, slab, fence and gate is the planks' own. Like the planks and oak they light from lava and
+ * show as wood on a map and a note block. {@code StalkPiecesTest} fails when oak has a piece that stalk has not. Their ids are permanent.
  */
 final class StalkPieces {
     private static final BlockSetType SET = new BlockSetTypeBuilder().register(id("stalk"));
@@ -53,10 +55,13 @@ final class StalkPieces {
 
     /** Registers the pieces of {@code planks}. */
     static void register(Block planks) {
-        piece("stalk_stairs", asPlanks(), of -> new StairBlock(planks.defaultBlockState(), of), blockFuel());
-        piece("stalk_slab", asPlanks(), SlabBlock::new, fuel(ContextIntProviders.COOKING_TIME_WOOD_SLABS));
-        piece("stalk_fence", asPlanks().forceSolidOn(), FenceBlock::new, blockFuel());
-        piece("stalk_fence_gate", asPlanks().forceSolidOn(), of -> new FenceGateBlock(WOOD, of), blockFuel());
+        SurfaceBlocks.catchesAsPlanks(
+                piece("stalk_stairs", asPlanks(), of -> new StairBlock(planks.defaultBlockState(), of), blockFuel()));
+        SurfaceBlocks.catchesAsPlanks(
+                piece("stalk_slab", asPlanks(), SlabBlock::new, fuel(ContextIntProviders.COOKING_TIME_WOOD_SLABS)));
+        SurfaceBlocks.catchesAsPlanks(piece("stalk_fence", asPlanks().forceSolidOn(), FenceBlock::new, blockFuel()));
+        SurfaceBlocks.catchesAsPlanks(
+                piece("stalk_fence_gate", asPlanks().forceSolidOn(), of -> new FenceGateBlock(WOOD, of), blockFuel()));
         piece(
                 "stalk_door",
                 wood().strength(3.0F).noOcclusion().pushReaction(PushReaction.POPPED),
@@ -75,7 +80,12 @@ final class StalkPieces {
                 blockFuel());
         piece(
                 "stalk_button",
-                wood().strength(0.5F).noCollision().pushReaction(PushReaction.POPPED),
+                // A button is not wood to fire, a map or a note block: vanilla's buttons are none of them.
+                BlockBehaviour.Properties.of()
+                        .sound(SoundType.WOOD)
+                        .strength(0.5F)
+                        .noCollision()
+                        .pushReaction(PushReaction.POPPED),
                 of -> new ButtonBlock(SET, BUTTON_TICKS, of),
                 fuel(ContextIntProviders.COOKING_TIME_WOOD_ITEMS_EXTRA_SMALL));
         registerSign();
@@ -101,7 +111,11 @@ final class StalkPieces {
     }
 
     private static BlockBehaviour.Properties wood() {
-        return BlockBehaviour.Properties.of().sound(SoundType.WOOD);
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.WOOD)
+                .instrument(NoteBlockInstrument.BASS)
+                .sound(SoundType.WOOD)
+                .ignitedByLava();
     }
 
     private static BlockBehaviour.Properties asPlanks() {
@@ -120,21 +134,23 @@ final class StalkPieces {
         return fuel(ContextIntProviders.COOKING_TIME_WOOD_BLOCKS);
     }
 
-    private static void piece(
+    private static Block piece(
             String path,
             BlockBehaviour.Properties properties,
             Function<BlockBehaviour.Properties, Block> factory,
             Item.Properties item) {
-        piece(path, properties, factory, item, BlockItem::new);
+        return piece(path, properties, factory, item, BlockItem::new);
     }
 
-    private static void piece(
+    private static Block piece(
             String path,
             BlockBehaviour.Properties properties,
             Function<BlockBehaviour.Properties, Block> factory,
             Item.Properties item,
             BiFunction<Block, Item.Properties, Item> itemFactory) {
-        item(path, block(path, properties, factory), item, itemFactory);
+        Block made = block(path, properties, factory);
+        item(path, made, item, itemFactory);
+        return made;
     }
 
     private static Block block(

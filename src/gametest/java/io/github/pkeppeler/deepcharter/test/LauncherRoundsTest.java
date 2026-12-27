@@ -694,6 +694,45 @@ public class LauncherRoundsTest {
                 });
     }
 
+    /** A dry muzzle firing into water names the water in the refusal, and the reach is still dry air's (#2630). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aShotFromTheDryIntoWaterThatReachesNothingNamesTheWater(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        ThrowRoom.start(
+                helper,
+                room(12),
+                room -> {
+                    pod[0] = operate(helper, room);
+                    for (int dx = -2; dx <= 2; dx++) {
+                        for (int dz = POD_Z + 3; dz <= POD_Z + 7; dz++) {
+                            for (int dy = -58; dy < 0; dy++) {
+                                set(room, dx, dy, dz, Blocks.WATER);
+                            }
+                        }
+                    }
+                },
+                room -> {
+                    ServerPlayer operator = room.thrower().player();
+                    if (room.ticks() == 5) {
+                        lookAt(operator, point(room, 0.5, 0, POD_Z + 5.5));
+                        ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.THROWN_DECOY);
+                        long reach = ChargeLauncher.reachBlocks(pod[0], operator);
+                        expect(helper, reach == 48, "the muzzle should be dry, reach %s", reach);
+                        expect(helper, aim.waterStopped(reach), "the water should be named: %s", aim);
+                        expect(
+                                helper,
+                                !ChargeUse.use(operator, Consumable.THROWN_DECOY)
+                                        .consumesAction(),
+                                "it is not fired");
+                    } else if (room.ticks() == 7) {
+                        expectLine(helper, room.thrower(), repairLine("launch_no_floor_water", 48L));
+                        room.kits().forEach(ThrownKitEntity::discard);
+                        pod[0].discard();
+                        helper.succeed();
+                    }
+                });
+    }
+
     /**
      * A shot reloads everything the launcher takes. The pilot of the same pod cannot throw from the seat and is told
      * the launcher is aboard; a thrown charge stays a thing for the hand.

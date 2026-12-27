@@ -4,6 +4,7 @@
   "deepcharter.objective.late_start.layer_4": "Breach layer 4: go down the dig yard shaft",
   "deepcharter.objective.late_start.layer_4_bottom": "Mine deep in layer 4: go down the dig yard shaft",
   "deepcharter.start.bay_full": "The hangar has no room for your %s. Fly a parked pod out, and it arrives.",
+  "deepcharter.start.bay_full_held_by_tug": "The hangar has no room for your %s: a tug holds a place. Fly a tug or pod out, and it arrives.",
   "deepcharter.start.begun": "This world is starting at a later stage: %s",
   "deepcharter.start.brake": "Hold %1$s to brake: a free fall costs %2$s hull, your pod has %3$s.",
   "deepcharter.start.comms": "Comms log (%2$s): %1$s messages.",

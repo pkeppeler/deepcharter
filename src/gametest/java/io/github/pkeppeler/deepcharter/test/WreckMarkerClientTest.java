@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
@@ -442,6 +443,15 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
 
     private static void theKeyOpensTheListWithNoScan(ClientGameTestContext context) {
         WreckMarkerScene.openList(context);
+        // A wreck in the hangar bay is not listed, so the line says which wreck is (#2630).
+        context.runOnClient(client -> {
+            String drawn = String.join(
+                    " ",
+                    DrawnText.of(ClientSession.screen(client, WaypointsScreen.class)).stream()
+                            .map(DrawnText.Drawn::text)
+                            .toList());
+            require(drawn.contains("wrecked away from the hangar"), "the empty list's line: " + drawn);
+        });
         WreckMarkerScene.closeList(context);
     }
 

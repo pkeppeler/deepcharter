@@ -12,7 +12,7 @@
 	"screen.deepcharter.waypoints.hint_back": "%s / Esc: map",
 	"screen.deepcharter.waypoints.hide": "HIDE",
 	"screen.deepcharter.waypoints.show": "SHOW",
-	"screen.deepcharter.waypoints.empty": "Nothing yet. A wrecked Mole is marked here by itself.",
+	"screen.deepcharter.waypoints.empty": "Nothing yet. A Mole wrecked away from the hangar is marked here by itself.",
 	"screen.deepcharter.waypoints.open": "WAYPOINTS",
 	"screen.deepcharter.waypoints.follow": "TRACK",
 	"screen.deepcharter.waypoints.followed": "TRACKED",

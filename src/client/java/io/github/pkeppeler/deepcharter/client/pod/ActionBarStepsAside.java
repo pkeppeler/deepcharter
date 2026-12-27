@@ -42,6 +42,8 @@ public final class ActionBarStepsAside {
     private static final int TEXT_ABOVE = 72;
     /** What the text's backdrop reaches past it, on every side. */
     private static final int BACKDROP = 2;
+    /** The room a moved line leaves the readout: with none it lies on the panel's edge (#2630). */
+    private static final int GAP = 4;
     /** The least width the line is wrapped to: narrower and it is a column of single words. */
     private static final int LEAST_WIDTH = 80;
     /** Asks {@link PlaceMarker#gauges} for all of the HUD: the line registers no part of its own. */
@@ -158,7 +160,8 @@ public final class ActionBarStepsAside {
         }
         // Whether the line's place is taken goes by the whole readout: where it has given way, chat is there.
         HudKeepClear.Rect taken = plate.or(() -> PodStatusHud.wholeBox(client, guiWidth, guiHeight))
-                .orElseThrow();
+                .orElseThrow()
+                .grow(GAP);
         HudKeepClear.Rect own = new HudKeepClear.Rect(
                 "action bar",
                 (guiWidth - client.font.width(line)) / 2 - BACKDROP,
@@ -176,6 +179,7 @@ public final class ActionBarStepsAside {
         }
         List<HudKeepClear.Rect> avoid = PlaceMarker.gauges(client, guiWidth, guiHeight, NONE);
         avoid.addAll(VanillaToasts.stepPopups(client));
+        avoid.add(readout.get().grow(GAP));
         Optional<HudKeepClear.Rect> chat = ChatKeepsClear.showing(client, guiHeight);
         if (kept != null && same && kept.over().containsAll(over(kept.placed().box(), avoid))) {
             return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), chat, avoid));

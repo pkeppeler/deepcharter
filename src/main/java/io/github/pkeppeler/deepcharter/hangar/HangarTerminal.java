@@ -280,7 +280,15 @@ public final class HangarTerminal {
         int lastMole = lastMole(server, player);
         Optional<String> refused = MoleIssue.place(server, data.get(), charter, player);
         if (refused.isPresent()) {
-            return refuse(refused.get());
+            String reason = refused.get();
+            return refuse(
+                    reason.equals("bay_full")
+                            ? Hangar.bayFullKey(
+                                    reason,
+                                    server.overworld(),
+                                    Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow(),
+                                    Chassis.MOLE)
+                            : reason);
         }
         // Only a Mole that cost money sounds bought (#2217).
         if (free) {
@@ -334,7 +342,7 @@ public final class HangarTerminal {
         ServerLevel level = server.overworld();
         Optional<Hangar.TugPlace> place = Hangar.tugPlace(server, data.get(), anchor.get());
         if (place.isEmpty()) {
-            return refuse("bay_full_tug");
+            return refuse(Hangar.bayFullKey("bay_full_tug", level, anchor.get(), Chassis.TUG));
         }
         if (!Serials.get(server).isReadable()) {
             return refuse("serials_unreadable");
