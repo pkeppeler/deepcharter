@@ -845,13 +845,20 @@ public class LightTowerTest {
                     if (ticker == null) {
                         throw failure(helper, "the tower has no ticker");
                     }
-                    expectCheapTick(
-                            helper,
+                    PassCost cost = PassCost.of(
                             () -> ticker.tick(room.level(), pos, state, tower),
                             () -> ticker.tick(room.level(), pos, room.level().getBlockState(pos), tower));
                     LOGGER.info(
-                            "[light-tower] the pass set {} glows", tower.glows().size());
+                            "[light-tower] a pass over {} lattice points set {} glows in {} us of processor time; a pass"
+                                    + " holding them took {} us; the shipped {} points a tick cost about {} us",
+                            size,
+                            tower.glows().size(),
+                            cost.setting() / 1_000,
+                            cost.holding() / 1_000,
+                            TUNING.surveyPointsPerTick(),
+                            String.format(Locale.ROOT, "%.1f", cost.perTickMicros()));
                     expect(helper, !tower.glows().isEmpty(), "the pass set no glow");
+                    expectCheapTick(helper, cost);
                 },
                 room -> helper.succeed());
     }
@@ -861,39 +868,45 @@ public class LightTowerTest {
     public void theCostLimitCountsWhatAPassComputes(GameTestHelper helper) {
         // Twice what a full pass may compute before the shipped points cost a millisecond.
         long tooLong = 2_000_000L * TowerLattice.of(TUNING).size() / TUNING.surveyPointsPerTick();
-        boolean refused = false;
-        try {
-            expectCheapTick(helper, () -> compute(tooLong), () -> {});
-        } catch (GameTestAssertException expected) {
-            refused = true;
-        }
-        expect(helper, refused, "a pass that computed for %d ms was judged cheap", tooLong / 1_000_000);
-        expectCheapTick(helper, () -> waitFor(tooLong), () -> {});
+        PassCost computed = PassCost.of(() -> {}, () -> compute(tooLong));
+        expectRefused(helper, computed);
+        // The same figure as the setting pass, with no second spin.
+        expectRefused(helper, new PassCost(computed.holding(), 0));
+        expectCheapTick(helper, PassCost.of(() -> waitFor(tooLong), () -> {}));
         helper.succeed();
     }
 
-    /**
-     * Judges the processor time of the two passes, each over the whole lattice: the slower, divided into the shipped
-     * points a tick, must cost under a millisecond (a tick has 50).
-     */
-    private static void expectCheapTick(GameTestHelper helper, Runnable settingPass, Runnable holdingPass) {
-        int size = TowerLattice.of(TUNING).size();
-        long setting = ProcessorTime.nanos(settingPass);
-        long holding = ProcessorTime.nanos(holdingPass);
-        double perTickMicros = (double) Math.max(setting, holding) / size * TUNING.surveyPointsPerTick() / 1_000;
-        LOGGER.info(
-                "[light-tower] a pass over {} lattice points took {} us of processor time setting glows and {} us"
-                        + " holding them; the shipped {} points a tick cost about {} us",
-                size,
-                setting / 1_000,
-                holding / 1_000,
-                TUNING.surveyPointsPerTick(),
-                String.format(Locale.ROOT, "%.1f", perTickMicros));
+    /** The processor nanoseconds of the two passes, each over the whole lattice. */
+    private record PassCost(long setting, long holding) {
+        static PassCost of(Runnable settingPass, Runnable holdingPass) {
+            return new PassCost(ProcessorTime.nanos(settingPass), ProcessorTime.nanos(holdingPass));
+        }
+
+        /** The slower pass, divided into the shipped points a tick. */
+        double perTickMicros() {
+            return (double) Math.max(setting, holding)
+                    / TowerLattice.of(TUNING).size()
+                    * TUNING.surveyPointsPerTick()
+                    / 1_000;
+        }
+    }
+
+    /** A shipped tick of the tower must cost under a millisecond (a tick has 50). */
+    private static void expectCheapTick(GameTestHelper helper, PassCost cost) {
         expect(
                 helper,
-                perTickMicros < 1_000,
+                cost.perTickMicros() < 1_000,
                 "a shipped tick of the tower costs %.1f us, a fiftieth of a tick or more",
-                perTickMicros);
+                cost.perTickMicros());
+    }
+
+    private static void expectRefused(GameTestHelper helper, PassCost cost) {
+        try {
+            expectCheapTick(helper, cost);
+        } catch (GameTestAssertException expected) {
+            return;
+        }
+        throw failure(helper, "%s was judged cheap", cost);
     }
 
     /** Keeps the processor busy until this thread has computed for {@code nanos}. */

@@ -5,8 +5,11 @@ import java.lang.management.ThreadMXBean;
 
 /**
  * What the calling thread computed while a body ran, for a test that judges a cost (#2656). The wall clock also
- * counts the time a busy runner puts the thread aside and another thread's garbage collection. This does not count what
- * a body hands to another thread, unless the thread waits busily for it.
+ * counts the time a busy runner puts the thread aside and another thread's garbage collection.
+ *
+ * <p>Not in the figure: work a body hands to another thread, and time the calling thread waits (a lock, a
+ * {@code Future.get}, a synchronous chunk load, disk). A cost made of those is judged on the wall clock, with the
+ * reason at the site.
  */
 public final class ProcessorTime {
     private ProcessorTime() {}

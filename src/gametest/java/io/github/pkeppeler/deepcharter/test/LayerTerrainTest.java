@@ -434,12 +434,11 @@ public class LayerTerrainTest {
         for (int layer = 1; layer <= 2; layer++) {
             ServerLevel level = TestLayers.level(helper, layer);
             int base = 100_000 + layer * 1000;
-            // The wall clock: worker threads generate the chunk, so this thread's processor time would miss the cost.
             long start = System.nanoTime();
             for (int cx = base; cx < base + side; cx++) {
                 for (int cz = base; cz < base + side; cz++) {
-                    // sync-load: the test times what the generation of a fresh chunk costs, so it must run on
-                    // this thread
+                    // sync-load: the test times a fresh chunk's generation, so it blocks this thread on the load while
+                    // worker threads do the work, which is why it reads the wall clock and not ProcessorTime
                     level.getChunk(cx, cz, ChunkStatus.FULL);
                 }
             }
