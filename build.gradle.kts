@@ -34,8 +34,9 @@ java {
 dependencyLocking {
 	lockAllConfigurations()
 	lockMode = LockMode.STRICT
-	// RELAXED: Mojang's manifest rules make these OS-specific (macOS: Objective-C bridge, kqueue, Vulkan; Linux: epoll), so a lock
-	// written on one system fails on the other. Their checksums stay verified: the metadata holds both systems' artifacts.
+	// RELAXED: Mojang's manifest rules make these OS-specific (macOS: Objective-C bridge, kqueue, Vulkan; Linux:
+	// epoll), so a lock written on one system fails on the other. Their checksums stay verified: the metadata holds
+	// both systems' artifacts.
 	ignoredDependencies.addAll(
 		"ca.weblite:java-objc-bridge",
 		"io.netty:netty-transport-native-kqueue",
@@ -44,9 +45,9 @@ dependencyLocking {
 	)
 }
 
-// RELAXED: gradle/verification-metadata.xml trusts net.minecraft:minecraft-merged-*, -common-* and -clientOnly-* unverified: Loom
-// generates those jars per machine with differing bytes, and checks the Mojang jars they come from against Mojang's manifest.
-// All else is sha256-verified.
+// RELAXED: gradle/verification-metadata.xml trusts net.minecraft:minecraft-merged-*, -common-* and -clientOnly-*
+// unverified: Loom generates those jars per machine with differing bytes, and checks the Mojang jars they come from
+// against Mojang's manifest. All else is sha256-verified.
 
 group = providers.gradleProperty("maven_group").get()
 
