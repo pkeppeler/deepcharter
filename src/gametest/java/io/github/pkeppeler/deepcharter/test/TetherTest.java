@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,6 +38,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -73,6 +75,24 @@ public class TetherTest {
     private static final int ROOM_X = 17000;
     /** Chunks apart, so no two rooms share one. */
     private static final int ROOM_STEP = 64;
+    /**
+     * The rooms, which the scenes take turns in: a room for each scene had the batch wait for the rock of fifteen
+     * (#2686). The claim in TestSiteTable holds as many.
+     */
+    private static final int ROOMS = 3;
+    /** The most scenes that share a room. */
+    private static final int MOST_TURNS = 5;
+    /** More ticks than any scene plays, the quiet before it included. */
+    private static final int LONGEST_SCENE = 400;
+    /** Ticks a room rests between two scenes, so the people and the noise of the last one are gone. */
+    private static final int QUIET_TICKS = 5;
+
+    private static final int ROOM_MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + MOST_TURNS * LONGEST_SCENE;
+
+    /** The tests waiting for each room, the one whose turn it is first. */
+    private static final Map<Integer, List<GameTestInfo>> QUEUES = new HashMap<>();
+    /** The last scene of each room. */
+    private static final Map<Integer, Room> LAST = new HashMap<>();
 
     private static final double EPSILON = 1e-6;
 
@@ -379,7 +399,7 @@ public class TetherTest {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void theLineHoldsAtItsLengthAndSnapsPastItsMargin(GameTestHelper helper) {
         Room room = room(helper, 0);
         MockPlayer person = onFoot(helper);
@@ -440,7 +460,7 @@ public class TetherTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void theWinchHaulsAPersonHomeThroughOpenAirAtItsTunedSpeed(GameTestHelper helper) {
         Room room = room(helper, 1);
         MockPlayer person = onFoot(helper);
@@ -498,7 +518,7 @@ public class TetherTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void theWinchNeverHaulsAPersonThroughRockAndAStuckLineSnaps(GameTestHelper helper) {
         Room room = room(helper, 2);
         MockPlayer person = onFoot(helper);
@@ -540,7 +560,7 @@ public class TetherTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void aLineThatClearsTheRockHaulsAgainAndTheSnagStartsOver(GameTestHelper helper) {
         Room room = room(helper, 3);
         MockPlayer person = onFoot(helper);
@@ -584,7 +604,7 @@ public class TetherTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void aFallIsCaughtByTheLineAndHauledBackUp(GameTestHelper helper) {
         Room room = room(helper, 4);
         MockPlayer person = onFoot(helper);
@@ -635,7 +655,7 @@ public class TetherTest {
     }
 
     /** The pod stands on a pad, and a person who goes over its edge hangs on the line below the lip: the line bends over the corner, and the winch hauls them up the face and over. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 500)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void aPersonHangingBelowALipIsCaughtAndHauledUpTheFaceAndOverIt(GameTestHelper helper) {
         Room room = room(helper, 8);
         MockPlayer person = onFoot(helper);
@@ -695,7 +715,7 @@ public class TetherTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void theWinchIsLoudOnlyWhileItHauls(GameTestHelper helper) {
         Room room = room(helper, 5);
         MockPlayer person = onFoot(helper);
@@ -750,7 +770,7 @@ public class TetherTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void twoPeopleOnOnePodKeepItLoudUntilTheLastWinchStops(GameTestHelper helper) {
         Room room = room(helper, 14);
         MockPlayer first = onFoot(helper);
@@ -787,7 +807,7 @@ public class TetherTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void thePilotCanReelInAClippedPersonFromTheSeat(GameTestHelper helper) {
         Room room = room(helper, 6);
         MockPlayer person = onFoot(helper);
@@ -807,7 +827,7 @@ public class TetherTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void aPodWithNoPowerHasNoWinch(GameTestHelper helper) {
         Room room = room(helper, 7);
         MockPlayer person = onFoot(helper);
@@ -1018,7 +1038,7 @@ public class TetherTest {
     }
 
     /** A winch that stalls against something the centre ray misses (a slot too low for the body) counts as snagged, goes quiet and snaps. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void aWinchThatMakesNoProgressCountsAsSnaggedAndGoesQuiet(GameTestHelper helper) {
         Room room = room(helper, 9);
         MockPlayer person = onFoot(helper);
@@ -1107,7 +1127,7 @@ public class TetherTest {
     }
 
     /** The winch refuses a lava path: lava across the line is a snag, as rock is, and the pilot's reel drags nobody into it. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void theWinchNeverHaulsAPersonThroughLava(GameTestHelper helper) {
         Room room = room(helper, 10);
         MockPlayer person = onFoot(helper);
@@ -1141,7 +1161,7 @@ public class TetherTest {
     }
 
     /** Unhooking by hand costs nothing on a slack line, but not while the line is snagged: that is the price of jamming a winch, and unhooking is no way out of it. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void unhookingASnaggedLineCostsTheSnapCooldown(GameTestHelper helper) {
         Room room = room(helper, 11);
         MockPlayer person = onFoot(helper);
@@ -1167,7 +1187,7 @@ public class TetherTest {
     }
 
     /** Stopping a snagged winch by hand is no way out either: a jammed winch cannot be stopped without cutting the line. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void stoppingASnaggedWinchByHandSnapsTheLine(GameTestHelper helper) {
         Room room = room(helper, 12);
         MockPlayer person = onFoot(helper);
@@ -1190,7 +1210,7 @@ public class TetherTest {
     }
 
     /** A line held taut past its length is unhooked at a price too: a person cannot cut it free to dodge a snap. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    @GameTest(maxTicks = ROOM_MAX_TICKS)
     public void unhookingATautLineCostsTheSnapCooldown(GameTestHelper helper) {
         Room room = room(helper, 13);
         MockPlayer person = onFoot(helper);
@@ -1283,44 +1303,80 @@ public class TetherTest {
         player.setDeltaMovement(after.x * 0.91, (after.y - gravity) * 0.98, after.z * 0.91);
     }
 
-    /** A sky room in layer 1 (as TowingTest's) with a pod hung in the middle of it, for a line that pays out to its full length. */
+    /**
+     * A sky room in layer 1 (as TowingTest's) with a pod hung in the middle of it, for a line that pays out to its full length. The
+     * test gets room {@code index % ROOMS} when the tests before it there are done, carved afresh.
+     */
     private static Room room(GameTestHelper helper, int index) {
         ServerLevel level = TestLayers.level(helper, 1);
-        int x = ROOM_X + index * ROOM_STEP;
-        int z = ROOM_Z;
-        Room room = new Room(level, x);
+        int number = index % ROOMS;
+        int x = ROOM_X + number * ROOM_STEP;
+        List<GameTestInfo> queue = QUEUES.computeIfAbsent(number, key -> new ArrayList<>());
+        queue.removeIf(GameTestInfo::isDone);
+        GameTestInfo self = MockPlayers.testInfo(helper);
+        queue.add(self);
+        if (queue.size() > MOST_TURNS) {
+            throw new IllegalStateException("room " + number + " has " + queue.size() + " tests, at most " + MOST_TURNS
+                    + " fit in a test's maxTicks: give this one an index of a room with fewer (index modulo " + ROOMS
+                    + "), or raise ROOMS and the claim in TestSiteTable");
+        }
+        Room room = new Room(level, number, x, queue, self);
         List<BlockPos> columns = new ArrayList<>();
         for (int cx = x; cx <= x + 50 + 15; cx += 16) {
-            columns.add(new BlockPos(Math.min(cx, x + 50), ROOM_FLOOR, z));
+            columns.add(new BlockPos(Math.min(cx, x + 50), ROOM_FLOOR, ROOM_Z));
         }
         int[] ready = {0};
         FarChunks.awaitEntityTicking(helper, level, columns, i -> {
             if (++ready[0] == columns.size()) {
-                // Carved once the chunks are loaded: RoomSeal reads the shell, which would load them on the
-                // server thread.
-                RoomCarver.carve(level, x, x + 50, ROOM_FLOOR - 12, ROOM_FLOOR - 1, z - 8, z + 18, Blocks.STONE);
-                RoomCarver.carve(level, x, x + 50, ROOM_FLOOR, ROOM_FLOOR + 60, z - 8, z + 18, Blocks.AIR);
-                room.ready = true;
+                room.loaded = true;
             }
         });
         return room;
     }
 
-    /** The room a scene plays in, its pod once the chunks tick, and the scene's age in ticks. */
+    /** The room a scene plays in, its pod once its turn comes, and the scene's age in ticks. */
     private static final class Room {
         final ServerLevel level;
+        final int number;
         final int x;
-        boolean ready;
+        final List<GameTestInfo> queue;
+        final GameTestInfo self;
+        /** Whether another scene plays in the room before this one. */
+        final boolean follows;
+
+        boolean loaded;
         boolean finished;
+        int quiet;
 
         @Nullable
         PodEntity pod;
 
         int age;
 
-        Room(ServerLevel level, int x) {
+        Room(ServerLevel level, int number, int x, List<GameTestInfo> queue, GameTestInfo self) {
             this.level = level;
+            this.number = number;
             this.x = x;
+            this.queue = queue;
+            this.self = self;
+            follows = queue.getFirst() != self;
+        }
+
+        /** Whether the chunks tick and every test before this one in the room is done and gone. Call once a tick. */
+        boolean isOurs() {
+            queue.removeIf(GameTestInfo::isDone);
+            return loaded && queue.getFirst() == self && (!follows || quiet++ >= QUIET_TICKS);
+        }
+
+        /** Takes out what the last scene left, a wall or a pod whose test ran out of time, and carves the room afresh. */
+        void carve() {
+            Room before = LAST.put(number, this);
+            if (before != null) {
+                before.discard();
+            }
+            // Only now, with the chunks loaded: RoomSeal reads the shell, which would load them on the server thread.
+            RoomCarver.carve(level, x, x + 50, ROOM_FLOOR - 12, ROOM_FLOOR - 1, ROOM_Z - 8, ROOM_Z + 18, Blocks.STONE);
+            RoomCarver.carve(level, x, x + 50, ROOM_FLOOR, ROOM_FLOOR + 60, ROOM_Z - 8, ROOM_Z + 18, Blocks.AIR);
         }
 
         /** The pod, hung in the air in the middle of the room (it is held still every tick). */
@@ -1329,18 +1385,19 @@ public class TetherTest {
         }
 
         /**
-         * Runs {@code setup} on the first tick the chunks tick, and the body it returns on every tick after. The pod is spawned first and
+         * Runs {@code setup} on the first tick the room is this scene's, and the body it returns on every tick after. The pod is spawned first and
          * held where it is, the way a parked pod rests.
          */
         void when(GameTestHelper helper, java.util.function.Supplier<Runnable> setup) {
             Runnable[] body = {null};
             Vec3[] hold = {null};
             TestTicks.each(helper, () -> {
-                if (!ready || finished) {
+                if (finished || (body[0] == null && !isOurs())) {
                     return;
                 }
                 try {
                     if (body[0] == null) {
+                        carve();
                         PodEntity spawned = TestEntities.create(PodRegistry.POD, level);
                         hold[0] = new Vec3(x + 4.5, ROOM_FLOOR + 40, ROOM_Z + 5.5);
                         spawned.setPos(hold[0]);
