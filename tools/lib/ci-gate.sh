@@ -132,23 +132,14 @@ check_ci_gate() {
   stale_fix="record the current main by re-running the whole runs holding the head's newest non-skipped build, tool-tests and client-gametest jobs [stale-base] (the head sha is unchanged, so the review pass stays valid)"
   based_names=("${REQUIRED_CHECKS[@]}")
   # The suite runs as `client-gametest-shard <i>` jobs, and `client-gametest` is the aggregate that passes only when
-  # every shard did (#1079). Each passing shard is the run that must have merged the current main; the aggregate's own
-  # notice (tools/ci-shard-main.sh, for the gate on main) is never read. An aggregate pass with no passing shard is not
-  # trusted.
+  # every shard did (#1079). Each passing shard is the run that must have merged the current main. The PR tier can select
+  # no client class: no shard runs, and the aggregate's notice is the record. Any other aggregate pass with no passing
+  # shard is not trusted.
   shard_names=$(awk -F'\t' '$1 == "pass" && $2 ~ /^client-gametest-shard / { print $2 }' <<<"$checks")
-  if grep -qxF "pass"$'\t'"client-gametest" <<<"$checks"; then # pipe-grep-q: fail-closed
-    # TEMPORARY legacy path (delete with #1116): CI from before #1079 ran one `client-gametest` job that recorded the
-    # merged-main notice itself, and a stale-base re-run reuses that workflow. Legacy only when the head has no
-    # client-gametest-shard run of any kind (even a never-started template one), so the sharded aggregate's notice
-    # never stands in for shards that did not pass.
-    if [[ -z $shard_names ]]; then
-      # The PR tier can select no client class: no shard runs, and the aggregate's own notice is the record.
-      read_ci_tier client-gametest client_tier
-      if [[ $client_tier != pr ]] && grep -q '^client-gametest-shard ' <<<"$run_lines"; then
-        refuse "client-gametest passed but no client-gametest-shard run did, so nothing shows what the suite ran"
-      fi
-      based_names+=(client-gametest)
-    fi
+  if [[ -z $shard_names ]] && grep -qxF "pass"$'\t'"client-gametest" <<<"$checks"; then # pipe-grep-q: fail-closed
+    read_ci_tier client-gametest client_tier
+    [[ $client_tier == pr ]] || refuse "client-gametest passed but no client-gametest-shard run did, so nothing shows what the suite ran"
+    based_names+=(client-gametest)
   fi
   while IFS= read -r shard; do
     [[ -z $shard ]] || based_names+=("$shard")

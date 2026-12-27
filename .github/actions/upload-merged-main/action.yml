@@ -1,4 +1,4 @@
-# Hands the main sha a shard job merged to its aggregate job (build in ci.yml, client-gametest in client-tests.yml), which
+# Hands the main sha a shard job merged to its aggregate job (build or tool-tests in ci.yml), which
 # checks with tools/ci-shard-main.sh that every shard merged the same one. A matrix job's output holds one shard's value, so
 # each job uploads a file of its own: `main-sha-<name>` in the artifact `merged-main-<name>`. Use it right after merge-main,
 # before the tests, so a failed job still hands its sha over.
