@@ -52,6 +52,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.ToIntBiFunction;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -1177,6 +1178,211 @@ public class UndertowTest {
                         pod[1] = pool.pod(PodRegistry.POD, 6.5, 0.5, pool.person("UndertowBeside", 6, 0));
                     }
                     if (pod[1] != null && does(pod[1]) == Does.COILS) {
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /** A pod far down a tunnel in the wall, round its bend, is no shelter for one in the open (#2671). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itGivesUpAPodDeepInASideTunnelForOneInTheOpen(GameTestHelper helper) {
+        givesUp(
+                helper,
+                26,
+                "Bend",
+                pool -> {
+                    pool.pillar(-UndertowPool.HALF, -UndertowPool.HALF, 5, UndertowPool.HALF);
+                    pool.water(-21, 0, -1, 5, 2, 1);
+                    pool.water(-21, 0, -1, -19, 2, 7);
+                },
+                new Vec3(-19.5, 0, 6.5),
+                new Vec3(14.5, 0, 12.5));
+    }
+
+    /** Nor is one in rock over it, such as in a tunnel high in the wall: the circle is then over the open water. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itGivesUpAPodInRockForOneInTheOpenBelowIt(GameTestHelper helper) {
+        givesUp(
+                helper,
+                28,
+                "Over",
+                pool -> {
+                    pool.rock(
+                            -UndertowPool.HALF,
+                            6,
+                            -UndertowPool.HALF,
+                            UndertowPool.HALF,
+                            UndertowPool.HEIGHT,
+                            UndertowPool.HALF);
+                    pool.water(-1, 6, -1, 1, 11, 1);
+                    pool.water(-1, 9, -1, 6, 11, 1);
+                },
+                new Vec3(5.5, 9, 0.5),
+                new Vec3(-5.5, 0, 0.5));
+    }
+
+    /** Nor is one in its bore in a pocket of water of its own: from there no part of the body sees the other pocket. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itGivesUpAPodInAnotherPocketForOneInTheOpen(GameTestHelper helper) {
+        int deep = UndertowPool.BED - 1;
+        givesUp(
+                helper,
+                34,
+                "Pocket",
+                pool -> {
+                    pool.pillar(9, -UndertowPool.HALF, 13, UndertowPool.HALF);
+                    pool.water(-13, -deep, -1, -11, -1, 1);
+                },
+                new Vec3(-11.5, -deep, 0.5),
+                new Vec3(20.5, 0, 0.5));
+    }
+
+    private static void givesUp(
+            GameTestHelper helper, int index, String name, Consumer<UndertowPool> dig, Vec3 hidden, Vec3 open) {
+        givesUp(helper, index, name, dig, hidden, open, 1, (pool, pilot, pod) -> {
+            Does does = does(pod);
+            expect(helper, does != Does.PULLS && does != Does.COILS, "rock shelters the first pod, it %s", does);
+        });
+    }
+
+    /** What the first pod does each tick, and what has to hold for it. */
+    private interface First {
+        void tick(UndertowPool pool, MockPlayer pilot, PodEntity pod);
+    }
+
+    /**
+     * One pod is {@code hidden} and another comes by in the {@code open}. The Undertow gives the first up, says so
+     * once, circles as long as before any draw, and coils the second {@code coils} times.
+     */
+    private static void givesUp(
+            GameTestHelper helper,
+            int index,
+            String name,
+            Consumer<UndertowPool> dig,
+            Vec3 hidden,
+            Vec3 open,
+            int coils,
+            First first) {
+        PodEntity[] pod = {null, null};
+        MockPlayer[] pilot = {null, null};
+        int[] turnedAt = {-1};
+        int[] coiled = {0};
+        boolean[] held = {false};
+        // By then all of it has followed its head to the first pod, wherever on its circle it began.
+        int comesBy = TUNING.stirTicks() + 2 * TUNING.circleTicks();
+        UndertowPool.start(
+                helper,
+                index,
+                pool -> {
+                    dig.accept(pool);
+                    pilot[0] = pool.person("Undertow" + name + "A", 0, 0);
+                    pod[0] = pool.pod(PodRegistry.POD, hidden.x, hidden.z, pilot[0]);
+                    pod[0].setPos(pod[0].position().add(0, hidden.y, 0));
+                    pool.wake();
+                },
+                pool -> {
+                    expect(helper, pool.ticks() < LONGEST, "the pod in the open is coiled %s times only", coiled[0]);
+                    first.tick(pool, pilot[0], pod[0]);
+                    if (pool.ticks() == comesBy) {
+                        pilot[1] = pool.person("Undertow" + name + "B", 0, 0);
+                        pod[1] = pool.pod(PodRegistry.POD, open.x, open.z, pilot[1]);
+                    }
+                    if (pod[1] == null) {
+                        return;
+                    }
+                    if (turnedAt[0] < 0 && told(pilot[1], "undertow_turns")) {
+                        turnedAt[0] = pool.ticks();
+                    }
+                    Does does = does(pod[1]);
+                    if (coiled[0] == 0 && does == Does.DRIFTS) {
+                        expect(
+                                helper,
+                                turnedAt[0] >= 0 && pool.ticks() - turnedAt[0] >= TUNING.circleTicks(),
+                                "it says that it turns, and circles before it draws: said at %s, drew at %s",
+                                turnedAt[0],
+                                pool.ticks());
+                    }
+                    if (does == Does.COILS && !held[0]) {
+                        coiled[0]++;
+                    }
+                    held[0] = does == Does.COILS;
+                    if (held[0]) {
+                        pilot[1].setInput(Inputs.SPRINT);
+                    } else {
+                        pilot[1].releaseInput();
+                    }
+                    if (coiled[0] == coils) {
+                        for (MockPlayer person : pilot) {
+                            long times = timesTold(person, "undertow_turns");
+                            expect(helper, times == 1, "each is told once that it turns, not %s times", times);
+                        }
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /**
+     * A drill that bites rock holds its pod, and calls the Undertow first: but one that goes on drilling down a
+     * straight tunnel is given up like one behind rock, and stays so after the first draw on the other.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itGivesUpAPodThatOnlyDrillsForOneInTheOpen(GameTestHelper helper) {
+        int face = -20;
+        givesUp(
+                helper,
+                29,
+                "Drill",
+                pool -> {
+                    pool.pillar(-UndertowPool.HALF, -UndertowPool.HALF, 5, UndertowPool.HALF);
+                    pool.water(face + 1, 0, -1, 5, 2, 1);
+                },
+                new Vec3(face + 2.5, 0, 0.5),
+                new Vec3(14.5, 0, 12.5),
+                2,
+                (pool, pilot, pod) -> {
+                    expect(helper, does(pod) != Does.COILS, "its drill holds the first pod");
+                    if (pool.ticks() == 1) {
+                        pod.setYRot(90f);
+                        pilot.setInput(Inputs.FORWARD);
+                    }
+                    // Back from each slab it has bored, with the rock whole again: the hall is not as long as the test.
+                    if (pod.getX() < pool.at(face, 0).x) {
+                        pod.setPos(pod.position().add(3, 0, 0));
+                        pool.rock(face - 5, 0, -1, face, 2, 1);
+                    }
+                });
+    }
+
+    /** With every pod in rock there is none to turn to: it swims on, says why, and draws none of them. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void withEveryPodInRockItOnlyCircles(GameTestHelper helper) {
+        PodEntity[] pods = {null, null};
+        MockPlayer[] pilots = {null, null};
+        int deep = UndertowPool.BED - 1;
+        int over = TUNING.stirTicks() + TUNING.circleTicks() + 3 * TUNING.vainTicks();
+        UndertowPool.start(
+                helper,
+                35,
+                pool -> {
+                    for (int i = 0; i < 2; i++) {
+                        int x = i == 0 ? -8 : 8;
+                        pool.water(x - 1, -deep, -1, x + 1, -1, 1);
+                        pilots[i] = pool.person("UndertowBored" + i, x, 0);
+                        pods[i] = pool.pod(PodRegistry.POD, x + 0.5, 0.5, pilots[i]);
+                        pods[i].setPos(pods[i].position().add(0, -deep, 0));
+                    }
+                    pool.wake();
+                },
+                pool -> {
+                    for (PodEntity pod : pods) {
+                        Does does = does(pod);
+                        expect(helper, does == Does.STIRS || does == Does.NOTHING, "rock shelters both, one %s", does);
+                    }
+                    if (pool.ticks() == over) {
+                        for (MockPlayer pilot : pilots) {
+                            expect(helper, told(pilot, "undertow_circles"), "it says why it only circles");
+                            expect(helper, !told(pilot, "undertow_turns"), "and that it turns to neither");
+                        }
                         pool.succeed();
                     }
                 });

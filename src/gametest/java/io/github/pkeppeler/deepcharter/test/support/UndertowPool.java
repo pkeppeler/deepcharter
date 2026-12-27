@@ -24,6 +24,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -40,7 +41,7 @@ public final class UndertowPool {
 
     public static final int HALLS = 6;
     /** The most tests that share a hall, for a test's {@code maxTicks}. */
-    public static final int MOST_TURNS = 5;
+    public static final int MOST_TURNS = 6;
 
     /** Rows of crust that {@link #crust} lays: a breach's. */
     private static final int CRUST_ROWS = LayerTuning.DEFAULT.crustThickness();
@@ -50,7 +51,9 @@ public final class UndertowPool {
     /** How far over the Basin's lowest row the floor lies. */
     private static final int ROWS_UP = 10;
 
-    private static final int HEIGHT = 12;
+    /** The water's highest row, from its lowest. */
+    public static final int HEIGHT = 12;
+
     private static final int CHUNK = 16;
 
     private static final Map<Integer, List<GameTestInfo>> QUEUES = new HashMap<>();
@@ -158,15 +161,27 @@ public final class UndertowPool {
 
     /** A hollow a block deep in the middle of the floor, {@code half} blocks from its middle to its lip. */
     public void hollow(int half) {
-        for (BlockPos cell : BlockPos.betweenClosed(floor.offset(-half, -1, -half), floor.offset(half, -1, half))) {
-            level.setBlock(cell, Blocks.WATER.defaultBlockState(), 2);
-        }
+        water(-half, -1, -half, half, -1, half);
     }
 
     /** A flooded bore in the middle of the floor, as wide as a Mole's drill leaves it. */
     public void bore(int deep) {
-        for (BlockPos cell : BlockPos.betweenClosed(floor.offset(-1, -deep, -1), floor.offset(1, -1, 1))) {
-            level.setBlock(cell, Blocks.WATER.defaultBlockState(), 2);
+        water(-1, -deep, -1, 1, -1, 1);
+    }
+
+    /** Water in the cells between two corners, given from the middle of the water's lowest row. */
+    public void water(int x1, int y1, int z1, int x2, int y2, int z2) {
+        fill(x1, y1, z1, x2, y2, z2, Blocks.WATER.defaultBlockState());
+    }
+
+    /** Rock in the cells between two corners, given as for {@link #water}. */
+    public void rock(int x1, int y1, int z1, int x2, int y2, int z2) {
+        fill(x1, y1, z1, x2, y2, z2, LayerBlocks.SILTSTONE.defaultBlockState());
+    }
+
+    private void fill(int x1, int y1, int z1, int x2, int y2, int z2, BlockState block) {
+        for (BlockPos cell : BlockPos.betweenClosed(floor.offset(x1, y1, z1), floor.offset(x2, y2, z2))) {
+            level.setBlock(cell, block, 2);
         }
     }
 
@@ -179,9 +194,7 @@ public final class UndertowPool {
 
     /** A block of rock from the floor to the roof, over the columns given from the hall's middle. */
     public void pillar(int x1, int z1, int x2, int z2) {
-        for (BlockPos cell : BlockPos.betweenClosed(floor.offset(x1, 0, z1), floor.offset(x2, HEIGHT, z2))) {
-            level.setBlock(cell, LayerBlocks.SILTSTONE.defaultBlockState(), 2);
-        }
+        rock(x1, 0, z1, x2, HEIGHT, z2);
     }
 
     /** A pod of {@code type} on the floor at {@code dx}, {@code dz}, full of fuel, with {@code riders} aboard. */

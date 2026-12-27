@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -126,6 +127,13 @@ final class UndertowFight {
     private int idle;
     /** Where the water goes to, or comes from. */
     private Vec3 mouth = Vec3.ZERO;
+
+    /** Ticks it has circled and drawn since its water last had a pod to carry. */
+    private int vain;
+    /** The pod it swims round. */
+    private @Nullable UUID hunted;
+    /** The pods it has given up: it swims round none of them while there is another. */
+    private Set<UUID> givenUp = Set.of();
 
     private @Nullable Held held;
     /** The pods that were told it is awake round them. */
@@ -275,14 +283,17 @@ final class UndertowFight {
                 if (since >= tuning.circleTicks() && since % LOOK_TICKS == 0) {
                     lieStill(level, pods);
                 }
+                if (phase == Phase.CIRCLES && ++vain >= tuning.vainTicks() && turns(level, pods)) {
+                    tellAboard(crew, pods, line("turns"));
+                }
                 if (phase == Phase.CIRCLES && (since - tuning.circleTicks()) % UNSEEN_TICKS == UNSEEN_TICKS / 6) {
-                    crew.stream()
-                            .filter(player -> player.getVehicle() instanceof PodEntity pod && pods.contains(pod))
-                            // action-bar: creature.deepcharter.undertow_circles
-                            .forEach(player -> tell(player, line("circles")));
+                    tellAboard(crew, pods, line("circles"));
                 }
             }
-            case DRAWS -> draw(level, crew, pods, signs);
+            case DRAWS -> {
+                draw(level, crew, pods, signs);
+                vain = idle == 0 ? 0 : vain + 1;
+            }
             case COILS -> squeeze(level, crew, signs);
             case LURED -> {
                 if (since >= LURE_TICKS || lure == null || !DrawSources.isSounding(level, lure)) {
@@ -310,9 +321,52 @@ final class UndertowFight {
         if (next != Phase.COILS) {
             held = null;
         }
+        if (next != Phase.CIRCLES && next != Phase.DRAWS) {
+            vain = 0;
+        }
     }
 
-    /** What it circles: a decoy that sounds, else a pod that drills, else the nearest pod, else the nearest swimmer. */
+    /**
+     * It has swum round one pod in vain, behind rock or at its drill. True when it gives that one up for another that
+     * its water can reach: it then circles as long as before any draw. With none in reach it swims on as it does round
+     * a lone pod, and looks again soon.
+     */
+    private boolean turns(ServerLevel level, List<PodEntity> pods) {
+        Set<UUID> hidden = outOfReach(level, pods);
+        if (lure != null || hidden.size() == pods.size() || !hidden.contains(hunted)) {
+            vain = UndertowTuning.DEFAULT.circleTicks();
+            return false;
+        }
+        givenUp = hidden;
+        vain = 0;
+        begin(Phase.CIRCLES);
+        return true;
+    }
+
+    /** The pods its water could not carry wherever it lay down round them. */
+    private Set<UUID> outOfReach(ServerLevel level, List<PodEntity> pods) {
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        return pods.stream()
+                .filter(pod -> !canReach(blocks, pod))
+                .map(Entity::getUUID)
+                .collect(Collectors.toSet());
+    }
+
+    private boolean canReach(LoadedBlocks blocks, PodEntity pod) {
+        Vec3 middle = pod.getBoundingBox().getCenter();
+        return !pod.drilling()
+                && isInWater(pod)
+                && body.placesRound(middle).stream()
+                        .map(place -> onFloor(blocks, place, UndertowBody.SWELL))
+                        .anyMatch(lying -> lying.distanceTo(middle)
+                                        < UndertowTuning.DEFAULT.draw().reach()
+                                && isOpen(blocks, lying, middle));
+    }
+
+    /**
+     * What it circles: a decoy that sounds, else a pod that drills, else the nearest pod, else the nearest swimmer. A
+     * pod it has given up comes after every other.
+     */
     private Vec3 focus(ServerLevel level, List<ServerPlayer> crew, List<PodEntity> pods) {
         lure = decoy(level);
         if (lure != null) {
@@ -320,9 +374,12 @@ final class UndertowFight {
         }
         Vec3 from = body.centre();
         Comparator<Entity> nearest = Comparator.comparingDouble(one -> one.distanceToSqr(from));
-        return pods.stream()
-                .min(Comparator.comparing((PodEntity pod) -> !pod.drilling()).thenComparing(nearest))
-                .<Entity>map(pod -> pod)
+        Optional<PodEntity> pod = pods.stream()
+                .min(Comparator.comparing((PodEntity one) -> givenUp.contains(one.getUUID()))
+                        .thenComparing(one -> !one.drilling())
+                        .thenComparing(nearest));
+        hunted = pod.map(Entity::getUUID).orElse(null);
+        return pod.<Entity>map(one -> one)
                 .or(() -> crew.stream().min(nearest).map(player -> player))
                 .map(one -> one.getBoundingBox().getCenter())
                 .orElse(from);
@@ -780,6 +837,14 @@ final class UndertowFight {
         }
     }
 
+    /** Tells everyone aboard one of {@code pods}. */
+    private static void tellAboard(List<ServerPlayer> crew, List<PodEntity> pods, Component line) {
+        crew.stream()
+                .filter(player -> player.getVehicle() instanceof PodEntity pod && pods.contains(pod))
+                // action-bar: creature.deepcharter.undertow_circles creature.deepcharter.undertow_turns
+                .forEach(player -> tell(player, line));
+    }
+
     /** Whether {@code player} sees the pod's gauges, and the deep has not begun to take the plate that warns. */
     private static boolean readsGauges(PodEntity pod, ServerPlayer player) {
         return PodSeat.showsPodStatus(pod, player) && SignalDecay.isPlateSound(pod);
@@ -829,6 +894,7 @@ final class UndertowFight {
         } else {
             // action-bar: creature.deepcharter.undertow_struck creature.deepcharter.undertow_cut_free
             // action-bar: creature.deepcharter.undertow_circles creature.deepcharter.undertow_swims
+            // action-bar: creature.deepcharter.undertow_turns
             // action-bar: creature.deepcharter.undertow_wall creature.deepcharter.undertow_short
             player.sendOverlayMessage(line);
         }
