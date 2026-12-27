@@ -104,6 +104,7 @@ public class ListenerTest {
         boolean ready;
         long mark;
         float hull;
+        float fuel;
         double height;
 
         Room(GameTestHelper helper, int index, EntityType<PodEntity> type) {
@@ -713,10 +714,9 @@ public class ListenerTest {
         sequence = refused(sequence, into, true, 100f, "not_navigator");
         sequence = refused(sequence, into, false, PodTuning.DEFAULT.fuel().urgentFuelPercent() + 1, "burst_low_power");
         sequence = refused(sequence, into, false, 0f, "no_power");
-        sequence.thenExecute(() -> {
-                    into[0].pod.setFuel(100f);
-                    into[0].walker.send(new SonarBurstPayload());
-                })
+        sequence.thenExecute(() -> into[0].pod.setFuel(100f))
+                .thenIdle(2)
+                .thenExecute(() -> into[0].walker.send(new SonarBurstPayload()))
                 .thenIdle(PAYLOAD_TICKS)
                 .thenExecute(() -> expect(
                         helper,
@@ -731,8 +731,11 @@ public class ListenerTest {
 
     private static GameTestSequence refused(
             GameTestSequence sequence, Room[] into, boolean pilot, float fuel, String line) {
-        return sequence.thenExecute(() -> {
-                    into[0].pod.setFuel(fuel);
+        return sequence.thenExecute(() -> into[0].pod.setFuel(fuel))
+                // A pod that runs dry goes dark at its own next tick.
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    into[0].fuel = into[0].pod.fuel();
                     (pilot ? into[0].pilot : into[0].walker).send(new SonarBurstPayload());
                 })
                 .thenIdle(PAYLOAD_TICKS)
@@ -746,7 +749,12 @@ public class ListenerTest {
                             line,
                             room.listener().phase());
                     // A burst takes many times what an idle pod does in these ticks.
-                    expect(room.helper, fuel - room.pod.fuel() < 1, "%s: it cost %s", line, fuel - room.pod.fuel());
+                    expect(
+                            room.helper,
+                            room.fuel - room.pod.fuel() < 1,
+                            "%s: it cost %s",
+                            line,
+                            room.fuel - room.pod.fuel());
                     expect(
                             room.helper,
                             who.actionBarMessages().stream()
