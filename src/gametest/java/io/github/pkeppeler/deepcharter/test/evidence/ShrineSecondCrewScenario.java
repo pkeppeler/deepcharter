@@ -23,9 +23,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "shrine-second-crew" for #2551: the Badger's shrine after a first crew has had her, its offering and
- * the floor under her gone; a line for who stands there while something built leaves her no room; and, once the player
- * has been away, the next Badger on the same floor, grown in, with the Hush awake at the first cut.
+ * Evidence scenario "shrine-second-crew" for #2551: the Badger's shrine after a first crew has had her, its offering
+ * and the floor under her gone; a line for who stands there while something built leaves her no room; and, once the
+ * player has been away, the next Badger on the same floor, grown in, with the Hush awake at the first cut.
  */
 public class ShrineSecondCrewScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 60;

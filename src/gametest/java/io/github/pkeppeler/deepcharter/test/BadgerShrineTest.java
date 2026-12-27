@@ -84,7 +84,7 @@ public class BadgerShrineTest {
     /** How far into a neighbour of the shrine's chunk the test looks for a kneeling shape: none should stand there. */
     private static final int NEIGHBOURS = 1;
 
-    /** Ticks in which the shrine is looked at four times ({@link WreckTuning#convoyTicks}), so one that is due is set. */
+    /** Ticks in which the shrine is looked at four times ({@link WreckTuning#convoyTicks}): one that is due is set. */
     private static final int LOOKS = 80;
 
     private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
