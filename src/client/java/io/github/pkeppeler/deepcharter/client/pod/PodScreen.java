@@ -112,9 +112,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int SEAT_Y = TABS_Y - PAGE_BUTTON - 4;
 
     /** Between the rack's last slot and the brick press's button. */
-    private static final int PRESS_GAP = 3;
-    /** Wide: how far the button goes past the hold's edge, so that its count fits. */
-    private static final int PRESS_PAST = 5;
+    private static final int PRESS_GAP = 1;
+    /** Wide: how far the button goes past the hold's edge, to the content's own: its count needs the room. */
+    private static final int PRESS_PAST = 1;
 
     private static final int NARROW_PAGES_Y = TABS_Y + PAGE_BUTTON + 6;
     /** Narrow: the hold's left edge, over the pack's, a frame in from the content's. */
