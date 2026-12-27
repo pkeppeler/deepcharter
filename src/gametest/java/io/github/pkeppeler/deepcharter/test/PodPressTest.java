@@ -323,7 +323,7 @@ public class PodPressTest {
                 PodPress.Halt.LINING);
     }
 
-    /** The rack first, then the pack of the one who works the press and nobody else's, then a stop with its reason. */
+    /** The rack first, then the pack of whoever works the press, then a stop that says why. */
     @GameTest(maxTicks = 400)
     public void aFullRackSendsBricksToThePackOfWhoeverPressesAndAFullPackEndsIt(GameTestHelper helper) {
         Rig rig = rig(helper, PodRegistry.PROSPECTOR, 2, FULL_HOPPER, RACK - 3);
