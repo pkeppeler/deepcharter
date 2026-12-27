@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -306,13 +308,13 @@ public class BadgerChassisTest {
                             helper.getLevel().getServer(),
                             ShrineData.TYPE,
                             new ShrineData(),
-                            () -> FoundingMoleHangarTest.expectRefused(
+                            () -> expectRefused(
                                     helper,
                                     FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                                     "restoring a Badger with no Fermium"));
                     WorldData.with(helper.getLevel().getServer(), ShrineData.TYPE, new ShrineData(), () -> {
                         ShrineWreck.serve(helper.getLevel().getServer(), CharterId.random());
-                        FoundingMoleHangarTest.expectRefused(
+                        expectRefused(
                                 helper,
                                 FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                                 "restoring a Badger with no Fermium after another crew has had one");
@@ -325,7 +327,7 @@ public class BadgerChassisTest {
                             FoundingMoleHangarTest.balance(helper, owner));
 
                     FoundingMoleHangarTest.give(owner.player(), FERMIUM, 2);
-                    FoundingMoleHangarTest.expectDone(
+                    expectDone(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring the Badger");
@@ -358,11 +360,11 @@ public class BadgerChassisTest {
                     PodEntity second = helper.spawn(PodRegistry.BADGER, new Vec3(6, 2, 6));
                     second.damageHull(second.maxHull());
                     long had = FoundingMoleHangarTest.balance(helper, owner);
-                    FoundingMoleHangarTest.expectRefused(
+                    expectRefused(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring a second found Badger");
-                    FoundingMoleHangarTest.expectRefused(
+                    expectRefused(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.SCRAP_WRECK),
                             "scrapping a found Badger");

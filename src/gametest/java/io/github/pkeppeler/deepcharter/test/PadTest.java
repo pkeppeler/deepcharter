@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
@@ -348,11 +349,10 @@ public class PadTest {
                     seat(helper, stage, stage.level(), onPlate(stage));
                     views[0] =
                             stage.mock().payloadsOf(TerminalViewPayload.class).size();
-                    var refused = Terminals.act(stage.player(), stage.pump(), PadTerminals.SEND, new CompoundTag());
-                    if (refused.isPresent()) {
-                        throw failure(
-                                helper, "the pump's PADS press should send the pod home, it said %s", refused.get());
-                    }
+                    expectDone(
+                            helper,
+                            Terminals.act(stage.player(), stage.pump(), PadTerminals.SEND, new CompoundTag()),
+                            "the pump\'s PADS press that sends the pod home");
                 },
                 () -> {
                     List<TerminalViewPayload> sent = stage.mock().payloadsOf(TerminalViewPayload.class);

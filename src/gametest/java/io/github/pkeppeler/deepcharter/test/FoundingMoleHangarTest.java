@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
@@ -340,19 +342,6 @@ public class FoundingMoleHangarTest {
 
     static Optional<TerminalRefusal> act(ServerPlayer player, BlockPos pos, Identifier action) {
         return Terminals.act(player, pos, action, new CompoundTag());
-    }
-
-    static void expectRefused(GameTestHelper helper, Optional<TerminalRefusal> actual, String what) {
-        expect(
-                helper,
-                actual.equals(Optional.of(TerminalRefusal.ACTION_REFUSED)),
-                "%s should be refused by the hangar, got %s",
-                what,
-                actual);
-    }
-
-    static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> actual, String what) {
-        expect(helper, actual.isEmpty(), "%s should work, was refused: %s", what, actual);
     }
 
     @GameTest(maxTicks = MAX_TICKS)

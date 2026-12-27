@@ -200,6 +200,15 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
         self.assertEqual("java.lang.IllegalStateException: render thread died", results["a"]["line"])
         self.assertEqual("pass", results["c"]["status"])
 
+    def test_gradles_cause_beats_an_earlier_line_that_says_error(self):
+        log = ["warning: LegacyException is deprecated", "* What went wrong:", "Execution failed for task ':compileGametestJava'."]
+        self.assertEqual("What went wrong: Execution failed for task ':compileGametestJava'.", weekly.first_error(log))
+
+    def test_the_clients_own_error_beats_gradle_saying_its_task_failed(self):
+        heading = ["* What went wrong:", "Execution failed for task ':runClientGameTest'."]
+        self.assertEqual("java.lang.IllegalStateException: died", weekly.first_error(["java.lang.IllegalStateException: died", *heading]))
+        self.assertEqual("What went wrong: Execution failed for task ':runClientGameTest'.", weekly.first_error(heading))
+
     def test_an_error_a_passing_scenario_logged_is_not_the_cause_of_a_later_one(self):
         lines = ["java.lang.IllegalStateException: lived through", "EVIDENCE PASS a", "java.lang.IllegalStateException: died"]
         self.assertEqual("java.lang.IllegalStateException: died", weekly.first_error(lines))
