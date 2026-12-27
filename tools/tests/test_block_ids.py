@@ -1,5 +1,6 @@
-"""Fails on `Block.getId` in `src/gametest`: the number differs between two server launches, so a before-and-after check that
-holds one reports a change that did not happen. A text scan, so it needs no JDK."""
+"""Fails on `Block.getId` in `src/gametest`: the number can differ between two server launches (a dev run shuffles the mods'
+load order), so a before-and-after check that holds one reports a change that did not happen. A text scan, so it needs no
+JDK."""
 import re
 import tempfile
 import unittest
@@ -10,7 +11,11 @@ from java_scan import strip_comments
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = "src/gametest/java"
 BLOCK_ID = re.compile(r"\bBlock\s*(?:\.|::)\s*getId\b|\bBLOCK_STATE_REGISTRY\b")
-ADVICE = "a block state's number differs between two server launches: compare the states, or their names across runs"
+ADVICE = (
+    "a block state's number can differ between two server launches (a dev run shuffles the mods' load order): compare the"
+    " states, or their names and properties across runs. To test a packet whose data is a state's number (a levelEvent of"
+    " PARTICLES_DESTROY_BLOCK), compare Block.stateById(data) with the state."
+)
 
 
 def problems(root):

@@ -1,5 +1,6 @@
 """Docs gate: no docs/**/*.md file repeats a heading under the same parent, no rule under .claude/ is written twice, no
-list item there says a clause twice, no markdown link points at a file that is gone, and every version the README and docs/PLAYING.md quote matches the build.
+list item there says a clause twice, no markdown link points at a file that is gone, and every version the README and
+docs/PLAYING.md quote matches the build.
 
 A heading is a duplicate when the same text appears at the same level with the same chain of ancestor headings, so a repeated
 sub-heading such as "Knobs" under two different sections is fine, and a section pasted twice (the corruption this guards against)
@@ -370,11 +371,15 @@ CLAUSE_END = re.compile(r"[.;:](?:\s+|$)|[()]")
 
 
 def said_twice(files):
-    """(name, line, clause) for each clause of SHORTEST_RULE characters or more that one list item of `files` holds twice."""
+    """(name, line, clause) for each clause of SHORTEST_RULE characters or more that one list item of `files` holds twice.
+
+    Capitals do not count. Code spans are left out: an item may honestly name a long command twice.
+    """
     found = []
     for name, source in files.items():
         for item in list_items(source):
-            clauses = collections.Counter(clause.strip() for clause in CLAUSE_END.split(plain(item.own)))
+            prose = INLINE_CODE.sub("", plain(item.own)).lower()
+            clauses = collections.Counter(clause.strip() for clause in CLAUSE_END.split(prose))
             found += [(name, item.line, clause) for clause, n in clauses.items() if n > 1 and len(clause) >= SHORTEST_RULE]
     return found
 
@@ -409,6 +414,15 @@ class RulesWrittenOnce(unittest.TestCase):
         aside = "only for an assertion that is meant to run after a wait on a constant"
         item = f"# A\n- Mark it `x` ({aside}), mark it `x` ({aside}), and no more.\n"
         self.assertEqual([("a", 2, aside)], said_twice({"a": item}))
+
+    def test_capitals_do_not_hide_a_repeated_clause(self):
+        clause = "a repeat that opens the item with a capital is still the very same clause"
+        item = f"- {clause.capitalize()}. Or so it goes: {clause}.\n"
+        self.assertEqual([("a", 1, clause)], said_twice({"a": item}))
+
+    def test_a_long_code_span_named_twice_is_not_a_repeat(self):
+        command = "`tools/gametest.sh --reverse 'a_very_long_filter_of_one_test_class*' --and-more`"
+        self.assertEqual([], said_twice({"a": f"- Run {command}. Then ({command}) again.\n"}))
 
     def test_a_clause_in_two_items_or_a_short_one_twice_is_not_a_repeat(self):
         self.assertEqual([], said_twice({"a": f"- {RULE}\n- {RULE}\n- Load it. Load it.\n"}))
