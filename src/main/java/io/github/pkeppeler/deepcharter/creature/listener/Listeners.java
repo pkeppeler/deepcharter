@@ -329,7 +329,11 @@ public final class Listeners {
         Component line = Component.translatable(ring.cause().line());
         for (ServerPlayer player : level.players()) {
             if (isFor(ring, player)) {
-                explain(player);
+                if (explain(player)) {
+                    // Together, in the chat: its lines would lie over the action bar.
+                    player.sendSystemMessage(line);
+                    continue;
+                }
                 // action-bar: creature.deepcharter.listener_woke_drill creature.deepcharter.listener_woke_ping
                 // action-bar: creature.deepcharter.listener_woke_blast creature.deepcharter.listener_woke_hand
                 // action-bar: creature.deepcharter.listener_woke_decoy creature.deepcharter.listener_woke_machine
@@ -346,12 +350,14 @@ public final class Listeners {
                                 && ring.maker().equals(pod.getUUID()));
     }
 
-    /** Tells {@code player} once ever what they are and every way to be rid of one. */
-    private static void explain(ServerPlayer player) {
+    /** Tells {@code player} once ever what they are and every way to be rid of one; false when they were told before. */
+    private static boolean explain(ServerPlayer player) {
         if (ReadMarks.isReadable(player) && !ReadMarks.isRead(player, FIRST_MARK)) {
             ReadMarks.mark(player, FIRST_MARK);
             player.sendSystemMessage(Component.translatable("creature.deepcharter.listener_first"));
+            return true;
         }
+        return false;
     }
 
     /** A sonar burst at {@code at}: each within {@code blocks} of it does nothing for {@code ticks}. */

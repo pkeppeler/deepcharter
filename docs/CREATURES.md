@@ -306,7 +306,7 @@ Mining gear comes first; the turret comes late (SPEC section 13). Every round fi
 | Lights | a part | built | a lit pod draws no Moloch's thing | the Retained, masks | the part |
 | Blasting charge | pilot | built | a blast under the pod | anything below | the charge |
 | Active ping | navigator | the Prospector | reveals what is real in range and marks it on the pilot's HUD | the Sleeper's | power; it is loud |
-| Passive listening | navigator | layer 3 part | silent; hears movement at short range | Drifters, Listeners, the Hush | the part |
+| Passive listening | navigator | the geophone, a layer 3 part | silent; hears movement at short range | Drifters, Listeners, the Hush | the part |
 | Sonar burst | navigator | built | the ping key held: stuns Listeners within 24 blocks for 5 s and calls everything else that hears a ping | Listeners, the Great Listener | power; very loud |
 | Manipulator arm | operator | built | pries off clingers, limpets first; cutting clamps and grabbing come with what needs them | Limpets, masks, Recovery clamps | nothing |
 | Charge launcher | operator | built | fires bought charges at range: dynamite, plastic, blasting and shaped charges ([mechanics.md](design/mechanics.md#the-charge-launcher-923-a)) | everything; the only ranged pod damage before layer 6 | the charges |

@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class ListenerDrillScenario extends EvidenceScenario {
     private static final int CHAT_FADE_TICKS = 220;
-    private static final Vec3 STAND = ListenerScene.at(5, 0, 8);
+    private static final Vec3 STAND = ListenerScene.at(-8, 0, 5);
 
     private int id;
 
@@ -89,24 +89,24 @@ public class ListenerDrillScenario extends EvidenceScenario {
     }
 
     private void film(ClientGameTestContext context, TestSingleplayerContext world, int pod) {
-        framesWithinTicks(context, 20, 1);
+        film(context, 20);
         screenshot(context, "drill-1-one-more-cluster");
         // The first run of crystal after the crossing goes unheard.
         context.getInput().holdKey(options -> options.keySprint);
-        framesWithinTicks(context, 20, 1);
+        film(context, 20);
         context.getInput().releaseKey(options -> options.keySprint);
         context.waitTicks(205); // tick-wait: the first run of crystal ends after ten seconds without any
         context.getInput().holdKey(options -> options.keySprint);
         until(context, Phase.WAKE);
-        framesWithinTicks(context, 45, 1);
+        film(context, 45);
         screenshot(context, "drill-2-it-wakes");
         until(context, Phase.CUT);
-        framesWithinTicks(context, 18, 1);
+        film(context, 18);
         screenshot(context, "drill-3-it-cuts");
-        framesWithinTicks(context, 30, 1);
+        film(context, 30);
         context.getInput().releaseKey(options -> options.keySprint);
         until(context, Phase.FREEZE);
-        framesWithinTicks(context, 40, 1);
+        film(context, 40);
         screenshot(context, "drill-4-silence-and-it-stands-still");
         ClientWait.until(
                 context,
@@ -114,8 +114,9 @@ public class ListenerDrillScenario extends EvidenceScenario {
                 client -> !(ClientSession.player(client).level().getEntity(id) instanceof Listener listener)
                         || listener.phase() == Phase.HOME
                         || listener.phase() == Phase.DUST);
-        framesWithinTicks(context, 30, 1);
+        film(context, 8);
         screenshot(context, "drill-5-it-gives-up");
+        film(context, 22);
         id = world.getServer().computeOnServer(server -> {
             PodEntity ship = (PodEntity)
                     Objects.requireNonNull(ListenerScene.level(server).getEntity(pod), "the pod");
@@ -124,11 +125,11 @@ public class ListenerDrillScenario extends EvidenceScenario {
             ListenerScene.level(server)
                     .getEntities(CreatureRegistry.LISTENER, one -> true)
                     .forEach(Listener::discard);
-            return Listeners.stage(ListenerScene.level(server), ListenerScene.at(6, 0, 11))
+            return Listeners.stage(ListenerScene.level(server), ListenerScene.at(-9, 0, 11))
                     .getId();
         });
         context.getInput().holdKey(options -> options.keySprint);
-        framesWithinTicks(context, 80, 1);
+        film(context, 80);
         screenshot(context, "drill-6-a-damped-head-goes-unheard");
     }
 
@@ -139,8 +140,19 @@ public class ListenerDrillScenario extends EvidenceScenario {
                             && listener.phase() == phase)) {
                 return;
             }
-            framesWithinTicks(context, 2, 1);
+            film(context, 2);
         }
         throw new AssertionError("it never came to " + phase);
+    }
+
+    /** {@code ticks} of the recording, with the pod's radio and the step slips kept out of the picture. */
+    private void film(ClientGameTestContext context, int ticks) {
+        for (int n = 0; n < ticks; n += 2) {
+            context.runOnClient(client -> {
+                TransmissionOverlay.reset();
+                client.gui.toastManager().clear();
+            });
+            framesWithinTicks(context, 2, 1);
+        }
     }
 }

@@ -36,6 +36,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -622,6 +623,10 @@ public final class Listener extends PathfinderMob {
     public boolean canBeLeashed() {
         return false;
     }
+
+    /** Its own ringing step ({@link #walk}) is all that is heard of it. */
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {}
 
     @Override
     public boolean isPushedByFluid() {

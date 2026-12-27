@@ -1,7 +1,11 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.pod.PodChase;
 import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
+import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -59,6 +63,10 @@ public class SonarBurstScenario extends EvidenceScenario {
             two.server().runOnServer(server -> {
                 ServerLevel level = ListenerScene.level(server);
                 ServerPlayer real = real(two, level);
+                Charters.found(server, two.mock().player().getUUID(), "Lattice Hands")
+                        .ifPresent(refusal -> {
+                            throw new AssertionError("no charter: " + refusal);
+                        });
                 LimpetScene.signOn(server, two.mock().player(), real);
                 PodEntity pod = ListenerScene.pod(
                         level,
@@ -71,7 +79,7 @@ public class SonarBurstScenario extends EvidenceScenario {
                     seed++;
                 }
                 Listeners.seedEchoes(pod, RandomSource.create(seed));
-                Listeners.stage(level, ListenerScene.at(3, 0, 10));
+                Listeners.stage(level, ListenerScene.at(-11, 0, 11));
             });
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             ClientWait.until(
@@ -79,16 +87,18 @@ public class SonarBurstScenario extends EvidenceScenario {
                     "the sonar scope on the navigator's screen",
                     client -> SonarHud.frame(client).isPresent());
             context.runOnClient(client -> {
-                Aim aim = Aim.from(ClientSession.player(client).getEyePosition(), ListenerScene.at(3, 1, 10));
+                Aim aim = Aim.from(ClientSession.player(client).getEyePosition(), ListenerScene.at(0, 1, 10));
                 ClientSession.player(client).setYRot(aim.yaw());
                 ClientSession.player(client).setXRot(aim.pitch());
             });
+            context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
             film(context, 10);
             ClientChecks.requireNavigator(context);
             context.getInput().pressKey(SonarKeys.PING);
             ClientWait.until(context, "an Echo on the scope", client -> moved(client) > 0);
             film(context, 12);
             screenshot(context, "burst-1-contacts-that-moved");
+            zoomScope(context, "burst-1-contacts-that-moved");
             film(context, SonarTuning.DEFAULT.cooldownTicks() / TICKS_PER_FRAME);
             long first = context.computeOnClient(
                     client -> PodSonar.reading(pod(client)).orElseThrow().pingedAt());
@@ -99,7 +109,12 @@ public class SonarBurstScenario extends EvidenceScenario {
                     client -> PodSonar.reading(pod(client)).orElseThrow().pingedAt() > first);
             film(context, 6);
             screenshot(context, "burst-2-gone-from-the-next-ping");
-            film(context, 24);
+            zoomScope(context, "burst-2-gone-from-the-next-ping");
+            film(context, 4);
+            // From behind the pod: what the burst does to one that walks up to it.
+            PodChase.setAutomatic(true);
+            context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            film(context, 6);
             context.getInput().holdKey(SonarKeys.PING);
             film(context, SonarBurstTuning.DEFAULT.holdTicks() / TICKS_PER_FRAME);
             context.getInput().releaseKey(SonarKeys.PING);
@@ -118,15 +133,35 @@ public class SonarBurstScenario extends EvidenceScenario {
             film(context, 10);
             screenshot(context, "burst-3-stunned");
             film(context, 40);
+        } finally {
+            PodChase.setAutomatic(false);
         }
     }
 
     private void film(ClientGameTestContext context, int frames) {
         for (int n = 0; n < frames; n++) {
             context.waitTicks(TICKS_PER_FRAME);
-            context.runOnClient(client -> client.gui.toastManager().clear());
+            quiet(context);
             frame(context);
         }
+    }
+
+    /** The still {@code name}, cut to the scope. */
+    private void zoomScope(ClientGameTestContext context, String name) {
+        int[] scope = context.computeOnClient(client -> new int[] {
+            SonarLook.current().margin(),
+            (client.getWindow().getGuiScaledHeight() - SonarLook.current().scopePixels()) / 2,
+            SonarLook.current().scopePixels()
+        });
+        zoomStill(context, name, name + "-zoom", scope[0] - 2, scope[1] - 12, scope[2] + 4, scope[2] + 24);
+    }
+
+    /** Takes the radio, the step slips and the lines of the first minutes out of the picture. */
+    private static void quiet(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.toastManager().clear();
+        });
     }
 
     private static PodEntity pod(Minecraft client) {

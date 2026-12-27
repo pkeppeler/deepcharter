@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.creature.listener.Listener.Phase;
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
 import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.pod.DampedHead;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -64,7 +65,7 @@ import net.minecraft.world.phys.Vec3;
 public class ListenerTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final int LAYER = 5;
-    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2400;
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 3600;
     private static final ListenerTuning.Body BODY = ListenerTuning.DEFAULT.body();
     private static final ListenerTuning.Ringing RINGING = ListenerTuning.DEFAULT.ringing();
     /** The first room's middle; each test's is 128 on from the one before, as {@code TestSiteTable} claims them. */
@@ -279,9 +280,9 @@ public class ListenerTest {
                             room.hull - room.pod.hull());
                     expect(
                             helper,
-                            told(room.pilot.actionBarMessages(), "listener_woke_drill"),
-                            "the pilot is told what woke it: %s",
-                            room.pilot.actionBarMessages());
+                            told(room.pilot.chatMessages(), "listener_woke_drill"),
+                            "the pilot is told what woke it, with the first in the chat: %s",
+                            room.pilot.chatMessages());
                     expect(
                             helper,
                             told(room.pilot.chatMessages(), "listener_first"),
@@ -380,9 +381,9 @@ public class ListenerTest {
                 .thenIdle(2)
                 .thenExecute(() -> expect(
                         helper,
-                        told(into[0].pilot.actionBarMessages(), "listener_woke_ping"),
+                        told(into[0].pilot.chatMessages(), "listener_woke_ping"),
                         "the crew that pinged is told so: %s",
-                        into[0].pilot.actionBarMessages()))
+                        into[0].pilot.chatMessages()))
                 .thenExecute(end(into));
     }
 
@@ -706,7 +707,8 @@ public class ListenerTest {
                         room.height = room.pod.getY();
                         room.pilot.setInput(SPRINT);
                     })
-                    .thenIdle(300)
+                    // Crystal is slow: a row takes seconds, and the ratio needs a few rows.
+                    .thenIdle(run % 2 == 0 ? 900 : 300)
                     .thenExecute(() -> {
                         Room room = into[0];
                         rows[run] = room.height - room.pod.getY();
@@ -722,11 +724,10 @@ public class ListenerTest {
                     .thenIdle(RINGING.graceGapTicks() + 5);
         }
         sequence.thenExecute(() -> {
-                    double crystal = rows[0] / rows[2];
                     double rock = rows[1] / rows[3];
                     expect(
                             helper,
-                            Math.abs(crystal - 1.5) < 0.25,
+                            Math.abs(rows[0] / DampedHead.SLOWER - rows[2]) < 1,
                             "crystal takes half as long again, %s rows became %s",
                             rows[0],
                             rows[2]);
