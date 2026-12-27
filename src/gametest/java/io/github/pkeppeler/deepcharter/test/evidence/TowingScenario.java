@@ -26,9 +26,9 @@ import net.minecraft.world.scores.Team;
 
 /**
  * Evidence scenario "m2-towing": the real client watches from the side while a mock pilot drives a pod with another pod on a
- * cable behind it across a stone slab, then drills straight down. The pods are named TOWER and TOWED, the cable is drawn between
- * them, and the cable message stays on the bar. The slab's east face is open beside the bore, so the towed pod can be seen
- * following the tower into the shaft.
+ * cable behind it across a stone slab, then drills straight down. The cable is drawn between the two pods, and the cable message
+ * stays on the bar. The pods carry no name labels, because the README shows this GIF. The slab's east face is open beside the
+ * bore, so the towed pod can be seen following the tower into the shaft.
  */
 public class TowingScenario extends EvidenceScenario {
     private static final int X = 900;
@@ -169,8 +169,8 @@ public class TowingScenario extends EvidenceScenario {
     /** Seats the mock in a tower with a pod on a cable, on the slab {@link #build} made. */
     private static UUID setUp(ServerLevel level, TwoPlayerServer two) {
         Vec3 at = TOWER_AT;
-        PodEntity tower = spawn(level, at, "TOWER");
-        PodEntity towed = spawn(level, TOWED_AT, "TOWED");
+        PodEntity tower = spawn(level, at);
+        PodEntity towed = spawn(level, TOWED_AT);
         if (!two.mock().player().startRiding(tower)) {
             throw new AssertionError("the mock pilot could not mount the tower");
         }
@@ -189,7 +189,7 @@ public class TowingScenario extends EvidenceScenario {
         watch(level, two, TestEntities.require(level, tower).getZ(), WATCH_PITCH);
     }
 
-    /** The mock pilot's name would hover over the tower; the pods' own TOWER and TOWED labels are the ones the picture is meant to show. */
+    /** The mock pilot's name would hover over the tower. */
     private static void hideNameTags(ServerLevel level, TwoPlayerServer two) {
         PlayerTeam team = level.getScoreboard().getPlayerTeam(NO_NAME_TAGS);
         if (team == null) {
@@ -199,11 +199,9 @@ public class TowingScenario extends EvidenceScenario {
         level.getScoreboard().addPlayerToTeam(two.mock().player().getScoreboardName(), team);
     }
 
-    private static PodEntity spawn(ServerLevel level, Vec3 at, String name) {
+    private static PodEntity spawn(ServerLevel level, Vec3 at) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setPos(at);
-        pod.setCustomName(Component.literal(name));
-        pod.setCustomNameVisible(true);
         level.addFreshEntity(pod);
         return pod;
     }
