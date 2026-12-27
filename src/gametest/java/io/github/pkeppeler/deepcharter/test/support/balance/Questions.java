@@ -298,8 +298,8 @@ public final class Questions {
 
     /**
      * What a brick press (#2508) does for a pilot who fills the rack and carries {@code packed} bricks more, in each
-     * layer and with each part that burns them. The pod without one is made as heavy as the press makes the other, by what
-     * the spoil and bricks aboard weigh on average: a heavy pod turns home sooner ({@link #rackBricksSurvive}).
+     * layer and with each part that burns them. The pod without one is made as heavy as the press makes the other, by
+     * what the spoil and bricks aboard weigh on average: a heavy pod turns home sooner ({@link #rackBricksSurvive}).
      *
      * @param words takes what it does in each case, for the log
      * @return the most it adds to the harm that the hull takes, as a share

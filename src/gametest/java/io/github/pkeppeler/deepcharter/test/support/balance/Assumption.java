@@ -53,8 +53,8 @@ public enum Assumption {
     /** 0.24 contacts in such a bore, with a ring every 3 slabs. */
     LINER_MISSES(0.0135, "share of the openings that get past a liner, for each slab between two of its rings"),
     /**
-     * With a brick press (#2508): what is still pressed in town is pressed there for nothing, so a pilot stops for a batch
-     * only when the next opening of lava would find the rack short.
+     * With a brick press (#2508): what is still pressed in town is pressed there for nothing, so a pilot stops for a
+     * batch only when the next opening of lava would find the rack short.
      */
     PRESS_AT(1, "openings of lava that the bricks left still pay for when a pilot stops to press more"),
     /** Of the pockets a sounder marked, the bot with one stepped round three for each one it set off. */

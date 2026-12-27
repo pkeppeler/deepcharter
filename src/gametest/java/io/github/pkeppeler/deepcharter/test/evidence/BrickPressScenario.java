@@ -48,7 +48,8 @@ import net.minecraft.world.level.block.Blocks;
  * Evidence scenario "brick-press" (#2508): the upgrade terminal's page of the brick press for a pod without a spoil
  * hopper and with one, and the part's spec sheet. Then a Mole rests at the bottom of a bore in layer 1 with a full
  * hopper and an empty rack. Its pilot presses a batch on the pod screen, starts a second, closes the screen and flies
- * up before it is done, which ends it. Lava breaks into the bore, and the bricks go over it. Last, a press with too little spoil is refused.
+ * up before it is done, which ends it. Lava breaks into the bore, and the bricks go over it. Last, a press with too
+ * little spoil is refused.
  */
 public class BrickPressScenario extends EvidenceScenario {
     private static final int[] WIDE = {854, 480};
