@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.surface;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -81,7 +82,11 @@ public final class SurfaceBlocks {
                     .sound(SoundType.WOOD)
                     .noOcclusion()));
 
-    /** The Company's own dark wood in boards (#472): a broken crate's, and the planks of the mine's timbering. */
+    /**
+     * The Company's own dark wood in boards (#472): a broken crate's, and the planks of the mine's timbering. It burns
+     * from fire as planks do, but lava does not light it: the Kells' shaft stands timber over its lava, in worlds
+     * already drawn too, and would burn by itself (#2630).
+     */
     public static final Block SALVAGE_TIMBER = registerWoodBlock(
             id("salvage_timber"),
             key -> new Block(BlockBehaviour.Properties.of()
@@ -137,15 +142,26 @@ public final class SurfaceBlocks {
                 key -> new GreatStalkBlock(
                         BlockBehaviour.Properties.of().setId(key).strength(1.0F).sound(SoundType.FUNGUS), true));
         // Planks pressed from stalk: any recipe that takes planks takes them.
-        StalkPieces.register(registerWoodBlock(
+        Block stalkPlanks = registerWoodBlock(
                 id("stalk_planks"),
                 key -> new Block(BlockBehaviour.Properties.of()
                         .setId(key)
+                        .mapColor(MapColor.WOOD)
+                        .instrument(NoteBlockInstrument.BASS)
                         .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
-                        .sound(SoundType.WOOD))));
+                        .sound(SoundType.WOOD)
+                        .ignitedByLava()));
+        StalkPieces.register(stalkPlanks);
+        catchesAsPlanks(stalkPlanks);
+        catchesAsPlanks(SALVAGE_TIMBER);
     }
 
     private SurfaceBlocks() {}
+
+    /** Fire takes {@code block} as it takes vanilla's planks, stairs, slabs, fences and gates (#2630). */
+    static void catchesAsPlanks(Block block) {
+        FlammableBlockRegistry.getDefaultInstance().add(block, 5, 20);
+    }
 
     /** Loads the class, which registers the blocks. */
     public static void register() {}

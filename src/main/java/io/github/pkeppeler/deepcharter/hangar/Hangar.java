@@ -829,6 +829,22 @@ public final class Hangar {
     }
 
     /**
+     * {@code key}, or {@code key + "_held_by_tug"} while a tug stands on a place of the bay for {@code chassis}: a crew
+     * told to move a pod would not count a tug (#2630).
+     */
+    public static String bayFullKey(String key, ServerLevel level, BlockPos anchor, Chassis chassis) {
+        boolean tug = places(level, anchor, chassis).stream()
+                .filter(slot -> LoadedBlocks.isLoaded(level, BlockPos.containing(slot)))
+                // entity-query: the bay is told full only with the player in town, where its chunks tick entities
+                .anyMatch(slot -> !level.getEntitiesOfClass(
+                                PodEntity.class,
+                                boxAt(slot, chassis),
+                                pod -> pod.chassis().isTug())
+                        .isEmpty());
+        return tug ? key + "_held_by_tug" : key;
+    }
+
+    /**
      * A free place for a rescue tug: as {@link #freeSlot}, but one that leaves at least
      * {@link HangarTuning#molePlacesKeptFromTugs} places a Mole could stand in, so tugs are not sold into them (#2271).
      * The pods that {@code ignored} accepts count as gone.

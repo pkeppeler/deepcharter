@@ -116,6 +116,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                                 Set.of(FuelPump.ware(FuelCan.FILL)))));
 
                 checkUpgrade(context, size, at);
+                checkNeedsPower(context, size, at);
 
                 // With no Mole yet, and with a wreck: its line is the longest status the tip must spare.
                 for (HangarView state : HANGAR_STATES) {
@@ -174,7 +175,90 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> missing(TerminalTypes.UPGRADE_TERMINAL, seen, fuses)));
     }
 
+    /**
+     * The line that names the building a part needs stands over the tier rows, where no row's tooltip and no tip lies
+     * on it (#2630).
+     */
+    private static void checkNeedsPower(ClientGameTestContext context, int[] size, String at) {
+        List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
+                .map(track -> new UpgradeView.Slot(track, 0, 0))
+                .toList();
+        UpgradeScreen screen =
+                openUpgrade(context, size, slots, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)));
+        for (ComponentTrack track : List.of(
+                ComponentTrack.SPOIL_HOPPER,
+                ComponentTrack.BRICK_RACK,
+                ComponentTrack.LINER,
+                ComponentTrack.HEAT_SHIELD)) {
+            chooseTrack(context, screen, track, 0);
+            ClientChecks.requireNone(
+                    "the brickworks line of " + track.id() + at,
+                    context.computeOnClient(client -> needsPowerProblem(screen)));
+            if (track == ComponentTrack.BRICK_RACK) {
+                ClientChecks.requireNone(
+                        "the spoil hopper line of " + track.id() + at,
+                        context.computeOnClient(client -> hopperNeedProblem(screen)));
+            }
+        }
+    }
+
+    private static Optional<String> needsPowerProblem(UpgradeScreen screen) {
+        DrawnText.Drawn line = DrawnText.of(screen).stream()
+                .filter(text -> text.text().startsWith("NEEDS THE"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no line says the part needs the brickworks"));
+        List<CrtButton> tiers = tierRows(screen);
+        if (tiers.isEmpty()) {
+            return Optional.of("no tier row");
+        }
+        AboutTip.Rect readout = new AboutTip.Rect(
+                line.box().x(), line.box().y(), line.box().width(), line.box().height());
+        List<String> plain =
+                DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
+        for (CrtButton row : tiers) {
+            if (line.box().y() + line.box().height() > row.getY()) {
+                return Optional.of("the line at " + line.box() + " is not over the row at y " + row.getY());
+            }
+            AboutTip.Box tip = AboutTip.boxFor(
+                    Minecraft.getInstance().font,
+                    screen.tipBounds(),
+                    screen,
+                    row,
+                    screen.tipReadouts(),
+                    Optional.empty());
+            if (tip.covers(readout)) {
+                return Optional.of("the tip " + tip + " covers the line at " + line.box());
+            }
+            List<DrawnText.Drawn> hovered =
+                    withTooltip(screen, row.getX() + row.getWidth() / 2, row.getY() + row.getHeight() / 2);
+            Optional<DrawnText.Drawn> over = tooltipLines(hovered, plain, tip).stream()
+                    .filter(text -> tooltipBackground(text).overlaps(readout))
+                    .findFirst();
+            if (over.isPresent()) {
+                return Optional.of("the tooltip '" + over.get().text() + "' lies on the line at " + line.box());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The slag rack's need of a spoil hopper stands over the tier rows too, as it did not under them (#2630). */
+    private static Optional<String> hopperNeedProblem(UpgradeScreen screen) {
+        DrawnText.Drawn line = DrawnText.of(screen).stream()
+                .filter(text -> text.text().startsWith("BRICK NEEDS"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no line says brick needs a spoil hopper"));
+        return tierRows(screen).stream()
+                .filter(row -> line.box().y() + line.box().height() > row.getY())
+                .findFirst()
+                .map(row -> "the line at " + line.box() + " is not over the row at y " + row.getY());
+    }
+
     private static UpgradeScreen openUpgrade(ClientGameTestContext context, int[] size, List<UpgradeView.Slot> slots) {
+        return openUpgrade(context, size, slots, List.of());
+    }
+
+    private static UpgradeScreen openUpgrade(
+            ClientGameTestContext context, int[] size, List<UpgradeView.Slot> slots, List<UpgradeView.Fuse> fuses) {
         TerminalView terminal = new TerminalView(
                 BlockPos.ZERO,
                 TerminalTypes.UPGRADE_TERMINAL.id(),
@@ -182,7 +266,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                         Optional.of(
                                 new UpgradeView.Pod("PROSPECTOR-9999", Chassis.PROSPECTOR.id(), 3, false, true, slots)),
                         false,
-                        List.of())),
+                        fuses)),
                 List.of(),
                 PodChoice.NONE);
         context.setScreen(() -> new UpgradeScreen(terminal));
@@ -283,15 +367,19 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         }
     }
 
-    private static Optional<String> tooltipOnTip(UpgradeScreen screen) {
-        Minecraft client = Minecraft.getInstance();
+    private static List<CrtButton> tierRows(UpgradeScreen screen) {
         String buy = Component.translatable("screen.deepcharter.upgrade.buy", "", "", "")
                 .getString()
                 .substring(0, 3);
-        List<CrtButton> tiers = ClientChecks.buttons(screen).stream()
+        return ClientChecks.buttons(screen).stream()
                 .filter(button -> button.getMessage().getString().startsWith(buy))
                 .map(CrtButton.class::cast)
                 .toList();
+    }
+
+    private static Optional<String> tooltipOnTip(UpgradeScreen screen) {
+        Minecraft client = Minecraft.getInstance();
+        List<CrtButton> tiers = tierRows(screen);
         if (tiers.size() != 1) {
             return Optional.of("expected one tier row, got " + tiers.size());
         }
@@ -330,22 +418,33 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     /** What the row's tooltip drew: the text new against {@code plain} that is not the tip's. */
     private static Optional<String> tooltipProblem(
             List<DrawnText.Drawn> drawn, List<String> plain, AboutTip.Box box, CrtButton row) {
-        List<DrawnText.Drawn> tooltip = drawn.stream()
-                .filter(text -> !plain.contains(text.text()) && !box.lines().contains(text.text()))
-                .toList();
+        List<DrawnText.Drawn> tooltip = tooltipLines(drawn, plain, box);
         if (tooltip.isEmpty()) {
             return Optional.of("no tooltip drawn for '" + row.getMessage().getString() + "': " + drawn);
         }
-        // Vanilla's tooltip background reaches this far past its text.
-        int frame = 4;
         return tooltip.stream()
-                .filter(text -> box.covers(new AboutTip.Rect(
-                        text.box().x() - frame,
-                        text.box().y() - frame,
-                        text.box().width() + 2 * frame,
-                        text.box().height() + 2 * frame)))
+                .filter(text -> box.covers(tooltipBackground(text)))
                 .findFirst()
                 .map(text -> "the tooltip '" + text.text() + "' at " + text.box() + " lies on the tip " + box);
+    }
+
+    /** The text of {@code drawn} that is new against {@code plain} and is not the tip's: a tooltip's. */
+    private static List<DrawnText.Drawn> tooltipLines(
+            List<DrawnText.Drawn> drawn, List<String> plain, AboutTip.Box tip) {
+        return drawn.stream()
+                .filter(text -> !plain.contains(text.text()) && !tip.lines().contains(text.text()))
+                .toList();
+    }
+
+    /** Vanilla's tooltip background under a line of its text. */
+    private static AboutTip.Rect tooltipBackground(DrawnText.Drawn text) {
+        // It reaches this far past the text.
+        int frame = 4;
+        return new AboutTip.Rect(
+                text.box().x() - frame,
+                text.box().y() - frame,
+                text.box().width() + 2 * frame,
+                text.box().height() + 2 * frame);
     }
 
     /**
