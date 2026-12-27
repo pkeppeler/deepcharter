@@ -255,6 +255,7 @@ final class UndertowFight {
             // They have come back, or the server has: it warns again before it does anything.
             empty = 0;
             passed.clear();
+            hunted = null;
             begin(Phase.STIRS);
             UndertowSound.stir(level, Vec3.atCenterOf(lair));
         }
@@ -301,12 +302,13 @@ final class UndertowFight {
                             line("turns"));
                 }
                 if (phase == Phase.CIRCLES && (since - tuning.circleTicks()) % UNSEEN_TICKS == UNSEEN_TICKS / 6) {
-                    // Of two or more it may swim round one in the open: rock does not hide that one.
+                    // Of two or more it may swim round one in the open: rock does not hide that one,
+                    // nor one that its drill holds.
                     LoadedBlocks blocks = new LoadedBlocks(level);
                     tellAboard(
                             crew,
                             pods.stream()
-                                    .filter(pod -> pods.size() < 2 || !canReach(blocks, pod))
+                                    .filter(pod -> pods.size() < 2 || (!pod.drilling() && !canReach(blocks, pod)))
                                     .toList(),
                             line("circles"));
                 }

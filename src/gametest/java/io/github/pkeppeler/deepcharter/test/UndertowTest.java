@@ -46,12 +46,15 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.ToIntBiFunction;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -1566,30 +1569,131 @@ public class UndertowTest {
     /** A draw that catches nobody is in vain like the circle before it: it turns {@code vainTicks} after it began. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aDrawThatCatchesNobodyIsInVainToo(GameTestHelper helper) {
+        int[] drew = {0};
+        byOneThatDucks(helper, 41, "UndertowVain", (pool, other) -> {
+            drew[0] += pool.mouth().isPresent() ? 1 : 0;
+            int late = TUNING.stirTicks() + TUNING.vainTicks() + 10;
+            expect(helper, pool.ticks() < late, "it should have turned by now, it drew for %s ticks", drew[0]);
+            if (told(other, "undertow_turns")) {
+                expect(helper, drew[0] > 0, "it drew before it turned");
+                pool.succeed();
+            }
+        });
+    }
+
+    /** A blow begins the count anew: it turns to no other pod until it has hunted in vain for as long again. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBlowBeginsTheCountInVainAnew(GameTestHelper helper) {
+        int[] struck = {-1};
+        byOneThatDucks(helper, 42, "UndertowStruck", (pool, other) -> {
+            if (struck[0] < 0 && pool.mouth().isPresent()) {
+                struck[0] = pool.ticks();
+                blast(pool, pool.mouth().get());
+            }
+            expect(helper, pool.ticks() < LONGEST, "it should have turned by now");
+            if (told(other, "undertow_turns")) {
+                int since = pool.ticks() - struck[0];
+                expect(helper, struck[0] >= 0 && since >= TUNING.vainTicks(), "it turned %s ticks after a blow", since);
+                pool.succeed();
+            }
+        });
+    }
+
+    /** While a decoy sounds it hunts no pod, and so turns to none, however long it was in vain before. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itTurnsToNoPodWhileADecoySounds(GameTestHelper helper) {
+        Vec3[] decoy = {null};
+        boolean[] drew = {false};
+        byOneThatDucks(helper, 43, "UndertowNoise", (pool, other) -> {
+            drew[0] |= pool.mouth().isPresent();
+            if (decoy[0] == null && drew[0] && pool.mouth().isEmpty()) {
+                decoy[0] = pool.decoy(-14, -14, LONGEST);
+            }
+            expect(helper, pool.ticks() < LONGEST, "it should lie round the decoy by now");
+            expect(helper, !told(other, "undertow_turns"), "it goes to the decoy, and turns to no pod");
+            if (decoy[0] != null
+                    && pool.mouth().filter(at -> at.distanceTo(decoy[0]) < 3).isPresent()) {
+                pool.succeed();
+            }
+        });
+    }
+
+    /** It hunts one that hides at each draw, so every draw is in vain; the pilot {@code each} is given is another's. */
+    private static void byOneThatDucks(
+            GameTestHelper helper, int index, String name, BiConsumer<UndertowPool, MockPlayer> each) {
         Vec3 out = new Vec3(-6.5, 0, 0.5);
         Vec3 box = new Vec3(-7, 0, 10);
         PodEntity[] ducker = {null};
         MockPlayer[] other = {null};
-        int[] drew = {0};
         UndertowPool.start(
                 helper,
-                41,
+                index,
                 pool -> {
                     // The other is in a pocket of its own, so that each draw is at the one that hides.
                     pool.pillar(14, -UndertowPool.HALF, 16, UndertowPool.HALF);
                     box(pool, box);
-                    ducker[0] = pool.pod(PodRegistry.POD, out.x, out.z, pool.person("UndertowVain0", 0, 0));
-                    other[0] = pool.person("UndertowVain1", 0, 0);
+                    ducker[0] = pool.pod(PodRegistry.POD, out.x, out.z, pool.person(name + 0, 0, 0));
+                    other[0] = pool.person(name + 1, 0, 0);
                     pool.pod(PodRegistry.POD, 24.5, 0.5, other[0]);
                     pool.wake();
                 },
                 pool -> {
-                    drew[0] += pool.mouth().isPresent() ? 1 : 0;
                     ducks(pool, ducker[0], out, box);
-                    int late = TUNING.stirTicks() + TUNING.vainTicks() + 10;
-                    expect(helper, pool.ticks() < late, "it should have turned by now, it drew for %s ticks", drew[0]);
-                    if (told(other[0], "undertow_turns")) {
-                        expect(helper, drew[0] > 0, "it drew before it turned");
+                    each.accept(pool, other[0]);
+                });
+    }
+
+    /** The pods whose drill bites in every tick: a real one lets go between two slabs. */
+    private static final Set<UUID> DRILLS = new HashSet<>();
+
+    static {
+        PodEvents.AFTER_TICK.register(pod -> {
+            if (DRILLS.contains(pod.getUUID())) {
+                pod.setDrilling(true);
+            }
+        });
+    }
+
+    /**
+     * A pod that its drill holds in open water has no turn when the other hides, as the water could not carry it. Nor
+     * is it told that rock hides it.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itTurnsToNoPodThatDrillsAndRockDoesNotHideIt(GameTestHelper helper) {
+        PodEntity[] pods = {null, null};
+        MockPlayer[] pilots = {null, null};
+        long[] alone = {0};
+        UndertowPool.start(
+                helper,
+                44,
+                pool -> {
+                    twoPockets(pool);
+                    pilots[0] = pool.person("UndertowBites0", -20, 9);
+                    pods[0] = pool.pod(PodRegistry.POD, -19.5, 9.5, pilots[0]);
+                    DRILLS.add(pods[0].getUUID());
+                    pool.wake();
+                },
+                pool -> {
+                    if (pool.ticks() < COMES_BY) {
+                        // As on its own it may be told that it is hidden.
+                        alone[0] = timesTold(pilots[0], "undertow_circles");
+                        return;
+                    }
+                    if (pool.ticks() == COMES_BY) {
+                        pilots[1] = pool.person("UndertowBites1", 0, 0);
+                        pods[1] = pool.pod(PodRegistry.POD, 20.5, 9.5, pilots[1]);
+                    }
+                    if (told(pilots[1], "undertow_turns")) {
+                        pods[1].setPos(place(pool, 1, false));
+                    }
+                    expect(helper, pool.ticks() < LONGEST, "it should circle the pod in rock by now");
+                    expect(helper, !told(pilots[0], "undertow_turns"), "it turns to no pod that drills");
+                    expect(
+                            helper,
+                            timesTold(pilots[0], "undertow_circles") == alone[0],
+                            "rock does not hide the pod that drills");
+                    if (told(pilots[1], "undertow_circles")) {
+                        DRILLS.remove(pods[0].getUUID());
                         pool.succeed();
                     }
                 });
