@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,7 +20,8 @@ public final class StageClock {
     private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
     private static final boolean ON = System.getenv("DEEPCHARTER_STAGE_CLOCK") != null;
     /** Milliseconds of processor time added to each chunk's terrain, in place of layers not built. */
-    private static final double EXTRA_MS = Double.parseDouble(System.getenv().getOrDefault("DEEPCHARTER_EXTRA_MS", "0"));
+    private static final double EXTRA_MS =
+            Double.parseDouble(System.getenv().getOrDefault("DEEPCHARTER_EXTRA_MS", "0"));
 
     private record Sum(LongAdder nanos, LongAdder count) {}
 
@@ -40,7 +42,7 @@ public final class StageClock {
         }
     }
 
-    public static void time(String stage, Operation<Void> body, Object... args) {
+    public static void time(String stage, Operation<Void> body, @Nullable Object... args) {
         long from = now();
         try {
             body.call(args);
@@ -74,8 +76,7 @@ public final class StageClock {
         line(world, round, columns, "gc_wall", gcMs, 1);
         line(world, round, columns, "server_thread", (now() - serverThread) / 1e6, 1);
         new TreeMap<>(SUMS)
-                .forEach((stage, sum) -> line(
-                        world, round, columns, stage, sum.nanos.sum() / 1e6, sum.count.sum()));
+                .forEach((stage, sum) -> line(world, round, columns, stage, sum.nanos.sum() / 1e6, sum.count.sum()));
     }
 
     private static void line(String world, int round, double columns, String stage, double ms, long count) {

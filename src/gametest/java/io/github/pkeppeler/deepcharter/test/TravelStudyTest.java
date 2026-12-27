@@ -36,8 +36,8 @@ public class TravelStudyTest {
             return;
         }
         List<Leg> legs = new ArrayList<>();
-        for (String leg : LEGS.split(",")) {
-            String[] parts = leg.split("x");
+        for (String leg : LEGS.split(",", -1)) {
+            String[] parts = leg.split("x", -1);
             legs.add(new Leg(Integer.parseInt(parts[0]), Double.parseDouble(parts[1])));
         }
         ServerLevel level = TestLevels.deepcharter(helper.getLevel().getServer(), "campaign_full");
