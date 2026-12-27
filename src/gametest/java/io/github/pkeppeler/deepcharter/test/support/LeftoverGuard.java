@@ -15,8 +15,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Fails the server GameTest that leaves behind something every later test shares (#2669), and takes it away, so the
  * tests after it run as they do alone: a mock player still online once the test that joined it has ended ({@link
- * MockPlayers}), and a server distance changed past {@link ServerDistances}. A shard hides such a leak, because the test
- * it breaks is mostly in another one.
+ * MockPlayers}), and a server distance changed past {@link ServerDistances}. A shard hides such a leak, because the
+ * test it breaks is mostly in another one.
  *
  * <p>What no test can be named for stops the run, as {@link WorldDataGuard} does ({@link #check}).
  */
