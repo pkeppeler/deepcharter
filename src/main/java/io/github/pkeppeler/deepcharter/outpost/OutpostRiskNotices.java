@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
@@ -61,6 +62,8 @@ public final class OutpostRiskNotices {
         if (!level.getBlockState(pos).is(TerminalTypes.FUEL_PUMP.block())) {
             return List.of();
         }
+        // light-stops: the gate cannot follow the TerminalNotices registry that a terminal's page reaches this through;
+        // the one test that gets here that way asserts only that the line is there
         return data.enclosing(level.dimension(), pos)
                 .flatMap(outpost -> unattended(level, outpost))
                 .map(OutpostRiskNotices::lines)
@@ -71,6 +74,7 @@ public final class OutpostRiskNotices {
      * What a creature would find at {@code outpost} now, surveyed as away settling surveys it; empty while its zone is
      * not all loaded.
      */
+    @ReadsLight
     public static Optional<Unattended> unattended(ServerLevel level, Outpost outpost) {
         BoundingBox zone = OutpostSettling.zone(outpost, SettlingTuning.DEFAULT);
         if (!OutpostSettling.isLoaded(level, zone)) {

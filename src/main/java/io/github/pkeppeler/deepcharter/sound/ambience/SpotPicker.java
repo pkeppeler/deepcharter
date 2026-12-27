@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.sound.ambience;
 
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import java.util.Optional;
 import java.util.random.RandomGenerator;
 import net.minecraft.core.BlockPos;
@@ -28,6 +29,7 @@ public final class SpotPicker {
     private SpotPicker() {}
 
     /** The best place, or empty when none of the tries lies in a loaded chunk. */
+    @ReadsLight
     public static Optional<Vec3> pick(LevelReader level, Vec3 eyes, AmbienceTuning tuning, RandomGenerator random) {
         @Nullable Vec3 best = null;
         int bestScore = -1;
@@ -49,6 +51,7 @@ public final class SpotPicker {
     }
 
     /** Rock between the eyes and the place counts 4, air at the place 2, and no lamp by it 1. */
+    @ReadsLight
     public static int score(LevelReader level, Vec3 eyes, Vec3 at) {
         BlockPos pos = BlockPos.containing(at);
         int score = 0;

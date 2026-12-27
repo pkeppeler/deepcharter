@@ -26,6 +26,207 @@ tasks.named("runGameTest") { dependsOn(deleteGameTestWorld) }
 //
 // The scan is GametestScan below, so it holds no state of the script: the tasks that run it (generateGametestModJson,
 // checkGametestFixtures) pass in everything it reads.
+
+// Methods of a Java source, for the reads-light gate and the light-wait gate: found from braces and headers in code
+// whose comments and literals are blanked, so no parser is needed. A method of an anonymous or local class, and a
+// lambda, belong to the method around them.
+class SourceMethod(
+	val owner: String,
+	val name: String,
+	val nameAt: Int,
+	val body: IntRange,
+	val isStatic: Boolean,
+	val isPrivate: Boolean,
+	val readsLight: Boolean,
+	// The package of a method that is neither public nor protected, whose callers are all in it; null for one that is.
+	val onlyIn: String?,
+)
+
+// directRead: every direct read of light in 26.3, by BlockAndLightGetter, what LevelReader and Entity build on it,
+// LightCoordsUtil and the light listeners (#2379). testRead adds getLightEngine, which src/main uses only to wait or to
+// copy light to a client. Not seen: vanilla methods built on light (checkSpawnRules, Monster.isDarkEnoughToSpawn,
+// Biome.shouldSnow and shouldFreeze, Level.precipitationAt).
+object LightScan {
+	private const val NAMES = "getBrightness|getRawBrightness|getMaxLocalRawBrightness|getEffectiveSkyBrightness|canSeeSky|canSeeSkyFromBelowWater|getLightLevelDependentMagicValue|getPathfindingCostFromLightLevels|getLightValue|getDataLayerData|getLightCoords"
+	val directRead = Regex("""\b(?:$NAMES)\b""")
+	val testRead = Regex("""\b(?:$NAMES|getLightEngine)\b""")
+	const val STOP_MARKER = "// light-stops:"
+
+	private val comments = Regex("""//[^\n]*|/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
+	private val annotationArguments = Regex("""@(?!interface\b)[\w.]+\s*\(""")
+	private val typeHeader = Regex("""(?<![.@\w])(?:class|interface|enum|record)\s+(\w+)""")
+	private val methodHeader = Regex("""\b(\w+)\s*\(""")
+	private val methodHeaderEnd = Regex("""(?:\)|\bthrows\s+[\w.,\s]+)$""")
+	private val annotation = Regex("""@ReadsLight\b""")
+	private val packageName = Regex("""\bpackage\s+([\w.]+)""")
+
+	/**
+	 * [source], already through blankLiterals, with comments and annotation arguments blanked; every offset and line is
+	 * kept.
+	 */
+	fun code(source: String): String {
+		val text = StringBuilder(comments.replace(source) { it.value.replace(Regex("[^\n]"), " ") })
+		for (match in annotationArguments.findAll(text.toString())) {
+			var depth = 0
+			var at = match.range.last
+			while (at < text.length) {
+				if (text[at] == '(') depth++
+				if (text[at] == ')') depth--
+				if (text[at] != '\n') text.setCharAt(at, ' ')
+				if (depth == 0) break
+				at++
+			}
+		}
+		return text.toString()
+	}
+
+	/** The names of the types [code] (from [code]) declares. */
+	fun typeNames(code: String): List<String> = typeHeader.findAll(code).map { it.groupValues[1] }.toList()
+
+	/** The methods with a body in [code] (from [code]), of the top-level and nested types. */
+	fun methods(code: String): List<SourceMethod> {
+		class Block(val type: String?, val method: ((Int) -> SourceMethod)?, val depth: Int)
+
+		val found = mutableListOf<SourceMethod>()
+		val blocks = ArrayDeque<Block>()
+		var depth = 0
+		var header = 0
+		for ((at, c) in code.withIndex()) {
+			when (c) {
+				'(' -> depth++
+				')' -> depth--
+				';' -> if (depth == 0) header = at + 1
+				'{' -> {
+					val text = code.substring(header, at).trimEnd()
+					val top = blocks.lastOrNull()
+					var type: String? = null
+					var method: ((Int) -> SourceMethod)? = null
+					if (top == null || top.type != null) {
+						type = typeHeader.find(text)?.groupValues?.get(1)
+						val name = if (type == null && !text.contains('=') && methodHeaderEnd.containsMatchIn(text)) methodHeader.find(text) else null
+						val owner = top?.type
+						if (name != null && owner != null) {
+							val start = header
+							val isStatic = Regex("""\bstatic\b""").containsMatchIn(text)
+							val isPrivate = Regex("""\bprivate\b""").containsMatchIn(text)
+							val reads = annotation.containsMatchIn(text)
+							val onlyIn = if (Regex("""\b(?:public|protected)\b""").containsMatchIn(text)) null else packageName.find(code)?.groupValues?.get(1)
+							method = { end -> SourceMethod(owner, name.groupValues[1], start + name.range.first, at..end, isStatic, isPrivate, reads, onlyIn) }
+						}
+					}
+					blocks.addLast(Block(type, method, depth))
+					depth = 0
+					header = at + 1
+				}
+				'}' -> {
+					val block = blocks.removeLastOrNull()
+					block?.method?.let { found.add(it(at)) }
+					depth = block?.depth ?: 0
+					header = at + 1
+				}
+			}
+		}
+		return found
+	}
+
+	/**
+	 * Where [code] calls or references [method]. [ownFile] says [code] is the file that declares it, the only place a
+	 * private method is called. A static method is found as `Owner.name(`, `Owner::name` or through a static import;
+	 * any other by its name after any receiver.
+	 */
+	fun calls(code: String, method: SourceMethod, ownFile: Boolean, declarations: Set<Int>): List<Int> {
+		if (method.name !in code || (method.isPrivate && !ownFile)) return emptyList()
+		if (!method.isStatic && method.onlyIn != null && packageName.find(code)?.groupValues?.get(1) != method.onlyIn) return emptyList()
+		val name = method.name
+		val owner = method.owner
+		val patterns = mutableListOf<Regex>()
+		if (ownFile || Regex("""\bextends\s+$owner\b|\bimport\s+static\s+[\w.]*\b$owner\s*\.\s*(?:$name|\*)\s*;""").containsMatchIn(code)) {
+			patterns.add(Regex("""(?<![\w.])$name\s*\("""))
+		}
+		if (method.isPrivate || method.isStatic) {
+			patterns.add(Regex("""\b$owner\s*(?:\.\s*$name\s*\(|::\s*$name\b)"""))
+			if (ownFile) patterns.add(Regex("""\bthis\s*(?:\.\s*$name\s*\(|::\s*$name\b)"""))
+		} else {
+			patterns.add(Regex("""\.\s*$name\s*\(|::\s*$name\b"""))
+		}
+		return patterns.flatMap { pattern -> pattern.findAll(code).map { it.range.first + it.value.indexOf(name, if (it.value.startsWith(owner)) owner.length else 0) }.toList() }
+			.filter { it !in declarations }
+			.distinct()
+	}
+}
+
+/**
+ * What the reads-light gate finds in [files] (the mod's main sources): each problem as `path:line message`, the paths
+ * relative to [base].
+ */
+object ReadsLightGate {
+	fun problems(
+		files: Collection<File>,
+		base: File,
+		blankLiterals: (String) -> String,
+		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
+	): List<String> {
+		class Source(val path: String, val code: String, val lines: List<String>, val methods: List<SourceMethod>)
+
+		val sources = files.filter { it.name.endsWith(".java") }.sorted().map { file ->
+			val blanked = blankLiterals(file.readText())
+			val code = LightScan.code(blanked)
+			Source(file.relativeTo(base).path, code, blanked.reader().readLines(), LightScan.methods(code))
+		}
+		val problems = mutableListOf<String>()
+		val annotated = sources.flatMap { source -> source.methods.filter { it.readsLight }.map { source to it } }
+		fun line(source: Source, at: Int) = source.code.substring(0, at).count { it == '\n' }
+		fun stopped(source: Source, at: Int) = markedNear(source.lines, line(source, at)) { text ->
+			text.indexOf(LightScan.STOP_MARKER).let { i -> i >= 0 && text.substring(i + LightScan.STOP_MARKER.length).isNotBlank() }
+		}
+		for (source in sources) {
+			val written = Regex("""@ReadsLight\b""").findAll(source.code).count()
+			if (written > source.methods.count { it.readsLight }) {
+				problems.add("${source.path} has a @ReadsLight the gate cannot tie to a method with a body; put it on the method that does the read")
+			}
+			val declarations = source.methods.map { it.nameAt }.toSet()
+			// A method whose callers depend on no light says so once, on its declaration, and is not annotated.
+			val stops = source.methods.filter { stopped(source, it.nameAt) }.toSet()
+			// Position to what is there, and whether it is a call, which can say on its own that the dependency stops at it.
+			val reads = LightScan.directRead.findAll(source.code)
+				.filter { !source.lines[line(source, it.range.first)].trimStart().startsWith("import ") }
+				.map { Triple(it.range.first, "reads light (${it.value})", false) }.toList()
+			val calls = annotated.flatMap { (from, method) ->
+				LightScan.calls(source.code, method, from === source, declarations)
+					.map { Triple(it, "calls ${method.owner}.${method.name} (matched by name), which is @ReadsLight,", true) }
+			}
+			val used = mutableSetOf<SourceMethod>()
+			for ((at, what, isCall) in (reads + calls).sortedBy { it.first }) {
+				val method = source.methods.firstOrNull { at in it.body }
+				if (method != null && (method.readsLight || method in stops)) {
+					used.add(method)
+					continue
+				}
+				if (isCall && stopped(source, at)) {
+					continue
+				}
+				val fix = if (isCall) {
+					"annotate it @ReadsLight if what it does or answers depends on that light, or mark the call with '${LightScan.STOP_MARKER} <why no caller depends on it>'; an unrelated method of that name needs a rename or that marker"
+				} else if (method == null) {
+					"move the read into a method and annotate that: a field initializer or an initializer block cannot carry @ReadsLight"
+				} else {
+					"annotate it @ReadsLight (io.github.pkeppeler.deepcharter.layer.ReadsLight), so a test that calls it waits for light, or, if no caller depends on what it reads, say why on its declaration with '${LightScan.STOP_MARKER} <reason>'"
+				}
+				val where = method?.let { "${it.name} $what" } ?: "code outside any method $what"
+				problems.add("${source.path}:${line(source, at) + 1} $where and is not @ReadsLight; $fix")
+			}
+			for (method in source.methods.filter { (it.readsLight || it in stops) && it !in used }) {
+				val what = if (method.readsLight) "is @ReadsLight" else "is marked '${LightScan.STOP_MARKER}'"
+				problems.add("${source.path}:${line(source, method.nameAt) + 1} ${method.name} $what but reads no light and calls nothing that does; delete it (fix any 'is not @ReadsLight' line first)")
+			}
+			for (method in stops.filter { it.readsLight }) {
+				problems.add("${source.path}:${line(source, method.nameAt) + 1} ${method.name} is both @ReadsLight and '${LightScan.STOP_MARKER}' on its declaration; keep one")
+			}
+		}
+		return problems
+	}
+}
+
 class GametestFound(val server: List<String>, val client: List<String>)
 
 object GametestScan {
@@ -132,19 +333,15 @@ object GametestScan {
 	private val flagSet = Regex("""\]\s*=\s*true\s*;|\bthis\s*\.\s*\w+\s*=\s*true\s*;|\.\s*set\s*\(\s*true\s*\)""")
 	private val oneShotCheck = Regex("""\bthrow\b|\bfail\s*\(|\bassert\w*\s*\(|\bexpect\w*\s*\(\s*helper\b""")
 
-	// Block light is made on Util.backgroundExecutor(), which other tests' chunk work can fill, so a server GameTest that counts ticks for light flakes
-	// (#1042, #1048). A light read (a name in lightRead below) in a server GameTest class is flagged when it sits inside a
-	// thenWaitUntil or succeedWhen call, which counts ticks, or in an @GameTest method that never awaits a Deadline (`.await(` on a name declared with a `Deadline` type in the file, a
-	// `[n]` index of one included, or on `FarChunks.deadline()` inline). Wait under a Deadline, polled from TestTicks.each. A read that is not a wait (an assertion after a deadline-based wait,
-	// a call from a helper the method's deadline covers) carries the comment below, with a reason, on its statement or the comment line above it.
-	// Heuristic: a read in a helper method outside every @GameTest method is only flagged inside a poll call of its own; an await on a Deadline anywhere in the method counts,
-	// even one that guards another wait.
-	// lightRead names every direct read of light in 26.3: BlockAndLightGetter's getBrightness, getRawBrightness and canSeeSky, LevelReader's
-	// and Entity's methods built on them, LightCoordsUtil's getLightCoords, and getLightEngine with its listeners' getLightValue and
-	// getDataLayerData (#2379). Not seen: vanilla methods built on light (checkSpawnRules, Monster.isDarkEnoughToSpawn, Biome.shouldSnow and
-	// shouldFreeze, Level.precipitationAt) and the mod's own readers (ExploredSight, what the player's eyes see, behind ExploredProbe.look).
+	// Block light is made on Util.backgroundExecutor(), which other tests' chunk work can fill, so a server GameTest that
+	// counts ticks for light flakes (#1042, #1048). A light read is a name in LightScan.testRead, a call of a @ReadsLight
+	// method (#1108), or a call of a same-file helper that holds one, awaits no Deadline and does not mark it. It is
+	// flagged inside a thenWaitUntil or succeedWhen call, or in an @GameTest method that never awaits a Deadline
+	// (`.await(` on a name declared with a `Deadline` type in the file, a `[n]` of one included, or on
+	// `FarChunks.deadline()` inline); an await anywhere in the method counts, even one that guards another wait. The
+	// marker below, with a reason, passes a read that is not a wait. In a helper it exempts every caller, polls included,
+	// so it goes at the narrowest site and its reason holds for all of them. A helper of another class is not followed.
 	private const val LIGHT_WAIT_MARKER = "// light-wait-ok:"
-	private val lightRead = Regex("""\b(?:getBrightness|getRawBrightness|getMaxLocalRawBrightness|getEffectiveSkyBrightness|canSeeSky|canSeeSkyFromBelowWater|getLightLevelDependentMagicValue|getPathfindingCostFromLightLevels|getLightValue|getDataLayerData|getLightCoords|getLightEngine)\b""")
 	private val deadlineName = Regex("""\bDeadline\s*(?:\[\s*]\s*)*(\w+)""")
 	private val inlineDeadlineAwait = Regex("""\bFarChunks\s*\.\s*deadline\s*\([^)]*\)\s*\.\s*await\s*\(""")
 
@@ -273,10 +470,11 @@ object GametestScan {
 		className: String,
 		text: String,
 		rawLines: List<String>,
+		readers: List<SourceMethod>,
 		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
 	): List<String> {
 		val polls = pollCall.findAll(text).map { it.range.last to closing(text, it.range.last) }.filter { it.second > 0 }.toList()
-		val methods = gameTestAnnotation.findAll(text).mapNotNull { annotation ->
+		val tests = gameTestAnnotation.findAll(text).mapNotNull { annotation ->
 			var from = annotation.range.last + 1
 			if (text.substring(from).trimStart().startsWith("(")) {
 				from = closing(text, text.indexOf('(', from)) + 1
@@ -286,18 +484,52 @@ object GametestScan {
 			if (bodyClose < 0) null else bodyOpen..bodyClose
 		}.toList()
 		val deadlineAwait = namedDeadlineAwait(text)
-		val problems = mutableListOf<String>()
-		for (read in lightRead.findAll(text)) {
-			val at = read.range.first
-			val inPoll = polls.any { at > it.first && at < it.second }
-			val method = methods.firstOrNull { at in it }
-			val noDeadline = method != null && text.substring(method.first, method.last).let {
-				!inlineDeadlineAwait.containsMatchIn(it) && deadlineAwait?.containsMatchIn(it) != true
+		fun awaits(body: IntRange) = text.substring(body.first, body.last).let {
+			inlineDeadlineAwait.containsMatchIn(it) || deadlineAwait?.containsMatchIn(it) == true
+		}
+		val code = LightScan.code(text)
+		val methods = LightScan.methods(code)
+		val declarations = methods.map { it.nameAt }.toSet()
+		// Where the file reads light, to what reads it there.
+		val reads = sortedMapOf<Int, String>()
+		LightScan.testRead.findAll(code).forEach { reads[it.range.first] = it.value }
+		for (reader in readers) {
+			val ownFile = reader.owner == className.substringAfterLast(".")
+			LightScan.calls(code, reader, ownFile, declarations).forEach { reads[it] = "${reader.owner}.${reader.name}" }
+		}
+		// A same-file helper is called bare, or through this or a type the file declares; an instance helper through any
+		// receiver.
+		val types = LightScan.typeNames(code).joinToString("|")
+		val helpers = mutableSetOf<Pair<String, Boolean>>()
+		var found = reads.keys.toList()
+		while (found.isNotEmpty()) {
+			val next = mutableListOf<Int>()
+			for (at in found) {
+				val method = methods.firstOrNull { at in it.body } ?: continue
+				if (tests.any { at in it } || awaits(method.body) || marked(markedNear, rawLines, lineOf(text, at), LIGHT_WAIT_MARKER)) continue
+				if (!helpers.add(method.name to method.isStatic)) continue
+				val receiver = if (method.isStatic) """(?:(?<![\w.])|\b(?:this|$types)\s*\.\s*|::\s*)""" else """(?:(?<![\w.])|\.\s*|::\s*)"""
+				val call = Regex("""$receiver(${method.name})\b""")
+				for (match in call.findAll(code)) {
+					val site = match.groups[1]!!.range.first
+					val isReference = code.substring(0, site).trimEnd().endsWith("::")
+					val isCall = code.substring(match.range.last + 1).trimStart().startsWith("(")
+					if ((isCall || isReference) && site !in declarations && site !in reads) {
+						reads[site] = "${method.name}, which reads ${reads[at]}"
+						next.add(site)
+					}
+				}
 			}
+			found = next
+		}
+		val problems = mutableListOf<String>()
+		for ((at, what) in reads) {
+			val inPoll = polls.any { at > it.first && at < it.second }
+			val test = tests.firstOrNull { at in it }
 			val line = lineOf(text, at)
-			if ((inPoll || noDeadline) && !marked(markedNear, rawLines, line, LIGHT_WAIT_MARKER)) {
+			if ((inPoll || (test != null && !awaits(test))) && !marked(markedNear, rawLines, line, LIGHT_WAIT_MARKER)) {
 				val where = if (inPoll) "inside thenWaitUntil or succeedWhen, which count ticks" else "in a test method that awaits no FarChunks.Deadline"
-				problems.add("$className:${line + 1} reads light $where, and the light engine runs on Util.backgroundExecutor(), which other tests' chunk work can starve; wait for it under FarChunks.Deadline (poll from TestTicks.each, see #1042 and #1048), or mark a read that is not a wait with '$LIGHT_WAIT_MARKER <reason>'")
+				problems.add("$className:${line + 1} reads light ($what) $where, and the light engine runs on Util.backgroundExecutor(), which other tests' chunk work can starve; wait for it under FarChunks.Deadline (poll from TestTicks.each, see #1042 and #1048), or mark a read that is not a wait with '$LIGHT_WAIT_MARKER <reason>'. Methods are matched by name: an unrelated one of that name needs a rename or the marker")
 			}
 		}
 		return problems
@@ -1000,6 +1232,10 @@ object GametestScan {
 		val siteTable = javaFiles.firstOrNull { it.name == SITE_TABLE }?.readText() ?: ""
 		val campaignEnvironments = javaFiles.filter { it.name == "CampaignEnvironments.java" }
 			.flatMap { file -> campaignEnvironmentName.findAll(file.readText()).map { it.groupValues[1] }.toList() }
+		// The methods a test reads light through: the mod's, and any a fixture tree declares.
+		val readers = (mainSources + javaFiles).filter { it.readText().contains("@ReadsLight") }
+			.flatMap { file -> LightScan.methods(LightScan.code(blankLiterals(file.readText()))) }
+			.filter { it.readsLight }
 		for (source in javaFiles) {
 			val className = javaRoot.toPath().relativize(source.toPath()).toString()
 				.replace(Regex("\\.java$"), "").replace(File.separator, ".")
@@ -1110,7 +1346,7 @@ object GametestScan {
 			}
 			problems.addAll(awaitThenExpectProblems(className, text, rawLines, markedNear))
 			if (!isClientSide && gameTestAnnotation.containsMatchIn(text)) {
-				problems.addAll(lightWaitProblems(className, text, rawLines, markedNear))
+				problems.addAll(lightWaitProblems(className, text, rawLines, readers, markedNear))
 				problems.addAll(awaitBudgetProblems(className, text, rawLines, constants, markedNear))
 			}
 			problems.addAll(campaignEnvironmentProblems(className, text, sourceText, campaignEnvironments))
@@ -1397,6 +1633,15 @@ tasks.register("checkGametestFixtures") {
 					report[name] = linkedMapOf("ok" to true, "message" to "", "server" to emptyList<String>(), "client" to emptyList<String>())
 					continue
 				}
+				if (c["gate"] == "reads_light") {
+					val root = File(c["root"] as String)
+					val problems = ReadsLightGate.problems(root.walkTopDown().filter { it.isFile }.toList(), root, blankLiterals, markedNear)
+					if (problems.isNotEmpty()) {
+						throw GradleException("Light reads a test cannot see:\n  " + problems.joinToString("\n  "))
+					}
+					report[name] = linkedMapOf("ok" to true, "message" to "", "server" to emptyList<String>(), "client" to emptyList<String>())
+					continue
+				}
 				if (c["gate"] == "record_holder") {
 					val root = File(c["root"] as String)
 					val problems = recordHolderProblems(root, root, blankLiterals, markedNear)
@@ -1474,6 +1719,30 @@ tasks.register("checkGametestFixtures") {
 		results.writeText(JsonOutput.toJson(report))
 	}
 }
+
+// Reads-light gate (#1108): every method of src/main that reads light, or calls one that does, is
+// @ReadsLight, so the light-wait gate above sees a test that reads light through game code. A call whose
+// caller depends on no light says why with '// light-stops: <reason>'.
+// tools/tests/reads_light_gate_check.py runs it over fixture trees (checkGametestFixtures).
+tasks.register("checkReadsLightGate") {
+	group = "verification"
+	description = "Fails on a light read, or a call of a @ReadsLight method, in a src/main method that is not @ReadsLight."
+	@Suppress("UNCHECKED_CAST")
+	val blankLiterals = project.extra["blankLiterals"] as (String) -> String
+	@Suppress("UNCHECKED_CAST")
+	val markedNear = project.extra["markedNear"] as (List<String>, Int, (String) -> Boolean) -> Boolean
+	val root = projectDir
+	val sources = fileTree("src/main/java") { include("**/*.java") }
+	inputs.files(sources).withPropertyName("mainSources")
+	doLast {
+		val problems = ReadsLightGate.problems(sources.files, root, blankLiterals, markedNear)
+		if (problems.isNotEmpty()) {
+			throw GradleException("Light reads a test cannot see:\n  " + problems.joinToString("\n  "))
+		}
+	}
+}
+
+tasks.named("check") { dependsOn("checkReadsLightGate") }
 
 tasks.named<ProcessResources>("processGametestResources") {
 	dependsOn(generateGametestModJson)

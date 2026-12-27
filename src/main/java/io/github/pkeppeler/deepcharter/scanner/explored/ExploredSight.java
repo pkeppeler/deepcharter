@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading.Kind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,6 +55,7 @@ final class ExploredSight {
 
     private int closeRay = FINE * FINE;
 
+    @ReadsLight
     void look(ExploredMap map, ServerPlayer player, long gameTime) {
         Vec3 eyes = player.getEyePosition();
         BlockPos at = BlockPos.containing(eyes);
@@ -103,6 +105,7 @@ final class ExploredSight {
     }
 
     /** Casts one ray, and answers how far off the farthest block lies that it showed. */
+    @ReadsLight
     private static double ray(ExploredMap map, LoadedChunks blocks, Vec3 eyes, Vec3 way, long gameTime) {
         BlockPos.MutableBlockPos pos = BlockPos.containing(eyes).mutable();
         // How far along the ray the next face on each axis lies, and how far apart they are. Going from face to face
@@ -168,6 +171,7 @@ final class ExploredSight {
         return way > 0 ? 1 - into : into;
     }
 
+    @ReadsLight
     private static boolean lit(LoadedChunks blocks, BlockPos pos) {
         return blocks.level().getMaxLocalRawBrightness(pos) > 0;
     }
