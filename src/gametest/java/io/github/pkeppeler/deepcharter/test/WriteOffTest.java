@@ -23,6 +23,9 @@ import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.press;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -504,34 +507,34 @@ public class WriteOffTest {
         });
     }
 
-    /** Whether the world's own record has any pod bigger than a Mole for {@code charter}. */
-    private static boolean hasTrailPods(GameTestHelper helper, CharterId charter) {
-        String id = CharterId.CODEC
-                .encodeStart(JsonOps.INSTANCE, charter)
-                .getOrThrow()
-                .toString();
+    /** The crews of the world's own record, as saved. */
+    private static Stream<JsonObject> crewsOnRecord(GameTestHelper helper) {
         ProspectorTrailData trail = server(helper).getDataStorage().computeIfAbsent(ProspectorTrailData.TYPE);
-        for (var crew : ProspectorTrailData.CODEC
+        return ProspectorTrailData.CODEC
                 .encodeStart(JsonOps.INSTANCE, trail)
                 .getOrThrow()
                 .getAsJsonObject()
-                .getAsJsonArray("crews")) {
-            if (crew.getAsJsonObject().get("charter").toString().equals(id)) {
-                return !crew.getAsJsonObject().getAsJsonArray("pods").isEmpty();
-            }
-        }
-        return false;
+                .getAsJsonArray("crews")
+                .asList()
+                .stream()
+                .map(JsonElement::getAsJsonObject);
+    }
+
+    /** Whether the world's own record has any pod bigger than a Mole for {@code charter}. */
+    private static boolean hasTrailPods(GameTestHelper helper, CharterId charter) {
+        JsonElement id = CharterId.CODEC.encodeStart(JsonOps.INSTANCE, charter).getOrThrow();
+        return crewsOnRecord(helper)
+                .filter(crew -> crew.get("charter").equals(id))
+                .findFirst()
+                .map(crew -> !crew.getAsJsonArray("pods").isEmpty())
+                .orElse(false);
     }
 
     /** Whether the world's own record has {@code pod} among some crew's pods bigger than a Mole. */
     private static boolean isOnTheTrail(GameTestHelper helper, UUID pod) {
-        ProspectorTrailData trail = server(helper).getDataStorage().computeIfAbsent(ProspectorTrailData.TYPE);
-        String saved = ProspectorTrailData.CODEC
-                .encodeStart(JsonOps.INSTANCE, trail)
-                .getOrThrow()
-                .toString();
-        // A crew's find is an id by itself; its pods are a list.
-        return saved.matches(".*\"pods\":\\[[^]]*" + pod + ".*");
+        return crewsOnRecord(helper)
+                .anyMatch(crew ->
+                        crew.has("pods") && crew.getAsJsonArray("pods").contains(new JsonPrimitive(pod.toString())));
     }
 
     private static void expectBiggerPods(

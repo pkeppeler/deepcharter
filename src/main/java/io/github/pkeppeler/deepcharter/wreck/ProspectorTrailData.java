@@ -8,12 +8,11 @@ import io.github.pkeppeler.deepcharter.attachment.SavedState;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -47,29 +46,48 @@ public final class ProspectorTrailData extends SavedData {
                         Codec.BOOL.fieldOf("hauled").forGetter(Crew::hauled),
                         UUIDUtil.STRING_CODEC.listOf().optionalFieldOf("pods").forGetter(Crew::pods))
                 .apply(instance, Crew::new));
+
+        private static Crew unknown(CharterId charter) {
+            return new Crew(charter, false, Optional.empty(), false, Optional.empty());
+        }
+
+        private Crew withTold() {
+            return new Crew(charter, true, found, hauled, pods);
+        }
+
+        /** A wreck that is new to the crew, which it has not towed. */
+        private Crew withFound(UUID wreck) {
+            return found.equals(Optional.of(wreck)) ? this : new Crew(charter, told, Optional.of(wreck), false, pods);
+        }
+
+        private Crew withHauled(boolean towed) {
+            return new Crew(charter, told, found, towed, pods);
+        }
+
+        private Crew withPod(UUID pod) {
+            List<UUID> had = pods.orElse(List.of());
+            return had.contains(pod)
+                    ? this
+                    : withPods(Stream.concat(had.stream(), Stream.of(pod)).toList());
+        }
+
+        /** Without {@code pod}: a list left empty stays, since the crew has had one. */
+        private Crew withoutPod(UUID pod) {
+            return pods.filter(had -> had.contains(pod))
+                    .map(had -> withPods(
+                            had.stream().filter(other -> !other.equals(pod)).toList()))
+                    .orElse(this);
+        }
+
+        private Crew withPods(List<UUID> now) {
+            return new Crew(charter, told, found, hauled, Optional.of(now));
+        }
     }
 
     private record Body(List<Crew> crews) {
         private static final MapCodec<Body> CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(Crew.CODEC.listOf().fieldOf("crews").forGetter(Body::crews))
                         .apply(instance, Body::new));
-    }
-
-    /** The live state, which changes in place. */
-    private record Live(
-            Set<CharterId> told, Map<CharterId, UUID> found, Set<CharterId> hauled, Map<CharterId, Set<UUID>> pods) {
-        static Live empty() {
-            return new Live(new HashSet<>(), new HashMap<>(), new HashSet<>(), new HashMap<>());
-        }
-
-        Crew crew(CharterId charter) {
-            return new Crew(
-                    charter,
-                    told.contains(charter),
-                    Optional.ofNullable(found.get(charter)),
-                    hauled.contains(charter),
-                    Optional.ofNullable(pods.get(charter)).map(List::copyOf));
-        }
     }
 
     private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, Body.CODEC, Map.of());
@@ -81,36 +99,22 @@ public final class ProspectorTrailData extends SavedData {
     public static final SavedDataType<ProspectorTrailData> TYPE =
             new SavedDataType<>(ID, ProspectorTrailData::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
-    private final SavedState<Live> state;
+    private final SavedState<Map<CharterId, Crew>> state;
 
     public ProspectorTrailData() {
-        this.state = SavedState.fresh(ID, VERSION, Live.empty());
+        this.state = SavedState.fresh(ID, VERSION, new HashMap<>());
     }
 
     private ProspectorTrailData(Versioned<Body> loaded) {
         this.state = SavedState.load(ID, VERSION, loaded, body -> {
-            Live live = Live.empty();
-            for (Crew crew : body.crews()) {
-                if (crew.told()) {
-                    live.told().add(crew.charter());
-                }
-                crew.found().ifPresent(wreck -> live.found().put(crew.charter(), wreck));
-                if (crew.hauled()) {
-                    live.hauled().add(crew.charter());
-                }
-                crew.pods().ifPresent(pods -> live.pods().put(crew.charter(), new HashSet<>(pods)));
-            }
-            return live;
+            Map<CharterId, Crew> crews = new HashMap<>();
+            body.crews().forEach(crew -> crews.put(crew.charter(), crew));
+            return crews;
         });
     }
 
     private Versioned<Body> versioned() {
-        return state.versioned(live -> {
-            Set<CharterId> charters = new HashSet<>(live.told());
-            charters.addAll(live.found().keySet());
-            charters.addAll(live.pods().keySet());
-            return new Body(charters.stream().map(live::crew).toList());
-        });
+        return state.versioned(crews -> new Body(List.copyOf(crews.values())));
     }
 
     /** The data if it is readable; otherwise empty, after logging that once. Never throws. Server thread. */
@@ -120,20 +124,26 @@ public final class ProspectorTrailData extends SavedData {
     }
 
     Crew of(CharterId charter) {
-        return state.orThrow().crew(charter);
+        Crew crew = state.orThrow().get(charter);
+        return crew == null ? Crew.unknown(charter) : crew;
+    }
+
+    private List<Crew> crews() {
+        return List.copyOf(state.orThrow().values());
+    }
+
+    private void put(Crew crew) {
+        if (!crew.equals(state.orThrow().put(crew.charter(), crew))) {
+            setDirty();
+        }
     }
 
     void tell(CharterId charter) {
-        if (state.orThrow().told().add(charter)) {
-            setDirty();
-        }
+        put(of(charter).withTold());
     }
 
     void find(CharterId charter, UUID wreck) {
-        if (!wreck.equals(state.orThrow().found().put(charter, wreck))) {
-            state.orThrow().hauled().remove(charter);
-            setDirty();
-        }
+        put(of(charter).withFound(wreck));
     }
 
     /**
@@ -142,36 +152,25 @@ public final class ProspectorTrailData extends SavedData {
      */
     void haul(CharterId charter, UUID wreck) {
         find(charter, wreck);
-        Live live = state.orThrow();
-        boolean changed = live.hauled()
-                .removeIf(other ->
-                        !other.equals(charter) && wreck.equals(live.found().get(other)));
-        if (live.hauled().add(charter) || changed) {
-            setDirty();
+        for (Crew crew : crews()) {
+            if (crew.found().equals(Optional.of(wreck))) {
+                put(crew.withHauled(crew.charter().equals(charter)));
+            }
         }
     }
 
     /** Puts {@code pod} among {@code charter}'s, and takes it off any other's. */
     void own(CharterId charter, UUID pod) {
-        Map<CharterId, Set<UUID>> pods = state.orThrow().pods();
-        boolean changed =
-                pods.computeIfAbsent(charter, ignored -> new HashSet<>()).add(pod);
-        for (Map.Entry<CharterId, Set<UUID>> other : pods.entrySet()) {
-            changed |= !other.getKey().equals(charter) && other.getValue().remove(pod);
+        for (Crew crew : crews()) {
+            if (!crew.charter().equals(charter)) {
+                put(crew.withoutPod(pod));
+            }
         }
-        if (changed) {
-            setDirty();
-        }
+        put(of(charter).withPod(pod));
     }
 
-    /** Takes {@code pod} off its charter's, which keeps an entry: it has had one. */
+    /** Takes {@code pod} off its charter's. */
     void disown(UUID pod) {
-        boolean changed = false;
-        for (Set<UUID> pods : state.orThrow().pods().values()) {
-            changed |= pods.remove(pod);
-        }
-        if (changed) {
-            setDirty();
-        }
+        crews().forEach(crew -> put(crew.withoutPod(pod)));
     }
 }

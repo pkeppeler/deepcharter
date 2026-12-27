@@ -112,7 +112,7 @@ public final class HandbookTriggers {
     static final Identifier FIND_PROSPECTOR = directive("company_property/find_prospector");
     static final Identifier TOW_PROSPECTOR = directive("company_property/tow_prospector");
     static final Identifier RESTORE_PROSPECTOR = directive("company_property/restore_prospector");
-    static final Identifier REACH_WORKINGS_FLOOR = directive("company_property/reach_workings_floor");
+    private static final Identifier REACH_WORKINGS_FLOOR = directive("company_property/reach_workings_floor");
     /** What a player meets that binds a page: a hazard's hurt, static, hard rock, and so on (ADR 0208). */
     static final Identifier MET_HAZARD = directive("met/hazard");
 

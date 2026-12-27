@@ -74,15 +74,22 @@ public final class UnvisitedWrecks {
                 .toList();
     }
 
+    /** What is known of a site's chunk. */
+    public enum Chunk {
+        /** Its pod, if it still lies there, is the server's to know. */
+        FINISHED,
+        UNFINISHED,
+        READING,
+        /** Its saved data cannot be read, so that nothing more is known this run. */
+        UNREADABLE
+    }
+
     /**
      * A Prospector's site.
      *
-     * @param height   blocks of hollow over its floor
-     * @param finished whether its chunk has been finished, so that its pod, if it still lies there, is the server's to
-     *     know; empty while that is being read, and for good when it cannot be
-     * @param reading  whether it is being read
+     * @param height blocks of hollow over its floor
      */
-    public record Site(BlockPos origin, int height, Optional<Boolean> finished, boolean reading) {}
+    public record Site(BlockPos origin, int height, Chunk chunk) {}
 
     /**
      * The Prospectors' sites, but for PROSPECTOR-0002's, in the spacing cell of {@code from} and {@code rings} rings of
@@ -90,9 +97,7 @@ public final class UnvisitedWrecks {
      */
     public static List<Site> sitesRound(ServerLevel level, BlockPos from, int rings) {
         Optional<BlockPos> conduit = Colony.plannedAnchor(level.getServer(), ColonyAnchor.CONDUIT);
-        Optional<Band> band = LayerStructures.layerBands(level).stream()
-                .filter(found -> found.layer() == StructureKind.WRECK.layer())
-                .findFirst();
+        Optional<Band> band = band(level, StructureKind.WRECK.layer());
         if (conduit.isEmpty() || band.isEmpty()) {
             return List.of();
         }
@@ -100,16 +105,15 @@ public final class UnvisitedWrecks {
         int cellX = Math.floorDiv(from.getX(), spacing);
         int cellZ = Math.floorDiv(from.getZ(), spacing);
         return sites(level, band.get(), conduit.get(), cellX - rings, cellX + rings, cellZ - rings, cellZ + rings)
-                .map(site -> {
-                    ChunkPos chunk = ChunkPos.containing(site.origin());
-                    Optional<Boolean> finished = SiteChunks.isFinished(level, chunk);
-                    return new Site(
-                            site.origin(),
-                            site.height(),
-                            finished,
-                            finished.isEmpty() && !SiteChunks.isUnreadable(level, chunk));
-                })
+                .map(site -> new Site(site.origin(), site.height(), chunkOf(level, site.origin())))
                 .toList();
+    }
+
+    private static Chunk chunkOf(ServerLevel level, BlockPos at) {
+        ChunkPos chunk = ChunkPos.containing(at);
+        return SiteChunks.isFinished(level, chunk)
+                .map(finished -> finished ? Chunk.FINISHED : Chunk.UNFINISHED)
+                .orElseGet(() -> SiteChunks.isUnreadable(level, chunk) ? Chunk.UNREADABLE : Chunk.READING);
     }
 
     /** How far across the ground every site is sure to be among those of {@code rings} rings, in blocks. */
@@ -197,12 +201,15 @@ public final class UnvisitedWrecks {
         return open.get(open.size() / 2);
     }
 
+    private static Optional<Band> band(ServerLevel level, int layer) {
+        return LayerStructures.layerBands(level).stream()
+                .filter(band -> band.layer() == layer)
+                .findFirst();
+    }
+
     /** The band of {@code layer} in {@code level}, if some of it lies within {@code range} rows of {@code from}. */
     private static Optional<Band> bandWithin(ServerLevel level, int layer, BlockPos from, int range) {
-        return LayerStructures.layerBands(level).stream()
-                .filter(band -> band.layer() == layer
-                        && from.getY() + range >= band.minY()
-                        && from.getY() - range <= band.maxY())
-                .findFirst();
+        return band(level, layer)
+                .filter(band -> from.getY() + range >= band.minY() && from.getY() - range <= band.maxY());
     }
 }

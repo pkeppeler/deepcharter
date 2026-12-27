@@ -762,7 +762,7 @@ public final class HangarTerminal {
         } else if (!own && holder.isEmpty()) {
             // Its charter is gone: from now on it is this one's.
             PodComponents.transfer(wreck, charter.id());
-            ProspectorTrail.takenOver(server, charter.id(), wreck);
+            ProspectorTrail.own(server, charter.id(), wreck);
             data.get().moveHeld(charter.id(), wreck.getUUID());
         }
         handBackPack(server, wreck, holder);

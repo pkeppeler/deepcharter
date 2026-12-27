@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -34,11 +36,7 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * The way to another Prospector for a crew that needs one and knows that PROSPECTOR-0002 is gone from her bay (#2648,
- * ADR 0299). A crew knows once a member has stood in the empty bay, or when it had a Prospector itself and 0002 has
- * been restored. The way is to the nearest wreck site that still has its wreck: one nobody has been to ({@link
- * UnvisitedWrecks}), or one whose Prospector the server has on record there ({@link WreckSightings}).
- *
- * <p>It never loads a chunk to look, and it says a direction and a rough distance, never a place.
+ * ADR 0299). It never loads a chunk to look, and it says a direction and a rough distance, never a place.
  */
 public final class ProspectorTrail {
     /** The distance is told in steps of this many blocks, so that the way there is not a wreck locator's needle. */
@@ -99,7 +97,7 @@ public final class ProspectorTrail {
 
     static void init() {
         PodEvents.REGISTERED.register((pod, owner) -> {
-            if (isBigger(pod) && pod.level() instanceof ServerLevel level) {
+            if (pod.level() instanceof ServerLevel level) {
                 own(level.getServer(), owner, pod);
             }
         });
@@ -113,7 +111,6 @@ public final class ProspectorTrail {
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             // One given up is destroyed as it loads, and is its crew's no more.
             if (entity instanceof PodEntity pod
-                    && isBigger(pod)
                     && !pod.isRemoved()
                     && !PodEvents.WRITTEN_OFF.invoker().isWrittenOff(pod)) {
                 PodComponents.registration(pod).ifPresent(owned -> own(level.getServer(), owned.owner(), pod));
@@ -129,14 +126,10 @@ public final class ProspectorTrail {
         return !pod.chassis().isTug() && pod.chassis().tierCap() > Chassis.MOLE.tierCap();
     }
 
-    private static void own(MinecraftServer server, CharterId owner, PodEntity pod) {
-        ProspectorTrailData.readable(server).ifPresent(data -> data.own(owner, pod.getUUID()));
-    }
-
-    /** {@code owner} has taken {@code pod} over from a charter that is gone. */
-    public static void takenOver(MinecraftServer server, CharterId owner, PodEntity pod) {
+    /** {@code pod} is {@code owner}'s from now on. Only a bigger one than a Mole is put on record. */
+    public static void own(MinecraftServer server, CharterId owner, PodEntity pod) {
         if (isBigger(pod)) {
-            own(server, owner, pod);
+            ProspectorTrailData.readable(server).ifPresent(data -> data.own(owner, pod.getUUID()));
         }
     }
 
@@ -200,9 +193,7 @@ public final class ProspectorTrail {
         if (crew.found().isPresent()) {
             UUID id = crew.found().get();
             Optional<GlobalPos> lies = lies(server, charter.get(), id, towedHome);
-            boolean atHome = lies.filter(
-                            at -> WreckEvents.AT_HOME.invoker().isAtHome(server, id, at.dimension(), at.pos()))
-                    .isPresent();
+            boolean atHome = lies.filter(at -> isAtHome(server, id, at)).isPresent();
             // One they left on the way themselves is theirs to go back to: the steps say what to do with it.
             if (lies.isPresent() && (atHome || crew.hauled() || isTowed(level, id))) {
                 return Optional.empty();
@@ -257,7 +248,9 @@ public final class ProspectorTrail {
                     .filter(site -> hasItsWreck(site, known))
                     .min(Comparator.comparingDouble(site -> across(from, site.origin())));
             double nearest = best.map(site -> across(from, site.origin())).orElse(Double.MAX_VALUE);
-            boolean reading = sites.stream().anyMatch(site -> site.reading() && across(from, site.origin()) < nearest);
+            boolean reading = sites.stream()
+                    .anyMatch(site ->
+                            site.chunk() == UnvisitedWrecks.Chunk.READING && across(from, site.origin()) < nearest);
             // A farther ring can hold no nearer one than its own inner edge, and is not read before this one is.
             if (reading || nearest <= UnvisitedWrecks.clearOf(rings) || rings == MOST_RINGS) {
                 return new Search(
@@ -268,25 +261,35 @@ public final class ProspectorTrail {
 
     /** Whether a Prospector lies at {@code site}, or will once somebody comes; no while that is being read. */
     private static boolean hasItsWreck(UnvisitedWrecks.Site site, List<BlockPos> known) {
-        return site.finished()
-                .filter(finished ->
-                        !finished || known.stream().anyMatch(wreck -> wreck.closerThan(site.origin(), AT_SITE)))
-                .isPresent();
+        return switch (site.chunk()) {
+            case UNFINISHED -> true;
+            case FINISHED -> known.stream().anyMatch(wreck -> wreck.closerThan(site.origin(), AT_SITE));
+            case READING, UNREADABLE -> false;
+        };
     }
 
     private static double across(BlockPos from, BlockPos to) {
         return Math.hypot(to.getX() - from.getX(), to.getZ() - from.getZ());
     }
 
-    /** Where in {@code level} the server knows of a Prospector that anybody may take, 0002 left to the Notes. */
-    private static List<BlockPos> known(ServerLevel level) {
+    /** Where in {@code level} the wrecks on record that pass {@code which} lie now. */
+    private static Stream<BlockPos> lying(ServerLevel level, Predicate<WreckSightings.Sighting> which) {
         return WreckSightings.readable(level.getServer()).stream()
                 .flatMap(sightings -> sightings.in(level.dimension()).stream())
-                .filter(seen -> isProspector(seen) && !seen.lore() && !seen.unclaimable())
-                .filter(seen -> !isTowed(level, seen.pod()))
+                .filter(which)
                 .flatMap(seen -> LastingWreck.lies(level, seen.pod()).stream())
                 .filter(at -> at.dimension() == level.dimension())
-                .map(GlobalPos::pos)
+                .map(GlobalPos::pos);
+    }
+
+    /** Where in {@code level} the server knows of a Prospector that anybody may take, 0002 left to the Notes. */
+    private static List<BlockPos> known(ServerLevel level) {
+        return lying(
+                        level,
+                        seen -> isProspector(seen)
+                                && !seen.lore()
+                                && !seen.unclaimable()
+                                && !isTowed(level, seen.pod()))
                 .toList();
     }
 
@@ -311,16 +314,20 @@ public final class ProspectorTrail {
                     }
                     return LastingWreck.lies(level, id);
                 })
-                .filter(at ->
-                        towedHome || !WreckEvents.AT_HOME.invoker().isAtHome(server, id, at.dimension(), at.pos()));
+                .filter(at -> towedHome || !isAtHome(server, id, at));
     }
 
     private static boolean mayBeOurs(MinecraftServer server, CharterId charter, PodEntity wreck, boolean towedHome) {
         return !WreckLocator.onAnotherCrewsCable(server, Optional.of(charter), wreck)
                 && (towedHome
-                        || !WreckEvents.AT_HOME
-                                .invoker()
-                                .isAtHome(server, wreck.getUUID(), wreck.level().dimension(), wreck.blockPosition()));
+                        || !isAtHome(
+                                server,
+                                wreck.getUUID(),
+                                GlobalPos.of(wreck.level().dimension(), wreck.blockPosition())));
+    }
+
+    private static boolean isAtHome(MinecraftServer server, UUID wreck, GlobalPos at) {
+        return WreckEvents.AT_HOME.invoker().isAtHome(server, wreck, at.dimension(), at.pos());
     }
 
     /** A Prospector's wreck that nobody owns. */
@@ -353,14 +360,10 @@ public final class ProspectorTrail {
 
     /** Whether PROSPECTOR-0002 lies in her bay, or was brought back to it, as far as the server knows. */
     private static boolean isStoryInHerBay(ServerLevel level) {
-        Optional<BlockPos> bay = LayerStructures.prospector(level).map(StructureSite::origin);
-        return bay.isPresent()
-                && WreckSightings.readable(level.getServer()).stream()
-                        .flatMap(sightings -> sightings.in(level.dimension()).stream())
-                        .filter(WreckSightings.Sighting::lore)
-                        .flatMap(seen -> LastingWreck.lies(level, seen.pod()).stream())
-                        .anyMatch(at ->
-                                at.dimension() == level.dimension() && at.pos().closerThan(bay.get(), AT_SITE));
+        return LayerStructures.prospector(level)
+                .map(StructureSite::origin)
+                .filter(bay -> lying(level, WreckSightings.Sighting::lore).anyMatch(at -> at.closerThan(bay, AT_SITE)))
+                .isPresent();
     }
 
     private static boolean isStoryRestored(MinecraftServer server) {
