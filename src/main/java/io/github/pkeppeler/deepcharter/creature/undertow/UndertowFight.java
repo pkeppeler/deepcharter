@@ -366,9 +366,9 @@ final class UndertowFight {
             return false;
         }
         if (!drew
-                && turn < body.roundTicks()
+                && turn < UndertowTuning.DEFAULT.circleTicks() + body.roundTicks()
                 && pods.stream().anyMatch(pod -> pod.getUUID().equals(left) && canReach(blocks, pod))) {
-            // It may only not have come by the one side from which it sees them yet.
+            // It may only not have come by the one side from which it sees them, since it began to look.
             return false;
         }
         // One out of reach is passed over too, or it would swim round that one next.
