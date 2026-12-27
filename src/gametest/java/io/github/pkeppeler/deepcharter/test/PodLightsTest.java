@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Findings;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorTime;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -504,8 +505,9 @@ public class PodLightsTest {
     }
 
     /**
-     * Measures what two pods cost a server tick: the time of the pods' AFTER_TICK hook, for two pods with a lights part that
-     * stand still, two that move a block every tick (the worst case), and two with no part (what the other listeners cost).
+     * Measures what two pods cost a server tick: the processor time of the pods' AFTER_TICK hook, for two pods with a
+     * lights part that stand still, two that move a block every tick (the worst case), and two with no part (what the
+     * other listeners cost).
      * The numbers go to the log; the test fails only past {@link #COST_BUDGET_NANOS}.
      */
     @GameTest(structure = STRUCTURE, maxTicks = 3 * (COST_WARMUP_TICKS + COST_TICKS) + 40)
@@ -529,11 +531,11 @@ public class PodLightsTest {
                     pod.setPos(pod.getX() + (tick % 2 == 0 ? 1 : -1), pod.getY(), pod.getZ());
                 }
             }
-            long start = System.nanoTime();
-            for (PodEntity pod : stages[stage]) {
-                afterTick(pod);
-            }
-            long spent = System.nanoTime() - start;
+            long spent = ProcessorTime.nanos(() -> {
+                for (PodEntity pod : stages[stage]) {
+                    afterTick(pod);
+                }
+            });
             if (tick % ticksPerStage >= COST_WARMUP_TICKS) {
                 total[stage] += spent;
             }
