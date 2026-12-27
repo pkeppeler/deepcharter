@@ -81,6 +81,11 @@ final class UndertowBody {
         return new Vec3(middle.x + out * Math.cos(at), y, middle.z + out * Math.sin(at));
     }
 
+    /** Ticks in which it swims once round its circle. */
+    int roundTicks() {
+        return Mth.ceil(2 * Math.PI * tuning.circle() / tuning.speed());
+    }
+
     /** Places all along the circle that it would swim round {@code pod}. */
     List<Vec3> circleRound(Vec3 pod) {
         return IntStream.range(0, BEARINGS)

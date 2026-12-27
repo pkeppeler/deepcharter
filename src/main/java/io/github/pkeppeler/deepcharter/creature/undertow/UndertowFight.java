@@ -130,6 +130,10 @@ final class UndertowFight {
 
     /** Ticks it has circled and drawn since its water last carried a pod: a draw that carried none is in vain too. */
     private int vain;
+    /** Ticks it has circled and drawn in this turn: since it turned to a pod, or its water last carried one. */
+    private int turn;
+    /** Whether it has lain down to draw in this turn. */
+    private boolean drew;
     /** The pod it swims round. */
     private @Nullable UUID hunted;
     /** The pods it has passed over, the longest ago first: it swims round none of them while there is another. */
@@ -284,6 +288,7 @@ final class UndertowFight {
                 if (since >= tuning.circleTicks() && since % LOOK_TICKS == 0) {
                     lieStill(level, pods);
                 }
+                turn++;
                 if (phase == Phase.CIRCLES && ++vain >= tuning.vainTicks() && turns(level, pods)) {
                     // A warning to whom it turns to: it is told anew each time that it is their turn.
                     focus(level, crew, pods);
@@ -327,15 +332,22 @@ final class UndertowFight {
             held = null;
         }
         if (next != Phase.CIRCLES && next != Phase.DRAWS) {
-            vain = 0;
+            huntAnew();
         }
+    }
+
+    private void huntAnew() {
+        vain = 0;
+        turn = 0;
+        drew = false;
     }
 
     /**
      * It has swum round one pod in vain: behind rock, at its drill, or gone at each draw. True when it turns to another
      * that its water can reach, each in its turn: one that it has not passed over yet, else the one it passed over the
-     * longest ago. It then circles as long as before any draw. With no other in reach it swims on as it does round a
-     * lone pod, and looks again soon.
+     * longest ago. It then circles as long as before any draw. One that is in reach keeps its turn until it has lain
+     * down to draw once, or has swum all round it. With no other in reach it swims on as it does round a lone pod, and
+     * looks again soon.
      */
     private boolean turns(ServerLevel level, List<PodEntity> pods) {
         vain = UndertowTuning.DEFAULT.circleTicks();
@@ -353,6 +365,12 @@ final class UndertowFight {
         if (others.isEmpty()) {
             return false;
         }
+        if (!drew
+                && turn < body.roundTicks()
+                && pods.stream().anyMatch(pod -> pod.getUUID().equals(left) && canReach(blocks, pod))) {
+            // It may only not have come by the one side from which it sees them yet.
+            return false;
+        }
         // One out of reach is passed over too, or it would swim round that one next.
         pods.stream().map(Entity::getUUID).filter(id -> !others.contains(id)).forEach(passed::add);
         passed.remove(left);
@@ -360,7 +378,7 @@ final class UndertowFight {
         if (passed.containsAll(others)) {
             passed.stream().filter(others::contains).findFirst().ifPresent(passed::remove);
         }
-        vain = 0;
+        huntAnew();
         begin(Phase.CIRCLES);
         return true;
     }
@@ -446,6 +464,7 @@ final class UndertowFight {
             double rise = bestRise;
             body.lieDown(point -> onFloor(blocks, point, rise));
             mouth = best;
+            drew = true;
             UndertowSound.draw(level, mouth);
             begin(Phase.DRAWS);
         }
@@ -503,6 +522,7 @@ final class UndertowFight {
         LoadedBlocks blocks = new LoadedBlocks(level);
         idle++;
         vain++;
+        turn++;
         for (PodEntity pod : pods) {
             if (!isInReach(pod)) {
                 continue;
@@ -521,7 +541,7 @@ final class UndertowFight {
                 take(level, pod);
                 return;
             }
-            vain = 0;
+            huntAnew();
             if (carry(level, pod, flow)) {
                 // It sees the mouth over the lip of a hollow, such as a charge's: the water lifts it out as it falls.
                 carry(level, pod, new Vec3(0, LIFT, 0));

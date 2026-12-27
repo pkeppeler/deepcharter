@@ -1520,12 +1520,12 @@ public class UndertowTest {
     public void twoThatHideAtEachDrawShelterNoThird(GameTestHelper helper) {
         List<PodEntity> pods = new ArrayList<>();
         Vec3[] out = {new Vec3(-19.5, 0, -4.5), new Vec3(-19.5, 0, 5.5), new Vec3(20.5, 0, 0.5)};
-        Vec3[] boxes = {new Vec3(-20, 0, -16), new Vec3(-20, 0, 17)};
+        Vec3[] boxes = {new Vec3(-23, 0, -16), new Vec3(-23, 0, 17)};
         UndertowPool.start(
                 helper,
                 40,
                 pool -> {
-                    pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
+                    pool.pillar(-4, -UndertowPool.HALF, 9, UndertowPool.HALF);
                     for (Vec3 box : boxes) {
                         box(pool, box);
                     }
