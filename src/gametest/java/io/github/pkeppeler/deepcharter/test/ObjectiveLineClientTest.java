@@ -14,16 +14,20 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.KeyWords;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectivePayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
+import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -114,6 +118,7 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
             stand(singleplayer, terminal.above(20), NORTH);
             requireWords(context, "down 20 m", "Sign on");
             stand(singleplayer, terminal.south(STAND_OFF), NORTH);
+            theWayToAnotherProspector(context, singleplayer, terminal.south(STAND_OFF));
 
             try (var _ = QuietTransmissions.shown()) {
                 oneThingAPress(context);
@@ -153,6 +158,41 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
             }
             KeyMapping.resetMapping();
         });
+    }
+
+    /** An eighth of the compass has the arrow and no distance of its own; its longest line is two rows at 320 wide. */
+    private static void theWayToAnotherProspector(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos at) {
+        Component line = Component.translatable(
+                "deepcharter.objective.empty_bay",
+                1_000,
+                Component.translatable("deepcharter.compass.NE"),
+                Component.translatable("biome.deepcharter.prospectors_run"));
+        String words = "Her bay is empty. Another Prospector lies about 1000 m north-east, in Prospector's Run";
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayNetworking.send(
+                    player,
+                    new ObjectivePayload(Optional.of(new ObjectiveLine(line, Optional.empty(), Optional.of(1)))));
+        });
+        // The server says nothing until its own line changes.
+        requireWords(context, "↗ Her", words);
+        context.runOnClient(client -> {
+            requirePlaced(client, "the way to another Prospector");
+            int rows = ObjectiveHud.place(client, NARROW_WIDTH, NARROW_HEIGHT)
+                    .orElseThrow()
+                    .rows()
+                    .size();
+            require(rows == 2, "it is two rows on a narrow GUI, not " + rows);
+        });
+        stand(singleplayer, at, SOUTH);
+        requireWords(context, "↙ Her", words);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayNetworking.send(player, new ObjectivePayload(ObjectiveLine.of(server, player)));
+        });
+        stand(singleplayer, at, NORTH);
+        requireWords(context, "↑ " + STAND_OFF + " m", "Sign on");
     }
 
     private static KeyMapping[] walking(Minecraft client) {

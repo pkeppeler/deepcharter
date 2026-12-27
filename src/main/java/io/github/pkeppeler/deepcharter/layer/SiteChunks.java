@@ -59,6 +59,12 @@ final class SiteChunks {
         return answer.getNow(Optional.empty());
     }
 
+    /** Whether {@code chunk}'s saved data could not be read, so that {@link #isFinished} stays empty for good. */
+    static boolean isUnreadable(ServerLevel level, ChunkPos chunk) {
+        CompletableFuture<Optional<Boolean>> answer = answers.get(key(level, chunk));
+        return answer != null && answer.isDone() && answer.join().isEmpty();
+    }
+
     /** A read that fails answers empty for good: the chunk is asked no more this run, and the site is not shown. */
     private static CompletableFuture<Optional<Boolean>> read(ServerLevel level, ChunkPos chunk) {
         return level.getChunkSource()

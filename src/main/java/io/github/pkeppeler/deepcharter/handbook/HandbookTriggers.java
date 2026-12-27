@@ -43,6 +43,7 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionEvents;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Map;
 import java.util.Objects;
@@ -109,7 +110,7 @@ public final class HandbookTriggers {
     private static final Identifier REACH_DEEP_CLAIM = directive("staying_safe/reach_deep_claim");
     static final Identifier BREACH_WORKINGS = directive("first_breach/breach_workings");
     static final Identifier FIND_PROSPECTOR = directive("company_property/find_prospector");
-    private static final Identifier TOW_PROSPECTOR = directive("company_property/tow_prospector");
+    static final Identifier TOW_PROSPECTOR = directive("company_property/tow_prospector");
     static final Identifier RESTORE_PROSPECTOR = directive("company_property/restore_prospector");
     private static final Identifier REACH_WORKINGS_FLOOR = directive("company_property/reach_workings_floor");
     /** What a player meets that binds a page: a hazard's hurt, static, hard rock, and so on (ADR 0208). */
@@ -127,6 +128,10 @@ public final class HandbookTriggers {
     /** The steps done at a terminal in town, which the objective line names to nobody below (#2202). */
     static final Set<Identifier> DONE_IN_TOWN =
             Set.of(REFUEL_MOLE, REPAIR_HULL, FIT_HOPPER, FUSE_BRICK, RESTORE_PROSPECTOR);
+
+    /** The steps nobody can do without a Prospector to find, tow, restore or fly (#2648). */
+    static final Set<Identifier> NEEDS_A_PROSPECTOR =
+            Set.of(FIND_PROSPECTOR, TOW_PROSPECTOR, RESTORE_PROSPECTOR, REACH_WORKINGS_FLOOR);
 
     private static final Set<HullCause> HAZARD_HURTS =
             Set.of(HullCause.LAVA, HullCause.HARD_LANDING, HullCause.GAS_BLAST);
@@ -253,6 +258,7 @@ public final class HandbookTriggers {
             return;
         }
         Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
+        ProspectorTrail.look(player, HandbookTuning.DEFAULT.findProspectorBlocks(), done.contains(TOW_PROSPECTOR));
         // The zone at the bottom of a layer: the Deep Claim in layer 1, Prospector's Run in layer 2.
         boolean onTheFloor = zone.get().index() == Zones.count(zone.get().layer()) - 1;
         fireOnce(player, done, REACH_DEEP_CLAIM, onTheFloor && zone.get().layer() == THE_CLAIM);
