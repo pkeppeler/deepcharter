@@ -20,7 +20,7 @@ A band is over when either holds:
 - the one-sided 90% lower bound of the branch runs' own ratios to the reference (tall_layer, over its floor) is above
   the band's ceiling, CEILINGS or else CEILING (a loose absolute bar, so that 1.05x a PR cannot creep up unseen).
 A band only the branch has is new: the caller names it, no pair holds it, and it has no paired gate. It is held to ADR
-0086's BAR, or its CEILINGS entry, by the lower bound over PAIRS runs of every world (below). The branch pool needs the
+0086's BAR, or its CEILINGS entry, by the ceiling's own rule on the runs of every world (below). The branch pool needs the
 reference worlds; the reference's pooled ratio is printed as well.
 
 The ratio to the reference depends on which worlds a run started: with four worlds plain main reads 1.54x in layer 1,
@@ -28,9 +28,9 @@ with every one about 0.97x (#2516, ADR 0124). The ceiling and BAR were set on ru
 such runs alone: the branch's pairs when they are such, and those of <full-pool>, a pool file of the branch's tree that
 tools/cost-pair.sh fills after pairs of a short list. Which worlds a run started is read from its readings. Every world
 is the window and floor of each band <reach> names, and the reference's, no more and no fewer. FULL_RUNS (3) such runs
-are enough when no band is new and each of them is at or under the ceiling in every reached band. Otherwise the lower
-bound is taken over PAIRS (10) of them, the first 3 among them, since over 3 it is too wide to find a band just over.
-With fewer, or 4 to 9, nothing is judged. A <full-pool> that does not exist holds none. --missing prints how many more runs
+are enough when each of them is at or under the ceiling (a new band's BAR or entry) in every reached band. Otherwise the
+lower bound is taken over PAIRS (10) of them, the first 3 among them, since over 3 it is too wide to find a band just
+over. With fewer, or 4 to 9, nothing is judged. A <full-pool> that does not exist holds none. --missing prints how many more runs
 are needed, and judges nothing.
 
 <reach> is what tools/cost_reach.py printed for the two trees. Only the bands it calls reached are judged (#2451): the
@@ -295,16 +295,13 @@ def reference_ratios(pool, band):
 
 
 def lacking(branch, reach, every, new):
-    """How many more runs of every world settle the ceiling: up to FULL_RUNS, or to PAIRS when one of those is over or a
-    band is new."""
+    """How many more runs of every world settle the ceiling: up to FULL_RUNS, or to PAIRS when one of those is over."""
     taken = len(every.runs) if every else 0
-    bands = reached_bands(branch, reach, new)
-    settled_by_few = not set(new) & set(bands)
-    if settled_by_few and taken < FULL_RUNS:
+    if taken < FULL_RUNS:
         return FULL_RUNS - taken
-    if settled_by_few and taken == FULL_RUNS and all(
+    if taken == FULL_RUNS and all(
         ratio <= limit_of(band, new)
-        for band in bands
+        for band in reached_bands(branch, reach, new)
         for ratio in reference_ratios(every, band)
     ):
         return 0

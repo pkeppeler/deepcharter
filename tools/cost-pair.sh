@@ -15,8 +15,8 @@
 # The full-list runs (#2516): the absolute ceiling is judged on runs that started every world alone (cost_pair.py's
 # header says why, and how many). So after pairs of a short list come the runs of the branch that the judge says are
 # missing, over every band's window and floor and the reference, about 10 minutes each, into <dir>/full.tsv. It says
-# none when the pairs are such runs and no band is new, or when the pairs cannot be judged anyway. They run in a worktree
-# of the branch sha, so a HEAD that moved meanwhile changes nothing. A LOADED one is dropped and taken again like a pair.
+# none when the pairs are such runs, or when the pairs cannot be judged anyway. They run in a worktree of the branch
+# sha, so a HEAD that moved meanwhile changes nothing. A LOADED one is dropped and taken again like a pair.
 #
 # Worlds: none means the window and floor of each band the change can reach, and always the reference (tall_layer and its
 # floor), in both trees. The reference feeds the absolute ceiling and a new band's bar, and its ratio is printed for every
@@ -24,11 +24,11 @@
 # (exit 2).
 #
 # Both trees of a pair run the same worlds in the same order (#2687): those of the list that both commits'
-# CampaignCostTest names. The rounds turn the order round, and a world's CPU holds leftovers of the one before it, so a
-# world in one tree's run alone moves its neighbours there. A band only the branch names (a new band) is therefore in no
-# pair: the full-list runs above hold it beside the reference, and the judge asks for 10 of them, not 3, about an hour
-# and a half more than the pairs. It needs a clean tree, since they measure the commit. A world the branch no longer
-# names is refused before any build: the judge has no rule for a band that is gone.
+# CampaignCostTest names. The rounds turn the order round, and a world's CPU holds leftovers of the one before it, so
+# a world in one tree's run alone moves its neighbours there. A band only the branch names (a new band) is therefore
+# in no pair: the full-list runs above hold it beside the reference, 3 of them (about half an hour) or 10. It needs a
+# clean tree, since they measure the commit. A world the branch no longer names is refused before any build: the judge
+# has no rule for a band that is gone.
 #
 # The bands (#2451): tools/cost_reach.py works out from both commits' files which bands the change can reach, and its
 # header says how; in doubt, every one. Its answer goes to <dir>/reach, and the judge judges the reached bands and prints

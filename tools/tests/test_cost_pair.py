@@ -273,7 +273,7 @@ class CostPairTest(unittest.TestCase):
         # One dear run of ten is not.
         self.assertFalse(judge(*short, SHORT, full(1.41, *[1.2] * 9))[1])
 
-    def test_a_new_band_is_held_to_its_bar_on_ten_full_list_runs(self):
+    def test_a_new_band_is_held_to_its_bar_on_the_full_list_runs(self):
         # Layer 1 is new, so the pairs hold layer 2 and the reference alone.
         old = [{L2: 0.06, REF: 0.05}] * 10
         pairs = pool("a", old), pool("b", old)
@@ -290,13 +290,15 @@ class CostPairTest(unittest.TestCase):
         lines, over = verdict(*[1.2] * 10)
         self.assertTrue(over)
         self.assertIn("of 1.15x (over)", lines[0])
-        # Three runs under the bar do not settle it, as they do a ceiling: the pairs held ten of it before #2687.
-        for taken in (0, 3, 9):
-            runs = full(*[1.1] * taken) if taken else None
-            self.assertEqual(lacks(*pairs, reach, runs, (L1,)), 10 - taken)
-            with self.assertRaisesRegex(c.Unjudged, f"holds {taken} of the 10 runs"):
-                judge(*pairs, reach, runs, (L1,))
-        self.assertEqual(lacks(*pairs, reach, full(*[1.1] * 10), (L1,)), 0)
+        # Three runs settle it when each is at or under the bar, as they do a ceiling; one over it asks for the ten.
+        lines, over = verdict(1.1, 1.1, 1.14)
+        self.assertFalse(over)
+        self.assertIn("each at most 1.140x of 1.15x (within)", lines[0])
+        for ratios, more in (((), 3), ((1.1, 1.1), 1), ((1.1, 1.1, 1.14), 0), ((1.1, 1.1, 1.16), 7), ((1.1,) * 9, 1)):
+            with self.subTest(ratios=ratios):
+                self.assertEqual(lacks(*pairs, reach, full(*ratios) if ratios else None, (L1,)), more)
+        with self.assertRaisesRegex(c.Unjudged, "holds 3 of the 10 runs"):
+            verdict(1.1, 1.1, 1.16)
 
     def test_a_ceilings_entry_holds_a_new_band_too(self):
         old = [{L2: 0.06, REF: 0.05}] * 10
@@ -425,7 +427,7 @@ class CostPairTest(unittest.TestCase):
             old = write("old", readings("a", [{L2: 0.06, REF: 0.05}] * 10))
             reach.write_text("campaign_layer_1\treached\tnew\ncampaign_layer_2\treached\tany\n", encoding="utf-8")
             ten = write("ten", full(*[1.1] * 10, tree="a").readings)
-            self.assertEqual(run("--missing", old, old, str(reach), absent, L1), (0, "10\n"))
+            self.assertEqual(run("--missing", old, old, str(reach), absent, L1), (0, "3\n"))
             status, out = run(old, old, str(reach), ten, L1)
             self.assertEqual(status, 0)
             self.assertIn("campaign_layer_1: new band", out)
