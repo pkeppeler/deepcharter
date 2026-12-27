@@ -70,6 +70,9 @@ public final class MockPlayer {
     private final EmbeddedChannel channel;
     private final BooleanSupplier ownerDone;
     private final @Nullable GameTestInfo test;
+    /** The test whose tick joined the mock, if one did; it may have no owner all the same. */
+    private final @Nullable GameTestInfo joinedBy = LeftoverGuard.ticking();
+
     private final List<Component> actionBar = new ArrayList<>();
     private final List<Component> chat = new ArrayList<>();
     private final List<Identifier> sounds = new ArrayList<>();
@@ -419,11 +422,21 @@ public final class MockPlayer {
         ticketedLevel = null;
     }
 
-    /** {@link #leave}, once the owner is done. */
+    /** Leaves once its owner is done, or once the test that joined it with no owner has ended, which it fails. */
     void leaveIfFinished() {
         if (ownerDone.getAsBoolean()) {
             leave();
+        } else if (joinedBy != null && joinedBy.isDone()) {
+            if (server.getPlayerList().getPlayer(player().getUUID()) != null) {
+                LeftoverGuard.leftOnline(joinedBy, player().getGameProfile().name());
+            }
+            leave();
         }
+    }
+
+    /** True when nothing would take this player away: joined with no owner, and outside every test's tick. */
+    boolean belongsToNobody() {
+        return ownerDone == MockPlayers.NO_OWNER && joinedBy == null;
     }
 
     /** Disconnect and remove the player, also one that respawned (#698). Safe to call when it has already left. */

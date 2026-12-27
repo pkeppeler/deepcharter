@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.test.support.BlockingLoads;
 import io.github.pkeppeler.deepcharter.test.support.ColumnCost;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.ItemSpawns;
+import io.github.pkeppeler.deepcharter.test.support.LeftoverGuard;
 import io.github.pkeppeler.deepcharter.test.support.PendingSequences;
 import io.github.pkeppeler.deepcharter.test.support.PendingWork;
 import io.github.pkeppeler.deepcharter.test.support.SlowTests;
@@ -68,6 +69,7 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
         deepcharter$ticking = true;
         AbsoluteWrites.enter((GameTestInfo) (Object) this);
         TownBayGuard.enter((GameTestInfo) (Object) this);
+        LeftoverGuard.enter((GameTestInfo) (Object) this);
     }
 
     /**
@@ -89,6 +91,7 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
         deepcharter$ticking = false;
         AbsoluteWrites.exit();
         TownBayGuard.exit();
+        LeftoverGuard.exit((GameTestInfo) (Object) this);
         SlowTests.tick((GameTestInfo) (Object) this, System.nanoTime() - deepcharter$tickStartNanos);
     }
 
