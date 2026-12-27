@@ -219,7 +219,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                                 .isPresent());
         aimAtWhatIsRefused(context);
         require(says(context, "NO FLOOR WITHIN 30 M"), "the panel names the water's reach: " + panel(context));
-        require(says(context, "Under water: aim nearer"), "the panel says why it is short: " + panel(context));
+        require(says(context, "Water slows it: aim nearer"), "the panel says why it is short: " + panel(context));
         context.takeScreenshot("operator-launcher-under-water-out-of-reach");
 
         context.runOnClient(client -> {

@@ -133,8 +133,7 @@ public final class ChargeLauncher {
             this(at, strikes, refusal, false);
         }
 
-        /* ** Whether water is what a refusal for reach comes of, so that it names the water; {@code reach} is the
-        /* shot's. */
+        /** Whether a refusal for reach comes of water, so that its line names it; {@code reach} is the shot's. */
         public boolean waterStopped(long reach) {
             return refusal.filter(why -> why.forReach() && (slowed || why.cutByWater(reach)))
                     .isPresent();
