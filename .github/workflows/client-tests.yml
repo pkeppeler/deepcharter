@@ -171,11 +171,10 @@ jobs:
       - uses: ./.github/actions/setup-python-uv
       - env:
           GITHUB_TOKEN: ${{ github.token }}
-        # No delay: a shard sets up in about 45 s, and without Error Prone the gametest step and the upload take about
-        # 40 (#2681), so a shard released at the step's end hardly idles in its own five minutes. With Error Prone they
-        # took up to 128 s, and 20 s of delay trimmed the idling. Budget: about 20 s of setup (checkout, merge, Python)
-        # + 210 s of wait + about 5 s of teardown = 235 s of the 300 s limit, so a stalled compile ends here with
-        # ci_await.py's message, not a silent kill.
+        # No delay: a shard sets up in about 45 s, and the gametest step and the upload take about 40 (#2681), so a
+        # shard released at the step's end hardly idles in its own five minutes. Budget: about 20 s of setup (checkout,
+        # merge, Python) + 210 s of wait + about 5 s of teardown = 235 s of the 300 s limit, so a stalled compile ends
+        # here with ci_await.py's message, not a silent kill.
         run: tools/py tools/ci_await.py step client-compile "Compile main and client" --timeout 210 --delay 0
 
   # The suite runs as CLIENT_SHARDS parallel jobs, each its own runner and Minecraft client. Each takes the

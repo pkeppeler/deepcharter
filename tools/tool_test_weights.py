@@ -74,10 +74,13 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if args.command == "run":
         return run(args.modules)
-    if short := [names[0] for names in args.runs if len(names) < 2]:
-        parser.error(f"--run {short[0]} names no log")
+    if bare := [label for label, *paths in args.runs if not paths]:
+        parser.error(f"--run {bare[0]} names no log")
+    log_paths = [Path(log) for _, *paths in args.runs for log in paths]
+    if absent := [str(path) for path in log_paths if not path.is_file()]:
+        parser.error(f"no log file at {', '.join(absent)}")
     files = [path.name for pattern in ci_tool_parts.KINDS.values() for path in sorted(ci_tool_parts.TESTS.glob(pattern))]
-    logs = [Path(log).read_text(errors="replace") for _, *paths in args.runs for log in paths]
+    logs = [path.read_text(errors="replace") for path in log_paths]
     weights = measured(logs, files)
     lines = "".join(f"{name} {seconds}\n" for name, seconds in weights.items())
     args.out.write_text(HEADER.format(runs="\n".join(f"# {label}" for label, *_ in args.runs)) + lines)

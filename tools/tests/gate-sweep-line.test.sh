@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests the `nothing swept` body line (#2594) of check_gate_sweep (tools/lib/pr-body-checks.sh), over real git: a bare "origin"
 # with refs/pull/7/head, a clone and PR branches. The gate judges for itself whether each gate file can be swept, on the head
-# merged with main. A stub gh answers the compare. The tool's side is gate-sweep-run.test.sh, the swept line merge-pr.test.sh.
+# merged with main. A stub gh answers the compare. The tool's side is gate-sweep-run.test.sh, the swept line merge-pr-lines.test.sh.
 # Never talks to GitHub.
 # Usage: tools/tests/gate-sweep-line.test.sh
 set -euo pipefail

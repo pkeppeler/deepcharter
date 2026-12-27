@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests tools/merge-pr.sh and tools/mark-review-passed.sh with stub gh/git/uv executables on PATH: the lines a PR body owes
-# (gate sweep, cost pair, balance, money), the preflight, and mark-review-passed.sh's own cases.
+# (gate sweep, cost pair, balance, money), the preflight, the needs-signoff label and mark-review-passed.sh's own cases.
 # Usage: tools/tests/merge-pr-lines.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null

@@ -35,6 +35,15 @@ class ToolTestWeightsTest(unittest.TestCase):
             self.assertIn("no log has the seconds of ", said)
             self.assertFalse(out.exists())
 
+    def test_a_log_that_is_not_there_is_a_usage_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log, out = Path(tmp) / "gone.log", Path(tmp) / "weights.txt"
+            code, said = tool("write", "--out", str(out), "--run", "1 (abc)", str(log))
+            self.assertEqual(2, code, said)
+            self.assertIn(f"no log file at {log}", said)
+            self.assertNotIn("Traceback", said)
+            self.assertFalse(out.exists())
+
     def test_the_written_file_holds_every_test_file_as_the_split_reads_it(self):
         names = sorted(path.name for pattern in ci_tool_parts.KINDS.values() for path in ci_tool_parts.TESTS.glob(pattern))
         with tempfile.TemporaryDirectory() as tmp:

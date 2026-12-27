@@ -70,6 +70,8 @@ GitHub's usage-limits table allows 20 concurrent jobs on the Free plan, 40 on Pr
 
 A batch holds about 20 of the 40 and a PR run 9 to 17, so a batch leaves room for one to two PR runs, and a batch CI takes about 15 minutes (three waves of five-minute client shards). Were the plan Free (20), one batch fills it and the rest queue.
 
+Since 2026-12-27 (#2681) there are 15 tool parts, not 9: about 15 jobs at once for a push of docs or tools only, and about 23 for one class changed.
+
 ## Why
 
 - Over-approximating by name is conservative where it matters. A class that uses another through a string, a registry id or a mixin target is not seen, which is why mixins, data and lang resources run everything; Java code that names what it uses is. Every PR still passes the full suites once, in the batch, before it lands, so a miss costs a red batch and a split, not a broken `main`.
@@ -85,5 +87,5 @@ A batch holds about 20 of the 40 and a PR run 9 to 17, so a batch leaves room fo
 ## Consequences
 
 - A PR's review and CI feedback take the PR tier (a few jobs); landing takes a batch's full CI. The queue (`tools/merge-queue.sh`) stops on `[pr-tier]` and names `merge-batch.sh`.
-- The mapping, the count and the gate rules have tests (`test_ci_affected.py`, `merge-pr.test.sh`, `merge-batch.test.sh`), and the planner's shard arithmetic is the same mirror `test_ci_budget.py` checks the full counts with.
+- The mapping, the count and the gate rules have tests (`test_ci_affected.py`, `merge-pr*.test.sh`, `merge-batch.test.sh`), and the planner's shard arithmetic is the same mirror `test_ci_budget.py` checks the full counts with.
 - A batch PR is the only run that exercises the full matrix on most days, so a break in the full tier (a shard count too small, a class over the budget) shows there first; `test_ci_budget.py` runs on every PR for that reason.

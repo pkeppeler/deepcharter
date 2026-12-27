@@ -579,6 +579,6 @@ jobs:
           path: ${{ runner.temp }}/shard-main
       - run: .ci-main/tools/ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$PARTS"
         env:
-          # Nine parts, and the three gate-check jobs when the plan ran them.
+          # The 15 parts, and the three gate-check jobs when the plan ran them.
           PARTS: ${{ needs.plan.outputs.build-needed == 'true' && '18' || '15' }}
           SHARD_KIND: tool

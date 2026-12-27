@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests tools/merge-pr.sh and tools/mark-review-passed.sh with stub gh/git/uv executables on PATH: the build's jobs, the merge
-# itself and its roadmap, a carried review pass, --check and the needs-signoff and px-reviewed labels.
+# itself and its roadmap, a carried review pass, --check and the px-reviewed label.
 # Usage: tools/tests/merge-pr-build.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null
