@@ -251,7 +251,7 @@ SHORTEST_RULE = 60
 # On a line of the item itself. Both items of a pair need it, so that a third copy still fails.
 SAME_RULE_OK = re.compile(r"<!--\s*same-rule-ok:\s*(?!-->)\S")
 LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.*)")
-ITEM_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)")
+ITEM_FENCE = re.compile(r"^[ \t]*((?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)")
 
 
 @dataclass(eq=False)  # an item equals only itself
@@ -267,15 +267,16 @@ def outside_fences(text):
     """([(number, line)] outside code fences, the line number of a fence that is never closed, or None).
 
     As in CommonMark, a fence is closed by its own mark, at least as long, with nothing after it, and a line of
-    backticks with another backtick further on is inline code.
+    backticks with another backtick further on is inline code. A fence may open after a list marker, and a line with
+    one closes none.
     """
     lines = []
     mark, opened = "", None
     for number, line in enumerate(text.splitlines(), 1):
         fenced = ITEM_FENCE.match(line)
-        ticks, rest = fenced.groups() if fenced else ("", "")
+        marker, ticks, rest = fenced.groups() if fenced else (None, "", "")
         if opened:
-            if ticks.startswith(mark) and not rest.strip():
+            if not marker and ticks.startswith(mark) and not rest.strip():
                 opened = None
         elif ticks and not (ticks.startswith("`") and "`" in rest):
             mark, opened = ticks, number
@@ -426,9 +427,13 @@ class RulesWrittenOnce(unittest.TestCase):
             self.assertEqual(1, len(self.places(a=before + pair)), before)
         for inside in (f"```\n```java\n{pair}```\n", f"~~~\n```\n{pair}~~~\n"):
             self.assertEqual([], self.places(a=inside), inside)
+        fenced_item = "- ```\n  code\n  ```\n"
+        self.assertEqual(1, len(self.places(a=fenced_item + pair)))
+        self.assertEqual([], self.places(a=f"```\n- ```\n{pair}```\n"))
 
     def test_an_unclosed_fence_is_named_with_the_line_that_opened_it(self):
         self.assertEqual(["a:2"], left_open({"a": f"# A\n```\n- {RULE}\n", "b": "```\nx\n```\n"}))
+        self.assertEqual([], left_open({"a": "- ```\n  code\n  ```\n", "b": "```\n1. ```\n```\n"}))
 
     def test_an_exemption_needs_a_reason_on_both_items(self):
         marked = f"- {RULE} <!-- same-rule-ok: each prompt is read alone -->\n"
