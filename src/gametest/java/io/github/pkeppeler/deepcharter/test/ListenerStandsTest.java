@@ -181,23 +181,31 @@ public class ListenerStandsTest {
                     });
         }
         sequence.thenExecute(() -> {
-                    // One is blown up, and nobody else comes to its place.
+                    // One is blown up, and none comes to its place, though by every other rule one may.
                     Set<BlockPos> last = seen.getOrDefault(Zones.count(LAYER) - 1, Set.of());
-                    expect(helper, last.size() >= 3, "the test needs three that stand, there are %s", last);
-                    broken[0] = last.stream().skip(1).findFirst().orElseThrow();
-                    AABB round = AABB.ofSize(Vec3.atCenterOf(broken[0]), 1, 1, 1);
-                    PodCharge.hurtCreatures(level, round, 4);
-                    PodCharge.hurtCreatures(level, round, 4);
+                    for (BlockPos pos : last) {
+                        AABB round = AABB.ofSize(Vec3.atCenterOf(pos), 1, 1, 1);
+                        PodCharge.hurtCreatures(level, round, 4);
+                        PodCharge.hurtCreatures(level, round, 4);
+                        if (Listeners.mayStand(level, pos)) {
+                            broken[0] = pos;
+                            break;
+                        }
+                    }
+                    expect(helper, broken[0] != null, "one may stand again at none of %s", last);
                 })
                 .thenIdle(100)
                 .thenExecute(() -> {
+                    expect(helper, Listeners.mayStand(level, broken[0]), "one may still stand at %s", broken[0]);
                     expect(
                             helper,
                             !standing(level).contains(broken[0]),
                             "one stands again at %s, where one has just been broken",
                             broken[0]);
                     // Somebody builds beside one of the last zone's while everybody is away.
-                    Set<BlockPos> last = seen.getOrDefault(Zones.count(LAYER) - 1, Set.of());
+                    Set<BlockPos> last = standing(level);
+                    last.retainAll(seen.getOrDefault(Zones.count(LAYER) - 1, Set.of()));
+                    expect(helper, last.size() >= 2, "the test needs two that stand, there are %s", last);
                     built[0] = last.iterator().next();
                     mock.teleportTo(level, middle(0, TestLayers.worldY(4, 60)), 0f, 0f);
                     level.setBlock(
