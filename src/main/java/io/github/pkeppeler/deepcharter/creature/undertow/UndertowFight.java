@@ -65,11 +65,6 @@ final class UndertowFight {
     private static final int FLOW_TICKS = 5;
     /** Ticks a draw goes on with nothing in it to carry. */
     private static final int IDLE_DRAW_TICKS = 60;
-    /**
-     * Ticks in vain that a tick of pulling at a pod makes good. Not all of them: a drill lets go for a moment between
-     * two slabs, and that is no catch.
-     */
-    private static final int PULL_PAYS = 6;
     /** Ticks it lies on a decoy before the decoy is silent. */
     private static final int LURE_TICKS = 160;
     /** Ticks between two lines that say why it only circles: rock hides every pod. The first comes after a sixth. */
@@ -133,7 +128,7 @@ final class UndertowFight {
     /** Where the water goes to, or comes from. */
     private Vec3 mouth = Vec3.ZERO;
 
-    /** Ticks it has circled and drawn in vain: each tick in which its water carries a pod takes some off. */
+    /** Ticks it has circled and drawn since its water last carried a pod: a draw that carried none is in vain too. */
     private int vain;
     /** The pod it swims round. */
     private @Nullable UUID hunted;
@@ -519,7 +514,7 @@ final class UndertowFight {
                 take(level, pod);
                 return;
             }
-            vain = Math.max(0, vain - PULL_PAYS);
+            vain = 0;
             if (carry(level, pod, flow)) {
                 // It sees the mouth over the lip of a hollow, such as a charge's: the water lifts it out as it falls.
                 carry(level, pod, new Vec3(0, LIFT, 0));
