@@ -194,6 +194,11 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             ClientChecks.requireNone(
                     "the brickworks line of " + track.id() + at,
                     context.computeOnClient(client -> needsPowerProblem(screen)));
+            if (track == ComponentTrack.BRICK_RACK) {
+                ClientChecks.requireNone(
+                        "the spoil hopper line of " + track.id() + at,
+                        context.computeOnClient(client -> hopperNeedProblem(screen)));
+            }
         }
     }
 
@@ -234,6 +239,18 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             }
         }
         return Optional.empty();
+    }
+
+    /** The slag rack's need of a spoil hopper stands over the tier rows too, as it did not under them (#2630). */
+    private static Optional<String> hopperNeedProblem(UpgradeScreen screen) {
+        DrawnText.Drawn line = DrawnText.of(screen).stream()
+                .filter(text -> text.text().startsWith("BRICK NEEDS"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no line says brick needs a spoil hopper"));
+        return tierRows(screen).stream()
+                .filter(row -> line.box().y() + line.box().height() > row.getY())
+                .findFirst()
+                .map(row -> "the line at " + line.box() + " is not over the row at y " + row.getY());
     }
 
     private static UpgradeScreen openUpgrade(ClientGameTestContext context, int[] size, List<UpgradeView.Slot> slots) {

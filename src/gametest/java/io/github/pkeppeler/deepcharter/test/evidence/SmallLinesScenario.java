@@ -34,7 +34,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.LauncherScene;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
-import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -53,8 +52,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -219,13 +216,7 @@ public class SmallLinesScenario extends EvidenceScenario {
             ClientChecks.require(
                     PodSeats.swap(pod, player) == PodSeats.Swap.TO_LAUNCHER, "the player should take the launcher");
             player.getInventory().setItem(0, new ItemStack(RepairRegistry.item(Consumable.THROWN_DECOY)));
-            // A pit of water ahead of the pod, deeper than the launcher reaches.
-            RoomCarver.carve(
-                    world.overworld(),
-                    new BlockPos(LauncherScene.X - 2, LauncherScene.FLOOR_Y - 60, LauncherScene.Z + 4),
-                    new BlockPos(LauncherScene.X + 2, LauncherScene.FLOOR_Y - 1, LauncherScene.Z + 10),
-                    Blocks.WATER.defaultBlockState(),
-                    Block.UPDATE_CLIENTS);
+            LauncherScene.sinkPit(world.overworld());
         });
         ClientWait.until(
                 context,

@@ -13,6 +13,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -93,6 +94,30 @@ public final class LauncherScene {
                 Z + AHEAD + PAST_THE_WALL + 1,
                 Blocks.STONE);
         fillHall(level, Blocks.WATER);
+    }
+
+    /** Sinks a pit of water ahead of the pod, deeper than the launcher reaches: a dry muzzle's shot into water. */
+    public static void sinkPit(ServerLevel level) {
+        RoomCarver.carve(level, pitFrom(), pitTo(), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    /** Takes the pit of {@link #sinkPit} out again, its top closed with {@code floor}. */
+    public static void fillPit(ServerLevel level, BlockState floor) {
+        RoomCarver.carve(level, pitFrom(), pitTo(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        RoomCarver.carve(level, pitFrom().atY(pitTo().getY()), pitTo(), floor, Block.UPDATE_CLIENTS);
+    }
+
+    /** A block of the floor the pit of {@link #sinkPit} goes through. */
+    public static BlockPos pitMouth() {
+        return pitTo();
+    }
+
+    private static BlockPos pitFrom() {
+        return new BlockPos(X - 2, FLOOR_Y - 60, Z + 4);
+    }
+
+    private static BlockPos pitTo() {
+        return new BlockPos(X + 2, FLOOR_Y - 1, Z + 10);
     }
 
     /** Lets the water of {@link #flood} out. */
