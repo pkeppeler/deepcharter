@@ -22,7 +22,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public class TravelStudyTest {
     private static final String LEGS = System.getenv("DEEPCHARTER_TRAVEL");
-    private static final int VIEW = 10;
+    private static final int VIEW =
+            Integer.parseInt(System.getenv().getOrDefault("DEEPCHARTER_TRAVEL_VIEW", "10"));
     /** The middle of layer 1. A column is made whole, so the row changes nothing it costs. */
     private static final int ROW = CampaignBands.LAYER_1.minY() + CampaignBands.LAYER_1.height() / 2;
 
