@@ -345,9 +345,9 @@ final class UndertowFight {
     /**
      * It has swum round one pod in vain: behind rock, at its drill, or gone at each draw. True when it turns to another
      * that its water can reach, each in its turn: one that it has not passed over yet, else the one it passed over the
-     * longest ago. It then circles as long as before any draw. One that is in reach keeps its turn until it has lain
-     * down to draw it once, or has swum all round it. With no other in reach it swims on as it does round a lone pod, and
-     * looks again soon.
+     * longest ago. It then circles as long as before any draw. One in reach keeps its turn until it has lain down to
+     * draw it once, or has looked from all round it. With no other in reach it swims on as it does round a lone pod,
+     * and looks again soon.
      */
     private boolean turns(ServerLevel level, List<PodEntity> pods) {
         vain = UndertowTuning.DEFAULT.circleTicks();
