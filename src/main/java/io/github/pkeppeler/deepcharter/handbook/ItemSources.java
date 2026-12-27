@@ -144,6 +144,7 @@ public final class ItemSources {
         JsonObject object = json.getAsJsonObject();
         String type = string(object, "type");
         if (ITEM_ENTRY.equals(type)) {
+            // registry-lookup: a loot table names the item
             id(object, "name").flatMap(BuiltInRegistries.ITEM::getOptional).ifPresent(contents.items()::add);
         } else if (TAG_ENTRY.equals(type)) {
             id(object, "name").ifPresent(id -> contents.tags().add(TagKey.create(Registries.ITEM, id)));

@@ -34,5 +34,5 @@ src/main/java/io/github/pkeppeler/deepcharter/pod/Serials.java  ProspectorWrecks
 src/main/java/io/github/pkeppeler/deepcharter/sound/ambience/AmbienceRegistry.java  a block holder: the plan sets the horn and clock blocks
 src/main/java/io/github/pkeppeler/deepcharter/sound/phonograph/PhonographRegistry.java  a block holder: ProspectorWrecks sets the wreck's phonograph
 src/main/java/io/github/pkeppeler/deepcharter/surface/GiantFungusBlocks.java  a block holder and its state properties, read by GiantFungus
-src/main/java/io/github/pkeppeler/deepcharter/surface/SurfaceBlocks.java  a block holder: ClaimShaftFeature sets the cache and salvage crate
+src/main/java/io/github/pkeppeler/deepcharter/surface/SurfaceBlocks.java  a block holder: the surface's and the claim's features read its blocks, for their states
 src/main/java/io/github/pkeppeler/deepcharter/texture/TextureProperties.java  a block state property, read as a key

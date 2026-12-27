@@ -2,13 +2,13 @@ package io.github.pkeppeler.deepcharter.scanner;
 
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Tally;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -41,10 +41,7 @@ public record EchoedBlocks(BlockGetter inner, Set<BlockPos> echoes, BlockState e
         Set<BlockPos> cells = tallyCells(level, pod);
         return cells.isEmpty()
                 ? level
-                : new EchoedBlocks(
-                        level,
-                        cells,
-                        BuiltInRegistries.BLOCK.getValue(TALLY_ORE.blockId()).defaultBlockState());
+                : new EchoedBlocks(level, cells, OreRegistry.block(TALLY_ORE).defaultBlockState());
     }
 
     /** The cells where a Tally echoes on {@code pod}'s scanner: each reads as an ore that is not there. */
