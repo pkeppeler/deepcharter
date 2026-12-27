@@ -15,7 +15,9 @@ class HandbookDrillsTest(unittest.TestCase):
         lang = json.loads((ROOT / "src/lang/en_us/handbook.json").read_text(encoding="utf-8"))
         items = json.loads((ROOT / "src/lang/en_us/repair.json").read_text(encoding="utf-8"))
         words = " ".join(items[f"item.deepcharter.{drill}"] for drill in ("hand_drill", "rock_drill")).lower().split()
-        pages = [text.lower() for key, text in lang.items() if key.startswith(CHAPTER)]
+        pages: list[str] = []
+        while (text := lang.get(f"{CHAPTER}{len(pages) + 1}")) is not None:
+            pages.append(text.lower())
         self.assertTrue(any(all(word in page for word in words) for page in pages), f"no page of staying_safe has all of {words}")
 
 

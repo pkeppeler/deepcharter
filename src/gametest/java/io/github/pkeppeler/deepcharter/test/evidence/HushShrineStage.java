@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The Badger's shrine in the real Quiet, as the scenarios of its fight stage and record it ({@link HushScenario},
- * {@link HushCutFreeScenario}, {@link HushRipplesScenario}).
+ * {@link HushCutFreeScenario}).
  */
 final class HushShrineStage {
     private static final int SETTLE_TICKS = 60;

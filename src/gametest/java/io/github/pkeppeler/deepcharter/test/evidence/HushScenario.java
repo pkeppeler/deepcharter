@@ -36,7 +36,7 @@ public class HushScenario extends EvidenceScenario {
     /** Where the Prospector waits, blocks east of the wreck, under the bore. */
     static final int POD_EAST = 7;
     /** Blocks the flat ground before the shrine reaches south, and west of its middle. */
-    static final int APRON = 10;
+    private static final int APRON = 10;
 
     @Override
     protected String name() {

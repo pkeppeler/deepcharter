@@ -1,7 +1,6 @@
 """The client action's "Client heap peak" step: a GC log with no line it looks for is a result, a log it cannot read is not (#2680).
 
-It runs the step's own script, under the flags GitHub gives `shell: bash`. With no full collection in the log, the step once
-failed every job that had passed its tests.
+It runs the step's own script, under the flags GitHub gives `shell: bash`.
 """
 import os
 import re
@@ -17,7 +16,7 @@ FULL = "[2s] GC(1) Pause Full (System.gc()) 300M->80M(1024M) 90ms\n"
 
 
 def step_script() -> str:
-    found = re.search(r"\n    - name: Client heap peak\n(?:      [^\n]*\n)*?      run: \|\n((?:        [^\n]*\n)+)", ACTION.read_text(encoding="utf-8"))
+    found = re.search(r"\n    - name: Client heap peak\n(?:      [^\n]*\n)*?      run: \|\n((?:(?:        [^\n]*)?\n)+)", ACTION.read_text(encoding="utf-8"))
     assert found, f"{ACTION} has no 'Client heap peak' step with a run block"
     return textwrap.dedent(found[1])
 
