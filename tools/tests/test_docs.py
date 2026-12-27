@@ -1,14 +1,17 @@
-"""Docs gate: no docs/**/*.md file repeats a heading under the same parent, no markdown link points at a file that
-is gone, and every version the README and docs/PLAYING.md quote matches the build.
+"""Docs gate: no docs/**/*.md file repeats a heading under the same parent, no rule under .claude/ is written twice, no
+markdown link points at a file that is gone, and every version the README and docs/PLAYING.md quote matches the build.
 
 A heading is a duplicate when the same text appears at the same level with the same chain of ancestor headings, so a repeated
 sub-heading such as "Knobs" under two different sections is fine, and a section pasted twice (the corruption this guards against)
 is not. Headings inside fenced code blocks do not count.
 """
+import difflib
+import itertools
 import os
 import re
 import tempfile
 import unittest
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -237,6 +240,206 @@ class DocVersions(unittest.TestCase):
         current = build_versions(ROOT)
         for key in CURRENT_FIXTURE:
             self.assertTrue(current.get(key), f"{key} not found in the build files; the docs gate cannot read it")
+
+
+# A list item under .claude/ is a rule, and two copies of a rule drift apart (#2632). The ratio is difflib's over words, so
+# wrapping, punctuation and case do not count; over characters the real tree takes minutes. One word changed in an item of
+# four words or more gives 0.75 or more. The closest pair of different rules on main gave 0.67 (the two `diff-stills`
+# compare lines, in SKILL.md and evidence.md of the conventions skill) on 2026-12-27.
+SAME_RULE_RATIO = 0.7
+SHORTEST_RULE = 60
+# On a line of the item itself. Both items of a pair need it, so that a third copy still fails.
+SAME_RULE_OK = re.compile(r"<!--\s*same-rule-ok:\s*(?!-->)\S")
+LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.*)")
+ITEM_FENCE = re.compile(r"^[ \t]*((?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)")
+
+
+@dataclass(eq=False)  # an item equals only itself
+class Item:
+    indent: int
+    line: int
+    ancestors: tuple["Item", ...]  # the items it is nested under, outermost first
+    own: list[str] = field(default_factory=list)  # its first line and wrapped lines
+    whole: list[str] = field(default_factory=list)  # own, plus everything nested under it
+
+
+def outside_fences(text):
+    """([(number, line)] outside code fences, the line number of a fence that is never closed, or None).
+
+    As in CommonMark, a fence is closed by its own mark, at least as long, with nothing after it, and a line of
+    backticks with another backtick further on is inline code. A fence may open after a list marker, and a line with
+    one closes none.
+    """
+    lines = []
+    mark, opened = "", None
+    for number, line in enumerate(text.splitlines(), 1):
+        fenced = ITEM_FENCE.match(line)
+        marker, ticks, rest = fenced.groups() if fenced else (None, "", "")
+        if opened:
+            if not marker and ticks.startswith(mark) and not rest.strip():
+                opened = None
+        elif ticks and not (ticks.startswith("`") and "`" in rest):
+            mark, opened = ticks, number
+        else:
+            lines.append((number, line))
+    return lines, opened
+
+
+def left_open(files):
+    """The "name:line" of each code fence in `files`, {name: markdown}, that is never closed and so hides what follows."""
+    return [f"{name}:{opened}" for name, text in files.items() if (opened := outside_fences(text)[1])]
+
+
+def list_items(text):
+    """Each list item outside code blocks, with its wrapped lines and nested text."""
+    found = []
+    open_items = []
+    blank = False
+    for number, line in outside_fences(text)[0]:
+        if not line.strip():
+            blank = True
+            continue
+        indent = len(line) - len(line.lstrip())
+        marker = LIST_ITEM.match(line)
+        after_blank, blank = blank, False
+        # An unindented line straight after an item, with no blank between, still belongs to it (a lazy continuation).
+        if marker or after_blank or line.startswith(("#", "|", ">")):
+            while open_items and indent <= open_items[-1].indent:
+                open_items.pop()
+        if marker and (open_items or indent < 4):  # indented four or more outside a list is a code block
+            item = Item(indent, number, tuple(open_items))
+            open_items.append(item)
+            found.append(item)
+        if open_items:
+            body = marker.group(1) if marker else line.strip()
+            open_items[-1].own.append(body)
+            for item in open_items:
+                item.whole.append(body)
+    return found
+
+
+def plain(lines):
+    """The text as a reader sees it: no link targets, bold or comments, and one space between words."""
+    text = re.sub(r"<!--.*?-->", "", " ".join(lines))
+    text = re.sub(r"\]\([^)]*\)", "]", text).replace("**", "").replace("__", "")
+    return " ".join(text.split())
+
+
+def rules_written_twice(files):
+    """((name, line, text), (name, line, text)) for each near-identical pair of list items in `files`, {name: markdown}.
+
+    An item is compared as a whole and by its own lines, so that a copy of an item that has nested items is found too.
+    """
+    forms = []  # (words, text, name, item, exempt)
+    for name, source in files.items():
+        for item in list_items(source):
+            exempt = bool(SAME_RULE_OK.search(" ".join(item.own)))
+            for text in {plain(item.whole), plain(item.own)}:
+                if len(text) >= SHORTEST_RULE:
+                    forms.append((re.findall(r"\w+", text.lower()), text, name, item, exempt))
+    # Shortest first: ratio is at most 2 * shorter / (both), so once one longer item is too long, all the rest are.
+    forms.sort(key=lambda form: (len(form[0]), form[2], form[3].line, form[1]))
+    found = {}
+    matcher = difflib.SequenceMatcher(None, autojunk=False)
+    for index, (words, text, name, item, exempt) in enumerate(forms):
+        matcher.set_seq2(words)
+        for other_words, other_text, other_name, other, other_exempt in itertools.islice(forms, index + 1, None):
+            if 2 * len(words) <= SAME_RULE_RATIO * (len(words) + len(other_words)):
+                break
+            if item is other or item in other.ancestors or other in item.ancestors or (exempt and other_exempt):
+                continue
+            matcher.set_seq1(other_words)
+            if matcher.quick_ratio() > SAME_RULE_RATIO and matcher.ratio() > SAME_RULE_RATIO:
+                first, second = sorted([(name, item.line, text), (other_name, other.line, other_text)])
+                found.setdefault((first[:2], second[:2]), (first, second))
+    return [found[key] for key in sorted(found)]
+
+
+def same_rule_message(pairs):
+    return "\n".join(
+        f"{a}:{i} and {b}:{j} say nearly the same thing; keep one, reword the one that "
+        f"means something else, or end both with <!-- same-rule-ok: reason -->\n"
+        f"    {a}:{i}: {first[:100]}\n    {b}:{j}: {second[:100]}"
+        for (a, i, first), (b, j, second) in pairs
+    )
+
+
+def claude_markdown():
+    return {
+        path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8")
+        for path in tracked_markdown()
+        if path.is_relative_to(ROOT / ".claude")
+    }
+
+
+RULE = "A terminal action that spends does everything that can throw or refuse before the spend."
+CHANGED = RULE.replace("throw", "fail")
+
+
+class RulesWrittenOnce(unittest.TestCase):
+    def places(self, **files):
+        return [(a[:2], b[:2]) for a, b in rules_written_twice(files)]
+
+    def test_no_rule_under_claude_is_written_twice(self):
+        files = claude_markdown()
+        self.assertGreater(len(files), 5, "the .claude markdown files were not found")
+        pairs = rules_written_twice(files)
+        self.assertFalse(pairs, "\n" + same_rule_message(pairs))
+
+    def test_no_code_fence_under_claude_is_left_open(self):
+        self.assertEqual([], left_open(claude_markdown()), "a code fence is never closed: no rule after it is compared")
+
+    def test_one_word_changed_is_caught_in_one_file_and_across_two(self):
+        self.assertEqual([(("a", 1), ("a", 3))], self.places(a=f"- {RULE}\n- Short.\n- {CHANGED}\n"))
+        self.assertEqual([(("a", 1), ("b", 3))], self.places(a=f"- {RULE}\n", b=f"# B\n\n1. {CHANGED}\n"))
+
+    def test_the_message_names_both_places_and_both_texts(self):
+        message = same_rule_message(rules_written_twice({"a.md": f"- {RULE}\n", "b.md": f"- {CHANGED}\n"}))
+        for part in ("a.md:1", "b.md:1", "can throw or refuse", "can fail or refuse"):
+            self.assertIn(part, message)
+
+    def test_wrapping_bold_and_link_targets_hide_nothing(self):
+        one = "- **Never gate** cleanup on an entity query, as [the rules](m2-rules.md) say of loaded chunks.\n"
+        two = "- Never gate cleanup on an\n  entity query, as [the rules](../x/other.md#y) say\nof loaded chunks.\n"
+        self.assertEqual([(("a", 1), ("a", 2))], self.places(a=one + two))
+
+    def test_nested_text_counts_and_a_parent_is_not_compared_with_its_child(self):
+        nested = f"- What the hangar terminal owes a crew when its sale cannot go through, by case:\n  - {RULE}\n"
+        self.assertEqual([], self.places(a=nested))
+        self.assertEqual([(("a", 2), ("b", 1))], self.places(a=nested, b=f"- {CHANGED}\n"))
+
+    def test_a_copy_of_an_item_that_has_nested_items_is_caught(self):
+        parent = f"- {RULE}\n  - The exception is a refund, which the hangar pays after the tug has been returned to it.\n"
+        self.assertEqual([(("a", 1), ("b", 1))], self.places(a=parent, b=f"- {CHANGED}\n"))
+
+    def test_short_items_code_blocks_and_a_shared_form_pass(self):
+        short = "- Load `x` when writing code.\n"
+        fenced = f"```\n- {RULE}\n```\n  ~~~\n- {RULE}\n  ~~~\n\n    - {RULE}\n"
+        form = (
+            "- Load `designing-mechanics` when a hazard, gap or friction could be turned into gameplay.\n"
+            "- Load `player-experience` when reviewing the player-visible changes of a gameplay pull request.\n"
+        )
+        self.assertEqual([], self.places(a=short + short + f"- {RULE}\n\n" + fenced, b=form))
+
+    def test_a_fence_closes_only_on_its_own_mark_with_nothing_after_it(self):
+        pair = f"- {RULE}\n- {CHANGED}\n"
+        for before in ("````\n```\n````\n", "```code``` is inline.\n"):
+            self.assertEqual(1, len(self.places(a=before + pair)), before)
+        for inside in (f"```\n```java\n{pair}```\n", f"~~~\n```\n{pair}~~~\n"):
+            self.assertEqual([], self.places(a=inside), inside)
+        fenced_item = "- ```\n  code\n  ```\n"
+        self.assertEqual(1, len(self.places(a=fenced_item + pair)))
+        self.assertEqual([], self.places(a=f"```\n- ```\n{pair}```\n"))
+
+    def test_an_unclosed_fence_is_named_with_the_line_that_opened_it(self):
+        self.assertEqual(["a:2"], left_open({"a": f"# A\n```\n- {RULE}\n", "b": "```\nx\n```\n"}))
+        self.assertEqual([], left_open({"a": "- ```\n  code\n  ```\n", "b": "```\n1. ```\n```\n"}))
+
+    def test_an_exemption_needs_a_reason_on_both_items(self):
+        marked = f"- {RULE} <!-- same-rule-ok: each prompt is read alone -->\n"
+        self.assertEqual([], self.places(a=marked, b=marked))
+        self.assertEqual(1, len(self.places(a=marked, b=f"- {RULE}\n")))
+        self.assertEqual(1, len(self.places(a=f"- {RULE} <!-- same-rule-ok: -->\n", b=marked)))
 
 
 class DocHeadings(unittest.TestCase):

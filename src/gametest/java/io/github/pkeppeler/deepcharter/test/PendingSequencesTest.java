@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.test.mixin.GameTestInfoErrorAccess;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.PendingSequences;
 import io.github.pkeppeler.deepcharter.test.support.SequenceProgress;
+import io.github.pkeppeler.deepcharter.test.support.Subjects;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -92,7 +93,7 @@ public class PendingSequencesTest {
     }
 
     /** The runner's own hook, end to end: nothing here calls the verdict, so only the hook can fail the subject. */
-    @GameTest(environment = ENVIRONMENT)
+    @GameTest(maxTicks = Subjects.MAX_TICKS, environment = ENVIRONMENT)
     public void theRunnerFailsASuccessWithAnUnfinishedSequence(GameTestHelper helper) {
         expectRunnerFailure(helper, SUBJECT);
     }
@@ -108,30 +109,21 @@ public class PendingSequencesTest {
         helper.runAfterDelay(1, () -> TO_SUCCEED.set(helper));
     }
 
-    /**
-     * No listener hears of a success from outside the test's tick, so the runner's batch moves on only when a later
-     * test of it finishes: this one.
-     */
-    @GameTest(environment = ENVIRONMENT)
+    /** Its subject gets no turn after it succeeds, so the verdict has to come as it finishes. */
+    @GameTest(maxTicks = Subjects.MAX_TICKS, environment = ENVIRONMENT)
     public void theRunnerFailsASuccessFromOutsideTheTestsTick(GameTestHelper helper) {
         expectRunnerFailure(helper, OUTSIDE_SUBJECT);
     }
 
-    /** Waits for {@code subject} to finish, then expects the runner to have failed it for its unfinished sequence. */
     private static void expectRunnerFailure(GameTestHelper helper, AtomicReference<@Nullable GameTestInfo> subject) {
-        helper.succeedWhen(() -> {
-            @Nullable GameTestInfo info = subject.get();
-            if (info == null || !info.isDone()) {
-                throw helper.assertionException("the subject has not finished");
-            }
-            @Nullable GameTestException failed = info.getError();
-            String message =
-                    failed == null ? "nothing" : failed.getDescription().getString();
-            expect(
-                    helper,
-                    message.contains("succeeded before its sequences finished (sequence 1 of 1 ran 0 of its 2 steps)"),
-                    "the runner's verdict on the subject was: %s",
-                    message);
-        });
+        Subjects.whenDone(
+                helper,
+                subject,
+                message -> expect(
+                        helper,
+                        message.contains(
+                                "succeeded before its sequences finished (sequence 1 of 1 ran 0 of its 2 steps)"),
+                        "the runner's verdict on the subject was: %s",
+                        message));
     }
 }
