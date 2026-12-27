@@ -343,7 +343,7 @@ public final class Listener extends PathfinderMob {
                             WALK_VOLUME,
                             1f);
         }
-        follow();
+        goOn(goal);
     }
 
     /** Silence: it stops where it is. */
@@ -453,9 +453,13 @@ public final class Listener extends PathfinderMob {
             crumble(level);
             return;
         }
-        if (way.isDone()) {
-            // The way ends within a block or two of the place: the rest is a step.
-            toward(stand);
+        goOn(stand);
+    }
+
+    /** One tick along its way to {@code end}: a way ends within a block or two of the place, and the rest is a step. */
+    private void goOn(Vec3 end) {
+        if (way != null && way.isDone()) {
+            toward(end);
         } else {
             follow();
         }

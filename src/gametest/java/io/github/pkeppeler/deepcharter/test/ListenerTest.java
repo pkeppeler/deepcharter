@@ -609,11 +609,13 @@ public class ListenerTest {
         Vec3[] stood = {null};
         GameTestSequence sequence = room(helper, 7, PodRegistry.PROSPECTOR, into)
                 .thenExecute(() -> {
-                    stood[0] = into[0].stand(10, 0, 0).position();
-                    into[0].ping();
+                    Room room = into[0];
+                    stood[0] = room.stand(10, 0, 8).position();
+                    // Long enough for a walk of 12 blocks and more, which it then has to go back.
+                    DrawSources.addDecoy(room.level, room.at(-9, 0, 8), 40, room.level.getGameTime() + 160);
                 });
         sequence = until(sequence, into, Phase.WALK, 120);
-        sequence = until(sequence, into, Phase.FREEZE, RINGING.echoTicks() + 20);
+        sequence = until(sequence, into, Phase.FREEZE, 160);
         sequence = until(sequence, into, Phase.HOME, BODY.giveUpTicks() + 5)
                 .thenIdle(5)
                 .thenExecute(() -> {
@@ -621,7 +623,7 @@ public class ListenerTest {
                     expect(
                             helper,
                             told(room.pilot.actionBarMessages(), "listener_leaves"),
-                            "the crew that pinged is told that it is over: %s",
+                            "the crew near the decoy is told that it is over: %s",
                             room.pilot.actionBarMessages());
                     // A burst on the way holds it, and then it goes on as deaf as it was.
                     Listeners.stun(room.level, room.listener().position(), 5, 40);

@@ -8,7 +8,7 @@ The Lattice's creature (#928) hunts by sound. The other hunters steer at a pod o
 
 ## Decision
 
-- **A noise leaves a ring: a place, a reach and an end** (`creature/listener/Rings`). A Listener goes to the place, by a way it can walk, and cuts what it finds within 3 blocks of it. It never looks for who made the noise. So silence stops it, leaving the place beats it, and a decoy is one more ring.
+- **A noise leaves a ring: a place, a reach and an end** (`creature/listener/Rings`). A Listener goes to the place, by a way it can walk, and cuts what it touches there. It never looks for who made the noise. So silence stops it, leaving the place beats it, and a decoy is one more ring.
 - **Only what a crew does rings:** a drill, a ping, a sonar burst, a charge, crystal broken by hand, a decoy, and an outpost's running machine that nothing muffles. **A gas pocket does not,** though it goes off through the same event (`PodCharge.BLASTED`, which says now which of the two it was).
 - **The line that says one wakes names the cause.** With gas out, each cause is a thing the reader did.
 

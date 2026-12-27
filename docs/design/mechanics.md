@@ -4455,7 +4455,7 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 
 **Problem.** The Lattice pays best where it is loudest, and nothing heard it. CREATURES gives it the Listener: a crystal cluster among crystal clusters, blind, that comes to what rings. It asks the opposite of the Undertow: there a pod must not stop, here a crew has to know when to be quiet.
 
-**One rule: it goes to a place, not to a person.** Whatever rings leaves a ring: a place, a reach and an end. A Listener that has a way to the place comes to it and cuts what it finds within 3 blocks of it. So quiet holds it, leaving the place beats it, and a noise thrown elsewhere leads it off.
+**One rule: it goes to a place, not to a person.** Whatever rings leaves a ring: a place, a reach and an end. A Listener that has a way to the place comes to it and cuts what it touches there. So quiet holds it, leaving the place beats it, and a noise thrown elsewhere leads it off.
 
 | What rings | Heard | For |
 |---|---|---|
@@ -4472,6 +4472,8 @@ One piece of crystal broken by hand wakes one and does not bring it: the ring is
 
 Only what a crew does rings: a pocket of gas does not, for nobody picks one, and a damped head would be no answer to it. The first run of crystal under a drill after the crossing goes unheard, until 10 s have passed without any, so nobody's first bite wakes one.
 
+**Heard over the drill.** Most of them wake to the pod's own drill, so what warns of one has to be louder. As played, against the loudest drill loop (-17.5 LUFS over 0.4 s): the waking tone is -15.8 at 20 blocks and the steps -16.2, both in a band where the drill has 7 LU less; its cut on the roof is -13.7. None is over the hull alarm (`ListenerHeardTest` in `tools/tests/test_soundgen.py`).
+
 **What a crew meets, in order.**
 
 | When | What happens | What they see and hear |
@@ -4479,7 +4481,7 @@ Only what a crew does rings: a pocket of gas does not, for nobody picks one, and
 | Before | It stands beside a geode or a vein, still | a cluster like the others; on the sonar, ore |
 | Something rings in its reach | It lifts on its legs: 3 s, which nothing shortens | its own tone from its own place, a blue nerve lit through it, and a line that names the cause: drill, ping, charge or hand |
 | It walks, 3 blocks a second | To the ring, by a way it can walk. It drops down a shaft without harm and climbs nothing | a ringing step from where it is; on the sonar, something that moved |
-| It is there | It raises a blade for 1 s, then cuts: 70 hull, or 5 health (2.5 hearts), every 2 s | the raise, then "It cuts the hull. Stop the drill, or fly off." |
+| It is there | It raises a blade for 1 s, then cuts: 70 hull, or 5 health (2.5 hearts), every 2 s | the raise, then "It cuts the hull. Go quiet, or fly off." |
 | Quiet | It stands where it is, in mid step or mid cut | the tone stops |
 | 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the notes it woke with, falling, heard 56 blocks off, and a line: it gives up and goes |
 
@@ -4493,7 +4495,7 @@ At most two are awake for each crewed pod within 48 blocks, three under the alar
 - **Listening.** The geophone names its steps and does not ring.
 - **A decoy,** thrown or fired, leads all of them to itself.
 - **The damped drill head,** a part: crystal rings to 12 blocks instead of 40 and takes 1.5 times as long to drill. Other rock is cut as before. Slower where the money is, so a sidegrade.
-- **The sonar burst,** a part: the navigator holds the ping key for 1 s. Listeners within 24 blocks in the water, the air or behind rock stand stunned for 5 s. It takes 2 L and 30 s to charge. One on its way home goes on when it is let go, as deaf as before. It is a ping and more: Listeners from 24 to 48 blocks come to it, and whatever else hears a ping comes from 64.
+- **The sonar burst,** a part: the navigator holds the ping key for 1 s. Listeners within 24 blocks in the water, the air or behind rock stand stunned for 5 s, shaking and with their light out, and the navigator reads whether it held any. It takes 2 L and 30 s to charge. One on its way home goes on when it is let go, as deaf as before. It is a ping and more: Listeners from 24 to 48 blocks come to it, and whatever else hears a ping comes from 64.
 - **A charge** breaks one, and nothing else does. That raises the alarm the drifters have ([The Hush](#the-hush-920-a)): for its time Listeners hear half as far again and one more wakes.
 
 **Where they stand.** The world's seed and a cell of 32 blocks give each place, on a floor within 3 blocks of crystal: most in the Geode Fields, few in the other two zones and none in the Halls' clearings. None stands within 6 blocks of what somebody built, within 48 of a crew's landing, or appears in sight. Only the landings are saved (`ListenerLandings`): a crew that comes back finds the same ones. The place of one that broke stays empty for 10 minutes. It drops nothing and pays nothing.
