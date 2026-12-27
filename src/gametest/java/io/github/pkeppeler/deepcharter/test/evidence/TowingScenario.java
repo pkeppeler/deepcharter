@@ -25,10 +25,10 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Team;
 
 /**
- * Evidence scenario "m2-towing": the real client watches from the side while a mock pilot drives a pod with another pod on a
- * cable behind it across a stone slab, then drills straight down. The cable is drawn between the two pods, and the cable message
- * stays on the bar. The pods carry no name labels, because the README shows this GIF. The slab's east face is open beside the
- * bore, so the towed pod can be seen following the tower into the shaft.
+ * Evidence scenario "m2-towing": the real client watches from the side while a mock pilot drives a pod with another pod
+ * on a cable behind it across a stone slab, then drills straight down. The cable is drawn between the two pods, and the
+ * cable message stays on the bar. The pods carry no name labels, because the README shows this GIF. The slab's east
+ * face is open beside the bore, so the towed pod can be seen following the tower into the shaft.
  */
 public class TowingScenario extends EvidenceScenario {
     private static final int X = 900;
