@@ -1,5 +1,6 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import java.util.TreeMap
 import java.util.regex.Pattern
 
 // World only: eula/server.properties/mods under build/run/gameTest are Loom's.
@@ -672,6 +673,7 @@ object GametestScan {
 		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
 	): List<String> {
 		val simpleName = className.substring(className.lastIndexOf(".") + 1)
+		val matches = Matches(text)
 		val imported = farChunksStaticImport.findAll(text).map { it.groupValues[1] }.toSet()
 		fun bareAllowed(name: String) = "*" in imported || name in imported
 		// Whether the name at [at] has no receiver: a bare name counts only where it is imported statically.
@@ -717,8 +719,8 @@ object GametestScan {
 		}
 		// A call or `::` reference of this file's methods, as (its name, its index, whether it names the own class): unqualified, or on
 		// `this` or the class's own name.
-		fun sameFileCalls(body: IntRange): Sequence<Triple<String, Int, Boolean>> = listOf(namedCall, methodReference).asSequence()
-			.flatMap { regex -> regex.findAll(text, body.first).takeWhile { it.range.first < body.last } }
+		fun readCalls(body: IntRange): Sequence<Triple<String, Int, Boolean>> = listOf(namedCall, methodReference).asSequence()
+			.flatMap { regex -> matches.within(regex, body) }
 			.mapNotNull { call ->
 				val at = call.range.first
 				var before = at - 1
@@ -734,11 +736,15 @@ object GametestScan {
 				val receiver = if (end < 0) "" else text.substring(start, end + 1)
 				if (receiver.isEmpty() || receiver == "this" || receiver == simpleName) Triple(call.groupValues[1], at, receiver == simpleName) else null
 			}
+		// The methods of this file each call in a body reaches, with the call's name; read once per body, which
+		// [reached] visits again and again.
+		val calledFrom = mutableMapOf<IntRange, List<Pair<String, List<IntRange>>>>()
+		fun sameFileCalls(body: IntRange) = calledFrom.getOrPut(body) { readCalls(body).map { (name, at, ownClass) -> name to callees(name, at, ownClass) }.toList() }
 		// Where a body holds what [find] looks for, as (its index, the helper it is in or null), following same-file calls.
 		fun reached(body: IntRange, stack: Set<IntRange>, find: (IntRange, Set<IntRange>) -> Int?): Pair<Int, String?>? {
 			find(body, stack)?.let { return it to null }
-			for ((name, at, ownClass) in sameFileCalls(body)) {
-				for (callee in callees(name, at, ownClass)) {
+			for ((name, called) in sameFileCalls(body)) {
+				for (callee in called) {
 					if (callee in stack || callee.first in body) continue
 					reached(callee, stack.plusElement(callee), find)?.let { return it.first to (it.second ?: name) }
 				}
@@ -746,10 +752,10 @@ object GametestScan {
 			return null
 		}
 		fun matchIn(regex: Regex, range: IntRange): Int? =
-			regex.findAll(text, range.first).firstOrNull()?.range?.first?.takeIf { it <= range.last }
+			matches.next(regex, range.first)?.range?.first?.takeIf { it <= range.last }
 		// A load check inside a poll that [range] makes.
 		fun polledLoadIn(range: IntRange, stack: Set<IntRange>): Int? =
-			pollCall.findAll(text, range.first).takeWhile { it.range.first < range.last }.firstNotNullOfOrNull { poll ->
+			matches.within(pollCall, range).firstNotNullOfOrNull { poll ->
 				val open = poll.range.last
 				reached(open..closing(text, open), stack) { inPoll, _ -> matchIn(loadCheck, inPoll) }?.first
 			}
@@ -806,6 +812,27 @@ object GametestScan {
 		return problems
 	}
 
+	/**
+	 * The matches of a regex in one [text], each search done once. A search from any offset between an earlier
+	 * search's start and the match it found has that same leftmost match, so the bodies of a file, searched one by
+	 * one, do not each read on to the next match past their end.
+	 */
+	private class Matches(private val text: String) {
+		private val found = mutableMapOf<Regex, TreeMap<Int, MatchResult?>>()
+
+		/** What `regex.find(text, from)` returns. */
+		fun next(regex: Regex, from: Int): MatchResult? {
+			val searched = found.getOrPut(regex) { TreeMap() }
+			val earlier = searched.floorEntry(from)
+			if (earlier != null && (earlier.value?.range?.first ?: Int.MAX_VALUE) >= from) return earlier.value
+			return regex.find(text, from).also { searched[from] = it }
+		}
+
+		/** The matches that start in [body], as `findAll` from its start gives them. */
+		fun within(regex: Regex, body: IntRange): Sequence<MatchResult> =
+			generateSequence(next(regex, body.first)) { next(regex, it.range.last + 1) }.takeWhile { it.range.first < body.last }
+	}
+
 	// The methods declared in [text] (comments and literals blanked): the index of each name, and its body from `{` to `}`.
 	private fun methodBodies(text: String): List<Pair<Int, IntRange>> = namedCall.findAll(text).mapNotNull { match ->
 		val nameAt = match.range.first
@@ -847,9 +874,10 @@ object GametestScan {
 			if (methods.isEmpty()) continue
 			val rawLines = blankLiterals(sourceText).reader().readLines()
 			val owner = source.nameWithoutExtension
+			val matches = Matches(text)
 			fun innermost(at: Int) = methods.filter { at in it.second }.minByOrNull { it.second.last - it.second.first }?.second
 			for ((nameAt, body) in methods) {
-				fun inBody(regex: Regex) = regex.findAll(text, body.first).takeWhile { it.range.first < body.last }.filter { innermost(it.range.first) == body }
+				fun inBody(regex: Regex) = matches.within(regex, body).filter { innermost(it.range.first) == body }
 				val callees = inBody(namedCall).filter { it.groupValues[1] !in notMethodNames }.map { owner to it.groupValues[1] }.toSet() +
 					inBody(qualifiedCall).map { it.groupValues[1] to it.groupValues[2] }.toSet()
 				helpers.add(
@@ -865,8 +893,9 @@ object GametestScan {
 		}
 		do {
 			var changed = false
+			val seating = helpers.filter { it.seats }.map { it.owner to it.name }.toSet()
 			for (helper in helpers.filter { !it.seats }) {
-				if (helpers.any { it.seats && (it.owner to it.name) in helper.callees && it !== helper }) {
+				if (helper.callees.any { it in seating }) {
 					helper.seats = true
 					changed = true
 				}
@@ -892,6 +921,7 @@ object GametestScan {
 		dropAtCall: (Int, K) -> Boolean,
 	): List<List<Step<K>>> {
 		val methods = methodBodies(text)
+		val matches = Matches(text)
 		val declared = methods.map { it.first }.toSet()
 		fun nameOf(method: Pair<Int, IntRange>) = namedCall.find(text, method.first)!!.groupValues[1]
 		val byName = methods.groupBy { nameOf(it) }
@@ -912,16 +942,25 @@ object GametestScan {
 			val (receiverStart, receiver) = wordBefore(before - 1)
 			return (receiver == "this" || receiver == simpleName) && (receiverStart < 0 || text[receiverStart] != '.')
 		}
+		// What a method's body holds whatever the call stack: its own steps, and its calls of same-file methods
+		// (offset, name). Read once per method, since [steps] visits it again for every stack that reaches it.
+		val bodies = methods.associateWith { body ->
+			lazy(LazyThreadSafetyMode.NONE) {
+				val range = body.second
+				fun inBody(regex: Regex) = matches.within(regex, range)
+				val isOwn = { at: Int -> owner(at) == body }
+				val calls = inBody(namedCall).map { Triple(it.range.first, it.groupValues[1], false) } +
+					inBody(methodReference).map { Triple(it.range.first, it.groupValues[1], true) }
+				own(range, isOwn).map { (kind, at) -> Step(kind, at, false, at) } to
+					calls.filter { (at, name, reference) -> sameFileCall(at, name, reference) && isOwn(at) }.map { it.first to it.second }.toList()
+			}
+		}
 		val memo = mutableMapOf<Pair<String, Set<String>>, List<Step<K>>>()
 		fun steps(body: Pair<Int, IntRange>, stack: Set<String>): List<Step<K>> {
-			val range = body.second
-			fun inBody(regex: Regex) = regex.findAll(text, range.first).takeWhile { it.range.first < range.last }
-			val isOwn = { at: Int -> owner(at) == body }
-			val found = own(range, isOwn).map { (kind, at) -> Step(kind, at, false, at) }.toMutableList()
-			val calls = inBody(namedCall).map { Triple(it.range.first, it.groupValues[1], false) } +
-				inBody(methodReference).map { Triple(it.range.first, it.groupValues[1], true) }
-			for ((at, name, reference) in calls) {
-				if (!isOwn(at) || name in stack || !sameFileCall(at, name, reference)) continue
+			val (ownSteps, calls) = bodies.getValue(body).value
+			val found = ownSteps.toMutableList()
+			for ((at, name) in calls) {
+				if (name in stack) continue
 				val inner = memo.getOrPut(name to stack) { byName.getValue(name).flatMap { steps(it, stack + name) } }
 				inner.filter { !dropAtCall(at, it.kind) }.forEach { found.add(Step(it.kind, at, true, it.origin)) }
 			}
@@ -946,8 +985,9 @@ object GametestScan {
 				unmarkedHelpers.add("$className:${lineOf(text, import.range.first) + 1} imports static $owner.$member, which seats a pod, so a bare call of it escapes the light-settled gate; import $owner and call it qualified ($owner.helper(...)) (#1455)")
 			}
 		}
+		val matches = Matches(text)
 		val walk = methodSteps(text, simpleName, { range, own ->
-			fun inBody(regex: Regex) = regex.findAll(text, range.first).takeWhile { it.range.first < range.last }
+			fun inBody(regex: Regex) = matches.within(regex, range)
 			val found = mutableListOf<Pair<SettleKind, Int>>()
 			for ((kind, regex) in listOf(SettleKind.CARVE to roomCarve, SettleKind.WAIT to lightSettledWait, SettleKind.SEAT to podSeat)) {
 				inBody(regex).map { it.range.first }.filter { own(it) && !(kind == SettleKind.SEAT && isMarked(it)) }
@@ -992,8 +1032,9 @@ object GametestScan {
 		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
 	): List<String> {
 		fun isMarked(at: Int) = marked(markedNear, rawLines, lineOf(text, at), ARRIVED_MARKER)
+		val matches = Matches(text)
 		val walk = methodSteps(text, className.substringAfterLast('.'), { range, own ->
-			fun inBody(regex: Regex) = regex.findAll(text, range.first).takeWhile { it.range.first < range.last }.filter { own(it.range.first) }
+			fun inBody(regex: Regex) = matches.within(regex, range).filter { own(it.range.first) }
 			inBody(teleportCall).filter { it.groups[1] == null && !isMarked(it.range.first) }.map { ArrivedKind.TELEPORT to it.range.first }.toList() +
 				inBody(arrivedWait).map { ArrivedKind.WAIT to it.range.first } +
 				inBody(entityArrival).map { ArrivedKind.ARRIVAL to it.range.first }
@@ -1094,11 +1135,17 @@ object GametestScan {
 	private fun hasMarker(rawLine: String, marker: String): Boolean =
 		Regex("//\\s*" + Pattern.quote(marker.substring(2).trim()) + "\\s*\\S").containsMatchIn(rawLine)
 
-	private fun lineOf(text: String, start: Int): Int = text.substring(0, start).count { it == '\n' }
+	private fun lineOf(text: String, start: Int): Int = (0 until start).count { text[it] == '\n' }
 
 	// Where the marker may sit is markedNear's (literals.gradle.kts): the statement's lines or the comment lines above it, so palantir's wrapping cannot hide it.
 	private fun marked(markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean, rawLines: List<String>, line: Int, marker: String): Boolean =
-		markedNear(rawLines, line) { hasMarker(it, marker) }
+		// markedNear reads the whole file's code; it looks at most 12 lines either way, so a window with no marker
+		// needs no such read.
+		(maxOf(0, line - MARKER_REACH)..minOf(rawLines.lastIndex, line + MARKER_REACH)).any { hasMarker(rawLines[it], marker) } &&
+			markedNear(rawLines, line) { hasMarker(it, marker) }
+
+	/** At least the lines markedNear (literals.gradle.kts) may walk from the flagged line, each way. */
+	private const val MARKER_REACH = 12
 
 	/**
 	 * A class with no entry in client-test-weights.txt counts as this many seconds, so a new class lands in a shard without anyone
