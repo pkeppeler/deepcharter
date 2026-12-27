@@ -282,13 +282,10 @@ def run_seconds(tree: Tree, logs: dict[str, str]) -> tuple[dict[str, float], lis
         classes = shard_classes(tree, text)
         try:
             parsed = parse_log(text)
-        except ValueError as e:
-            raise ValueError(f"{name}: {e}") from e
-        ids = {test_id for c in classes for test_id, _, _ in tree.tests[c]}
-        unknown = sorted(t for t in parsed.holds if t not in ids and not t.startswith("minecraft:"))
-        if unknown:
-            raise ValueError(f"{name}: it holds tests the shard does not have in the tree: {', '.join(unknown)}: wrong --tree?")
-        try:
+            ids = {test_id for c in classes for test_id, _, _ in tree.tests[c]}
+            unknown = sorted(t for t in parsed.holds if t not in ids and not t.startswith("minecraft:"))
+            if unknown:
+                raise ValueError(f"it holds tests the shard does not have in the tree: {', '.join(unknown)}: wrong --tree?")
             seconds = shard_seconds(tree, classes, parsed)
         except ValueError as e:
             raise ValueError(f"{name}: {e}") from e
