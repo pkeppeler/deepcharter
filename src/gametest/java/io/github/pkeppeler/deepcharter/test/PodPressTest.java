@@ -131,7 +131,7 @@ public class PodPressTest {
         }
     }
 
-    /** Brick for brick at the processor's price, 8 ticks each, heard each time, and nothing more once the batch is done. */
+    /** At the processor's price, a brick every 8 ticks, each heard, and nothing more once the batch is done. */
     @GameTest(maxTicks = 300)
     public void onePressMakesOneBatchAtTheProcessorsPriceAndNothingStartsAnother(GameTestHelper helper) {
         Rig rig = rig(helper, PodRegistry.POD, 1, FULL_HOPPER, 0);
@@ -323,7 +323,7 @@ public class PodPressTest {
                 PodPress.Halt.LINING);
     }
 
-    /** The rack first, then the pack of the one who works the press and nobody else's, then a stop that says why. */
+    /** The rack first, then the pack of the one who works the press and nobody else's, then a stop with its reason. */
     @GameTest(maxTicks = 400)
     public void aFullRackSendsBricksToThePackOfWhoeverPressesAndAFullPackEndsIt(GameTestHelper helper) {
         Rig rig = rig(helper, PodRegistry.PROSPECTOR, 2, FULL_HOPPER, RACK - 3);

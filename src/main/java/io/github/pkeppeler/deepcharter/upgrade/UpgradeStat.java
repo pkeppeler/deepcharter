@@ -74,7 +74,7 @@ public enum UpgradeStat {
             tier -> UpgradeTuning.DEFAULT.ratio(ComponentTrack.CONSOLE, tier)),
     /** The slag bricks the rack holds (#2311). */
     RACK_BRICKS(ComponentTrack.BRICK_RACK, Shown.CHANGE, Unit.BRICKS, tier -> (float) PodLining.rackSize(tier)),
-    /** The slag bricks one press of the brick press's button makes (#2508), and how long the pod stands still for them. */
+    /** The slag bricks one press of the button makes (#2508), and how long the pod stands still for them. */
     PRESS_BATCH(ComponentTrack.BRICK_PRESS, Shown.CHANGE, Unit.BRICKS, tier -> (float) PodPressTuning.DEFAULT.batch()),
     PRESS_TIME(ComponentTrack.BRICK_PRESS, Shown.CHANGE, Unit.SECONDS, tier -> PodPressTuning.DEFAULT.batchSeconds()),
     LINER_RING(ComponentTrack.LINER, Shown.CHANGE, Unit.SLABS, tier ->

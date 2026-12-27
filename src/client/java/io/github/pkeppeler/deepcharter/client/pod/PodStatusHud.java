@@ -492,7 +492,7 @@ public final class PodStatusHud {
         return Optional.of(Component.translatable(key, lining.used()));
     }
 
-    /** The line shown, in the lining's colour, while somebody aboard works the brick press (#2508): bricks of the batch. */
+    /** The line shown, in the lining's colour, while somebody aboard works the brick press (#2508): how far it is. */
     public static Optional<Component> pressLine(PodEntity pod) {
         PodPress.State press = PodPress.of(pod);
         return press.working()

@@ -1064,8 +1064,8 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /**
-     * Server only: says on the screen how a batch of the brick press ended, as a refusal if it was {@code halted}. False
-     * when this screen is not {@code of}'s.
+     * Server only: says on the screen how a batch of the brick press ended, as a refusal if it was {@code halted}.
+     * False when this screen is not {@code of}'s.
      */
     boolean sayPress(PodEntity of, Component line, boolean halted) {
         if (server.isEmpty() || server.get().pod() != of) {
