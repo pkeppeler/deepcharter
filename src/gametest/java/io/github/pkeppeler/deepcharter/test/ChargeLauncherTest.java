@@ -94,7 +94,7 @@ public class ChargeLauncherTest {
         pod.setPos(Vec3.atLowerCornerOf(room.cell(0, 0, POD_Z)));
         pod.setYRot(0f);
         pod.setFuel(100f);
-        room.level().addFreshEntity(pod);
+        room.add(pod);
         return pod;
     }
 
@@ -517,7 +517,7 @@ public class ChargeLauncherTest {
                     pod[0] = TestEntities.create(PodRegistry.BADGER, room.level());
                     pod[0].setUUID(old.getUUID());
                     pod[0].setPos(old.position());
-                    room.level().addFreshEntity(pod[0]);
+                    room.add(pod[0]);
                     expect(helper, operator.startRiding(pod[0]), "could not board the pod that came back");
                 }
                 // Beside the landing place, within the blast's reach and out of the charge's way.
@@ -589,7 +589,7 @@ public class ChargeLauncherTest {
                 struck[0] = TestEntities.mob(kinds.get(turn), room.level());
                 struck[0].setNoAi(true);
                 struck[0].setPos(Vec3.atBottomCenterOf(room.cell(0, 0, -4)));
-                room.level().addFreshEntity(struck[0]);
+                room.add(struck[0]);
                 before[0] = struck[0].getHealth();
             } else if (tick == 8) {
                 lookAt(operator, struck[0].getBoundingBox().getCenter().add(0, 0.5, 0));
@@ -713,7 +713,7 @@ public class ChargeLauncherTest {
         Drifter drifter = TestEntities.mob(CreatureRegistry.DRIFTER, room.level());
         drifter.setNoAi(true);
         drifter.setPos(at);
-        room.level().addFreshEntity(drifter);
+        room.add(drifter);
         return drifter;
     }
 
@@ -785,7 +785,7 @@ public class ChargeLauncherTest {
                 Mob target = TestEntities.mob(EntityTypes.ZOMBIE, room.level());
                 target.setNoAi(true);
                 target.setPos(Vec3.atBottomCenterOf(room.cell(0, 0, -5)).add(0, 0, step * 0.05));
-                room.level().addFreshEntity(target);
+                room.add(target);
                 float health = target.getHealth();
                 lookAt(operator, target.getBoundingBox().getCenter().add(0, 0.5, 0));
                 boolean said = ChargeLauncher.aim(pod[0], operator, Consumable.DYNAMITE)
@@ -906,7 +906,7 @@ public class ChargeLauncherTest {
                         pod[0].setPos(use.way() == Way.DROPPED ? middle.add(0, 7, 0) : middle);
                         pod[0].setNoGravity(use.way() == Way.DROPPED);
                         pod[0].setOnGround(use.way() == Way.AT_REST);
-                        room.level().addFreshEntity(pod[0]);
+                        room.add(pod[0]);
                         expect(helper, person.startRiding(pod[0]), "could not board");
                     }
                     case FIRED -> pod[0] = operate(helper, room);

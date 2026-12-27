@@ -155,14 +155,19 @@ class FigureCapIsolationTest(unittest.TestCase):
         self.assertEqual(
             {},
             found,
-            "give each a batch of its own, environment = IsolatedBatches.FIGURE_BAND_CAP (a second test adds its own constant), "
-            "or add '// cap-shared: <why its band is its own>' (#1694)",
+            "give each a batch of its own, environment = IsolatedBatches.FIGURE_BAND_CAP (a second test adds its own constant, "
+            "named FIGURE_BAND_CAP_<what>, with an isolated_ id), or add '// cap-shared: <why its band is its own>' (#1694)",
         )
 
     def test_every_isolated_batch_has_an_environment_file(self):
         text = (TESTS / "io/github/pkeppeler/deepcharter/test/support/IsolatedBatches.java").read_text()
-        names = re.findall(r'"deepcharter-test:(isolated_\w+)"', text)
+        names = re.findall(r'"deepcharter-test:([^"]+)"', text)
         self.assertIn("isolated_figure_band_cap", names)
+        self.assertEqual(
+            [],
+            [name for name in names if not name.startswith("isolated_")],
+            "every id in IsolatedBatches starts with isolated_: that prefix is what holds a batch to one test (#1383)",
+        )
         for name in names:
             self.assertTrue((REPO / f"src/gametest/resources/data/deepcharter-test/test_environment/{name}.json").is_file(), name)
 
