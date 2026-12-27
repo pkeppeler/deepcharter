@@ -30,9 +30,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "undertow-pilot" (#922): the fight of "undertow-seats" ({@link UndertowSeatsScenario}) from the
- * water and from the pilot's seat. A swimmer in first person, first across the silt's way and then facing where it goes;
- * the pilot's gauges at 320 x 240; the pilot behind rock, with the silt still going by; and the end. Set up by hand: the
- * pod and its parts, the seats, the rock, the last blow.
+ * water and from the pilot's seat. A swimmer in first person, first across the silt's way and then facing where it
+ * goes; the pilot's gauges at 320 x 240; the pilot behind rock, with the silt still going by; and the end. Set up by
+ * hand: the pod and its parts, the seats, the rock, the last blow.
  */
 public class UndertowPilotScenario extends EvidenceScenario {
     @Override

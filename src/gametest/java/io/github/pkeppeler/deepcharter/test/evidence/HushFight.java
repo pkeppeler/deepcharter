@@ -26,8 +26,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Badger's shrine in the real Quiet, as the scenarios of its fight stage and record it ({@link HushScenario}, {@link
- * HushCutFreeScenario}, {@link HushRipplesScenario}).
+ * The Badger's shrine in the real Quiet, as the scenarios of its fight stage and record it ({@link HushScenario},
+ * {@link HushCutFreeScenario}, {@link HushRipplesScenario}).
  */
 final class HushFight {
     private static final int SETTLE_TICKS = 60;
