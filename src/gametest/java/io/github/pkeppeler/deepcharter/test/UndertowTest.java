@@ -1329,7 +1329,10 @@ public class UndertowTest {
                 });
     }
 
-    /** Processor microseconds a tick of the lair of this hall takes, over the ticks of a draw that do not move its end on. */
+    /**
+     * Processor microseconds a tick of the lair of this hall takes, over the ticks of a draw that do not move its end
+     * on.
+     */
     private static double cost(UndertowPool pool) {
         int rounds = 12;
         long spent = ProcessorTime.nanos(() -> {

@@ -4,9 +4,9 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 
 /**
- * What the calling thread computed while a body ran, for a test that judges a cost (#2656). The wall clock also counts the
- * time a busy runner puts the thread aside and another thread's garbage collection. Neither clock sees what a body hands to
- * another thread.
+ * What the calling thread computed while a body ran, for a test that judges a cost (#2656). The wall clock also
+ * counts the time a busy runner puts the thread aside and another thread's garbage collection. This does not count what
+ * a body hands to another thread, unless the thread waits busily for it.
  */
 public final class ProcessorTime {
     private ProcessorTime() {}
