@@ -112,8 +112,8 @@ record ZoneOre(
 
     /**
      * Crystal under a drill and the Listeners it wakes (#928), as a pod that bores straight down through real terrain
-     * met them: {@code ListenerStandsTest} measures both, with {@code DEEPCHARTER_LISTENER_DIGS} set. The figures are of
-     * 32 minutes on four grounds a zone (2026-12-27), which woke 8, 3 and 2, and 1, 0 and 2 with a damped head.
+     * met them: {@code ListenerStandsTest} measures both, with {@code DEEPCHARTER_LISTENER_DIGS} set. The figures are
+     * of 32 minutes on four grounds a zone (2026-12-27), which woke 8, 3 and 2, and 1, 0 and 2 with a damped head.
      *
      * @param share  the share of the drill's time that is in crystal, with no damped head
      * @param woken  Listeners that a minute of drilling wakes

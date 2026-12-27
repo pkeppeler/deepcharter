@@ -674,7 +674,8 @@ public class ListenerTest {
     }
 
     /**
-     * Under a damped head crystal rings 12 blocks and no farther, and takes half as long again; rock is cut as fast as ever.
+     * Under a damped head crystal rings 12 blocks and no farther, and takes half as long again; rock is cut as fast as
+     * ever.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aDampedHeadIsQuietAndSlowInCrystalAlone(GameTestHelper helper) {
