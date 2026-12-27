@@ -4,8 +4,8 @@ import java.util.Set;
 
 /**
  * The environments, and the one test, that may keep a pod in the town's one hangar bay past their tick (#2611): {@link
- * TownBayGuard} fails any other test that does. A new test takes {@link SharedEnvironments#TOWN_BAY}. The ones of
- * one case each were batches of one before there was a TOWN_BAY, which is all it would give them.
+ * TownBayGuard} fails any other test that does. A new test takes {@link SharedEnvironments#TOWN_BAY}. An environment
+ * of one case here is a batch of one already, which is all TOWN_BAY would give it.
  */
 public final class TownBayEnvironments {
     /** One case: a charter's tug tows its wreck home and docks, to be paid for the job. */
