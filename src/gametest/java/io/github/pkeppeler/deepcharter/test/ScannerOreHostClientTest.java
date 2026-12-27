@@ -3,7 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.layer.ZoneLookModel;
-import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerSpritesProbe;
 import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest.HudShot;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
+import io.github.pkeppeler.deepcharter.test.support.GridBlocks;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -99,6 +100,7 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.runOnClient(ScannerOreHostClientTest::theLatticeIsDrawnByItsZones);
+            context.runOnClient(_ -> theScannerDrawsTheRockOfTheZone());
             OpenGround.prepare(context, singleplayer.getServer());
             TestServerContext server = singleplayer.getServer();
             server.runCommand("time set midnight");
@@ -131,8 +133,7 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
 
     /**
      * #2563: the hornfels, the crystal and every block that sits in the hornfels show the textures of the zone they are
-     * in, on their faces and in the bits that fly off them, and the item shows the home look. The scanner and the map
-     * read the same models.
+     * in, on their faces and in the bits that fly off them.
      */
     private static void theLatticeIsDrawnByItsZones(Minecraft client) {
         BlockStateModelSet models = client.getModelManager().getBlockStateModelSet();
@@ -145,10 +146,8 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
             inRock.add(FindBlocks.of(kind).in(LayerBlocks.HORNFELS.defaultBlockState()));
         }
         inRock.add(LayerBlocks.HORNFELS.defaultBlockState());
-        for (int zone = 0; zone < LatticeLook.values().length; zone++) {
-            LatticeLook look = LatticeLook.values()[zone];
-            BlockPos at = new BlockPos(
-                    0, TestLayers.zoneSpan(CampaignBands.LAYER_5, zone).low() + 40, 0);
+        for (LatticeLook look : LatticeLook.values()) {
+            BlockPos at = TestLayers.inLook(look);
             String part = look == LatticeLook.HOME ? "" : look.name().toLowerCase(Locale.ROOT) + "_";
             for (BlockState state : inRock) {
                 shows(models, level, state, at, look, "block/hornfels_" + part);
@@ -169,6 +168,20 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
                     at,
                     look,
                     "block/crystal_point" + (crystal.isEmpty() ? "" : "_geode_fields"));
+        }
+    }
+
+    /** The scanner draws the rock of the zone it scans: a cell of hornfels in each of the three. */
+    private static void theScannerDrawsTheRockOfTheZone() {
+        for (LatticeLook look : LatticeLook.values()) {
+            BlockPos at = TestLayers.inLook(look);
+            GridBlocks ground = new GridBlocks()
+                    .fill(at.offset(-40, -20, -2), at.offset(40, 20, 2), LayerBlocks.HORNFELS.defaultBlockState());
+            List<String> drawn = ScannerSpritesProbe.beside(ground, at);
+            String part = look == LatticeLook.HOME ? "" : look.name().toLowerCase(Locale.ROOT) + "_";
+            require(
+                    !drawn.isEmpty() && drawn.stream().allMatch(name -> name.matches("block/hornfels_" + part + "\\d")),
+                    "the scanner draws the rock of " + look + " as " + drawn);
         }
     }
 

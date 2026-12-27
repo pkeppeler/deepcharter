@@ -29,9 +29,13 @@ public final class HardRock {
     public static final Identifier FIRST_CUT_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_hard_rock");
 
-    /** Ticks between two tellings while the pilot holds on, and between two bursts of sparks. */
-    private static final int TOLD_TICKS = 40;
+    /**
+     * The tick of each slab on which its pilot is told: once a slab, every ten seconds or more, so the line leaves the
+     * bar free for a warning, and not at a tap of the key.
+     */
+    private static final int TOLD_AT = 10;
 
+    /** Ticks between two bursts of sparks. */
     private static final int SPARK_TICKS = 8;
 
     private HardRock() {}
@@ -63,8 +67,11 @@ public final class HardRock {
         return Component.translatable("hint.deepcharter.hard_rock", tuning.drillTier(), tuning.slower());
     }
 
-    /** One tick of a drill that is too weak for the rock it cuts: sparks, and the cause and the ways on in words. */
-    static void grind(PodEntity pod, ServerLevel level, Direction direction) {
+    /**
+     * Tick {@code ticks} of a slab under a drill that is too weak for it: sparks, and the cause and the ways on in
+     * words.
+     */
+    static void grind(PodEntity pod, ServerLevel level, Direction direction, int ticks) {
         if (pod.tickCount % SPARK_TICKS == 0) {
             level.sendParticles(
                     ParticleTypes.ELECTRIC_SPARK,
@@ -77,7 +84,7 @@ public final class HardRock {
                     0.3,
                     0.1);
         }
-        if (pod.tickCount % TOLD_TICKS != 0) {
+        if (ticks != TOLD_AT) {
             return;
         }
         HardRockTuning tuning = HardRockTuning.DEFAULT;

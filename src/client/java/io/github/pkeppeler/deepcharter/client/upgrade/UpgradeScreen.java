@@ -807,8 +807,8 @@ public final class UpgradeScreen extends TerminalViewScreen {
 
     private static List<String> partNote(TrackOffer offer) {
         String key = "screen.deepcharter.upgrade.note." + offer.track().id();
-        // Of hard rock only a pod hears that can take the drill for it.
-        if (offer.track() == ComponentTrack.DRILL && offer.cap() < HardRockTuning.DEFAULT.drillTier()) {
+        // Of hard rock only a pod hears that takes the drill for it, or stops one tier short of it and gets that deep.
+        if (offer.track() == ComponentTrack.DRILL && offer.cap() < HardRockTuning.DEFAULT.drillTier() - 1) {
             return List.of();
         }
         if (!offer.takes() || !Language.getInstance().has(key)) {

@@ -167,7 +167,11 @@ public class HardRockTest {
             if (hard ? took < 250 || took > 400 : took > 60) {
                 throw failure(helper, "a %s with drill %s took %s ticks for a row of %s", type, drill, took, rock);
             }
-            expect(helper, said(pilot.actionBarMessages(), BAR) == hard, "the bar said %s", pilot.actionBarMessages());
+            // Once a slab, so that a warning keeps the bar for most of it.
+            long bar = pilot.actionBarMessages().stream()
+                    .filter(line -> is(line, BAR))
+                    .count();
+            expect(helper, bar == (hard ? 2 : 0), "two slabs, and the bar said %s", pilot.actionBarMessages());
             for (MockPlayer player : List.of(pilot, mate)) {
                 long told = player.chatMessages().stream()
                         .filter(line -> is(line, FIRST))
@@ -234,10 +238,6 @@ public class HardRockTest {
             pod[0].discard();
             helper.succeed();
         });
-    }
-
-    private static boolean said(List<Component> lines, String key) {
-        return lines.stream().anyMatch(line -> is(line, key));
     }
 
     private static boolean is(Component line, String key) {

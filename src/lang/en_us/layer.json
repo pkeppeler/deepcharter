@@ -1,5 +1,6 @@
 {
-  "deepcharter.layer.old_ground": "The Company has not charted the Lattice under ground that a crew has been near. New ground starts further out. Bore sideways to reach it.",
+  "deepcharter.layer.dry_breach": "The Basin stays up there. No water follows you down. The Company is not asking why.",
+  "deepcharter.layer.old_ground": "No Lattice here. This rock was settled before the Company charted it. Bore sideways, away from where crews have been, about 300 blocks, until the rock changes.",
   "block.deepcharter.drowned_pod": "Drowned Pod",
   "block.deepcharter.lymphium_node": "Lymphium Node",
   "item.deepcharter.lymphium": "Lymphium",

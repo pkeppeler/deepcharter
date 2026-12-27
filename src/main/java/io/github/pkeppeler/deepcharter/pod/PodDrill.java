@@ -145,7 +145,7 @@ public final class PodDrill {
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
         if (slab.isHardFor(drillTier)) {
-            HardRock.grind(pod, slab.level(), wanted);
+            HardRock.grind(pod, slab.level(), wanted, ticks);
         }
         if (ticks < slab.drillTicks(stats, drillTier) + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
             pod.setDrillProgress(new Progress(wanted, slab.origin(), ticks));
