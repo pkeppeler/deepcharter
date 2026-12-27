@@ -39,7 +39,7 @@ public final class StartData extends SavedData {
      * @param unfitted those of them whose pod is not fitted out yet
      * @param shaft    the pad's ground block in the middle of the shaft's mouth, once it is chosen
      * @param dug      how many slabs of the shafts are dug, or {@link #ALL_DUG}
-     * @param badger   whether the stage has handed out the world's one Badger
+     * @param badger   whether the stage has handed out the Badger its charter gets
      * @param refused  those who could not be signed on: nothing more is tried for them
      * @param reached  those who have done what their stage was started for: breached on, or found their Prospector
      */

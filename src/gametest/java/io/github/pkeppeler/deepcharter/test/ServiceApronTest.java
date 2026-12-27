@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
 import static io.github.pkeppeler.deepcharter.test.support.CueLines.keyOf;
 import static io.github.pkeppeler.deepcharter.test.support.CueLines.names;
 import static io.github.pkeppeler.deepcharter.test.support.CueLines.told;
@@ -8,7 +9,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
@@ -28,10 +28,11 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
-import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownBayEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.io.IOException;
@@ -52,7 +53,6 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -103,7 +103,7 @@ public class ServiceApronTest {
         BACK_OUT
     }
 
-    @GameTest(environment = "deepcharter-test:service_apron", maxTicks = MAX_TICKS)
+    @GameTest(environment = TownBayEnvironments.SERVICE_APRON, maxTicks = MAX_TICKS)
     public void aMoleParksOnTheApronUsesAllThreeServiceTerminalsAndBacksOut(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
@@ -118,13 +118,9 @@ public class ServiceApronTest {
         Vec3 street =
                 TestColony.roadMouth(colony, ColonyLayout.read(server).roads().getFirst());
 
-        MockPlayer pilot = MockPlayers.join(helper, "apron-pilot");
-        pilot.player().setGameMode(GameType.SURVIVAL);
+        MockPlayer pilot = member(helper, "apron-pilot");
         pilot.announceChannel(TerminalViewPayload.TYPE);
         pilot.player().getInventory().setSelectedSlot(EMPTY_SLOT);
-        if (Charters.found(server, pilot.player().getUUID(), "Apron pilot").isPresent()) {
-            throw failure(helper, "founding the pilot's charter should succeed");
-        }
         Arrival<PodEntity> arrival = new Arrival<>("the Mole", "the west road's chunk ticks");
         FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(street), () -> {
             pilot.teleportTo(level, street, NORTH, 0f);
@@ -139,6 +135,11 @@ public class ServiceApronTest {
         });
 
         // The cue reads the world's power from its end-of-tick listener, and this test has a batch of its own.
+        TestCleanups.onFinish(helper, () -> {
+            TownPowers.forListeners(server, 0);
+            // A chunk that loaded on a powered tick was drawn lit.
+            TownLights.draw(server, TownPower.get(server));
+        });
         TownPowers.forListeners(server, MAX_TICKS);
         Phase[] phase = {Phase.MOUTH};
         Vec3[] last = {street};
@@ -211,9 +212,6 @@ public class ServiceApronTest {
                                 pilot.chatMessages());
                         pod.ejectPassengers();
                         pod.discard();
-                        TownPowers.forListeners(server, 0);
-                        // A chunk that loaded on a powered tick was drawn lit.
-                        TownLights.draw(server, TownPower.get(server));
                         helper.succeed();
                     }
                 }

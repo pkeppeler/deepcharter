@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
+import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -198,6 +199,23 @@ public final class WriteOff {
     public static void started(MinecraftServer server) {
         lookForGivenUp(server);
         lookForUnknown(server);
+        rememberBadgers(server);
+    }
+
+    /** A charter with a lost Badger has had one: a world from before #2551 has no other record of it. */
+    private static void rememberBadgers(MinecraftServer server) {
+        Optional<LostPods> lost = LostPods.readable(server);
+        Optional<HangarData> data = HangarData.readable(server);
+        if (lost.isEmpty() || data.isEmpty()) {
+            return;
+        }
+        for (HangarData.Held held : data.get().state().held()) {
+            if (held.pods().stream()
+                    .flatMap(pod -> lost.get().of(pod).stream())
+                    .anyMatch(pod -> pod.chassis().equals(Chassis.BADGER))) {
+                ShrineWreck.serve(server, held.charter());
+            }
+        }
     }
 
     /** Asks for the chunk at {@code place}, off the server thread, for long enough that the entities in it load. */
