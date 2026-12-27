@@ -6,6 +6,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
@@ -83,6 +84,21 @@ public final class PodEvents {
             EventFactory.createArrayBacked(WrittenOff.class, listeners -> pod -> {
                 for (WrittenOff listener : listeners) {
                     if (listener.isWrittenOff(pod)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+
+    /**
+     * Whether the pod with this id is on anybody's record, loaded or not (#2590): a tow cable to one that is not leads
+     * to nothing. Yes is no proof that the pod still exists. A listener whose records cannot be read answers yes. An
+     * OR: one yes is enough.
+     */
+    public static final Event<OnRecord> ON_RECORD =
+            EventFactory.createArrayBacked(OnRecord.class, listeners -> (server, pod) -> {
+                for (OnRecord listener : listeners) {
+                    if (listener.isOnRecord(server, pod)) {
                         return true;
                     }
                 }
@@ -270,6 +286,11 @@ public final class PodEvents {
     @FunctionalInterface
     public interface Boarded {
         void onBoarded(PodEntity pod, ServerPlayer player);
+    }
+
+    @FunctionalInterface
+    public interface OnRecord {
+        boolean isOnRecord(MinecraftServer server, UUID pod);
     }
 
     @FunctionalInterface
