@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
@@ -132,19 +134,6 @@ public class TerminalFrameworkTest {
                 new Vec3(centre.x + distance, centre.y - mock.player().getEyeHeight(), centre.z),
                 0,
                 0);
-    }
-
-    private static void expectRefused(
-            GameTestHelper helper, TerminalRefusal expected, Optional<TerminalRefusal> actual, String what) {
-        if (!actual.equals(Optional.of(expected))) {
-            throw failure(helper, "%s should be refused with %s, got %s", what, expected, actual);
-        }
-    }
-
-    private static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
-        if (refusal.isPresent()) {
-            throw failure(helper, "%s should succeed, was refused: %s", what, refusal.get());
-        }
     }
 
     @GameTest

@@ -88,6 +88,7 @@ public final class ObjectiveHud {
             Component words = KeyWords.worded(client.options, found.text());
             return found.target()
                     .flatMap(target -> heading(player, target))
+                    .or(() -> found.eighth().map(eighth -> pointer(player, eighth)))
                     .<Component>map(heading ->
                             Component.empty().append(heading).append(" ").append(words))
                     .orElse(words);
@@ -113,8 +114,19 @@ public final class ObjectiveHud {
     /** The arrow along {@code dx}, {@code dz} from where {@code player} looks, and {@code blocks} to go. */
     public static Component arrow(LocalPlayer player, double dx, double dz, int blocks) {
         float to = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        return Component.translatable("hud.deepcharter.objective.heading", glyph(player, to), blocks);
+    }
+
+    /** The arrow along the middle of {@code eighth} of the compass (0 for north), with no distance. */
+    private static Component pointer(LocalPlayer player, int eighth) {
+        // The game's yaw is 180 at north and, as the compass does, grows clockwise.
+        return Component.literal(glyph(player, 180f + eighth * 45f));
+    }
+
+    /** The arrow to the yaw {@code to} from where {@code player} looks. */
+    private static String glyph(LocalPlayer player, float to) {
         int way = Math.floorMod(Math.round(Mth.wrapDegrees(to - player.getYRot()) / 45f), ARROWS.length());
-        return Component.translatable("hud.deepcharter.objective.heading", ARROWS.substring(way, way + 1), blocks);
+        return ARROWS.substring(way, way + 1);
     }
 
     /** Where the line goes on a GUI, and its rows. */

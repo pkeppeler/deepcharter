@@ -176,6 +176,7 @@ public final class SeamSender {
             RECENT.clear();
             HELD.clear();
             SWAPPED.clear();
+            SeamSwap.stopped();
             crossing = false;
             BUILT.clear();
         });

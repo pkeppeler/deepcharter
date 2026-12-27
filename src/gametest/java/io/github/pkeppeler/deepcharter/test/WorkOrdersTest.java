@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -146,19 +148,6 @@ public class WorkOrdersTest {
                 TerminalTypes.ORE_PROCESSOR,
                 pos,
                 new CompoundTag());
-    }
-
-    static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
-        if (refusal.isPresent()) {
-            throw failure(helper, "%s should succeed, was refused: %s", what, refusal.get());
-        }
-    }
-
-    static void expectRefused(
-            GameTestHelper helper, TerminalRefusal expected, Optional<TerminalRefusal> actual, String what) {
-        if (!actual.equals(Optional.of(expected))) {
-            throw failure(helper, "%s should be refused with %s, got %s", what, expected, actual);
-        }
     }
 
     static void expectKey(GameTestHelper helper, String key, Optional<Component> refusal, String what) {

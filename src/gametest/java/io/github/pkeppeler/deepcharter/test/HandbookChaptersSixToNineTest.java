@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
@@ -158,7 +159,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "company_property.title", "Recovering Company Property");
         CANON.put(
                 base + "company_property.text.1",
-                "Restoring the Prospector the first time costs $%s and one Einsteinium, from the locker in her bay: take it first.");
+                "Restoring the Prospector the first time costs $%s and one Einsteinium, from any Prospector site's locker: take it first.");
         CANON.put(
                 base + "company_property.text.2",
                 "MOVE PARTS at the HANGAR swaps the better parts over. The Badger waits in the Fungal Hollows. "
@@ -528,8 +529,7 @@ public class HandbookChaptersSixToNineTest {
                 args.putInt(UpgradeTerminal.TIER_KEY, 2);
                 // Tier 2 is sold over tier 1 (#1610).
                 PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter));
-                HandbookChaptersOneToFiveTest.expectDone(
-                        helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
+                expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
                 HandbookChaptersOneToFiveTest.expectCompleted(
                         helper, server, "buying a part that is not a scanner", both, through(3));
                 first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
@@ -581,7 +581,7 @@ public class HandbookChaptersSixToNineTest {
                         TerminalTypes.REPAIR_STATION.block().defaultBlockState(),
                         3);
                 mole.damageHull(mole.maxHull() / 2);
-                HandbookChaptersOneToFiveTest.expectDone(
+                expectDone(
                         helper,
                         Terminals.act(first, terminal, RepairStation.REPAIR_TOTAL, new CompoundTag()),
                         "repairing the hull");
@@ -1187,14 +1187,14 @@ public class HandbookChaptersSixToNineTest {
                     FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.EINSTEINIUM, 1);
                     Set<Identifier> none = Set.copyOf(completed(server, owner));
 
-                    FoundingMoleHangarTest.expectDone(
+                    expectDone(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring the nearer wreck");
                     boolean moleFirst = !Wrecks.isWreck(mole);
                     if (moleFirst) {
                         expectNothingNew(helper, server, "restoring a Mole", owner, none);
-                        FoundingMoleHangarTest.expectDone(
+                        expectDone(
                                 helper,
                                 FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                                 "restoring the Prospector");

@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
@@ -165,19 +167,6 @@ public class OreProcessorTest {
             total += ore.value();
         }
         return total;
-    }
-
-    private static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
-        if (refusal.isPresent()) {
-            throw failure(helper, "%s should succeed, was refused: %s", what, refusal.get());
-        }
-    }
-
-    private static void expectRefused(
-            GameTestHelper helper, TerminalRefusal expected, Optional<TerminalRefusal> actual, String what) {
-        if (!actual.equals(Optional.of(expected))) {
-            throw failure(helper, "%s should be refused with %s, got %s", what, expected, actual);
-        }
     }
 
     /**
