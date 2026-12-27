@@ -1,5 +1,5 @@
 """tools/server_weights.py writes gradle/server-test-weights.txt from build-shard logs (#2281). A class's seconds are what its
-tests held the server thread plus, for each test, its environment's batch time per test."""
+tests held the server thread plus, for each test, its share of its batch's time: each moment is split among the tests still running."""
 import sys
 import tempfile
 import unittest
@@ -56,6 +56,10 @@ def held(seconds: int, test: str, millis: int) -> str:
     return f"{stamp(seconds)} (SlowTests) [slow-test] deepcharter-test:{test} held the server thread {millis} ms in its tick 0"
 
 
+def bar(seconds: int, columns: str) -> str:
+    return f"{stamp(seconds)} [17:00:00] [Server thread/INFO] (Minecraft) [{columns}]"
+
+
 def complete(seconds: int, suite: str) -> str:
     return f"{stamp(seconds)} (Minecraft) ========= 5 GAME TESTS COMPLETE IN {suite} ======================"
 
@@ -94,12 +98,13 @@ class ServerWeightsTest(unittest.TestCase):
         self.assertEqual(
             self.tree.tests["test.AlphaTest"],
             [
-                ("deepcharter-test:alpha_test_first_thing", "minecraft:default"),
-                ("deepcharter-test:alpha_test_in_alayer", "minecraft:default"),
+                ("deepcharter-test:alpha_test_first_thing", "minecraft:default", ""),
+                ("deepcharter-test:alpha_test_in_alayer", "minecraft:default", ""),
             ],
         )
         self.assertEqual(
-            [environment for _, environment in self.tree.tests["test.BetaTest"]], ["deepcharter-test:campaign_a", "other"]
+            [environment for _, environment, _ in self.tree.tests["test.BetaTest"]],
+            ["deepcharter-test:campaign_a", "deepcharter-test:pvp_off"],
         )
 
     def test_a_class_takes_its_holds_and_its_share_of_each_environments_batches(self):
@@ -124,22 +129,87 @@ class ServerWeightsTest(unittest.TestCase):
         # The campaign batch ended when the pooled one began; the pooled one never did.
         self.assertEqual(server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG[:3])})[0], {})
 
-    def test_the_time_per_test_is_the_mean_over_the_runs_shards_not_one_shards(self):
+    def one_batch(self, *lines: str) -> dict[str, float]:
+        """The seconds of a shard of Alpha (2 tests) and Gamma (1) from a default batch of 20 s that logs these lines."""
         (self.root / PACKAGE / "GammaTest.java").write_text(GAMMA)
-        tree = server_weights.read_tree(self.root)
-        # Default batches of 9 s over 3 tests and 14 s over 2 (each with vanilla's): 23 s over 5.
-        logs = {
-            name: "\n".join([
-                f"{stamp(0)}   CLASSES: {cls}",
-                f"{stamp(0)}   SHARD: 1/1",
-                batch(10, "minecraft:default", tests),
-                complete(10 + wall, f"{wall}.00 s"),
-            ])
-            for name, cls, tests, wall in (("one.log", "AlphaTest", 3, 9), ("two.log", "GammaTest", 2, 14))
-        }
-        seconds = server_weights.run_seconds(tree, logs)[0]
-        self.assertAlmostEqual(seconds["test.AlphaTest"], 2 * 23 / 5)
-        self.assertAlmostEqual(seconds["test.GammaTest"], 23 / 5)
+        log = [
+            f"{stamp(0)}   CLASSES: AlphaTest,GammaTest",
+            f"{stamp(0)}   SHARD: 1/1",
+            batch(10, "minecraft:default", 4),
+            *lines,
+            complete(30, "20.00 s"),
+        ]
+        return server_weights.run_seconds(server_weights.read_tree(self.root), {"one.log": "\n".join(log)})[0]
+
+    def test_a_batchs_wait_goes_to_the_tests_that_still_run(self):
+        # Columns: vanilla's test, Alpha's two, Gamma's. 4 s of all four, 12 s of Gamma alone, then 4 s of clearing up for all.
+        seconds = self.one_batch(bar(12, "____"), bar(14, "+++_"), bar(20, "+++_"), bar(26, "++++"))
+        self.assertAlmostEqual(seconds["test.AlphaTest"], 2 * (1 + 1))
+        self.assertAlmostEqual(seconds["test.GammaTest"], 1 + 12 + 1)
+
+    def test_a_failed_test_has_ended(self):
+        seconds = self.one_batch(bar(14, "+Xx_"), bar(30, "+Xx+"))
+        self.assertAlmostEqual(seconds["test.AlphaTest"], 2 * 1)
+        self.assertAlmostEqual(seconds["test.GammaTest"], 1 + 16)
+
+    def test_a_hold_is_taken_off_the_time_it_ended_in_and_what_is_over_off_the_next(self):
+        # The 6 s hold logged at 20 began before the bar at 16: 4 s of Gamma's come off by 20, the other 2 s off the time after.
+        seconds = self.one_batch(bar(14, "+++_"), bar(16, "+++_"), held(20, "gamma_test_third", 6000), bar(20, "+++_"), bar(30, "++++"))
+        self.assertAlmostEqual(seconds["test.GammaTest"], 6 + 1 + 2 + 0 + 8)
+        self.assertAlmostEqual(seconds["test.AlphaTest"], 2 * 1)
+
+    def test_a_later_batch_reads_its_own_columns_of_the_bar(self):
+        (self.root / PACKAGE / "GammaTest.java").write_text(GAMMA)
+        log = [
+            f"{stamp(0)}   CLASSES: AlphaTest,GammaTest",
+            f"{stamp(0)}   SHARD: 1/1",
+            batch(10, "minecraft:default", 2),
+            bar(11, "++  "),
+            batch(12, "minecraft:default", 2).replace("batch 0", "batch 1"),
+            bar(12, "++__"),
+            bar(14, "+++_"),
+            bar(24, "++++"),
+            complete(24, "14.00 s"),
+        ]
+        seconds = server_weights.run_seconds(server_weights.read_tree(self.root), {"one.log": "\n".join(log)})[0]
+        self.assertAlmostEqual(seconds["test.AlphaTest"], 1 + 1)
+        self.assertAlmostEqual(seconds["test.GammaTest"], 1 + 10)
+
+    def test_a_bar_shorter_than_the_tests_that_ran_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "one.log: a progress bar of 3 tests"):
+            self.one_batch(bar(12, "+__"))
+
+    DELTA = """class DeltaTest {
+    static final String SAMPLE = "deepcharter:sample";
+    @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE)
+    public void there(GameTestHelper h) {}
+}
+"""
+
+    def dimension_seconds(self, here: int) -> dict[str, float]:
+        """Epsilon has `here` tests in the campaign's own dimension, Delta one in another: a batch of 5 s each, then one of 9 s."""
+        tests = "\n".join(f"    @GameTest(environment = CampaignEnvironments.A)\n    public void here{n}(H h) {{}}" for n in range(here))
+        (self.root / PACKAGE / "DeltaTest.java").write_text(self.DELTA)
+        (self.root / PACKAGE / "EpsilonTest.java").write_text(f"class EpsilonTest {{\n{tests}\n}}\n")
+        log = [
+            f"{stamp(0)}   CLASSES: DeltaTest,EpsilonTest",
+            f"{stamp(0)}   SHARD: 1/1",
+            batch(10, "minecraft:default", 1),
+            batch(11, "deepcharter-test:campaign_a", here),
+            batch(16, "deepcharter-test:campaign_a", 1),
+            complete(25, "15.00 s"),
+        ]
+        return server_weights.run_seconds(server_weights.read_tree(self.root), {"one.log": "\n".join(log)})[0]
+
+    def test_an_environments_dimensions_batch_apart_and_are_told_by_their_size(self):
+        self.assertEqual(self.dimension_seconds(2), {"test.DeltaTest": 9, "test.EpsilonTest": 5})
+
+    def test_dimensions_with_as_many_tests_share(self):
+        self.assertEqual(self.dimension_seconds(1), {"test.DeltaTest": 7, "test.EpsilonTest": 7})
+
+    def test_an_id_splits_after_a_small_letter_only(self):
+        self.assertEqual(server_weights.snake("theZonesOfLayers1And3Only"), "the_zones_of_layers1and3only")
+        self.assertEqual(server_weights.snake("aPumpAndAProcessor"), "a_pump_and_aprocessor")
 
     def test_a_cut_off_shard_holding_a_test_it_does_not_have_is_refused(self):
         log = "\n".join(LOG[:-1] + [held(30, "delta_test_new", 2000)])
