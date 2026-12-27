@@ -24,11 +24,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The brick press (#2508): somebody aboard turns the hopper's spoil into slag brick, a batch at a time, while the pod
- * stands still. The button in the pod's screen is the only thing that starts a batch ({@link #start}), and it presses
- * nothing after its last brick. A brick costs the spoil it costs at the ore processor and goes to the rack, or to the
- * pack of whoever works the press once the rack is full. What ends a batch early is a {@link Halt}, and spoil that was
- * not pressed stays in the hopper.
+ * The brick press (#2508): somebody aboard turns the hopper's spoil into slag brick while the pod stands still. Only
+ * the button in the pod's screen starts a batch ({@link #start}). A brick costs the spoil it costs at the ore processor
+ * and goes to the rack, then to the pack of whoever works the press. A {@link Halt} ends a batch early, and unpressed
+ * spoil stays in the hopper.
  *
  * <p>The batch is synced and not saved: a pod that is loaded again, or carried over a breach, presses nothing.
  */
@@ -74,7 +73,6 @@ public final class PodPress {
         }
     }
 
-    /** Synced, not persistent: see the class comment. */
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_press"),
             builder -> builder.initializer(() -> Versioned.of(State.NONE))
@@ -206,10 +204,6 @@ public final class PodPress {
         return makes(pod, player.getInventory()) > 0 ? Optional.empty() : Optional.of(Halt.NO_ROOM);
     }
 
-    private static boolean rackTakes(PodEntity pod, PodLining.State stores) {
-        return stores.bricks() < PodLining.rackSize(pod);
-    }
-
     /**
      * How many slag bricks {@link Inventory#add} finds room for in {@code pack}: empty slots, and stacks of plain
      * brick, the off hand's included. A renamed brick takes no other.
@@ -248,7 +242,7 @@ public final class PodPress {
 
     /** Presses one brick, which {@link #halt} has found spoil and a place for. */
     private static void pressOne(PodEntity pod, ServerPlayer player, State state) {
-        boolean toRack = rackTakes(pod, PodLining.of(pod));
+        boolean toRack = PodLining.of(pod).bricks() < PodLining.rackSize(pod);
         PodLining.modify(pod, stores -> stores.fused(PodLiningTuning.DEFAULT.spoilPerBrick(), toRack ? 1 : 0));
         if (!toRack) {
             player.getInventory().add(new ItemStack(SlagBrick.item()));
@@ -292,7 +286,9 @@ public final class PodPress {
 
     /** How a batch ended: on the pod's screen while it is open, which covers the action bar, or else there. */
     private static void say(ServerPlayer player, Component line, boolean halted) {
-        if (!(player.containerMenu instanceof PodMenu menu && menu.sayPress(line, halted))) {
+        if (player.containerMenu instanceof PodMenu menu) {
+            menu.sayPress(line, halted);
+        } else {
             // action-bar: deepcharter.pod.press.halted deepcharter.pod.press.done
             // action-bar: deepcharter.pod.press.done_pack deepcharter.pod.press.done_full
             player.sendOverlayMessage(line);

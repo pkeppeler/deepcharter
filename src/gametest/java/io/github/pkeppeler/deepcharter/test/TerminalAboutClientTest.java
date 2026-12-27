@@ -259,7 +259,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         return Optional.empty();
     }
 
-    /** The slag rack's need of a spoil hopper stands over the tier rows too, as it did not under them (#2630). */
+    /** The line that a part needs a spoil hopper stands over the tier rows too (#2630). */
     private static Optional<String> hopperNeedProblem(UpgradeScreen screen) {
         DrawnText.Drawn line = DrawnText.of(screen).stream()
                 .filter(text -> text.text().contains("NEEDS A SPOIL HOPPER"))

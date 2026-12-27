@@ -1064,7 +1064,7 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /** Says on the screen how a batch of the brick press ended, as a refusal if it was {@code halted}. Server only. */
-    boolean sayPress(Component line, boolean halted) {
+    void sayPress(Component line, boolean halted) {
         server.ifPresent(own -> {
             if (halted) {
                 tell(own.player(), line);
@@ -1072,7 +1072,6 @@ public final class PodMenu extends SlottedMenu {
                 sendMoved(own.player(), PodMovedPayload.ANY_SLOT, line);
             }
         });
-        return server.isPresent();
     }
 
     private void sendMoved(ServerPlayer player, int to, Component line) {
