@@ -126,7 +126,9 @@ public class TravelStudyTest {
         chunks.move(mock.player());
     }
 
-    /** Blocks from the player worst off to the first chunk ahead, in the three rows it heads into, that is not there. */
+    /**
+     * Blocks from the player worst off to the first chunk ahead that is not there, in the three rows it heads into.
+     */
     private static double margin(ServerChunkCache chunks, List<MockPlayer> mocks, int players) {
         double worst = Double.MAX_VALUE;
         for (int i = 0; i < players; i++) {
