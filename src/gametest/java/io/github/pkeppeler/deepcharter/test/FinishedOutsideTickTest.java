@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -22,9 +23,8 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A test that finishes outside its own tick is reported to its listeners, once (#2623). The runner's batch is one of
- * them and starts the next batch from the report, so a run hung when the last test of a batch finished so. The cases
- * end probes, which no batch waits for: without the report they fail, and do not hang the run.
+ * A test that finishes outside its own tick is reported to its listeners, once (#2623). The cases end probes, which no
+ * batch waits for: without the report they fail, and do not hang the run.
  */
 public class FinishedOutsideTickTest {
     /** Ticks in which a second report would show. */
@@ -45,7 +45,6 @@ public class FinishedOutsideTickTest {
         });
     }
 
-    /** The verdicts one test's listeners were told. */
     private record Heard(List<String> verdicts) implements GameTestListener {
         static Heard by(GameTestInfo info) {
             Heard heard = new Heard(new ArrayList<>());
@@ -73,28 +72,21 @@ public class FinishedOutsideTickTest {
     /** From an end-of-tick event, as the server's task queue does. */
     @GameTest
     public void aTestFinishedBetweenTicksIsReportedOnce(GameTestHelper helper) {
-        GameTestInfo probe = ProbeInfos.of(MockPlayers.testInfo(helper), helper.getLevel());
-        Heard heard = Heard.by(probe);
-        AFTER_TICK.set(() -> finish(probe));
-        expectAfterwards(helper, heard, "passed");
+        expectReported(helper, "passed", probe -> AFTER_TICK.set(() -> finish(probe)));
     }
 
     /** From another test's tick, after its own turn: the ticker drops it at the end of this tick. */
     @GameTest
     public void aTestFinishedByAnotherTestIsReportedOnce(GameTestHelper helper) {
-        GameTestInfo probe = ProbeInfos.of(MockPlayers.testInfo(helper), helper.getLevel());
-        Heard heard = Heard.by(probe);
-        finish(probe);
-        expectAfterwards(helper, heard, "passed");
+        expectReported(helper, "passed", FinishedOutsideTickTest::finish);
     }
 
     @GameTest
     public void aFailureOutsideTheTickIsReportedAsOne(GameTestHelper helper) {
-        GameTestInfo probe = ProbeInfos.of(MockPlayers.testInfo(helper), helper.getLevel());
-        Heard heard = Heard.by(probe);
-        probe.fail(new GameTestAssertException(Component.literal("fails by design"), 0));
-        finish(probe);
-        expectAfterwards(helper, heard, "failed");
+        expectReported(helper, "failed", probe -> {
+            probe.fail(new GameTestAssertException(Component.literal("fails by design"), 0));
+            finish(probe);
+        });
     }
 
     /** Passes in its own tick, as most tests do. {@link #aTestFinishedInItsOwnTickIsReportedOnce} reads it. */
@@ -121,7 +113,6 @@ public class FinishedOutsideTickTest {
         });
     }
 
-    /** A bar is logged when it changes, and again only after {@link ProgressLines#REPEAT_NANOS}. */
     @GameTest
     public void anUnchangedProgressBarIsNotLoggedAgain(GameTestHelper helper) {
         ProgressLines lines = new ProgressLines();
@@ -145,7 +136,11 @@ public class FinishedOutsideTickTest {
         GameTestTicker.SINGLETON.add(probe);
     }
 
-    private static void expectAfterwards(GameTestHelper helper, Heard heard, String verdict) {
+    /** Ends a new probe with {@code end}, then expects its listeners to hear {@code verdict} and no more. */
+    private static void expectReported(GameTestHelper helper, String verdict, Consumer<GameTestInfo> end) {
+        GameTestInfo probe = ProbeInfos.of(MockPlayers.testInfo(helper), helper.getLevel());
+        Heard heard = Heard.by(probe);
+        end.accept(probe);
         helper.startSequence()
                 .thenIdle(WATCHED_TICKS)
                 .thenExecute(() -> expectVerdict(helper, heard, verdict))

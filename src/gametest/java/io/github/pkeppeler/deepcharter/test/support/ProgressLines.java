@@ -13,7 +13,6 @@ public final class ProgressLines {
     private String last = "";
     private long lastNanos;
 
-    /** Whether to log {@code bar} at {@code nanos}: it changed, or was last logged {@link #REPEAT_NANOS} ago. */
     public boolean due(String bar, long nanos) {
         if (bar.equals(last) && nanos - lastNanos < REPEAT_NANOS) {
             return false;
