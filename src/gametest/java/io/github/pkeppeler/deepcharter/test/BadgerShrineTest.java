@@ -404,7 +404,7 @@ public class BadgerShrineTest {
                     if (!arrived(helper, there, waited, "the second crew")) {
                         return;
                     }
-                    PodEntity found = there.getFirst();
+                    PodEntity found = only(helper, there);
                     expect(
                             helper,
                             Wrecks.isWreck(found)
@@ -444,7 +444,7 @@ public class BadgerShrineTest {
                     if (!arrived(helper, there, waited, "a player on no charter")) {
                         return;
                     }
-                    PodEntity found = there.getFirst();
+                    PodEntity found = only(helper, there);
                     ShrineWreck.takeBack(level);
                     expect(helper, !found.isRemoved(), "nothing takes it back while somebody is due one");
                     List.of(first.mock(), second.mock(), third).forEach(MockPlayer::leave);
@@ -519,7 +519,7 @@ public class BadgerShrineTest {
                     if (!arrived(helper, there, waited, "a shrine that is gone")) {
                         return;
                     }
-                    PodEntity found = there.getFirst();
+                    PodEntity found = only(helper, there);
                     expect(
                             helper,
                             found.position().distanceTo(site.middle(row[0])) < 0.01 && PodGrowth.holds(found),
@@ -577,6 +577,12 @@ public class BadgerShrineTest {
                 ShrineData.CODEC.encodeStart(JsonOps.INSTANCE, unreadable).getOrThrow();
         expect(helper, written.equals(newer), "it is written back as it was, not as %s", written);
         helper.succeed();
+    }
+
+    /** The one pod on the shrine: with two of them there no test could say which it means. */
+    private static PodEntity only(GameTestHelper helper, List<PodEntity> there) {
+        expect(helper, there.size() == 1, "one Badger lies on the shrine, %s do", there.size());
+        return there.getFirst();
     }
 
     private static boolean arrived(GameTestHelper helper, List<PodEntity> there, long waited, String who) {
