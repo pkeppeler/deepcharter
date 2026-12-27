@@ -90,7 +90,7 @@ public class UndertowTest {
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + UndertowPool.MOST_TURNS * LONGEST;
 
-    /** The most ticks until it has pulled at a pod in the open that it hunts: a circle, a round, the silt, and a blink. */
+    /** The most ticks until it pulls at a pod in the open: a circle, a look all round, and the silt. */
     private static final int PULLED_BY = 950;
 
     /** The most ticks a whole fight takes, and what a test of one may wait for its turn and its end. */
