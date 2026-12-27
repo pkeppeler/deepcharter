@@ -65,6 +65,7 @@ if [[ -n ${DEEPCHARTER_CAMPAIGN_COST:-} ]]; then
   for w in ${worlds//,/ }; do
     echo "[campaign-cost] $w: CPU ms per column, in round order: [$(pick "$work/cpu-$w")]; heap MB: [1]; wall ms per column: [1]; GC ms per column: [$(pick "$work/gc-$w")]; GC count: [$(pick "$work/gccount-$w")]; medians 1 CPU, 1 MB"
   done
+  if [[ ${STUB_POOL_REFUSED:-} ]]; then echo "the pool mixes trees"; exit 1; fi
   if [[ -n ${DEEPCHARTER_CAMPAIGN_COST_POOL:-} ]]; then
     [[ -e $DEEPCHARTER_CAMPAIGN_COST_POOL ]] || echo "$DEEPCHARTER_CAMPAIGN_COST_POOL" >> "$work/fresh-pools"
     echo run >> "$DEEPCHARTER_CAMPAIGN_COST_POOL"
@@ -85,7 +86,12 @@ if [[ -n ${DEEPCHARTER_CAMPAIGN_COST:-} ]]; then
 fi
 w=${DEEPCHARTER_SURFACE_COST_ONLY}
 echo "[surface-cost] $w: 1 CPU ms per column (rounds [$(pick "$work/rounds-$w")]), 1 MB heap"
-if [[ ${STUB_SURFACE_STATUS:-} ]]; then exit "$STUB_SURFACE_STATUS"; fi
+# STUB_SURFACE_STATUS="7 1" gives the first run of the script 7 and every later one 1.
+if [[ ${STUB_SURFACE_STATUS:-} ]]; then
+  list=($STUB_SURFACE_STATUS)
+  i=$(($(wc -l <"$work/gametest-args") - 1))
+  exit "${list[$i]:-${list[${#list[@]} - 1]}}"
+fi
 S
 sed -i.bak "s|__WORK__|$work|" "$repo/tools/gametest.sh"
 cat >"$work/bin/uptime" <<S
@@ -230,7 +236,7 @@ pool1=$(cat "$work/pool-env")
 check "campaign exports an absolute pool file" "$([[ $pool1 == /* ]] && echo 0 || echo 1)"
 same "the pool file is fresh" "$(cat "$work/fresh-pools")" "$pool1"
 contains "the verdict line is the test's" "$work/out" \
-  "[cost-run] verdict over 1 runs (0 LOADED), from the test's pool $pool1: not judged: the gate needs 3 runs"
+  "[cost-run] verdict over 1 runs (0 LOADED), from the test's pool $pool1 (deleted on exit: set DEEPCHARTER_CAMPAIGN_COST_POOL to keep it): not judged: the gate needs 3 runs"
 
 : >"$work/campaign-env"
 : >"$work/fresh-pools"
@@ -266,10 +272,17 @@ same "a named pool passes through, absolute" "$(cat "$work/pool-env")" "$work/my
 DEEPCHARTER_CAMPAIGN_COST_POOL=my-pool.tsv run --runs 2 campaign 6
 same "a named pool keeps its runs" "$(lines "$work/my-pool.tsv")" 3
 contains "and is judged once full" "$work/out" "judged: every band within its bar"
+check "a named pool is not called deleted" "$(grep -cF 'deleted on exit' "$work/out" || true)"
+
+STUB_POOL_REFUSED=1 run campaign 6
+same "a refused pool exits with the run's status" "$status" 1
+contains "a refused pool is not blamed on the world list" "$work/out" "no verdict line (the run failed before the test judged"
 
 # exit codes: a surface run with a nonzero status keeps its readings and exits with it
 STUB_SURFACE_STATUS=7 run 5 a b
 same "a failing surface run exits with its status" "$status" 7
+STUB_SURFACE_STATUS="7 1" run 5 a b
+same "the highest status of the runs wins over the last" "$status" 7
 # --runs waits by default: run 1 leaves the load high, run 2 starts after the stub wait
 STUB_RAISE=1 run --runs 2 campaign 6 tall_baseline campaign_sample
 same "--runs waits for the load to fall by default" "$status" 0

@@ -85,7 +85,6 @@ public class BoltDriverTest {
     private static final CaveInTuning CAVE_IN = CaveInTuning.DEFAULT;
     private static final BoltDriverTuning DRIVER = BoltDriverTuning.DEFAULT;
     private static final int LENGTH = 14;
-    private static final int SPARE_SLOT = 40;
     /** The corridor whose ground comes late. */
     private static final int LATE_SLOT = 50;
     /** The corridor whose ground goes and comes back while its roof creaks. */
@@ -325,25 +324,6 @@ public class BoltDriverTest {
             target[0].discard();
             helper.succeed();
         });
-    }
-
-    /**
-     * A test that cuts its corridor after its neighbour must not fill the neighbour's first cell, where its shooter stands: the shooter's
-     * eye would sit in rock and no bolt would fly (#1065). Two spare slots, cut in the order that clobbers. This guards the stride, not the
-     * general rule; the bed-holds-air gate of #1090 supersedes it, and then this test and {@code SPARE_SLOT} are deleted.
-     */
-    @GameTest
-    public void aCorridorCutAfterItsNeighbourLeavesTheNeighboursFirstCellOpen(GameTestHelper helper) {
-        ServerLevel level = TestLayers.level(helper, 1);
-        Corridor later = cut(level, LENGTH, SPARE_SLOT + 1);
-        cut(level, LENGTH, SPARE_SLOT);
-        BlockPos cell = later.floor(0).above();
-        expect(
-                helper,
-                level.getBlockState(cell).isAir(),
-                "the first cell of a corridor, at eye height, was %s after the corridor before it was cut",
-                level.getBlockState(cell));
-        helper.succeed();
     }
 
     @GameTest(maxTicks = MAX_TICKS)

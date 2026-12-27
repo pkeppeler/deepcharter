@@ -124,15 +124,22 @@ def clean(line: str) -> str:
 
 
 def first_error(lines: list[str]) -> str:
-    """The first error after the last scenario that passed: what an earlier one logged and lived through is not the cause."""
+    """What went wrong after the last scenario that passed (what an earlier one logged and lived through is not the cause): the cause
+    Gradle names, else the first line that says error. A cause that only says the client's task failed does not beat such a line."""
     start = max((index + 1 for index, line in enumerate(lines) if "EVIDENCE PASS " in line), default=0)
+    first = ""
     for index, line in enumerate(lines[start:], start):
         found = _ERROR.search(line)
-        if found:
-            # Gradle prints the cause on the line after its heading.
-            cause = lines[index + 1] if found[0].startswith("What went wrong") and index + 1 < len(lines) else ""
-            return clean(f"{found[0]} {cause}".strip())
-    return ""
+        if not found:
+            continue
+        # Gradle prints the cause on the line after its heading.
+        heading = found[0].startswith("What went wrong")
+        cause = lines[index + 1] if heading and index + 1 < len(lines) else ""
+        said = clean(f"{found[0]} {cause}".strip())
+        if heading and "':runClientGameTest'" not in cause:
+            return said
+        first = first or said
+    return first
 
 
 def kill_launch(marker: str) -> None:

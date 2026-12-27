@@ -253,6 +253,11 @@ class ScanTest(unittest.TestCase):
         need(self.root, "checkout", "-q", "topic")
         self.assertIn("merging main will not help", repin_advice(self.root, newer, "main"))
 
+    def test_a_pin_the_branch_already_holds_is_not_called_newer(self):
+        self.write(".github/workflows/ci.yml", f"{self.pin}\n")
+        self.commit()
+        self.assertNotIn("newer commit", repin_advice(self.root, self.pin, "main"))
+
     def test_a_shallow_clone_fetches_the_pinned_commit(self):
         self.write("tools/merge.sh", "git merge --ff\n")
         self.commit()

@@ -37,7 +37,6 @@ Merge only through the merge tools, which refuse and give the reason; review-pas
 - `tools/merge-pr.sh --check <n>` takes either tier and prints `ci tier: <tier> (server suite: .., client suite: ..)`. Reviewers and the stage labels run on PR-tier green.
 - Landing needs the full tier: `tools/merge-pr.sh --direct <n>` and `--ci <batch pr>` refuse a PR-tier head with `[pr-tier]`. `tools/merge-pr.sh --solo <reason> <n>` (a batch of one) and `tools/merge-batch.sh <n>...` land through a batch PR, whose head ref `batch/*` runs the full suites; `tools/merge-queue.sh` stops on the refusal and names those tools. To land a PR directly with its own CI, label it `full-ci` before the push that runs CI.
 - With no class selected the shard jobs are skipped (their template run shows as skipped) and the aggregate passes with the PR-tier notice; the gate accepts that only for a PR-tier head.
-- The jobs of one run can merge different mains when `max-parallel` queues the later shards: the aggregate then fails ("merged different mains") and the queue re-runs the whole run.
 
 ## Balance lines
 
