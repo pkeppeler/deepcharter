@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.IsolatedBatches;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ServerDistances;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -372,8 +373,7 @@ public class EntityQueryAuditTest {
     public void anEntityThirtyBlocksFromAPlayerTicksAtTheLowestSimulationDistance(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = ClientLight.serverLevel(server, Level.NETHER);
-        int before = server.getPlayerList().getSimulationDistance();
-        server.getPlayerList().setSimulationDistance(3);
+        ServerDistances.holdSimulation(helper, 3);
         MockPlayer mock = MockPlayers.join(helper, "simulation-distance");
         // The player stands in the last block column of its chunk, so 30 blocks east is the far end of the second
         // chunk beyond.
@@ -383,7 +383,6 @@ public class EntityQueryAuditTest {
         boolean[] moved = {false};
         PodEntity[] pod = {null};
         Runnable restore = () -> {
-            server.getPlayerList().setSimulationDistance(before);
             mock.leave();
             if (pod[0] != null) {
                 pod[0].discard();

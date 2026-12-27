@@ -53,6 +53,9 @@ public final class BoltRoom {
     /** The bed of each slot cut so far, as {first x, last x}; a slot cut again replaces its own. */
     private static final Map<Integer, int[]> BEDS = new ConcurrentHashMap<>();
 
+    /** The test that took each slot through {@link #corridor}; its retry keeps the id. */
+    private static final Map<Integer, String> TAKEN = new ConcurrentHashMap<>();
+
     private BoltRoom() {}
 
     /** A corridor starting at {@code x}; its chunks tick entities once {@code ready}. Roof is the row of stone over it. */
@@ -79,6 +82,12 @@ public final class BoltRoom {
      * chunk edge, so a corridor up to 14 long lies in one chunk. Call it from the test method.
      */
     public static Corridor corridor(GameTestHelper helper, int length, int k) {
+        String test = MockPlayers.testInfo(helper).id().toString();
+        String holder = TAKEN.putIfAbsent(k, test);
+        if (holder != null && !holder.equals(test)) {
+            throw new IllegalArgumentException(
+                    "slot %d is taken by %s: give %s a slot no other test uses".formatted(k, holder, test));
+        }
         Corridor corridor = cut(TestLayers.level(helper, 1), length, k);
         // Every chunk the carved bed covers, not the first alone: a test works along the whole corridor (#1083).
         List<BlockPos> chunks = new ArrayList<>();

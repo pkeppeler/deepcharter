@@ -1,6 +1,6 @@
 """Tests the creature sound recipes of #1450: the Tally's take and its click, clamp and break, and the Retained's dread bed.
 
-test_soundgen.py checks every recipe against its committed OGG (hash, decode, mono, clipping, loop seam). This file checks what these
+test_soundgen_recipes.py and test_soundgen_committed.py check every recipe against its committed OGG (hash, decode, mono, clipping, loop seam). This file checks what these
 sounds are for: each is made from arithmetic and a seed alone (the same PCM twice), each lasts what a cue of its kind should, and each is
 as loud as its job: the take is a cue a pilot hears over the engine, the bed is low and steady, and a click is quieter than the take.
 """

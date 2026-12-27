@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.creature;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -18,6 +19,7 @@ public final class Lit {
     private Lit() {}
 
     /** Whether {@code pos} counts as lit, by block light only: the server keeps sky light 15 in an open shaft. */
+    @ReadsLight
     public static boolean at(Level level, BlockPos pos) {
         return level.getBrightness(LightLayer.BLOCK, pos) >= least(level, pos.getY());
     }

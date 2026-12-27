@@ -7,8 +7,6 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.charte
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.clearFloor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposit;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.give;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
@@ -26,6 +24,8 @@ import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.joinCharter;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.press;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterBooks;
@@ -309,8 +309,9 @@ public class MoleDebtTest {
                     mole.setFuel(0f);
                     mole.damageHull(mole.maxHull());
                     // Brought home, here to an outpost's hall, before it is written off: the write-off is what happened
-                    // to it (#2317).
-                    BlockPos hall = helper.absolutePos(new BlockPos(5, 1, 9));
+                    // to it (#2317). Inside the structure: the chunk beside it may not be loaded, and the log finds no
+                    // wreck there (#2669).
+                    BlockPos hall = helper.absolutePos(new BlockPos(5, 1, 5));
                     mole.setPos(Vec3.atBottomCenterOf(hall.above()));
                     Outpost outpost = new Outpost(
                             charterOf(helper, pilot).id(), 1, helper.getLevel().dimension(), hall);

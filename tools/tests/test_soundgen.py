@@ -1,4 +1,5 @@
-"""Tests tools/sounds: every shipped OGG has a recipe, and every recipe still makes the sound it was committed with."""
+"""Tests tools/sounds: every shipped OGG has a recipe, and the sounds are as loud, long and distinct as the game needs them. That each is
+still the sound its recipe makes is test_soundgen_committed.py and test_soundgen_recipes.py."""
 import collections
 import contextlib
 import functools
@@ -7,7 +8,6 @@ import json
 import math
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -22,7 +22,6 @@ sys.path.insert(0, str(SOUNDS))
 
 import dsp  # noqa: E402
 import first_sounds  # noqa: E402
-import libm_nudge  # noqa: E402
 import recipes  # noqa: E402
 import soundgen  # noqa: E402
 import vorbis_guard  # noqa: E402
@@ -36,14 +35,13 @@ def run(*args):
     return code, out.getvalue(), err.getvalue()
 
 
-def decode(ogg):
-    """The OGG as stereo int16 frames, through ffmpeg."""
-    raw = subprocess.run(
-        ["ffmpeg", "-v", "error", "-nostdin", "-i", str(ogg), "-f", "s16le", "-ac", "2", "-ar", str(recipes.RATE), "-"],
-        check=True,
-        capture_output=True,
-    ).stdout
-    return struct.unpack(f"<{len(raw) // 2}h", raw)
+@functools.cache
+def loudness_report(ogg, filters):
+    """What ffmpeg's ebur128 says of a committed OGG played ten times: a second or more a file, and most are asked for by several tests."""
+    return subprocess.run(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-stream_loop", "9", "-i", str(ogg), "-af", f"{filters}ebur128=peak=true", "-f", "null", "-"],
+        check=True, capture_output=True, text=True,
+    ).stderr
 
 
 REPO = SOUNDS.parent.parent
@@ -214,26 +212,6 @@ def repeat_ticks():
     }
 
 
-class CommittedSoundsTest(unittest.TestCase):
-    def test_every_committed_sound_matches_its_recipe(self):
-        # With libm moved up and down, as another platform's may round: both runs have to make the committed samples.
-        self.assertEqual([], libm_nudge.failed_checks("sounds/soundgen.py"))
-
-    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to decode the OGGs")
-    def test_a_committed_ogg_decodes_to_its_recipe(self):
-        # A stale OGG (the recipe changed, the file did not) has the right manifest hash and the wrong sound.
-        for name in recipes.RECIPES:
-            ogg = soundgen.OUT / f"{name}.ogg"
-            pcm = recipes.render(name).interleaved()
-            heard = decode(ogg)
-            frames = min(len(heard), len(pcm))
-            self.assertGreater(frames, len(pcm) * 0.95, f"{name}: the OGG is shorter than its recipe")
-            heard_sample, pcm_sample = heard[:frames:7], pcm[:frames:7]
-            error = sum((h - p) ** 2 for h, p in zip(heard_sample, pcm_sample))
-            energy = sum(p**2 for p in pcm_sample) or 1
-            self.assertLess(error / energy, 0.25, f"{name}: the OGG is not the sound its recipe makes")
-
-
 SOUND_TUNING = Path(__file__).resolve().parents[2] / "src/main/java/io/github/pkeppeler/deepcharter/sound/SoundTuning.java"
 
 
@@ -393,40 +371,6 @@ class PeakTest(unittest.TestCase):
                 clip = dsp.normalize(recipes._same(dsp.sine(dsp.seconds(0.2), 440)), level)
                 soundgen._encode(clip, Path(tmp) / f"tone_{level}.ogg", True)
             self.assertEqual(["tone_0.8"], list(over_full_scale(Path(tmp))))
-
-
-class RecipeTest(unittest.TestCase):
-    def test_a_world_sound_is_mono(self):
-        # The engine pans and attenuates mono sounds only; a stereo sound at a place is heard at full volume everywhere.
-        for name in recipes.MONO:
-            clip = recipes.render(name)
-            self.assertEqual(clip.left, clip.right, f"{name}: a mono recipe's channels differ")
-            self.assertEqual(1, first_sounds.ogg_channels(soundgen.OUT / f"{name}.ogg"), f"{name}: the committed OGG is not mono")
-
-    def test_a_recipe_makes_the_same_sound_twice(self):
-        self.assertEqual(recipes.render("ambient/layer_1_knock").sha256(), recipes.RECIPES["ambient/layer_1_knock"]().sha256())
-
-    def test_a_loop_closes_on_itself(self):
-        # The step from the last frame to the first is no bigger than the loudest step inside the sound.
-        for name in recipes.RECIPES:
-            if not name.endswith("_loop"):
-                continue
-            left = recipes.render(name).left
-            wrap = abs(left[0] - left[-1])
-            loudest = max(abs(left[i + 1] - left[i]) for i in range(len(left) - 1))
-            self.assertLessEqual(wrap, loudest, f"{name} clicks where it loops")
-
-    def test_no_sound_clips(self):
-        for name in recipes.RECIPES:
-            loudest = max(abs(v) for v in recipes.render(name).interleaved())
-            self.assertLess(loudest, 32767, f"{name} clips")
-            if name != "music/rest":
-                self.assertGreater(loudest, 2000, f"{name} is silent")
-
-    def test_the_hymn_comes_back_slower_with_depth(self):
-        lengths = [len(recipes.render(f"hymn/{name}").left) for name in ("colony", "layer_1", "layer_2")]
-        self.assertEqual(sorted(lengths), lengths)
-        self.assertEqual(3, len(set(lengths)))
 
 
 class BreachSoundTest(unittest.TestCase):
@@ -975,10 +919,7 @@ class SurfaceWindTest(unittest.TestCase):
         levels = []
         for entry in sounds[event]["sounds"]:
             ogg = soundgen.OUT / f"{entry['name'].removeprefix('deepcharter:')}.ogg"
-            report = subprocess.run(
-                ["ffmpeg", "-nostdin", "-hide_banner", "-stream_loop", "9", "-i", str(ogg), "-af", f"{filters}ebur128=peak=true", "-f", "null", "-"],
-                check=True, capture_output=True, text=True,
-            ).stderr
+            report = loudness_report(ogg, filters)
             gain = 20 * math.log10(entry.get("volume", 1.0) * instance_volume)
             integrated = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", report)[-1]) + gain
             spread = float(re.findall(r"LRA:\s+(-?[\d.]+) LU", report)[-1])

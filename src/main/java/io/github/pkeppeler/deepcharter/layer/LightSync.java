@@ -414,6 +414,8 @@ public final class LightSync {
      * One number for the published light of every section of the chunk, both layers. An empty layer counts as 0 and its
      * {@code getData()} is not called (it allocates). A published layer is replaced, never written in place.
      */
+    // light-stops: the print only picks who is sent a light packet again; nothing the server answers or places
+    // turns on it, so no caller depends on the light it reads
     static int lightPrint(ServerLevel level, ChunkPos chunk) {
         LevelLightEngine engine = level.getLightEngine();
         int print = 1;

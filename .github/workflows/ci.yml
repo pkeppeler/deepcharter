@@ -421,9 +421,10 @@ jobs:
           echo "::notice title=ci-tier::$([ "$FULL" = true ] && echo full || echo pr)"
           [ "$NEEDED" = true ] || echo "::notice title=ci-gradle::skipped"
 
-  # The tool tests run as parallel jobs: the Python unit tests in five parts, the shell tests in four, and the gate checks
-  # on fixtures (Gradle, tool-gates below) in three. tools/ci_tool_parts.py picks each part's files by weight (tools/tests/ci-tool-test-weights.txt).
-  # The matrix and the aggregate's part count must agree: tools/tests/test_tool_test_parts.py checks it. `tool-tests` below is their aggregate.
+  # The tool tests run as parallel jobs: the Python unit tests in eight parts, the shell tests in seven, and the gate
+  # checks on fixtures (Gradle, tool-gates below) in three. tools/ci_tool_parts.py picks each part's files by weight
+  # (tools/tests/ci-tool-test-weights.txt). The matrix and the aggregate's part count must agree:
+  # tools/tests/test_tool_test_parts.py checks it. `tool-tests` below is their aggregate.
   tool-part:
     name: tool-tests-part ${{ matrix.part }}
     needs: setup
@@ -434,15 +435,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: 1, kind: python, slice: 1/5 }
-          - { part: 2, kind: python, slice: 2/5 }
-          - { part: 3, kind: python, slice: 3/5 }
-          - { part: 4, kind: python, slice: 4/5 }
-          - { part: 5, kind: python, slice: 5/5 }
-          - { part: 6, kind: shell, slice: 1/4 }
-          - { part: 7, kind: shell, slice: 2/4 }
-          - { part: 8, kind: shell, slice: 3/4 }
-          - { part: 9, kind: shell, slice: 4/4 }
+          - { part: 1, kind: python, slice: 1/8 }
+          - { part: 2, kind: python, slice: 2/8 }
+          - { part: 3, kind: python, slice: 3/8 }
+          - { part: 4, kind: python, slice: 4/8 }
+          - { part: 5, kind: python, slice: 5/8 }
+          - { part: 6, kind: python, slice: 6/8 }
+          - { part: 7, kind: python, slice: 7/8 }
+          - { part: 8, kind: python, slice: 8/8 }
+          - { part: 9, kind: shell, slice: 1/7 }
+          - { part: 10, kind: shell, slice: 2/7 }
+          - { part: 11, kind: shell, slice: 3/7 }
+          - { part: 12, kind: shell, slice: 4/7 }
+          - { part: 13, kind: shell, slice: 5/7 }
+          - { part: 14, kind: shell, slice: 6/7 }
+          - { part: 15, kind: shell, slice: 7/7 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -486,8 +493,9 @@ jobs:
           tools/shellcheck.sh
 
   # The gate checks on fixtures (gate_checks.py): hundreds of fixture trees through one Gradle run, which needs the compiled build like
-  # the shards do. Three jobs, the parts 10 to 12 of the tool tests (artifacts tool-main-10 to -12): the two checks that scan the real tree
-  # for each shard count, one job each (4:30 together), and every other check (1:30). `tool-tests` below waits for them with the others.
+  # the shards do. Three jobs, the parts 16 to 18 of the tool tests (artifacts tool-main-16 to -18): the two checks
+  # that scan the real tree for each shard count, one job each (4:30 together), and every other check (1:30).
+  # `tool-tests` below waits for them with the others.
   tool-gates:
     name: tool-tests-gates ${{ matrix.part }}
     needs: [setup, plan, compile]
@@ -499,9 +507,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: 10, checks: "server_shard" }
-          - { part: 11, checks: "client_filter" }
-          - { part: 12, checks: "--except server_shard client_filter" }
+          - { part: 16, checks: "server_shard" }
+          - { part: 17, checks: "client_filter" }
+          - { part: 18, checks: "--except server_shard client_filter" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -571,6 +579,6 @@ jobs:
           path: ${{ runner.temp }}/shard-main
       - run: .ci-main/tools/ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$PARTS"
         env:
-          # Nine parts, and the three gate-check jobs when the plan ran them.
-          PARTS: ${{ needs.plan.outputs.build-needed == 'true' && '12' || '9' }}
+          # The 15 parts, and the three gate-check jobs when the plan ran them.
+          PARTS: ${{ needs.plan.outputs.build-needed == 'true' && '18' || '15' }}
           SHARD_KIND: tool

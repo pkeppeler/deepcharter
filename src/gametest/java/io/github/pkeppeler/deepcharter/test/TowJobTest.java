@@ -8,8 +8,6 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.clearF
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.count;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposit;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
@@ -19,6 +17,8 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;

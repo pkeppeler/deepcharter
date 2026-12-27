@@ -41,6 +41,7 @@ import java.util.function.ToDoubleFunction;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.VarInt;
@@ -48,6 +49,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.resources.ResourceKey;
@@ -58,8 +61,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests of the seamless swap (#1229, ADR 0089, slice 3): the tuning that bounds it, the readiness of a
@@ -1002,6 +1007,87 @@ public class SeamSwapTest {
                             Block.UPDATE_ALL);
                 },
                 crossed -> landed(helper, crossed, 1));
+    }
+
+    /**
+     * The carve takes a glowstone out of the pocket. The chunk sent ahead of the swap still has its light, as the light
+     * engine has not run yet, so the rider is sent a light packet once it has.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCarvedSwapSendsThePocketsLightOnceItSettles(GameTestHelper helper) {
+        podCrossingUntil(
+                helper,
+                FIRST_INDEX + 21,
+                "seam-swap-light",
+                List.of(Client.ACCEPTS),
+                run -> {
+                    fillArrival(run, 3, Blocks.STONE.defaultBlockState());
+                    RoomCarver.carve(
+                            run.site().two(),
+                            glowstone(run),
+                            glowstone(run),
+                            Blocks.GLOWSTONE.defaultBlockState(),
+                            Block.UPDATE_ALL);
+                },
+                crossed -> {
+                    ServerLevel two = crossed.run().site().two();
+                    BlockPos lamp = glowstone(crossed.run());
+                    ChunkPos arrival = crossed.run().site().centre();
+                    List<Object> sequence = crossed.riders().get(0).sequence();
+                    int swapAt = firstAfter(sequence, -1, packet -> packet instanceof SeamSwapPayload);
+                    Integer sentAhead = null;
+                    for (Object packet : sequence.subList(0, swapAt)) {
+                        if (packet instanceof SeamChunkPayload chunk
+                                && chunk.chunk().x() == arrival.x()
+                                && chunk.chunk().z() == arrival.z()) {
+                            sentAhead = blockLight(chunk.chunk().lightData(), two, lamp);
+                        }
+                    }
+                    expect(
+                            helper,
+                            Integer.valueOf(15).equals(sentAhead),
+                            "the chunk sent ahead must still have the glowstone's light, or this proves nothing: %s",
+                            sentAhead);
+                    Integer settled = null;
+                    for (Object packet : sequence.subList(swapAt, sequence.size())) {
+                        if (packet instanceof ClientboundLightUpdatePacket light
+                                && light.x() == arrival.x()
+                                && light.z() == arrival.z()) {
+                            Integer carried = blockLight(light.lightData(), two, lamp);
+                            settled = carried == null ? settled : carried;
+                        }
+                    }
+                    Integer last = settled;
+                    boolean arrived = Integer.valueOf(0).equals(last);
+                    crossed.run()
+                            .deadline()
+                            .await(
+                                    helper,
+                                    two,
+                                    arrived,
+                                    () -> "the rider was sent no light update that darkens the pocket, last: " + last);
+                    return arrived;
+                });
+    }
+
+    /** Where the carved pocket's glowstone stands: the block the pod arrives in. */
+    private static BlockPos glowstone(Run run) {
+        return BlockPos.containing(run.site().x(), arrivalY(run), run.site().z());
+    }
+
+    /** The block light the packet's data has for {@code pos}, or null when it does not carry that section. */
+    private static @Nullable Integer blockLight(
+            ClientboundLightUpdatePacketData data, ServerLevel level, BlockPos pos) {
+        // The light sections start one below the level's blocks.
+        int section = SectionPos.blockToSectionCoord(pos.getY()) - level.getMinSectionY() + 1;
+        if (data.emptyBlockYMask().get(section)) {
+            return 0;
+        }
+        if (!data.blockYMask().get(section)) {
+            return null;
+        }
+        int index = data.blockYMask().get(0, section).cardinality();
+        return new DataLayer(data.blockUpdates().get(index)).get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
     }
 
     /**

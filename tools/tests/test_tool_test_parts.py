@@ -32,7 +32,7 @@ class ToolTestPartsTest(unittest.TestCase):
                 self.assertEqual(1, len(counts), f"the {kind} parts disagree on their count: {entries}")
                 self.assertEqual(list(range(1, counts.pop() + 1)), sorted(i for i, _ in entries))
 
-    def test_the_gate_checks_are_the_last_two_parts_in_a_job_of_their_own_with_the_compiled_build(self):
+    def test_the_gate_checks_are_the_last_parts_in_a_job_of_their_own_with_the_compiled_build(self):
         gates = re.search(r"^  tool-gates:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)
         self.assertIsNotNone(gates, "ci.yml has no tool-gates job")
         self.assertIn("needs: [setup, plan, compile]\n", gates[1])
@@ -64,7 +64,7 @@ class ToolTestPartsTest(unittest.TestCase):
     def test_the_aggregate_waits_for_every_part_and_the_gate_checks(self):
         gate_jobs = len(re.findall(r"- \{ part: \d+, checks:", WORKFLOW))
         self.assertIn('ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$PARTS"', WORKFLOW)
-        # Nine parts always, and the gate-check jobs when the plan ran them (nothing Gradle reads changed: they are skipped).
+        # The matrix's parts always, and the gate-check jobs when the plan ran them (nothing Gradle reads changed: they are skipped).
         self.assertIn(f"build-needed == 'true' && '{len(matrix()) + gate_jobs}' || '{len(matrix())}'", WORKFLOW)
         self.assertIn("needs: [plan, tool-part, tool-gates]", WORKFLOW)
         self.assertIn("needs.tool-gates.result", WORKFLOW)

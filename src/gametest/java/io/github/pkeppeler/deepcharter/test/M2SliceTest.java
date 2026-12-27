@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -37,7 +38,6 @@ import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
-import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -185,10 +185,6 @@ public class M2SliceTest {
         LayerChain.Band band = TestLayers.band(level, layer);
         Zones.Span span = Zones.span(band, index);
         return span.low() + span.size() / 2.0;
-    }
-
-    private static void expectDone(GameTestHelper helper, java.util.Optional<TerminalRefusal> refusal, String what) {
-        expect(helper, refusal.isEmpty(), "%s should succeed, was refused: %s", what, refusal);
     }
 
     private static void poll(PodEntity pod) {

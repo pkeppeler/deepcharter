@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
@@ -89,18 +91,6 @@ public class ContractTerminalTest {
         CompoundTag args = new CompoundTag();
         args.putString(ContractActions.NAME_KEY, name);
         return args;
-    }
-
-    private static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
-        if (refusal.isPresent()) {
-            throw failure(helper, "%s should succeed, was refused: %s", what, refusal.get());
-        }
-    }
-
-    private static void expectRefused(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
-        if (!refusal.equals(Optional.of(TerminalRefusal.ACTION_REFUSED))) {
-            throw failure(helper, "%s should be refused by the action, got %s", what, refusal);
-        }
     }
 
     /** Turns approval on for the charter {@code director} directs, so a press on it files an application. */

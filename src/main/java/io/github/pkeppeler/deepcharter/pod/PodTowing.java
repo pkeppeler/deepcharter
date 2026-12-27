@@ -487,6 +487,7 @@ public final class PodTowing {
         }
         Versioned.modifyOrThrow(towed, STATE, state -> new State(Optional.of(tower.getUUID())));
         note(towed);
+        PodEvents.HOOKED_UP.invoker().onHookedUp(tower, towed);
     }
 
     /**

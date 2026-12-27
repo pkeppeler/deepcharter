@@ -177,7 +177,7 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         self.assertLess(b["worst-job-seconds"], b["job-limit-minutes"] * 60)
         self.assertLessEqual((b["client-overhead-seconds"] + b["client-shard-seconds"]) * factor, b["worst-job-seconds"])
         self.assertLessEqual((b["server-overhead-seconds"] + 1.55 * b["server-shard-seconds"]) * factor, b["worst-job-seconds"])
-        self.assertLessEqual((40 + b["tool-part-seconds"]) * factor, b["worst-job-seconds"])
+        self.assertLessEqual((b["tool-part-overhead-seconds"] + b["tool-part-seconds"]) * factor, b["worst-job-seconds"])
 
     # What runs after the client action's run step, at the measured speed: the heap and artifact post steps and the runner's teardown.
     POST_STEP_SECONDS = 30
@@ -194,7 +194,7 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         for workflow in ("client-tests.yml", "record-evidence.yml"):
             text = (REPO / ".github/workflows" / workflow).read_text()
             self.assertIn("job-start: ${{ env.JOB_START }}", text, workflow)
-            self.assertIn('echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"', text, workflow)
+            self.assertRegex(text, r'echo "JOB_START=\$\((date \+%s|\( \$\(date \+%s\) - \$\{worker:-0\} \))\)" >> "\$GITHUB_ENV"', workflow)
         # And it does not end a shard that would still finish inside the worst-job seconds on a slow runner: the job's setup, start-up
         # and the budget's tests, all slower by the factor, fit the deadline with the margin to spare (#1695).
         slow_job = (self.budget["client-overhead-seconds"] + self.budget["client-shard-seconds"]) * self.budget["slow-runner-factor"]

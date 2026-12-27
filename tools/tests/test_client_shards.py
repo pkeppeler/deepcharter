@@ -42,6 +42,24 @@ class ClientShardWorkflowTest(unittest.TestCase):
     def test_the_job_hands_its_shard_and_the_count_to_the_action(self):
         self.assertIn("client-shard: ${{ matrix.shard }}/${{ needs.changes.outputs.client-count }}", self.shard_job())
 
+    def test_a_stalled_shards_second_try_runs_the_same_steps_under_the_same_name_once(self):
+        # ADR 0303: the merge gate judges a check name by its newest run, so the second try must carry the first one's name.
+        first, again, stalls = self.shard_job(), job("client-shard-again"), job("client-stalls")
+        name = "    name: client-gametest-shard ${{ matrix.shard }}\n"
+        self.assertIn(name, first)
+        self.assertIn(name, again)
+        self.assertIn("    steps: &shard-steps\n", first)
+        self.assertRegex(again, r"(?m)^    steps: \*shard-steps$")
+        self.assertIn("shard: ${{ fromJSON(needs.client-stalls.outputs.again) }}", again)
+        self.assertIn("    permissions:\n      contents: read\n      actions: read\n", again)
+        self.assertIn("    needs: [changes, client-stalls]\n", again)
+        self.assertIn("if: ${{ !cancelled() && needs.client-stalls.outputs.again != '' }}", again)
+        # Neither runs, so neither takes a runner, unless a shard failed; a cancelled run starts nothing.
+        self.assertIn("!cancelled() && (needs.client-shard.result == 'failure' || needs.client-shard.result == 'cancelled')", stalls)
+        self.assertIn("&& (needs.compile.result == 'success' || needs.compile.result == 'skipped') }}", stalls,
+                      "a failed compile is red: its shards ended for want of the artifact")
+        self.assertEqual(1, WORKFLOW.count("*shard-steps"), "one second try, never a third")
+
     def test_a_failed_shard_does_not_cancel_the_others(self):
         self.assertIn("fail-fast: false", self.shard_job())
 
@@ -49,7 +67,7 @@ class ClientShardWorkflowTest(unittest.TestCase):
         aggregate = re.search(r"^  client-gametest:\n(.*)", WORKFLOW, re.M | re.S)
         self.assertIsNotNone(aggregate, "no client-gametest aggregate job")
         self.assertIn("name: client-gametest\n", aggregate[1])
-        self.assertIn("needs: [changes, compile, compile-gate, client-shard]", aggregate[1])
+        self.assertIn("needs: [changes, compile, compile-gate, client-shard, client-stalls, client-shard-again]", aggregate[1])
         self.assertIn("needs.compile.result", aggregate[1])
         self.assertIn("always()", aggregate[1])
         self.assertIn("needs.client-shard.result", aggregate[1])
@@ -95,18 +113,24 @@ class ClientShardWorkflowTest(unittest.TestCase):
     def test_the_aggregate_passes_exactly_the_runs_whose_compile_gate_and_shards_did_their_part(self):
         script = self.verdict_script()
         results = ("success", "skipped", "failure", "cancelled")
-        for count, needs, warm, compile_result, gate, shards in itertools.product(
-                ("0", "3"), ("true", "false"), ("true", "false"), results, results, results):
-            env = {"COUNT": count, "NEEDS_COMPILE": needs, "WARM": warm, "COMPILE": compile_result, "GATE": gate, "SHARDS": shards}
+        # The second try of stalled shards (#2670): nothing stalled and no try, or shard 2 stalled and its try's result.
+        tries = (("", "skipped"), ("2", "success"), ("2", "failure"), ("2", "cancelled"), ("2", "skipped"), ("", "success"))
+        for count, needs, warm, compile_result, gate, shards, (stalled, again) in itertools.product(
+                ("0", "3"), ("true", "false"), ("true", "false"), results, results, results, tries):
+            env = {"COUNT": count, "NEEDS_COMPILE": needs, "WARM": warm, "COMPILE": compile_result, "GATE": gate, "SHARDS": shards,
+                   "STALLED": stalled, "AGAIN": again}
             # A selected run needs its shards green, the gate green or skipped, and the compile job green or skipped by the plan: one the
             # plan needed (client-compile, or a cold cache) must have run.
             compile_ok = compile_result == "success" or compile_result == "skipped" and needs == "false" and warm == "true"
             gate_ok = gate in ("success", "skipped")
-            want_pass = count == "0" or compile_ok and gate_ok and shards == "success"
+            shards_ok = shards == "success" or stalled == "2" and again == "success"
+            want_pass = count == "0" or compile_ok and gate_ok and shards_ok
             with self.subTest(**env):
                 done = subprocess.run(["bash", "-c", script], env={**os.environ, **env}, capture_output=True, text=True, check=False)
                 self.assertEqual(want_pass, done.returncode == 0, done.stdout + done.stderr)
                 if want_pass:
+                    named = count != "0" and shards != "success"
+                    self.assertEqual(named, "held up the set-up of client shard 2;" in done.stdout, "a pass at the second try names the shard")
                     continue
                 # Each cause has its own message, the earliest job's first: a failed compile also fails the gate and skips the shards.
                 if compile_result == "skipped" and not compile_ok:
@@ -149,7 +173,7 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIsNotNone(waited, "the gate waits on a step of client-compile")
         self.assertIn(f"- name: {waited[1]}\n        run: tools/ci-gradle-resolve.sh classes clientClasses", job("compile"),
                       "the gate's step is the compile job's main-and-client step, its first Gradle call")
-        self.assertIn("- name: Compile gametest\n        run: ./gradlew gametestClasses\n", job("compile"))
+        self.assertIn("- name: Compile gametest\n        run: ./gradlew gametestClasses -PskipErrorProne=true\n", job("compile"))
         # About 20 s of setup and 5 s of teardown around the wait and the delay, with a margin of 30 s or more before the limit kills
         # the job without ci_await.py's message.
         self.assertLessEqual(20 + int(waited[2]) + int(waited[3]) + 5, 5 * 60 - 30, "the wait and the delay fit the gate's five minutes")
@@ -174,7 +198,7 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIn("tools/ci_await.py step", after)
 
     def test_the_jobs_that_watch_the_compile_job_may_read_actions_and_nothing_else_gains(self):
-        for name in ("compile-gate", "client-shard"):
+        for name in ("compile-gate", "client-shard", "client-stalls"):
             with self.subTest(job=name):
                 self.assertIn("    permissions:\n      contents: read\n      actions: read\n", job(name))
         self.assertIn("permissions:\n  contents: read\n", WORKFLOW)

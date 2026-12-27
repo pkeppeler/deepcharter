@@ -328,6 +328,14 @@ val mixinHandlers = (listOf("Inject", "Redirect", "ModifyArg", "ModifyArgs", "Mo
 // Error Prone runs on every source set; -Werror fails on any warning.
 // RELAXED -processing: javac warns about annotations no processor claims.
 // RELAXED -classfile: third-party class files warn per class (Gson's @InlineMe needs error_prone_annotations; JOML's type annotations predate the class-file version javac reads them from).
+// -PskipErrorProne=true compiles without Error Prone and NullAway, about a fifth of the time, into the same class
+// files. Only client-compile (client-tests.yml) passes it: ci.yml's compile job checks the same tree (ADR 0128,
+// tools/tests/test_compile_checks.py).
+val skipErrorProne = when (val value = providers.gradleProperty("skipErrorProne").orNull) {
+	null -> false
+	"true" -> true
+	else -> throw GradleException("-PskipErrorProne is '$value': pass true, or leave it out to compile with the checks")
+}
 tasks.withType<JavaCompile>().configureEach {
 	options.release = 25
 	options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-classfile", "-Werror"))
@@ -353,6 +361,13 @@ tasks.withType<JavaCompile>().configureEach {
 		option("NullAway:ExcludedFieldAnnotations", "org.spongepowered.asm.mixin.Shadow")
 		option("UnusedMethod:ExemptingMethodAnnotations", mixinHandlers)
 		option("Unused:methodAnnotationsExemptingParameters", mixinHandlers)
+	}
+	if (skipErrorProne) {
+		options.errorprone.enabled = false
+		// The order Error Prone makes javac compile in: with javac's own, one class file's line table differs.
+		options.compilerArgs.add("-XDcompilePolicy=simple")
+		// Classes nobody checked never stand in for checked ones, up to date or from the build cache.
+		inputs.property("skipErrorProne", true)
 	}
 }
 

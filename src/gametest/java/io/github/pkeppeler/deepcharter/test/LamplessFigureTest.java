@@ -613,6 +613,8 @@ public class LamplessFigureTest {
     /** One rail spawn at {@code site}; the figure it put there, read from the level. */
     private static Optional<LamplessFigure> spawnAt(ServerLevel level, StructureSite site) {
         List<LamplessFigure> before = new ArrayList<>(figuresIn(level, site));
+        // light-wait-ok: callers expect no figure from a delay or a full site, or a figure on any dark rail of a
+        // corridor whose one lamp lights a few rails; a late lamp, or a removed lamp's light, still leaves dark rails
         LamplessFigures.spawnAt(level, site);
         return figuresIn(level, site).stream()
                 .filter(figure -> !before.contains(figure))
