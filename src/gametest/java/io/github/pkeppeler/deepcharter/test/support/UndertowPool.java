@@ -61,6 +61,7 @@ public final class UndertowPool {
     private final BlockPos floor;
     private final List<MockPlayer> people = new ArrayList<>();
     private final List<PodEntity> pods = new ArrayList<>();
+    private final List<Vec3> decoys = new ArrayList<>();
     private int ticks;
 
     private UndertowPool(GameTestHelper helper, ServerLevel level, BlockPos floor) {
@@ -162,6 +163,13 @@ public final class UndertowPool {
         }
     }
 
+    /** A flooded bore in the middle of the floor, as wide as a Mole's drill leaves it. */
+    public void bore(int deep) {
+        for (BlockPos cell : BlockPos.betweenClosed(floor.offset(-1, -deep, -1), floor.offset(1, -1, 1))) {
+            level.setBlock(cell, Blocks.WATER.defaultBlockState(), 2);
+        }
+    }
+
     /** Lays the breach's crust under the hall's middle, for a pod's bore. */
     public void crust() {
         for (BlockPos cell : BlockPos.betweenClosed(floor.offset(-3, -CRUST_ROWS, -3), floor.offset(3, -1, 3))) {
@@ -237,10 +245,14 @@ public final class UndertowPool {
         return Undertow.mouth(level, Vec3.atCenterOf(floor));
     }
 
-    /** A decoy that sounds at {@code dx}, {@code dz} for {@code lasting} ticks, heard all over the hall. */
+    /**
+     * A decoy that sounds at {@code dx}, {@code dz} for {@code lasting} ticks, or until its test ends, heard all over
+     * the hall.
+     */
     public Vec3 decoy(double dx, double dz, int lasting) {
         Vec3 place = at(dx, dz);
         DrawSources.addDecoy(level, place, 2 * HALF, level.getGameTime() + lasting);
+        decoys.add(place);
         return place;
     }
 
@@ -260,6 +272,8 @@ public final class UndertowPool {
 
     private void clear() {
         Undertow.sleep(level, Vec3.atCenterOf(floor));
+        // One left sounding would draw the Undertow of the hall's next test off its pods (#2661).
+        decoys.forEach(place -> DrawSources.removeDecoy(level, place));
         pods.forEach(pod -> {
             pod.ejectPassengers();
             pod.discard();
