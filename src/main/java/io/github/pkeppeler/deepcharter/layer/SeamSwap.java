@@ -49,6 +49,11 @@ public final class SeamSwap {
 
     private SeamSwap() {}
 
+    /** Forgets every rider still pairing: the map is static, so a restarted server would inherit it. */
+    static void stopped() {
+        PAIRING.clear();
+    }
+
     /**
      * Re-reads the chunk tracking of each rider just swapped or recovered, as a move of the player does: the vehicle it
      * rides is paired with it once the chunk of the vehicle is sent (a chunk that changed since it was sent is sent
