@@ -16,7 +16,7 @@ Hard constraints from the spec:
 - layer 2 has "something moving in the dark", layer 7 has "THE EYES", and layer 8 (the Furnace) holds the employer's factories and a two-phase final boss
 - the Company addresses the whole charter and its crew, as "you" or by `[CHARTER]`, and names the Director only where the role acts (approving applicants, outposts, the finale's deed)
 - homage to the original is fine; copying it is not
-- before you finish, run `tools/py tools/check-homage.py --reference <main checkout>/original_flash_game/REFERENCE.md` (docs/tooling/homage-check.md) and fix every shared sequence
+- before you finish, run `tools/py tools/check-homage.py --reference <main checkout>/original_flash_game/REFERENCE.md` (docs/tooling/homage-check.md) and fix every shared sequence <!-- same-rule-ok: each session reads only its own prompt -->
 
 Deliverables, drafted in chat first and written to files only after I approve:
 - docs/LORE.md: the canon bible, covering the premise, timeline, employer, reveal, each layer's lore and zone beats, and the post-game hook

@@ -1208,7 +1208,7 @@ public class BoltDriverTest {
         });
     }
 
-    @GameTest(maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 1200)
     public void aRoofBoltSurvivesSavingAndLoadingItsChunk(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         Corridor corridor = cut(level, LENGTH, 14);
