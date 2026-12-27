@@ -1304,8 +1304,8 @@ public class TetherTest {
     }
 
     /**
-     * A sky room in layer 1 (as TowingTest's) with a pod hung in the middle of it, for a line that pays out to its full length. The
-     * test gets room {@code index % ROOMS} when the tests before it there are done, carved afresh.
+     * A sky room in layer 1 (as TowingTest's) with a pod hung in the middle of it, for a line that pays out to its
+     * full length. The test gets room {@code index % ROOMS} when the tests before it there are done, carved afresh.
      */
     private static Room room(GameTestHelper helper, int index) {
         ServerLevel level = TestLayers.level(helper, 1);
@@ -1368,7 +1368,9 @@ public class TetherTest {
             return loaded && queue.getFirst() == self && (!follows || quiet++ >= QUIET_TICKS);
         }
 
-        /** Takes out what the last scene left, a wall or a pod whose test ran out of time, and carves the room afresh. */
+        /**
+         * Takes out what the last scene left, a wall or a pod whose test ran out of time, and carves the room afresh.
+         */
         void carve() {
             Room before = LAST.put(number, this);
             if (before != null) {
@@ -1385,8 +1387,8 @@ public class TetherTest {
         }
 
         /**
-         * Runs {@code setup} on the first tick the room is this scene's, and the body it returns on every tick after. The pod is spawned first and
-         * held where it is, the way a parked pod rests.
+         * Runs {@code setup} on the first tick the room is this scene's, and the body it returns on every tick after.
+         * The pod is spawned first and held where it is, the way a parked pod rests.
          */
         void when(GameTestHelper helper, java.util.function.Supplier<Runnable> setup) {
             Runnable[] body = {null};

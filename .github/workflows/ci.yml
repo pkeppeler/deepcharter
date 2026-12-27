@@ -30,7 +30,7 @@ permissions:
 
 env:
   # The shards of a full run; a PR-tier run takes as many as its classes need (the plan job).
-  BUILD_SHARDS: 28
+  BUILD_SHARDS: 30
 
 jobs:
   # Picks the main this run tests once; every job that merges main merges exactly that commit (#1571).
@@ -146,8 +146,9 @@ jobs:
           java-version: 25
       # Reads the cache seeded on main (cache-seed.yml); writable so later pushes to the same PR also reuse what this run built.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        # Reads the entry cache-seed.yml saves, by its job id `build`. By its own id this job took the entry a dispatched
-        # record-evidence run had once saved on main, ahead of every newer seed, and compiled the build scripts again (#2686).
+        # Reads the entry cache-seed.yml saves, by its job id `build`. By its own id this job took the entry a
+        # dispatched record-evidence run had once saved on main, ahead of every newer seed, and compiled the build
+        # scripts again (#2686).
         env:
           GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
         with:
