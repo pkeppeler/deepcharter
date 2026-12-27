@@ -7,6 +7,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
+import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener.Phase;
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerLandings;
@@ -183,6 +184,8 @@ public class ListenerStandsTest {
         sequence.thenExecute(() -> {
                     // One is blown up, and none comes to its place, though by every other rule one may.
                     Set<BlockPos> last = seen.getOrDefault(Zones.count(LAYER) - 1, Set.of());
+                    // A broken one raises the alarm of its zone.
+                    TestCleanups.onFinish(helper, () -> last.forEach(pos -> DrifterAlarm.end(level, pos.getY())));
                     for (BlockPos pos : last) {
                         AABB round = AABB.ofSize(Vec3.atCenterOf(pos), 1, 1, 1);
                         PodCharge.hurtCreatures(level, round, 4);

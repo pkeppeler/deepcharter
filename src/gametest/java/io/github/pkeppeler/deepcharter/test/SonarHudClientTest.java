@@ -305,6 +305,11 @@ public class SonarHudClientTest implements FabricClientGameTest {
         context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
         int whole = context.computeOnClient(client -> SonarLook.current().scopePixels());
         require(burstBar(context) == whole, "charged, the bar is whole: " + burstBar(context));
+        // Right after a ping, while the sonar would refuse the next.
+        ClientWait.until(context, "the sonar clear for a ping", client -> sonarCharged(client) >= 1f);
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
+        context.getInput().pressKey(SonarKeys.PING);
+        ClientWait.until(context, "the ping just before the hold", client -> sonarCharged(client) < 1f);
         context.getInput().holdKey(SonarKeys.PING);
         context.waitTicks(hold / 2); // tick-wait: half of the hold
         int half = burstBar(context);
@@ -440,6 +445,13 @@ public class SonarHudClientTest implements FabricClientGameTest {
             String want = "hud.deepcharter.pod." + (layer == 5 ? "lattice_alarm" : "drifter_alarm");
             require(key.equals(want), "in layer " + layer + " the alarm's line should be " + want + ", it is " + key);
         }
+    }
+
+    /** The share of the wait for the next ping that is over. */
+    private static float sonarCharged(Minecraft client) {
+        return SonarHud.frame(client)
+                .map(frame -> frame.state().charged(frame.now()))
+                .orElseThrow();
     }
 
     private static boolean isCharged(ClientGameTestContext context) {

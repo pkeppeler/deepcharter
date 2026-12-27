@@ -4485,7 +4485,7 @@ Only what a crew does rings: a pocket of gas does not, for nobody picks one, and
 | Quiet | It stands where it is, in mid step or mid cut | the tone stops |
 | 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the notes it woke with, falling, heard 56 blocks off, and a line: it gives up and goes |
 
-At most two are awake for each crewed pod within 48 blocks, three under the alarm, and a ring wakes one in 3 s. Two at a full Badger's 1,400 hull need 20 s, and the first cut comes no sooner than 4 s after the line.
+At most two are awake for each crewed pod within 64 blocks of the ring, three under the alarm, and a ring wakes one in 3 s. Two at a full Badger's 1,400 hull need 20 s, and the first cut comes no sooner than 4 s after the line.
 
 **In a pod's own shaft.** A Mole's shaft is 3 wide and a Badger's 4. A Listener that hears the drill drops down it, lands on the roof and cuts there. It is never in the way: a pod passes one that is awake, frozen or stunned, so the pilot climbs out through it. On foot it can be walked away from (a person walks 4.3 blocks a second) or stood out.
 

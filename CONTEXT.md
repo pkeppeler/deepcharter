@@ -357,7 +357,7 @@ _Avoid_: the listener (the pod part is the geophone)
 
 **Echo**:
 A contact in one sonar ping where nothing is, gone from the next. It never acts. A real return on the scope is a contact.
-_Avoid_: ghost, false positive
+_Avoid_: ghost, false positive, and "echo" for a real return: the code's `SonarEcho` is any contact of a ping, real or not
 
 **Layer boss**:
 A fight in one of layers 3 to 7 that guards the layer's chassis wreck or catalyst. A charter can drill past it but fights it once to climb the upgrade ladder.

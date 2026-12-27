@@ -504,7 +504,7 @@
   "deepcharter.spec.item.part_damped_head": "A damped head part: quieter in crystal, but slower in it.",
   "deepcharter.spec.value.damped_head": "CRYSTAL HEARD %s M",
   "deepcharter.spec.item.part_sonar_burst": "The navigator holds the ping key to stun Listeners. Very loud.",
-  "deepcharter.spec.value.sonar_burst": "STUNS THEM %s M",
+  "deepcharter.spec.value.sonar_burst": "STUNS WITHIN %s M",
   "deepcharter.spec.item.part_return_gauge": "A return gauge part. Marks the fuel to climb home on your fuel bar.",
   "deepcharter.spec.value.return_gauge": "MARK, WARNS AT +%s%%",
   "deepcharter.spec.item.part_map_memory": "A map memory part. Keeps all you explored and lets you set waypoints.",

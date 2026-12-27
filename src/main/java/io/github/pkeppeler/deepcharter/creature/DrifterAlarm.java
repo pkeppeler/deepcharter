@@ -129,6 +129,12 @@ public final class DrifterAlarm {
         }
     }
 
+    /** Ends the alarm of the zone at {@code y}. */
+    // test-seam: a test that raises one ends it, so that the next in its world does not measure under it
+    public static void end(ServerLevel level, int y) {
+        Zone.at(level, y).ifPresent(RINGS_UNTIL::remove);
+    }
+
     /** Whether the alarm at {@code y} is the Lattice's (#928), whose Listeners it names. Both sides. */
     public static boolean inLattice(Level level, int y) {
         return LayerChain.layerAt(level, y)
