@@ -79,7 +79,7 @@ public class SonarBurstScenario extends EvidenceScenario {
                     seed++;
                 }
                 Listeners.seedEchoes(pod, RandomSource.create(seed));
-                Listeners.stage(level, ListenerScene.at(-11, 0, 11));
+                Listeners.stage(level, ListenerScene.at(-12, 0, 3));
             });
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             ClientWait.until(

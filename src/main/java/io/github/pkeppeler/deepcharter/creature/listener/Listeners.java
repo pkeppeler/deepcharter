@@ -350,7 +350,7 @@ public final class Listeners {
                                 && ring.maker().equals(pod.getUUID()));
     }
 
-    /** Tells {@code player} once ever what they are and every way to be rid of one; false when they were told before. */
+    /** Tells {@code player} once ever what they are and how to be rid of one; false when they were told before. */
     private static boolean explain(ServerPlayer player) {
         if (ReadMarks.isReadable(player) && !ReadMarks.isRead(player, FIRST_MARK)) {
             ReadMarks.mark(player, FIRST_MARK);
