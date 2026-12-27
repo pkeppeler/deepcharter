@@ -101,10 +101,12 @@ elif __name__ == "__main__":
     sys.exit(int(open(sys.argv[1].rsplit("/", 1)[0] + "/judge-status").read()))
 S
 # The reach: every window, or the lines of the file STUB_REACH names; its two commits go to the log's reach file.
+# STUB_WORLDS_EXIT makes --worlds exit with that status after it printed every world.
 cat >"$repo/tools/cost_reach.py" <<'S'
-import os, sys
+import os, subprocess, sys
 if sys.argv[1] == "--worlds":
-    os.execv(sys.executable, [sys.executable, "-I", os.environ["REAL_REACH"], *sys.argv[1:]])
+    done = subprocess.run([sys.executable, "-I", os.environ["REAL_REACH"], *sys.argv[1:]])
+    sys.exit(done.returncode or int(os.environ.get("STUB_WORLDS_EXIT", "0")))
 print(*sys.argv[1:], file=open(os.environ["STUB_LOG"] + ".reach", "a"))
 if sys.argv[1] == "--dirty":
     print("campaign_layer_1\treached\tevery band: uncommitted changes")
@@ -224,6 +226,8 @@ unmeasurable() { # unmeasurable <description> <text the refusal names>: the last
   has "$1: names it" "$2"
   same "$1: before any build or run" "$(wc -l <"$work/log" | tr -d ' ')" 0
 }
+STUB_WORLDS_EXIT=2 run 0 --pairs 2
+unmeasurable "worlds that cannot be read" "cannot read the worlds of $base_sha"
 run 0 --pairs 2 campaign_layer_4 campaign_layer_4_floor
 unmeasurable "a list with no world of the base's" "names none of the worlds"
 sed -i.bak '/new Window(BAND, "campaign_layer_3"/d' "$cost_test"
