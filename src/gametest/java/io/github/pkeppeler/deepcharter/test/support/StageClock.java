@@ -23,6 +23,9 @@ public final class StageClock {
     private static final double EXTRA_MS =
             Double.parseDouble(System.getenv().getOrDefault("DEEPCHARTER_EXTRA_MS", "0"));
 
+    /** Whether the unbuilt depth's rock is written a section at a time. */
+    public static final boolean WHOLE_ROCK = System.getenv("DEEPCHARTER_WHOLE_ROCK") != null;
+
     private record Sum(LongAdder nanos, LongAdder count) {}
 
     private static final Map<String, Sum> SUMS = new ConcurrentHashMap<>();

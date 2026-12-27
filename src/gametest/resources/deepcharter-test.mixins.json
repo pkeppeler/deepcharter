@@ -35,6 +35,7 @@
     "StageSaveMixin",
     "StageStatusMixin",
     "StageTerrainMixin",
+    "StageWholeRockMixin",
     "ServerChunkCacheBlockingLoadMixin",
     "ServerGamePacketListenerAccess",
     "ServerLevelForcedMixin",
