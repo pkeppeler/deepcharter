@@ -413,9 +413,9 @@ class RulesWrittenOnce(unittest.TestCase):
         self.assertEqual([], found, "one list item says the same clause twice; say it once")
 
     def test_a_clause_repeated_inside_one_item_is_caught_whatever_its_capitals(self):
-        clause = "only for an assertion that is meant to run after a wait on a constant"
+        clause = "only for an assertion that is meant to run after a `wait` on a constant"
         item = f"# A\n- {clause.capitalize()}. Mark it `x` ({clause}), and no more.\n"
-        self.assertEqual([("a", 2, clause)], said_twice({"a": item}))
+        self.assertEqual([("a", 2, clause.replace("wait", "0"))], said_twice({"a": item}))
 
     def test_a_long_code_span_named_twice_is_not_a_repeat(self):
         command = "`tools/gametest.sh --reverse 'a_very_long_filter_of_one_test_class*' --and-more`"

@@ -152,7 +152,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A control assertion must be shown to fail without the feature in every scenario it runs; a case that passes by closeness to a dark control is a log row, not an assertion.
 - A check with a limit names the change that would break it, and that change must be reachable; one that cannot fail is deleted.
 - A cadence or cap test drives the production tick path (the look, the roll, the count, the cap); a test that samples a helper the tick calls, or asserts arithmetic on tuning constants, is a log of the numbers and not a test of the cadence (`DrifterSpawnTest.theTickPlacesDriftersByPodsUpToTheZoneCap`).
-- A test for a fix is run once against the old code and seen to fail; prove any regression test so (break the code under test in your worktree, see it go red, revert). A test of an exclusion uses a fixture that fails when the exclusion is removed.
+- A test for a fix is run once against the old code and seen to fail; prove any regression test so (break the code under test in your worktree, see it go red, revert). A test of an exclusion uses a fixture on which it fails without the exclusion.
 - A test that reads red on base only because an earlier `require` in it fails (a setup precondition) has not shown its main assertion red; prove that assertion with a mutation that keeps the setup passing.
 - A test Javadoc that names the mutations it catches states only mutations that were run red; a reviewer re-runs at least one.
 - A test that claims a creature can or cannot break a block runs the break (`BurstBreaks.apply`, `VisitBreaks.apply`), not only the tag: a block without collision is an open cell, so gas passes it and never eats it (#2270).
