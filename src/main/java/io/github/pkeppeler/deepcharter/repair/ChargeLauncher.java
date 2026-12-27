@@ -86,17 +86,15 @@ public final class ChargeLauncher {
         }
 
         /** What the operator's bar says of it; {@code reach} is the reach of the shot it refuses. */
-        private Optional<Component> line(long reach) {
-            String key = "message.deepcharter.repair." + reason + (cutByWater(reach) ? "_water" : "");
-            return Optional.of(
-                    this == NO_TARGET || this == NO_FLOOR
-                            ? Component.translatable(key, reach)
-                            : Component.translatable(key));
+        private Optional<Component> line(long reach, boolean water) {
+            String key = "message.deepcharter.repair." + reason + (water ? "_water" : "");
+            // With water the reach is not why, so the line gives no distance.
+            return Optional.of(forReach() && !water ? Component.translatable(key, reach) : Component.translatable(key));
         }
 
-        /** Whether it refuses a shot for its reach, and {@code reach} is shorter than dry air's: the water's. */
-        public boolean cutByWater(long reach) {
-            return (this == NO_TARGET || this == NO_FLOOR) && reach < Math.round(LauncherTuning.DEFAULT.reachBlocks());
+        /** Whether it refuses a shot that reaches nothing. */
+        public boolean forReach() {
+            return this == NO_TARGET || this == NO_FLOOR;
         }
 
         /** The panel's word for it, the last part of a {@code hud.deepcharter.operator.} key. */
@@ -121,8 +119,22 @@ public final class ChargeLauncher {
      * @param strikes whether a creature is in an explosive's way: it is fired whatever lies behind, unless it would
      *                drop back into the pod's reach
      * @param refusal why it would not be fired, empty when it would
+     * @param slowed  whether water dragged a flight that reached nothing, from a dry muzzle or a wet one; else false
      */
-    public record Aim(Vec3 at, boolean strikes, Optional<Refusal> refusal) {}
+    public record Aim(Vec3 at, boolean strikes, Optional<Refusal> refusal, boolean slowed) {
+        public Aim(Vec3 at, boolean strikes, Optional<Refusal> refusal) {
+            this(at, strikes, refusal, false);
+        }
+
+        /**
+         * Whether a refusal for reach comes of water, so that its line names it: water dragged the flight, or
+         * {@code reach}, the shot's, is shorter than dry air's.
+         */
+        public boolean waterStopped(long reach) {
+            return refusal.filter(Refusal::forReach).isPresent()
+                    && (slowed || reach < Math.round(LauncherTuning.DEFAULT.reachBlocks()));
+        }
+    }
 
     private ChargeLauncher() {}
 
@@ -148,9 +160,11 @@ public final class ChargeLauncher {
         Vec3 at = from;
         Vec3 speed = launchSpeed(operator);
         boolean wet = false;
+        boolean slowed = false;
         // Where it struck something on its way, or null.
         Vec3 strike = null;
         for (int tick = 0; tick < LOOK_AHEAD_TICKS; tick++) {
+            slowed |= wet;
             speed = speed.add(0, -GRAVITY, 0).scale(wet ? tuning.waterKeeps() : AIR_KEEPS);
             Vec3 next = at.add(speed);
             if (next.distanceTo(from) > reach) {
@@ -216,11 +230,11 @@ public final class ChargeLauncher {
             wet = touchesWater(level, at);
         }
         if (!explosive) {
-            return new Aim(at, false, Optional.of(Refusal.NO_FLOOR));
+            return new Aim(at, false, Optional.of(Refusal.NO_FLOOR), slowed);
         }
         return strike != null
                 ? new Aim(strike, true, Optional.empty())
-                : new Aim(at, false, Optional.of(Refusal.NO_TARGET));
+                : new Aim(at, false, Optional.of(Refusal.NO_TARGET), slowed);
     }
 
     /** Whether a round at {@code at} is in water as the flight reads it: any water its box reaches into. */
@@ -340,9 +354,11 @@ public final class ChargeLauncher {
      */
     static Optional<Component> fire(PodEntity pod, ServerPlayer operator, Consumable item) {
         ServerLevel level = operator.level();
-        Optional<Refusal> refusal = refusal(level, aim(pod, operator, item));
+        Aim aim = aim(pod, operator, item);
+        Optional<Refusal> refusal = refusal(level, aim);
         if (refusal.isPresent()) {
-            return refusal.get().line(reachBlocks(pod, operator));
+            long reach = reachBlocks(pod, operator);
+            return refusal.get().line(reach, aim.waterStopped(reach));
         }
         Vec3 from = muzzle(pod, operator);
         level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, item, from, launchSpeed(operator)));

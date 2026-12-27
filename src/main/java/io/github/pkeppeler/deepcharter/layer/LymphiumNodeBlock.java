@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.layer;
 
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.pod.DrillProof;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
@@ -27,8 +28,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * The Lymphium node on the Basin's floor (#2550): the one place in a world that gives {@link LayerItems#LYMPHIUM},
  * which restores a Hauler. Nothing breaks it and it never runs dry: it gives one to anyone who carries none, until
- * their charter has had its Hauler. So a vial lost on the way is fetched again, and the crew that comes second finds
- * what the first did. Lymphium sells for nothing, so there is no gain in taking more.
+ * their charter has had its Hauler, once they have driven the Undertow down that guards it (#922). So a vial lost on
+ * the way is fetched again, and the crew that comes second finds what the first did. Lymphium sells for nothing, so
+ * there is no gain in taking more.
  */
 public final class LymphiumNodeBlock extends Block implements UnscoopableWater, DrillProof {
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
@@ -68,12 +70,12 @@ public final class LymphiumNodeBlock extends Block implements UnscoopableWater, 
     protected InteractionResult useWithoutItem(
             BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer) {
-            take(serverPlayer);
+            take(serverPlayer, pos);
         }
         return InteractionResult.SUCCESS;
     }
 
-    private static void take(ServerPlayer player) {
+    private static void take(ServerPlayer player, BlockPos pos) {
         Inventory inventory = player.getInventory();
         String line;
         if (inventory.contains(stack -> stack.is(LayerItems.LYMPHIUM))) {
@@ -82,6 +84,10 @@ public final class LymphiumNodeBlock extends Block implements UnscoopableWater, 
             line = "closed";
         } else if (inventory.getFreeSlot() < 0) {
             line = "pack_full";
+        } else if (Undertow.guards(player, pos)) {
+            // Asked last, so that nobody wakes it for a vial they could not have had. It says why itself.
+            SoundPackets.playTo(player, DeepSound.UI_ERROR);
+            return;
         } else {
             inventory.add(new ItemStack(LayerItems.LYMPHIUM));
             line = "taken";

@@ -374,13 +374,14 @@ public class WreckLocatorTest {
                     if (reading.metresAcross() != 50) {
                         throw failure(helper, "the wreck is 50 m away across, the locator reads %s", reading);
                     }
-                    if (reading.bearingDegrees() != 37
-                            || !reading.compassPoint().equals("NE")) {
+                    if (bearing(reading) != 37
+                            || !WreckLocator.Reading.compassPoint(reading.dx(), reading.dz())
+                                    .equals("NE")) {
                         throw failure(
                                 helper,
                                 "the wreck bears 37 degrees, NE, the locator reads %s degrees, %s",
-                                reading.bearingDegrees(),
-                                reading.compassPoint());
+                                bearing(reading),
+                                WreckLocator.Reading.compassPoint(reading.dx(), reading.dz()));
                     }
                     if (reading.metresDown() != 12) {
                         throw failure(helper, "the wreck is 12 m down, the locator reads %s", reading.metresDown());
@@ -407,8 +408,9 @@ public class WreckLocatorTest {
         for (Case c : cases) {
             WreckLocator.Reading reading = new WreckLocator.Reading(
                     true, c.dx(), 3, c.dz(), false, WreckLocator.Whose.NOBODY, Optional.empty(), Optional.empty());
-            if (reading.bearingDegrees() != c.degrees()
-                    || !reading.compassPoint().equals(c.point())) {
+            if (bearing(reading) != c.degrees()
+                    || !WreckLocator.Reading.compassPoint(reading.dx(), reading.dz())
+                            .equals(c.point())) {
                 throw failure(
                         helper,
                         "a wreck %s east and %s south bears %s (%s), the reading says %s (%s)",
@@ -416,8 +418,8 @@ public class WreckLocatorTest {
                         c.dz(),
                         c.degrees(),
                         c.point(),
-                        reading.bearingDegrees(),
-                        reading.compassPoint());
+                        bearing(reading),
+                        WreckLocator.Reading.compassPoint(reading.dx(), reading.dz()));
             }
             if (reading.metresUp() != 3 || reading.metresDown() != 0) {
                 throw failure(helper, "a wreck 3 blocks up reads 3 m up and 0 down: %s", reading);
@@ -1169,5 +1171,10 @@ public class WreckLocatorTest {
             made.add(wreck(level, x, west, charterOf(helper, owner)));
             expectFound(helper, WreckLocator.locate(level, pod), west);
         });
+    }
+
+    /** The compass bearing the needle shows a pod that faces north, in whole degrees from 0 to 359. */
+    private static int bearing(WreckLocator.Reading reading) {
+        return Math.floorMod((int) Math.round(reading.relativeDegrees(180f)), 360);
     }
 }

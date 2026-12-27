@@ -83,10 +83,7 @@ public final class SignalDecay {
         if (intensity >= 1) {
             return Fault.DROP;
         }
-        Double thresholdOrNull = SignalDecayTuning.DEFAULT.thresholds().get(instrument);
-        double threshold = Objects.requireNonNull(
-                thresholdOrNull,
-                () -> "no signal-decay threshold for " + instrument + ": SignalDecayTuning checks every instrument");
+        double threshold = threshold(instrument);
         if (intensity <= threshold) {
             return Fault.NONE;
         }
@@ -95,6 +92,22 @@ public final class SignalDecay {
             return Fault.NONE;
         }
         return unit(instrument, seed, cell, 1) < SignalDecayTuning.DEFAULT.jumpShare() ? Fault.JUMP : Fault.DROP;
+    }
+
+    /** The intensity at and under which {@code instrument} reads true in every cell. */
+    private static double threshold(Instrument instrument) {
+        Double threshold = SignalDecayTuning.DEFAULT.thresholds().get(instrument);
+        return Objects.requireNonNull(
+                threshold,
+                () -> "no signal-decay threshold for " + instrument + ": SignalDecayTuning checks every instrument");
+    }
+
+    /**
+     * Whether the plate of {@code pod}, which carries the warnings, reads true and will go on doing so here. Where it
+     * does not, what a crew must know goes to the action bar. Either side.
+     */
+    public static boolean isPlateSound(PodEntity pod) {
+        return intensity(pod) <= threshold(Instrument.PLATE);
     }
 
     /** The false reading, 0 (up to but not including) 1, that a {@link Fault#JUMP} of {@code instrument} shows in {@code cell}. */

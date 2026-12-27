@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 
 /**
  * Server entry point for the creature feature, called from DeepCharter. Issues: #83.
@@ -20,5 +21,6 @@ public final class CreatureInit {
         Tallies.init();
         Hush.init();
         Limpets.init();
+        Undertow.init();
     }
 }

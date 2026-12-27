@@ -549,7 +549,7 @@ public final class LaterStart {
         if (slot.isEmpty()) {
             if (NO_ROOM.add(id)) {
                 player.sendSystemMessage(Component.translatable(
-                        "deepcharter.start.bay_full",
+                        Hangar.bayFullKey("deepcharter.start.bay_full", level, bay.get(), rig.chassis()),
                         Component.translatable(
                                 "deepcharter.chassis." + rig.chassis().id())));
             }

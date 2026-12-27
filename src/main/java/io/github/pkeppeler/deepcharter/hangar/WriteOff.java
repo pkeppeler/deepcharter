@@ -435,7 +435,7 @@ public final class WriteOff {
                 pod.chassis(),
                 standing -> !packWaits && standing.getUUID().equals(pod.pod()));
         if (place.isEmpty()) {
-            return refuse("bay_full_pod");
+            return refuse(Hangar.bayFullKey("bay_full_pod", server.overworld(), anchor.get(), pod.chassis()));
         }
         // The pod enters the world before the debt, so a world that refuses it costs nothing.
         Optional<PodEntity> made = Pods.spawn(

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.creature;
 
 import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -171,7 +172,10 @@ public final class Limpets {
         int before = HEAT.getOrDefault(source, new Heat(0, 0)).ticks();
         int now = before + ticks;
         HEAT.put(source, new Heat(now, level.getGameTime()));
-        if (now > tuning.warmTicks() && now / tuning.checkTicks() > before / tuning.checkTicks() && mayCome(level)) {
+        if (now > tuning.warmTicks()
+                && now / tuning.checkTicks() > before / tuning.checkTicks()
+                && mayCome(level)
+                && !Undertow.stirsRound(source)) {
             int zone = bandOf(source)
                     .map(band -> Zones.index(band, source.getBlockY()))
                     .orElse(0);
@@ -200,6 +204,7 @@ public final class Limpets {
     private static boolean heard(Entity source, int within) {
         Heat heat = HEAT.get(source);
         return heat != null
+                && !Undertow.stirsRound(source)
                 && source.isInWater()
                 && source.level().getGameTime() - heat.last() <= within
                 && !(source instanceof PodEntity pod && Wrecks.isWreck(pod));

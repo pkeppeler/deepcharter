@@ -135,15 +135,18 @@ public final class WreckLocator {
             return Math.max(0, dy);
         }
 
-        /** The compass bearing to the wreck in whole degrees, clockwise from north (-z), 0 to 359. */
-        public int bearingDegrees() {
-            return Math.floorMod((int) Math.round(bearing()), 360);
+        /** The compass bearing in whole degrees, clockwise from north (-z), 0 to 359. */
+        private static int bearingDegrees(int dx, int dz) {
+            return Math.floorMod((int) Math.round(bearing(dx, dz)), 360);
         }
 
-        /** The point of the eight-point compass the wreck bears on: N, NE, E, SE, S, SW, W or NW. */
-        public String compassPoint() {
+        /**
+         * The point of the eight-point compass that lies {@code dx} blocks east and {@code dz} south: N, NE, E, SE, S,
+         * SW, W or NW.
+         */
+        public static String compassPoint(int dx, int dz) {
             // Each point holds the 45 degrees centred on it: N from 338 to 22, NE from 23 to 67.
-            return POINTS[(bearingDegrees() * 2 + 45) / 90 % POINTS.length];
+            return POINTS[(bearingDegrees(dx, dz) * 2 + 45) / 90 % POINTS.length];
         }
 
         /**
@@ -152,10 +155,10 @@ public final class WreckLocator {
          */
         public double relativeDegrees(float yawDegrees) {
             double facing = yawDegrees + 180.0;
-            return Math.IEEEremainder(bearing() - facing, 360.0);
+            return Math.IEEEremainder(bearing(dx, dz) - facing, 360.0);
         }
 
-        private double bearing() {
+        private static double bearing(int dx, int dz) {
             return Math.toDegrees(Math.atan2(dx, -dz));
         }
     }

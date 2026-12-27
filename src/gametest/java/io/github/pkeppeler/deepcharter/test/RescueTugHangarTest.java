@@ -385,6 +385,38 @@ public class RescueTugHangarTest {
                 }));
     }
 
+    /** A full bay's refusal says so when a tug holds a place, which a crew looking for a pod would miss (#2630). */
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = MAX_TICKS)
+    public void aBayFullWithATugInItSaysSo(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    ServerLevel level = server(helper).overworld();
+                    BlockPos anchor = hangarAnchor(helper);
+                    MockPlayer buyer = member(helper, "TugSeeker");
+                    deposit(helper, buyer, HangarTuning.DEFAULT.tugPrice());
+                    BlockPos console = console(helper, buyer);
+                    String key = "deepcharter.hangar.refusal.bay_full_tug";
+                    expect(
+                            helper,
+                            Hangar.bayFullKey(key, level, anchor, Chassis.MOLE).equals(key),
+                            "with no tug on a place the line names none");
+                    List<PodEntity> tugs = fill(level, anchor, Chassis.MOLE, PodRegistry.TUG);
+                    expectRefused(helper, act(buyer.player(), console, HangarTerminal.BUY_TUG), "a tug, the bay full");
+                    tugs.forEach(Entity::discard);
+                    helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                        expect(
+                                helper,
+                                CueLines.told(buyer.actionBarMessages(), key + "_held_by_tug") > 0,
+                                "the refusal names the tug, heard %s",
+                                buyer.actionBarMessages());
+                        clearFloor(helper);
+                        helper.succeed();
+                    });
+                }));
+    }
+
     /**
      * A tug without its tow cable is not paid back (#2271): a full bay's sale leaves it, and for a due Mole it still
      * goes, with no money. Paid back, each sale would leave a cable to keep for nothing.
