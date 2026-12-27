@@ -70,6 +70,14 @@ public final class ShrineWreck {
         return SHRINE.hasHad(server, charter);
     }
 
+    /**
+     * Whether the shrine's one Fermium is likely there still: no charter on record has had a Badger, so none has had a
+     * reason to dig it out. False while the record cannot be read.
+     */
+    public static boolean isOfferingLeft(MinecraftServer server) {
+        return ShrineData.readable(server).filter(data -> !data.servedAny()).isPresent();
+    }
+
     /** Records that {@code charter} has had its Badger by another way than a registration this build saw. */
     public static void serve(MinecraftServer server, CharterId charter) {
         SHRINE.serve(server, charter);

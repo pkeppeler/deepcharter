@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -49,12 +50,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -74,6 +77,8 @@ public class BadgerShrineTest {
     private static final String SHRINE = "deepcharter-test:badger_shrine";
 
     private static final String GROUND = "deepcharter-test:badger_shrine_ground";
+
+    private static final String RECORD = "deepcharter-test:badger_shrine_record";
 
     /** The first load, then two trips out of memory and back, each with its own deadline. */
     private static final int SHRINE_TICKS = 5 * FarChunks.AWAIT_BUDGET_TICKS + 2000;
@@ -397,7 +402,19 @@ public class BadgerShrineTest {
                     second.mock().teleportTo(level, site.middle(floor[0]).add(0, 0, 4.5), 180f, 0f);
                 }
                 case 2 -> {
-                    expect(helper, there.isEmpty(), "none comes while somebody stands where it would");
+                    if (server.getTickCount() % WreckTuning.DEFAULT.convoyTicks() != 0) {
+                        return;
+                    }
+                    // On a record with no wreck before it, as an older world's: the Hauler's first may come in sight.
+                    WorldData.with(
+                            server,
+                            ShrineData.TYPE,
+                            new ShrineData(),
+                            () -> ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level));
+                    expect(
+                            helper,
+                            podsOn(level, site.chunk(), site.band()).isEmpty(),
+                            "none comes while somebody stands where it would, not even the first");
                     second.mock().teleportTo(level, site.near(), 0f, 0f);
                 }
                 case 3 -> {
@@ -465,21 +482,25 @@ public class BadgerShrineTest {
 
     /**
      * Where nothing of the shrine is left, as in a world whose Quiet is older than it, the rock is opened for the
-     * Badger near the row its floor would have. What a player built there stays, and whoever stands there reads why no
-     * wreck comes.
+     * Badger near the row its floor would have. What a player built there of another kind than the world's stays, and
+     * whoever stands there reads why no wreck comes, while somebody is due one and not after.
      */
-    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 10 * LOOKS)
+    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 12 * LOOKS)
     public void aShrineThatIsGoneStillGetsItsBadgerAndOneThatIsBuiltOnSaysWhyNot(GameTestHelper helper) {
         Site site = Site.of(helper);
         ServerLevel level = site.level();
         Crew crew = Crew.join(helper, "ShrineBuilder");
+        MockPlayer next = MockPlayers.join(helper, "ShrineNext");
+        // On no charter, but a spectator is due nothing.
+        next.player().setGameMode(GameType.SPECTATOR);
+        long[] told = {0};
         int[] row = {0};
         int[] phase = {0};
         long[] since = {0};
         FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
             long waited = helper.getTick() - since[0];
-            if ((phase[0] == 1 || phase[0] == 2) && waited <= LOOKS) {
+            if (phase[0] > 0 && phase[0] < 4 && waited <= LOOKS) {
                 return;
             }
             List<PodEntity> there = podsOn(level, site.chunk(), site.band());
@@ -502,9 +523,7 @@ public class BadgerShrineTest {
                     crew.mock().readSent();
                     expect(
                             helper,
-                            crew.mock().actionBarMessages().stream()
-                                    .anyMatch(line -> line.getContents() instanceof TranslatableContents said
-                                            && said.getKey().equals("message.deepcharter.shrine.built_on")),
+                            timesTold(crew) > 0,
                             "whoever stands there reads why, they read %s",
                             crew.mock().actionBarMessages());
                     expect(
@@ -512,10 +531,23 @@ public class BadgerShrineTest {
                             level.getBlockState(BadgerShrine.at(site.chunk(), 0, row[0], 0))
                                     .is(Blocks.BRICKS),
                             "what was built stays");
-                    site.fillWithRock(row[0]);
-                    crew.mock().teleportTo(level, site.near(), 0f, 0f);
+                    ShrineWreck.serve(level.getServer(), crew.charter());
+                    told[0] = timesTold(crew);
                 }
                 case 3 -> {
+                    crew.mock().readSent();
+                    expect(
+                            helper,
+                            timesTold(crew) == told[0],
+                            "with nobody due one nobody is told: %s times, then %s",
+                            told[0],
+                            timesTold(crew));
+                    site.fillWithRock(row[0]);
+                    crew.mock().teleportTo(level, site.near(), 0f, 0f);
+                    next.player().setGameMode(GameType.CREATIVE);
+                    next.teleportTo(level, site.near(), 0f, 0f);
+                }
+                case 4 -> {
                     if (!arrived(helper, there, waited, "a shrine that is gone")) {
                         return;
                     }
@@ -526,6 +558,90 @@ public class BadgerShrineTest {
                             "it lies grown in at %s, it is at %s",
                             site.middle(row[0]),
                             found.position());
+                    phase[0] = Integer.MAX_VALUE;
+                    helper.succeed();
+                    return;
+                }
+                default -> {
+                    return;
+                }
+            }
+            phase[0]++;
+            since[0] = helper.getTick();
+        });
+    }
+
+    /**
+     * No second Badger comes while the first lies somewhere: one that loads on the shrine is on its record from then
+     * on, moved off it or not, and one last seen in ground that is loaded but does not tick is not taken for lost. In
+     * ground that ticks and does not hold it, it is.
+     */
+    @GameTest(environment = RECORD, maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 10 * LOOKS)
+    public void noSecondBadgerComesWhileTheFirstLiesSomewhere(GameTestHelper helper) {
+        Site site = Site.of(helper);
+        ServerLevel level = site.level();
+        Crew crew = Crew.join(helper, "ShrineRecord");
+        // Two chunks past the ones that are held: loaded, and not ticking.
+        ChunkPos edge = new ChunkPos(site.chunk().x() + 3, site.chunk().z());
+        int[] floor = {0};
+        PodEntity[] first = {null};
+        int[] phase = {0};
+        long[] since = {0};
+        FarChunks.Deadline[] deadline = {FarChunks.deadline()};
+        TestTicks.each(helper, () -> {
+            long waited = helper.getTick() - since[0];
+            if ((phase[0] == 1 || phase[0] == 2) && waited <= LOOKS) {
+                return;
+            }
+            List<PodEntity> there = podsOn(level, site.chunk(), site.band());
+            switch (phase[0]) {
+                case 0 -> {
+                    BlockPos beyond = edge.getMiddleBlockPosition(site.quiet().low() + 20);
+                    boolean ready = LoadedBlocks.isLoaded(level, beyond) && level.areEntitiesLoaded(edge.pack());
+                    if (!site.isReady(helper, deadline[0])) {
+                        return;
+                    }
+                    deadline[0].await(helper, level, ready, () -> "the chunk " + edge + " is not loaded");
+                    if (!ready) {
+                        return;
+                    }
+                    floor[0] = site.empty(helper);
+                    PodEntity wreck = TestEntities.create(PodRegistry.BADGER, level);
+                    wreck.setPos(site.middle(floor[0]));
+                    wreck.setHull(0f);
+                    wreck.setNoGravity(true);
+                    level.addFreshEntity(wreck);
+                    first[0] = wreck;
+                    TestCleanups.onFinish(helper, wreck::discard);
+                    // Out of the shrine's chunk, before the shrine is looked at with anybody by.
+                    wreck.setPos(site.middle(floor[0]).add(14, 0, 0));
+                    crew.mock().teleportTo(level, site.near(), 0f, 0f);
+                }
+                case 1 -> {
+                    expect(helper, there.isEmpty(), "the one that loaded on the shrine holds it");
+                    BlockPos beyond = edge.getMiddleBlockPosition(floor[0]);
+                    first[0].setPos(Vec3.atCenterOf(beyond));
+                    first[0].setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                    expect(
+                            helper,
+                            LoadedBlocks.isLoaded(level, beyond)
+                                    && level.areEntitiesLoaded(edge.pack())
+                                    && !level.isPositionEntityTicking(beyond),
+                            "the chunk %s is loaded and does not tick",
+                            edge);
+                }
+                case 2 -> {
+                    expect(helper, there.isEmpty(), "ground that does not tick may hide it, so it holds the shrine");
+                    FarChunks.force(helper, level, edge.x(), edge.z());
+                    deadline[0] = FarChunks.deadline();
+                }
+                case 3 -> {
+                    deadline[0].await(
+                            helper, level, !there.isEmpty(), () -> "none came though ticking ground does not hold it");
+                    if (there.isEmpty()) {
+                        return;
+                    }
+                    only(helper, there);
                     phase[0] = Integer.MAX_VALUE;
                     helper.succeed();
                     return;
@@ -556,8 +672,10 @@ public class BadgerShrineTest {
         PodComponents.register(badger, owner);
         WorldData.with(server, ShrineData.TYPE, new ShrineData(), () -> {
             expect(helper, !ShrineWreck.hasHadItsBadger(server, owner), "an older world has no record");
+            expect(helper, ShrineWreck.isOfferingLeft(server), "and nobody has had a reason to take the offering");
             level.addFreshEntity(badger);
             expect(helper, ShrineWreck.hasHadItsBadger(server, owner), "a crew whose Badger loads has had one");
+            expect(helper, !ShrineWreck.isOfferingLeft(server), "so its shrine's offering is not promised");
             TestLostPods.startWithALostBadger(server, loser);
             expect(helper, ShrineWreck.hasHadItsBadger(server, loser), "a crew that lost its Badger has had one");
             expect(helper, !ShrineWreck.hasHadItsBadger(server, other), "no other crew has");
@@ -583,6 +701,13 @@ public class BadgerShrineTest {
     private static PodEntity only(GameTestHelper helper, List<PodEntity> there) {
         expect(helper, there.size() == 1, "one Badger lies on the shrine, %s do", there.size());
         return there.getFirst();
+    }
+
+    private static long timesTold(Crew crew) {
+        return crew.mock().actionBarMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents said
+                        && said.getKey().equals("message.deepcharter.shrine.built_on"))
+                .count();
     }
 
     private static boolean arrived(GameTestHelper helper, List<PodEntity> there, long waited, String who) {

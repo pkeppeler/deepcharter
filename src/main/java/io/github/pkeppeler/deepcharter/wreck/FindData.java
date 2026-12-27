@@ -95,6 +95,11 @@ abstract class FindData extends SavedData {
         return state.orThrow().served().contains(charter);
     }
 
+    /** Whether any charter on record has had its own. */
+    boolean servedAny() {
+        return !state.orThrow().served().isEmpty();
+    }
+
     void serve(CharterId charter) {
         if (state.orThrow().served().add(charter)) {
             setDirty();

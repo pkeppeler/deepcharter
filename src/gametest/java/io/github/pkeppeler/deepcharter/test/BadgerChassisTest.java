@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -23,8 +24,11 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.ShrineData;
+import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
@@ -298,10 +302,21 @@ public class BadgerChassisTest {
                     wreck.damageHull(wreck.maxHull());
                     FoundingMoleHangarTest.deposit(helper, owner, FoundingMoleHangarTest.RICH);
 
-                    FoundingMoleHangarTest.expectRefused(
-                            helper,
-                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring a Badger with no Fermium");
+                    WorldData.with(
+                            helper.getLevel().getServer(),
+                            ShrineData.TYPE,
+                            new ShrineData(),
+                            () -> FoundingMoleHangarTest.expectRefused(
+                                    helper,
+                                    FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                                    "restoring a Badger with no Fermium"));
+                    WorldData.with(helper.getLevel().getServer(), ShrineData.TYPE, new ShrineData(), () -> {
+                        ShrineWreck.serve(helper.getLevel().getServer(), CharterId.random());
+                        FoundingMoleHangarTest.expectRefused(
+                                helper,
+                                FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                                "restoring a Badger with no Fermium after another crew has had one");
+                    });
                     expect(
                             helper,
                             Wrecks.isWreck(wreck)
@@ -362,7 +377,18 @@ public class BadgerChassisTest {
                             had);
                     second.discard();
                     FoundingMoleHangarTest.clearFloor(helper);
-                    helper.succeed();
+                    // The mock reads what the console sent it on its own tick.
+                    helper.runAfterDelay(3, () -> {
+                        String said =
+                                owner.actionBarMessages().toString() + owner.payloadsOf(TerminalViewPayload.class);
+                        String line = "'deepcharter.hangar.refusal.missing_catalyst.badger";
+                        expect(
+                                helper,
+                                said.contains(line + "_shrine'") && said.contains(line + "'"),
+                                "the shrine's Fermium is named until a charter has had a Badger, and then the rock's: %s",
+                                said);
+                        helper.succeed();
+                    });
                 }));
     }
 

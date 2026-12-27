@@ -62,6 +62,8 @@ abstract class LastingWreck {
     record Footing(Zones.Span rows, int opened) {}
 
     private final Chassis chassis;
+    /** What the log calls the pod. */
+    private final String kind;
     /** What the log calls the place. */
     private final String name;
     /** The line for whoever stands there while something they can clear leaves the wreck no room. */
@@ -71,6 +73,7 @@ abstract class LastingWreck {
 
     LastingWreck(Chassis chassis, String name, String builtOn, BlockState room) {
         this.chassis = chassis;
+        this.kind = Character.toUpperCase(chassis.id().charAt(0)) + chassis.id().substring(1);
         this.name = name;
         this.builtOn = builtOn;
         this.room = room;
@@ -177,7 +180,10 @@ abstract class LastingWreck {
         }
         FindData data = read.get();
         Vec3 middle = Vec3.atLowerCornerOf(foot);
-        if (data.isCramped(level.dimension())) {
+        if (data.isCramped(level.dimension())
+                && LoadedBlocks.isLoaded(level, foot)
+                && level.getServer().getPlayerList().getPlayers().stream().anyMatch(player -> isDue(player, data))
+                && find(level, data).isEmpty()) {
             sayWhatIsInTheWay(level, zone, foot, players);
         }
         if (players.stream().noneMatch(player -> player.position().closerThan(middle, near) && isDue(player, data))
@@ -302,7 +308,7 @@ abstract class LastingWreck {
         if (found.isEmpty() && data.firstCramped(level.dimension())) {
             DeepCharter.LOGGER.warn(
                     "There is no room for a {} at {} at {} in {}",
-                    chassis.id(),
+                    kind,
                     name,
                     foot.toShortString(),
                     level.dimension().identifier());
@@ -311,7 +317,10 @@ abstract class LastingWreck {
         return found.filter(at -> isClear(level, box(at)));
     }
 
-    /** Tells whoever stands at a place that somebody built on why no wreck lies there, for as long as it holds. */
+    /**
+     * Tells whoever stands at a place that somebody built on why no wreck lies there, and what brings one, for as long
+     * as one is due.
+     */
     private void sayWhatIsInTheWay(ServerLevel level, Zones.Span zone, BlockPos foot, List<ServerPlayer> players) {
         Vec3 middle = Vec3.atLowerCornerOf(foot);
         List<ServerPlayer> there = players.stream()
@@ -356,12 +365,12 @@ abstract class LastingWreck {
                             placed(data, pod);
                             DeepCharter.LOGGER.info(
                                     "Set the {}'s wreck {} at {} at {} in {}",
-                                    chassis.id(),
+                                    kind,
                                     pod.getUUID(),
                                     name,
                                     pod.blockPosition().toShortString(),
                                     level.dimension().identifier());
                         },
-                        () -> DeepCharter.LOGGER.error("The world refused the {} at {}", chassis.id(), name));
+                        () -> DeepCharter.LOGGER.error("The world refused the {} at {}", kind, name));
     }
 }

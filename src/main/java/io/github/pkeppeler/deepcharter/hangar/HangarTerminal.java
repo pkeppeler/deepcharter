@@ -693,17 +693,20 @@ public final class HangarTerminal {
         boolean moneyShort = !onDebt && charter.account() < price.dollars();
         boolean rareShort = rare.isPresent()
                 && count(player.getInventory(), rare.get().item()) < rare.get().count();
-        // Each chassis says where its own comes from: the Prospector's bay's locker, layer 3's rock for the Badger (its
-        // shrine's one goes to the first crew there, #2551), the Basin's node (#2550).
+        // Each chassis says where its own comes from: the Prospector's bay's locker, the Basin's node (#2550), and for
+        // the Badger its shrine until a charter has had one, layer 3's rock after that (#2551).
         boolean hauler = wreck.chassis().equals(Chassis.HAULER);
         boolean badger = wreck.chassis().equals(Chassis.BADGER);
+        boolean shrine = badger && ShrineWreck.isOfferingLeft(server);
         if (moneyShort && rareShort) {
             return Optional.of(Component.translatable(
                     hauler
                             ? "deepcharter.hangar.refusal.missing_money_and_catalyst.hauler"
-                            : badger
-                                    ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
-                                    : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
+                            : shrine
+                                    ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger_shrine"
+                                    : badger
+                                            ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
+                                            : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
                     Money.format(price.dollars()),
                     rare.get().count(),
                     rare.get().title()));
@@ -722,7 +725,9 @@ public final class HangarTerminal {
             return refuse(
                     hauler
                             ? "missing_catalyst.hauler"
-                            : badger ? "missing_catalyst.badger" : "missing_catalyst.prospector",
+                            : shrine
+                                    ? "missing_catalyst.badger_shrine"
+                                    : badger ? "missing_catalyst.badger" : "missing_catalyst.prospector",
                     rare.get().count(),
                     rare.get().title());
         }
