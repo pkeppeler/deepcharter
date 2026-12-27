@@ -224,7 +224,7 @@ public final class MockPlayers {
         }
     }
 
-    /** The test the player with this id was joined for last, also after they left; null for one joined without a test. */
+    /** The test the player with this id was joined for last, also after they left; null when there is none. */
     static @Nullable GameTestInfo testOf(UUID player) {
         return JOINED_FOR.get(player);
     }

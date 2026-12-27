@@ -3,12 +3,12 @@ package io.github.pkeppeler.deepcharter.test.support;
 import java.util.Set;
 
 /**
- * The environments whose tests may keep a pod in the town's one hangar bay past their tick (#2611); {@link TownBayGuard}
- * fails a test of any other that does. A new test takes {@link SharedEnvironments#TOWN_BAY}. An entry here is a batch
- * that holds no second test with a pod in the bay, and says why it is not that one.
+ * The environments whose tests may keep a pod in the town's one hangar bay past their tick (#2611): {@link
+ * TownBayGuard} fails a test of any other that does. A new test takes {@link SharedEnvironments#TOWN_BAY}. The ones of
+ * one case each were batches of one before there was a TOWN_BAY, which is all it would give them.
  */
 public final class TownBayEnvironments {
-    /** One case: a charter's tug tows its wreck home and docks, over a long job that needs its batch to itself. */
+    /** One case: a charter's tug tows its wreck home and docks, to be paid for the job. */
     public static final String TOW_JOB = "deepcharter-test:tow_job";
 
     /** One case: a job's tug is sold and given back in the bay, five times over. */
@@ -26,7 +26,7 @@ public final class TownBayEnvironments {
     /** One case: a tug does, with the widest wreck. */
     public static final String HATCH_BADGER = "deepcharter-test:hangar_hatch_badger";
 
-    /** {@code TownBayGuardTest}'s: a test that may keep a pod is still failed for the one it leaves behind. */
+    /** {@code TownBayGuardTest}'s: a test that may keep a pod is still failed for one it leaves behind. */
     public static final String GUARD = "deepcharter-test:town_bay_guard_kept";
 
     private static final Set<String> KEEP = Set.of(
