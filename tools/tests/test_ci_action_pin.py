@@ -115,6 +115,20 @@ def off_main(root: Path, pin: str, main: str = "origin/main") -> bool:
     return done.returncode == 1
 
 
+def repin_advice(root: Path, pin: str, main: str = "origin/main") -> str:
+    """How to fix a bad pin: a pin the branch set itself is not mended by merging main."""
+    found = git(root, "grep", "-qF", pin, built_on(root, main), "--", ".github")
+    if found.returncode > 1:
+        raise CannotRun(f"`git grep` for the pin failed: {found.stderr.strip()}")
+    repin = "in every `uses:` of merge-main under .github/workflows, put the sha of `git rev-parse origin/main` and today's date in `# main@<date>`."
+    if found.returncode:
+        return f"This branch set the pin, so merging main will not help. Run `git fetch origin main`, then here {repin}"
+    return (
+        "Run `git fetch origin main`, then this again. If it still fails and origin/main already names another pin, "
+        f"merge origin/main. Otherwise repin in a PR of its own: {repin}"
+    )
+
+
 class PinTest(unittest.TestCase):
     def test_every_use_names_one_commit_with_its_date(self):
         self.assertEqual([], pin_of(REPO)[1])
@@ -124,15 +138,11 @@ class PinTest(unittest.TestCase):
         self.assertIsNotNone(pin, wrong)
         try:
             found, stray = lagging(REPO, pin), off_main(REPO, pin)
+            advice = repin_advice(REPO, pin) if found or stray else ""
         except CannotRun as error:
             self.fail(f"COULD NOT CHECK the merge-main pin {pin}. Run `git fetch origin main`, then this again. {error}")
-        repin = (
-            "Run `git fetch origin main`, then this again. If it still fails and origin/main already names another pin, "
-            "merge origin/main. Otherwise repin in a PR of its own: in every `uses:` of merge-main under .github/workflows, "
-            "put the sha of `git rev-parse origin/main` and today's date in `# main@<date>`."
-        )
-        self.assertFalse(stray, f"the merge-main pin {pin} is not a commit of origin/main. {repin}")
-        self.assertEqual([], found, f"the merge-main pin {pin} lags main in the files above. {repin}")
+        self.assertFalse(stray, f"the merge-main pin {pin} is not a commit of origin/main. {advice}")
+        self.assertEqual([], found, f"the merge-main pin {pin} lags main in the files above. {advice}")
 
     def test_the_scan_sees_all_the_action_runs(self):
         action = (REPO / ACTION_DIR / "action.yml").read_text()
@@ -206,6 +216,15 @@ class ScanTest(unittest.TestCase):
         need(self.root, "checkout", "-q", "main")
         self.assertTrue(off_main(self.root, side, "main"))
         self.assertFalse(off_main(self.root, self.pin, "main"))
+
+    def test_the_advice_tells_a_pin_the_branch_set_from_mains_own(self):
+        self.write(".github/workflows/ci.yml", f"{self.pin}\n")
+        self.commit()
+        need(self.root, "checkout", "-q", "-b", "topic")
+        self.assertIn("merge origin/main", repin_advice(self.root, self.pin, "main"))
+        self.write(".github/workflows/ci.yml", f"{'b' * 40}\n")
+        self.commit()
+        self.assertIn("merging main will not help", repin_advice(self.root, "b" * 40, "main"))
 
     def test_a_shallow_clone_fetches_the_pinned_commit(self):
         self.write("tools/merge.sh", "git merge --ff\n")
