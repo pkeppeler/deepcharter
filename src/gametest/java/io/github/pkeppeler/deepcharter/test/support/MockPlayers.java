@@ -4,7 +4,9 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -23,6 +25,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.config.PrepareSpawnTask;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Joins real {@link ServerPlayer}s to a server with no network client behind them. This mirrors
@@ -56,6 +59,8 @@ public final class MockPlayers {
     public static final Vec3 STRUCTURE_SPAWN = new Vec3(1.5, 1, 1.5);
 
     private static final List<MockPlayer> ACTIVE = new ArrayList<>();
+    /** The test each mock was joined for, by the player's id; kept when the mock leaves. Server thread only. */
+    private static final Map<UUID, GameTestInfo> JOINED_FOR = new HashMap<>();
     /** Set when a mock left since the last end of tick (#723). Server thread only, like {@code ACTIVE}: {@code join} and {@code leave} run there. */
     private static boolean tickListsStale;
 
@@ -72,7 +77,10 @@ public final class MockPlayers {
                 TickLists.dropStale(server.getAllLevels());
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ACTIVE.removeIf(mock -> mock.server() == server));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            ACTIVE.removeIf(mock -> mock.server() == server);
+            JOINED_FOR.clear();
+        });
     }
 
     private MockPlayers() {}
@@ -117,6 +125,7 @@ public final class MockPlayers {
 
     private static MockPlayer joinInStructure(GameTestHelper helper, String name, UUID id, boolean loaded) {
         GameTestInfo info = testInfo(helper);
+        JOINED_FOR.put(id, info);
         MockPlayer mock = join(helper.getLevel().getServer(), name, id, info::isDone, loaded);
         mock.teleportTo(helper.getLevel(), helper.absoluteVec(STRUCTURE_SPAWN), 0f, 0f);
         return mock;
@@ -176,6 +185,7 @@ public final class MockPlayers {
         GameTestInfo info = testInfo(helper);
         MinecraftServer server = helper.getLevel().getServer();
         GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+        JOINED_FOR.put(profile.id(), info);
         PrepareSpawnTask task = new PrepareSpawnTask(server, new NameAndId(profile));
         task.start(packet -> {});
         return () -> {
@@ -197,6 +207,11 @@ public final class MockPlayers {
             throw new IllegalStateException(
                     "Cannot read GameTestHelper.testInfo, likely a mapping change in Minecraft or Fabric", e);
         }
+    }
+
+    /** The test the player with this id was joined for last, also after they left; null for one joined without a test. */
+    static @Nullable GameTestInfo testOf(UUID player) {
+        return JOINED_FOR.get(player);
     }
 
     static void forget(MockPlayer mock) {
