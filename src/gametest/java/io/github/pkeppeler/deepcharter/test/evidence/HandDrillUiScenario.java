@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -179,16 +180,18 @@ public class HandDrillUiScenario extends EvidenceScenario {
             done.addAll(chapter.pages());
         });
         List<HandbookPage> pages = HandbookPages.of(chapters, done);
+        // The page may name both drills at once ("hand and rock drills"), so each word is looked for by itself.
         String drill = new ItemStack(RepairRegistry.item(Consumable.HAND_DRILL))
                 .getHoverName()
                 .getString()
                 .toLowerCase(Locale.ROOT);
+        String[] words = drill.split(" ");
         int index = context.computeOnClient(client -> IntStream.range(0, pages.size())
                 .filter(i -> pages.get(i) instanceof HandbookPage.ChapterText text
                         && text.id().getPath().equals(CHAPTER)
-                        && I18n.get(HandbookScreen.textKey(text.id(), text.part()))
-                                .toLowerCase(Locale.ROOT)
-                                .contains(drill))
+                        && Arrays.stream(words)
+                                .allMatch(I18n.get(HandbookScreen.textKey(text.id(), text.part()))
+                                        .toLowerCase(Locale.ROOT)::contains))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no text page of " + CHAPTER + " names the " + drill)));
         context.setScreen(() -> new HandbookScreen(pages, id -> true, id -> {}, List.of()));

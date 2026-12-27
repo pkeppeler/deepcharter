@@ -91,7 +91,7 @@ public class TerminalRefusalScenario extends EvidenceScenario {
                 PodEntity home = RefusalScene.pod(world, asked);
                 Wrecks.restore(home, home.maxHull());
             });
-            refused(context, "CONFIRM: $", "That pod", "write-off-320");
+            refused(context, "CONFIRM: $", "was written off or brought home already", "write-off-320");
 
             // The same for the scrap: the other wreck is restored while the question stands.
             RefusalScene.open(context, server, at, HangarTerminal.TYPE, HangarScreen.class);

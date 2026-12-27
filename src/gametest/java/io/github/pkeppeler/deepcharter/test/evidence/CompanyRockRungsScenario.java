@@ -169,10 +169,11 @@ public class CompanyRockRungsScenario extends EvidenceScenario {
                     "the shaped charge should stop at the stone under the column, and leave the Company rock beside it"
                             + " and under the stone");
         }
-        // Back over the hole: the pod sinks down the whole cleared column.
+        // Back over the hole: the pod sinks down the whole cleared column. The key is held until it drops, because the
+        // pod is nearly as wide as the hole and rests on the lip if it stops short of the middle.
         context.getInput().holdKey(options -> options.keyDown);
         ticks = 0;
-        while (podZ(singleplayer) > Z + 0.45 && ticks < MAX_TICKS) {
+        while (podY(singleplayer) > FLOOR_Y - 0.5 && ticks < MAX_TICKS) {
             context.waitTicks(TICKS_PER_FRAME);
             ticks += TICKS_PER_FRAME;
             frame(context);
