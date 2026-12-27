@@ -1,12 +1,12 @@
-"""Fails on game code that looks a block, item or other built-in entry up by its id at run time (#2112).
+"""Fails on game code in `src/main/java` that looks a block, item or other built-in entry up by its id (#2112).
 
-When a client leaves a dedicated server, Fabric's registry sync empties the built-in registries' id maps and fills them
-again. A server in the same JVM (a client GameTest's) that looks an id up in between gets the registry's default, which
-is air for a block and a pig for an entity type: world generation crashed on it. Code holds the thing itself, the field
-of the class that registers it, so a missing one also fails at startup. Read over all of `src/main/java`: a lookup on
-`BuiltInRegistries.<NAME>`, a static import of a registry or its key (it would hide the lookup), and a built-in registry
-asked of the registry access. A site whose id is data (a file, a save, a packet), or one asked only at startup, takes
-`// registry-lookup: <reason>` anywhere in its statement or in the `//` lines straight above it.
+While a client leaves a dedicated server, Fabric's registry sync empties the built-in registries' id maps and refills
+them. A server in the same JVM (a client GameTest's) then gets the registry's default for an id, air for a block and a
+pig for an entity type: world generation crashed on it. Code holds the field of the class that registers the thing.
+
+Seen: a lookup on `BuiltInRegistries.<NAME>`, a static import of a registry or its key (it would hide the lookup), and a
+built-in registry asked of the registry access. A site whose id is data (a file, a save, a packet), or one asked only at
+mod init, takes `// registry-lookup: <reason>` anywhere in its statement or in the `//` lines straight above it.
 
 Not seen: a lookup on a registry held in a variable, field or parameter (only the place that fetched it from the registry
 access is); one entry asked of the registry access by its `ResourceKey`; a tag; and a codec or vanilla's own code.

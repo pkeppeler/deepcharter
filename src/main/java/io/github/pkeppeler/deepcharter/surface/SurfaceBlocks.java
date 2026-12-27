@@ -134,7 +134,7 @@ public final class SurfaceBlocks {
     /** Planks pressed from stalk: any recipe that takes planks takes them. */
     public static final Block STALK_PLANKS;
 
-    // Assigned here and not where they are declared, so the blocks keep the order they are registered in.
+    // Assigned here, not at their declarations, to keep the registration order.
     static {
         FUNGAL_STALK = registerWoodBlock(
                 id("fungal_stalk"),

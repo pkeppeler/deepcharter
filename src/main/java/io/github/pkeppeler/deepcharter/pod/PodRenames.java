@@ -15,10 +15,7 @@ import net.minecraft.world.level.storage.ValueInput;
  * never delete a line.
  */
 public final class PodRenames {
-    /**
-     * Old id to the type it is now. {@code retired_pod_for_test} is never registered: it lets {@code PodRenamesTest}
-     * load a real saved pod through the real table.
-     */
+    /** Old id to new type. {@code retired_pod_for_test} is never registered: it is for {@code PodRenamesTest}. */
     private static final Map<Identifier, EntityType<?>> RENAMES =
             Map.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "retired_pod_for_test"), PodRegistry.POD);
 
@@ -32,7 +29,7 @@ public final class PodRenames {
     public static void validate(Map<Identifier, EntityType<?>> renames) {
         renames.forEach((old, current) -> {
             String entry = "PodRenames: " + old + " -> " + EntityType.getKey(current) + ": ";
-            // registry-lookup: asked once at startup, before any client can join a server
+            // registry-lookup: asked at mod init, before any client can join a server
             if (BuiltInRegistries.ENTITY_TYPE.containsKey(old)) {
                 throw new IllegalStateException(entry + "the old id is still registered, so it is not renamed");
             }
