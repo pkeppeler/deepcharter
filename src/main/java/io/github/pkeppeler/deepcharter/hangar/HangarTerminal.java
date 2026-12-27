@@ -39,6 +39,7 @@ import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.ConvoyWreck;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -761,6 +762,7 @@ public final class HangarTerminal {
         } else if (!own && holder.isEmpty()) {
             // Its charter is gone: from now on it is this one's.
             PodComponents.transfer(wreck, charter.id());
+            ProspectorTrail.own(server, charter.id(), wreck);
             data.get().moveHeld(charter.id(), wreck.getUUID());
         }
         handBackPack(server, wreck, holder);
