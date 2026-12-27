@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Usage: tools/ci-shard-main.sh <dir> <shard-count>   (run by the client-gametest and build aggregate jobs, from main)
+# Usage: tools/ci-shard-main.sh <dir> <shard-count>   (run by the build and tool-tests aggregate jobs, from main)
 #
-# <dir> holds the `main-sha-<i>` files the shards uploaded (.github/actions/upload-merged-main). SHARD_KIND (client, the default,
-# or build) names them in messages. Succeeds only when all <shard-count> hold a sha and they agree: then it prints a
-# `merged-main` notice for it (and writes `main-sha=<sha>` to $GITHUB_OUTPUT when set).
+# <dir> holds the `main-sha-<i>` files the shards uploaded (.github/actions/upload-merged-main). SHARD_KIND (build or tool)
+# names them in messages; its default, client, is for a re-run of a Client tests run from before #1116, which sets none.
+# Succeeds only when all <shard-count> hold a sha and they agree: then it prints a `merged-main` notice for it (and writes
+# `main-sha=<sha>` to $GITHUB_OUTPUT when set).
 set -euo pipefail
 
 if [[ $# -ne 2 || ! $2 =~ ^[1-9][0-9]*$ ]]; then
