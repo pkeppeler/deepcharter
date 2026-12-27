@@ -1581,6 +1581,93 @@ public class UndertowTest {
                 });
     }
 
+    /**
+     * It sees the first pod only down a corridor, from places beside a pod boxed in rock, where it never lies down. So
+     * that one keeps its turn for one look all round, whatever it draws meanwhile at one that ducks, and no longer. As
+     * the pod is in its reach, it is never told that rock hides it: the boxed one is.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void onePodSeenButNeverDrawnKeepsItsTurnForOneRound(GameTestHelper helper) {
+        MockPlayer[] pilot = {null, null, null};
+        PodEntity[] ducker = {null};
+        Vec3 boxed = new Vec3(-3, 0, 6);
+        Vec3 out = new Vec3(8.5, 0, -19.5);
+        Vec3 box = new Vec3(20, 0, -20);
+        int[] turnedAt = {-1};
+        UndertowPool.start(
+                helper,
+                36,
+                pool -> {
+                    pool.pillar(-UndertowPool.HALF, -9, UndertowPool.HALF, UndertowPool.HALF);
+                    pool.water(-24, 0, -1, 0, 2, 1);
+                    box(pool, boxed);
+                    box(pool, box);
+                    pilot[0] = pool.person("UndertowSlot0", 0, 0);
+                    pool.pod(PodRegistry.POD, boxed.x, boxed.z, pilot[0]);
+                    pilot[1] = pool.person("UndertowSlot1", 0, 0);
+                    pool.pod(PodRegistry.POD, -22.5, 0.5, pilot[1]);
+                    pool.wake();
+                },
+                pool -> {
+                    if (pool.ticks() == TUNING.stirTicks() + 2 * TUNING.circleTicks()) {
+                        pilot[2] = pool.person("UndertowSlot2", 0, 0);
+                        ducker[0] = pool.pod(PodRegistry.POD, out.x, out.z, pilot[2]);
+                    }
+                    expect(helper, !told(pilot[1], "undertow_circles"), "rock does not hide the pod that it sees");
+                    if (turnedAt[0] < 0 && told(pilot[1], "undertow_turns")) {
+                        turnedAt[0] = pool.ticks();
+                    }
+                    if (ducker[0] == null) {
+                        expect(helper, pool.ticks() < LONGEST, "it should hunt the pod in the corridor");
+                        return;
+                    }
+                    ducks(pool, ducker[0], out, box);
+                    int lasted = pool.ticks() - turnedAt[0];
+                    expect(helper, turnedAt[0] >= 0 && lasted < 850, "its turn is over by now, after %s ticks", lasted);
+                    if (told(pilot[2], "undertow_turns")) {
+                        expect(helper, lasted >= 600, "it looks from all round before it turns, not %s ticks", lasted);
+                        expect(helper, told(pilot[0], "undertow_circles"), "the boxed one is told that rock hides it");
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /** When the pod that it hunts is left by its crew, the next has a whole turn, not the end of that one's. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theNextPodHasATurnOfItsOwnWhenTheHuntedOneIsLeft(GameTestHelper helper) {
+        MockPlayer[] pilot = {null, null, null};
+        int deep = UndertowPool.BED - 1;
+        int left = TUNING.stirTicks() + TUNING.vainTicks() - 20;
+        UndertowPool.start(
+                helper,
+                39,
+                pool -> {
+                    pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
+                    for (int i = 0; i < 2; i++) {
+                        // The first is the nearer.
+                        int z = 10 * i;
+                        pool.water(-21, -deep, z - 1, -19, -1, z + 1);
+                        pilot[i] = pool.person("UndertowLeft" + i, 0, 0);
+                        PodEntity pod = pool.pod(PodRegistry.POD, -19.5, z + 0.5, pilot[i]);
+                        pod.setPos(pod.position().add(0, -deep, 0));
+                    }
+                    pilot[2] = pool.person("UndertowLeft2", 0, 0);
+                    pool.pod(PodRegistry.POD, 20.5, 0.5, pilot[2]);
+                    pool.wake();
+                },
+                pool -> {
+                    if (pool.ticks() == left) {
+                        pilot[0].player().stopRiding();
+                    }
+                    if (told(pilot[2], "undertow_turns")) {
+                        int lasted = pool.ticks() - left;
+                        expect(helper, lasted >= TUNING.vainTicks(), "the next had %s ticks", lasted);
+                        pool.succeed();
+                    }
+                    expect(helper, pool.ticks() < LONGEST, "it should have turned to the pod in the open");
+                });
+    }
+
     /** With every pod in rock there is none to turn to: it swims on, says why, and draws none of them. */
     @GameTest(maxTicks = MAX_TICKS)
     public void withEveryPodInRockItOnlyCircles(GameTestHelper helper) {

@@ -300,7 +300,14 @@ final class UndertowFight {
                             line("turns"));
                 }
                 if (phase == Phase.CIRCLES && (since - tuning.circleTicks()) % UNSEEN_TICKS == UNSEEN_TICKS / 6) {
-                    tellAboard(crew, pods, line("circles"));
+                    // Of two or more it may swim round one in the open: rock does not hide that one.
+                    LoadedBlocks blocks = new LoadedBlocks(level);
+                    tellAboard(
+                            crew,
+                            pods.stream()
+                                    .filter(pod -> pods.size() < 2 || !canReach(blocks, pod))
+                                    .toList(),
+                            line("circles"));
                 }
             }
             case DRAWS -> draw(level, crew, pods, signs);
@@ -368,7 +375,8 @@ final class UndertowFight {
         if (!drew
                 && turn < UndertowTuning.DEFAULT.circleTicks() + body.roundTicks()
                 && pods.stream().anyMatch(pod -> pod.getUUID().equals(left) && canReach(blocks, pod))) {
-            // It may only not have come by the one side from which it sees them, since it began to look.
+            // It may only not have come by the one side from which it sees them, since it began to look. The limit is
+            // for one that it sees only from beside another pod, where it never lies down.
             return false;
         }
         // One out of reach is passed over too, or it would swim round that one next.
@@ -406,6 +414,10 @@ final class UndertowFight {
         }
         Vec3 from = body.centre();
         Comparator<Entity> nearest = Comparator.comparingDouble(one -> one.distanceToSqr(from));
+        if (hunted != null && pods.stream().noneMatch(one -> one.getUUID().equals(hunted))) {
+            // It has left: the next has a turn of its own. Not at each change of the nearest, or no turn would end.
+            huntAnew();
+        }
         Optional<PodEntity> pod = pods.stream()
                 .min(Comparator.comparing((PodEntity one) -> passed.contains(one.getUUID()))
                         .thenComparing(one -> !one.drilling())
