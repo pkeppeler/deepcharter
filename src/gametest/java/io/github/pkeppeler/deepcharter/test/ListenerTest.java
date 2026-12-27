@@ -714,7 +714,11 @@ public class ListenerTest {
         sequence = refused(sequence, into, true, 100f, "not_navigator");
         sequence = refused(sequence, into, false, PodTuning.DEFAULT.fuel().urgentFuelPercent() + 1, "burst_low_power");
         sequence = refused(sequence, into, false, 0f, "no_power");
-        sequence.thenExecute(() -> into[0].pod.setFuel(100f))
+        sequence.thenExecute(() -> {
+                    into[0].pod.setFuel(100f);
+                    // As a refuel does: a full tank alone leaves a pod that ran dry dark.
+                    into[0].pod.setStranded(false);
+                })
                 .thenIdle(2)
                 .thenExecute(() -> into[0].walker.send(new SonarBurstPayload()))
                 .thenIdle(PAYLOAD_TICKS)
