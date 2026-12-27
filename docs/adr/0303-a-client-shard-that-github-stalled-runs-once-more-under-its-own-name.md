@@ -17,7 +17,7 @@ GitHub is sometimes slow to hand a job its actions or its checkout. A client sha
 
 ## The server shards have no second try
 
-They have the same set-up, but no stall has failed one. In 14 full runs of 12-27 (392 shards) the set-up took p50 23 s and at most 100 s. The shard that took 311 s had a usual set-up of 24 s: its tests were too heavy, which #2638 fixed. Since then the heaviest shard of each run left 71 to 132 s for its set-up. A server shard also has no deadline of its own, so its log does not say that it ran out of time. If one fails this way, give it that deadline first and then this tool.
+They have the same set-up, but no stall has failed one. In 14 full runs of 12-27 (392 shards) the set-up took p50 23 s and at most 100 s. The two shards that ran past five minutes, 306 and 311 s, had usual set-ups of 31 and 24 s: their tests were too heavy, which #2638 fixed. Since then the heaviest shard of each run left 71 to 132 s for its set-up. A server shard also has no deadline of its own, so its log does not say that it ran out of time. If one fails this way, give it that deadline first and then this tool.
 
 ## Consequences
 
