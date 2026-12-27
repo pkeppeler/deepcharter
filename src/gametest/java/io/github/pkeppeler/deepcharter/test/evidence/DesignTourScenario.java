@@ -1456,20 +1456,28 @@ public class DesignTourScenario extends EvidenceScenario {
                 int reach = HOLLOWS_CHUNKS * 16 - GLOWCAP_VIEW - 4;
                 LayerChain.Band band = TestLayers.band(level, 3);
                 List<BlockPos> caps = BlockPos.betweenClosedStream(
-                                LAYER_X - reach, band.minY(), LAYER_Z - reach, LAYER_X + reach, band.maxY(), LAYER_Z + reach)
+                                LAYER_X - reach,
+                                band.minY(),
+                                LAYER_Z - reach,
+                                LAYER_X + reach,
+                                band.maxY(),
+                                LAYER_Z + reach)
                         .filter(pos -> level.getBlockState(pos).is(LayerBlocks.GLOWCAP))
                         .map(BlockPos::immutable)
                         .toList();
                 Vec3[] best = null;
                 long most = 0;
                 for (BlockPos cap : caps) {
-                    long near = caps.stream().filter(other -> other.closerThan(cap, 4)).count();
+                    long near = caps.stream()
+                            .filter(other -> other.closerThan(cap, 4))
+                            .count();
                     if (near <= most) {
                         continue;
                     }
                     Vec3 target = Vec3.atCenterOf(cap);
                     for (Direction side : Direction.Plane.HORIZONTAL) {
-                        Vec3 eye = Vec3.atCenterOf(cap.relative(side, GLOWCAP_VIEW).above(2));
+                        Vec3 eye =
+                                Vec3.atCenterOf(cap.relative(side, GLOWCAP_VIEW).above(2));
                         if (seesThroughAir(level, eye, target)) {
                             best = new Vec3[] {eye, target};
                             most = near;
@@ -1492,7 +1500,8 @@ public class DesignTourScenario extends EvidenceScenario {
         private static boolean seesThroughAir(ServerLevel level, Vec3 eye, Vec3 target) {
             Vec3 way = target.subtract(eye);
             for (double along = 0; along < way.length() - 1; along += 0.5) {
-                BlockState state = level.getBlockState(BlockPos.containing(eye.add(way.normalize().scale(along))));
+                BlockState state = level.getBlockState(
+                        BlockPos.containing(eye.add(way.normalize().scale(along))));
                 if (!state.isAir() && !state.is(LayerBlocks.GLOWCAP)) {
                     return false;
                 }
