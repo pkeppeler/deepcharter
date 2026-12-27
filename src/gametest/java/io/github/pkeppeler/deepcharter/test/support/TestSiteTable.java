@@ -207,6 +207,13 @@ final class TestSiteTable {
         claim("DrifterTest", 1, 25992, 26015, 25992, 26015);
         claim("DrifterTest", 4, 25992, 26015, 25992, 26015);
 
+        // The Undertow's flooded halls, which its tests take turns in, 192 apart.
+        claim("UndertowTest", 4, 18011, 18069, 18011, 18069);
+        claim("UndertowTest", 4, 18011, 18069, 18203, 18261);
+        claim("UndertowTest", 4, 18011, 18069, 18395, 18453);
+        claim("UndertowTest", 4, 18011, 18069, 18587, 18645);
+        claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
+        claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
 
         // One room each, with the chunks round it that it waits for.

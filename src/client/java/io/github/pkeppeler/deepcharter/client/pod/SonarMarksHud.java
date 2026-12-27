@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.creature.undertow.UndertowScope;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -59,7 +60,10 @@ public final class SonarMarksHud {
             Component label = Component.translatable(
                     "deepcharter.pod.sonar.mark",
                     Component.translatable(
-                            "deepcharter.pod.sonar.kind." + mark.kind().getSerializedName()),
+                            UndertowScope.isOnBody(pod, at)
+                                    ? "deepcharter.pod.sonar.kind.undertow"
+                                    : "deepcharter.pod.sonar.kind."
+                                            + mark.kind().getSerializedName()),
                     Math.round(eye.distanceTo(at)));
             int width = client.font.width(label);
             int labelX = Math.clamp(spot.x() - width / 2, 0, graphics.guiWidth() - width);

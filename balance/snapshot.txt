@@ -123,41 +123,41 @@ upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first
 upgrade cargo_bay 2: $1,550, solo 60 min (50 to 70), straight down 50, crew of 4 first 46, all 70, straight down 42
 upgrade cargo_bay 3: $3,100, solo 190 min (155 to 240), straight down 70, crew of 4 first 175, all 200, straight down 65
 upgrade cargo_bay 4: $11,125, solo 290 min (240 to 350), straight down 135, crew of 4 first 280, all 300, straight down 120
-upgrade cargo_bay 5: $47,000, solo 390 min (320 to 460), crew of 4 first 370, all 390
+upgrade cargo_bay 5: $47,000, solo 390 min (320 to 460), crew of 4 first 360, all 390
 upgrade drill 1: $400, solo 6 min (5 to 16), straight down 6, crew of 4 first 6, all 10, straight down 6
 upgrade drill 2: $1,200, solo 46 min (38 to 54), straight down 36, crew of 4 first 36, all 48, straight down 22
 upgrade drill 3: $3,675, solo 220 min (175 to 260), straight down 85, crew of 4 first 190, all 220, straight down 75
 upgrade drill 4: $12,000, solo 300 min (250 to 360), straight down 145, crew of 4 first 280, all 310, straight down 130
-upgrade drill 5: $46,750, solo 370 min (310 to 440), crew of 4 first 350, all 380
+upgrade drill 5: $46,750, solo 380 min (320 to 440), crew of 4 first 350, all 380
 upgrade drill 6: $187,500, no built pod takes it
 upgrade fuel_tank 1: $500, solo 18 min (16 to 24), straight down 15, crew of 4 first 18, all 20, straight down 6
 upgrade fuel_tank 2: $975, solo 40 min (32 to 46), straight down 28, crew of 4 first 22, all 42, straight down 18
 upgrade fuel_tank 3: $3,525, solo 200 min (165 to 200), straight down 80, crew of 4 first 190, all 220, straight down 70
 upgrade fuel_tank 4: $11,050, solo 280 min (240 to 340), straight down 130, crew of 4 first 270, all 290, straight down 115
-upgrade fuel_tank 5: $42,000, solo 360 min (300 to 430), crew of 4 first 340, all 360
+upgrade fuel_tank 5: $42,000, solo 360 min (300 to 430), crew of 4 first 350, all 360
 upgrade fuel_tank 6: $168,750, no built pod takes it
 upgrade hull 1: $500, solo 22 min (18 to 28), straight down 15, crew of 4 first 18, all 24, straight down 15
 upgrade hull 2: $875, solo 32 min (28 to 40), straight down 22, crew of 4 first 18, all 38, straight down 18
 upgrade hull 3: $3,950, solo 220 min (180 to 270), straight down 65, crew of 4 first 200, all 230, straight down 58
 upgrade hull 4: $12,950, solo 310 min (260 to 360), straight down 120, crew of 4 first 290, all 310, straight down 105
-upgrade hull 5: $51,500, solo 410 min (350 to 490), crew of 4 first 390, all 410
+upgrade hull 5: $51,500, solo 410 min (350 to 490), crew of 4 first 380, all 410
 upgrade hull 6: $206,250, no built pod takes it
 upgrade engine 1: $600, solo 26 min (22 to 32), straight down 18, crew of 4 first 18, all 28, straight down 15
 upgrade engine 2: $1,250, solo 54 min (42 to 60), straight down 40, crew of 4 first 42, all 58, straight down 28
 upgrade engine 3: $4,150, solo 230 min (190 to 280), straight down 90, crew of 4 first 210, all 240, straight down 85
 upgrade engine 4: $13,875, solo 320 min (260 to 370), straight down 150, crew of 4 first 300, all 310, straight down 140
-upgrade engine 5: $56,250, solo 410 min (350 to 490), crew of 4 first 390, all 430
+upgrade engine 5: $56,250, solo 410 min (350 to 490), crew of 4 first 400, all 420
 upgrade engine 6: $225,000, no built pod takes it
 upgrade radiator 1: $1,000, solo 85 min (70 to 105), crew of 4 first 70, all 95
 upgrade radiator 2: $2,250, solo 140 min (115 to 170), crew of 4 first 125, all 150
 upgrade radiator 3: $5,375, solo 260 min (210 to 300), crew of 4 first 230, all 260
 upgrade radiator 4: $22,500, solo 320 min (270 to 390), crew of 4 first 310, all 330
-upgrade radiator 5: $84,000, solo 440 min (360 to 510), crew of 4 first 400, all 450
+upgrade radiator 5: $84,000, solo 440 min (360 to 510), crew of 4 first 420, all 430
 upgrade scanner 1: $100, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 3, straight down 3
 upgrade scanner 2: $475, solo 15 min (13 to 20), crew of 4 first 15, all 13
 upgrade scanner 3: $1,125, solo 150 min (125 to 200), crew of 4 first 135, all 165
 upgrade scanner 4: $4,688, solo 270 min (220 to 330), crew of 4 first 250, all 280
-upgrade scanner 5: $23,750, solo 350 min (290 to 410), crew of 4 first 330, all 350
+upgrade scanner 5: $23,750, solo 350 min (290 to 410), crew of 4 first 330, all 340
 upgrade lights 1: $125, solo 3 min (2 to 3), crew of 4 first 3, all 3
 upgrade lights 2: $669, solo 28 min (24 to 36), crew of 4 first 18, all 30
 upgrade lights 3: $2,025, solo 160 min (130 to 200), crew of 4 first 140, all 170
@@ -187,7 +187,7 @@ upgrade map_memory 1: $250, solo 6 min (5 to 7), crew of 4 first 6, all 6
 upgrade map_above 1: $750, solo 70 min (58 to 85), crew of 4 first 58, all 80
 upgrade map_outlines 1: $1,000, solo 90 min (75 to 105), crew of 4 first 70, all 100
 upgrade map_crew 1: $2,500, solo 165 min (135 to 210), crew of 4 first 150, all 175
-upgrade map_xray 1: $50,000, solo 400 min (340 to 470), crew of 4 first 380, all 400
+upgrade map_xray 1: $50,000, solo 400 min (340 to 470), crew of 4 first 370, all 400
 upgrade suit_heat 1: $450, solo 65 min (54 to 80), crew of 4 first 52, all 75
 upgrade suit_heat 2: $1,100, an extra, bought once nothing else is left
 upgrade suit_heat 3: $2,500, an extra, bought once nothing else is left
@@ -335,8 +335,8 @@ answer choice coolant 2: WARNING: sounder 1 costs no more, does no less of anyth
 answer extras core for layer 2, one player: drill, hull, engine, fuel_tank, cargo_bay; every other track is an extra
 answer extras core for layer 3, one player: drill, engine, fuel_tank, cargo_bay, sounder; every other track is an extra
 answer extras core for layer 4, one player: drill, engine, fuel_tank, cargo_bay; every other track is an extra
-answer extras upgrades: 440 min for one player, 450 for a crew of 4
-answer extras everything, the tools too: 440 min for one player, 470 for a crew of 4
+answer extras upgrades: 440 min for one player, 430 for a crew of 4
+answer extras everything, the tools too: 440 min for one player, 460 for a crew of 4
 assumption aim_seconds: 8, worth measuring
 assumption seen_per_taken: 2, worth measuring
 assumption bore_yield: 0.7

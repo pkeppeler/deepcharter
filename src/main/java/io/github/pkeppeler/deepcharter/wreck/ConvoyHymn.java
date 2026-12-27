@@ -67,7 +67,7 @@ final class ConvoyHymn {
                                 ? "message.deepcharter.convoy.complement"
                                 : "message.deepcharter.convoy.answer",
                         way.metresAcross(),
-                        way.compassPoint()));
+                        WreckLocator.Reading.compassPoint(way.dx(), way.dz())));
             }
         }
     }
