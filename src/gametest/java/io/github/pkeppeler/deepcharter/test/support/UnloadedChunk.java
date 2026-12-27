@@ -36,6 +36,12 @@ public final class UnloadedChunk {
 
     /** Call from the test method, which succeeds when the last stage returns. */
     public static void cycle(GameTestHelper helper, ServerLevel level, BlockPos far, Stages stages) {
+        cycle(helper, level, far, () -> true, stages);
+    }
+
+    /** As {@link #cycle}, but the first stage also waits until {@code firstReady}, asked once the chunk's entities are read. */
+    public static void cycle(
+            GameTestHelper helper, ServerLevel level, BlockPos far, BooleanSupplier firstReady, Stages stages) {
         int chunkX = far.getX() >> 4;
         int chunkZ = far.getZ() >> 4;
         ChunkPos chunk = new ChunkPos(chunkX, chunkZ);
@@ -45,13 +51,13 @@ public final class UnloadedChunk {
             switch (phase[0]) {
                 case 1 -> {
                     // A chunk can tick before its entities are read, and an unload in that window keeps them all.
-                    boolean read = level.areEntitiesLoaded(chunk.pack());
+                    boolean read = level.areEntitiesLoaded(chunk.pack()) && firstReady.getAsBoolean();
                     by[0].await(
                             helper,
                             level,
                             read,
                             () -> "the entities of chunk " + chunk + " in " + level.dimension()
-                                    + ", which the first stage waits for, were still not loaded"
+                                    + ", which the first stage waits for, were still not loaded, or its own condition never held"
                                     + " (look for \"Failed to read chunk\" in the log)");
                     if (read) {
                         stages.whileLoaded().run();

@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -273,6 +274,35 @@ public final class SettlingRooms {
                 OutpostSettling.isLoaded(room.level(), room.zone()),
                 "waiting for the zone %s to load",
                 room.zone());
+    }
+
+    /** The chunks whose queued light reaches the zones of {@code rooms}: the zones' own and the ring round each. */
+    public static List<FarChunks.At> lightChunks(Room... rooms) {
+        List<FarChunks.At> chunks = new ArrayList<>();
+        for (Room room : rooms) {
+            BoundingBox zone = room.zone();
+            chunks.addAll(FarChunks.overBlocks(
+                    room.level(), zone.minX() - 16, zone.minZ() - 16, zone.maxX() + 16, zone.maxZ() + 16));
+        }
+        return chunks;
+    }
+
+    /**
+     * For a sequence's {@code thenWaitUntil}: throws until the light tasks that the carves of {@code rooms} queued have run, under
+     * a {@link FarChunks.Deadline}. A survey reads the hall's block light, and a carve that cut away a light leaves it lit until then.
+     */
+    public static Runnable requireLit(GameTestHelper helper, Room... rooms) {
+        BooleanSupplier run = FarChunks.lightTasksRun(lightChunks(rooms));
+        FarChunks.Deadline[] by = {null};
+        return () -> {
+            if (by[0] == null) {
+                by[0] = FarChunks.deadline();
+            }
+            boolean lit = run.getAsBoolean();
+            by[0].await(helper, rooms[0].level(), lit, () -> "the light tasks of the carved halls did not run");
+            // await-ok: a throw in thenWaitUntil only asks again on the next tick
+            expect(helper, lit, "waiting for the light tasks of the carved halls");
+        };
     }
 
     /** Puts {@code count} of {@code item} in the barrel, from its first slot. */

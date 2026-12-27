@@ -414,6 +414,7 @@ public final class LightSync {
      * One number for the published light of every section of the chunk, both layers. An empty layer counts as 0 and its
      * {@code getData()} is not called (it allocates). A published layer is replaced, never written in place.
      */
+    @ReadsLight
     static int lightPrint(ServerLevel level, ChunkPos chunk) {
         LevelLightEngine engine = level.getLightEngine();
         int print = 1;
@@ -435,6 +436,8 @@ public final class LightSync {
         if (level.getChunkSource().chunkMap.getChunkToSend(chunk.pack()) == null) {
             return;
         }
+        // light-stops: the print only picks who is sent a light packet again; nothing
+        // the server answers or places turns on it
         int print = lightPrint(level, chunk);
         for (UUID sent : sentTo(level, chunk)) {
             watch.held.putIfAbsent(sent, print);
@@ -448,6 +451,8 @@ public final class LightSync {
     public static void seamSent(ServerPlayer player, ServerLevel level, ChunkPos chunk) {
         NetWatch watch = sentWatch(new Key(level, chunk));
         if (watch != null) {
+            // light-stops: the print only picks who is sent a light packet again; nothing
+            // the server answers or places turns on it
             watch.held.put(player.getUUID(), lightPrint(level, chunk));
             watch.keepOpen(level.getServer().getTickCount());
         }
@@ -485,6 +490,8 @@ public final class LightSync {
         }
         NetWatch watch = sentWatch(key);
         if (watch != null) {
+            // light-stops: the print only picks who is sent a light packet again; nothing
+            // the server answers or places turns on it
             watch.held.put(player.getUUID(), lightPrint(player.level(), chunk.getPos()));
             watch.keepOpen(player.level().getServer().getTickCount());
         }
@@ -570,6 +577,8 @@ public final class LightSync {
             if (watch.held.isEmpty()) {
                 continue;
             }
+            // light-stops: the print only picks who is sent a light packet again; nothing
+            // the server answers or places turns on it
             int print = lightPrint(key.level, key.chunk);
             ClientboundLightUpdatePacket light = null;
             for (ServerPlayer player : key.level.players()) {
@@ -645,6 +654,8 @@ public final class LightSync {
         ChunkPos chunk = new ChunkPos(light.x(), light.z());
         NetWatch watch = NET.get(new Key(player.level(), chunk));
         if (watch != null) {
+            // light-stops: the print only picks who is sent a light packet again; nothing
+            // the server answers or places turns on it
             watch.held.put(player.getUUID(), lightPrint(player.level(), chunk));
         }
     }

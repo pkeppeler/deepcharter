@@ -8,6 +8,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
@@ -289,6 +291,28 @@ public final class FarChunks {
      */
     public static void awaitEntityTicking(GameTestHelper helper, ServerLevel level, BlockPos pos, Runnable then) {
         awaitEntityTicking(helper, level, List.of(pos), index -> then.run());
+    }
+
+    /**
+     * A poll that says whether the light tasks queued by its first call at every chunk of {@code chunks} have run, for a wait under
+     * a {@link Deadline}. Call it first after the block changes whose light the test reads. A chunk's neighbours queue light of
+     * their own, so list the ring round the read too.
+     */
+    public static BooleanSupplier lightTasksRun(List<At> chunks) {
+        CompletableFuture<?>[] queued = {null};
+        return () -> {
+            CompletableFuture<?> all = queued[0];
+            if (all == null) {
+                all = CompletableFuture.allOf(chunks.stream()
+                        .map(chunk -> chunk.level()
+                                .getChunkSource()
+                                .getLightEngine()
+                                .waitForPendingTasks(chunk.chunkX(), chunk.chunkZ()))
+                        .toArray(CompletableFuture[]::new));
+                queued[0] = all;
+            }
+            return all.isDone();
+        };
     }
 
     /** A chunk of a level, for {@link #whenBlocksLoaded} and {@link #whenReachedStatus}. */

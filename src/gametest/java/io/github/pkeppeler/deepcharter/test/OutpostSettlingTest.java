@@ -115,15 +115,20 @@ public class OutpostSettlingTest {
             floors.add(room.floor());
         }
         FarChunks.awaitEntityTicking(helper, rooms[0].level(), floors, index -> ticking[index] = true);
+        Runnable lit = SettlingRooms.requireLit(helper, rooms);
         return helper.startSequence().thenWaitUntil(() -> {
             for (int i = 0; i < rooms.length; i++) {
                 expect(helper, ticking[i], "waiting for the chunk of room %s to tick entities", i);
                 SettlingRooms.requireLoaded(helper, rooms[i]);
             }
+            lit.run();
         });
     }
 
     private static Ledger settle(Room room, Ledger ledger, int windows, SettlingTuning tuning) {
+        // light-wait-ok: every caller settles inside whenLoaded, whose first step waited under a
+        // Deadline for the carves' light; what a test places after it gives no light, but for the
+        // lit hall's lamp, awaited before its settle
         return OutpostSettling.settle(room.level(), room.outpost(), ledger, SettlingRooms.after(windows), tuning);
     }
 
@@ -385,12 +390,14 @@ public class OutpostSettlingTest {
         Room opened = SettlingRooms.stage(helper, 23, SettlingRooms.nobody());
         whenLoaded(helper, sealed, opened)
                 .thenExecute(() -> {
+                    // light-wait-ok: whenLoaded waited for the carves' light and this test changes no block after it
                     Optional<Unattended> closed = OutpostRiskNotices.unattended(sealed.level(), sealed.outpost());
                     expect(
                             helper,
                             closed.equals(Optional.of(new Unattended(0, 0, true, 0))),
                             "a sealed dark hall exposes nothing and has no gap, only its dark: %s",
                             closed);
+                    // light-wait-ok: whenLoaded waited for the carves' light and this test changes no block after it
                     Optional<Unattended> open = OutpostRiskNotices.unattended(opened.level(), opened.outpost());
                     expect(
                             helper,
@@ -976,6 +983,8 @@ public class OutpostSettlingTest {
         IncidentReportPayload received = IncidentReportPayload.CODEC.decode(wire);
         expect(helper, received.equals(sent), "the report crosses the wire as %s, sent %s", received, sent);
         Map<String, Runnable> paths = new LinkedHashMap<>();
+        // light-wait-ok: the outposts or their ledgers are unreadable on this path, so
+        // settleAll returns before it surveys a hall
         paths.put("sweep", () -> OutpostSettling.settleAll(server));
         UnreadableChecks.assertSavedDataNoThrow(helper, "away settling", server, OutpostVisits.TYPE, paths);
         UnreadableChecks.assertSavedDataNoThrow(helper, "away settling", server, OutpostData.TYPE, paths);

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import java.util.HashMap;
 import java.util.Map;
@@ -48,6 +49,7 @@ public final class FootGrips {
      * protects at once, though it frees no one already held), nor in a light tower's light. The suit lamp, when it
      * exists, replaces the hand check.
      */
+    @ReadsLight
     public static boolean draws(ServerPlayer person) {
         return person.level().getDifficulty() != Difficulty.PEACEFUL
                 && !person.isPassenger()

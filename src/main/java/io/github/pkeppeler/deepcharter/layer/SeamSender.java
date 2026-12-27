@@ -701,6 +701,8 @@ public final class SeamSender {
         LevelChunk chunk = below.getChunkSource().chunkMap.getChunkToSend(pos.pack());
         Built built = null;
         if (chunk != null) {
+            // light-stops: the print only picks who is sent a light packet again; nothing
+            // the server answers or places turns on it
             int print = LightSync.lightPrint(below, pos);
             built = new Built(
                     new SeamChunkPayload(
