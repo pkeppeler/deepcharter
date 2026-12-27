@@ -504,6 +504,25 @@ public class WriteOffTest {
         });
     }
 
+    /** Whether the world's own record has any pod bigger than a Mole for {@code charter}. */
+    private static boolean hasTrailPods(GameTestHelper helper, CharterId charter) {
+        String id = CharterId.CODEC
+                .encodeStart(JsonOps.INSTANCE, charter)
+                .getOrThrow()
+                .toString();
+        ProspectorTrailData trail = server(helper).getDataStorage().computeIfAbsent(ProspectorTrailData.TYPE);
+        for (var crew : ProspectorTrailData.CODEC
+                .encodeStart(JsonOps.INSTANCE, trail)
+                .getOrThrow()
+                .getAsJsonObject()
+                .getAsJsonArray("crews")) {
+            if (crew.getAsJsonObject().get("charter").toString().equals(id)) {
+                return !crew.getAsJsonObject().getAsJsonArray("pods").isEmpty();
+            }
+        }
+        return false;
+    }
+
     /** Whether the world's own record has {@code pod} among some crew's pods bigger than a Mole. */
     private static boolean isOnTheTrail(GameTestHelper helper, UUID pod) {
         ProspectorTrailData trail = server(helper).getDataStorage().computeIfAbsent(ProspectorTrailData.TYPE);
@@ -632,7 +651,8 @@ public class WriteOffTest {
         scene(helper, "Next Crew", scene -> {
             MockPlayer gone = member(helper, "Gone Crew");
             PodEntity pod = scene.pod(Chassis.PROSPECTOR, false);
-            PodComponents.register(pod, charterOf(helper, gone).id());
+            CharterId former = charterOf(helper, gone).id();
+            PodComponents.register(pod, former);
             scene.lose(pod, 500);
             pod.setPos(scene.home());
             expect(
@@ -657,7 +677,10 @@ public class WriteOffTest {
                     helper,
                     act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK),
                     "buying the find");
-            expect(helper, isOnTheTrail(helper, pod.getUUID()), "the way to another Prospector knows it is theirs");
+            expect(
+                    helper,
+                    isOnTheTrail(helper, pod.getUUID()) && !hasTrailPods(helper, former),
+                    "the way to another Prospector knows it is theirs");
             scene.lose(pod, 600);
             List<HangarView.Lost> lost = scene.view(scene.director()).lost();
             expect(helper, lost.size() == 1 && lost.getFirst().depth() == 600, "lost again, it is theirs: %s", lost);

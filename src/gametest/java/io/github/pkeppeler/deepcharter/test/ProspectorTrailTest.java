@@ -78,6 +78,9 @@ public class ProspectorTrailTest {
     private static final String RESTORE = "company_property/restore_prospector";
     private static final String FLOOR = "company_property/reach_workings_floor";
 
+    /** Blocks along x to sites that no test asks about, a whole number of spacing cells. */
+    private static final int FAR_OFF = 40 * LayerTuning.DEFAULT.structureSpacing();
+
     /** Rows of hollow over a site's floor. */
     private static final int HOLLOW = 9;
 
@@ -311,7 +314,10 @@ public class ProspectorTrailTest {
                 first.allBut();
                 first.expectWay(ObjectiveState.NEXT_PROSPECTOR, "next_prospector", site, "with every step done");
 
-                // While the ground round them is read what the line said stands; close by, it says up or down.
+                // While the ground round them is read, what the line said stands.
+                second.goTo(outside.add(FAR_OFF, 0, 0));
+                second.expectWay(ObjectiveState.OPEN_STEP, "next_prospector", site, "in ground not read yet");
+                // Close by, it says up or down.
                 second.goTo(Vec3.atBottomCenterOf(site.above(HOLLOW)));
                 second.expectLine(ObjectiveState.OPEN_STEP, "next_prospector.near_below", "over the site");
                 second.goTo(Vec3.atBottomCenterOf(site));
