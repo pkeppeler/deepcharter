@@ -1021,7 +1021,6 @@ public class RetainedOnFootTest {
         BlockPos origin = slot(11);
         Room[] made = {null};
         long[] peacefulAt = {-1};
-        Difficulty[] before = {null};
         TestTicks.each(helper, () -> {
             Room room = made[0];
             if (room == null) {
@@ -1030,7 +1029,8 @@ public class RetainedOnFootTest {
             MinecraftServer server = level.getServer();
             if (peacefulAt[0] < 0) {
                 if (room.figure.isClinging()) {
-                    before[0] = server.getWorldData().getDifficulty();
+                    Difficulty before = server.getWorldData().getDifficulty();
+                    TestCleanups.onFinish(helper, () -> server.setDifficulty(before, true));
                     server.setDifficulty(Difficulty.PEACEFUL, true);
                     peacefulAt[0] = helper.getTick();
                 } else if (helper.getTick() > APPROACH_BUDGET_TICKS + FarChunks.AWAIT_BUDGET_TICKS) {
@@ -1039,15 +1039,10 @@ public class RetainedOnFootTest {
                 return;
             }
             if (!room.figure.isClinging() && FootGrips.holder(room.player()) == null) {
-                try {
-                    expectDraws(helper, room.player(), false, "a free person in the dark on Peaceful");
-                } finally {
-                    server.setDifficulty(before[0], true);
-                }
+                expectDraws(helper, room.player(), false, "a free person in the dark on Peaceful");
                 room.clear();
                 helper.succeed();
             } else if (helper.getTick() - peacefulAt[0] > FREED_BUDGET_TICKS) {
-                server.setDifficulty(before[0], true);
                 throw failure(helper, "a figure still holds a person on Peaceful");
             }
         });
