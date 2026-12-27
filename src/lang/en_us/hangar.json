@@ -114,7 +114,7 @@
   "deepcharter.hangar.written_off": "Written off: $%s on the debt",
   "screen.deepcharter.hangar.about.buy_tug": "Tows your dry or wrecked pod. Below layer 1, take a full fuel can. On debt if short.",
   "screen.deepcharter.hangar.about.catalyst.einsteinium": "Einsteinium for a Prospector restore; her bay's locker holds one free.",
-  "screen.deepcharter.hangar.about.catalyst.fermium": "Fermium for a Badger restore, dug in layer 3. Her shrine held one, for the first crew.",
+  "screen.deepcharter.hangar.about.catalyst.fermium": "Fermium for a Badger restore, dug in layer 3. Her shrine holds one for the first crew.",
   "screen.deepcharter.hangar.about.move_parts": "Moves better parts to your bigger parked pod; old ones swap back.",
   "screen.deepcharter.hangar.about.paint_pod": "Paints your parked pod so the crew can tell it apart. First coat free.",
   "screen.deepcharter.hangar.about.restore_badger": "This one is a Badger: %s seats, pilot, navigator and operator, parts up to tier %s, a %s-wide bore that goes on through an outpost's floor, and a drill that bores each slab in %s%% less time. The operator fires charges at range, and a lone pilot can take that seat from her screen.",

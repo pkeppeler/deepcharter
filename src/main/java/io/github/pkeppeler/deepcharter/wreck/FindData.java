@@ -56,7 +56,7 @@ abstract class FindData extends SavedData {
     private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, Body.CODEC, Map.of());
 
     private final SavedState<Live> state;
-    /** The levels whose place had no room for its wreck, so that the log says it once. Not saved. */
+    /** The levels whose place had no room for its wreck when last looked at. Not saved. */
     private final Set<ResourceKey<Level>> cramped = new HashSet<>();
 
     FindData(Identifier id) {
@@ -132,8 +132,12 @@ abstract class FindData extends SavedData {
         return cramped.contains(level);
     }
 
-    /** Whether this is the first time since the server started that the place in {@code level} had no room. */
+    /** Marks the place in {@code level} as without room, and answers whether it was not marked already. */
     boolean firstCramped(ResourceKey<Level> level) {
         return cramped.add(level);
+    }
+
+    void roomFound(ResourceKey<Level> level) {
+        cramped.remove(level);
     }
 }

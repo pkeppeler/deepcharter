@@ -184,7 +184,7 @@ abstract class LastingWreck {
                 && LoadedBlocks.isLoaded(level, foot)
                 && level.getServer().getPlayerList().getPlayers().stream().anyMatch(player -> isDue(player, data))
                 && find(level, data).isEmpty()) {
-            sayWhatIsInTheWay(level, zone, foot, players);
+            sayWhatIsInTheWay(level, zone, foot, data, players);
         }
         if (players.stream().noneMatch(player -> player.position().closerThan(middle, near) && isDue(player, data))
                 || (!mayComeInSight(level, data)
@@ -305,7 +305,9 @@ abstract class LastingWreck {
                 found = fits(level, footing, foot);
             }
         }
-        if (found.isEmpty() && data.firstCramped(level.dimension())) {
+        if (found.isPresent()) {
+            data.roomFound(level.dimension());
+        } else if (data.firstCramped(level.dimension())) {
             DeepCharter.LOGGER.warn(
                     "There is no room for a {} at {} at {} in {}",
                     kind,
@@ -321,15 +323,21 @@ abstract class LastingWreck {
      * Tells whoever stands at a place that somebody built on why no wreck lies there, and what brings one, for as long
      * as one is due.
      */
-    private void sayWhatIsInTheWay(ServerLevel level, Zones.Span zone, BlockPos foot, List<ServerPlayer> players) {
+    private void sayWhatIsInTheWay(
+            ServerLevel level, Zones.Span zone, BlockPos foot, FindData data, List<ServerPlayer> players) {
         Vec3 middle = Vec3.atLowerCornerOf(foot);
         List<ServerPlayer> there = players.stream()
                 .filter(player -> player.position().closerThan(middle, AT_THE_PLACE))
                 .toList();
-        if (!there.isEmpty() && fits(level, footing(level, zone, foot), foot).isEmpty()) {
-            // action-bar: message.deepcharter.convoy.built_on message.deepcharter.shrine.built_on
-            there.forEach(player -> player.sendOverlayMessage(Component.translatable(builtOn)));
+        if (there.isEmpty()) {
+            return;
         }
+        if (fits(level, footing(level, zone, foot), foot).isPresent()) {
+            data.roomFound(level.dimension());
+            return;
+        }
+        // action-bar: message.deepcharter.convoy.built_on message.deepcharter.shrine.built_on
+        there.forEach(player -> player.sendOverlayMessage(Component.translatable(builtOn)));
     }
 
     private Optional<Vec3> fits(ServerLevel level, Footing footing, BlockPos foot) {

@@ -86,9 +86,7 @@ public final class UnvisitedWrecks {
      */
     public static Optional<BlockPos> shrine(ServerLevel level) {
         ChunkPos chunk = BadgerShrine.chunk(level.getSeed());
-        return LayerStructures.layerBands(level).stream()
-                .filter(band -> band.layer() == BadgerShrine.LAYER)
-                .findFirst()
+        return BadgerWreck.band(level)
                 .flatMap(band -> shrineFloor(level, chunk, band))
                 .map(floor -> BadgerShrine.at(chunk, 0, floor, 0));
     }

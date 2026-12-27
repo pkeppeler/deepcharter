@@ -128,7 +128,7 @@ public final class BadgerWreck {
         return band(level).map(band -> Zones.span(band, BadgerShrine.ZONE));
     }
 
-    private static Optional<Band> band(ServerLevel level) {
+    static Optional<Band> band(ServerLevel level) {
         return LayerStructures.layerBands(level).stream()
                 .filter(found -> found.layer() == BadgerShrine.LAYER)
                 .findFirst();
