@@ -4463,12 +4463,12 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 | The same with a damped head | 12 | the same |
 | A drill in any other rock | 8 | the same |
 | A ping, a sonar burst | 48 | 4 s |
-| A charge, a pocket of gas | 48 | 4 s |
+| A charge | 48 | 4 s |
 | Crystal broken by hand | 16 | 2 s |
 | A decoy, thrown or fired | as far as it pulls | as long as it calls |
 | An outpost's running machine that no wall muffles | 24 | while it runs |
 
-The first run of crystal under a drill after the crossing goes unheard, until 10 s have passed without any, so nobody's first bite wakes one.
+Only what a crew does rings: a pocket of gas does not, for nobody picks one, and a damped head would be no answer to it. The first run of crystal under a drill after the crossing goes unheard, until 10 s have passed without any, so nobody's first bite wakes one.
 
 **What a crew meets, in order.**
 
@@ -4490,19 +4490,27 @@ At most two are awake for each crewed pod within 48 blocks, three under the alar
 - **Quiet.** Free, always there, and costs 10 s.
 - **Listening.** The passive listener names its steps and does not ring.
 - **A decoy,** thrown or fired, leads all of them to itself.
-- **The damped drill head,** a part: crystal rings to 12 blocks instead of 40 and takes twice as long to drill. Other rock is cut as before. Slower where the money is, so a sidegrade.
+- **The damped drill head,** a part: crystal rings to 12 blocks instead of 40 and takes 1.5 times as long to drill. Other rock is cut as before. Slower where the money is, so a sidegrade.
 - **The sonar burst,** a part: the navigator holds the ping key for 1 s. Listeners within 24 blocks in the water, the air or behind rock stand stunned for 5 s. It takes 2 L and 30 s to charge. It is a ping and more: Listeners from 24 to 48 blocks come to it, and whatever else hears a ping comes from 64.
 - **A charge** breaks one, and nothing else does. That raises the alarm the drifters have ([The Hush](#the-hush-920-a)): for its time Listeners hear half as far again and one more wakes.
 
 **Where they stand.** The world's seed and a cell of 32 blocks give each place, on a floor within 3 blocks of crystal: most in the Geode Fields, few in the other two zones and none in the Halls' clearings. None stands within 6 blocks of what somebody built, within 48 of a crew's landing, or appears in sight. Nothing is saved: a crew that comes back finds the same ones. The place of one that broke stays empty for 10 minutes. It drops nothing and pays nothing.
 
-**How often.** @DIGS@
+**How often.** Measured (`ListenerStandsTest`, on 2026-12-27): 32 minutes a zone of a Hauler that digs shaft after shaft and falls silent for each one that wakes. The counts are small, so read them as "about".
+
+| Zone | One wakes every | With a damped head | Share of the drilling that is in crystal |
+|---|---|---|---|
+| Geode Fields | 4 min (8) | 32 min (1) | 16% |
+| Singing Halls | 11 min (3) | never (0) | 46% |
+| Switchboard | 16 min (2) | 16 min (2) | 11% |
+
+To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays.
 
 **Outposts.** The Lattice's outposts are heard as those of layer 3 are: only a running machine that no felt, damped crystal or rated shell muffles. A visit follows the same warnings, and none comes without them. **Damped crystal** is the layer's own damping block, made of felt and Lattice crystal: it muffles as felt does, a pod passes it, and it is rated for the Lattice, so shell and curtain are one block.
 
 **Echoes.** One ping in four, and never two within 2 minutes, shows one to three contacts that moved where nothing is, at places where something once did. They are on the ping alone. The passive listener hears nothing there and the next ping shows nothing, which is how to tell. They never act, never draw a wreck's mark or a waypoint, and nothing in the game explains them. When the first ones vanish the navigator reads once: "Ping twice before you trust one."
 
-**What it costs the server.** @COST@
+**What it costs the server.** One that stands takes a full tick in ten and is asked four times a second what rings. Measured with a crew in the Geode Fields: 1.20 ms a tick alone, 1.30 among the 10 Listeners that stood there, 1.73 among as many Drifters.
 
 **What it is not.** It breaks no block, takes no cargo and no fuel, and does not come on Peaceful or with `spawn_mobs` off. A pod with nobody aboard rings nothing. The boss (#929) is not here: `Rings` is what it can listen to.
 

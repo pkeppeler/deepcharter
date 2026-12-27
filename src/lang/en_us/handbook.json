@@ -501,7 +501,7 @@
   "key.deepcharter.handbook": "Open the Employee Handbook",
   "deepcharter.spec.item.part_listener": "A passive listener part: the navigator hears fast movers. No ping.",
   "deepcharter.spec.value.listener": "HEARS %s M",
-  "deepcharter.spec.item.part_damped_head": "A damped head part: crystal rings less, and drills half as fast.",
+  "deepcharter.spec.item.part_damped_head": "A damped head part: crystal rings less, but drills slower.",
   "deepcharter.spec.value.damped_head": "CRYSTAL HEARD %s M",
   "deepcharter.spec.item.part_sonar_burst": "A sonar burst part: the navigator holds the ping key. Very loud.",
   "deepcharter.spec.value.sonar_burst": "STUNS %s M",

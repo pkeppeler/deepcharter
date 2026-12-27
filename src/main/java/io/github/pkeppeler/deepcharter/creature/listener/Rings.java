@@ -118,13 +118,13 @@ public final class Rings {
                 ListenerTuning.DEFAULT.ringing().echoTicks(),
                 Cause.PING,
                 ping.pod()));
-        PodCharge.BLASTED.register((level, volume) -> ring(
-                level,
-                volume.getCenter(),
-                ListenerTuning.DEFAULT.ringing().blast(),
-                ListenerTuning.DEFAULT.ringing().echoTicks(),
-                Cause.BLAST,
-                null));
+        PodCharge.BLASTED.register((level, volume, gas) -> {
+            // Only what a crew does rings: nobody picks a pocket of gas, and a quiet drill would open it all the same.
+            if (!gas) {
+                ListenerTuning.Ringing ringing = ListenerTuning.DEFAULT.ringing();
+                ring(level, volume.getCenter(), ringing.blast(), ringing.echoTicks(), Cause.BLAST, null);
+            }
+        });
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
             if (level instanceof ServerLevel server && !player.isCreative() && state.is(CRYSTAL)) {
                 ListenerTuning.Ringing ringing = ListenerTuning.DEFAULT.ringing();

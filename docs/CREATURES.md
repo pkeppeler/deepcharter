@@ -313,7 +313,7 @@ Mining gear comes first; the turret comes late (SPEC section 13). Every round fi
 | Flare rounds | operator | built | the thrown flare fired at range: 90 s of light in which no Retained or Tally takes a new hold within 10 blocks. A tower turns them away; a flare does not, and frees nobody already held ([mechanics.md](design/mechanics.md#flare-and-decoy-rounds-2469-a)) | Moloch's | the flare |
 | Light tower | placed | built | lights 24 blocks round it while it burns pod fuel; nothing of Moloch's enters its light or holds anything in it ([mechanics.md](design/mechanics.md#the-light-tower-1614-a)) | the Retained, Tallies | the tower, fuel |
 | Decoy rounds | operator | built | the thrown decoy fired at range: 45 s of noise that calls what goes to the drill within 40 blocks ([mechanics.md](design/mechanics.md#flare-and-decoy-rounds-2469-a)) | the Sleeper's | the decoy |
-| Damped drill head | a part of its own | built | crystal rings 12 blocks instead of 40 | Listeners | the part, twice the time in crystal |
+| Damped drill head | a part of its own | built | crystal rings 12 blocks instead of 40 | Listeners | the part, 1.5 times the time in crystal |
 | Company turret | operator | layer 6 | rivet fire | machines; poor on the Sleeper's; nothing on bronze | the part, rounds |
 
 **Robots** fill empty seats with less judgment exactly where it matters: the navigator robot pings on a fixed timer and cannot stay quiet, and the operator robot fires late at marked targets and never uses decoys.

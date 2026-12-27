@@ -16,7 +16,7 @@ public record ListenerTuning(Ringing ringing, Body body, Stands stands) {
      * @param crystal       a drill in crystal
      * @param damped        a damped head in crystal
      * @param rock          a drill in anything else
-     * @param blast         a charge, or a pocket of gas
+     * @param blast         a charge
      * @param hand          crystal broken by hand
      * @param quietTicks    ticks a drill still rings after it stops: the moment between two slabs is no silence
      * @param echoTicks     ticks a ping or a blast rings on

@@ -9,7 +9,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
  */
 public final class DampedHead {
     /** (A) Times as long that a slab with crystal in it takes. */
-    public static final int SLOWER = 2;
+    public static final float SLOWER = 1.5f;
 
     private DampedHead() {}
 

@@ -934,7 +934,7 @@ public class HushTest {
 
     /** A charge that goes off at {@code at}, without the rock it would break. */
     private static void blast(HushArena arena, Vec3 at) {
-        PodCharge.BLASTED.invoker().onBlasted(arena.level(), new AABB(at, at).inflate(1));
+        PodCharge.BLASTED.invoker().onBlasted(arena.level(), new AABB(at, at).inflate(1), false);
     }
 
     /** The charter whose pod tows the Badger out is done with it, though the tower was out of the Quiet first. */

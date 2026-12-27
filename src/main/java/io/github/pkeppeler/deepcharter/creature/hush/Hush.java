@@ -141,7 +141,7 @@ public final class Hush {
         PodListening.VOICES.register(level -> FIGHTS.values().stream()
                 .flatMap(fight -> fight.voice(level).stream())
                 .toList());
-        PodCharge.BLASTED.register(Hush::blasted);
+        PodCharge.BLASTED.register((level, volume, gas) -> blasted(level, volume));
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> strike(player, entity));
         OreEncumbrance.EXTRA_MASS.register(
                 person -> isHeld(person) ? HushTuning.DEFAULT.hold().loadMass() : 0f);

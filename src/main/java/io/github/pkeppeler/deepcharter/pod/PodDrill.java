@@ -168,7 +168,7 @@ public final class PodDrill {
         if (slab.isHardFor(drillTier)) {
             HardRock.grind(pod, slab.level(), wanted);
         }
-        int damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
+        float damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
         if (ticks
                 < damped * slab.drillTicks(stats, drillTier)
                         + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {

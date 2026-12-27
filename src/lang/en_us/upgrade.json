@@ -222,7 +222,7 @@
   "deepcharter.upgrade.track.damped_head": "DAMPED HEAD",
   "item.deepcharter.part_damped_head": "Damped drill head part",
   "screen.deepcharter.upgrade.about.damped_head": "CRYSTAL RINGS LESS FAR UNDER THE DRILL, SO FEWER LISTENERS HEAR IT",
-  "screen.deepcharter.upgrade.note.damped_head": "CRYSTAL TAKES TWICE AS LONG TO DRILL.\nOTHER ROCK IS CUT AS BEFORE.",
+  "screen.deepcharter.upgrade.note.damped_head": "CRYSTAL TAKES 1.5 TIMES AS LONG TO DRILL.\nOTHER ROCK IS CUT AS BEFORE.",
   "deepcharter.upgrade.track.sonar_burst": "SONAR BURST",
   "item.deepcharter.part_sonar_burst": "Sonar burst part",
   "screen.deepcharter.upgrade.about.sonar_burst": "THE NAVIGATOR HOLDS THE PING KEY: LISTENERS NEAR STAND STUNNED 5 S",
