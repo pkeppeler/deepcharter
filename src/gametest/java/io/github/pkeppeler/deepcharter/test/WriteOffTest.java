@@ -23,6 +23,10 @@ import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.press;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -60,6 +64,7 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrailData;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
@@ -477,6 +482,72 @@ public class WriteOffTest {
         });
     }
 
+    /**
+     * What the way to another Prospector goes by (#2648): a bare pod stands in for the one given up, so the crew has
+     * one still, and only a scrap leaves it without.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCrewIsWithoutAProspectorOnlyOnceItIsScrapped(GameTestHelper helper) {
+        scene(helper, "Trail Scrapper", scene -> {
+            ProspectorTrailData trail = new ProspectorTrailData();
+            WorldData.with(server(helper), ProspectorTrailData.TYPE, trail, () -> {
+                PodEntity pod = scene.pod(Chassis.PROSPECTOR, true);
+                expectBiggerPods(helper, trail, List.of(pod.getUUID()), "a Prospector of theirs");
+                scene.lose(pod, 300);
+                expectBiggerPods(helper, trail, List.of(pod.getUUID()), "a lost one is still theirs");
+                Set<UUID> before = scene.held();
+                scene.giveUp(scene.director(), pod.getUUID());
+                PodEntity bare = scene.bare(before).getFirst();
+                expectBiggerPods(helper, trail, List.of(bare.getUUID()), "given up for a bare one");
+                scene.lose(bare, 300);
+                bare.setPos(scene.home());
+                expectDone(helper, MoleSlotTest.scrap(helper, scene.director(), scene.console()), "the scrap");
+                expectBiggerPods(helper, trail, List.of(), "scrapped");
+            });
+        });
+    }
+
+    /** The crews of the world's own record, as saved. */
+    private static Stream<JsonObject> crewsOnRecord(GameTestHelper helper) {
+        ProspectorTrailData trail = server(helper).getDataStorage().computeIfAbsent(ProspectorTrailData.TYPE);
+        return ProspectorTrailData.CODEC
+                .encodeStart(JsonOps.INSTANCE, trail)
+                .getOrThrow()
+                .getAsJsonObject()
+                .getAsJsonArray("crews")
+                .asList()
+                .stream()
+                .map(JsonElement::getAsJsonObject);
+    }
+
+    /** Whether the world's own record has any pod bigger than a Mole for {@code charter}. */
+    private static boolean hasTrailPods(GameTestHelper helper, CharterId charter) {
+        JsonElement id = CharterId.CODEC.encodeStart(JsonOps.INSTANCE, charter).getOrThrow();
+        return crewsOnRecord(helper)
+                .filter(crew -> crew.get("charter").equals(id))
+                .findFirst()
+                .map(crew -> !crew.getAsJsonArray("pods").isEmpty())
+                .orElse(false);
+    }
+
+    /** Whether the world's own record has {@code pod} among some crew's pods bigger than a Mole. */
+    private static boolean isOnTheTrail(GameTestHelper helper, UUID pod) {
+        return crewsOnRecord(helper)
+                .anyMatch(crew ->
+                        crew.has("pods") && crew.getAsJsonArray("pods").contains(new JsonPrimitive(pod.toString())));
+    }
+
+    private static void expectBiggerPods(
+            GameTestHelper helper, ProspectorTrailData trail, List<UUID> pods, String when) {
+        String saved = ProspectorTrailData.CODEC
+                .encodeStart(JsonOps.INSTANCE, trail)
+                .getOrThrow()
+                .getAsJsonObject()
+                .toString();
+        String wanted = "\"pods\":" + pods.stream().map(id -> "\"" + id + "\"").toList();
+        expect(helper, saved.contains(wanted), "%s: %s should be on record, there is %s", when, wanted, saved);
+    }
+
     /** On somebody's cable, it goes from the cable. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aWreckOnACableIsGivenUpAndItsTowerIsFree(GameTestHelper helper) {
@@ -583,7 +654,8 @@ public class WriteOffTest {
         scene(helper, "Next Crew", scene -> {
             MockPlayer gone = member(helper, "Gone Crew");
             PodEntity pod = scene.pod(Chassis.PROSPECTOR, false);
-            PodComponents.register(pod, charterOf(helper, gone).id());
+            CharterId former = charterOf(helper, gone).id();
+            PodComponents.register(pod, former);
             scene.lose(pod, 500);
             pod.setPos(scene.home());
             expect(
@@ -608,6 +680,10 @@ public class WriteOffTest {
                     helper,
                     act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK),
                     "buying the find");
+            expect(
+                    helper,
+                    isOnTheTrail(helper, pod.getUUID()) && !hasTrailPods(helper, former),
+                    "the way to another Prospector knows it is theirs");
             scene.lose(pod, 600);
             List<HangarView.Lost> lost = scene.view(scene.director()).lost();
             expect(helper, lost.size() == 1 && lost.getFirst().depth() == 600, "lost again, it is theirs: %s", lost);
@@ -996,7 +1072,10 @@ public class WriteOffTest {
                                                         && line.getKey().equals("deepcharter.find_set.strongbox_home"))
                                         && !data(helper).state().condemned().contains(far.id)
                                         && !far.isLoaded(),
-                                () -> {})));
+                                () -> expect(
+                                        helper,
+                                        !isOnTheTrail(helper, far.id),
+                                        "the pod given up came back onto the crew's books as it loaded"))));
     }
 
     /** An older world has a crew's wreck on its books and on the map and not as a loss: the start looks for it. */

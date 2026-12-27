@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
@@ -459,6 +460,7 @@ public final class WriteOff {
         ARMED.forget(player.getUUID());
         Hangar.destroyWreck(server, data, pod.pod(), ownMole ? Optional.of(player.getUUID()) : Optional.empty());
         lost.get().forget(pod.pod());
+        ProspectorTrail.ended(server, pod.pod());
         HangarEvents.LOSS_PAID.invoker().onLossPaid(server, pod.pod(), HangarEvents.WayBack.GIVEN_UP, price);
         if (ownMole) {
             data.release(pod.pod());
