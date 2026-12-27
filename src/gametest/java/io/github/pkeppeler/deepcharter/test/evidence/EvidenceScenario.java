@@ -166,6 +166,22 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
         }
     }
 
+    /**
+     * Runs {@code body} with the client drawing {@code chunks} chunks out, then puts the distance back, which the next
+     * scenario of the same client would otherwise keep. For a scene that is all close by: the software renderer of a
+     * recording draws every tick, and pays for the chunks no one sees.
+     */
+    protected static void withRenderDistance(ClientGameTestContext context, int chunks, Runnable body) {
+        int before = context.computeOnClient(
+                client -> client.options.renderDistance().get());
+        context.runOnClient(client -> client.options.renderDistance().set(chunks));
+        try {
+            body.run();
+        } finally {
+            context.runOnClient(client -> client.options.renderDistance().set(before));
+        }
+    }
+
     /** Add one frame to the recording. */
     protected final void frame(ClientGameTestContext context) {
         frame++;

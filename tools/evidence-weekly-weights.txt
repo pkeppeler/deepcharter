@@ -74,6 +74,9 @@ handbook-page-flow 33
 handbook-task-cue 25
 hangar-own-bay 73
 hud-top-margin 21
+hush 74
+hush-cut-free 115
+hush-ripples 107
 issued-mole-debt 58
 later-starts 85
 later-starts-deep 106
@@ -248,6 +251,8 @@ tug-tows-a-dry-mole 43
 tug-wall-headroom 48
 ui-theme 12
 unbuilt-depth 51
+undertow-pilot 120
+undertow-seats 117
 underwater-fog 124
 upgrade-tier-rules 41
 upgrade-tracks 35

@@ -55,58 +55,61 @@ public class HushRipplesScenario extends EvidenceScenario {
         PodEntity[] pod = {null};
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             awaitWorld(context);
-            Vec3 middle = game.getServer().computeOnServer(HushScenario::shrine);
-            stage = middle.add(-4, 0, 9);
-            Vec3 camera = stage.add(0, 0, 4.5);
-            HushScenario.look(game, camera, stage.add(0, 28, -4));
-            ClientWait.arrived(context, game.getServer());
-            ClientWait.lightSettled(
-                    context, game.getServer(), BadgerShrine.LAYER, (int) stage.x, (int) stage.z, LIGHT_RADIUS);
-            context.waitTicks(60); // tick-wait: the shrine's chunks tick
-            game.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                mate[0] = MockPlayers.join(server, "Dace", player.level(), stage);
-                mate[0].player().setGameMode(GameType.SURVIVAL);
-                pod[0] = TestEntities.create(PodRegistry.PROSPECTOR, player.level());
-                pod[0].setPos(stage.add(6, 0, 0));
-                pod[0].setFuel(100f);
-                player.level().addFreshEntity(pod[0]);
+            withRenderDistance(context, HushFight.RENDER_CHUNKS, () -> {
+                Vec3 middle = game.getServer().computeOnServer(HushScenario::shrine);
+                stage = middle.add(-4, 0, 9);
+                Vec3 camera = stage.add(0, 0, 4.5);
+                HushScenario.look(game, camera, stage.add(0, 28, -4));
+                ClientWait.arrived(context, game.getServer());
+                ClientWait.lightSettled(
+                        context, game.getServer(), BadgerShrine.LAYER, (int) stage.x, (int) stage.z, LIGHT_RADIUS);
+                context.waitTicks(60); // tick-wait: the shrine's chunks tick
+                game.getServer().runOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                    mate[0] = MockPlayers.join(server, "Dace", player.level(), stage);
+                    mate[0].player().setGameMode(GameType.SURVIVAL);
+                    pod[0] = TestEntities.create(PodRegistry.PROSPECTOR, player.level());
+                    pod[0].setPos(stage.add(6, 0, 0));
+                    pod[0].setFuel(100f);
+                    player.level().addFreshEntity(pod[0]);
+                });
+                context.runOnClient(client -> {
+                    client.gui.hud.getChat().clearMessages(false);
+                    client.gui.toastManager().clear();
+                    ObjectiveHud.toggle();
+                });
+                HushScenario.look(game, camera, stage.add(0, 28, -4));
+                context.waitTicks(5); // tick-wait: the server's line that the objective is hidden reaches the client
+                context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
+                ServerPlayer dace =
+                        Objects.requireNonNull(mate[0], "the crewmate joined").player();
+                film(context, game, "", tick -> {}, 20);
+                noise(
+                        context,
+                        game,
+                        "A walk",
+                        "hush-ripples-1-a-walk",
+                        RIPPLE_EVERY + STILL_AFTER,
+                        tick -> pace(dace, tick, 0.21));
+                noise(context, game, "A sprint", "hush-ripples-2-a-sprint", RIPPLE_EVERY + STILL_AFTER, tick -> {
+                    dace.setSprinting(true);
+                    pace(dace, tick, 0.28);
+                });
+                noise(context, game, "A block broken by hand", "hush-ripples-3-a-block-broken", SOON_AFTER, tick -> {
+                    if (tick % BREAK_EVERY == 0) {
+                        // SHORTCUT: the block is set down for the hand to break, and breaks at once.
+                        BlockPos block = BlockPos.containing(stage).offset(2, 0, 0);
+                        dace.level().setBlockAndUpdate(block, Blocks.DIRT.defaultBlockState());
+                        dace.gameMode.destroyBlock(block);
+                    }
+                });
+                noise(context, game, "A sonar ping", "hush-ripples-4-a-sonar-ping", SOON_AFTER, tick -> {
+                    if (tick == 0 && PodSonar.ping(pod[0]) != PodSonar.Result.PINGED) {
+                        throw new AssertionError("the pod should ping");
+                    }
+                });
+                game.getServer().runOnServer(server -> mate[0].leave());
             });
-            context.runOnClient(client -> {
-                client.gui.hud.getChat().clearMessages(false);
-                client.gui.toastManager().clear();
-                ObjectiveHud.toggle();
-            });
-            HushScenario.look(game, camera, stage.add(0, 28, -4));
-            context.waitTicks(100); // tick-wait: the line that says the objective is hidden fades
-            ServerPlayer dace =
-                    Objects.requireNonNull(mate[0], "the crewmate joined").player();
-            film(context, game, "", tick -> {}, 20);
-            noise(
-                    context,
-                    game,
-                    "A walk",
-                    "hush-ripples-1-a-walk",
-                    RIPPLE_EVERY + STILL_AFTER,
-                    tick -> pace(dace, tick, 0.21));
-            noise(context, game, "A sprint", "hush-ripples-2-a-sprint", RIPPLE_EVERY + STILL_AFTER, tick -> {
-                dace.setSprinting(true);
-                pace(dace, tick, 0.28);
-            });
-            noise(context, game, "A block broken by hand", "hush-ripples-3-a-block-broken", SOON_AFTER, tick -> {
-                if (tick % BREAK_EVERY == 0) {
-                    // SHORTCUT: the block is set down for the hand to break, and breaks at once.
-                    BlockPos block = BlockPos.containing(stage).offset(2, 0, 0);
-                    dace.level().setBlockAndUpdate(block, Blocks.DIRT.defaultBlockState());
-                    dace.gameMode.destroyBlock(block);
-                }
-            });
-            noise(context, game, "A sonar ping", "hush-ripples-4-a-sonar-ping", SOON_AFTER, tick -> {
-                if (tick == 0 && PodSonar.ping(pod[0]) != PodSonar.Result.PINGED) {
-                    throw new AssertionError("the pod should ping");
-                }
-            });
-            game.getServer().runOnServer(server -> mate[0].leave());
         }
     }
 

@@ -191,6 +191,7 @@ public class CompanyRockRungsScenario extends EvidenceScenario {
                     + " rows of the cleared column, it is at y " + podY(singleplayer));
         }
         // At once: the pod's particles soon rise into the camera, which the shaft holds close.
+        context.runOnClient(client -> TransmissionOverlay.reset());
         screenshot(context, "rungs-shaped-shaft");
         for (int i = 0; i < 6; i++) {
             context.waitTicks(TICKS_PER_FRAME);
