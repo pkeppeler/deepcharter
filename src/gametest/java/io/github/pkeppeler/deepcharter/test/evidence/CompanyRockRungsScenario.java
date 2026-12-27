@@ -190,11 +190,12 @@ public class CompanyRockRungsScenario extends EvidenceScenario {
             throw new AssertionError("the pod should sink the whole " + ROWS
                     + " rows of the cleared column, it is at y " + podY(singleplayer));
         }
+        // At once: the pod's particles soon rise into the camera, which the shaft holds close.
+        screenshot(context, "rungs-shaped-shaft");
         for (int i = 0; i < 6; i++) {
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
         }
-        screenshot(context, "rungs-shaped-shaft");
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         floatAbovePod(singleplayer, X, FLOOR_Y + 4.0, Z);
         for (int i = 0; i < 10; i++) {
