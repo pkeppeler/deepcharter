@@ -44,15 +44,15 @@ public final class UnloadedChunk {
         TestTicks.each(helper, () -> {
             switch (phase[0]) {
                 case 1 -> {
-                    // A chunk can tick before its entities are read from disk. An unload in that window keeps them all,
-                    // and a chunk forced again in time still has them.
+                    // A chunk can tick before its entities are read, and an unload in that window keeps them all.
                     boolean read = level.areEntitiesLoaded(chunk.pack());
                     by[0].await(
                             helper,
                             level,
                             read,
                             () -> "the entities of chunk " + chunk + " in " + level.dimension()
-                                    + " did not load before the first stage");
+                                    + ", which the first stage waits for, were still not loaded"
+                                    + " (look for \"Failed to read chunk\" in the log)");
                     if (read) {
                         stages.whileLoaded().run();
                         FarChunks.release(helper, level, chunkX, chunkZ);
@@ -62,10 +62,21 @@ public final class UnloadedChunk {
                 }
                 case 2 -> {
                     if (by[0].awaitUnloaded(helper, level, chunkX, chunkZ)) {
-                        stages.whileUnloaded().run();
-                        FarChunks.force(helper, level, chunkX, chunkZ);
-                        by[0] = FarChunks.deadline();
-                        phase[0] = 3;
+                        // Gone from the chunk source is not yet gone from the entity manager: another holder that let
+                        // go late in this tick leaves the entities in memory until the manager's next tick.
+                        boolean gone = !level.areEntitiesLoaded(chunk.pack());
+                        by[0].await(
+                                helper,
+                                level,
+                                gone,
+                                () -> "the entities of chunk " + chunk + " in " + level.dimension()
+                                        + " were not unloaded");
+                        if (gone) {
+                            stages.whileUnloaded().run();
+                            FarChunks.force(helper, level, chunkX, chunkZ);
+                            by[0] = FarChunks.deadline();
+                            phase[0] = 3;
+                        }
                     }
                 }
                 case 3 -> {
