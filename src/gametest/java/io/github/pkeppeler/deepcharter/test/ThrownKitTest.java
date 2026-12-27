@@ -200,7 +200,7 @@ public class ThrownKitTest {
                 room -> {
                     PodEntity pod = TestEntities.create(PodRegistry.POD, room.level());
                     pod.setPos(room.throwingSpot());
-                    room.level().addFreshEntity(pod);
+                    room.add(pod);
                     ServerPlayer player = room.thrower().player();
                     expect(helper, player.startRiding(pod), "the person could not mount the pod");
                     player.getInventory()
@@ -422,7 +422,7 @@ public class ThrownKitTest {
         ServerLevel level = room.level();
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setPos(Vec3.atBottomCenterOf(room.cell(0, 0, 0)));
-        level.addFreshEntity(pod);
+        room.add(pod);
         pilot.teleportTo(level, pod.position(), 0f, 0f);
         if (!pilot.player().startRiding(pod)) {
             throw new IllegalStateException("the pilot could not mount the pod");
@@ -430,7 +430,7 @@ public class ThrownKitTest {
         LamplessFigure figure = TestEntities.create(CreatureRegistry.LAMPLESS_FIGURE, level);
         figure.setPos(pod.getX(), pod.getY(), pod.getZ() + figureDistance);
         figure.setHeading(net.minecraft.core.Direction.NORTH);
-        level.addFreshEntity(figure);
+        room.add(figure);
         return new Dark(pod, figure);
     }
 
@@ -1183,7 +1183,7 @@ public class ThrownKitTest {
     private static PodEntity podAt(ThrowRoom room, double x) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, room.level());
         pod.setPos(x, ThrowRoom.FLOOR, room.cell(0, 0, 0).getZ() + 0.5);
-        room.level().addFreshEntity(pod);
+        room.add(pod);
         return pod;
     }
 }
