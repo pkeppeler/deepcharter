@@ -11,6 +11,7 @@ import os
 import re
 import tempfile
 import unittest
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -253,19 +254,13 @@ LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.*)")
 ITEM_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)")
 
 
+@dataclass(eq=False)  # an item equals only itself
 class Item:
-    def __init__(self, indent, line, parent):
-        self.indent = indent
-        self.line = line
-        self.parent = parent
-        self.own = []  # its first line and wrapped lines
-        self.whole = []  # own, plus everything nested under it
-
-    def ancestors(self):
-        item = self.parent
-        while item:
-            yield item
-            item = item.parent
+    indent: int
+    line: int
+    ancestors: tuple["Item", ...]  # the items it is nested under, outermost first
+    own: list[str] = field(default_factory=list)  # its first line and wrapped lines
+    whole: list[str] = field(default_factory=list)  # own, plus everything nested under it
 
 
 def outside_fences(text):
@@ -290,7 +285,7 @@ def outside_fences(text):
 
 
 def left_open(files):
-    """"name:line" of each code fence in `files`, {name: markdown}, that is never closed and so hides what follows."""
+    """The "name:line" of each code fence in `files`, {name: markdown}, that is never closed and so hides what follows."""
     return [f"{name}:{opened}" for name, text in files.items() if (opened := outside_fences(text)[1])]
 
 
@@ -311,7 +306,7 @@ def list_items(text):
             while open_items and indent <= open_items[-1].indent:
                 open_items.pop()
         if marker and (open_items or indent < 4):  # indented four or more outside a list is a code block
-            item = Item(indent, number, open_items[-1] if open_items else None)
+            item = Item(indent, number, tuple(open_items))
             open_items.append(item)
             found.append(item)
         if open_items:
@@ -350,7 +345,7 @@ def rules_written_twice(files):
         for other_words, other_text, other_name, other, other_exempt in itertools.islice(forms, index + 1, None):
             if 2 * len(words) <= SAME_RULE_RATIO * (len(words) + len(other_words)):
                 break
-            if item is other or item in other.ancestors() or other in item.ancestors() or (exempt and other_exempt):
+            if item is other or item in other.ancestors or other in item.ancestors or (exempt and other_exempt):
                 continue
             matcher.set_seq1(other_words)
             if matcher.quick_ratio() > SAME_RULE_RATIO and matcher.ratio() > SAME_RULE_RATIO:
