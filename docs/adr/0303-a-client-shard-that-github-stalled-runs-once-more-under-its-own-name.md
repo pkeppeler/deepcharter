@@ -22,7 +22,7 @@ They have the same set-up, but no stall has failed one. In 14 full runs of 12-27
 
 ## Consequences
 
-- A run with no failed shard spends no runner on this. The merge gate leaves `client-gametest-stalls` itself out: a red one would outlive a green re-run of the whole run, which skips it. A stall costs about 30 s for the decision and one more shard, up to five minutes.
+- The merge gate leaves `client-gametest-stalls` itself out: a red one would outlive a green re-run of the whole run, which skips it. A stall costs about 30 s for the decision and one more shard, up to five minutes.
 - GitHub shows the workflow run as failed or cancelled after a stall, even when its aggregate passed. Read `tools/merge-pr.sh --check <n>`, as for every other verdict.
 - A change to a message of the client action or of the test log that the rule reads fails `tools/tests/test_ci_stalled.py`.
 
