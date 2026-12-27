@@ -77,8 +77,8 @@ public class TetherTest {
     /** Chunks apart, so no two rooms share one. */
     private static final int ROOM_STEP = 64;
     /**
-     * The rooms, which the scenes take turns in: a room for each scene had the batch wait for the rock of fifteen
-     * (#2686). The claim in TestSiteTable holds as many.
+     * The rooms, which the scenes take turns in, since a room for each would have the batch wait for its rock (#2686).
+     * The claim in TestSiteTable holds as many.
      */
     private static final int ROOMS = 3;
     /** The most scenes that share a room. */

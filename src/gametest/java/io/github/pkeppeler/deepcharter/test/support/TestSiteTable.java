@@ -765,7 +765,6 @@ final class TestSiteTable {
 
         claim("TeleportArrivalTest", 0, 13984, 14031, -16, 31);
 
-        // The rooms its scenes take turns in.
         row("TetherTest", 1, 16999, 17051, 64, 3, 16999, 17027);
 
         claim("ThrownKitPacingTest", 1, 7751, 7801, 5375, 5425);

@@ -453,9 +453,10 @@ note_ci_warnings() {
   done <<<"$jobs"
 }
 
-# warned_list <entry>...: the entries on one line, a repeat dropped.
-warned_list() {
-  printf '%s\n' "$@" | awk '!seen[$0]++ { printf "%s%s", sep, $0; sep = ", " }'
+# warned_line <label> <entry>...: the summary's line of those entries, a repeat dropped; nothing without one.
+warned_line() {
+  (($# > 1)) || return 0
+  echo "  $1 (warning): $(printf '%s\n' "${@:2}" | awk '!seen[$0]++ { printf "%s%s", sep, $0; sep = ", " }')"
 }
 
 # process_group <pr>...: merge them as one batch, or split on red. Sets $stopped when the tool must stop.
@@ -620,12 +621,8 @@ echo "  dropped: ${dropped[*]:-none}"
 echo "  refused: ${refused[*]:-none}"
 echo "  branches deleted: ${branches_deleted[*]:-none}"
 ((${#branches_left[@]} == 0)) || echo "  branches left (warning): ${branches_left[*]}"
-if ((${#near_deadline[@]} > 0)); then
-  echo "  client shards near their deadline (warning): $(warned_list "${near_deadline[@]}")"
-fi
-if ((${#stale_parts[@]} > 0)); then
-  echo "  tool-test parts past their weights (warning): $(warned_list "${stale_parts[@]}")"
-fi
+warned_line "client shards near their deadline" ${near_deadline[@]+"${near_deadline[@]}"}
+warned_line "tool-test parts past their weights" ${stale_parts[@]+"${stale_parts[@]}"}
 if [[ -n $stopped ]]; then
   echo "  stopped: $stopped"
   echo "  not attempted: ${not_attempted[*]:-none}"

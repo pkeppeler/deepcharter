@@ -11,7 +11,7 @@ mkdir -p "$tmp/tools/tests"
 cp "$root/.python-version" "$tmp/"
 cp "$root/tools/"{py,ci-tool-tests.sh,ci_tool_parts.py,tool_test_weights.py} "$tmp/tools/"
 printf 'sleep 2\n' >"$tmp/tools/tests/slow.test.sh"
-printf 'echo "tool-test-seconds: slow.test.sh.fixture 900.0"\n' >"$tmp/tools/tests/quick.test.sh"
+printf 'true\n' >"$tmp/tools/tests/quick.test.sh"
 printf 'import time\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        time.sleep(2)\n' >"$tmp/tools/tests/test_slow.py"
 
 cases=0

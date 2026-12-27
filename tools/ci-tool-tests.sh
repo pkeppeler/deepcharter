@@ -3,7 +3,8 @@
 #
 # Runs part i of n of the tool tests (tools/ci_tool_parts.py picks the files by weight): the Python unit tests of the part in
 # one unittest run, or each shell test of the part, stopping at the first that fails. Each file's seconds go to the log, for
-# tools/tool_test_weights.py, which warns at the end when they are far over the part's weights (#2686). Locally the whole set is `tools/py -m unittest
+# tools/tool_test_weights.py, which warns at the end when they are far over the part's weights (#2686).
+# Locally the whole set is `tools/py -m unittest
 # discover -s tools/tests -p 'test_*.py'` and `for t in tools/tests/*.test.sh; do bash "$t"; done`.
 set -euo pipefail
 
