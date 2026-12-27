@@ -250,7 +250,7 @@ SHORTEST_RULE = 60
 # On a line of the item itself. Both items of a pair need it, so that a third copy still fails.
 SAME_RULE_OK = re.compile(r"<!--\s*same-rule-ok:\s*(?!-->)\S")
 LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.*)")
-ITEM_FENCE = re.compile(r"^[ \t]*(```|~~~)")
+ITEM_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)")
 
 
 class Item:
@@ -268,19 +268,38 @@ class Item:
             item = item.parent
 
 
+def outside_fences(text):
+    """([(number, line)] outside code fences, the line number of a fence that is never closed, or None).
+
+    As in CommonMark, a fence is closed by its own mark, at least as long, with nothing after it, and a line of
+    backticks with another backtick further on is inline code.
+    """
+    lines = []
+    mark, opened = "", None
+    for number, line in enumerate(text.splitlines(), 1):
+        fenced = ITEM_FENCE.match(line)
+        ticks, rest = fenced.groups() if fenced else ("", "")
+        if opened:
+            if ticks.startswith(mark) and not rest.strip():
+                opened = None
+        elif ticks and not (ticks.startswith("`") and "`" in rest):
+            mark, opened = ticks, number
+        else:
+            lines.append((number, line))
+    return lines, opened
+
+
+def left_open(files):
+    """"name:line" of each code fence in `files`, {name: markdown}, that is never closed and so hides what follows."""
+    return [f"{name}:{opened}" for name, text in files.items() if (opened := outside_fences(text)[1])]
+
+
 def list_items(text):
     """Each list item outside code blocks, with its wrapped lines and nested text."""
     found = []
     open_items = []
-    fence = None
     blank = False
-    for number, line in enumerate(text.splitlines(), 1):
-        fenced = ITEM_FENCE.match(line)
-        if fenced:
-            fence = None if fence == fenced.group(1) else fence or fenced.group(1)
-            continue
-        if fence:
-            continue
+    for number, line in outside_fences(text)[0]:
         if not line.strip():
             blank = True
             continue
@@ -342,7 +361,8 @@ def rules_written_twice(files):
 
 def same_rule_message(pairs):
     return "\n".join(
-        f"{a}:{i} and {b}:{j} say nearly the same thing; keep one (or end both with <!-- same-rule-ok: reason -->)\n"
+        f"{a}:{i} and {b}:{j} say nearly the same thing; keep one, reword the one that "
+        f"means something else, or end both with <!-- same-rule-ok: reason -->\n"
         f"    {a}:{i}: {first[:100]}\n    {b}:{j}: {second[:100]}"
         for (a, i, first), (b, j, second) in pairs
     )
@@ -369,6 +389,9 @@ class RulesWrittenOnce(unittest.TestCase):
         self.assertGreater(len(files), 5, "the .claude markdown files were not found")
         pairs = rules_written_twice(files)
         self.assertFalse(pairs, "\n" + same_rule_message(pairs))
+
+    def test_no_code_fence_under_claude_is_left_open(self):
+        self.assertEqual([], left_open(claude_markdown()), "a code fence is never closed: no rule after it is compared")
 
     def test_one_word_changed_is_caught_in_one_file_and_across_two(self):
         self.assertEqual([(("a", 1), ("a", 3))], self.places(a=f"- {RULE}\n- Short.\n- {CHANGED}\n"))
@@ -401,6 +424,16 @@ class RulesWrittenOnce(unittest.TestCase):
             "- Load `player-experience` when reviewing the player-visible changes of a gameplay pull request.\n"
         )
         self.assertEqual([], self.places(a=short + short + f"- {RULE}\n\n" + fenced, b=form))
+
+    def test_a_fence_closes_only_on_its_own_mark_with_nothing_after_it(self):
+        pair = f"- {RULE}\n- {CHANGED}\n"
+        for before in ("````\n```\n````\n", "```code``` is inline.\n"):
+            self.assertEqual(1, len(self.places(a=before + pair)), before)
+        for inside in (f"```\n```java\n{pair}```\n", f"~~~\n```\n{pair}~~~\n"):
+            self.assertEqual([], self.places(a=inside), inside)
+
+    def test_an_unclosed_fence_is_named_with_the_line_that_opened_it(self):
+        self.assertEqual(["a:2"], left_open({"a": f"# A\n```\n- {RULE}\n", "b": "```\nx\n```\n"}))
 
     def test_an_exemption_needs_a_reason_on_both_items(self):
         marked = f"- {RULE} <!-- same-rule-ok: each prompt is read alone -->\n"
