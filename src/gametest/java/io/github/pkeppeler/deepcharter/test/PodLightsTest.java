@@ -505,8 +505,9 @@ public class PodLightsTest {
     }
 
     /**
-     * Measures what two pods cost a server tick: the processor time of the pods' AFTER_TICK hook, for two pods with a lights
-     * part that stand still, two that move a block every tick (the worst case), and two with no part (what the other listeners cost).
+     * Measures what two pods cost a server tick: the processor time of the pods' AFTER_TICK hook, for two pods with a
+     * lights part that stand still, two that move a block every tick (the worst case), and two with no part (what the
+     * other listeners cost).
      * The numbers go to the log; the test fails only past {@link #COST_BUDGET_NANOS}.
      */
     @GameTest(structure = STRUCTURE, maxTicks = 3 * (COST_WARMUP_TICKS + COST_TICKS) + 40)
