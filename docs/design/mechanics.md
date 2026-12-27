@@ -4448,7 +4448,7 @@ It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8
 
 **Decoys.** It hunts by noise: while it circles, a decoy that sounds draws it off the pods, and it lies round the decoy, still, for 8 seconds, then smothers it.
 
-**Measured** (`UndertowTest`): a tick of its draw costs the server 10 to 50 microseconds with one pod and 18 to 72 with four, over several runs, of the tick's 50,000. A pod whose pilot only starts to cut as the crush begins keeps over 85% of its hull. Three whole fights in a flooded hall:
+**Measured** (`UndertowTest`): a tick of its draw costs the server 10 to 55 microseconds with one pod and 18 to 72 with four, over several runs, of the tick's 50,000. A pod whose pilot only starts to cut as the crush begins keeps over 85% of its hull. Three whole fights in a flooded hall:
 
 | Who | How | Took | Coiled | Hull left |
 |---|---|---|---|---|
