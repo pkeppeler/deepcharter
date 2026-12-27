@@ -178,3 +178,17 @@ After 20 pairs:
 - Measure again only if a run changes, such as to more rounds.
 
 Analysis scripts and the pools are not committed: the pools are machine data, and the numbers above are what they gave.
+
+## Layer 5 is held to its own figure
+
+[#2563](https://github.com/pkeppeler/deepcharter/issues/2563), 2026-12-27.
+
+- **The decision.** Layer 5, a new band, reads 2.400x `tall_layer` (10 pairs at `6dbf9ddb6`, lower bound 2.353x), over a new band's 1.15x. It is held to that figure plus 15%, 2.760x, as ADR 0086 holds layer 2, and the figure is only ever lowered. This covers layer 5's own cost only: every other band keeps its 1.05x and its ceiling.
+- **Why it is dear.** The layer is mostly open and lit. Built up part by part in single runs (each about 10% either way), of 2.65x: the shape of the caverns 0.62x, the ore and hazard fill 0.66x, the lining 0.49x, and the rest the geodes, spires, threads and their light.
+- **What went in.** One map of the open cells for every lining, writes straight into the section (`ChunkWrites`), and one comparison to tell a spire's crystal. A 10-pair run before them read 2.674x.
+- **What gained nothing we could measure, and stays out.** Slicing the 2D noises, remembering per state whether it is growth, testing a geode against the geodes that overlap it only, and skipping seals deep in closed sections.
+- **The light stays as it is.** Its cost follows the open space that is lit, not the number of crystals:
+  - lighting one crystal in 2, 3 or 4 read 2.10x to 2.63x against 2.48x and 2.56x for all of them, and left 27% to 35% of the Geode Fields' cells darker;
+  - buried crystal kept dark read 2.43x and 2.60x: it looks the same and gains nothing;
+  - no crystal light at all read 1.64x, and is not the layer the user chose.
+- **Where this leads.** A chunk is made at its whole height, so each band adds its share to every new chunk whichever layer the player is in: net of their floors, about 11 ms of CPU a column for the surface, 12, 15, 14 and 17 for layers 1 to 4, and 40 for layer 5. Three runs in turn read a whole column at 185 ms with layer 5 and 158 without. The known way out is to fill a band only when a player comes near it ([#233](https://github.com/pkeppeler/deepcharter/issues/233)), to be weighed before layer 6. Nothing about it is decided here.
