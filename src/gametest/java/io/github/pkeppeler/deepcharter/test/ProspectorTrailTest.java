@@ -189,6 +189,8 @@ public class ProspectorTrailTest {
         wreck.setNoGravity(true);
         wreck.setPos(Vec3.atBottomCenterOf(at));
         wreck.setHull(0f);
+        wreck.setCustomName(Component.literal(Serials.FAMOUS_PROSPECTOR));
+        wreck.setCustomNameVisible(true);
         PodComponents.markLore(wreck, Serials.FAMOUS_PROSPECTOR);
         level.addFreshEntity(wreck);
         return wreck;
