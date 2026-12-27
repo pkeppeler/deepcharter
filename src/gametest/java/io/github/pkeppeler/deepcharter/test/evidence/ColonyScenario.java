@@ -13,8 +13,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "m2-colony" for #64: a fly-over of the colony the world built at its spawn. One lap above the pad, then a
- * low pass over the square: the terminal plinths on the service apron, the statue, the Continuity Office and the
- * Conduit. Stills show each.
+ * low pass over the square to the statue, the Continuity Office and the Conduit. Stills show each, and the terminal
+ * plinths on the service apron.
  * The path is set from the anchors, so it follows the colony wherever the world's spawn is.
  */
 public class ColonyScenario extends EvidenceScenario {
@@ -83,15 +83,15 @@ public class ColonyScenario extends EvidenceScenario {
             context.waitTicks(SETTLE_TICKS);
             screenshot(context, "terminal-plinths");
 
-            // A low pass from the west end of the square to the east, past the plinths, over the statue, to the office.
-            Vec3 plinths = Vec3.atCenterOf(TestColony.anchor(colony, ColonyAnchor.UPGRADE_TERMINAL));
+            // A low pass from the west end of the square to the east, over the statue, to the office.
+            Vec3 upgradeTerminal = Vec3.atCenterOf(TestColony.anchor(colony, ColonyAnchor.UPGRADE_TERMINAL));
             Vec3 statue = Vec3.atCenterOf(TestColony.anchor(colony, ColonyAnchor.STATUE))
                     .add(0, 3, 0);
             Vec3 start = centre.add(-14, PASS_HEIGHT, 6);
             Vec3 end = centre.add(22, PASS_HEIGHT, 6);
             for (int i = 0; i < PASS_FRAMES; i++) {
                 Vec3 at = start.lerp(end, (double) i / (PASS_FRAMES - 1));
-                fly(singleplayer, at, i < PASS_FRAMES / 2 ? plinths : statue);
+                fly(singleplayer, at, i < PASS_FRAMES / 2 ? upgradeTerminal : statue);
                 context.waitTicks(i == 0 ? SETTLE_TICKS : TICKS_PER_FRAME);
                 if (i == 2 * PASS_FRAMES / 3) {
                     screenshot(context, "statue");

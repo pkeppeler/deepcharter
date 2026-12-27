@@ -20,9 +20,9 @@ import org.jspecify.annotations.Nullable;
  * What the thrown kit's tests share (#985): a sealed stone room in layer 1 whose floor is at {@link #FLOOR}, a person
  * on foot at its south end who faces north-to-south along +z, and the cells round {@code (x, FLOOR, Z)}. Each test has
  * its own {@code x}. Every chunk the room lies in ticks entities, so what a test puts anywhere in the room lives;
- * {@link #cell} and {@link #add} fail the test for a place outside it. Layer 1 has no sky light, but the terrain the
- * room is cut from holds lava, whose block light outlives the carve until the light engine clears it: a test that needs
- * the dark waits for it.
+ * {@link #cell} and {@link #add} fail the test for a place outside it, or in a chunk that does not tick. Layer 1 has no
+ * sky light, but the terrain the room is cut from holds lava, whose block light outlives the carve until the light
+ * engine clears it: a test that needs the dark waits for it.
  */
 public final class ThrowRoom {
     public static final int Z = 5400;
@@ -105,13 +105,22 @@ public final class ThrowRoom {
     public BlockPos cell(int dx, int dy, int dz) {
         BlockPos cell = new BlockPos(x + dx, FLOOR + dy, Z + dz);
         requireInRoom(cell.getX(), cell.getZ());
+        requireTicking(cell);
         return cell;
     }
 
     /** Adds {@code entity}, placed already, to the room; fails the test when it stands outside it. */
     public void add(Entity entity) {
         requireInRoom(entity.getX(), entity.getZ());
+        requireTicking(entity.blockPosition());
         level.addFreshEntity(entity);
+    }
+
+    private void requireTicking(BlockPos pos) {
+        if (!level.isPositionEntityTicking(pos)) {
+            throw new IllegalStateException(
+                    "x " + pos.getX() + ", z " + pos.getZ() + " is in a chunk that does not tick entities");
+        }
     }
 
     private void requireInRoom(double atX, double atZ) {

@@ -60,6 +60,7 @@ run 'pod_drill_test*' --reverse
 check "--reverse after the filter is a usage error" "$((status == 2 ? 0 : 1))"
 run --client --reverse
 check "--client takes no --reverse" "$((status == 2 ? 0 : 1))"
+check "--client --reverse says --reverse is for the server tests" "$(grep -qF -- '--reverse is for the server tests' "$work/err"; echo $?)"
 started=0; [[ -e $work/args ]] && started=1
 check "a refused --reverse never starts gradle" "$started"
 

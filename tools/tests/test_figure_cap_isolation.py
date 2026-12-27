@@ -161,7 +161,7 @@ class FigureCapIsolationTest(unittest.TestCase):
 
     def test_every_isolated_batch_has_an_environment_file(self):
         text = (TESTS / "io/github/pkeppeler/deepcharter/test/support/IsolatedBatches.java").read_text()
-        names = re.findall(r'"deepcharter-test:(\w+)"', text)
+        names = re.findall(r'"deepcharter-test:([^"]+)"', text)
         self.assertIn("isolated_figure_band_cap", names)
         self.assertEqual(
             [],

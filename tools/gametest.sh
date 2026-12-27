@@ -7,7 +7,8 @@
 # is accepted and not doubled. Runs from the repo root this script lives in,
 # and keeps any JAVA_TOOL_OPTIONS already set. Fails when no test matches.
 # Refuses a filter with an uppercase letter before Gradle starts (ids are lowercase; PodDrillTest* is the usual slip).
-# --reverse runs them in reverse name order (-PgametestOrder=reverse), to catch a leak from one test into another.
+# --reverse runs the server test classes in reverse name order (-PgametestOrder=reverse), to catch a leak from one class
+# into another. The tests within a class keep their order, so a filter that matches one class runs the same either way.
 #
 # --client runs ./gradlew runClientGameTest -PclientTests=<list>: only the client
 # test classes matching a comma-separated list of simple names or globs
@@ -17,6 +18,10 @@ set -euo pipefail
 
 if [[ ${1-} == --client ]]; then
   clients=${2-}
+  if [[ $clients == --reverse || ${3-} == --reverse ]]; then
+    echo "gametest.sh: --reverse is for the server tests, not --client" >&2
+    exit 2
+  fi
   if [[ $# -ne 2 || -z $clients || $clients == -* ]]; then
     echo "usage: tools/gametest.sh --client <class[,class...]>   (e.g. 'HangarClientTest')" >&2
     exit 2
