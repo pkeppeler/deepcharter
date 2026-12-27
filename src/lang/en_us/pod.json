@@ -47,6 +47,7 @@
   "deepcharter.pod.lining.progress": "Lining: %s placed, %s left",
   "deepcharter.pod.lining.stopped": "Lining stopped: %s slag brick placed, %s left",
   "deepcharter.pod.press.done": "Pressed %s slag brick to the rack. Spoil left: %s",
+  "deepcharter.pod.press.done_full": "Pressed %s slag brick, %s to your pack. No room for more",
   "deepcharter.pod.press.done_pack": "Pressed %s slag brick, %s to your pack. Spoil left: %s",
   "deepcharter.pod.press.halted": "Pressed %s of %s. %s",
   "deepcharter.pod.press.lining": "Not while the pod is lining",

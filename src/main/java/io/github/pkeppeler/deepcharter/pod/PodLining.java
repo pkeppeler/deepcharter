@@ -653,7 +653,7 @@ public final class PodLining {
     }
 
     private static void outOfBrick(PodEntity pod, ServerPlayer pilot) {
-        if (PodPress.hasSpoil(pod)) {
+        if (PodPress.haltAtRest(pod, pilot).isEmpty()) {
             // The fix is aboard (#2508): no trip to town.
             pilot.sendOverlayMessage(
                     Component.translatable("deepcharter.pod.lining.out_press", Component.keybind("key.inventory")));

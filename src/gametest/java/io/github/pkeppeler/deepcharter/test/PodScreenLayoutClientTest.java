@@ -368,6 +368,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         int batch = PodPressTuning.DEFAULT.batch();
         lines.add(Component.translatable("deepcharter.pod.press.done", batch, 48));
         lines.add(Component.translatable("deepcharter.pod.press.done_pack", batch, batch, 48));
+        lines.add(Component.translatable("deepcharter.pod.press.done_full", batch, batch));
         for (PodPress.Halt halt : PodPress.Halt.values()) {
             lines.add(halt.line());
             lines.add(Component.translatable("deepcharter.pod.press.halted", batch - 1, batch, halt.line()));

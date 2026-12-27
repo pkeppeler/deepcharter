@@ -4904,7 +4904,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **A batch of 8 (A).** Three fill a stock rack and four empty a full hopper. A single brick a press would be clicking, and a whole hopper is 13 seconds with no way to stop but to drive.
 
-**What tells that it works.** The button counts the batch, the readout says PRESSING BRICK 3/8 with the screen closed, the line over the item bar counts for a rider who has no readout, and the press is heard for each brick. A pilot at lava with no brick and a press with spoil is told of the pod screen, not of town.
+**What tells that it works.** The button counts the batch, the readout says PRESSING BRICK 3/8 with the screen closed, the line over the item bar counts for a rider who has no readout, and the press is heard for each brick. A pilot at lava with no brick is told of the pod screen, not of town, while the press would work for them once the pod stands still.
 
 **The ladder.** By hand: bricks from town, in the rack and the pack. The part: bricks made where they are burned, for a pause. Mastery: coolant and the top heat shield need fewer.
 

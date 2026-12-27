@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
@@ -102,6 +103,7 @@ public class BrickPressScenario extends EvidenceScenario {
             pressABatch(context);
             cutShort(context, singleplayer);
             coverLava(context, singleplayer);
+            outOfBrick(context, singleplayer);
             refused(context, singleplayer);
         }
     }
@@ -271,6 +273,34 @@ public class BrickPressScenario extends EvidenceScenario {
         if (!covered) {
             throw new AssertionError("the pressed bricks should stand where the lava was, with no hull lost");
         }
+    }
+
+    /** Lava again and no brick left: with spoil the line names the press, with none it sends the pilot to town. */
+    private void outOfBrick(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        // Else the second line says that the Brickworks has no power.
+        singleplayer.getServer().runOnServer(Brickworks::wake);
+        outOfBrick(context, singleplayer, PodLiningTuning.DEFAULT.spoilCapacity(), "brick-press-out-press");
+        outOfBrick(context, singleplayer, 0, "brick-press-out-town");
+        singleplayer.getServer().runOnServer(server -> {
+            for (BlockPos cell : wall()) {
+                TestLayers.level(server, 1).setBlock(cell, SlagBrick.BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        });
+    }
+
+    private void outOfBrick(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, int spoil, String screenshotName) {
+        singleplayer.getServer().runOnServer(server -> {
+            for (BlockPos cell : wall()) {
+                TestLayers.level(server, 1).setBlock(cell, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            PodLining.modify(pod(server), state -> LiningStocks.state(spoil, 0, 0, false, false));
+        });
+        context.waitTicks(5);
+        clearView(context);
+        context.getInput().pressKey(LiningKeys.LINE);
+        context.waitTicks(5);
+        screenshot(context, screenshotName);
     }
 
     /** One block of spoil is not enough for a brick, and the screen says so. */

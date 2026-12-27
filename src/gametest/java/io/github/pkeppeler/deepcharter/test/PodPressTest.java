@@ -35,6 +35,7 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -364,7 +365,7 @@ public class PodPressTest {
                             helper,
                             rider,
                             Component.translatable("deepcharter.pod.press.progress", 4, 5),
-                            Component.translatable("deepcharter.pod.press.halted", 5, 5, PodPress.Halt.NO_ROOM.line()));
+                            Component.translatable("deepcharter.pod.press.done_full", 5, 2));
                     expect(
                             helper,
                             press(helper, rig, rider).equals(Optional.of(PodPress.Halt.NO_ROOM.line())),
@@ -386,6 +387,36 @@ public class PodPressTest {
                             helper,
                             rig.pilot(),
                             Component.translatable("deepcharter.pod.press.done_pack", BATCH, BATCH, rig.spoil()));
+                })
+                .thenSucceed();
+    }
+
+    /** A renamed brick stacks with no other, so it is no room: a batch counted on it took spoil for nothing. */
+    @GameTest(maxTicks = 200)
+    public void aRenamedBrickInAFullPackIsNoRoom(GameTestHelper helper) {
+        Rig rig = rig(helper, PodRegistry.POD, 1, FULL_HOPPER, RACK - 3);
+        fillPack(rig.pilot());
+        ItemStack renamed = new ItemStack(SlagBrick.item());
+        renamed.set(DataComponents.CUSTOM_NAME, Component.literal("Keepsake"));
+        rig.pilot().player().getInventory().setItem(4, renamed);
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(
+                        () -> expect(helper, press(helper, rig, rig.pilot()).isEmpty(), "the rack has room"))
+                .thenIdle((BATCH + 2) * EACH)
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            rig.racked() == RACK && packed(rig.pilot()) == 1 && rig.spoil() == FULL_HOPPER - 3 * PRICE,
+                            "3 bricks for the spoil of 3: rack %s, pack %s, spoil %s",
+                            rig.racked(),
+                            packed(rig.pilot()),
+                            rig.spoil());
+                    said(
+                            helper,
+                            rig.pilot(),
+                            Component.translatable("deepcharter.pod.press.halted", 3, 3, PodPress.Halt.NO_ROOM.line()));
+                    expectHalt(helper, rig, PodPress.Halt.NO_ROOM);
                 })
                 .thenSucceed();
     }
@@ -498,6 +529,48 @@ public class PodPressTest {
                         "the lava is %s",
                         helper.getBlockState(lava)))
                 .thenSucceed();
+    }
+
+    /** On a tow cable, and for a pilot who left the pod's charter, the press refuses: the line sends neither to it. */
+    @GameTest(maxTicks = 200)
+    public void theLineAtLavaNamesNoPressThatWouldRefuse(GameTestHelper helper) {
+        Rig rig = rig(helper, PodRegistry.PROSPECTOR, 2, FULL_HOPPER, 0);
+        ServerPlayer pilot = rig.pilot().player();
+        String fix = Component.translatable("deepcharter.pod.lining.out_press", Component.keybind("key.inventory"))
+                .getString();
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    PodEntity tower = helper.spawn(PodRegistry.POD, 0, 2, 0);
+                    TestCleanups.onFinish(helper, tower::discard);
+                    PodTowing.attach(tower, rig.pod());
+                    PodLining.toggle(pilot);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    expectNoFix(helper, rig, fix, 1);
+                    PodTowing.detach(rig.pod());
+                    Optional<CharterRefusal> refused =
+                            Charters.leave(helper.getLevel().getServer(), pilot.getUUID());
+                    expect(helper, refused.isEmpty(), "the pilot should leave the charter: %s", refused);
+                    expect(helper, rig.pod().getControllingPassenger() == pilot, "the pilot should still be seated");
+                    PodLining.toggle(pilot);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> expectNoFix(helper, rig, fix, 2))
+                .thenSucceed();
+    }
+
+    private static void expectNoFix(GameTestHelper helper, Rig rig, String fix, int lines) {
+        List<String> said = rig.pilot().actionBarMessages().stream()
+                .map(Component::getString)
+                .toList();
+        expect(
+                helper,
+                said.size() == lines && !said.contains(fix),
+                "the lining key said %s, not %s lines",
+                said,
+                lines);
     }
 
     /** A hopper with less than a batch in it gives what it has, and an odd block stays. */
