@@ -875,7 +875,11 @@ public class LightTowerTest {
         PassCost computed = PassCost.of(() -> {}, () -> {
             long spent = 0;
             while (spent < tooLong) {
-                spent += ProcessorTime.nanos(Thread::onSpinWait);
+                spent += ProcessorTime.nanos(() -> {
+                    for (int i = 0; i < 1_000; i++) {
+                        Thread.onSpinWait();
+                    }
+                });
             }
         });
         expect(helper, !computed.cheap(), "a slow holding pass was judged cheap: %s", computed);
