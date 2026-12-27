@@ -410,7 +410,7 @@ public class LauncherRoundsTest {
                             expect(helper, beyond, "some pitch should pass the water's reach");
                             expect(helper, ChargeLauncher.reachBlocks(pod[0], operator) == 30, "the reach under water");
                         }
-                        case 7 -> expectLine(helper, room.thrower(), repairLine("launch_no_target_water", 30L));
+                        case 7 -> expectLine(helper, room.thrower(), repairLine("launch_no_target_water"));
                         case 40 -> {
                             pitch(operator, farthest[0]);
                             ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.THROWN_DECOY);
@@ -725,7 +725,7 @@ public class LauncherRoundsTest {
                                         .consumesAction(),
                                 "it is not fired");
                     } else if (room.ticks() == 7) {
-                        expectLine(helper, room.thrower(), repairLine("launch_no_floor_water", 48L));
+                        expectLine(helper, room.thrower(), repairLine("launch_no_floor_water"));
                         room.kits().forEach(ThrownKitEntity::discard);
                         pod[0].discard();
                         helper.succeed();

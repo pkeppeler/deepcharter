@@ -178,7 +178,12 @@ public final class OperatorHud {
 
         private Component status(PodEntity pod, LocalPlayer player, ChargeLauncher.Aim aimed) {
             if (aimed.refusal().isPresent()) {
-                return why(aimed.refusal().get(), ChargeLauncher.reachBlocks(pod, player));
+                ChargeLauncher.Refusal refusal = aimed.refusal().get();
+                long reach = ChargeLauncher.reachBlocks(pod, player);
+                // Slowed from a dry muzzle, the round fell short of dry air's reach, so no distance is named.
+                return refusal.forReach() && aimed.slowed() && reach == Math.round(LauncherTuning.DEFAULT.reachBlocks())
+                        ? line(refusal.key() + SLOWED)
+                        : why(refusal, reach);
             }
             if (reloading) {
                 return line("reloading");
@@ -202,6 +207,8 @@ public final class OperatorHud {
     private static final String CURE = "_fix";
     /** The cure where water stops the shot short, which says so. */
     private static final String WATER_CURE = "_fix_water";
+    /** The status of a shot for which water, not the reach, is why nothing is in it. */
+    private static final String SLOWED = "_slowed";
 
     private static final String LANDS = "hud.deepcharter.operator.lands";
     private static final String STRIKES = "hud.deepcharter.operator.strikes";
@@ -306,6 +313,7 @@ public final class OperatorHud {
             lines.add(line(refusal.key() + CURE));
             if (refusal.forReach()) {
                 lines.add(line(refusal.key() + WATER_CURE));
+                lines.add(line(refusal.key() + SLOWED));
             }
         }
         for (Consumable item : Consumable.values()) {

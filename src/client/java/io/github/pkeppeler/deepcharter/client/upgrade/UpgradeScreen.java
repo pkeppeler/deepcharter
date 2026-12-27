@@ -454,6 +454,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
         offer.nextLine().ifPresent(next -> lines.addAll(wrap(next, tierWidth)));
         // Over the rows: a tier row's tooltip opens under it, and would cover a line there.
         lines.addAll(powerLines(offer, tierWidth));
+        lines.addAll(needLines(offer, tierWidth));
         int rows = offer.rows().size() + (offer.lockLine().isPresent() ? 1 : 0);
         int rowsTop = listTop() + lines.size() * lineStep() + TEXT_GAP;
         return new Column(
@@ -850,6 +851,14 @@ public final class UpgradeScreen extends TerminalViewScreen {
                                 building.title().getString().toUpperCase(Locale.ROOT)),
                         tierWidth))
                 .orElse(List.of());
+    }
+
+    /** What else the track's part needs before it does anything; empty for a track that needs nothing, or a pod that cannot take it. */
+    private List<String> needLines(TrackOffer offer, int tierWidth) {
+        String key = "screen.deepcharter.upgrade.need." + offer.track().id();
+        return offer.takes() && Language.getInstance().has(key)
+                ? wrap(Component.translatable(key), tierWidth)
+                : List.of();
     }
 
     /**

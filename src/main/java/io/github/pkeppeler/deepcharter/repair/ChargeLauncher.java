@@ -88,10 +88,8 @@ public final class ChargeLauncher {
         /** What the operator's bar says of it; {@code reach} is the reach of the shot it refuses. */
         private Optional<Component> line(long reach, boolean water) {
             String key = "message.deepcharter.repair." + reason + (water ? "_water" : "");
-            return Optional.of(
-                    this == NO_TARGET || this == NO_FLOOR
-                            ? Component.translatable(key, reach)
-                            : Component.translatable(key));
+            // With water the reach is not why, so the line gives no distance.
+            return Optional.of(forReach() && !water ? Component.translatable(key, reach) : Component.translatable(key));
         }
 
         /** Whether it refuses a shot that reaches nothing. */
@@ -100,7 +98,7 @@ public final class ChargeLauncher {
         }
 
         /** Whether it refuses a shot for its reach, and {@code reach} is shorter than dry air's: the water's. */
-        public boolean cutByWater(long reach) {
+        private boolean cutByWater(long reach) {
             return forReach() && reach < Math.round(LauncherTuning.DEFAULT.reachBlocks());
         }
 

@@ -163,6 +163,7 @@ public class ClaimFeaturesTest {
         RandomSource rows = RandomSource.create(1277);
         int placed = 0;
         List<String> strays = new ArrayList<>();
+        List<String> alight = new ArrayList<>();
         for (int i = 0; i < SHAFT_TRIES; i++) {
             // sync-load: whenBlocksLoaded loaded the chunks
             ChunkAccess chunk = level.getChunk(FIRST_CHUNK + i, FIRST_CHUNK);
@@ -174,6 +175,9 @@ public class ClaimFeaturesTest {
             }
             placed++;
             BlockState[] after = snapshot(chunk);
+            // A shaft's planks must not catch from lava by themselves (#2630).
+            LayerStructuresTest.lavaThreat(level, bounds.inflatedBy(LayerStructuresTest.LAVA_REACH))
+                    .ifPresent(alight::add);
             for (BlockPos at : changed(chunk, before, after)) {
                 boolean inside = at.getX() >= bounds.minX()
                         && at.getX() <= bounds.maxX()
@@ -194,6 +198,7 @@ public class ClaimFeaturesTest {
                 strays.size());
         expect(helper, placed >= SHAFT_TRIES / 4, "only %s of %s shafts placed", placed, SHAFT_TRIES);
         expect(helper, strays.isEmpty(), "shafts wrote outside their bounds: %s", strays);
+        expect(helper, alight.isEmpty(), "lava could set a shaft's wood alight: %s", alight);
         helper.succeed();
     }
 

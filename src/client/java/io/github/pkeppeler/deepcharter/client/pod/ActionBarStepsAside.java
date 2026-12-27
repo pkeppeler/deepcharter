@@ -220,8 +220,9 @@ public final class ActionBarStepsAside {
         // place that leaves the gap still has the line flush against the panel rather than over another part.
         List<HudKeepClear.Rect> apart = new ArrayList<>(avoid);
         apart.add(readout.grow(GAP));
-        for (List<HudKeepClear.Rect> parts : List.of(apart, avoid)) {
-            if (chat.isPresent()) {
+        List<List<HudKeepClear.Rect>> gapFirst = List.of(apart, avoid);
+        if (chat.isPresent()) {
+            for (List<HudKeepClear.Rect> parts : gapFirst) {
                 List<HudKeepClear.Rect> andChat = new ArrayList<>(parts);
                 andChat.add(chat.get().grow(BACKDROP));
                 Optional<Placed> clear = best(client.font, line, andChat, guiWidth, lowest);
@@ -229,6 +230,8 @@ public final class ActionBarStepsAside {
                     return clear;
                 }
             }
+        }
+        for (List<HudKeepClear.Rect> parts : gapFirst) {
             Optional<Placed> overChat = best(client.font, line, parts, guiWidth, lowest);
             if (overChat.isPresent()) {
                 return overChat;
