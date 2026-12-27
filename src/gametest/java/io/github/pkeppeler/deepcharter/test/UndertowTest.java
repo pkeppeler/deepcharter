@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorTime;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.UndertowPool;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -1328,14 +1329,15 @@ public class UndertowTest {
                 });
     }
 
-    /** Microseconds a tick of the lair of this hall takes, over the ticks of a draw that do not move its end on. */
+    /** Processor microseconds a tick of this hall's lair takes, over ticks of a draw that do not move its end on. */
     private static double cost(UndertowPool pool) {
         int rounds = 12;
-        long start = System.nanoTime();
-        for (int i = 0; i < rounds; i++) {
-            Undertow.tick(pool.level(), Vec3.atCenterOf(pool.floor()));
-        }
-        return (System.nanoTime() - start) / 1000.0 / rounds;
+        long spent = ProcessorTime.nanos(() -> {
+            for (int i = 0; i < rounds; i++) {
+                Undertow.tick(pool.level(), Vec3.atCenterOf(pool.floor()));
+            }
+        });
+        return spent / 1000.0 / rounds;
     }
 
     /**
