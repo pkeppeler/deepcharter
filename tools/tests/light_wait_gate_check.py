@@ -322,8 +322,15 @@ public class LightsTest {{
 CASES = {
     "clean": Case(fixture({}), None),
     **{label: Case(fixture({"LightsTest.java": violating(statement, before, ANNOTATED.get(label, "@GameTest"))}), None) for label, (statement, before, _) in VIOLATIONS.items()},
-    **{label: Case(fixture({"LightsTest.java": calling(statements, members)}), None) for label, (statements, members, _, _) in CALLS.items()},
-    "a static import": Case(fixture({"LightsTest.java": STATIC_IMPORT}), None),
+    # One tree, a class for each: the gate reports every problem of a run, and each job is priced by its trees.
+    "calls": Case(
+        fixture({
+            **{f"Calls{number}Test.java": calling(statements, members).replace("class LightsTest", f"class Calls{number}Test")
+               for number, (statements, members, _, _) in enumerate(CALLS.values())},
+            "StaticCallTest.java": STATIC_IMPORT.replace("class LightsTest", "class StaticCallTest"),
+        }),
+        None,
+    ),
 }
 
 
@@ -348,13 +355,11 @@ class LightWaitGateTest(unittest.TestCase):
                     self.assertNotRegex(result.message, rf"(?<!\w){re.escape(PurePosixPath(path).stem)}:\d")
 
     def test_a_call_that_reads_light_through_production_code_fails(self):
-        for label, (_, _, line, reader) in CALLS.items():
+        result = outcome("calls")
+        self.assertFalse(result.ok)
+        for number, (label, (_, _, line, reader)) in enumerate(CALLS.items()):
             with self.subTest(label):
-                result = outcome(label)
-                self.assertFalse(result.ok, f"the gate should fail the build for {label}")
-                self.assertIn(f"LightsTest:{line} reads light ({reader})", result.message)
+                self.assertIn(f"Calls{number}Test:{line} reads light ({reader})", result.message)
 
     def test_a_statically_imported_reader_fails(self):
-        result = outcome("a static import")
-        self.assertFalse(result.ok)
-        self.assertIn("LightsTest:7 reads light (Readers.dark)", result.message)
+        self.assertIn("StaticCallTest:7 reads light (Readers.dark)", outcome("calls").message)

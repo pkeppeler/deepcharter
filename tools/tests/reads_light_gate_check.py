@@ -149,9 +149,18 @@ VIOLATIONS = {
     ),
 }
 
+
+
+def numbered(files: dict[str, str], number: int) -> dict[str, str]:
+    """A violation's files under a name of its own, so one tree holds them all: the gate reports every problem of a run."""
+    return {name.replace("Caller", f"Caller{number}"): body.replace("class Caller", f"class Caller{number}").replace("interface Caller", f"interface Caller{number}")
+            for name, body in files.items()}
+
+
+ALL = {name: body for number, (files, _) in enumerate(VIOLATIONS.values()) for name, body in numbered(files, number).items()}
 CASES = {
     "clean": Case(CLEAN, None, gate="reads_light"),
-    **{label: Case({**CLEAN, **files}, None, gate="reads_light") for label, (files, _) in VIOLATIONS.items()},
+    "violations": Case({**CLEAN, **ALL}, None, gate="reads_light"),
 }
 
 
@@ -165,14 +174,15 @@ class ReadsLightGateTest(unittest.TestCase):
         self.assertTrue(result.ok, result.message)
 
     def test_each_hole_fails_the_build_naming_the_line(self):
-        for label, (_, expected) in VIOLATIONS.items():
+        result = outcome("violations")
+        self.assertFalse(result.ok)
+        for number, (label, (_, expected)) in enumerate(VIOLATIONS.items()):
             with self.subTest(label):
-                result = outcome(label)
-                self.assertFalse(result.ok, f"the gate should fail the build for {label}")
-                self.assertIn(expected, result.message)
-                self.assertNotIn("Carries.java", result.message)
-                self.assertNotIn("Elsewhere.java", result.message)
+                self.assertIn(expected.replace("Caller", f"Caller{number}"), result.message)
+        self.assertNotIn("Carries.java", result.message)
+        self.assertNotIn("Elsewhere.java", result.message)
 
     def test_the_message_says_what_to_do(self):
-        self.assertIn("annotate it @ReadsLight", outcome("a direct read").message)
-        self.assertIn(MARK, outcome("a static call").message)
+        message = outcome("violations").message
+        self.assertIn("annotate it @ReadsLight", message)
+        self.assertIn(MARK, message)
