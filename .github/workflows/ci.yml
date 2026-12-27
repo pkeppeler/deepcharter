@@ -14,8 +14,9 @@
 # budgets and ADR 0115 the arithmetic.
 name: CI
 
-# No push trigger for main: the merge tools land only a head whose full suites passed on the current main (merge-batch.sh by
-# fast-forward, merge-queue.sh by squash merge), plus a generated roadmap commit, so a run on main would repeat those jobs.
+# No push trigger for main: the merge tools land only a head whose full suites passed on the current main
+# (merge-batch.sh by fast-forward, merge-queue.sh by squash merge), plus a generated roadmap commit, so a run on main
+# would repeat those jobs.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
