@@ -140,14 +140,13 @@ public class ProspectorTrailTest {
             HandbookTriggers.pollPlayer(mock.player().level().getServer(), mock.player());
         }
 
-        Component expectLine(ObjectiveState state, String key, String when) {
+        ObjectiveLine expectLine(ObjectiveState state, String key, String when) {
             ObjectiveLine.Verdict verdict = ObjectiveLine.decide(
                             mock.player().level().getServer(), mock.player())
                     .orElseThrow(() -> failure(helper, "%s: there should be a verdict", when));
-            Component line = verdict.line()
-                    .map(ObjectiveLine::text)
+            ObjectiveLine line = verdict.line()
                     .orElseThrow(() -> failure(helper, "%s: there should be a line in %s", when, verdict.state()));
-            String got = ((TranslatableContents) line.getContents()).getKey();
+            String got = ((TranslatableContents) line.text().getContents()).getKey();
             expect(
                     helper,
                     verdict.state() == state && got.equals("deepcharter.objective." + key),
@@ -157,13 +156,15 @@ public class ProspectorTrailTest {
                     key,
                     verdict.state(),
                     got);
-            expect(helper, verdict.line().get().target().isEmpty(), "%s: no arrow gives the place away", when);
+            expect(helper, line.target().isEmpty(), "%s: no arrow gives the place away", when);
             return line;
         }
 
         /** The line names the way from where they are to {@code site}: its point, steps of 50 m and its zone. */
         void expectWay(ObjectiveState state, String key, BlockPos site, String when) {
-            Object[] args = ((TranslatableContents) expectLine(state, key, when).getContents()).getArgs();
+            // Worked out once: a site can be read between two looks.
+            ObjectiveLine line = expectLine(state, key, when);
+            Object[] args = ((TranslatableContents) line.text().getContents()).getArgs();
             ServerLevel level = mock.player().level();
             ProspectorTrail.Way way = wayTo(level, mock.player().blockPosition(), site);
             List<String> got = Stream.of(args)
@@ -179,16 +180,13 @@ public class ProspectorTrailTest {
                     when,
                     way,
                     got);
-            Optional<Integer> arrow = ObjectiveLine.of(level.getServer(), mock.player())
-                    .orElseThrow()
-                    .eighth();
             expect(
                     helper,
-                    arrow.equals(Optional.of(way.eighth())),
+                    line.eighth().equals(Optional.of(way.eighth())),
                     "%s: the arrow is the eighth's own, %s, not %s",
                     when,
                     way.eighth(),
-                    arrow);
+                    line.eighth());
         }
     }
 
