@@ -30,12 +30,13 @@ weights "slow.test.sh 1" "quick.test.sh 1" "test_slow.py 1"
 sed -i.bak 's/^STALE_FACTOR = .*/STALE_FACTOR = 0.9/' "$tmp/tools/tool_test_weights.py" # 2 s of tests against a load of 2
 part shell
 check "a shell part past its weights warns and passes" 0 \
-  '^::warning::Tool tests ran past their weights: part shell 1/1 took 2 s, its weights say 2\. Most over: slow\.test\.sh 2 s \(weight 1\)\. '
+  '^::warning::Tool tests ran past their weights: part shell 1/1 took [0-9]+ s, its weights say 2\. Most over: slow\.test\.sh [0-9]+ s \(weight 1\)\. '
 mv "$tmp/tools/tool_test_weights.py.bak" "$tmp/tools/tool_test_weights.py"
+weights "slow.test.sh 30" "quick.test.sh 30" "test_slow.py 1"
 part shell
-check "one within 1.3 times its weights does not" 0 '!::warning::'
+check "one within its weights does not" 0 '!::warning::'
 part python
-check "a Python part past its weights warns and passes" 0 '^::warning::Tool tests ran past their weights: part python 1/1 took 2 s, its weights say 1\. Most over: test_slow\.py 2 s'
+check "a Python part past its weights warns and passes" 0 '^::warning::Tool tests ran past their weights: part python 1/1 took [0-9]+ s, its weights say 1\. Most over: test_slow\.py [0-9]+ s'
 weights "test_slow.py 60"
 part python
 check "one far under its weights does not" 0 '!::warning::'

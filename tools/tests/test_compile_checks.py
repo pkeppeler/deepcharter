@@ -137,11 +137,11 @@ class CompileChecksTest(unittest.TestCase):
         # setup-gradle prefers an entry of the same job id, however old, to the newest one: the seed's id is `build` (#2686).
         seed = (REPO / ".github/workflows/cache-seed.yml").read_text()
         self.assertIn("setup-gradle@", job(seed, "build"))
-        for name, workflow in (("ci.yml", CI), ("client-tests.yml", CLIENT)):
+        evidence = (REPO / ".github/workflows/record-evidence.yml").read_text()
+        for name, workflow in (("ci.yml", CI), ("client-tests.yml", CLIENT), ("record-evidence.yml", evidence)):
             with self.subTest(name):
                 step = next(s for s in re.split(r"^(?=      - )", job(workflow, "compile"), flags=re.M) if "uses: gradle/actions/setup-gradle@" in s)
                 self.assertRegex(step, r"(?m)^          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build$")
-        evidence = (REPO / ".github/workflows/record-evidence.yml").read_text()
         self.assertIn("workflow_dispatch", evidence)
         self.assertRegex(job(evidence, "compile"), r"(?m)^          cache-read-only: \$\{\{ github\.ref == 'refs/heads/main' \}\}$")
 

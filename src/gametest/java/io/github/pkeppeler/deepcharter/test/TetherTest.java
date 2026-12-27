@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -93,6 +94,14 @@ public class TetherTest {
     private static final Map<Integer, List<GameTestInfo>> QUEUES = new HashMap<>();
     /** The last scene of each room. */
     private static final Map<Integer, Room> LAST = new HashMap<>();
+
+    static {
+        // Both hold the server's levels, which must not outlive it.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            QUEUES.clear();
+            LAST.clear();
+        });
+    }
 
     private static final double EPSILON = 1e-6;
 
