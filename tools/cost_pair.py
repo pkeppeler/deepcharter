@@ -20,7 +20,7 @@ A band is over when either holds:
 - the one-sided 90% lower bound of the branch runs' own ratios to the reference (tall_layer, over its floor) is above
   the band's ceiling, CEILINGS or else CEILING (a loose absolute bar, so that 1.05x a PR cannot creep up unseen).
 A band only the branch has is new: the caller names it, no pair holds it, and it has no paired gate. It is held to ADR
-0086's BAR by the lower bound over PAIRS runs of every world (below), instead of the ceiling. The branch pool needs the
+0086's BAR, or its CEILINGS entry, by the lower bound over PAIRS runs of every world (below). The branch pool needs the
 reference worlds; the reference's pooled ratio is printed as well.
 
 The ratio to the reference depends on which worlds a run started: with four worlds plain main reads 1.54x in layer 1,
@@ -60,12 +60,14 @@ PAIRS = 10
 FULL_RUNS = 3
 # Past this many pairs the judge names no number that would settle a band: nobody runs them.
 SETTLE_MOST = 200
-# ADR 0086's bar on the reference ratio, which only a new band is still held to.
+# ADR 0086's bar on the reference ratio, which only a new band with no entry in CEILINGS is still held to.
 BAR = 1.15
 # The absolute ceiling on a band's ratio to the reference: about 15% over the dearest unratcheted band on main (layer
 # 3 at about 1.2x), so the reference's swing between sessions (about 13%) does not reach it (ADR 0124).
 CEILING = 1.40
-# A band over CEILING on main keeps ADR 0086's ratchet ceiling (its measured 1.597x plus 15%) as its own.
+# The bands with a ceiling of their own, new ones too: a new band dearer than BAR needs an entry, which a reviewer sees.
+# An entry is the band's measured ratio plus 15%, and names here the open issue that tracks the cost.
+# Layer 2: ADR 0086's ratchet, 1.597x plus 15%, from before that rule (its issue, #1132, is closed).
 CEILINGS = {"campaign_layer_2": 1.837}
 REFERENCE = "tall_layer"
 FLOOR = "_floor"
@@ -284,7 +286,7 @@ def reached_bands(branch, reach, new):
 
 def limit_of(band, new):
     """What a band's ratio to the reference is held to."""
-    return BAR if band in new else CEILINGS.get(band, CEILING)
+    return CEILINGS.get(band, BAR if band in new else CEILING)
 
 
 def reference_ratios(pool, band):

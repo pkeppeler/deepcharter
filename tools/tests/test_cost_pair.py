@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -296,6 +297,26 @@ class CostPairTest(unittest.TestCase):
             with self.assertRaisesRegex(c.Unjudged, f"holds {taken} of the 10 runs"):
                 judge(*pairs, reach, runs, (L1,))
         self.assertEqual(lacks(*pairs, reach, full(*[1.1] * 10), (L1,)), 0)
+
+    def test_a_ceilings_entry_holds_a_new_band_too(self):
+        old = [{L2: 0.06, REF: 0.05}] * 10
+        pairs = pool("a", old), pool("b", old)
+        reach = {L1: (True, ""), L2: (True, "")}
+
+        def new_band(ratio):
+            lines, over = judge(*pairs, reach, full(*[ratio] * 10), (L1,))
+            return lines[0], over
+
+        with mock.patch.dict(c.CEILINGS, {L1: 1.5}):
+            line, over = new_band(1.45)
+            self.assertFalse(over)
+            self.assertIn("at least 1.450x of 1.50x (within)", line)
+            self.assertTrue(new_band(1.55)[1])
+        # With no entry a new band is held to the bar, and a band of both trees to the ceiling.
+        line, over = new_band(1.2)
+        self.assertTrue(over)
+        self.assertIn("of 1.15x (over)", line)
+        self.assertEqual([c.limit_of(b, (L1,)) for b in (L1, L2, "campaign_layer_3")], [c.BAR, 1.837, c.CEILING])
 
     def test_a_new_band_is_only_one_the_caller_names_and_the_pairs_lack(self):
         old = [{L2: 0.06, REF: 0.05}] * 10
