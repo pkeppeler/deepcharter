@@ -392,8 +392,8 @@ public class HandBreakTest {
         ServerLevel level = helper.getLevel();
         int y = CampaignBands.layer(CampaignBands.lastLayer()).minY() - 100;
         BlockPos pos = new BlockPos(X_CAMPAIGN, y, X_CAMPAIGN);
-        MockPlayer mock = MockPlayers.join(
-                helper.getLevel().getServer(), "hb-campaign", level, Vec3.atBottomCenterOf(pos.above(3)));
+        MockPlayer mock = MockPlayers.join(helper, "hb-campaign");
+        mock.teleportTo(level, Vec3.atBottomCenterOf(pos.above(3)), 0f, 0f);
         ServerPlayer player = mock.player();
         player.setNoGravity(true);
         player.setGameMode(GameType.SURVIVAL);

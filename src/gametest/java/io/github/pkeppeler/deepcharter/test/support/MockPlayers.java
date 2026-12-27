@@ -49,8 +49,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A mock joined for a GameTest never outlives it: the end-of-tick sweep removes it once the
  * test is done, whether it passed, failed or timed out. A mock joined without an owner stays until
- * the server stops or {@link MockPlayer#leave} is called, so the test that joins one leaves it; one that stands in an
- * unloaded chunk for {@link FarChunks#AWAIT_BUDGET_TICKS} ticks leaves by itself, with an error in the log.
+ * the server stops or {@link MockPlayer#leave} is called, so the test that joins one leaves it: {@link LeftoverGuard}
+ * fails a server GameTest that ends with one still online, and takes it away. One that stands in an unloaded chunk for
+ * {@link FarChunks#AWAIT_BUDGET_TICKS} ticks leaves by itself, with an error in the log.
  *
  * Drive a mock with {@link MockPlayer#setInput}. Call everything on the server thread.
  */

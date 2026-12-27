@@ -309,8 +309,9 @@ public class MoleDebtTest {
                     mole.setFuel(0f);
                     mole.damageHull(mole.maxHull());
                     // Brought home, here to an outpost's hall, before it is written off: the write-off is what happened
-                    // to it (#2317).
-                    BlockPos hall = helper.absolutePos(new BlockPos(5, 1, 9));
+                    // to it (#2317). Inside the structure: the chunk beside it may not be loaded, and the log finds no
+                    // wreck there (#2669).
+                    BlockPos hall = helper.absolutePos(new BlockPos(5, 1, 5));
                     mole.setPos(Vec3.atBottomCenterOf(hall.above()));
                     Outpost outpost = new Outpost(
                             charterOf(helper, pilot).id(), 1, helper.getLevel().dimension(), hall);
