@@ -334,6 +334,24 @@
       "..CsmsssssmssB",
       "..bBBBBBBBBBBB",
       "..dd........dd"]}},
+    "item/part_brick_press": {"template": "sprite", "args": {"legend": {
+      "C": "brass.5", "b": "brass.4", "B": "brass.3", "l": "steel.5", "m": "steel.4", "v": "steel.3", "d": "steel.2", "y": "hazard.2", "z": "iron.0", "u": "rock.1", "s": "basalt.5", "t": "crust.3"}, "rows": [
+      "",
+      "..CCCCCCCCCCCC",
+      "..CbbbbbbbbbbB",
+      "..CB..lmvd..CB",
+      "..CB..lmvd..CB",
+      "..CB..lmvd..CB",
+      "..CBlmmmmmmdCB",
+      "..CBlmmmmmmdCB",
+      "..CByzyzyzyzCB",
+      "..CB........CB",
+      "..CBuuuuuuuuCB",
+      "..CBusssssstCB",
+      "..CBusssssstCB",
+      "..CCCCCCCCCCCC",
+      "..bBBBBBBBBBBB",
+      "..dd........dd"]}},
     "item/part_liner": {"template": "sprite", "args": {"legend": {
       "C": "brass.5", "b": "brass.4", "B": "brass.3", "s": "basalt.3", "t": "basalt.2", "u": "basalt.4", "k": "basalt.0", "d": "steel.2"}, "rows": [
       "",

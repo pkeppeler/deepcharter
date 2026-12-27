@@ -15,6 +15,8 @@ import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodPress;
+import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -66,7 +68,7 @@ final class Hazards {
         brickMade = PodLining.hasHopper(pod)
                 && Buy.USE_BRICK.stream().anyMatch(part -> PodComponents.effectiveTier(pod, part) > 0);
         this.racked = racked;
-        bricks = brickMade ? Math.min(racked, PodLining.rackSize(pod)) : 0;
+        bricks = brickMade ? Math.min(racked, room()) : 0;
         quenches = PodCoolant.capacity(pod);
         hull.hit(1, pilot.get(Assumption.HULL_LOST));
     }
@@ -84,7 +86,12 @@ final class Hazards {
         if (!brickMade) {
             return racked;
         }
-        return Math.min(PodLining.rackSize(pod), bricks + spoil / PodLiningTuning.DEFAULT.spoilPerBrick());
+        return Math.min(room(), bricks + spoil / PodLiningTuning.DEFAULT.spoilPerBrick());
+    }
+
+    /** Slag bricks the pod and its pilot's pack take between them. */
+    private int room() {
+        return PodLining.rackSize(pod) + fit.packed();
     }
 
     /** What the hopper's spoil, the rack's bricks, the ballast and any dead weight weigh now. */
@@ -96,6 +103,41 @@ final class Hazards {
     /** The drill has bored {@code blocks} of waste rock: a hopper keeps them for brick while its bay has room. */
     void spoil(double blocks) {
         spoil += kept(blocks);
+    }
+
+    /**
+     * (A) A pilot with a brick press (#2508) stops for a batch once the bricks left would not pay for one more opening
+     * of lava, and not before: what the hopper still holds in town is pressed there for nothing. The pod stands still
+     * for it.
+     */
+    void press() {
+        PodPressTuning tuning = PodPressTuning.DEFAULT;
+        double takes = tuning.batch() * PodLiningTuning.DEFAULT.spoilPerBrick();
+        while (brickMade
+                && PodPress.fitted(pod)
+                && bricks < bricksAnOpening()
+                && bricks + tuning.batch() <= room()
+                && spoil >= takes) {
+            spoil -= takes;
+            bricks += tuning.batch();
+            paused += tuning.batchSeconds();
+        }
+    }
+
+    /** The slag bricks that one opening of lava takes: the liner's, which meets it first, or else the shield's. */
+    private double bricksAnOpening() {
+        int liner = PodLiner.tier(pod);
+        return liner > 0
+                ? linerBricks(liner)
+                : lavaHit(fit, pilot.get(Assumption.LAVA_SECONDS))
+                        / PodHeatShieldTuning.DEFAULT
+                                .tier(PodHeatShield.tier(pod))
+                                .hullPerBrick();
+    }
+
+    private double linerBricks(int tier) {
+        return pilot.get(Assumption.LINER_BLOCKS)
+                / PodLinerTuning.DEFAULT.tier(tier).cellsPerBrick();
     }
 
     /** What the hopper would keep of {@code blocks} more waste rock weighs. */
@@ -112,7 +154,7 @@ final class Hazards {
         return quenched;
     }
 
-    /** Seconds that the drill has waited since the last call, for the sounder to bleed a pocket. */
+    /** Seconds that the drill has waited since the last call: for the sounder to bleed a pocket, and for the press. */
     double takePause() {
         double seconds = paused;
         paused = 0;
@@ -222,7 +264,7 @@ final class Hazards {
         int liner = PodLiner.tier(pod);
         if (liner > 0 && met > 0) {
             PodLinerTuning.Tier spec = PodLinerTuning.DEFAULT.tier(liner);
-            double bricksEach = pilot.get(Assumption.LINER_BLOCKS) / spec.cellsPerBrick();
+            double bricksEach = linerBricks(liner);
             double held = Math.min(met, bricks / bricksEach);
             bricks -= held * bricksEach;
             met -= held * Math.max(0, 1 - pilot.get(Assumption.LINER_MISSES) * spec.ringEverySlabs());

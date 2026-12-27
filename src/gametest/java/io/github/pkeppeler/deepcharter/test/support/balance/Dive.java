@@ -244,6 +244,7 @@ public record Dive(
                 inSight += part * zone.wallPerRow() / pilot.get(Assumption.SEEN_PER_TAKEN);
                 hazards.row(zone, depth, part);
             }
+            hazards.press();
             double pause = hazards.takePause();
             work += pause;
             litres += pause * stats.idleLitresPerSecond();

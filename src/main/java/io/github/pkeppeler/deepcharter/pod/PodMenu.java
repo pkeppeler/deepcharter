@@ -135,6 +135,9 @@ public final class PodMenu extends SlottedMenu {
     /** Button id: the rider changes seats, to the operator's or from it ({@link PodSeats#swap}, #923). */
     public static final int SWAP_SEAT = 2;
 
+    /** Button id: somebody aboard works the brick press for one batch ({@link PodPress}, #2508). */
+    public static final int PRESS_BRICK = 3;
+
     /** The data slot of the hold's size, as the server sends it. */
     public static final int CAPACITY = 0;
 
@@ -1058,6 +1061,22 @@ public final class PodMenu extends SlottedMenu {
         return Optional.ofNullable(key).map(Component::translatable);
     }
 
+    /**
+     * Server only: says on the screen how a batch of the brick press ended, as a refusal if it was {@code halted}. False
+     * when this screen is not {@code of}'s.
+     */
+    boolean sayPress(PodEntity of, Component line, boolean halted) {
+        if (server.isEmpty() || server.get().pod() != of) {
+            return false;
+        }
+        if (halted) {
+            tell(server.get().player(), line);
+        } else {
+            sendMoved(server.get().player(), PodMovedPayload.ANY_SLOT, line);
+        }
+        return true;
+    }
+
     private void sendMoved(ServerPlayer player, int to, Component line) {
         if (ServerPlayNetworking.canSend(player, PodMovedPayload.TYPE)) {
             ServerPlayNetworking.send(player, new PodMovedPayload(containerId, to, line));
@@ -1091,6 +1110,12 @@ public final class PodMenu extends SlottedMenu {
         if (id == SWAP_SEAT) {
             // The client only says it was pressed: its own seat changes when the server's assignment arrives.
             server.ifPresent(own -> swapSeat(own.pod(), own.player()));
+            return true;
+        }
+        if (id == PRESS_BRICK) {
+            forgetRefusal();
+            server.flatMap(own -> PodPress.start(own.pod(), own.player()))
+                    .ifPresent(halt -> tell(clicker, halt.line()));
             return true;
         }
         int next = switch (id) {

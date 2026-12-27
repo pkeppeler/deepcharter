@@ -197,6 +197,7 @@ def repeat_ticks():
         "cave_in.creak": tuned("layer/CaveInTuning.java", "CaveInTuning", "creakTicks"),
         "cave_in.shatter": constant(MAIN / "layer/CaveIns.java", "SHATTER_GAP_TICKS"),
         "pod.lining_place": tuned("pod/PodLiningTuning.java", "PodLiningTuning", "ticksPerBrick"),
+        "pod.brick_press": tuned("pod/PodPressTuning.java", "PodPressTuning", "ticksPerBrick"),
         "grain.soak": constant(MAIN / "layer/GrainedCrustBlock.java", "SOAK_GAP_TICKS"),
         "drill.skate": constant(MAIN / "layer/GrainedCrust.java", "SQUEAL_TICKS"),
         "tool.winch": tuned("pod/TetherTuning.java", "TetherTuning", "noiseInterval"),
@@ -545,7 +546,8 @@ class OwnCuesTest(unittest.TestCase):
             for event in (
                 "fuel.refuel", "repair.nanobots", "scanner.ping", "ui.confirm", "terminal.teleport", "cave_in.bolt", "cargo.jettison", "cave_in.creak",
                 "cave_in.shatter", "grain.tighten", "grain.squeeze", "grain.soak", "drill.skate", "tool.winch", "tool.bolt_shot", "tool.throw", "tool.decoy",
-                "light.flare", "pod.hull_burning", "pod.lining_place", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low", "creature.alarm_drone",
+                "light.flare", "pod.hull_burning", "pod.lining_place", "pod.brick_press", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low",
+                "creature.alarm_drone",
                 "creature.drifter_burst", "creature.hush_hold", "creature.hush_let_go",
             )
         },
@@ -570,9 +572,9 @@ class OwnCuesTest(unittest.TestCase):
     WARNINGS = {
         "cave_in.creak": ("cave_in.bolt", "tool.bolt_shot", "tool.winch", "light.flare"),
         "grain.tighten": ("grain.squeeze", "drill.skate", "grain.soak"),
-        "pod.hull_burning": ("pod.glaze_burn", "pod.lining_place", "cargo.jettison"),
-        "pod.seep_hiss": ("cargo.collect", "cargo.full", "pod.lining_place", "scanner.ping"),
-        "pod.air_low": ("cargo.collect", "pod.signal_crackle", "scanner.ping"),
+        "pod.hull_burning": ("pod.glaze_burn", "pod.lining_place", "pod.brick_press", "cargo.jettison"),
+        "pod.seep_hiss": ("cargo.collect", "cargo.full", "pod.lining_place", "pod.brick_press", "scanner.ping"),
+        "pod.air_low": ("cargo.collect", "pod.brick_press", "pod.signal_crackle", "scanner.ping"),
         "creature.drifter_hiss": ("creature.hurt", "creature.death", "cargo.collect", "scanner.ping"),
         "creature.alarm_drone": ("creature.hurt", "creature.death", "pod.signal_crackle"),
     }

@@ -877,16 +877,29 @@ public final class UpgradeScreen extends TerminalViewScreen {
         if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();
         }
-        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666) or what
-        // a full larger slag rack holds and weighs (#2311); the other notes take no argument.
+        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666), what
+        // a full larger slag rack holds and weighs (#2311), or the key of the pod's screen and the spoil a brick takes
+        // (#2508); the other notes take no argument.
         String viewKey =
                 ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
         int bricks = PodLining.rackSize(ComponentTrack.BRICK_RACK.maxTier());
         String weight = OreEncumbrance.shown(OreEncumbrance.tenths(bricks * PodLiningTuning.DEFAULT.brickMass()));
-        return List.of(
-                Component.translatable(key, viewKey, PodCoolantTuning.DEFAULT.quenchesPerCanister(), bricks, weight)
-                        .getString()
-                        .split("\n"));
+        String podKey = Minecraft.getInstance()
+                .options
+                .keyInventory
+                .getTranslatedKeyMessage()
+                .getString()
+                .toUpperCase(Locale.ROOT);
+        return List.of(Component.translatable(
+                        key,
+                        viewKey,
+                        PodCoolantTuning.DEFAULT.quenchesPerCanister(),
+                        bricks,
+                        weight,
+                        podKey,
+                        PodLiningTuning.DEFAULT.spoilPerBrick())
+                .getString()
+                .split("\n"));
     }
 
     /** The pod, its tier cap and the account, or why there is no pod. */

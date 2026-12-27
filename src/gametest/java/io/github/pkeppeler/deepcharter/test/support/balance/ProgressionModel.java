@@ -58,6 +58,7 @@ public final class ProgressionModel {
                 ComponentTrack.RADIATOR,
                 ComponentTrack.SPOIL_HOPPER,
                 ComponentTrack.BRICK_RACK,
+                ComponentTrack.BRICK_PRESS,
                 ComponentTrack.LINER,
                 ComponentTrack.SOUNDER,
                 ComponentTrack.COOLANT,
@@ -394,7 +395,7 @@ public final class ProgressionModel {
                 // What it is of no use without is on the pod already.
                 if (Buy.USE_BRICK.contains(part.track())) {
                     pod.tiers.put(ComponentTrack.SPOIL_HOPPER, 1);
-                } else if (part.track() == ComponentTrack.BRICK_RACK) {
+                } else if (Buy.KEEP_BRICK.contains(part.track())) {
                     pod.tiers.put(ComponentTrack.SPOIL_HOPPER, 1);
                     pod.tiers.put(ComponentTrack.LINER, 1);
                 } else if (part.track() == ComponentTrack.SPOIL_HOPPER) {
@@ -620,10 +621,10 @@ public final class ProgressionModel {
 
     private boolean wants(Pod pod, Buy buy) {
         if (buy instanceof Buy.Part part
-                && part.track() == ComponentTrack.BRICK_RACK
+                && Buy.KEEP_BRICK.contains(part.track())
                 && !(pod.tier(ComponentTrack.SPOIL_HOPPER) > 0
                         && Buy.USE_BRICK.stream().anyMatch(use -> pod.tier(use) > 0))) {
-            // More room for bricks that nothing makes or nothing burns.
+            // More room for bricks that nothing makes or nothing burns, or a press for them.
             return false;
         }
         if (buy.equals(HOPPER) && Buy.USE_BRICK.stream().allMatch(part -> pod.tier(part) == 0)) {

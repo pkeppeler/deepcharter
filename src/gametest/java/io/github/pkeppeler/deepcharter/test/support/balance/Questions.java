@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
@@ -291,6 +292,33 @@ public final class Questions {
                                             ground(layer))
                                     .survive());
                 }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * What a brick press (#2508) does for a pilot who fills the rack and carries {@code packed} bricks more, in each
+     * layer and with each part that burns them. The pod without one is as heavy: a press keeps up to two batches aboard
+     * that the other has burned, and a heavy pod turns home sooner ({@link #rackBricksSurvive}).
+     *
+     * @param words takes what it does in each case, for the log
+     * @return the most it adds to the harm that the hull takes, as a share
+     */
+    public double survivesWithPress(int packed, Map<String, String> words) {
+        double best = 0;
+        float weight = 2 * PodPressTuning.DEFAULT.batch() * PodLiningTuning.DEFAULT.brickMass();
+        for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
+            RealPods.Fit pod = Dives.bestPod(layer).with(ComponentTrack.SPOIL_HOPPER, 1);
+            for (ComponentTrack use : Buy.USE_BRICK) {
+                int tier = Math.min(use.maxTier(), pod.chassis().tierCap());
+                RealPods.Fit burns = pod.with(use, tier);
+                Effect effect = Effect.of(
+                        burns.carrying(packed).laden(weight),
+                        burns.with(ComponentTrack.BRICK_PRESS, 1).carrying(packed),
+                        ground(layer));
+                words.put("layer %d, %s %d".formatted(layer, use.id(), tier), effect.words());
+                best = Math.max(best, effect.survive());
             }
         }
         return best;
