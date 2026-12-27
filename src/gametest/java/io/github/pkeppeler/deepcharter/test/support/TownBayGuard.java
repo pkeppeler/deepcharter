@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
@@ -60,7 +59,7 @@ public final class TownBayGuard implements ModInitializer {
     private static final Identifier AFTER_THE_ISSUE =
             Identifier.fromNamespaceAndPath("deepcharter-test", "town_bay_guard");
 
-    private static final Identifier AFTER_THE_DERELICT =
+    private static final Identifier AFTER_THE_BUILD =
             Identifier.fromNamespaceAndPath("deepcharter-test", "town_bay_guard_founds");
 
     /** The test each pod was added by or issued for, by the pod's id. Server thread only, like the rest. */
@@ -78,8 +77,8 @@ public final class TownBayGuard implements ModInitializer {
         HangarEvents.ISSUED.register((server, owner, pod) -> issued(owner, pod));
         ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_THE_ISSUE);
         ServerTickEvents.END_SERVER_TICK.register(AFTER_THE_ISSUE, TownBayGuard::check);
-        ColonyEvents.BUILT.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_THE_DERELICT);
-        ColonyEvents.BUILT.register(AFTER_THE_DERELICT, (server, colony) -> found(server));
+        ServerLifecycleEvents.SERVER_STARTED.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_THE_BUILD);
+        ServerLifecycleEvents.SERVER_STARTED.register(AFTER_THE_BUILD, TownBayGuard::found);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             TESTS.clear();
             ISSUED_TO.clear();
@@ -96,7 +95,10 @@ public final class TownBayGuard implements ModInitializer {
         ticking = null;
     }
 
-    /** Marks the world's hangar founded, once the build has put the derelict there: every hire is issued a new Mole. */
+    /**
+     * Marks the world's hangar founded, once at the start, after the colony's build has put the derelict there: every
+     * hire is issued a new Mole.
+     */
     private static void found(MinecraftServer server) {
         if (!(server instanceof GameTestServer)) {
             return;

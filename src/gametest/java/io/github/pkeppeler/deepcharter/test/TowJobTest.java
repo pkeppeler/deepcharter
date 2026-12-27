@@ -862,7 +862,7 @@ public class TowJobTest {
         }
     }
 
-    @GameTest(environment = "deepcharter-test:tow_job_b", maxTicks = JOB_TICKS)
+    @GameTest(environment = TownBayEnvironments.TOW_JOB_REOPENED, maxTicks = JOB_TICKS)
     public void aLostWreckReopensTheJobAndALaterCharterIsPaidWithoutTheFuse(GameTestHelper helper) {
         inHangarAndYard(
                 helper,

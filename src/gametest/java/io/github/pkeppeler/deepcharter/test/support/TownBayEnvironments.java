@@ -11,6 +11,9 @@ public final class TownBayEnvironments {
     /** One case: a charter's tug tows its wreck home and docks, to be paid for the job. */
     public static final String TOW_JOB = "deepcharter-test:tow_job";
 
+    /** One case: three charters' pilots stand at the hangar over their jobs, so it issues them their Moles. */
+    public static final String TOW_JOB_REOPENED = "deepcharter-test:tow_job_b";
+
     /** One case: a job's tug is sold and given back in the bay, five times over. */
     public static final String TOW_JOB_GIVEN_BACK = "deepcharter-test:tow_job_d";
 
@@ -35,6 +38,7 @@ public final class TownBayEnvironments {
     private static final Set<String> KEEP = Set.of(
             SharedEnvironments.TOWN_BAY,
             TOW_JOB,
+            TOW_JOB_REOPENED,
             TOW_JOB_GIVEN_BACK,
             TOW_JOB_DOCKING,
             HATCH_MOLE,
