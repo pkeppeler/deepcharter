@@ -42,6 +42,12 @@ public final class ListenerRenderer
         return Math.max(OWN_LIGHT, super.getBlockLightLevel(listener, pos));
     }
 
+    /** One that stands is a cluster of crystal to look at, and a cluster throws no shadow. */
+    @Override
+    protected float getShadowRadius(ListenerRenderState state) {
+        return state.phase == Listener.Phase.STAND ? 0f : super.getShadowRadius(state);
+    }
+
     /** Its arms reach past its box. */
     @Override
     public AABB getBoundingBoxForCulling(Listener listener, float partialTick) {

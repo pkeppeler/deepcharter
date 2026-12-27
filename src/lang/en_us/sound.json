@@ -90,6 +90,7 @@
   "subtitles.deepcharter.creature.listener_walk": "Crystal walks",
   "subtitles.deepcharter.creature.listener_cut": "Crystal cuts",
   "subtitles.deepcharter.creature.listener_freeze": "Crystal goes still",
+  "subtitles.deepcharter.creature.listener_leave": "Crystal gives up and goes",
   "subtitles.deepcharter.creature.listener_break": "Crystal falls to dust",
   "subtitles.deepcharter.pod.sonar_burst": "Sonar bursts",
   "subtitles.deepcharter.suit.limpet_crack": "Suit seal cracks",

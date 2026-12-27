@@ -74,8 +74,8 @@ public enum ComponentTrack implements StringRepresentable {
     /** The explored mine in 3D, a toggle in the large view (#2292). It works over {@link #MAP_ABOVE}. */
     MAP_XRAY("map_xray", 1),
     /**
-     * The damped drill head (#928, {@code DampedHead}): the Lattice's crystal rings less under it and takes twice as
-     * long. It does nothing in other rock, so it goes on over any drill.
+     * The damped drill head (#928, {@code DampedHead}): the Lattice's crystal rings less under it and takes
+     * 1.5 times as long. It does nothing in other rock, so it goes on over any drill.
      */
     DAMPED_HEAD("damped_head", 1),
     /** The navigator's sonar burst (#928, {@code PodSonarBurst}): the ping key held. */

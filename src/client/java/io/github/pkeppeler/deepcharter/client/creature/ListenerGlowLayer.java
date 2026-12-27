@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws the glowmask of the Listener's nerve at full bright from the moment it wakes, so that one that comes shows in
- * the dark. One that stands shows none: it is a cluster of crystal. GeckoLib draws it with vanilla's {@code eyes}
+ * the dark. One that stands shows none: it is a cluster of crystal. A sonar burst puts it out for as long as it holds
+ * one. GeckoLib draws it with vanilla's {@code eyes}
  * render type on macOS and Linux (docs/tooling/geckolib-audit.md), so the mask is designed for that.
  */
 final class ListenerGlowLayer extends AutoGlowingGeoLayer<ListenerAnimatable, Listener, ListenerRenderState> {
@@ -24,6 +25,8 @@ final class ListenerGlowLayer extends AutoGlowingGeoLayer<ListenerAnimatable, Li
 
     @Override
     protected @Nullable RenderType getRenderType(ListenerRenderState renderState) {
-        return renderState.phase == Listener.Phase.STAND ? null : super.getRenderType(renderState);
+        return renderState.phase == Listener.Phase.STAND || renderState.phase == Listener.Phase.STUNNED
+                ? null
+                : super.getRenderType(renderState);
     }
 }

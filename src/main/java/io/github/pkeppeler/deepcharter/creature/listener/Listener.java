@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.creature.listener;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
@@ -17,10 +18,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -28,6 +32,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
@@ -72,9 +77,9 @@ public final class Listener extends PathfinderMob {
         /** Falling to dust. */
         DUST;
 
-        /** After what rings, or listening for more of it: what the limit on how many are awake counts. */
+        /** After what rings, or listening for more of it. */
         public boolean awake() {
-            return this == WAKE || this == WALK || this == CUT || this == FREEZE || this == STUNNED;
+            return this == WAKE || this == WALK || this == CUT || this == FREEZE;
         }
     }
 
@@ -85,6 +90,10 @@ public final class Listener extends PathfinderMob {
     private static final int PATH_TICKS = 20;
 
     private static final int HEAR_TICKS = 5;
+    /** What its cuts do to a person: as much on every difficulty. */
+    static final ResourceKey<DamageType> CUTS =
+            ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "listener"));
+
     /** Ticks from one full tick of one that stands to the next. */
     private static final int IDLE_TICKS = 10;
     /** Ticks between two rings of its steps, which say where it is. */
@@ -116,16 +125,18 @@ public final class Listener extends PathfinderMob {
     private int since;
     /** The place that rang last. */
     private Vec3 goal = Vec3.ZERO;
+    /** What rang last, for who is told that it gives up. */
+    private Rings.@Nullable Ring heard;
 
     private @Nullable Path way;
     /** Ticks it still stands deaf after it came home. */
     private int rest;
 
     private double fall;
-    /** Ticks a burst still holds it, and whether it was awake when it did. */
+    /** Ticks a burst still holds it, and what it was doing when it did. */
     private int stunned;
 
-    private boolean wasAwake;
+    private Phase before = Phase.STAND;
 
     public Listener(EntityType<? extends Listener> type, Level level) {
         super(type, level);
@@ -185,9 +196,15 @@ public final class Listener extends PathfinderMob {
         return getNavigation().createPath(BlockPos.containing(at), REACH);
     }
 
-    /** It has heard {@code at} ring: it takes its time to wake, and goes there. */
-    void wake(Vec3 at) {
-        goal = at;
+    /** Whether it counts as awake: one that a burst holds counts as what it was. */
+    boolean isAwake() {
+        return phase() == Phase.STUNNED ? before.awake() : phase().awake();
+    }
+
+    /** It has heard {@code ring}: it takes its time to wake, and goes there. */
+    void wake(Rings.Ring ring) {
+        heard = ring;
+        goal = ring.at();
         way = null;
         turn(Phase.WAKE);
         level().playSound(
@@ -208,7 +225,7 @@ public final class Listener extends PathfinderMob {
             return;
         }
         if (phase != Phase.STUNNED) {
-            wasAwake = phase.awake();
+            before = phase;
             turn(Phase.STUNNED);
         }
         stunned = ticks;
@@ -238,14 +255,16 @@ public final class Listener extends PathfinderMob {
             case FREEZE -> {
                 if (since % HEAR_TICKS == 0 && hears(level)) {
                     turn(Phase.WALK);
-                } else if (since >= tuning.giveUpTicks()) {
+                } else if (since >= tuning.giveUpTicks() && onGround()) {
+                    // No way is found from the air: one that froze as it fell lands first.
                     goHome(level);
                 }
             }
             case HOME -> home(level);
             case STUNNED -> {
                 if (--stunned <= 0) {
-                    turn(wasAwake ? Phase.FREEZE : Phase.STAND);
+                    // One on its way home goes on, as deaf as before.
+                    turn(before.awake() ? Phase.FREEZE : before);
                 }
             }
             case DUST -> {
@@ -288,6 +307,7 @@ public final class Listener extends PathfinderMob {
         if (!onGround()) {
             // No way is found from the air: it falls on, and looks again where it lands.
             goal = at;
+            heard = ring.get();
             return true;
         }
         if (way == null || since % PATH_TICKS == 0 || at.distanceToSqr(goal) > REACH * REACH) {
@@ -299,6 +319,7 @@ public final class Listener extends PathfinderMob {
             way = path;
         }
         goal = at;
+        heard = ring.get();
         return true;
     }
 
@@ -367,7 +388,9 @@ public final class Listener extends PathfinderMob {
                 }
             }
         } else if (body instanceof ServerPlayer person) {
-            person.hurtServer(level, level.damageSources().mobAttack(this), tuning.personDamage());
+            DamageSource cut = new DamageSource(
+                    level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(CUTS), this);
+            person.hurtServer(level, cut, tuning.personDamage());
             person.sendOverlayMessage(Component.translatable("creature.deepcharter.listener_cuts_foot"));
         }
     }
@@ -392,6 +415,9 @@ public final class Listener extends PathfinderMob {
 
     /** It gives up: back to where it stood, or to dust where there is no way back. */
     private void goHome(ServerLevel level) {
+        if (heard != null) {
+            Listeners.tellGone(level, heard);
+        }
         way = pathTo(stand);
         if (way == null || !way.canReach()) {
             crumble(level);
@@ -399,6 +425,16 @@ public final class Listener extends PathfinderMob {
         }
         goal = stand;
         turn(Phase.HOME);
+        // As far as its steps: who has waited it out hears that it is over.
+        level().playSound(
+                        null,
+                        getX(),
+                        getY() + 1,
+                        getZ(),
+                        DeepSound.CREATURE_LISTENER_LEAVE.event(),
+                        SoundSource.HOSTILE,
+                        WALK_VOLUME,
+                        1f);
     }
 
     private void home(ServerLevel level) {
@@ -407,7 +443,8 @@ public final class Listener extends PathfinderMob {
             rest = ListenerTuning.DEFAULT.body().restTicks();
             return;
         }
-        if (since % PATH_TICKS == 0) {
+        // Off its feet, down a step or a ledge, it has no way to ask for and keeps the one it has.
+        if (since % PATH_TICKS == 0 && onGround()) {
             way = pathTo(stand);
         }
         if (way == null

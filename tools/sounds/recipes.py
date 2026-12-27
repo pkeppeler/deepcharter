@@ -969,6 +969,12 @@ def _glass(count, freq, tau):
     return [v * min(1.0, i / dsp.seconds(0.004)) for i, v in enumerate(out)]
 
 
+def _over_a_drill(out, drive, tail, wet, level=0.6):
+    """A sound at a place (`_world`) that is heard over the pod's own drill from 20 blocks off: its body is brought up toward its peaks."""
+    peak = max(abs(v) for v in out)
+    return _world(dsp.shape([v / peak for v in out], drive), tail, wet, level)
+
+
 def listener_wake():
     """A Listener hears and lifts itself (#928): its points shiver one after another, each higher, over a groan of rock coming loose."""
     rng = random.Random(928)
@@ -978,7 +984,7 @@ def listener_wake():
         _place(out, at, _glass(dsp.seconds(2.4 - at), freq, 0.55), 0.3 + 0.1 * n)
     groan = dsp.seconds(1.5)
     _place(out, 0.1, dsp.times(dsp.filt(dsp.noise(rng, groan), "bp", 210, 2.0), dsp.swell(groan, 1.0)), 1.3)
-    return _world(out, 0.6, 0.25, 0.5)
+    return _over_a_drill(out, 3.0, 0.6, 0.25)
 
 
 def listener_walk():
@@ -989,7 +995,7 @@ def listener_walk():
     _place(out, 0.0, _glass(dsp.seconds(0.75), 740, 0.16), 0.6)
     _place(out, 0.14, _tick(rng, 0.03, 1900, 0.004), 0.35)
     _place(out, 0.14, _glass(dsp.seconds(0.6), 880, 0.1), 0.3)
-    return _world(out, 0.4, 0.2, 0.4)
+    return _over_a_drill(out, 3.5, 0.4, 0.2, 0.52)
 
 
 def listener_cut():
@@ -1002,7 +1008,7 @@ def listener_cut():
     drag = dsp.seconds(0.4)
     _place(out, 0.05, dsp.times(dsp.filt(dsp.noise(rng, drag), "bp", 1700, 5.0), dsp.decay(drag, 0.12)), 2.0)
     _place(out, 0.02, _glass(dsp.seconds(1.0), 587, 0.2), 0.5)
-    return _world(out, 0.4, 0.2, 0.55)
+    return _over_a_drill(out, 4.0, 0.4, 0.2)
 
 
 def listener_freeze():
@@ -1014,6 +1020,18 @@ def listener_freeze():
     _place(out, 0.19, _tick(rng, 0.03, 1100, 0.005), 0.6)
     _place(out, 0.19, _thump(rng, dsp.seconds(0.2), 120, 0.03), 0.5)
     return _world(out, 0.2, 0.12, 0.4)
+
+
+def listener_leave():
+    """Silence has lasted, and it goes (#928): the notes it woke with, falling, and the rock of it settling."""
+    rng = random.Random(9286)
+    out = [0.0] * dsp.seconds(2.2)
+    for n, freq in enumerate((659, 554, 466, 392)):
+        at = 0.28 * n
+        _place(out, at, _glass(dsp.seconds(2.1 - at), freq, 0.4), 0.6 - 0.05 * n)
+    settle = dsp.seconds(0.9)
+    _place(out, 0.9, dsp.times(dsp.filt(dsp.noise(rng, settle), "bp", 190, 2.0), dsp.decay(settle, 0.3)), 1.0)
+    return _over_a_drill(out, 2.0, 0.6, 0.25, 0.45)
 
 
 def listener_break():
@@ -1993,6 +2011,7 @@ RECIPES = {
     "creature/listener_walk": listener_walk,
     "creature/listener_cut": listener_cut,
     "creature/listener_freeze": listener_freeze,
+    "creature/listener_leave": listener_leave,
     "creature/listener_break": listener_break,
     "pod/sonar_burst": sonar_burst,
     "pod/arm_reach": arm_reach,
@@ -2079,6 +2098,7 @@ MONO = frozenset(
         "creature/listener_walk",
         "creature/listener_cut",
         "creature/listener_freeze",
+        "creature/listener_leave",
         "creature/listener_break",
         "pod/sonar_burst",
         "pod/arm_reach",

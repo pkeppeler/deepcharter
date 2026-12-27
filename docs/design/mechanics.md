@@ -4468,6 +4468,8 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 | A decoy, thrown or fired | as far as it pulls | as long as it calls |
 | An outpost's running machine that no wall muffles | 24 | while it runs |
 
+One piece of crystal broken by hand wakes one and does not bring it: the ring is over before it has lifted itself. Who goes on breaking has it there.
+
 Only what a crew does rings: a pocket of gas does not, for nobody picks one, and a damped head would be no answer to it. The first run of crystal under a drill after the crossing goes unheard, until 10 s have passed without any, so nobody's first bite wakes one.
 
 **What a crew meets, in order.**
@@ -4479,7 +4481,7 @@ Only what a crew does rings: a pocket of gas does not, for nobody picks one, and
 | It walks, 3 blocks a second | To the ring, by a way it can walk. It drops down a shaft without harm and climbs nothing | a ringing step from where it is; on the sonar, something that moved |
 | It is there | It raises a blade for 1 s, then cuts: 70 hull, or 5 health (2.5 hearts), every 2 s | the raise, then "It cuts the hull. Stop the drill, or fly off." |
 | Quiet | It stands where it is, in mid step or mid cut | the tone stops |
-| 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the line said so when it woke |
+| 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the notes it woke with, falling, heard 40 blocks off, and a line: it gives up and goes |
 
 At most two are awake for each crewed pod within 48 blocks, three under the alarm, and a ring wakes one in 3 s. Two at a full Badger's 1,400 hull need 20 s, and the first cut comes no sooner than 4 s after the line.
 
@@ -4491,10 +4493,10 @@ At most two are awake for each crewed pod within 48 blocks, three under the alar
 - **Listening.** The geophone names its steps and does not ring.
 - **A decoy,** thrown or fired, leads all of them to itself.
 - **The damped drill head,** a part: crystal rings to 12 blocks instead of 40 and takes 1.5 times as long to drill. Other rock is cut as before. Slower where the money is, so a sidegrade.
-- **The sonar burst,** a part: the navigator holds the ping key for 1 s. Listeners within 24 blocks in the water, the air or behind rock stand stunned for 5 s. It takes 2 L and 30 s to charge. It is a ping and more: Listeners from 24 to 48 blocks come to it, and whatever else hears a ping comes from 64.
+- **The sonar burst,** a part: the navigator holds the ping key for 1 s. Listeners within 24 blocks in the water, the air or behind rock stand stunned for 5 s. It takes 2 L and 30 s to charge. One on its way home goes on when it is let go, as deaf as before. It is a ping and more: Listeners from 24 to 48 blocks come to it, and whatever else hears a ping comes from 64.
 - **A charge** breaks one, and nothing else does. That raises the alarm the drifters have ([The Hush](#the-hush-920-a)): for its time Listeners hear half as far again and one more wakes.
 
-**Where they stand.** The world's seed and a cell of 32 blocks give each place, on a floor within 3 blocks of crystal: most in the Geode Fields, few in the other two zones and none in the Halls' clearings. None stands within 6 blocks of what somebody built, within 48 of a crew's landing, or appears in sight. Nothing is saved: a crew that comes back finds the same ones. The place of one that broke stays empty for 10 minutes. It drops nothing and pays nothing.
+**Where they stand.** The world's seed and a cell of 32 blocks give each place, on a floor within 3 blocks of crystal: most in the Geode Fields, few in the other two zones and none in the Halls' clearings. None stands within 6 blocks of what somebody built, within 48 of a crew's landing, or appears in sight. Only the landings are saved (`ListenerLandings`): a crew that comes back finds the same ones. The place of one that broke stays empty for 10 minutes. It drops nothing and pays nothing.
 
 **How often.** Measured (`ListenerStandsTest`, on 2026-12-27): 32 minutes a zone of a Hauler that digs shaft after shaft and falls silent for each one that wakes. The counts are small, so read them as "about".
 
@@ -4510,7 +4512,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Echoes.** One ping in four, and never two within 2 minutes, shows one to three contacts that moved where nothing is, at places where something once did. They are on the ping alone. The geophone hears nothing there and the next ping shows nothing, which is how to tell. They never act, never draw a wreck's mark or a waypoint, and nothing in the game explains them. When the first ones vanish the navigator reads once: "Ping twice before you trust one."
 
-**What it costs the server.** One that stands takes a full tick in ten and is asked four times a second what rings. Measured with a crew in the Geode Fields: 1.20 ms a tick alone, 1.30 among the 10 Listeners that stood there, 1.73 among as many Drifters.
+**What it costs the server.** One that stands takes a full tick in ten and is asked once a second what rings, and not at all while nothing does. Measured with a crew in the Geode Fields: 1.20 ms a tick alone, 1.30 among the 10 Listeners that stood there, 1.73 among as many Drifters.
 
 **What it is not.** It breaks no block, takes no cargo and no fuel, and does not come on Peaceful or with `spawn_mobs` off. A pod with nobody aboard rings nothing. The boss (#929) is not here: `Rings` is what it can listen to.
 
@@ -4679,7 +4681,7 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 
 **Problem.** The navigator's ping (#988) sees, and it is loud: it calls the Sleeper's creatures from 48 blocks (#924). Against the things that hunt by sound (Drifters, Listeners, the Hush, CREATURES.md section 8) the crew needs a way to know what is coming without making the noise that brings it. A Drifter is worse than a blind spot for the ping: it reads as an empty cave, so a ping cannot tell one from the cave it hangs in.
 
-**The part.** A pod part on its own track, the geophone (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  LISTENING 12 m` (or `SONAR  LISTENING OFF: NO POWER` on a pod without power), a legend under the hint says what the diamonds are, and the half-range ring, which is the geophone's 12 blocks, is drawn in the heard colour while it hears.
+**The part.** A pod part on its own track, the geophone (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  GEOPHONE 12 m` (or `SONAR  GEOPHONE OFF: NO POWER` on a pod without power), a legend under the hint says what the diamonds are, and the half-range ring, which is the geophone's 12 blocks, is drawn in the heard colour while it hears.
 
 **What it hears, and what it does not.**
 - What moves, of anything a ping echoes: real creatures, Company machines, and a Drifter, which pings as an empty cave but hisses as it drifts. A Drifter drawn to a noise drifts at 1.6 blocks a second and is heard; one wandering at 0.4 is not: the geophone hears the one that is coming.

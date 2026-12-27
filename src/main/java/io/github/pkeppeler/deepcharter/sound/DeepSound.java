@@ -102,6 +102,7 @@ public enum DeepSound {
     CREATURE_LISTENER_WALK("creature.listener_walk"),
     CREATURE_LISTENER_CUT("creature.listener_cut"),
     CREATURE_LISTENER_FREEZE("creature.listener_freeze"),
+    CREATURE_LISTENER_LEAVE("creature.listener_leave"),
     CREATURE_LISTENER_BREAK("creature.listener_break"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),

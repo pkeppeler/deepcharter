@@ -39,11 +39,16 @@ class WhatTheRendererAsksFor(unittest.TestCase):
         blocks = float(re.search(r"CULL_REACH_BLOCKS = ([0-9.]+);", ASSETS_JAVA.read_text()).group(1))
         self.assertEqual(t.CULL_REACH_PX / 16, blocks, "ListenerAssets.CULL_REACH_BLOCKS does not match CULL_REACH_PX")
         model, _ = t.build()
-        lo, hi = t.limpet.extent(model)
-        reach = max(abs(v) for v in (*lo, *hi))
-        # An arm swung out from where it joins the body, at its whole length, on a body lifted off the ground.
-        arm = max(b.pivot[1] for b in model.bones if b.name.startswith("arm_"))
-        self.assertLessEqual(max(reach, arm + (hi[1] - arm) + t.LIFT), t.CULL_REACH_PX)
+        # An arm may swing to any side from where it joins the body, at its whole length, on a body lifted off the ground.
+        for side in ("l", "r"):
+            arm = [b for b in model.bones if b.name in (f"arm_{side}", f"claw_{side}")]
+            self.assertEqual(2, len(arm))
+            joint = next(b.pivot for b in arm if b.name == f"arm_{side}")
+            tip = max(cube.origin[1] + cube.size[1] for b in arm for cube in b.cubes)
+            length = tip - joint[1]
+            self.assertGreater(length, 15)
+            self.assertLessEqual(joint[1] + t.LIFT + length, t.CULL_REACH_PX)
+            self.assertLessEqual(max(abs(joint[0]), abs(joint[2])) + length, t.CULL_REACH_PX)
 
     def test_the_cut_lands_when_the_servers_does(self):
         body = re.search(r"new Body\(([^;]*)\);", TUNING_JAVA.read_text()).group(1).replace("\n", " ")

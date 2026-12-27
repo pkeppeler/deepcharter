@@ -131,15 +131,19 @@ public final class Drifters {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> clear());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> clear());
         ServerTickEvents.END_LEVEL_TICK.register(Drifters::tick);
-        PodSonarBurst.BURST.register(burst -> BURSTS.add(new Burst(
-                burst.level().dimension(),
-                new Noise(
-                        burst.origin(),
-                        burst.noiseBlocks(),
-                        Objects.requireNonNullElse(PodSeats.onWatch(burst.pod()), burst.pod())
-                                .getUUID(),
-                        Kind.BURST),
-                burst.level().getGameTime() + SonarBurstTuning.DEFAULT.wakeTicks())));
+        PodSonarBurst.BURST.register(burst -> {
+            BURSTS.add(new Burst(
+                    burst.level().dimension(),
+                    new Noise(
+                            burst.origin(),
+                            burst.noiseBlocks(),
+                            Objects.requireNonNullElse(PodSeats.onWatch(burst.pod()), burst.pod())
+                                    .getUUID(),
+                            Kind.BURST),
+                    burst.level().getGameTime() + SonarBurstTuning.DEFAULT.wakeTicks()));
+            // It holds none of them.
+            return 0;
+        });
     }
 
     private static void clear() {

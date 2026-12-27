@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
 import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.suit.OnFoot;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -44,20 +45,14 @@ import org.jspecify.annotations.Nullable;
  * world's seed where each one stands.
  */
 public final class Listeners {
-    /** The layer they live in. */
-    static final int LAYER = 5;
-
     static final Identifier FIRST_MARK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_listener");
 
-    private static final int LOOK_TICKS = 5;
-    /** Ticks between two looks for a way from one that stands to what rings: the way is what costs. */
-    private static final int WAY_TICKS = 20;
+    /** Ticks between two looks at what rings: a look asks for a way to it, which is what costs. */
+    private static final int LOOK_TICKS = 20;
 
     private static final int SECOND_TICKS = 20;
     /** How near a waking one a person is told of it, when nobody made the ring. */
     private static final double TOLD_BLOCKS = 48;
-    /** Two crews that came down this near each other came down at one place. */
-    private static final double ONE_LANDING = 16;
 
     /** What is known of a level's cells. Server thread only. */
     private static final class Cells {
@@ -67,8 +62,6 @@ public final class Listeners {
         final Map<Long, Listener> standing = new HashMap<>();
         /** The game time until which a cell stays empty. */
         final Map<Long, Long> emptyUntil = new HashMap<>();
-        /** Where crews have come through the crust. */
-        final List<Vec3> landings = new ArrayList<>();
         /** The rings that woke one a moment ago: each wakes the next only after a while. */
         final List<Waking> wakings = new ArrayList<>();
     }
@@ -96,7 +89,7 @@ public final class Listeners {
             }
         });
         BreachEvents.CROSSED.register((entity, from, to, fromLayer, toLayer) -> {
-            if (toLayer == LAYER && fromLayer < LAYER && entity instanceof ServerPlayer) {
+            if (toLayer == DrifterAlarm.LATTICE && fromLayer < toLayer && entity instanceof ServerPlayer) {
                 landed(to, entity.position());
             }
         });
@@ -108,10 +101,8 @@ public final class Listeners {
 
     /** A crew has come down at {@code at}: whatever stood within reach of it, out of everyone's sight, does not. */
     private static void landed(ServerLevel level, Vec3 at) {
+        ListenerLandings.add(level, at);
         Cells cells = cells(level);
-        if (cells.landings.stream().noneMatch(old -> old.closerThan(at, ONE_LANDING))) {
-            cells.landings.add(at);
-        }
         double near = ListenerTuning.DEFAULT.stands().landingBlocks();
         for (Listener listener : List.copyOf(cells.standing.values())) {
             if (listener.phase() == Listener.Phase.STAND
@@ -130,7 +121,7 @@ public final class Listeners {
         Cells cells = LEVELS.get(level.dimension());
         if (now % ListenerTuning.DEFAULT.stands().sweepTicks() == 0) {
             List<ServerPlayer> down = level.players().stream()
-                    .filter(player -> !player.isSpectator() && inLayer(level, player.getBlockY()))
+                    .filter(player -> !player.isSpectator() && DrifterAlarm.inLattice(level, player.getBlockY()))
                     .toList();
             if (!down.isEmpty() && mayPlace(level)) {
                 cells = cells(level);
@@ -143,12 +134,6 @@ public final class Listeners {
         if (cells != null && !cells.standing.isEmpty()) {
             listen(level, cells);
         }
-    }
-
-    static boolean inLayer(Level level, int y) {
-        return LayerChain.layerAt(level, y)
-                .filter(band -> band.layer() == LAYER)
-                .isPresent();
     }
 
     /** A mob the mod places itself honours the game's off switches: the {@code spawn_mobs} rule, and Peaceful. */
@@ -185,39 +170,43 @@ public final class Listeners {
             for (BlockPos step : BlockPos.betweenClosed(-reach, -reach, -reach, reach, reach, reach)) {
                 long cell = ListenerStands.cell(at.offset(step.multiply(side)));
                 Vec3 middle = ListenerStands.middle(cell);
-                if (inLayer(level, Mth.floor(middle.y)) && middle.closerThan(person.position(), tuning.nearBlocks())) {
+                if (DrifterAlarm.inLattice(level, Mth.floor(middle.y))
+                        && middle.closerThan(person.position(), tuning.nearBlocks())) {
                     near.add(cell);
                 }
             }
         }
         int looked = 0;
         for (long cell : near) {
-            if (cells.standing.containsKey(cell) || cells.emptyUntil.containsKey(cell)) {
+            if (cells.standing.containsKey(cell)
+                    || cells.emptyUntil.containsKey(cell)
+                    || !ListenerStands.isLoaded(level, cell)) {
                 continue;
             }
             Optional<BlockPos> place = cells.places.get(cell);
             if (place == null) {
-                if (looked >= tuning.cellsASweep() || !ListenerStands.isLoaded(level, cell)) {
+                if (looked >= tuning.cellsASweep()) {
                     continue;
                 }
                 looked++;
                 place = ListenerStands.find(level, cell);
                 cells.places.put(cell, place);
             }
-            place.filter(at -> mayStand(level, cells, at)).ifPresent(at -> put(level, cells, cell, at));
+            place.filter(at -> mayStand(level, at)).ifPresent(at -> put(level, cells, cell, at));
         }
     }
 
     /** Whether one may appear at {@code at} now, which a crew may have changed since the place was found. */
-    private static boolean mayStand(ServerLevel level, Cells cells, BlockPos at) {
+    // test-seam: a test breaks each rule by itself, at a place it built, where the seed would have to be lucky
+    public static boolean mayStand(ServerLevel level, BlockPos at) {
         ListenerTuning.Stands tuning = ListenerTuning.DEFAULT.stands();
         Vec3 middle = Vec3.atBottomCenterOf(at);
         int zone = LayerChain.layerAt(level, at.getY())
                 .map(band -> Zones.index(band, at.getY()))
                 .orElse(0);
         return level.isPositionEntityTicking(at)
-                && cells.landings.stream().noneMatch(landing -> landing.closerThan(middle, tuning.landingBlocks()))
-                && cells.standing.values().stream()
+                && !ListenerLandings.isNear(level, middle, tuning.landingBlocks())
+                && cells(level).standing.values().stream()
                                 .filter(other ->
                                         !other.isRemoved() && other.position().closerThan(middle, tuning.mostBlocks()))
                                 .count()
@@ -279,6 +268,9 @@ public final class Listeners {
 
     /** Wakes, of those that stand, the nearest to each ring that has a way to it, one at a time round one place. */
     private static void listen(ServerLevel level, Cells cells) {
+        if (!Rings.isAnything(level)) {
+            return;
+        }
         ListenerTuning.Body tuning = ListenerTuning.DEFAULT.body();
         long now = level.getGameTime();
         cells.wakings.removeIf(waking -> now - waking.when() >= tuning.wakeEvery());
@@ -294,11 +286,10 @@ public final class Listeners {
         for (Woken woken : near) {
             Vec3 at = woken.ring().at();
             if (cells.wakings.stream().noneMatch(waking -> waking.at().closerThan(at, TOLD_BLOCKS))
-                    && (now + woken.listener().getId()) / LOOK_TICKS % (WAY_TICKS / LOOK_TICKS) == 0
                     && room(level, cells, at)
                     && woken.listener().reaches(at)) {
                 cells.wakings.add(new Waking(at, now));
-                woken.listener().wake(at);
+                woken.listener().wake(woken.ring());
                 tell(level, woken);
             }
         }
@@ -311,7 +302,7 @@ public final class Listeners {
         ListenerTuning.Body tuning = ListenerTuning.DEFAULT.body();
         double near = TOLD_BLOCKS;
         long awake = cells.standing.values().stream()
-                .filter(listener -> listener.phase().awake()
+                .filter(listener -> listener.isAwake()
                         && !listener.isRemoved()
                         && listener.position().closerThan(at, near))
                 .count();
@@ -323,15 +314,24 @@ public final class Listeners {
         return awake < (long) each * Math.max(1, pods);
     }
 
-    /** Says what woke it and how to be rid of it to whoever rang, or, where nobody did, to everybody near. */
+    /**
+     * Says what woke it and how to be rid of it to whoever rang, or, where nobody did, to everybody near. A person on
+     * foot whom it may come upon is told what they are, the first time, whoever rang.
+     */
     private static void tell(ServerLevel level, Woken woken) {
         Rings.Ring ring = woken.ring();
         Component line = Component.translatable(ring.cause().line());
         for (ServerPlayer player : level.players()) {
-            if (isFor(ring, player)) {
+            boolean beside = OnFoot.is(player)
+                    && player.position().closerThan(woken.listener().position(), TOLD_BLOCKS);
+            boolean rang = isFor(ring, player);
+            if (rang || beside) {
                 if (explain(player)) {
                     // Together, in the chat: its lines would lie over the action bar.
                     player.sendSystemMessage(line);
+                    continue;
+                }
+                if (!rang) {
                     continue;
                 }
                 // action-bar: creature.deepcharter.listener_woke_drill creature.deepcharter.listener_woke_ping
@@ -340,6 +340,14 @@ public final class Listeners {
                 player.sendOverlayMessage(line);
             }
         }
+    }
+
+    /** One that woke to {@code ring} gives up: whoever was told of it is told that it is over. */
+    static void tellGone(ServerLevel level, Rings.Ring ring) {
+        level.players().stream()
+                .filter(player -> isFor(ring, player))
+                .forEach(player ->
+                        player.sendOverlayMessage(Component.translatable("creature.deepcharter.listener_leaves")));
     }
 
     private static boolean isFor(Rings.Ring ring, ServerPlayer player) {
@@ -360,7 +368,7 @@ public final class Listeners {
         return false;
     }
 
-    /** A sonar burst at {@code at}: each within {@code blocks} of it does nothing for {@code ticks}. */
+    /** A sonar burst at {@code at}: each within {@code blocks} does nothing for {@code ticks}. How many it held. */
     public static int stun(ServerLevel level, Vec3 at, double blocks, int ticks) {
         @Nullable Cells cells = LEVELS.get(level.dimension());
         int stunned = 0;

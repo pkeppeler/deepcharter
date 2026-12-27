@@ -627,15 +627,16 @@ public class ListenerTest {
                     room.stand(11, 0, 11);
                     expect(
                             helper,
-                            PodSonarBurst.burst(room.pod).equals(Optional.of(PodSonarBurst.Refusal.NO_PART)),
+                            PodSonarBurst.burst(room.pod).refusal().equals(Optional.of(PodSonarBurst.Refusal.NO_PART)),
                             "no part, no burst");
                     fit(room, ComponentTrack.SONAR_BURST);
                     float before = room.pod.fuel();
-                    expect(helper, PodSonarBurst.burst(room.pod).isEmpty(), "with the part it bursts");
+                    PodSonarBurst.Outcome out = PodSonarBurst.burst(room.pod);
+                    expect(helper, out.refusal().isEmpty() && out.stunned() == 1, "with the part it bursts, %s", out);
                     expect(helper, room.pod.fuel() < before, "and pays for it");
                     expect(
                             helper,
-                            PodSonarBurst.burst(room.pod).equals(Optional.of(PodSonarBurst.Refusal.CHARGING)),
+                            PodSonarBurst.burst(room.pod).refusal().equals(Optional.of(PodSonarBurst.Refusal.CHARGING)),
                             "and then it charges");
                     expect(
                             helper,

@@ -70,6 +70,7 @@ public class SoundEventsTest {
             "creature.listener_walk",
             "creature.listener_cut",
             "creature.listener_freeze",
+            "creature.listener_leave",
             "creature.listener_break",
             "pod.sonar_burst",
             "pod.arm_reach",

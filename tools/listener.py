@@ -166,9 +166,10 @@ def cluster():
         yaw = math.degrees(math.atan2(-x, -z))
         leg = model.bone(f"leg_{n}", "root", (x * 0.6, 6, z * 0.6), (0, stable_floats.stable(yaw), 0))
         px, pz = x * 0.6, z * 0.6
-        # Out along its own -z and down to the ground.
-        leg.box(px - 1.5, 4, pz - 6, px + 1.5, 7, pz, "crystal", (-16, 0, 0))
-        leg.box(px - 1, 0, pz - 8, px + 1, 6, pz - 6, "crystal", (10, 0, 0))
+        # Out along its own -z, of the body's veined rock, and down to the ground on a point of crystal.
+        leg.box(px - 1.5, 4, pz - 6, px + 1.5, 7, pz, "nerve", (-16, 0, 0))
+        leg.box(px - 1, 2, pz - 8, px + 1, 6, pz - 6, "crystal", (10, 0, 0))
+        leg.box(px - 0.5, 0, pz - 7.5, px + 0.5, 2, pz - 6.5, "crystal", (10, 0, 0))
     return model
 
 

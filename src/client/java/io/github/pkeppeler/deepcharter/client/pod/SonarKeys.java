@@ -44,7 +44,7 @@ public final class SonarKeys {
         KeyMappingHelper.registerKeyMapping(MARK);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (PING.consumeClick()) {
-                press(client, () -> ClientPlayNetworking.send(new SonarPingPayload()));
+                press(client, () -> ping(client));
             }
             hold(client);
             while (MARK.consumeClick()) {
@@ -55,6 +55,22 @@ public final class SonarKeys {
 
     /** Ticks the ping key has been held, up to the burst it makes; 0 when it is up or has nothing to burst. */
     private static int held;
+    /** Whether a press waits for the key to come up, to be a ping if it was not the start of a burst. */
+    private static boolean waits;
+
+    /**
+     * Pings at once, but for a press while the sonar still rings from the last ping: the server would refuse it, and
+     * whoever goes on to hold the key for a burst would first read that they may not.
+     */
+    private static void ping(Minecraft client) {
+        waits = SonarHud.frame(client)
+                .filter(frame ->
+                        PodSonarBurst.fitted(frame.pod()) && frame.state().charged(frame.now()) < 1f)
+                .isPresent();
+        if (!waits) {
+            ClientPlayNetworking.send(new SonarPingPayload());
+        }
+    }
 
     /**
      * The ping goes out as the key goes down, and, held for {@link SonarBurstTuning#holdTicks} more, it swells into a
@@ -69,17 +85,23 @@ public final class SonarKeys {
                 || !PodSeat.isNavigator(pod, player)
                 || !PodSonarBurst.fitted(pod)) {
             held = 0;
+            if (waits) {
+                waits = false;
+                press(client, () -> ClientPlayNetworking.send(new SonarPingPayload()));
+            }
             return;
         }
         int needed = SonarBurstTuning.DEFAULT.holdTicks();
         if (held < needed && ++held == needed) {
+            waits = false;
             ClientPlayNetworking.send(new SonarBurstPayload());
         }
     }
 
-    /** How far the key is held toward a burst, 0 to 1. */
+    /** How far the key is held toward a burst, under 1; 0 again once that has gone out. */
     static float swelling() {
-        return (float) held / SonarBurstTuning.DEFAULT.holdTicks();
+        int needed = SonarBurstTuning.DEFAULT.holdTicks();
+        return held == needed ? 0f : (float) held / needed;
     }
 
     /**

@@ -57,6 +57,7 @@ creature.deepcharter.limpet_suit_off
 creature.deepcharter.listener_cuts
 creature.deepcharter.listener_cuts_foot
 creature.deepcharter.listener_glances
+creature.deepcharter.listener_leaves
 creature.deepcharter.listener_woke_blast
 creature.deepcharter.listener_woke_decoy
 creature.deepcharter.listener_woke_drill
@@ -138,8 +139,10 @@ deepcharter.pod.seat.taken
 deepcharter.pod.seat.theirs  WWWWWWWWWWWWWWWW
 deepcharter.pod.seat.yours
 deepcharter.pod.tug.no_drill
-deepcharter.pod.sonar.burst_charging
+deepcharter.pod.sonar.burst_charging  30
+deepcharter.pod.sonar.burst_held  24
 deepcharter.pod.sonar.burst_low_power
+deepcharter.pod.sonar.burst_nobody  24
 deepcharter.pod.sonar.burst_no_part
 deepcharter.pod.sonar.cooling_down
 deepcharter.pod.sonar.low_power

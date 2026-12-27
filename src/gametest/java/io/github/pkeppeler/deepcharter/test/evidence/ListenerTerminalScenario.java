@@ -19,7 +19,7 @@ import net.minecraft.server.MinecraftServer;
 
 /**
  * Evidence scenario "listener-terminal" for #1028: the upgrade terminal's passive listener track, on a Mole (the track
- * reads "LISTENER  --", and its column says the part needs a navigator seat and offers nothing) and on a Prospector
+ * reads "GEOPHONE  --", and its column says the part needs a navigator seat and offers nothing) and on a Prospector
  * (tier 1 for sale at its price, with what it hears and how far), each at the default 427 wide GUI and the smallest,
  * 320.
  */
@@ -49,11 +49,11 @@ public class ListenerTerminalScenario extends EvidenceScenario {
                             .orElseThrow()
                             .owner());
             for (int width : WIDTHS) {
-                shoot(context, scene, width, "LISTENER  --", "mole-listener-" + width);
+                shoot(context, scene, width, "GEOPHONE  --", "mole-listener-" + width);
             }
             singleplayer.getServer().runOnServer(server -> swapForProspector(server, scene, charter));
             for (int width : WIDTHS) {
-                shoot(context, scene, width, "LISTENER  T0", "prospector-listener-" + width);
+                shoot(context, scene, width, "GEOPHONE  T0", "prospector-listener-" + width);
             }
             context.setScreen(() -> null);
         }

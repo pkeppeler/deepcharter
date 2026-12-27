@@ -201,6 +201,14 @@ public final class Rings {
         live.add(new Ring(at, radius, now + ticks, cause, who));
     }
 
+    /** Whether anything at all rings in {@code level}: when nothing does, nobody has to be asked. */
+    static boolean isAnything(ServerLevel level) {
+        long now = level.getGameTime();
+        return LIVE.getOrDefault(level.dimension(), List.of()).stream().anyMatch(ring -> ring.until() > now)
+                || !DrawSources.sounding(level).isEmpty()
+                || RINGING.stream().anyMatch(ringing -> !ringing.rings(level).isEmpty());
+    }
+
     /**
      * What one that stands at {@code from} would go to, by distance alone: the nearest decoy whose pull reaches it
      * ({@link DrawSources#noiseTarget}), else the nearest ring, heard {@code times} as far as it says.

@@ -452,13 +452,14 @@ public class BalanceModelTest {
     }
 
     /**
-     * Listeners (#928) cost a dive in the Lattice a little of its time, and less of it under a damped head, which is
-     * slower in crystal: a sidegrade, never more than a tenth of a minute's pay either way.
+     * Listeners (#928) cost a dive in the Lattice a little of its time: always something under a plain head and never a
+     * tenth of a minute's pay, each against the same pod in a Lattice that has none. Under a damped head none wakes in
+     * the Halls, so there it is nothing at all.
      */
     @GameTest
     public void listenersCostADiveInTheLatticeALittle(GameTestHelper helper) {
         for (boolean damped : new boolean[] {false, true}) {
-            Map<String, Dive> clean = Dives.inCrystal(false, false);
+            Map<String, Dive> clean = Dives.inCrystal(damped, false);
             Dives.inCrystal(damped, true).forEach((zone, dive) -> {
                 Dive before = Objects.requireNonNull(clean.get(zone), zone);
                 double share = 1 - (dive.net() / dive.seconds()) / (before.net() / before.seconds());
@@ -472,7 +473,7 @@ public class BalanceModelTest {
                         String.format("%.2f", share * 100));
                 expect(
                         helper,
-                        share > 0 && share < 0.1,
+                        (damped ? share >= 0 : share > 0) && share < 0.1,
                         "in %s with a damped head %s, Listeners cost %s of a minute's pay",
                         zone,
                         damped,

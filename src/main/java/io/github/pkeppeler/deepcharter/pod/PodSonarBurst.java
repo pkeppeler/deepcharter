@@ -27,9 +27,10 @@ public final class PodSonarBurst {
     /** A volume above 1 carries farther: it is heard as far as it stuns, and then some. */
     private static final float VOLUME = 3f;
 
+    private static final int TICKS_PER_SECOND = 20;
+
     /** Why a burst did not go out: what the navigator is told. */
     public enum Refusal {
-        NOT_NAVIGATOR("not_navigator"),
         NO_PART("burst_no_part"),
         NO_POWER("no_power"),
         LOW_POWER("burst_low_power"),
@@ -42,16 +43,31 @@ public final class PodSonarBurst {
         }
     }
 
-    /** A pod bursts: what a creature does about it, beside what it does about the noise. Server only. */
-    public static final Event<Bursts> BURST = EventFactory.createArrayBacked(Bursts.class, listeners -> ping -> {
-        for (Bursts listener : listeners) {
-            listener.onBurst(ping);
+    /**
+     * What came of a try.
+     *
+     * @param refusal why none went out, or empty when one did
+     * @param stunned how many creatures it holds
+     */
+    public record Outcome(Optional<Refusal> refusal, int stunned) {
+        private static Outcome refused(Refusal why) {
+            return new Outcome(Optional.of(why), 0);
         }
+    }
+
+    /** A pod bursts: what a creature does about it, beside what it does about the noise. Server only. */
+    public static final Event<Bursts> BURST = EventFactory.createArrayBacked(Bursts.class, listeners -> burst -> {
+        int stunned = 0;
+        for (Bursts listener : listeners) {
+            stunned += listener.onBurst(burst);
+        }
+        return stunned;
     });
 
     @FunctionalInterface
     public interface Bursts {
-        void onBurst(SonarPing burst);
+        /** How many creatures {@code burst} holds by this. */
+        int onBurst(SonarPing burst);
     }
 
     /** The game time from which the pod can burst again. Session only: a pod saved and loaded again can at once. */
@@ -83,42 +99,54 @@ public final class PodSonarBurst {
         return Versioned.readable(pod, READY_AT).orElse(0L);
     }
 
-    /** The navigator held the ping key: bursts from the pod they sit in, and says why when it does not. */
+    /** The navigator held the ping key: bursts from the pod they sit in, and says what came of it, or why nothing. */
     static void burstBy(ServerPlayer player) {
-        Optional<Refusal> refusal = player.getVehicle() instanceof PodEntity pod && PodSeat.isNavigator(pod, player)
-                ? burst(pod)
-                : Optional.of(Refusal.NOT_NAVIGATOR);
-        // action-bar: deepcharter.pod.sonar.not_navigator deepcharter.pod.sonar.burst_no_part
-        // action-bar: deepcharter.pod.sonar.no_power deepcharter.pod.sonar.burst_low_power
-        // action-bar: deepcharter.pod.sonar.burst_charging
-        refusal.ifPresent(why -> player.sendOverlayMessage(Component.translatable(why.key)));
+        if (!(player.getVehicle() instanceof PodEntity pod) || !PodSeat.isNavigator(pod, player)) {
+            player.sendOverlayMessage(Component.translatable("deepcharter.pod.sonar.not_navigator"));
+            return;
+        }
+        Outcome outcome = burst(pod);
+        if (outcome.refusal().isEmpty()) {
+            // action-bar: deepcharter.pod.sonar.burst_held deepcharter.pod.sonar.burst_nobody
+            player.sendOverlayMessage(Component.translatable(
+                    outcome.stunned() > 0 ? "deepcharter.pod.sonar.burst_held" : "deepcharter.pod.sonar.burst_nobody",
+                    SonarBurstTuning.DEFAULT.stunBlocks()));
+        } else if (outcome.refusal().get() == Refusal.CHARGING) {
+            long left = readyAt(pod) - pod.level().getGameTime();
+            player.sendOverlayMessage(Component.translatable(
+                    "deepcharter.pod.sonar.burst_charging", Math.ceilDiv(left, TICKS_PER_SECOND)));
+        } else {
+            // action-bar: deepcharter.pod.sonar.burst_no_part deepcharter.pod.sonar.no_power
+            // action-bar: deepcharter.pod.sonar.burst_low_power
+            player.sendOverlayMessage(Component.translatable(outcome.refusal().get().key));
+        }
     }
 
     /**
      * Server only. Bursts from {@code pod}, or says why not: it needs the part, power, a tank that can pay and stay
      * above its reserve, and the wait since the last one to be over. The ping's own wait does not matter to it.
      */
-    public static Optional<Refusal> burst(PodEntity pod) {
+    public static Outcome burst(PodEntity pod) {
         if (!(pod.level() instanceof ServerLevel level)) {
             throw new IllegalStateException("a burst is made on the server");
         }
         SonarBurstTuning tuning = SonarBurstTuning.DEFAULT;
         if (!fitted(pod)) {
-            return Optional.of(Refusal.NO_PART);
+            return Outcome.refused(Refusal.NO_PART);
         }
         if (!PodEvents.isPowered(pod)) {
-            return Optional.of(Refusal.NO_POWER);
+            return Outcome.refused(Refusal.NO_POWER);
         }
         long now = level.getGameTime();
         if (now < readyAt(pod)) {
-            return Optional.of(Refusal.CHARGING);
+            return Outcome.refused(Refusal.CHARGING);
         }
         float reserve = PodTuning.DEFAULT.fuel().urgentFuelPercent();
         float cost = tuning.powerLitres()
                 / PodStats.of(pod).tankLitres()
                 * PodTuning.DEFAULT.shell().fullFuel();
         if (pod.fuel() - cost < reserve) {
-            return Optional.of(Refusal.LOW_POWER);
+            return Outcome.refused(Refusal.LOW_POWER);
         }
         PodFuel.drain(pod, tuning.powerLitres(), reserve);
         pod.setAttached(READY_AT, Versioned.of(now + tuning.cooldownTicks()));
@@ -133,8 +161,8 @@ public final class PodSonarBurst {
                 1f);
         SonarPing burst = new SonarPing(pod, level, pod.position(), tuning.stunBlocks(), tuning.noiseBlocks());
         // Those it stuns first, so that none of them starts for the noise.
-        BURST.invoker().onBurst(burst);
+        int stunned = BURST.invoker().onBurst(burst);
         SonarEvents.PINGED.invoker().onPinged(burst);
-        return Optional.empty();
+        return new Outcome(Optional.empty(), stunned);
     }
 }

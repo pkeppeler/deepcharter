@@ -37,7 +37,8 @@ import net.minecraft.world.level.Level;
  */
 public final class DrifterAlarm {
     public static final int VERSION = 1;
-    private static final int LATTICE = 5;
+    /** The layer whose alarm is the Listeners', where they live. */
+    public static final int LATTICE = 5;
     /** Ticks in a second, for the line the pilot reads. */
     private static final int TICKS_PER_SECOND = 20;
 
