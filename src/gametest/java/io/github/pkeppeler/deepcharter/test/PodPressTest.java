@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,6 +41,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -421,6 +423,54 @@ public class PodPressTest {
                 .thenSucceed();
     }
 
+    /** With no other room, a stack of plain brick in the off hand is filled up. */
+    @GameTest(maxTicks = 200)
+    public void theOffHandsStackTakesWhatFitsOnIt(GameTestHelper helper) {
+        Rig rig = rig(helper, PodRegistry.POD, 1, FULL_HOPPER, RACK);
+        fillPack(rig.pilot());
+        rig.pilot().player().getInventory().setItem(Inventory.SLOT_OFFHAND, new ItemStack(SlagBrick.item(), 64 - 4));
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(
+                        () -> expect(helper, press(helper, rig, rig.pilot()).isEmpty(), "the off hand has room"))
+                .thenIdle((BATCH + 2) * EACH)
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            packed(rig.pilot()) == 64 && rig.spoil() == FULL_HOPPER - 4 * PRICE,
+                            "4 bricks to the off hand: %s there, %s spoil",
+                            packed(rig.pilot()),
+                            rig.spoil());
+                    said(helper, rig.pilot(), Component.translatable("deepcharter.pod.press.done_full", 4, 4));
+                })
+                .thenSucceed();
+    }
+
+    /** The dead keep their seat for a while, with an emptied pack that respawning throws away. */
+    @GameTest(maxTicks = 300)
+    public void deathInTheSeatEndsTheBatch(GameTestHelper helper) {
+        Rig rig = rig(helper, PodRegistry.POD, 1, FULL_HOPPER, RACK);
+        ServerPlayer pilot = rig.pilot().player();
+        int after = FULL_HOPPER - 2 * PRICE;
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(
+                        () -> expect(helper, press(helper, rig, rig.pilot()).isEmpty(), "the pack has room"))
+                .thenWaitUntil(() -> expect(helper, rig.spoil() == after, "%s spoil of %s", rig.spoil(), after))
+                .thenExecute(() -> {
+                    pilot.kill(helper.getLevel());
+                    expect(helper, pilot.getVehicle() == rig.pod(), "the dead pilot should still be seated");
+                })
+                .thenIdle(3 * EACH)
+                .thenExecute(() -> expect(
+                        helper,
+                        rig.spoil() == after && !PodPress.of(rig.pod()).working(),
+                        "the press went on for a dead pilot: %s spoil, not %s",
+                        rig.spoil(),
+                        after))
+                .thenSucceed();
+    }
+
     /** A rider who leaves the charter while seated may not use its stores any more. */
     @GameTest(maxTicks = 300)
     public void leavingTheCharterEndsTheBatch(GameTestHelper helper) {
@@ -536,8 +586,6 @@ public class PodPressTest {
     public void theLineAtLavaNamesNoPressThatWouldRefuse(GameTestHelper helper) {
         Rig rig = rig(helper, PodRegistry.PROSPECTOR, 2, FULL_HOPPER, 0);
         ServerPlayer pilot = rig.pilot().player();
-        String fix = Component.translatable("deepcharter.pod.lining.out_press", Component.keybind("key.inventory"))
-                .getString();
         helper.startSequence()
                 .thenIdle(SETTLE)
                 .thenExecute(() -> {
@@ -548,7 +596,7 @@ public class PodPressTest {
                 })
                 .thenIdle(3)
                 .thenExecute(() -> {
-                    expectNoFix(helper, rig, fix, 1);
+                    expectSentToTown(helper, rig, 1);
                     PodTowing.detach(rig.pod());
                     Optional<CharterRefusal> refused =
                             Charters.leave(helper.getLevel().getServer(), pilot.getUUID());
@@ -557,18 +605,22 @@ public class PodPressTest {
                     PodLining.toggle(pilot);
                 })
                 .thenIdle(3)
-                .thenExecute(() -> expectNoFix(helper, rig, fix, 2))
+                .thenExecute(() -> expectSentToTown(helper, rig, 2))
                 .thenSucceed();
     }
 
-    private static void expectNoFix(GameTestHelper helper, Rig rig, String fix, int lines) {
+    /** The lining key has said {@code lines} lines, each of them about town: with the Brickworks awake or not. */
+    private static void expectSentToTown(GameTestHelper helper, Rig rig, int lines) {
+        List<String> town = Stream.of("deepcharter.pod.lining.out", "deepcharter.pod.lining.out_shut")
+                .map(key -> Component.translatable(key).getString())
+                .toList();
         List<String> said = rig.pilot().actionBarMessages().stream()
                 .map(Component::getString)
                 .toList();
         expect(
                 helper,
-                said.size() == lines && !said.contains(fix),
-                "the lining key said %s, not %s lines",
+                said.size() == lines && town.containsAll(said),
+                "the lining key said %s, not %s lines about town",
                 said,
                 lines);
     }

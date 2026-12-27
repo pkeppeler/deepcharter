@@ -85,7 +85,7 @@ public final class PodPress {
         /** No press that works, for want of the part or of a chassis or charter it counts for. */
         NO_PRESS,
         NO_HOPPER,
-        /** Whoever works it is not aboard. */
+        /** Whoever works it is not aboard, or is dead in the seat. */
         NOT_ABOARD,
         /** Whoever works it may not use the pod: they left its charter while they sat in it. */
         NOT_YOURS,
@@ -179,7 +179,8 @@ public final class PodPress {
         if (!PodLining.hasHopper(pod)) {
             return Optional.of(Halt.NO_HOPPER);
         }
-        if (player.getVehicle() != pod) {
+        // The dead keep their seat until they respawn, and what the press put in their pack would go with them.
+        if (player.getVehicle() != pod || !player.isAlive()) {
             return Optional.of(Halt.NOT_ABOARD);
         }
         if (!PodLining.mayUseStores(pod, player)) {

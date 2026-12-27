@@ -4900,7 +4900,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **The part.** The upgrade terminal sells the brick press (`brick_press`) for $1,000 to any pod with a spoil hopper, a Mole included. A rescue tug takes none. Its button stands beside the rack on the pod screen. It says how many bricks a press makes now: a batch of 8 out of 16 spoil in 3.2 seconds, or fewer when the spoil or the room is short, at the processor's price of 2 spoil a brick. Bricks go to the rack, then to the pack of whoever works the press.
 
-**Worked by hand.** Nothing but the button starts a batch, and one press is one batch. The pod has to stand still, with somebody aboard who may use it. Driving, drilling, lining, a fall or a shove, leaving the pod or its charter, an empty tank and a wreck each end the batch, and so does a full rack with a full pack. The line says why, and what was not pressed stays spoil. A pod on a tow cable presses nothing. So a pilot still thinks about bricks, as the fuel slot makes them think about fuel (#2254).
+**Worked by hand.** Nothing but the button starts a batch, and one press is one batch. The pod has to stand still, with somebody aboard who may use it. Driving, drilling, lining, a fall or a shove, leaving the pod or its charter, death in the seat, an empty tank and a wreck each end the batch, and so does a full rack with a full pack. The line says why, and what was not pressed stays spoil. A pod on a tow cable presses nothing. So a pilot still thinks about bricks, as the fuel slot makes them think about fuel (#2254).
 
 **A batch of 8 (A).** Three fill a stock rack and four empty a full hopper. A single brick a press would be clicking, and a whole hopper is 13 seconds with no way to stop but to drive.
 
