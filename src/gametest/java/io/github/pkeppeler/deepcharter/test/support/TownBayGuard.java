@@ -50,9 +50,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>A pod is its test's when it was added to the world while the test ticked. A Mole the hangar issued at the end of a
  * tick is the test's that joined its owner. One that is neither stops the run, as {@link WorldDataGuard} does, because
- * no test can be named. The founding Mole belongs to the bay and is left alone. The world's hangar counts as founded from
- * the start ({@link #found}): the first hire of a run would else be issued that Mole, which hides one leak per run, a
- * different one in each order. In a bay that is not loaded there is no pod to find, and looking loads nothing.
+ * no test can be named. The founding Mole belongs to the bay and is left alone. The world's hangar counts as founded
+ * from the start ({@link #found}): the first hire of a run would else be issued that Mole, which hides one leak per
+ * run, a different one in each order. In a bay that is not loaded there is no pod to find, and looking loads nothing.
  */
 public final class TownBayGuard implements ModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger(TownBayGuard.class);
