@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.creature.FootGrips;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.layer.LatticeCrystalBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -241,6 +242,16 @@ public class LatticeTest {
             expect(helper, thread[1] > 0, "no thread of the Switchboard shows from the Singing Halls");
             helper.succeed();
         });
+    }
+
+    /** {@code isGrown} compares with one state, so a second property on the crystal would make it miss the others. */
+    @GameTest
+    public void isGrownKnowsEveryStateOfTheCrystal(GameTestHelper helper) {
+        for (BlockState state : LayerBlocks.LATTICE_CRYSTAL.getStateDefinition().getPossibleStates()) {
+            boolean grown = state.getValue(LatticeCrystalBlock.GROWN);
+            expect(helper, LatticeCrystalBlock.isGrown(state) == grown, "%s: isGrown says %s", state, !grown);
+        }
+        helper.succeed();
     }
 
     /**

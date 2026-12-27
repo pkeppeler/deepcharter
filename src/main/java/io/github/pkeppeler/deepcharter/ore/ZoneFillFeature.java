@@ -103,7 +103,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
         int firstX = origin.getX() >> 4 << 4;
         int firstZ = origin.getZ() >> 4 << 4;
         // The chunk itself, not the region: a block lookup through the region costs several times as much, and this
-        // reads every block of a zone of the layer. The chunk's own writes keep its heightmaps and light sources.
+        // reads every block of a zone of the layer. ChunkWrites keeps its heightmaps.
         ChunkAccess chunk = level.getChunk(origin);
         boolean placed = false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();

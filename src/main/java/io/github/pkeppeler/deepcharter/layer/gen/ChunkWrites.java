@@ -40,6 +40,8 @@ public final class ChunkWrites {
             chunk.getSection(chunk.getSectionIndex(y)).setBlockState(x, y & 15, z, state, false);
         } else {
             chunk.setBlockState(pos.set(firstX + x, y, firstZ + z), state, Block.UPDATE_CLIENTS);
+            // It may have lowered a heightmap, so the column's later writes go this way too.
+            below[x * 16 + z] = Integer.MIN_VALUE;
         }
     }
 

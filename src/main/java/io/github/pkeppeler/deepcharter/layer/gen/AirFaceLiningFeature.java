@@ -131,7 +131,8 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
         // A lining of the rock as itself changes no rock, only what it seals.
         boolean sealsOnly = rock == lining;
         ChunkWrites writes = new ChunkWrites(chunk);
-        OpenCells open = OpenCells.read(level, chunk, low, high, sealReach);
+        // Read at the first block that asks: a chunk of a band that is mostly open can hold none.
+        @Nullable OpenCells open = null;
         boolean placed = false;
         for (int index = chunk.getSectionIndex(low); index <= chunk.getSectionIndex(high); index++) {
             LevelChunkSection section = chunk.getSection(index);
@@ -146,6 +147,9 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
                         boolean seal = seals(state);
                         if (!seal && (sealsOnly || !state.is(rock))) {
                             continue;
+                        }
+                        if (open == null) {
+                            open = OpenCells.read(level, chunk, low, high, sealReach);
                         }
                         if (open.near(x, y, z, depth)) {
                             writes.set(x, y, z, lined);
