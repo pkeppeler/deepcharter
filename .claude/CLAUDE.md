@@ -22,10 +22,6 @@ This file holds only what is specific to Deep Charter. Where it conflicts with t
 - **Code, test, evidence-scenario or tool work loads the `deepcharter-conventions` skill first.** It holds the M2 rules and the toolchain commands.
 - Settled decisions are in [docs/SPEC.md](../docs/SPEC.md).
 
-## Java Toolchain
-
-In the `deepcharter-conventions` skill, under Agent Toolchain.
-
 ## Ask the user only for
 
 - publishing to Modrinth

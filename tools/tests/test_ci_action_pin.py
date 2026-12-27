@@ -1,8 +1,5 @@
-"""Every CI job runs merge-main from one pinned commit, and the pin does not lag main (#1284, ADR 0298).
-
-The pinned copy of the action and of what it runs must equal origin/main's, whole-line comments and blank lines aside. The
-comparison is with main, not with this tree, so a branch that changes the action passes on the old pin: CI tests it with main's
-reviewed copy. Once that lands, this fails everywhere until the pin is moved."""
+"""Every CI job runs merge-main from one pinned commit of main, and the pin does not lag the main this tree is built on
+(#1284; ADR 0298 says what is compared and why)."""
 import re
 import subprocess
 import tempfile
@@ -65,29 +62,57 @@ def have(root: Path, commit: str) -> None:
     """Fetches the commit when the checkout lacks it, as a shallow one may."""
     if git(root, "cat-file", "-e", f"{commit}^{{commit}}").returncode == 0:
         return
-    shallow = need(root, "rev-parse", "--is-shallow-repository").strip() == "true"
     # --depth on a complete clone would make it shallow; FETCH_HEAD is left alone, since a running merge tool reads it.
-    need(root, "fetch", "--no-tags", "--no-write-fetch-head", *(["--depth=1"] if shallow else []), "origin", commit)
+    need(root, "fetch", "--no-tags", "--no-write-fetch-head", *(["--depth=1"] if is_shallow(root) else []), "origin", commit)
 
 
-def code(root: Path, commit: str, path: str) -> list[str] | None:
-    """The file's lines at the commit without whole-line comments and blank lines, or None when it has no such file."""
-    if not need(root, "ls-tree", commit, "--", path):
+def is_shallow(root: Path) -> bool:
+    return need(root, "rev-parse", "--is-shallow-repository").strip() == "true"
+
+
+def code(root: Path, commit: str, path: str) -> tuple[str, list[str]] | None:
+    """The file's mode and its lines at the commit, or None when it has no such file. After line 1, which may be a shebang,
+    whole-line comments and blank lines are left out."""
+    entry = need(root, "ls-tree", commit, "--", path)
+    if not entry:
         return None
     lines = need(root, "show", f"{commit}:{path}").splitlines()
-    return [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
+    kept = [line for line in lines[1:] if line.strip() and not line.lstrip().startswith("#")]
+    return entry.split()[0], lines[:1] + kept
+
+
+def built_on(root: Path, main: str) -> str:
+    """The commit of main that HEAD is built on, or main itself where a shallow checkout has no merge base."""
+    done = git(root, "merge-base", "HEAD", main)
+    if done.returncode == 0:
+        return done.stdout.strip()
+    if is_shallow(root):
+        return main
+    raise CannotRun(f"HEAD and {main} have no merge base: {done.stderr.strip()}")
 
 
 def lagging(root: Path, pin: str, main: str = "origin/main") -> list[str]:
-    """The files the action runs that differ between the pinned commit and main."""
+    """The files the action runs that differ between the pinned commit and the main HEAD is built on."""
     have(root, pin)
-    need(root, "rev-parse", "--verify", f"{main}^{{commit}}")
+    base = built_on(root, main)
     paths = set()
-    for commit in (pin, main):
+    for commit in (pin, base):
         paths.update(need(root, "ls-tree", "-r", "--name-only", commit, "--", ACTION_DIR).splitlines())
         for name in ("action.yml", "action.yaml"):
-            paths.update(LOADED.findall("\n".join(code(root, commit, f"{ACTION_DIR}/{name}") or [])))
-    return sorted(path for path in paths if code(root, pin, path) != code(root, main, path))
+            found = code(root, commit, f"{ACTION_DIR}/{name}")
+            paths.update(LOADED.findall("\n".join(found[1] if found else [])))
+    return sorted(path for path in paths if code(root, pin, path) != code(root, base, path))
+
+
+def off_main(root: Path, pin: str, main: str = "origin/main") -> bool:
+    """Whether the pin is not a commit of main. A shallow checkout cannot tell, and reads as on main."""
+    have(root, pin)
+    if is_shallow(root):
+        return False
+    done = git(root, "merge-base", "--is-ancestor", pin, main)
+    if done.returncode > 1:
+        raise CannotRun(f"`git merge-base --is-ancestor {pin} {main}` failed: {done.stderr.strip()}")
+    return done.returncode == 1
 
 
 class PinTest(unittest.TestCase):
@@ -98,16 +123,24 @@ class PinTest(unittest.TestCase):
         pin, wrong = pin_of(REPO)
         self.assertIsNotNone(pin, wrong)
         try:
-            found = lagging(REPO, pin)
+            found, stray = lagging(REPO, pin), off_main(REPO, pin)
         except CannotRun as error:
-            self.fail(f"COULD NOT CHECK the merge-main pin, which needs commit {pin} and origin/main: {error}")
-        self.assertEqual(
-            [],
-            found,
-            f"the merge-main pin {pin} lags main in the files above, so CI does not run main's copy. If this branch is behind main, "
-            "merge origin/main. Otherwise repin, in a PR of its own: in every `uses:` of merge-main under .github/workflows, put the "
-            "sha of `git rev-parse origin/main` and today's date in `# main@<date>`.",
+            self.fail(f"COULD NOT CHECK the merge-main pin {pin}. Run `git fetch origin main`, then this again. {error}")
+        repin = (
+            "Run `git fetch origin main`. If it still fails, repin in a PR of its own: in every `uses:` of merge-main under "
+            ".github/workflows, put the sha of `git rev-parse origin/main` and today's date in `# main@<date>`."
         )
+        self.assertFalse(stray, f"the merge-main pin {pin} is not a commit of origin/main. {repin}")
+        self.assertEqual([], found, f"the merge-main pin {pin} lags main in the files above. {repin}")
+
+    def test_the_scan_sees_all_the_action_runs(self):
+        action = (REPO / ACTION_DIR / "action.yml").read_text()
+        self.assertEqual(["tools/ci-merge-main.sh"], LOADED.findall(action), "LOADED must see every script the action runs")
+        script = "\n".join(
+            line for line in (REPO / "tools/ci-merge-main.sh").read_text().splitlines() if not line.lstrip().startswith("#")
+        )
+        self.assertEqual({"tools/ci-merge-main.sh"}, set(re.findall(r"tools/[\w./-]+\.(?:sh|py)\b", script)))
+        self.assertNotRegex(script, r"(?m)^\s*(source|\.)\s", "the pin check does not follow a sourced file")
 
 
 class ScanTest(unittest.TestCase):
@@ -135,7 +168,7 @@ class ScanTest(unittest.TestCase):
         return need(self.root, "rev-parse", "HEAD").strip()
 
     def test_a_comment_or_an_unloaded_file_is_no_lag(self):
-        self.write("tools/merge.sh", "# why\n\ngit merge\n")
+        self.write("tools/merge.sh", "git merge\n# why\n\n")
         self.write("tools/other.sh", "echo\n")
         self.commit()
         self.assertEqual([], lagging(self.root, self.pin, "main"))
@@ -145,6 +178,34 @@ class ScanTest(unittest.TestCase):
         self.write(f"{ACTION_DIR}/extra.sh", "echo\n")
         self.commit()
         self.assertEqual([f"{ACTION_DIR}/extra.sh", "tools/merge.sh"], lagging(self.root, self.pin, "main"))
+
+    def test_a_changed_shebang_and_a_changed_mode_are_lag(self):
+        self.write("tools/merge.sh", "#!/bin/sh\ngit merge\n")
+        before = self.commit()
+        self.write("tools/merge.sh", "#!/bin/bash\ngit merge\n")
+        self.commit()
+        self.assertEqual(["tools/merge.sh"], lagging(self.root, before, "main"))
+        before = need(self.root, "rev-parse", "HEAD").strip()
+        (self.root / "tools/merge.sh").chmod(0o755)
+        self.commit()
+        self.assertEqual(["tools/merge.sh"], lagging(self.root, before, "main"))
+
+    def test_a_branch_lags_only_once_it_holds_mains_change(self):
+        need(self.root, "branch", "topic")
+        self.write("tools/merge.sh", "git merge --ff\n")
+        self.commit()
+        need(self.root, "checkout", "-q", "topic")
+        self.assertEqual([], lagging(self.root, self.pin, "main"))
+        need(self.root, "merge", "-q", "--ff-only", "main")
+        self.assertEqual(["tools/merge.sh"], lagging(self.root, self.pin, "main"))
+
+    def test_a_pin_that_is_not_on_main_is_named(self):
+        need(self.root, "checkout", "-q", "-b", "side")
+        self.write("tools/other.sh", "echo\n")
+        side = self.commit()
+        need(self.root, "checkout", "-q", "main")
+        self.assertTrue(off_main(self.root, side, "main"))
+        self.assertFalse(off_main(self.root, self.pin, "main"))
 
     def test_a_shallow_clone_fetches_the_pinned_commit(self):
         self.write("tools/merge.sh", "git merge --ff\n")

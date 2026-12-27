@@ -9,13 +9,14 @@ CI runs the `merge-main` action and `tools/ci-merge-main.sh` from outside the PR
 ## Decision
 
 - Every use names one full commit SHA of main, with a `# main@<date>` comment.
-- `tools/tests/test_ci_action_pin.py` fails when the pinned commit's copy of the action and of what it loads differs from `origin/main`'s, whole-line comments and blank lines aside.
-- The comparison is with main, not with the tree under test. A PR that changes the action therefore passes on the old pin and runs main's reviewed copy.
+- `tools/tests/test_ci_action_pin.py` fails when the pinned commit's copy of the action and of what it loads differs, in content or mode, from the copy at `git merge-base HEAD origin/main`. Whole-line comments and blank lines after line 1 are left out. A shallow checkout without a merge base compares with `origin/main`.
+- The comparison is with the main the tree is built on, not with the tree. A PR that changes the action therefore passes on the old pin and runs main's reviewed copy. A branch without a landed change stays green, and a stale local `origin/main` does not read as lag.
+- A clone that is not shallow also requires the pin to be an ancestor of `origin/main`.
 
 ## Consequences
 
 - A change to the action is not run by CI until the pin moves. Its own tests are `tools/tests/ci-merge-main.test.sh`.
-- Once such a change lands, `tool-tests` is red on every head, and the pre-push hook refuses, until a PR of its own moves the pin. That PR's CI is the first to run the new copy. Land it at once (`tools/merge-batch.sh --solo`).
+- Once such a change lands, every head that holds it (each batch, and CI after it merges main) fails `tool-tests`, and the pre-push hook refuses it, until a PR of its own moves the pin. That PR's CI is the first to run the new copy. Land it at once (`tools/merge-batch.sh --solo <reason> <n>`).
 - The test needs the pinned commit and `origin/main`. A shallow clone fetches the commit; with neither available the test fails and says it could not check.
 
 ## Rejected
