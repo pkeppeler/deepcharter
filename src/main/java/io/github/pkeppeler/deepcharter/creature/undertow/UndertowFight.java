@@ -423,7 +423,7 @@ final class UndertowFight {
         }
         List<UUID> order = List.copyOf(passed);
         Optional<PodEntity> pod = pods.stream()
-                .min(Comparator.comparing((PodEntity one) -> order.indexOf(one.getUUID()))
+                .min(Comparator.comparingInt((PodEntity one) -> order.indexOf(one.getUUID()))
                         .thenComparing(one -> !one.drilling())
                         .thenComparing(nearest));
         hunted = pod.map(Entity::getUUID).orElse(null);
