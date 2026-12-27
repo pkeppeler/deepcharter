@@ -10,16 +10,20 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -32,7 +36,7 @@ public class PodDrillLitScenario extends EvidenceScenario {
     private static final int X = 4000;
     private static final int Z = 4000;
     private static final int FLOOR_Y = LIVE_GAUGES_FLOOR_Y;
-    private static final int SLABS = 3;
+    private static final int SLABS = 4;
     private static final int TICKS_PER_FRAME = 6;
     private static final int MAX_TICKS = 1500;
     private static final int END_FRAMES = 6;
@@ -40,6 +44,9 @@ public class PodDrillLitScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 80;
 
     private static final float LOOK_DOWN = 55f;
+    private static final double CAMERA_UP = 5;
+    private static final double CAMERA_BACK = 3.5;
+    private static final float CAMERA_PITCH = 55f;
 
     @Override
     protected String name() {
@@ -78,11 +85,11 @@ public class PodDrillLitScenario extends EvidenceScenario {
                             && client.player.getVehicle() instanceof PodEntity
                             && TestLayers.clientIsIn(client, 1));
             context.runOnClient(client -> {
-                client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                ClientSession.player(client).setXRot(LOOK_DOWN);
+                client.options.setCameraType(CameraType.FIRST_PERSON);
+                watch(client);
             });
             context.waitTicks(SETTLE_TICKS); // tick-wait: first frame is tinted until the mount fade ends
-            // The README shows this GIF, so no popup or readout covers the drill. The client stops with the test.
+            // The README shows this GIF, so no popup or readout covers the drill.
             setHudHidden(context, true);
             frame(context);
 
@@ -111,12 +118,28 @@ public class PodDrillLitScenario extends EvidenceScenario {
         }
     }
 
+    /**
+     * The view from beside the bore, which stays put while the pod sinks out of sight. The player stays in the pod, so
+     * the sprint key still drills.
+     */
+    private static void watch(Minecraft client) {
+        ArmorStand camera = new ArmorStand(EntityTypes.ARMOR_STAND, Objects.requireNonNull(client.level));
+        camera.setInvisible(true);
+        // Night vision goes with the entity the view is from.
+        camera.forceAddEffect(
+                new MobEffectInstance(MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION), null);
+        camera.snapTo(X, FLOOR_Y + CAMERA_UP - camera.getEyeHeight(), Z - CAMERA_BACK, 0, CAMERA_PITCH);
+        camera.setYHeadRot(0);
+        camera.yHeadRotO = 0;
+        client.setCameraEntity(camera);
+    }
+
     private static double podY(ClientGameTestContext context) {
         return context.computeOnClient(
                 client -> TestEntities.vehicle(ClientSession.player(client)).getY());
     }
 
-    /** Slabs of the layer's rock under the pod with ore in the column it drills, an open room above, and glowstone on the walls. */
+    /** Slabs of the layer's rock under the pod with ore in the column it drills, and an open room above. */
     private static void buildBoreRoom(ServerLevel level) {
         Block rock = LayerBlocks.groundOf(level, FLOOR_Y);
         RoomCarver.carve(level, X - 5, X + 5, FLOOR_Y - SLABS - 3, FLOOR_Y - 1, Z - 5, Z + 5, rock);
@@ -133,12 +156,6 @@ public class PodDrillLitScenario extends EvidenceScenario {
             OreBlock ore = (OreBlock) BuiltInRegistries.BLOCK.getValue(ores[i].blockId());
             level.setBlock(new BlockPos(X, FLOOR_Y - 1 - i, Z), ore.in(rock.defaultBlockState()), 3);
             level.setBlock(new BlockPos(X + 1 + i % 2, FLOOR_Y - 1 - i, Z - 1), ore.in(rock.defaultBlockState()), 3);
-        }
-        for (BlockPos lamp : new BlockPos[] {
-            new BlockPos(X + 5, FLOOR_Y + 2, Z), new BlockPos(X - 5, FLOOR_Y + 2, Z),
-            new BlockPos(X, FLOOR_Y + 2, Z + 5), new BlockPos(X, FLOOR_Y + 2, Z - 5)
-        }) {
-            level.setBlock(lamp, Blocks.GLOWSTONE.defaultBlockState(), 3);
         }
     }
 }

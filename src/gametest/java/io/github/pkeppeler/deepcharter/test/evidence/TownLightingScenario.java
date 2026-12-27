@@ -87,6 +87,7 @@ public class TownLightingScenario extends EvidenceScenario {
                         context.runOnClient(client -> client.particleEngine.clearParticles());
                         screenshot(context, "town-from-outside-the-gate-lit");
                         look(context, singleplayer, above, aboveAim);
+                        context.runOnClient(client -> client.particleEngine.clearParticles());
                         screenshot(context, "town-from-above-lit");
                         look(context, singleplayer, atBreaker, breakerAim);
                         screenshot(context, "breaker-and-fuse-box-lit");

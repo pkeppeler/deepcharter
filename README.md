@@ -1,6 +1,6 @@
 # Deep Charter
 
-![One pod tows another on a cable](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/hero.gif?raw=true)
+![The town of Prosperity with its lamps on, seen from outside the gate](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/town-lit.png?raw=true)
 
 **Dig down. Sell what you find. Go deeper.**
 
@@ -38,9 +38,9 @@ The tour follows a new player's first run.
 
 ### 1. The road
 
-![A new player's first sight of the road head in the dark](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/road.png?raw=true)
+![The Haul Road at night, the town far ahead](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/road.png?raw=true)
 
-You wake in the dark on the Haul Road, outside a mining town called Prosperity. One terminal is lit. Sign on there, or join your friends' charter. Lamps light down the road as you walk. A broken-down hauler holds a lamp, a full fuel can and a fuse. Whoever worked here left in a hurry. You can also report straight to town.
+You wake in the dark on the Haul Road, outside a mining town called Prosperity. One terminal is lit. Sign on there, or join your friends' charter. Lamps light down the road as you walk. A broken-down hauler holds a lamp, a full fuel can and, while the town is still dark, a fuse. Whoever worked here left in a hurry. You can also report straight to town.
 
 ### 2. Your first pod
 
@@ -52,11 +52,11 @@ At a dead dig site your Mole waits, dented and nearly dry. It is yours, and it i
 
 ![A pod drills down toward ore](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/drilling.gif?raw=true)
 
-Press sprint to drill down, or drive into a wall to drill sideways. Ore goes into the cargo bay. A heavy load cuts your lift. Fuel drains while anyone is aboard, faster when you drill. A dry pod goes dark and stays where it is, so turn for home in time. A bar along the top of the screen shows fuel, hull, load, depth and heat. (This picture uses night vision.)
+Standing still, hold sprint to drill down, or drive into a wall to drill sideways. Ore goes into the cargo bay. A heavy load cuts your lift. Fuel drains while anyone is aboard, faster when you drill. A dry pod loses power, and drops if it was flying. It waits there until someone brings fuel or tows it. A can of fuel or a lump of coal wakes it. In the pilot's seat, a bar along the top of the screen shows fuel, hull, load, depth and heat. (This picture uses night vision.)
 
 ### 4. Light the town
 
-![The town of Prosperity with its lamps on](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/town-lit.png?raw=true)
+![Prosperity from above with its lamps on](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/town-street.png?raw=true)
 
 Drive on to town. It is dark and its machines are dead. Put the fuse in the breaker at the west gate. The lamps come on outward from the gate, and the fuel pump, ore processor, upgrade terminal, repair station and hangar start. One player does this once, for every charter in the world.
 
@@ -64,11 +64,11 @@ Drive on to town. It is dark and its machines are dead. Put the fuse in the brea
 
 ![The pod screen with ore in the hold](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/ore-cargo.png?raw=true)
 
-Park by the ore processor and sell. The money goes to your charter's account. Mend the hull at the repair station and buy fuel at the pump.
+Park by the ore processor and sell. The money goes to your charter's account. Mend the hull at the repair station and buy fuel at the pump. Other buildings, the Company Store too, stay shut until you find their own fuse.
 
 ![The upgrade terminal listing parts and prices](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/upgrade-terminal.png?raw=true)
 
-The upgrade terminal sells every part of your pod. Each row says what the part does and what the next tier gains. Buy a scanner first: any four ores pay for it.
+The upgrade terminal sells your pod's parts, except a few you earn from finds. Each row says what the part does and what the next tier gains. Buy a scanner first: your first load of ore pays for it.
 
 ![The drill on the front of a Mole changes as better drills are bought](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-cutter-swap.gif?raw=true)
 
@@ -80,25 +80,25 @@ Better parts show on the pod. Each pod also wears its own paint, so a crew can t
 
 ![The full screen map: the rock the pod has scanned so far, and the scan it sees now](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/scanner-map.png?raw=true)
 
-The scanner draws a side view of the rock around your pod. Better scanners see farther and show hazards, such as lava and gas. Press M in a pod to see the map full screen. It keeps what you have scanned before.
+The scanner draws a side view of the rock around your pod. Better scanners see farther and show hazards, such as lava and gas. With a scanner, press M in a pod to see its scan full screen. The Map memory part keeps everything you have explored, and further map parts add the views shown here.
 
 ### 7. Deeper
 
-The first layer teaches the loop. Below it are collapsed mine levels, then the Fungal Hollows, then the Drowned Deep. Each layer has a floor of hard crust that any drill can get through, slowly and at a cost to the hull. Somewhere on the way you find wrecks that become better pods.
+The first layer teaches the loop. Below it are collapsed mine levels, then the Fungal Hollows, then the Drowned Deep. Hard crust divides the layers. Any pod drill gets through, slowly and at a cost to the hull. Only the bottom of the last layer stays shut. Outposts you build underground sell fuel and buy ore. Somewhere on the way you find wrecks that become better pods. Bigger pods have seats for a navigator and an operator, so a crew can ride together.
 
 ![A pod sits in lava with its hull glowing like hot metal](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-hot-hull.png?raw=true)
 
 Lava burns a pod's hull. At zero the pod is a wreck. You can line a shaft with slag brick to keep lava out, or buy parts that soak the heat. Gas pockets look like plain stone and burst when you drill them. A sounder part warns you.
 
-A wrecked or dry pod is not lost. A friend can tow it home with a cable, as in the picture at the top. Playing alone, you can hire a rescue tug at the hangar, on credit if you must.
+A wrecked or dry pod is not lost. A friend can tow it home with a cable. Playing alone, you can hire a rescue tug at the hangar, on credit if you must.
 
 ![A tall black figure stands at the edge of a pod's light](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/reacher.png?raw=true)
 
-You are not alone down there. A lampless figure waits in the dark. It can take hold of a pod with no lights and drain its fuel. Buy lights. Brass drones click over ore and take samples from your hold.
+You are not alone down there. Lampless figures, the Retained, walk to dark pods and drain their fuel. Lights keep them off, but do not free a pod they already hold. Drilling does. Brass drones click over ore and take samples from your hold.
 
 ![A huge cavern of the Fungal Hollows with glowing mushrooms](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/hollows-garden.png?raw=true)
 
-The surface and the layers are one tall world. The Fungal Hollows are huge caverns lit only by cold glowing mushrooms. (This picture uses night vision.) The Drowned Deep under them is flooded with still, black water. Down there your suit has only a few minutes of air and cooling on foot.
+The surface and the layers are one tall world. The Fungal Hollows are huge caverns lit only by cold glowing mushrooms. (This picture uses night vision.) The Drowned Deep under them is flooded with still, black water. Down there a stock suit lasts about a minute on foot, less under water. The pod needs a better hull too, or it leaks.
 
 The repair station and the Company Store sell tools for when things go wrong, from flares and blasting charges to tow cables. Press H for the Employee Handbook. It gains pages as you do things, and one line on screen says what to do next.
 

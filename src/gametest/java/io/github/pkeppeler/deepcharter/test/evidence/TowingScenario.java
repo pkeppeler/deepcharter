@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
@@ -24,10 +25,10 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Team;
 
 /**
- * Evidence scenario "m2-towing": the real client watches from the side while a mock pilot drives a pod with another pod
- * on a cable behind it across a stone slab, then drills straight down. The cable is drawn between the two pods, and the
- * cable message hidden. The pods carry no name labels, because the README shows this GIF. The slab's east face is open
- * beside the bore, so the towed pod can be seen following the tower into the shaft.
+ * Evidence scenario "m2-towing": the real client watches from the side while a mock pilot drives a pod with another pod on a
+ * cable behind it across a stone slab, then drills straight down. The pods are named TOWER and TOWED, the cable is drawn between
+ * them, and the cable message stays on the bar. The slab's east face is open beside the bore, so the towed pod can be seen
+ * following the tower into the shaft.
  */
 public class TowingScenario extends EvidenceScenario {
     private static final int X = 900;
@@ -76,8 +77,6 @@ public class TowingScenario extends EvidenceScenario {
             ClientWait.overworldEntityTicking(context, two.server(), TOWER_AT, TOWED_AT);
             two.server().runOnServer(server -> tower[0] = setUp(server.overworld(), two));
             context.waitTicks(CHAT_FADE_TICKS);
-            // The README shows this GIF, so no readout or message covers the pods.
-            setHudHidden(context, true);
             look(context, two);
 
             double startY = towerY(two, tower[0]);
@@ -113,12 +112,10 @@ public class TowingScenario extends EvidenceScenario {
                 look(context, two);
             }
             still(context, two, "towed-pod-in-the-shaft");
-        } finally {
-            setHudHidden(context, false);
         }
     }
 
-    /** One frame with no toast over the pods. */
+    /** One frame with the cable message on the bar and no toast or chat line over the pods. */
     private void look(ClientGameTestContext context, TwoPlayerServer two) {
         clean(context, two);
         frame(context);
@@ -129,14 +126,17 @@ public class TowingScenario extends EvidenceScenario {
         screenshot(context, name);
     }
 
-    /** Fails if the tow lapsed, and clears the dedicated server's join toasts. */
+    /** The dedicated server's join toasts would cover the screen; its chat lines are waited out (see {@link #CHAT_FADE_TICKS}). */
     private static void clean(ClientGameTestContext context, TwoPlayerServer two) {
         two.server().runOnServer(server -> {
             PodEntity tower =
                     (PodEntity) Objects.requireNonNull(two.mock().player().getVehicle(), "the mock pilots the tower");
-            if (PodTowing.towed(tower).isEmpty()) {
-                throw new IllegalStateException("the tow lapsed: the tower tows no pod");
-            }
+            PodEntity towed = PodTowing.towed(tower).stream()
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("the tow lapsed: the tower tows no pod"));
+            watcher(server.overworld(), two)
+                    .sendOverlayMessage(
+                            Component.translatable("message.deepcharter.towing.attached", PodTowing.nameOf(towed)));
         });
         context.runOnClient(client -> client.gui.toastManager().clear());
     }
@@ -162,11 +162,6 @@ public class TowingScenario extends EvidenceScenario {
         fill(level, X + PLATFORM_FROM, X + PLATFORM_TO, FLOOR_Y - 8, FLOOR_Y - 1, Blocks.STONE);
         fill(level, X + PLATFORM_FROM, X + PLATFORM_TO, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);
         watch(level, two, WATCH_START_Z, WATCH_PITCH);
-        // The surface is held at night: unseen light blocks over the slab let the pods read, under the night sky.
-        for (int z = Z - 6; z <= Z + 12; z += 3) {
-            level.setBlock(new BlockPos(X + 1, FLOOR_Y + 3, z), Blocks.LIGHT.defaultBlockState(), 3);
-            level.setBlock(new BlockPos(X - 3, FLOOR_Y + 4, z), Blocks.LIGHT.defaultBlockState(), 3);
-        }
         hideNameTags(level, two);
         two.mock().teleportTo(level, TOWER_AT, 0, 0);
     }
@@ -174,8 +169,8 @@ public class TowingScenario extends EvidenceScenario {
     /** Seats the mock in a tower with a pod on a cable, on the slab {@link #build} made. */
     private static UUID setUp(ServerLevel level, TwoPlayerServer two) {
         Vec3 at = TOWER_AT;
-        PodEntity tower = spawn(level, at);
-        PodEntity towed = spawn(level, TOWED_AT);
+        PodEntity tower = spawn(level, at, "TOWER");
+        PodEntity towed = spawn(level, TOWED_AT, "TOWED");
         if (!two.mock().player().startRiding(tower)) {
             throw new AssertionError("the mock pilot could not mount the tower");
         }
@@ -194,7 +189,7 @@ public class TowingScenario extends EvidenceScenario {
         watch(level, two, TestEntities.require(level, tower).getZ(), WATCH_PITCH);
     }
 
-    /** The mock pilot's name would hover over the tower. */
+    /** The mock pilot's name would hover over the tower; the pods' own TOWER and TOWED labels are the ones the picture is meant to show. */
     private static void hideNameTags(ServerLevel level, TwoPlayerServer two) {
         PlayerTeam team = level.getScoreboard().getPlayerTeam(NO_NAME_TAGS);
         if (team == null) {
@@ -204,9 +199,11 @@ public class TowingScenario extends EvidenceScenario {
         level.getScoreboard().addPlayerToTeam(two.mock().player().getScoreboardName(), team);
     }
 
-    private static PodEntity spawn(ServerLevel level, Vec3 at) {
+    private static PodEntity spawn(ServerLevel level, Vec3 at, String name) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setPos(at);
+        pod.setCustomName(Component.literal(name));
+        pod.setCustomNameVisible(true);
         level.addFreshEntity(pod);
         return pod;
     }
