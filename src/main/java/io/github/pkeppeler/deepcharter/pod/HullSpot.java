@@ -44,7 +44,8 @@ public enum HullSpot {
     private static final Map<Chassis, Plates> PLATES = Map.of(
             Chassis.MOLE, new Plates(10.5, 25, -9, 16, 14, 33, 3),
             Chassis.PROSPECTOR, new Plates(18.5, 25, -14, 22, 31, 35, -1),
-            Chassis.BADGER, new Plates(27.5, 25, -18, 32, 18, 35, -9));
+            Chassis.BADGER, new Plates(27.5, 25, -18, 32, 18, 35, -9),
+            Chassis.HAULER, new Plates(28, 30, -24, 31.5, 22, 49, -5));
 
     private static final double PIXEL = 1 / 16.0;
 

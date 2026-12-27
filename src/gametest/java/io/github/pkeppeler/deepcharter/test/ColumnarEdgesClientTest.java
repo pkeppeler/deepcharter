@@ -1,17 +1,12 @@
 package io.github.pkeppeler.deepcharter.test;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene;
+import io.github.pkeppeler.deepcharter.test.support.ColumnarScene.Backdrop;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene.Edge;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -88,11 +83,11 @@ public class ColumnarEdgesClientTest implements FabricClientGameTest {
                 }
                 String still =
                         "columnar-edges-" + edge.slug() + "-" + turn + (up == 0 ? "" : up > 0 ? "-above" : "-below");
-                Backdrop backdrop = backdrop(context.takeScreenshot(still));
-                if (backdrop.atMiddle()) {
+                Backdrop backdrop = ColumnarScene.backdrop(context.takeScreenshot(still), LIT);
+                if (atMiddle(backdrop)) {
                     faults.add(still + " has no rock in the middle of it");
                 }
-                int seen = backdrop.enclosed();
+                int seen = enclosed(backdrop);
                 if (seen > 0) {
                     LOGGER.info("[columnar] {}: {} pixels of the backdrop inside the rock", still, seen);
                     faults.add(still + " shows " + seen + " pixels of the backdrop through the rock");
@@ -101,66 +96,44 @@ public class ColumnarEdgesClientTest implements FabricClientGameTest {
         }
     }
 
-    /** A still's pixels of the backdrop's colour, row by row. */
-    private record Backdrop(BitSet seen, int width, int height) {
-        boolean atMiddle() {
-            return seen.get(height / 2 * width + width / 2);
-        }
-
-        /**
-         * The backdrop's pixels with something else both over and under them in their own column of the screen and in
-         * the columns {@link #BESIDE} to each side: a hole in the rock, not the backdrop round it.
-         */
-        int enclosed() {
-            int[] top = new int[width];
-            int[] bottom = new int[width];
-            for (int x = 0; x < width; x++) {
-                top[x] = height;
-                bottom[x] = -1;
-                for (int y = 0; y < height; y++) {
-                    if (!seen.get(y * width + x)) {
-                        top[x] = Math.min(top[x], y);
-                        bottom[x] = y;
-                    }
-                }
-            }
-            return (int) seen.stream()
-                    .filter(at -> {
-                        int x = at % width;
-                        int y = at / width;
-                        if (x < BESIDE || x >= width - BESIDE) {
-                            return false;
-                        }
-                        for (int column = x - BESIDE; column <= x + BESIDE; column += BESIDE) {
-                            if (y <= top[column] || y >= bottom[column]) {
-                                return false;
-                            }
-                        }
-                        return true;
-                    })
-                    .count();
-        }
+    private static boolean atMiddle(Backdrop backdrop) {
+        return backdrop.seen().get(backdrop.height() / 2 * backdrop.width() + backdrop.width() / 2);
     }
 
-    /** The backdrop's colour is red and blue well over green, which no rock of the layer is. */
-    private static Backdrop backdrop(Path screenshot) {
-        try (InputStream in = Files.newInputStream(screenshot);
-                NativeImage image = NativeImage.read(in)) {
-            BitSet seen = new BitSet();
-            for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < image.getWidth(); x++) {
-                    int argb = image.getPixel(x, y);
-                    int red = (argb >> 16) & 0xFF;
-                    int green = (argb >> 8) & 0xFF;
-                    int blue = argb & 0xFF;
-                    if (red > LIT && red > green * 1.7 && blue > green * 1.7) {
-                        seen.set(y * image.getWidth() + x);
-                    }
+    /**
+     * The backdrop's pixels with something else both over and under them in their own column of the screen and in the
+     * columns {@link #BESIDE} to each side: a hole in the rock, not the backdrop round it.
+     */
+    private static int enclosed(Backdrop backdrop) {
+        BitSet seen = backdrop.seen();
+        int width = backdrop.width();
+        int height = backdrop.height();
+        int[] top = new int[width];
+        int[] bottom = new int[width];
+        for (int x = 0; x < width; x++) {
+            top[x] = height;
+            bottom[x] = -1;
+            for (int y = 0; y < height; y++) {
+                if (!seen.get(y * width + x)) {
+                    top[x] = Math.min(top[x], y);
+                    bottom[x] = y;
                 }
             }
-            return new Backdrop(seen, image.getWidth(), image.getHeight());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
+        return (int) seen.stream()
+                .filter(at -> {
+                    int x = at % width;
+                    int y = at / width;
+                    if (x < BESIDE || x >= width - BESIDE) {
+                        return false;
+                    }
+                    for (int column = x - BESIDE; column <= x + BESIDE; column += BESIDE) {
+                        if (y <= top[column] || y >= bottom[column]) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .count();
     }
 }

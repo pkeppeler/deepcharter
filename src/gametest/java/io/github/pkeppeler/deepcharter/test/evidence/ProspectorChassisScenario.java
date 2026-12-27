@@ -133,7 +133,7 @@ public class ProspectorChassisScenario extends EvidenceScenario {
                 pod.setHull(0f);
                 pod.setCustomName(Component.literal(Serials.FAMOUS_PROSPECTOR));
                 pod.setCustomNameVisible(true);
-                PodComponents.markFamousProspector(pod);
+                PodComponents.markLore(pod, Serials.FAMOUS_PROSPECTOR);
                 level.addFreshEntity(pod);
                 wreck[0] = pod.getUUID();
                 Charters.found(server, player.getUUID(), "Riggs and Sons");

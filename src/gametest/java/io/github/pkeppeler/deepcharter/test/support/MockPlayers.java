@@ -4,9 +4,7 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -64,8 +62,6 @@ public final class MockPlayers {
             Identifier.fromNamespaceAndPath("deepcharter-test", "finished_tests_players_leave");
 
     private static final List<MockPlayer> ACTIVE = new ArrayList<>();
-    /** The test each mock was joined for, by the player's id; kept when the mock leaves. Server thread only. */
-    private static final Map<UUID, GameTestInfo> JOINED_FOR = new HashMap<>();
     /** Set when a mock left since the last end of tick (#723). Server thread only, like {@code ACTIVE}: {@code join} and {@code leave} run there. */
     private static boolean tickListsStale;
 
@@ -92,10 +88,7 @@ public final class MockPlayers {
                 TickLists.dropStale(server.getAllLevels());
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            ACTIVE.removeIf(mock -> mock.server() == server);
-            JOINED_FOR.clear();
-        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ACTIVE.removeIf(mock -> mock.server() == server));
     }
 
     private MockPlayers() {}
@@ -140,24 +133,28 @@ public final class MockPlayers {
 
     private static MockPlayer joinInStructure(GameTestHelper helper, String name, UUID id, boolean loaded) {
         GameTestInfo info = testInfo(helper);
-        JOINED_FOR.put(id, info);
-        MockPlayer mock = join(helper.getLevel().getServer(), name, id, info::isDone, loaded);
+        MockPlayer mock = join(helper.getLevel().getServer(), name, id, info::isDone, info, loaded);
         mock.teleportTo(helper.getLevel(), helper.absoluteVec(STRUCTURE_SPAWN), 0f, 0f);
         return mock;
     }
 
     private static MockPlayer join(MinecraftServer server, String name, BooleanSupplier ownerDone, boolean loaded) {
-        return join(server, name, UUID.randomUUID(), ownerDone, loaded);
+        return join(server, name, UUID.randomUUID(), ownerDone, null, loaded);
     }
 
     // An unloaded player is still loading to the server, so it takes no damage, kill included.
     private static MockPlayer join(
-            MinecraftServer server, String name, UUID id, BooleanSupplier ownerDone, boolean loaded) {
+            MinecraftServer server,
+            String name,
+            UUID id,
+            BooleanSupplier ownerDone,
+            @Nullable GameTestInfo test,
+            boolean loaded) {
         if (!server.isSameThread()) {
             throw new IllegalStateException("MockPlayers.join must run on the server thread");
         }
         GameProfile profile = new GameProfile(id, name);
-        return connect(server, profile, ownerDone, loaded, (connection, cookie) -> {
+        return connect(server, profile, ownerDone, test, loaded, (connection, cookie) -> {
             ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, cookie.clientInformation());
             server.getPlayerList().placeNewPlayer(connection, player, cookie);
             return player;
@@ -169,13 +166,14 @@ public final class MockPlayers {
             MinecraftServer server,
             GameProfile profile,
             BooleanSupplier ownerDone,
+            @Nullable GameTestInfo test,
             boolean loaded,
             BiFunction<Connection, CommonListenerCookie, ServerPlayer> place) {
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
         ServerPlayer player = place.apply(connection, cookie);
-        MockPlayer mock = new MockPlayer(server, player, connection, channel, ownerDone);
+        MockPlayer mock = new MockPlayer(server, player, connection, channel, ownerDone, test);
         if (loaded) {
             mock.markLoaded();
         }
@@ -200,7 +198,6 @@ public final class MockPlayers {
         GameTestInfo info = testInfo(helper);
         MinecraftServer server = helper.getLevel().getServer();
         GameProfile profile = new GameProfile(UUID.randomUUID(), name);
-        JOINED_FOR.put(profile.id(), info);
         PrepareSpawnTask task = new PrepareSpawnTask(server, new NameAndId(profile));
         task.start(packet -> {});
         return () -> {
@@ -208,7 +205,7 @@ public final class MockPlayers {
             if (!task.tick()) {
                 return Optional.empty();
             }
-            return Optional.of(connect(server, profile, info::isDone, true, task::spawnPlayer));
+            return Optional.of(connect(server, profile, info::isDone, info, true, task::spawnPlayer));
         };
     }
 
@@ -224,9 +221,14 @@ public final class MockPlayers {
         }
     }
 
-    /** The test the player with this id was joined for last, also after they left; null when there is none. */
+    /** The test the player with this id, who is online, was joined for; null when there is none. */
     static @Nullable GameTestInfo testOf(UUID player) {
-        return JOINED_FOR.get(player);
+        for (MockPlayer mock : ACTIVE) {
+            if (mock.player().getUUID().equals(player)) {
+                return mock.test();
+            }
+        }
+        return null;
     }
 
     /**
@@ -236,7 +238,7 @@ public final class MockPlayers {
     public static void backToStructure(GameTestHelper helper) {
         GameTestInfo info = testInfo(helper);
         for (MockPlayer mock : List.copyOf(ACTIVE)) {
-            if (testOf(mock.player().getUUID()) == info) {
+            if (mock.test() == info) {
                 mock.teleportTo(helper.getLevel(), helper.absoluteVec(STRUCTURE_SPAWN), 0f, 0f);
             }
         }

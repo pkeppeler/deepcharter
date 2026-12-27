@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.start.StartData;
 import io.github.pkeppeler.deepcharter.start.TestLaterStart;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkHolderAccess;
@@ -900,7 +901,7 @@ public class WreckLocatorTest {
             lore.setPos(x + story.getX() + 0.5, FEET + story.getY(), Z + story.getZ() + 0.5);
             lore.setNoGravity(true);
             lore.setHull(0f);
-            PodComponents.markFamousProspector(lore);
+            PodComponents.markLore(lore, Serials.FAMOUS_PROSPECTOR);
             level.addFreshEntity(lore);
             made.add(lore);
             WreckLocator.Reading reading = WreckLocator.locate(level, pod);

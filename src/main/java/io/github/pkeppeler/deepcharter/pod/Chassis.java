@@ -25,6 +25,12 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
     public static final Chassis BADGER = new Chassis("badger", 3, 4, 3.9f, 2.9f);
 
     /**
+     * The Hauler (#2550): 3.9 wide and 3.9 tall, so a 4 x 4 bore: as wide as the Badger's, one row taller, and as big
+     * as the colony's 4 x 4 doors let a pod be (ADR 0043). The pilot's seat, the navigator's, then the operator's.
+     */
+    public static final Chassis HAULER = new Chassis("hauler", 3, 5, 3.9f, 3.9f);
+
+    /**
      * The rescue tug (#1627, ADR 0129): one seat and no drill, sold at the hangar console to tow a wreck home. Of all
      * the parts it takes only a fuel tank, up to tier 3 ({@link #takes}). Its model is one block wide and two long; its
      * hitbox is square, as every entity's is (an entity's box does not turn with it), 0.95 a side so it fits every
@@ -32,8 +38,8 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
      */
     public static final Chassis TUG = new Chassis("tug", 1, 3, 0.95f, 1.9f);
 
-    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR, BADGER);
-    private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, BADGER, TUG);
+    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR, BADGER, HAULER);
+    private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, BADGER, HAULER, TUG);
 
     /**
      * Every working chassis the game ships: the ones with a hangar price and a place in the handbook. The rescue tug

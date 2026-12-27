@@ -162,7 +162,7 @@ public class EntityQueryAuditTest {
                             if (back != 0) {
                                 throw failure(
                                         helper,
-                                        "%d figures came back with their chunk: they are saved now, and the caps must count them from saved data",
+                                        "%d figures came back with their chunk: either they were saved and read again (then the caps must count them from saved data), or the chunk never unloaded its entities",
                                         back);
                             }
                         }));

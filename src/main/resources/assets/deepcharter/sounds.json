@@ -124,6 +124,7 @@
 	"hymn.layer_1": { "sounds": [{ "name": "deepcharter:hymn/layer_1", "volume": 0.7, "stream": true }], "subtitle": "subtitles.deepcharter.hymn" },
 	"hymn.layer_2": { "sounds": [{ "name": "deepcharter:hymn/layer_2", "volume": 0.7, "stream": true }], "subtitle": "subtitles.deepcharter.hymn" },
 	"hymn.chapter": { "sounds": [{ "name": "deepcharter:hymn/chapter", "volume": 0.7, "stream": true }], "subtitle": "subtitles.deepcharter.hymn" },
+	"hymn.convoy": { "sounds": [{ "name": "deepcharter:hymn/convoy", "stream": true, "attenuation_distance": 48 }], "subtitle": "subtitles.deepcharter.hymn_convoy" },
 	"phonograph.gamme_de_la_voix": { "sounds": [{ "name": "deepcharter:phonograph/gamme_de_la_voix", "stream": true, "attenuation_distance": 24 }], "subtitle": "subtitles.deepcharter.phonograph" },
 	"phonograph.jeune_jouvencelle": { "sounds": [{ "name": "deepcharter:phonograph/jeune_jouvencelle", "stream": true, "attenuation_distance": 24 }], "subtitle": "subtitles.deepcharter.phonograph" },
 	"phonograph.othello": { "sounds": [{ "name": "deepcharter:phonograph/othello", "stream": true, "attenuation_distance": 24 }], "subtitle": "subtitles.deepcharter.phonograph" },

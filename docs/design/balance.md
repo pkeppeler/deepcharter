@@ -67,4 +67,4 @@ Each judgment is a line of `Assumption` with its reason, and the `assumption` li
 - **What it states and does not measure:** sight (the scanner map's three parts too), time on foot, tools, slag brick (the hopper), the breach crust (the brace) and lava past the next slab (coolant 3).
 - **What is used up by choice** (nanobots, explosives, teleporters), a repaint, pads and the First Colony vault. `Rules.java` gives each its place, and `balance/limits.txt` says how much may be left out ([ADR 0229](../adr/0229-every-price-is-a-registered-entry-and-the-balance-model-has-to-place-it.md)).
 - **The ore of the opening's road,** which pays the first repair and scanner: the model's pilots start with nothing.
-- **What is not built:** layers 5 to 8 and the bigger chassis.
+- **What is not built:** layers 5 to 8, and the Crawler and the Behemoth.

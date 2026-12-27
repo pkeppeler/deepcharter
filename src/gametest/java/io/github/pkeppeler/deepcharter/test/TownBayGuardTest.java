@@ -22,15 +22,14 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.Subjects;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownBayEnvironments;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.server.level.ServerLevel;
@@ -97,16 +96,10 @@ public class TownBayGuardTest {
         };
     }
 
-    /** Waits until {@code subject} is done and was failed with a message that holds each of {@code parts}. */
-    private static String expectFailed(
-            GameTestHelper helper, AtomicReference<@Nullable GameTestInfo> subject, List<String> parts) {
-        GameTestInfo info = subject.get();
-        GameTestException error = info == null || !info.isDone() ? null : info.getError();
-        String message = error == null ? "nothing" : error.getDescription().getString();
+    private static void expectSaid(GameTestHelper helper, String message, String... parts) {
         for (String part : parts) {
             expect(helper, message.contains(part), "the subject's failure should say \"%s\": %s", part, message);
         }
-        return message;
     }
 
     /** Fails by design. {@link #aPodAddedToTheBayFailsItsTest} reads it. */
@@ -116,18 +109,20 @@ public class TownBayGuardTest {
         inTown(helper, () -> park(helper), notFailed(helper));
     }
 
-    @GameTest(environment = ENVIRONMENT, maxTicks = MAX_TICKS)
+    @GameTest(environment = ENVIRONMENT, maxTicks = Subjects.MAX_TICKS)
     public void aPodAddedToTheBayFailsItsTest(GameTestHelper helper) {
-        helper.succeedWhen(() -> expectFailed(
+        Subjects.whenDone(
                 helper,
                 ADDED,
-                List.of(
+                message -> expectSaid(
+                        helper,
+                        message,
                         "subject_adds_apod keeps a pod",
                         "past its tick",
                         ENVIRONMENT,
                         "mole with no serial",
                         "owner: nobody",
-                        "SharedEnvironments.TOWN_BAY")));
+                        "SharedEnvironments.TOWN_BAY"));
     }
 
     /** Fails by design. {@link #aPodBoughtIntoTheBayFailsItsTest} reads it. */
@@ -148,11 +143,10 @@ public class TownBayGuardTest {
                 notFailed(helper));
     }
 
-    @GameTest(environment = ENVIRONMENT, maxTicks = MAX_TICKS)
+    @GameTest(environment = ENVIRONMENT, maxTicks = Subjects.MAX_TICKS)
     public void aPodBoughtIntoTheBayFailsItsTest(GameTestHelper helper) {
-        helper.succeedWhen(() -> {
-            String message = expectFailed(
-                    helper, BOUGHT, List.of("subject_buys_atug keeps a pod", ": tug ", "owner: Guard Buyer"));
+        Subjects.whenDone(helper, BOUGHT, message -> {
+            expectSaid(helper, message, "subject_buys_atug keeps a pod", ": tug ", "owner: Guard Buyer");
             expect(helper, !message.contains("did not ask"), "the test bought this one itself: %s", message);
         });
     }
@@ -164,17 +158,19 @@ public class TownBayGuardTest {
         inTown(helper, () -> hireInTown(helper), notFailed(helper));
     }
 
-    @GameTest(environment = ENVIRONMENT, maxTicks = MAX_TICKS)
+    @GameTest(environment = ENVIRONMENT, maxTicks = Subjects.MAX_TICKS)
     public void aMoleIssuedIntoTheBayFailsTheTestOfTheHire(GameTestHelper helper) {
-        helper.succeedWhen(() -> expectFailed(
+        Subjects.whenDone(
                 helper,
                 ISSUED,
-                List.of(
+                message -> expectSaid(
+                        helper,
+                        message,
                         "subject_founds_in_town keeps a pod",
                         ": mole ",
                         "The test did not ask for this one: the hangar issued it to Guard Hire,",
                         "founding",
-                        "MockPlayers.backToStructure(helper)")));
+                        "MockPlayers.backToStructure(helper)"));
     }
 
     /** The guard looks at the end of the tick, so a place freed in the tick that took it is nobody's concern. */
@@ -206,13 +202,11 @@ public class TownBayGuardTest {
     }
 
     /** The one it left is taken away, so no later test finds the place taken. */
-    @GameTest(environment = TownBayEnvironments.GUARD, maxTicks = MAX_TICKS)
+    @GameTest(environment = TownBayEnvironments.GUARD, maxTicks = Subjects.MAX_TICKS)
     public void aPodLeftBehindFailsItsTestInAnAllowedEnvironment(GameTestHelper helper) {
-        helper.succeedWhen(() -> {
-            expectFailed(
-                    helper,
-                    LEFT,
-                    List.of("subject_leaves_apod has finished and left a pod", "TestCleanups.onFinish(helper"));
+        Subjects.whenDone(helper, LEFT, message -> {
+            expectSaid(
+                    helper, message, "subject_leaves_apod has finished and left a pod", "TestCleanups.onFinish(helper");
             expectGone(helper, LEFT_POD);
         });
     }
@@ -226,11 +220,11 @@ public class TownBayGuardTest {
         });
     }
 
-    @GameTest(environment = TownBayEnvironments.GUARD, maxTicks = MAX_TICKS)
+    @GameTest(environment = TownBayEnvironments.GUARD, maxTicks = Subjects.MAX_TICKS)
     public void aFailedTestKeepsItsOwnFailure(GameTestHelper helper) {
-        helper.succeedWhen(() -> {
+        Subjects.whenDone(helper, FAILED, message -> {
+            expectSaid(helper, message, "a failure of its own");
             expectGone(helper, FAILED_POD);
-            expectFailed(helper, FAILED, List.of("a failure of its own"));
         });
     }
 

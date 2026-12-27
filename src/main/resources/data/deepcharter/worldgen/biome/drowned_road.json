@@ -61,7 +61,9 @@
     [
       "deepcharter:flood_drowned_deep"
     ],
-    [],
+    [
+      "deepcharter:convoy_nine"
+    ],
     [],
     [],
     [],

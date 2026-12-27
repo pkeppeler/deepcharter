@@ -49,6 +49,9 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     @Unique
     private boolean deepcharter$ticking;
 
+    @Unique
+    private boolean deepcharter$heard;
+
     @Override
     public int deepcharter$afterTicks() {
         return deepcharter$afterTicks;
@@ -105,6 +108,7 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     private void deepcharter$judgeSuccess(GameTestRunner runner, CallbackInfo ci) {
         AbsoluteWrites.afterTick((GameTestInfo) (Object) this);
         PendingSequences.judge((GameTestInfo) (Object) this);
+        deepcharter$heard = ((GameTestInfo) (Object) this).isDone();
     }
 
     @Inject(method = "finish", at = @At("TAIL"))
@@ -153,5 +157,21 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     public void deepcharter$dropPendingWork() {
         sequences.clear();
         runAtTickTimeMap.clear();
+    }
+
+    @Override
+    public void deepcharter$reportUnheard(GameTestRunner runner) {
+        GameTestInfo info = (GameTestInfo) (Object) this;
+        if (deepcharter$heard || !info.isDone()) {
+            return;
+        }
+        deepcharter$heard = true;
+        info.getListeners().forEach(listener -> {
+            if (info.hasFailed()) {
+                listener.testFailed(info, runner);
+            } else {
+                listener.testPassed(info, runner);
+            }
+        });
     }
 }

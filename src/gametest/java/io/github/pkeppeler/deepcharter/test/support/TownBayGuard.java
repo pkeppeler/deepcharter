@@ -97,7 +97,8 @@ public final class TownBayGuard implements ModInitializer {
 
     /**
      * Marks the world's hangar founded, once at the start, after the colony's build has put the derelict there: every
-     * hire is issued a new Mole.
+     * hire is issued a new Mole. So the derelict stays a wreck of nobody's for the whole run, as in no real world that
+     * has been founded.
      */
     private static void found(MinecraftServer server) {
         // Once: a test may fire SERVER_STARTED itself, and replacing the record then would be a swap across a tick.
@@ -163,8 +164,8 @@ public final class TownBayGuard implements ModInitializer {
         if (test == null) {
             throw new IllegalStateException("No test can be named for a pod in the town's hangar bay: "
                     + describe(server, pod)
-                    + ". It was not added while a test ticked, nor issued to a player a test joined with"
-                    + " MockPlayers.join(helper, ...). Add it, or join its owner, from the test's own tick.");
+                    + ". It was not added while a test ticked, nor issued to a player of a test. Add it"
+                    + " from the test's own tick, or join its owner with MockPlayers.join(helper, ...).");
         }
         String environment = environment(test);
         if (test.isDone()) {
@@ -178,7 +179,7 @@ public final class TownBayGuard implements ModInitializer {
                 test.fail(Component.literal(message));
             }
             pod.discard();
-        } else if (!test.hasFailed() && !TownBayEnvironments.mayKeep(environment)) {
+        } else if (!test.hasFailed() && !TownBayEnvironments.mayKeep(test.id().toString(), environment)) {
             test.fail(Component.literal(test.id() + " keeps a pod in the town's hangar bay past its tick, in the"
                     + " environment " + environment + ": " + describe(server, pod)
                     + ". Every server test shares the bay's few places. Free it in the tick that takes it, or run the"
