@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.test.support.PendingSequences;
 import io.github.pkeppeler.deepcharter.test.support.PendingWork;
 import io.github.pkeppeler.deepcharter.test.support.SlowTests;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.test.support.TownBayGuard;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.Collection;
 import net.minecraft.gametest.framework.GameTestInfo;
@@ -66,6 +67,7 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
         deepcharter$tickStartNanos = System.nanoTime();
         deepcharter$ticking = true;
         AbsoluteWrites.enter((GameTestInfo) (Object) this);
+        TownBayGuard.enter((GameTestInfo) (Object) this);
     }
 
     /**
@@ -86,6 +88,7 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     private void deepcharter$reportSlowTick(GameTestRunner runner, CallbackInfo ci) {
         deepcharter$ticking = false;
         AbsoluteWrites.exit();
+        TownBayGuard.exit();
         SlowTests.tick((GameTestInfo) (Object) this, System.nanoTime() - deepcharter$tickStartNanos);
     }
 

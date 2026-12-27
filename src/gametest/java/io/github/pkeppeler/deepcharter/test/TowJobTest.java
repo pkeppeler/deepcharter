@@ -70,6 +70,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownBayEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -645,7 +646,7 @@ public class TowJobTest {
         WorldData.swap(server(helper)).with(BuildingPower.TYPE, power).run(body);
     }
 
-    @GameTest(environment = "deepcharter-test:tow_job", maxTicks = JOB_TICKS)
+    @GameTest(environment = TownBayEnvironments.TOW_JOB, maxTicks = JOB_TICKS)
     public void aCharterTowsItsWreckHomeByTugAndIsPaidOnceAndNoOtherActionTakesTheWreck(GameTestHelper helper) {
         inHangarAndYard(
                 helper,
@@ -787,7 +788,7 @@ public class TowJobTest {
     }
 
     // Another charter's tug docking is no reason to hold this charter's pay back (#2484).
-    @GameTest(environment = "deepcharter-test:tow_job_g", maxTicks = JOB_TICKS)
+    @GameTest(environment = TownBayEnvironments.TOW_JOB_DOCKING, maxTicks = JOB_TICKS)
     public void anotherChartersDockingTugDoesNotHoldBackTheJobsPay(GameTestHelper helper) {
         inHangarAndYard(
                 helper,
@@ -861,7 +862,7 @@ public class TowJobTest {
         }
     }
 
-    @GameTest(environment = "deepcharter-test:tow_job_b", maxTicks = JOB_TICKS)
+    @GameTest(environment = TownBayEnvironments.TOW_JOB_REOPENED, maxTicks = JOB_TICKS)
     public void aLostWreckReopensTheJobAndALaterCharterIsPaidWithoutTheFuse(GameTestHelper helper) {
         inHangarAndYard(
                 helper,
@@ -1188,7 +1189,7 @@ public class TowJobTest {
     }
 
     // With every shaft taken, only one nobody can miss is let go; and the job's rules for its tug.
-    @GameTest(environment = "deepcharter-test:tow_job_d", maxTicks = JOB_TICKS)
+    @GameTest(environment = TownBayEnvironments.TOW_JOB_GIVEN_BACK, maxTicks = JOB_TICKS)
     public void aShaftIsLetGoOnlyWhenUntouchedAndTheJobsTugIsGivenBackUnused(GameTestHelper helper) {
         inHangarAndYard(
                 helper,

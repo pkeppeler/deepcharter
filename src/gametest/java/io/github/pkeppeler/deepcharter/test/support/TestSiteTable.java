@@ -903,6 +903,7 @@ final class TestSiteTable {
                 "stands on the Haul Road the colony built, west of the pad, in batches of its own, and discards what it"
                         + " makes");
         exempt("TugDockingTest", spawn);
+        exempt("TownBayGuardTest", spawn);
         exempt("TowOutOfSightTest", spawn);
         claim("TowOutOfSightTest", 0, 172000, 172015, 172000, 172015);
         claim("TowOutOfSightTest", 0, 172000, 172015, 172320, 172335);
