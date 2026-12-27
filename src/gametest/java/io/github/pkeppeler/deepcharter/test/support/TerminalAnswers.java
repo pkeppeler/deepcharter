@@ -14,7 +14,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 
 /**
- * What a server GameTest expects of a terminal press. A failure also says what each player of the test was last told on
+ * What a server GameTest expects of a terminal press. A failure also says what each player the test joined with its helper was last told on
  * the action bar, which is the line a refusal sends, and which pods stand near them.
  */
 public final class TerminalAnswers {
