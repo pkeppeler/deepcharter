@@ -89,7 +89,6 @@ def method(body: str, package: str = "fixture.d", header: str = "public class Ca
 """
 
 
-NOT_ANNOTATED = "and is not @ReadsLight"
 # label: (the files beside the clean ones, what the message must hold)
 VIOLATIONS = {
     "a direct read": (
