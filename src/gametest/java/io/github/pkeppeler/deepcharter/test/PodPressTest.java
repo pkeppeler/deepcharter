@@ -52,7 +52,7 @@ public class PodPressTest {
     private static final int PRICE = PodLiningTuning.DEFAULT.spoilPerBrick();
     private static final int FULL_HOPPER = PodLiningTuning.DEFAULT.spoilCapacity();
     private static final int RACK = PodLining.rackSize(0);
-    private static final int FLOOR = 6;
+    private static final int SLAB_WIDTH = 6;
     /** Ticks for the pod to stand on the floor before the button is pressed. */
     private static final int SETTLE = 10;
 
@@ -72,8 +72,8 @@ public class PodPressTest {
 
     /** A pod of a charter at rest on a stone floor, with a hopper of {@code spoil}, a press and its crew aboard. */
     private static Rig rig(GameTestHelper helper, EntityType<PodEntity> type, int crew, int spoil, int racked) {
-        for (int x = 0; x < FLOOR; x++) {
-            for (int z = 0; z < FLOOR; z++) {
+        for (int x = 0; x < SLAB_WIDTH; x++) {
+            for (int z = 0; z < SLAB_WIDTH; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
             }
         }
