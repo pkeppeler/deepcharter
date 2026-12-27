@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -69,19 +70,31 @@ public final class TowerRoom {
         person.player().setGameMode(GameType.SURVIVAL);
         TowerRoom room = new TowerRoom(level, x, person);
         person.teleportTo(level, room.standingSpot(), 0f, 0f);
+        boolean[] loaded = {false};
         boolean[] ready = {false};
         // The tower's block entity and the creatures tick only in a ticking chunk, so every chunk of the room must; the
         // chunks a light's reach (15) round the room are held too, for BlockLightOracle.
         List<BlockPos> columns = new ArrayList<>();
         int held = HALF + LIGHT_REACH;
-        for (FarChunks.At chunk : FarChunks.overBlocks(level, x - held, Z - held, x + held, Z + held)) {
+        List<FarChunks.At> around = FarChunks.overBlocks(level, x - held, Z - held, x + held, Z + held);
+        for (FarChunks.At chunk : around) {
             columns.add(new BlockPos(chunk.chunkX() * 16 + 8, FLOOR, chunk.chunkZ() * 16 + 8));
         }
-        FarChunks.awaitAllEntityTicking(helper, level, columns, () -> {
-            first.accept(room);
-            ready[0] = true;
-        });
+        FarChunks.awaitAllEntityTicking(helper, level, columns, () -> loaded[0] = true);
+        // The carve above queued light work, and a test reads the room's light
+        // (a dark place, a figure that may appear).
+        BooleanSupplier carveLit = FarChunks.lightTasksRun(around);
+        // Started now: one Deadline covers the wait for the chunks to tick as well as the light.
+        FarChunks.Deadline by = FarChunks.deadline();
         TestTicks.each(helper, () -> {
+            if (!ready[0] && loaded[0]) {
+                boolean lit = carveLit.getAsBoolean();
+                by.await(helper, level, lit, () -> "the light of the carved room's queued tasks did not run");
+                if (lit) {
+                    first.accept(room);
+                    ready[0] = true;
+                }
+            }
             if (ready[0]) {
                 room.ticks++;
                 each.accept(room);

@@ -625,15 +625,15 @@ public class TallyTest {
                     throw failure(helper, "a pod with ore and nobody aboard draws a Tally");
                 }
                 person.getInventory().clearContent();
-                if (Tally.draws(person)) {
+                if (drawsNow(person)) {
                     throw failure(helper, "a person with no ore draws a Tally");
                 }
                 person.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-                if (!Tally.draws(person)) {
+                if (!drawsNow(person)) {
                     throw failure(helper, "a person with ore in the dark draws no Tally");
                 }
                 person.setGameMode(GameType.CREATIVE);
-                if (Tally.draws(person)) {
+                if (drawsNow(person)) {
                     throw failure(helper, "a creative person draws a Tally");
                 }
                 person.setGameMode(GameType.SURVIVAL);
@@ -643,7 +643,9 @@ public class TallyTest {
                 phase[0] = 1;
             } else if (level.getBrightness(LightLayer.BLOCK, person.blockPosition())
                     >= CreatureTuning.DEFAULT.litBlockLight()) {
-                if (Tally.draws(person)) {
+                // light-wait-ok: this branch runs only once the light block's light has arrived, waited for
+                // under lit[0]'s Deadline
+                if (Tally.drawsOnFoot(person)) {
                     throw failure(helper, "a person with ore standing in a light draws a Tally");
                 }
                 arena.clear();
@@ -655,9 +657,18 @@ public class TallyTest {
         FarChunks.awaitEntityTicking(helper, level, origin, () -> made[0] = Arena.build(helper, level, origin, true));
     }
 
+    /** {@link Tally#drawsOnFoot}, for an arena that places no light source. */
+    private static boolean drawsNow(ServerPlayer person) {
+        // light-wait-ok: every caller's person stands in an arena with no light source (a torch in hand sets no block),
+        // so no queued task can raise the light there
+        return Tally.drawsOnFoot(person);
+    }
+
     /** One check of {@code mark}; the Tally it sent, read from the level. */
     private static Optional<Tally> checkMark(ServerLevel level, Entity mark, double chance, RandomSource random) {
         List<Tally> before = new ArrayList<>(level.getEntities(CreatureRegistry.TALLY, tally -> true));
+        // light-wait-ok: callers send at a pod forty blocks up in open air, where no light source is
+        // placed, so no queued task can raise the light
         Tallies.checkMark(level, mark, chance, random);
         return level.getEntities(CreatureRegistry.TALLY, tally -> !before.contains(tally)).stream()
                 .findFirst()
@@ -1159,20 +1170,20 @@ public class TallyTest {
                 return;
             }
             ServerPlayer person = arena.holder.player();
-            if (!Tally.draws(person)) {
+            if (!drawsNow(person)) {
                 throw failure(helper, "a person with ore in the dark and empty hands draws no Tally");
             }
             person.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH));
-            if (Tally.draws(person)) {
+            if (drawsNow(person)) {
                 throw failure(helper, "a person with a torch in the main hand draws a Tally");
             }
             person.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             person.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TORCH));
-            if (Tally.draws(person)) {
+            if (drawsNow(person)) {
                 throw failure(helper, "a person with a torch in the off hand draws a Tally");
             }
             person.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.STONE));
-            if (!Tally.draws(person)) {
+            if (!drawsNow(person)) {
                 throw failure(helper, "a stone in the hand keeps a Tally off");
             }
             arena.clear();
@@ -1200,11 +1211,11 @@ public class TallyTest {
             if (clampedAt[0] < 0) {
                 if (arena.tally.isClamped()) {
                     clampedAt[0] = arena.age(helper);
-                    if (!Tally.draws(person)) {
+                    if (!drawsNow(person)) {
                         throw failure(helper, "a dark person with ore and empty hands draws no Tally");
                     }
                     person.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH));
-                    if (Tally.draws(person)) {
+                    if (drawsNow(person)) {
                         throw failure(helper, "a person with a torch in hand draws a Tally");
                     }
                 } else if (arena.age(helper) > CLAMP_BUDGET_TICKS) {

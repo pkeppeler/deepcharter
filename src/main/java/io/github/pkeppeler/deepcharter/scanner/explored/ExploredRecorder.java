@@ -159,6 +159,8 @@ final class ExploredRecorder {
                     body(map, player, last, now);
                     scanSheets(map, player, last, now);
                     startScan(player, last, now);
+                    // light-stops: the server's recorder tick is the only way here, so a test
+                    // meets it by watching the map across ticks
                     last.sight.look(map, player, now);
                 }
                 map.tick(now);

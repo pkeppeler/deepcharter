@@ -35,6 +35,7 @@ public class OutpostSettlingReloadTest {
                 helper,
                 room.level(),
                 far,
+                FarChunks.lightTasksRun(SettlingRooms.lightChunks(room)),
                 new UnloadedChunk.Stages(
                         () -> {
                             expect(
@@ -42,6 +43,8 @@ public class OutpostSettlingReloadTest {
                                     OutpostSettling.isLoaded(room.level(), room.zone()),
                                     "the zone should be loaded while the chunk is forced");
                             // A look while loaded: it surveys what the outpost has to lose and meets nothing.
+                            // light-wait-ok: the cycle started its first stage after the carve's light tasks ran; this
+                            // stage changes no block, and later rolls use the survey that stage kept
                             ledger[0] = OutpostSettling.settle(
                                     room.level(), room.outpost(), room.ledger(), SettlingRooms.after(0), tuning);
                             expect(
@@ -56,6 +59,8 @@ public class OutpostSettlingReloadTest {
                                     helper,
                                     !OutpostSettling.isLoaded(room.level(), room.zone()),
                                     "the zone should be unloaded now");
+                            // light-wait-ok: the cycle started its first stage after the carve's light tasks ran; this
+                            // stage changes no block, and later rolls use the survey that stage kept
                             ledger[0] = OutpostSettling.settle(
                                     room.level(), room.outpost(), ledger[0], SettlingRooms.after(3), tuning);
                             expect(
@@ -79,6 +84,8 @@ public class OutpostSettlingReloadTest {
                         () -> "the outpost's zone",
                         () -> {
                             // Nothing new has passed: the pending visits are met, from the reloaded barrel.
+                            // light-wait-ok: meets visits already rolled from the survey the first stage kept after the
+                            // carve's light, so the hall's light now changes nothing asserted
                             Ledger met = OutpostSettling.settle(
                                     room.level(), room.outpost(), ledger[0], SettlingRooms.after(3), tuning);
                             expect(helper, met.pending().isEmpty(), "the visits should be met now: %s", met);

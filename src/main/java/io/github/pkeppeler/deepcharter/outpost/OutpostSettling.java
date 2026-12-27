@@ -4,6 +4,7 @@ import com.google.common.base.Suppliers;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.CreatureTuning;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
@@ -82,6 +83,7 @@ public final class OutpostSettling {
 
     private static void sweep(MinecraftServer server) {
         if (server.getTickCount() % SettlingTuning.DEFAULT.sweepIntervalTicks() == 0) {
+            // light-stops: the server's own sweep tick is the only way here, and it hands nothing back to a caller
             settleAll(server);
         }
     }
@@ -91,6 +93,7 @@ public final class OutpostSettling {
      * throws: an outpost that fails is logged once, its pending visits are dropped and its windows marked settled, and the rest settle.
      * What the failed attempt already took or broke stays done and is not in the report.
      */
+    @ReadsLight
     public static void settleAll(MinecraftServer server) {
         SettlingTuning tuning = SettlingTuning.DEFAULT;
         OutpostData outposts = OutpostData.get(server);
@@ -127,6 +130,7 @@ public final class OutpostSettling {
      * Brings one outpost's ledger up to game time {@code now}: surveys the zone if it is loaded, rolls the windows since the ledger was
      * settled (none while a player is near), and meets the pending visits if the zone is loaded. Returns the new ledger; the caller keeps it.
      */
+    @ReadsLight
     public static Ledger settle(ServerLevel level, Outpost outpost, Ledger ledger, long now, SettlingTuning tuning) {
         long nowWindow = now / tuning.windowTicks();
         BoundingBox zone = zone(outpost, tuning);
@@ -219,6 +223,7 @@ public final class OutpostSettling {
      * stored and no Sleeper's visits, no family has anything to roll for. The noise is surveyed only where the layer
      * has a Sleeper's rate, the one family it draws, and is stored uncapped: the roll applies the cap.
      */
+    @ReadsLight
     private static Survey survey(
             ServerLevel level, Outpost outpost, BoundingBox zone, SettlingTuning tuning, Supplier<Shell> shells) {
         boolean dark = isDark(level, outpost);
@@ -297,6 +302,7 @@ public final class OutpostSettling {
     }
 
     /** True when the hall is dark: block light below the lit level at its middle or at any of four spots round it. */
+    @ReadsLight
     public static boolean isDark(ServerLevel level, Outpost outpost) {
         BlockPos spot = outpost.centre().above();
         boolean dark = isDark(level, spot);
@@ -308,6 +314,7 @@ public final class OutpostSettling {
         return dark;
     }
 
+    @ReadsLight
     private static boolean isDark(ServerLevel level, BlockPos pos) {
         return level.getBrightness(LightLayer.BLOCK, pos) < CreatureTuning.DEFAULT.litBlockLight();
     }
@@ -345,6 +352,7 @@ public final class OutpostSettling {
     }
 
     /** Meets every pending visit in the world, adds what they did to the unread report, and takes a fresh survey. */
+    @ReadsLight
     private static Ledger meet(
             ServerLevel level,
             Outpost outpost,

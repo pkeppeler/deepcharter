@@ -29,6 +29,8 @@ Issue #1574, a hard rule from the user. The user's reading of it: a PR push's CI
 
 GitHub's table of usage limits for standard runners allows 20 concurrent jobs on the Free plan, 40 on Pro, 60 on Team and 500 on Enterprise, per account, with queueing beyond. The account's plan cannot be read from here, but the 6,936 job records of the last five days show the cap: on 2026-11-27 the count of running jobs sat at exactly 40 for 10,550 s, which a 20 or 60 cap would not do, so the plan is Pro with 40. A full run is two workflows: `CI` is a compile job, then 16 server shards in waves of 6 beside `build-checks`, with eight tool-test parts and three gate-check jobs at the start, and `Client tests` is a compile job, then 40 client shards in waves of 10: it holds at most 20 jobs. Until PRs stop running the full suites, every PR run is one, so two concurrent runs fill the 40 and a third queues; the matrix caps keep a run from taking more than half. Were the plan Free (20), one run fills it and the rest queue; nothing fails.
 
+Since 2026-12-27 (#2681) there are 15 tool-test parts, not eight, so a full run holds about 29 jobs while they run: with 9 parts the full run on edca0cb8 held 23 at most.
+
 ## Per-job time budget
 
 Seconds on the runners of this change's CI runs (2026-11-27, with other PRs' runs sharing the account), and at 1.3 times slower. The limit is 300; `worst-job-seconds` is 280. "Budget" is the seconds of tests by weight one job may hold (`gradle/ci-budget.txt`).
@@ -43,6 +45,8 @@ Seconds on the runners of this change's CI runs (2026-11-27, with other PRs' run
 | tool-tests-part | 7 | 100 | 76 to 125 | 163 |
 | tool-tests-gates | 3 | | 84, 162 and 177 | 230 |
 | client-compile | 1 | | 136 to 145 | 189 |
+| tool-tests-part, 2026-12-27 (#2681) | 9, then 15 | 100 | 99 to 316 on the weights of 2026-11-27, cancelled at the limit once; 85 to 89 s of tests each on the new ones | (55 + 100) * 1.3 = 202 by the budget |
+| client-compile, 2026-12-27 (#2681) | 1 | | 192 to 258 before Error Prone moved out of it ([ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md)) | |
 | client-gametest-shard | 34 | 115 | 128 to 269 with the first weights; the table of the final weights is in the PR | (80 + 115) * 1.3 = 254 by the budget |
 | aggregates, client-changes, plan, setup | 5 | | 7 to 30 | 40 |
 

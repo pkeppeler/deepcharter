@@ -564,9 +564,13 @@ public class LightTowerTest {
                     ServerLevel level = room.level();
                     BlockPos far = room.cell(0, 0, 22);
                     expect(
+                            // light-wait-ok: TowerRoom.start ran this step after the carve's light tasks,
+                            // and nothing has lit a block of the room yet
                             helper,
                             LamplessFigures.canAppearAt(level, far),
                             "a figure may not appear in the dark room, so the test shows nothing");
+                    // light-wait-ok: TowerRoom.start ran this step after the carve's light tasks,
+                    // and nothing has lit a block of the room yet
                     expect(helper, Tallies.canAppearAt(level, far.above()), "a Tally may not appear in the dark room");
                     pod[0] = TestEntities.create(PodRegistry.POD, level);
                     pod[0].setPos(Vec3.atBottomCenterOf(room.cell(-6, 0, 0)));
@@ -585,13 +589,18 @@ public class LightTowerTest {
                             !Tally.draws(pod[0]),
                             "a dark pod holding ore in the tower's light still draws a Tally");
                     expect(
+                            // light-wait-ok: asserts the tower's light has not reached 22
+                            // blocks out; a lagging engine only reads less
                             helper,
                             blockLight(level, far) < LIT,
                             "the light reached 22 blocks out at once, so this does not show the radius rule");
                     expect(
+                            // light-wait-ok: the radius rule refuses the place with or without light, and the
+                            // line above asserts the light has not arrived
                             helper,
                             !LamplessFigures.canAppearAt(level, far),
                             "a figure may appear in the tower's light");
+                    // light-wait-ok: the radius rule refuses the place whether or not the tower's light has arrived
                     expect(helper, !Tallies.canAppearAt(level, far.above()), "a Tally may appear in the tower's light");
                     Vec3 lamp = Vec3.atCenterOf(room.lamp());
                     double radius = TUNING.radius();

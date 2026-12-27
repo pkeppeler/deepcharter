@@ -263,6 +263,8 @@ public class RetainedOnFootTest {
             made[0].fillFood();
             speedFree[0] = (float) made[0].player().getAttributeValue(Attributes.MOVEMENT_SPEED);
             since[0] = helper.getTick();
+            // light-wait-ok: the room just built gives no light and stands where none was,
+            // so no queued task can raise the light here
             if (!FootGrips.draws(made[0].player())) {
                 throw failure(helper, "a person on foot in the dark with empty hands does not draw a figure");
             }
@@ -371,6 +373,7 @@ public class RetainedOnFootTest {
             if (room.figure.isClinging() || FootGrips.holder(room.player()) != null) {
                 throw failure(helper, "a figure took hold of a person who holds a torch");
             }
+            // light-wait-ok: a torch in hand refuses a figure whatever the block light reads
             if (FootGrips.draws(room.player())) {
                 throw failure(helper, "a person who holds a torch draws a figure");
             }
@@ -449,6 +452,8 @@ public class RetainedOnFootTest {
     }
 
     private static void expectDraws(GameTestHelper helper, ServerPlayer player, boolean expected, String who) {
+        // light-wait-ok: the test that sets a light up waits under its own Deadline; the other callers place no light
+        // source, or expect a refusal from the hand, the game mode, a seat or a flare
         if (FootGrips.draws(player) != expected) {
             throw failure(helper, "%s should%s draw a figure", who, expected ? "" : " not");
         }
@@ -1133,8 +1138,8 @@ public class RetainedOnFootTest {
             expectDraws(helper, player, true, "a person in the dark before the flare lands");
             burnsOutAt[0] = level.getGameTime() + FLARE_BURN_TICKS;
             landFlare(level, player.blockPosition().west(2), burnsOutAt[0]);
-            // light-wait-ok: asserts the inert stone stand-in emits no light; the read checks an absence, not a wait
-            // for light
+            // light-wait-ok: asserts the inert stone stand-in emits no light; the
+            // read checks an absence, not a wait for light
             if (level.getBrightness(LightLayer.BLOCK, player.blockPosition()) >= TUNING.litBlockLight()) {
                 throw failure(helper, "the test's flare block lit the person; it must stay dark");
             }
