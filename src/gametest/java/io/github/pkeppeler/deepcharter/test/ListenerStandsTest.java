@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -47,6 +48,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ChunkPos;
@@ -54,6 +56,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -124,11 +127,39 @@ public class ListenerStandsTest {
         boolean[] ready = {false};
         Map<Integer, Set<BlockPos>> seen = new HashMap<>();
         BlockPos[] built = {null};
-        FarChunks.awaitAllEntityTicking(helper, level, ground(0), () -> {
-            spawnMobs(helper, true);
-            ready[0] = true;
+        BlockPos[] broken = {null};
+        boolean[] off = {false};
+        int[] came = {0};
+        Difficulty usual = level.getDifficulty();
+        TestCleanups.onFinish(helper, () -> level.getServer().setDifficulty(usual, true));
+        FarChunks.awaitAllEntityTicking(helper, level, ground(0), () -> ready[0] = true);
+        TestTicks.each(helper, () -> {
+            if (off[0]) {
+                came[0] += level.getEntities(CreatureRegistry.LISTENER, one -> true)
+                        .size();
+            }
         });
-        var sequence = helper.startSequence().thenWaitUntil(() -> expect(helper, ready[0], "the ground is not ready"));
+        Zones.Span top = Zones.span(band, 0);
+        // With the rule off, and then on Peaceful, none comes at all, not for a tick.
+        var sequence = helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, ready[0], "the ground is not ready"))
+                .thenExecute(() -> {
+                    spawnMobs(helper, false);
+                    mock.teleportTo(level, middle(0, (top.low() + top.high()) / 2), 0f, 0f);
+                    off[0] = true;
+                })
+                .thenIdle(FILLED / 2)
+                .thenExecute(() -> {
+                    expect(helper, came[0] == 0, "with spawn_mobs off none stands, %s did", came[0]);
+                    level.getServer().setDifficulty(Difficulty.PEACEFUL, true);
+                    spawnMobs(helper, true);
+                })
+                .thenIdle(FILLED / 2)
+                .thenExecute(() -> {
+                    expect(helper, came[0] == 0, "on Peaceful none stands, %s did", came[0]);
+                    off[0] = false;
+                    level.getServer().setDifficulty(usual, true);
+                });
         for (int zone = 0; zone < Zones.count(LAYER); zone++) {
             int z = zone;
             Zones.Span rows = Zones.span(band, zone);
@@ -150,9 +181,23 @@ public class ListenerStandsTest {
                     });
         }
         sequence.thenExecute(() -> {
+                    // One is blown up, and nobody else comes to its place.
+                    Set<BlockPos> last = seen.getOrDefault(Zones.count(LAYER) - 1, Set.of());
+                    expect(helper, last.size() >= 3, "the test needs three that stand, there are %s", last);
+                    broken[0] = last.stream().skip(1).findFirst().orElseThrow();
+                    AABB round = AABB.ofSize(Vec3.atCenterOf(broken[0]), 1, 1, 1);
+                    PodCharge.hurtCreatures(level, round, 4);
+                    PodCharge.hurtCreatures(level, round, 4);
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            !standing(level).contains(broken[0]),
+                            "one stands again at %s, where one has just been broken",
+                            broken[0]);
                     // Somebody builds beside one of the last zone's while everybody is away.
                     Set<BlockPos> last = seen.getOrDefault(Zones.count(LAYER) - 1, Set.of());
-                    expect(helper, last.size() >= 2, "the test needs two that stand, there are %s", last);
                     built[0] = last.iterator().next();
                     mock.teleportTo(level, middle(0, TestLayers.worldY(4, 60)), 0f, 0f);
                     level.setBlock(

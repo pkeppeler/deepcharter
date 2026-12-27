@@ -51,7 +51,7 @@ public final class Listeners {
     private static final int LOOK_TICKS = 20;
 
     private static final int SECOND_TICKS = 20;
-    /** How near a waking one a person is told of it, when nobody made the ring. */
+    /** How near a person is told of a ring that nobody made, or of one that wakes; and two rings are one place. */
     private static final double TOLD_BLOCKS = 48;
 
     /** What is known of a level's cells. Server thread only. */
@@ -299,19 +299,21 @@ public final class Listeners {
 
     private record Woken(Listener listener, Rings.Ring ring) {}
 
-    /** Whether one more may be awake near {@code at}: so many for each crewed pod there, and for people alone. */
+    /**
+     * Whether one more may be awake near {@code at}: so many for each crewed pod there, and for people alone. Near is
+     * as far as anything is heard, so that one still on its way from there counts.
+     */
     private static boolean room(ServerLevel level, Cells cells, Vec3 at) {
         ListenerTuning.Body tuning = ListenerTuning.DEFAULT.body();
+        double near = ListenerTuning.DEFAULT.ringing().most();
         long awake = cells.standing.values().stream()
                 .filter(listener -> listener.isAwake()
                         && !listener.isRemoved()
-                        && listener.position().closerThan(at, TOLD_BLOCKS))
+                        && listener.position().closerThan(at, near))
                 .count();
         // entity-query: round a ring that a ticking pod or a person made; one it misses only lowers the limit
         int pods = level.getEntitiesOfClass(
-                        PodEntity.class,
-                        AABB.ofSize(at, 2 * TOLD_BLOCKS, 2 * TOLD_BLOCKS, 2 * TOLD_BLOCKS),
-                        Listener::isCrewed)
+                        PodEntity.class, AABB.ofSize(at, 2 * near, 2 * near, 2 * near), Listener::isCrewed)
                 .size();
         int each = tuning.awake() + (DrifterAlarm.isRinging(level, Mth.floor(at.y)) ? tuning.awakeAlarm() : 0);
         return awake < (long) each * Math.max(1, pods);

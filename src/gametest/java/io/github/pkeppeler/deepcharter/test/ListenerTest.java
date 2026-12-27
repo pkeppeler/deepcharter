@@ -24,6 +24,8 @@ import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstPayload;
 import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
 import io.github.pkeppeler.deepcharter.pod.SonarEcho;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
@@ -37,6 +39,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
@@ -600,6 +603,212 @@ public class ListenerTest {
                                             one.phase() + " " + one.position().subtract(room.at(0, 0, 0)))
                                     .toList());
                     DrawSources.removeDecoy(room.level, decoy[0]);
+                })
+                .thenExecute(end(into));
+    }
+
+    /** The gallery's near end, where the pod stands: a length of its own, for rings heard 64 blocks off. */
+    private static final BlockPos GALLERY = new BlockPos(26432, FLOOR, 30728);
+
+    private static final int GALLERY_LONG = 64;
+
+    /**
+     * Under the alarm three are awake for one pod, also while they come from farther off than a ring is heard without
+     * it: five stand 52 to 60 blocks away, and a blast rings every two seconds.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void noMoreThanThreeComeFromAsFarAsTheAlarmCarries(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, LAYER);
+        MockPlayer pilot = MockPlayers.join(helper, "listener-gallery");
+        pilot.player().setGameMode(GameType.CREATIVE);
+        pilot.teleportTo(level, Vec3.atBottomCenterOf(GALLERY), 0f, 0f);
+        CharterId charter = TestCharters.found(helper, level.getServer(), pilot.player());
+        PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, level);
+        List<Listener> five = new ArrayList<>();
+        TestCleanups.onFinish(helper, () -> five.forEach(Listener::discard));
+        List<BlockPos> chunks = new ArrayList<>();
+        for (int dx = -CHUNK; dx < GALLERY_LONG + CHUNK; dx += CHUNK) {
+            for (int dz = -CHUNK; dz <= CHUNK; dz += CHUNK) {
+                chunks.add(GALLERY.offset(dx, 0, dz));
+            }
+        }
+        boolean[] ready = {false};
+        long[] most = {0};
+        FarChunks.awaitAllEntityTicking(helper, level, chunks, () -> {
+            RoomCarver.carve(
+                    level,
+                    GALLERY.offset(-6, -3, -7),
+                    GALLERY.offset(GALLERY_LONG + 1, 7, 7),
+                    LayerBlocks.HORNFELS.defaultBlockState());
+            RoomCarver.carve(
+                    level,
+                    GALLERY.offset(-4, 0, -5),
+                    GALLERY.offset(GALLERY_LONG - 1, 5, 5),
+                    Blocks.AIR.defaultBlockState());
+            pod.setPos(Vec3.atBottomCenterOf(GALLERY));
+            pod.setFuel(100f);
+            level.addFreshEntity(pod);
+            PodComponents.register(pod, charter);
+            PodComponents.install(pod, ComponentItems.mint(level.getServer(), ComponentTrack.HULL, 3, charter));
+            pod.setHull(pod.maxHull());
+            pilot.player().setGameMode(GameType.SURVIVAL);
+            expect(helper, pilot.player().startRiding(pod), "the pilot could not board");
+            for (int n = 0; n < 5; n++) {
+                five.add(Listeners.stage(level, Vec3.atBottomCenterOf(GALLERY.offset(52 + 2 * n, 0, 2 * n - 4))));
+            }
+            DrifterAlarm.raise(level, FLOOR);
+            ready[0] = true;
+        });
+        TestTicks.each(helper, () -> {
+            if (!ready[0]) {
+                return;
+            }
+            if (helper.getTick() % 40 == 0) {
+                PodCharge.BLASTED
+                        .invoker()
+                        .onBlasted(level, AABB.ofSize(Vec3.atCenterOf(GALLERY.above(3)), 1, 1, 1), false);
+            }
+            most[0] = Math.max(
+                    most[0], five.stream().filter(one -> one.phase().awake()).count());
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, ready[0], "the gallery is not ready"))
+                .thenIdle(6 * BODY.wakeEvery() + 40)
+                .thenExecute(() -> {
+                    ready[0] = false;
+                    int may = BODY.awake() + BODY.awakeAlarm();
+                    expect(helper, most[0] == may, "%s may be awake for one pod, %s were", may, most[0]);
+                    five.forEach(Listener::discard);
+                    pod.discard();
+                    pilot.leave();
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * A burst that does not go out costs nothing and stuns nobody, and whoever asked for it reads why: the pilot, whose
+     * sonar it is not, and the navigator of a pod with no fuel to spare or no power at all.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aRefusedBurstStunsNobodyAndCostsNothing(GameTestHelper helper) {
+        Room[] into = {null};
+        GameTestSequence sequence = room(helper, 16, PodRegistry.PROSPECTOR, into)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    TestCharters.join(
+                            helper,
+                            room.level.getServer(),
+                            Charters.charterOfOrThrow(
+                                            room.level.getServer(),
+                                            room.pilot.player().getUUID())
+                                    .orElseThrow()
+                                    .id(),
+                            room.pilot.player(),
+                            room.walker.player());
+                    expect(helper, room.walker.player().startRiding(room.pod), "the navigator could not board");
+                    fit(room, ComponentTrack.SONAR_BURST);
+                    room.stand(9, 0, 0);
+                })
+                .thenIdle(5);
+        sequence = refused(sequence, into, true, 100f, "not_navigator");
+        sequence = refused(sequence, into, false, PodTuning.DEFAULT.fuel().urgentFuelPercent() + 1, "burst_low_power");
+        sequence = refused(sequence, into, false, 0f, "no_power");
+        sequence.thenExecute(() -> {
+                    into[0].pod.setFuel(100f);
+                    into[0].walker.send(new SonarBurstPayload());
+                })
+                .thenIdle(PAYLOAD_TICKS)
+                .thenExecute(() -> expect(
+                        helper,
+                        into[0].listener().phase() == Phase.STUNNED,
+                        "with fuel and a navigator it goes out, the Listener is %s",
+                        into[0].listener().phase()))
+                .thenExecute(end(into));
+    }
+
+    /** Ticks in which the server has answered a payload. */
+    private static final int PAYLOAD_TICKS = 3;
+
+    private static GameTestSequence refused(
+            GameTestSequence sequence, Room[] into, boolean pilot, float fuel, String line) {
+        return sequence.thenExecute(() -> {
+                    into[0].pod.setFuel(fuel);
+                    (pilot ? into[0].pilot : into[0].walker).send(new SonarBurstPayload());
+                })
+                .thenIdle(PAYLOAD_TICKS)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    MockPlayer who = pilot ? room.pilot : room.walker;
+                    expect(
+                            room.helper,
+                            room.listener().phase() == Phase.STAND,
+                            "%s: it stuns nobody, the Listener is %s",
+                            line,
+                            room.listener().phase());
+                    // A burst takes many times what an idle pod does in these ticks.
+                    expect(room.helper, fuel - room.pod.fuel() < 1, "%s: it cost %s", line, fuel - room.pod.fuel());
+                    expect(
+                            room.helper,
+                            who.actionBarMessages().stream()
+                                    .anyMatch(shown -> shown.getContents() instanceof TranslatableContents contents
+                                            && contents.getKey().equals("deepcharter.pod.sonar." + line)),
+                            "%s should be told, they read %s",
+                            line,
+                            who.actionBarMessages());
+                });
+    }
+
+    /** A pod that has left the layer and come back cuts its first crystal unheard again. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aPodThatComesBackIsUnheardAtFirst(GameTestHelper helper) {
+        Room[] into = {null};
+        GameTestSequence sequence = room(helper, 17, PodRegistry.PROSPECTOR, into)
+                .thenExecute(() -> into[0].pilot.setInput(SPRINT))
+                .thenIdle(30)
+                .thenExecute(() -> into[0].pilot.setInput(Input.EMPTY))
+                .thenIdle(RINGING.graceGapTicks() + 5)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    room.pilot.setInput(SPRINT);
+                    room.stand(9, 0, 9);
+                });
+        until(sequence, into, Phase.WAKE, 60)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    room.pilot.setInput(Input.EMPTY);
+                    room.listener().discard();
+                    room.listeners.clear();
+                    BlockPos pocket = new BlockPos(room.x, TestLayers.worldY(4, 100), Z);
+                    RoomCarver.carve(
+                            room.level,
+                            pocket.offset(-4, -2, -4),
+                            pocket.offset(4, 6, 4),
+                            LayerBlocks.HORNFELS.defaultBlockState());
+                    RoomCarver.carve(
+                            room.level,
+                            pocket.offset(-3, 0, -3),
+                            pocket.offset(3, 5, 3),
+                            Blocks.AIR.defaultBlockState());
+                    room.pod.setPos(Vec3.atBottomCenterOf(pocket));
+                })
+                .thenIdle(45)
+                .thenExecute(() -> into[0].pod.setPos(into[0].at(6, 0, -6)))
+                .thenIdle(BODY.wakeEvery())
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    room.pod.setFuel(100f);
+                    room.stand(9, 0, 9);
+                    room.pilot.setInput(SPRINT);
+                })
+                .thenIdle(50)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    expect(helper, room.pod.drilling(), "the pod should be drilling");
+                    expect(
+                            helper,
+                            room.listener().phase() == Phase.STAND,
+                            "the first crystal after it came back is unheard, it is %s",
+                            room.listener().phase());
                 })
                 .thenExecute(end(into));
     }

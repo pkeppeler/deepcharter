@@ -43,16 +43,27 @@ public final class SonarKeys {
         KeyMappingHelper.registerKeyMapping(PING);
         KeyMappingHelper.registerKeyMapping(MARK);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            boolean clicked = false;
             while (PING.consumeClick()) {
+                clicked = true;
+            }
+            // A key held down clicks again and again, and one held through a screen is down as it closes: neither is a
+            // press. Without the burst each click still pings.
+            if (clicked && !(wasDown && burstFitted(client))) {
                 press(client, () -> ping(client));
             }
             hold(client);
+            wasDown = client.gui.screen() != null || PING.isDown();
             while (MARK.consumeClick()) {
                 press(client, () -> mark(client));
             }
         });
     }
 
+    /** Whether the ping key was down at the last tick, or a screen was open, behind which no key says so. */
+    private static boolean wasDown;
+    /** Whether the key is down by a press of its own, which is what a burst takes. */
+    private static boolean pressed;
     /** Ticks the ping key has been held, up to the burst it makes; 0 when it is up or has nothing to burst. */
     private static int held;
     /** Whether a press waits for the key to come up, to be a ping if it was not the start of a burst. */
@@ -63,6 +74,7 @@ public final class SonarKeys {
      * whoever goes on to hold the key for a burst would first read that they may not.
      */
     private static void ping(Minecraft client) {
+        pressed = true;
         waits = SonarHud.frame(client)
                 .filter(frame ->
                         PodSonarBurst.fitted(frame.pod()) && frame.state().charged(frame.now()) < 1f)
@@ -78,13 +90,15 @@ public final class SonarKeys {
      */
     private static void hold(Minecraft client) {
         LocalPlayer player = client.player;
-        if (!PING.isDown()
+        if (!pressed
+                || !PING.isDown()
                 || player == null
                 || client.gui.screen() != null
                 || !(player.getVehicle() instanceof PodEntity pod)
                 || !PodSeat.isNavigator(pod, player)
                 || !PodSonarBurst.fitted(pod)) {
             held = 0;
+            pressed = false;
             if (waits) {
                 waits = false;
                 press(client, () -> ClientPlayNetworking.send(new SonarPingPayload()));
@@ -96,6 +110,12 @@ public final class SonarKeys {
             waits = false;
             ClientPlayNetworking.send(new SonarBurstPayload());
         }
+    }
+
+    private static boolean burstFitted(Minecraft client) {
+        return client.player != null
+                && client.player.getVehicle() instanceof PodEntity pod
+                && PodSonarBurst.fitted(pod);
     }
 
     /** How far the key is held toward a burst, under 1; 0 again once that has gone out. */

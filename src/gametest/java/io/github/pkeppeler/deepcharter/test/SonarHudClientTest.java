@@ -45,6 +45,8 @@ import java.util.Set;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -288,6 +290,18 @@ public class SonarHudClientTest implements FabricClientGameTest {
                 "the refusal of a ping too soon, once the key is up",
                 client -> "deepcharter.pod.sonar.cooling_down".equals(actionBar(client)));
 
+        // The key held down as the chat closes was never pressed for a burst.
+        context.setScreen(() -> new ChatScreen("", false));
+        context.getInput().holdKey(SonarKeys.PING);
+        context.setScreen(() -> null);
+        context.waitTicks(hold + 10); // tick-wait: longer than a burst is held for
+        require(
+                context.computeOnClient(client -> SonarKeys.PING.isDown()),
+                "the key should be down once the chat has closed, or this shows nothing");
+        require(isCharged(context), "a key held since the chat was open bursts nothing");
+        context.getInput().releaseKey(SonarKeys.PING);
+        context.waitTicks(2); // tick-wait: the key is up before the next press
+
         context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
         int whole = context.computeOnClient(client -> SonarLook.current().scopePixels());
         require(burstBar(context) == whole, "charged, the bar is whole: " + burstBar(context));
@@ -303,6 +317,9 @@ public class SonarHudClientTest implements FabricClientGameTest {
                 context,
                 "what came of the burst",
                 client -> "deepcharter.pod.sonar.burst_nobody".equals(actionBar(client)));
+        // A held key repeats, which the game counts as clicks.
+        context.runOnClient(client -> KeyMapping.click(KeyMappingHelper.getBoundKeyOf(SonarKeys.PING)));
+        context.waitTicks(2); // tick-wait: the click is read on the next tick
         int spent = burstBar(context);
         require(spent < whole / 4, "spent, with the key still down, the bar shows the wait: " + spent + " of " + whole);
         context.getInput().releaseKey(SonarKeys.PING);

@@ -31,7 +31,7 @@
   "creature.deepcharter.listener_first": "Listeners are blind. One walks to the place that rang: crystal under a drill, a ping, a charge. It cuts what it finds there. Stop, and it stands still; after 10 s of quiet it goes. Or leave that place. Only a charge breaks one, and that wakes more.",
   "creature.deepcharter.listener_cuts": "It cuts the hull. Go quiet, or fly off.",
   "creature.deepcharter.listener_cuts_foot": "It cuts you. Walk away from the noise.",
-  "creature.deepcharter.listener_leaves": "Quiet long enough: the crystal gives up and goes.",
+  "creature.deepcharter.listener_leaves": "Quiet long enough: it goes, and is deaf for a minute.",
   "creature.deepcharter.listener_glances": "The blow glances off. Only a charge breaks it.",
   "creature.deepcharter.approach": "Something walks toward the pod. Light the pod, or drill rock.",
   "creature.deepcharter.grab": "Something holds the hull. Drill rock, or get out and hit it.",

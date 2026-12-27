@@ -161,6 +161,10 @@ _Avoid_: hull (a component), model, frame
 A tiered part installed in a chassis, such as the drill, hull or scanner. Bound to its charter.
 _Avoid_: module, part
 
+**Geophone**:
+The navigator's layer 3 part that hears what moves fast near the pod, with no ping. Its id is still `listener`, its name until layer 5.
+_Avoid_: passive listener, listener (that is a creature)
+
 **Founding pod**:
 Retired (#2196): every player is issued a Mole. The derelict in the colony hangar is the first one issued in a world, MOLE-0001.
 _Avoid_: starter pod
@@ -346,6 +350,14 @@ _Avoid_: aggro, heat, wanted level
 **Gnawer**:
 A creature of the uncharted layers that comes to the haul and eats ore, in the rock, in a bay or in storage. Post-game only.
 _Avoid_: eater, worm
+
+**Listener**:
+The Lattice's creature: blind crystal that stands as one more cluster, walks to the place that rang and cuts what it touches there. Quiet sends it home.
+_Avoid_: the listener (the pod part is the geophone)
+
+**Echo**:
+A contact in one sonar ping where nothing is, gone from the next. It never acts. A real return on the scope is a contact.
+_Avoid_: ghost, false positive
 
 **Layer boss**:
 A fight in one of layers 3 to 7 that guards the layer's chassis wreck or catalyst. A charter can drill past it but fights it once to climb the upgrade ladder.
