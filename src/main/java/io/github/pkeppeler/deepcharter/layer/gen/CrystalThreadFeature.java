@@ -64,8 +64,8 @@ public record CrystalThreadFeature(int layer, int zone, int columns, int minRun)
         ChunkAccess chunk = level.getChunk(origin);
         Zones.Span rows = Zones.span(band, zone);
         int low = Math.max(rows.low(), chunk.getMinY());
-        int high = Math.min(rows.high(), chunk.getMinY() + chunk.getHeight() - 1);
-        int top = Math.min(band.maxY(), chunk.getMinY() + chunk.getHeight() - 1);
+        int high = Math.min(rows.high(), chunk.getMaxY());
+        int top = Math.min(band.maxY(), chunk.getMaxY());
         CrystalThreadBlock thread = (CrystalThreadBlock) LayerBlocks.CRYSTAL_THREAD;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         boolean placed = false;

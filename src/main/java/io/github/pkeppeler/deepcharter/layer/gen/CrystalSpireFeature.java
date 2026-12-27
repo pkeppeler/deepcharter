@@ -105,7 +105,7 @@ public record CrystalSpireFeature(int layer, int zone, int hanging, int standing
         }
         Zones.Span rows = Zones.span(band, zone);
         int low = Math.max(rows.low(), chunk.getMinY());
-        int high = Math.min(rows.high(), chunk.getMinY() + chunk.getHeight() - 1);
+        int high = Math.min(rows.high(), chunk.getMaxY());
         boolean placed = false;
         for (int i = 0; i < hanging + standing; i++) {
             placed |= grow(chunk, low, high, i < hanging ? -1 : 1, random);
@@ -203,8 +203,8 @@ public record CrystalSpireFeature(int layer, int zone, int hanging, int standing
             int px = x + random.nextIntBetweenInclusive(-round, round);
             int pz = z + random.nextIntBetweenInclusive(-round, round);
             int py = foot + way * random.nextIntBetweenInclusive(0, 3);
-            if (px >> 4 == chunk.getPos().x() && pz >> 4 == chunk.getPos().z() && py >= low && py <= high) {
-                GeodeFeature.growPoints(chunk, pos.set(px, py, pz), random);
+            if (chunk.getPos().contains(pos.set(px, py, pz)) && py >= low && py <= high) {
+                GeodeFeature.growPoints(chunk, pos, random);
             }
         }
         return true;

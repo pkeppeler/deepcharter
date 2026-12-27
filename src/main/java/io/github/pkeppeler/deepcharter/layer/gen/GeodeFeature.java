@@ -110,8 +110,13 @@ public record GeodeFeature(
             return Math.sqrt(dx * dx + dy * dy + dz * dz);
         }
 
+        /** How far out the open space reaches. */
+        double hollow() {
+            return radius - SHELL - LINING;
+        }
+
         boolean open(int x, int y, int z) {
-            return out(x + 0.5, y + 0.5, z + 0.5) < radius - SHELL - LINING;
+            return out(x + 0.5, y + 0.5, z + 0.5) < hollow();
         }
     }
 
@@ -197,7 +202,7 @@ public record GeodeFeature(
         int toZ = Math.min(firstZ + 15, Mth.ceil(geode.z() + reach));
         // A level cut to part of a band (the cost test's windows, ADR 0086) holds only some of its rows.
         int fromY = Math.max(chunk.getMinY(), Mth.floor(geode.y() - reach));
-        int toY = Math.min(chunk.getMinY() + chunk.getHeight() - 1, Mth.ceil(geode.y() + reach));
+        int toY = Math.min(chunk.getMaxY(), Mth.ceil(geode.y() + reach));
         BlockState shell = LayerBlocks.CHALCEDONY.defaultBlockState();
         BlockState crystal = LayerBlocks.LATTICE_CRYSTAL.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
@@ -212,7 +217,7 @@ public record GeodeFeature(
                     }
                     pos.set(x, y, z);
                     BlockState there = chunk.getBlockState(pos);
-                    boolean open = out < geode.radius() - SHELL - LINING;
+                    boolean open = out < geode.hollow();
                     // Two that meet are one room: the open space of either wins over the wall of the other.
                     if (there.isAir() || (!open && opens(all, x, y, z))) {
                         continue;
@@ -260,10 +265,7 @@ public record GeodeFeature(
         for (int turn = 0; turn < Direction.values().length; turn++) {
             Direction side = Direction.values()[(from.ordinal() + turn) % Direction.values().length];
             BlockPos on = at.relative(side);
-            if (on.getX() >> 4 != chunk.getPos().x()
-                    || on.getZ() >> 4 != chunk.getPos().z()
-                    || on.getY() < chunk.getMinY()
-                    || on.getY() >= chunk.getMinY() + chunk.getHeight()) {
+            if (!chunk.getPos().contains(on) || chunk.isOutsideBuildHeight(on)) {
                 continue;
             }
             BlockState wall = chunk.getBlockState(on);
