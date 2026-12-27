@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.PlayLogLines;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -213,6 +214,7 @@ public class FoundingMoleHangarTest {
 
     static MockPlayer member(GameTestHelper helper, String name) {
         MockPlayer mock = MockPlayers.join(helper, name);
+        TestCleanups.onFinish(helper, () -> endHire(server(helper), mock));
         mock.player().setGameMode(GameType.SURVIVAL);
         if (Charters.found(
                         server(helper),
@@ -222,6 +224,22 @@ public class FoundingMoleHangarTest {
             throw failure(helper, "founding a charter for %s should succeed", name);
         }
         return mock;
+    }
+
+    /**
+     * Discards the Mole the world's own records issued the hire: a founding issues one to a hire in town at the end of
+     * the tick, after the test's swapped-in records are gone, and such Moles filled the bay (#2610). The derelict
+     * stays, also when it was the one issued. A case that runs over several ticks succeeds outside its swap: this runs
+     * within {@code succeed}, and would read the swapped-in records.
+     */
+    private static void endHire(MinecraftServer server, MockPlayer mock) {
+        UUID hire = mock.player().getUUID();
+        mock.leave();
+        Optional<UUID> derelict =
+                HangarData.readable(server).flatMap(data -> data.state().derelict());
+        Hangar.moleOf(server, hire)
+                .filter(pod -> !derelict.equals(Optional.of(pod.getUUID())))
+                .ifPresent(PodEntity::discard);
     }
 
     static Charter charterOf(GameTestHelper helper, MockPlayer mock) {
