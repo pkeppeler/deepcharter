@@ -22,7 +22,7 @@ public record UpgradeTuning(
             defaultTracks(),
             0.25,
             List.of(1f, 1.0667f, 1.1333f, 1.2f, 1.2667f, 1.3333f, 1.4f),
-            List.of(1f, 1f, 1f, 0.85f, 0.7f, 0.6f));
+            List.of(1f, 1f, 1f, 0.85f, 0.7f, 0.5f));
 
     /**
      * One track's table, with one entry for each tier from 0 (stock) up. {@code values} are the original's reference
@@ -127,8 +127,9 @@ public record UpgradeTuning(
      * one is what the balance model needs to keep the hard ranges of balance/limits.txt: a tier has to pay for itself
      * in haul, reach or survival. The scanner's and the map parts' prices are the user's own (#2264).
      *
-     * <p>(A) The tiers above 4 were not on the page the user agreed to, and no built chassis works them: they climb
-     * about 4 times a tier, and are for the M3 play-test to tune.
+     * <p>(A) The tiers above 4 were not on the page the user agreed to. Their prices climb about 4 times a tier. A
+     * Hauler works tier 5 (#2550), so each of those has to pay for itself like the ones below it: the engine and the
+     * cargo bay were raised for that. No built chassis works tier 6, which is for a later play-test to tune.
      *
      * <p>Every tier is sold. The scanner's tier 1 costs less than the first haul of a stock Mole in layer 1
      * (EconomyAffordabilityTest), so the first sale always buys something.
@@ -148,7 +149,7 @@ public record UpgradeTuning(
         tracks.put(
                 ComponentTrack.ENGINE,
                 new Tiers(
-                        List.of(150f, 195f, 270f, 360f, 480f, 600f, 750f),
+                        List.of(150f, 195f, 270f, 360f, 480f, 660f, 860f),
                         List.of(0L, 600L, 1400L, 4500L, 15000L, 60000L, 240000L)));
         tracks.put(
                 ComponentTrack.FUEL_TANK,

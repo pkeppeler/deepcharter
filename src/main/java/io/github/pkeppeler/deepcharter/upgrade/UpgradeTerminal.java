@@ -264,6 +264,7 @@ public final class UpgradeTerminal {
                 yield new UpgradeView(
                         Optional.of(new UpgradeView.Pod(
                                 serial,
+                                pod.chassis().id(),
                                 pod.chassis().tierCap(),
                                 pod.chassis().isTug(),
                                 pod.chassis().hasNavigatorSeat(),

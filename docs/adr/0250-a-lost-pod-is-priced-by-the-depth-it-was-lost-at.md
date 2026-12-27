@@ -34,6 +34,6 @@ Giving a Mole up was $2,000 at any depth. A Prospector or a Badger could not be 
 ## Consequences
 
 - `Cost.ByDepth` is a third kind of cost in the economy ([ADR 0229](0229-every-price-is-a-registered-entry-and-the-balance-model-has-to-place-it.md)): only a loss has one.
-- Scrapping a Prospector or a Badger still ends it for good. The player chose it, and keeps its parts.
+- Scrapping a Prospector, a Badger or a Hauler still ends it for good. The player chose it, and keeps its parts.
 - A server that crashes between the save of the hangar's chunk and the save of the world's records can keep the bare pod and forget the debt, with the wreck back on the list. The window is one autosave, and the loss is the Company's.
 - A lost Badger no longer ends a crew's way into layer 4.

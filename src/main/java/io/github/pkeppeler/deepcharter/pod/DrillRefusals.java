@@ -27,6 +27,7 @@ final class DrillRefusals {
             // action-bar: deepcharter.ore.company_rock_cutter_hot deepcharter.ore.company_rock_refused
             // action-bar: message.deepcharter.pad.plate.under_drill message.deepcharter.pad.plate.in_drill_way
             // action-bar: deepcharter.pod.drill.last_crust
+            // action-bar: message.deepcharter.convoy.drill message.deepcharter.lymphium.drill
             // action-bar: message.deepcharter.outpost.drill_floor message.deepcharter.outpost.drill_plating
             reason(pod, level, slab).ifPresent(pilot::sendOverlayMessage);
         }
@@ -46,6 +47,12 @@ final class DrillRefusals {
         }
         if (plateOver(blocks, slab) && OutpostFloor.opensFor(level, slab)) {
             return Optional.of(Component.translatable("message.deepcharter.pad.plate.under_drill"));
+        }
+        if (any(blocks, slab, state -> state.is(LayerBlocks.DROWNED_POD))) {
+            return Optional.of(Component.translatable("message.deepcharter.convoy.drill"));
+        }
+        if (any(blocks, slab, state -> state.is(LayerBlocks.LYMPHIUM_NODE))) {
+            return Optional.of(Component.translatable("message.deepcharter.lymphium.drill"));
         }
         // The one crust a drill refuses is the last layer's.
         if (any(blocks, slab, state -> state.is(LayerBlocks.BREACH_CRUST) || state.is(LayerBlocks.GRAINED_CRUST))

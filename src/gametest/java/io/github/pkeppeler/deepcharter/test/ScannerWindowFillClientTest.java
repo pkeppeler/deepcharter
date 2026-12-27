@@ -37,10 +37,10 @@ public class ScannerWindowFillClientTest implements FabricClientGameTest {
     private static final ScannerTuning TUNING = ScannerTuning.DEFAULT;
     private static final int RGB = 0xFFFFFF;
     /**
-     * The best scanner tier a shipped pod works, a Badger's: tier 5 parts exist, but no chassis takes one yet, so its
-     * area is checked by geometry alone.
+     * The best scanner tier a shipped pod works, a Hauler's: tier 6 parts exist, but no chassis takes one yet, so
+     * their area is checked by geometry alone.
      */
-    private static final int LIVE_TIERS = Chassis.BADGER.tierCap();
+    private static final int LIVE_TIERS = Chassis.HAULER.tierCap();
 
     private static final int TOP_TIER = ComponentTrack.SCANNER.maxTier();
     /** The bezel's rounded corners cover this many pixels of the window rectangle's corners (BEZEL_RADIUS in tools/cockpit_ribbon.py, plus its gasket). */
@@ -60,9 +60,9 @@ public class ScannerWindowFillClientTest implements FabricClientGameTest {
     private static void ride(ClientGameTestContext context, TestServerContext server, int tier) {
         int fitted = server.computeOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
-            // A Prospector up to its cap, and a Badger above it.
+            // A Prospector up to its cap, and a Hauler above it.
             PodEntity pod = TestEntities.create(
-                    tier > Chassis.PROSPECTOR.tierCap() ? PodRegistry.BADGER : PodRegistry.PROSPECTOR, player.level());
+                    tier > Chassis.PROSPECTOR.tierCap() ? PodRegistry.HAULER : PodRegistry.PROSPECTOR, player.level());
             pod.setPos(player.position());
             player.level().addFreshEntity(pod);
             ScannerPods.fit(minecraftServer, player, pod, tier);

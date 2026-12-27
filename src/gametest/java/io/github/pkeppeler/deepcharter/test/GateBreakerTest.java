@@ -96,10 +96,10 @@ public class GateBreakerTest {
                 helper,
                 FarChunks.overBlocks(level, gate - 8, breaker.getZ() - 12, gate + 8, breaker.getZ() + 4),
                 () -> {
-                    var size = PodRegistry.typeOf(Chassis.BADGER).getDimensions();
+                    var size = PodRegistry.typeOf(Chassis.HAULER).getDimensions();
                     for (double x = gate - 8; x <= gate + 8; x += 0.5) {
                         AABB box = size.makeBoundingBox(new Vec3(x, breaker.getY(), middle));
-                        expect(helper, level.noCollision(box), "a Badger is stopped at %s by the gate", x);
+                        expect(helper, level.noCollision(box), "a Hauler is stopped at %s by the gate", x);
                     }
                     helper.succeed();
                 });

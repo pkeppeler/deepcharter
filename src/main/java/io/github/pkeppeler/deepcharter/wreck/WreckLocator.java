@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.UnvisitedWrecks;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -36,7 +37,8 @@ import net.minecraft.world.phys.AABB;
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
  * were last seen, and the wreck sites and the Badger's shrine in ground nobody has visited, which the world's seed
- * places ({@link UnvisitedWrecks}). A reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
+ * places ({@link UnvisitedWrecks}), and the head of Convoy Nine while a Hauler is due there ({@link ConvoyWreck}). A
+ * reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
  * cockpit's panel reads it on the client.
@@ -103,6 +105,19 @@ public final class WreckLocator {
                 ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8),
                 Reading::chassis,
                 Reading::new);
+
+        /** The way from {@code from} to {@code to}, with nothing said of what lies there. */
+        static Reading towards(BlockPos from, BlockPos to) {
+            return new Reading(
+                    true,
+                    to.getX() - from.getX(),
+                    to.getY() - from.getY(),
+                    to.getZ() - from.getZ(),
+                    false,
+                    Whose.NOBODY,
+                    Optional.empty(),
+                    Optional.empty());
+        }
 
         /** Metres across the ground to the wreck, one block to one metre (#1604). */
         public int metresAcross() {
@@ -239,6 +254,9 @@ public final class WreckLocator {
         for (UnvisitedWrecks.Site site : UnvisitedWrecks.within(level, from, range)) {
             nearest.consider(site.at(), Whose.NOBODY, Optional.of(site.chassis().id()), () -> WreckHold.UNKNOWN);
         }
+        ConvoyWreck.awaited(level, own, from, range)
+                .ifPresent(at ->
+                        nearest.consider(at, Whose.NOBODY, Optional.of(Chassis.HAULER.id()), () -> WreckHold.UNKNOWN));
         return nearest.reading();
     }
 
