@@ -24,8 +24,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A hit from one of the mod's own damage types leaves a standing person where they are (#2693). The server never moves a player itself:
- * the client does, with the velocity the server sends it. So the velocity sent is what would move them.
+ * A hit from one of the mod's own damage types leaves a standing person where they are (#2693). The server never moves
+ * a player itself: the client does, with the velocity the server sends it. So the velocity sent is what would move them,
+ * and the position check only catches the server moving them itself.
  */
 public class DamageKnockbackTest {
     private static final ResourceKey<DamageType> HUSH =
