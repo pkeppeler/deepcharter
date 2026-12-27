@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorTime;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.UndertowPool;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -1146,6 +1147,42 @@ public class UndertowTest {
     }
 
     /**
+     * A pod down its bore is no shelter for one that comes by in the open (#2661): the Undertow swims round the first,
+     * under the floor there, and still lies down where it has open water to the other.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodInTheOpenIsDrawnWhileItSwimsRoundOneDeepInItsBore(GameTestHelper helper) {
+        PodEntity[] pod = {null, null};
+        int deep = UndertowPool.BED - 1;
+        // By then all of it has followed its head under the floor, wherever on its circle it began.
+        int comesBy = TUNING.stirTicks() + 2 * TUNING.circleTicks();
+        UndertowPool.start(
+                helper,
+                27,
+                pool -> {
+                    pool.bore(deep);
+                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pool.person("UndertowDeep", 0, 0));
+                    pod[0].setPos(pod[0].position().add(0, -deep, 0));
+                    pool.wake();
+                },
+                pool -> {
+                    expect(helper, pool.ticks() < LONGEST, "the pod in the open should be coiled by now");
+                    Does does = does(pod[0]);
+                    expect(
+                            helper,
+                            does != Does.PULLS && does != Does.COILS,
+                            "the bore shelters the other, it %s",
+                            does);
+                    if (pool.ticks() == comesBy) {
+                        pod[1] = pool.pod(PodRegistry.POD, 6.5, 0.5, pool.person("UndertowBeside", 6, 0));
+                    }
+                    if (pod[1] != null && does(pod[1]) == Does.COILS) {
+                        pool.succeed();
+                    }
+                });
+    }
+
+    /**
      * A crust that has been opened is a dry hole with the water over it ({@code LayerTuning.crustThickness}): a pod in
      * it is out of its reach while it draws one in the open. So it never holds a crew off the way down.
      */
@@ -1328,14 +1365,15 @@ public class UndertowTest {
                 });
     }
 
-    /** Microseconds a tick of the lair of this hall takes, over the ticks of a draw that do not move its end on. */
+    /** Processor microseconds a tick of this hall's lair takes, over ticks of a draw that do not move its end on. */
     private static double cost(UndertowPool pool) {
         int rounds = 12;
-        long start = System.nanoTime();
-        for (int i = 0; i < rounds; i++) {
-            Undertow.tick(pool.level(), Vec3.atCenterOf(pool.floor()));
-        }
-        return (System.nanoTime() - start) / 1000.0 / rounds;
+        long spent = ProcessorTime.nanos(() -> {
+            for (int i = 0; i < rounds; i++) {
+                Undertow.tick(pool.level(), Vec3.atCenterOf(pool.floor()));
+            }
+        });
+        return spent / 1000.0 / rounds;
     }
 
     /**

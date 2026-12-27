@@ -336,6 +336,8 @@ final class UndertowFight {
     /**
      * The circle is over: it lies down round a decoy, or on the floor where the nearest thick part of its body has open
      * water to a pod, and draws from there. With rock between it and every pod it swims on, and looks again soon.
+     * Round a pod deep in its bore it swims under the floor: a part that is in rock there is looked at again from the
+     * height of the pod it would draw, or one in the open beside that bore would never be drawn.
      */
     private void lieStill(ServerLevel level, List<PodEntity> pods) {
         if (lure != null) {
@@ -349,24 +351,29 @@ final class UndertowFight {
         double nearest = UndertowTuning.DEFAULT.draw().reach();
         double least = UndertowTuning.DEFAULT.draw().least();
         Vec3 best = null;
-        for (Vec3 point : body.thick()) {
-            Vec3 lying = onFloor(blocks, point);
-            // Its tail may still trail over the pod it has just let go of.
-            if (pods.stream()
-                    .anyMatch(pod -> lying.distanceTo(pod.getBoundingBox().getCenter()) < least)) {
-                continue;
-            }
-            for (PodEntity pod : pods) {
-                Vec3 middle = pod.getBoundingBox().getCenter();
+        double bestRise = 0;
+        for (PodEntity pod : pods) {
+            Vec3 middle = pod.getBoundingBox().getCenter();
+            double rise = Math.max(0, middle.y - body.centre().y);
+            for (Vec3 point : body.thick()) {
+                Vec3 lying = onFloor(blocks, point, rise);
                 double away = lying.distanceTo(middle);
-                if (away < nearest && isInWater(pod) && isOpen(blocks, lying, middle)) {
+                // Its tail may still trail over the pod it has just let go of.
+                if (away < nearest
+                        && pods.stream()
+                                .noneMatch(one ->
+                                        lying.distanceTo(one.getBoundingBox().getCenter()) < least)
+                        && isInWater(pod)
+                        && isOpen(blocks, lying, middle)) {
                     nearest = away;
                     best = lying;
+                    bestRise = rise;
                 }
             }
         }
         if (best != null) {
-            body.lieDown(point -> onFloor(blocks, point));
+            double rise = bestRise;
+            body.lieDown(point -> onFloor(blocks, point, rise));
             mouth = best;
             UndertowSound.draw(level, mouth);
             begin(Phase.DRAWS);
@@ -375,12 +382,14 @@ final class UndertowFight {
 
     /**
      * Where its middle line lies over the rock under {@code point}: half its girth is sunk in the silt. A charge bursts
-     * where it lands, so what lies on the floor can be hit. A point in rock, or with none near under it, stays.
+     * where it lands, so what lies on the floor can be hit. A point in rock is looked at again {@code rise} blocks up;
+     * one that is in rock there too, or with none near under it, stays.
      */
-    private static Vec3 onFloor(LoadedBlocks blocks, Vec3 point) {
-        BlockPos.MutableBlockPos at = BlockPos.containing(point).mutable();
+    private static Vec3 onFloor(LoadedBlocks blocks, Vec3 point, double rise) {
+        Vec3 from = isRock(blocks, BlockPos.containing(point)) ? point.add(0, rise, 0) : point;
+        BlockPos.MutableBlockPos at = BlockPos.containing(from).mutable();
         for (int down = 0; down < DEEPEST_FALL; down++) {
-            if (!blocks.getBlockState(at).getCollisionShape(blocks, at).isEmpty()) {
+            if (isRock(blocks, at)) {
                 return down == 0 ? point : new Vec3(point.x, at.getY() + 1 + OVER_FLOOR, point.z);
             }
             at.move(0, -1, 0);
@@ -388,10 +397,13 @@ final class UndertowFight {
         return point;
     }
 
+    private static boolean isRock(LoadedBlocks blocks, BlockPos at) {
+        return !blocks.getBlockState(at).getCollisionShape(blocks, at).isEmpty();
+    }
+
     /** Whether only water and air lie between {@code from} and {@code to}, both out of the rock. */
     private static boolean isOpen(LoadedBlocks blocks, Vec3 from, Vec3 to) {
-        BlockPos start = BlockPos.containing(from);
-        return blocks.getBlockState(start).getCollisionShape(blocks, start).isEmpty()
+        return !isRock(blocks, BlockPos.containing(from))
                 && blocks.clip(new ClipContext(
                                         from,
                                         to,

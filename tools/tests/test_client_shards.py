@@ -8,8 +8,6 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from test_build_shards import UPLOAD
-
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = (REPO / ".github/workflows/client-tests.yml").read_text()
 ACTION = (REPO / ".github/actions/client-gametest/action.yml").read_text()
@@ -59,24 +57,19 @@ class ClientShardWorkflowTest(unittest.TestCase):
     def aggregate_job(self) -> str:
         return re.search(r"^  client-gametest:\n(.*)", WORKFLOW, re.M | re.S)[1]
 
-    def test_each_shard_uploads_the_main_sha_it_merged(self):
-        # The action itself is tested in test_build_shards.py.
-        self.assertIn(UPLOAD.format("${{ matrix.shard }}"), self.shard_job())
-
-    def test_the_aggregate_records_the_shards_agreed_main_sha_without_merging(self):
+    def test_the_aggregate_records_main_only_when_no_shard_ran(self):
+        # With shards, the merge gate reads each shard's own notice (tools/tests/merge-pr.test.sh).
         job = self.aggregate_job()
-        self.assertIn("pattern: merged-main-*", job)
-        self.assertIn("merge-multiple: true", job)
-        self.assertIn("tools/ci-shard-main.sh", job)
-        self.assertIn("needs.changes.outputs.client-count", job)
+        env_lines = "COUNT: ${{ needs.changes.outputs.client-count }}\n          MAIN_SHA: ${{ needs.changes.outputs.main-sha }}\n"
+        self.assertIn(env_lines, job)
+        step = job.split(env_lines, 1)[1]
+        script = step.split("run: |\n", 1)[1].splitlines()[0].strip()
+        for count, want in (("0", "::notice title=merged-main::abc\n"), ("3", "")):
+            env = {**os.environ, "COUNT": count, "MAIN_SHA": "abc"}
+            done = subprocess.run(["bash", "-ec", script], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual((0, want), (done.returncode, done.stdout))
         self.assertIn("::notice title=ci-tier::", job)
         self.assertNotIn("merge-main", job.replace("merged-main", ""), "the aggregate must not merge main itself")
-
-    def test_the_compile_job_pins_main_and_the_aggregate_compares_its_merged_main(self):
-        compile_job = re.search(r"^  compile:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
-        self.assertIn("main-sha: ${{ needs.changes.outputs.main-sha }}", compile_job)
-        self.assertIn("name: compile\n", compile_job.split("upload-merged-main")[1])
-        self.assertIn("main-sha-compile", self.aggregate_job())
 
     def test_a_cold_gradle_cache_sends_the_run_through_the_compile_job(self):
         changes = re.search(r"^  changes:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]

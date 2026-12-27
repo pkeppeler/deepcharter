@@ -91,28 +91,51 @@ def built_on(root: Path, main: str) -> str:
     raise CannotRun(f"HEAD and {main} have no merge base: {done.stderr.strip()}")
 
 
-def lagging(root: Path, pin: str, main: str = "origin/main") -> list[str]:
-    """The files the action runs that differ between the pinned commit and the main HEAD is built on."""
-    have(root, pin)
-    base = built_on(root, main)
+def differing(root: Path, pin: str, other: str) -> list[str]:
+    """The files the action runs that differ between the two commits."""
     paths = set()
-    for commit in (pin, base):
+    for commit in (pin, other):
         paths.update(need(root, "ls-tree", "-r", "--name-only", commit, "--", ACTION_DIR).splitlines())
         for name in ("action.yml", "action.yaml"):
             found = code(root, commit, f"{ACTION_DIR}/{name}")
             paths.update(LOADED.findall("\n".join(found[1] if found else [])))
-    return sorted(path for path in paths if code(root, pin, path) != code(root, base, path))
+    return sorted(path for path in paths if code(root, pin, path) != code(root, other, path))
+
+
+def lagging(root: Path, pin: str, main: str = "origin/main") -> list[str]:
+    """The files the action runs that differ between the pinned commit and the main HEAD is built on."""
+    have(root, pin)
+    return differing(root, pin, built_on(root, main))
+
+
+def is_ancestor(root: Path, commit: str, of: str) -> bool:
+    done = git(root, "merge-base", "--is-ancestor", commit, of)
+    if done.returncode > 1:
+        raise CannotRun(f"`git merge-base --is-ancestor {commit} {of}` failed: {done.stderr.strip()}")
+    return done.returncode == 0
 
 
 def off_main(root: Path, pin: str, main: str = "origin/main") -> bool:
     """Whether the pin is not a commit of main. A shallow checkout cannot tell, and reads as on main."""
     have(root, pin)
-    if is_shallow(root):
-        return False
-    done = git(root, "merge-base", "--is-ancestor", pin, main)
-    if done.returncode > 1:
-        raise CannotRun(f"`git merge-base --is-ancestor {pin} {main}` failed: {done.stderr.strip()}")
-    return done.returncode == 1
+    return not is_shallow(root) and not is_ancestor(root, pin, main)
+
+
+def repin_advice(root: Path, pin: str, main: str = "origin/main") -> str:
+    """How to fix a bad pin: merge main when the pin is only newer than the branch, else repin."""
+    base = built_on(root, main)
+    if not is_ancestor(root, pin, base) and is_ancestor(root, pin, main) and not differing(root, pin, main):
+        return "The pin is a newer commit of main than this branch is built on: run `git fetch origin main`, then merge origin/main."
+    found = git(root, "grep", "-qF", pin, base, "--", ".github")
+    if found.returncode > 1:
+        raise CannotRun(f"`git grep` for the pin failed: {found.stderr.strip()}")
+    repin = "in every `uses:` of merge-main under .github/workflows, put the sha of `git rev-parse origin/main` and today's date in `# main@<date>`."
+    if found.returncode:
+        return f"This branch set the pin, so merging main will not help. Run `git fetch origin main`, then here {repin}"
+    return (
+        "Run `git fetch origin main`, then this again. If it still fails and origin/main already names another pin, "
+        f"merge origin/main. Otherwise repin in a PR of its own: {repin}"
+    )
 
 
 class PinTest(unittest.TestCase):
@@ -124,15 +147,11 @@ class PinTest(unittest.TestCase):
         self.assertIsNotNone(pin, wrong)
         try:
             found, stray = lagging(REPO, pin), off_main(REPO, pin)
+            advice = repin_advice(REPO, pin) if found or stray else ""
         except CannotRun as error:
             self.fail(f"COULD NOT CHECK the merge-main pin {pin}. Run `git fetch origin main`, then this again. {error}")
-        repin = (
-            "Run `git fetch origin main`, then this again. If it still fails and origin/main already names another pin, "
-            "merge origin/main. Otherwise repin in a PR of its own: in every `uses:` of merge-main under .github/workflows, "
-            "put the sha of `git rev-parse origin/main` and today's date in `# main@<date>`."
-        )
-        self.assertFalse(stray, f"the merge-main pin {pin} is not a commit of origin/main. {repin}")
-        self.assertEqual([], found, f"the merge-main pin {pin} lags main in the files above. {repin}")
+        self.assertFalse(stray, f"the merge-main pin {pin} is not a commit of origin/main. {advice}")
+        self.assertEqual([], found, f"the merge-main pin {pin} lags main in the files above. {advice}")
 
     def test_the_scan_sees_all_the_action_runs(self):
         action = (REPO / ACTION_DIR / "action.yml").read_text()
@@ -206,6 +225,33 @@ class ScanTest(unittest.TestCase):
         need(self.root, "checkout", "-q", "main")
         self.assertTrue(off_main(self.root, side, "main"))
         self.assertFalse(off_main(self.root, self.pin, "main"))
+
+    def test_the_advice_tells_a_pin_the_branch_set_from_mains_own(self):
+        self.write(".github/workflows/ci.yml", f"{self.pin}\n")
+        self.commit()
+        need(self.root, "checkout", "-q", "-b", "topic")
+        self.assertIn("merge origin/main", repin_advice(self.root, self.pin, "main"))
+        need(self.root, "checkout", "-q", "-b", "side")
+        self.write("tools/other.sh", "echo\n")
+        side = self.commit()
+        need(self.root, "checkout", "-q", "topic")
+        self.write(".github/workflows/ci.yml", f"{side}\n")
+        self.commit()
+        self.assertIn("merging main will not help", repin_advice(self.root, side, "main"))
+
+    def test_a_pin_newer_than_the_branch_is_mended_by_merging_main_unless_it_is_stale_there_too(self):
+        need(self.root, "branch", "topic")
+        self.write("tools/merge.sh", "git merge --ff\n")
+        newer = self.commit()
+        need(self.root, "checkout", "-q", "topic")
+        self.write(".github/workflows/ci.yml", f"{newer}\n")
+        self.commit()
+        self.assertIn("then merge origin/main", repin_advice(self.root, newer, "main"))
+        need(self.root, "checkout", "-q", "main")
+        self.write("tools/merge.sh", "git merge --squash\n")
+        self.commit()
+        need(self.root, "checkout", "-q", "topic")
+        self.assertIn("merging main will not help", repin_advice(self.root, newer, "main"))
 
     def test_a_shallow_clone_fetches_the_pinned_commit(self):
         self.write("tools/merge.sh", "git merge --ff\n")

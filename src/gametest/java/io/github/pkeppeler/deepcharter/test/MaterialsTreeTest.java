@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.MaterialsTree;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.MaterialsTree.Material;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.MaterialsTree.Node;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -654,10 +655,10 @@ public class MaterialsTreeTest {
         }
         long fastest = Long.MAX_VALUE;
         for (int build = 0; build < LOOP_BUILDS; build++) {
-            long start = System.nanoTime();
-            MaterialsTree.of(recipes.getFirst(), known, stock());
-            fastest = Math.min(fastest, System.nanoTime() - start);
+            fastest =
+                    Math.min(fastest, ProcessorTime.nanos(() -> MaterialsTree.of(recipes.getFirst(), known, stock())));
         }
+        DeepCharter.LOGGER.info("one tree over a loop of {} items builds in {} ms", LOOP_ITEMS, fastest / 1e6);
         expect(
                 helper,
                 fastest < LOOP_BUDGET_NANOS,
