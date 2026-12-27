@@ -14,6 +14,8 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
+import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
 import io.github.pkeppeler.deepcharter.pod.SonarEcho;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarTuning;
@@ -23,9 +25,11 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -35,6 +39,7 @@ import java.util.Set;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -167,6 +172,8 @@ public class SonarHudClientTest implements FabricClientGameTest {
                                 .formatted(expected & 0xFFFFFF, diamond & 0xFFFFFF));
             }
 
+            burstsWhenHeld(context, two);
+
             // A pod entity the server's assignment has not reached yet (new after a crossing, or a boarding after the
             // pod's tick) leaves no rider without a role: the visible riders take their places in the passenger list.
             Versioned<PodSeats.State> assigned = context.computeOnClient(
@@ -231,6 +238,42 @@ public class SonarHudClientTest implements FabricClientGameTest {
                     !context.computeOnClient(client -> SonarHud.frame(client).isPresent()),
                     "the pilot of a Prospector sees no sonar scope: it is the navigator's");
         }
+    }
+
+    /**
+     * With the burst fitted (#928) the scope says that the key is held for it; a press of it is a ping and no burst,
+     * and held for a second it bursts, once.
+     */
+    private static void burstsWhenHeld(ClientGameTestContext context, TwoPlayerServer two) {
+        two.server()
+                .runOnServer(server -> ScannerPods.fit(
+                        server,
+                        two.mock().player(),
+                        TestEntities.vehicle(two.mock().player(), PodEntity.class),
+                        ComponentTrack.SONAR_BURST,
+                        1));
+        ClientWait.until(
+                context,
+                "the burst on the client's pod",
+                client -> PodSonarBurst.fitted(TestEntities.vehicle(ClientSession.player(client), PodEntity.class)));
+        int hold = SonarBurstTuning.DEFAULT.holdTicks();
+        context.getInput().pressKey(SonarKeys.PING);
+        context.waitTicks(hold + 10); // tick-wait: long enough for a burst that a mere press would make
+        require(isCharged(context), "a press is a ping, and no burst");
+        context.getInput().holdKeyFor(SonarKeys.PING, hold + 5);
+        ClientWait.until(context, "the burst from the held key", client -> !isCharged(client));
+        ScopeShot.take(context, "sonar-navigator-burst");
+    }
+
+    private static boolean isCharged(ClientGameTestContext context) {
+        return context.computeOnClient(SonarHudClientTest::isCharged);
+    }
+
+    private static boolean isCharged(Minecraft client) {
+        return PodSonarBurst.charged(
+                        TestEntities.vehicle(ClientSession.player(client), PodEntity.class),
+                        ClientLight.clientLevel(client).getGameTime())
+                >= 1f;
     }
 
     /** A screenshot with the geometry of the scope: where its middle pixel is on the screen. */

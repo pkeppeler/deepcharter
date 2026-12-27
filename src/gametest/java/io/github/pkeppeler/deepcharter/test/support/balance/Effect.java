@@ -113,7 +113,9 @@ record Effect(double haul, double reach, double survive) {
                             LINER,
                             SOUNDER,
                             HEAT_SHIELD,
-                            COOLANT -> Optional.empty();
+                            COOLANT,
+                            DAMPED_HEAD,
+                            SONAR_BURST -> Optional.empty();
                 };
             case Buy.Suit suit -> Optional.of("time on foot");
             case Buy.Tool tool -> Optional.of("a use of its own");

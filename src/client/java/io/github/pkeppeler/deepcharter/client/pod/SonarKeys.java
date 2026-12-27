@@ -4,6 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookKeys;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstPayload;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
 import io.github.pkeppeler.deepcharter.pod.SonarEcho;
 import io.github.pkeppeler.deepcharter.pod.SonarMarkPayload;
 import io.github.pkeppeler.deepcharter.pod.SonarPingPayload;
@@ -17,8 +20,9 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 
 /**
- * The navigator's keys: V pings the sonar, and G marks the echo they are looking toward ({@link SonarAim}), or takes its mark off. The server decides what
- * each does, and tells the player when it refuses.
+ * The navigator's keys: V pings the sonar and, held, bursts it ({@link #hold}), and G marks the echo they are looking
+ * toward ({@link SonarAim}), or takes its mark off. The server decides what each does, and tells the player when it
+ * refuses.
  */
 public final class SonarKeys {
     public static final KeyMapping PING = new KeyMapping(
@@ -42,10 +46,40 @@ public final class SonarKeys {
             while (PING.consumeClick()) {
                 press(client, () -> ClientPlayNetworking.send(new SonarPingPayload()));
             }
+            hold(client);
             while (MARK.consumeClick()) {
                 press(client, () -> mark(client));
             }
         });
+    }
+
+    /** Ticks the ping key has been held, up to the burst it makes; 0 when it is up or has nothing to burst. */
+    private static int held;
+
+    /**
+     * The ping goes out as the key goes down, and, held for {@link SonarBurstTuning#holdTicks} more, it swells into a
+     * burst (#928), once for each press.
+     */
+    private static void hold(Minecraft client) {
+        LocalPlayer player = client.player;
+        if (!PING.isDown()
+                || player == null
+                || client.gui.screen() != null
+                || !(player.getVehicle() instanceof PodEntity pod)
+                || !PodSeat.isNavigator(pod, player)
+                || !PodSonarBurst.fitted(pod)) {
+            held = 0;
+            return;
+        }
+        int needed = SonarBurstTuning.DEFAULT.holdTicks();
+        if (held < needed && ++held == needed) {
+            ClientPlayNetworking.send(new SonarBurstPayload());
+        }
+    }
+
+    /** How far the key is held toward a burst, 0 to 1. */
+    static float swelling() {
+        return (float) held / SonarBurstTuning.DEFAULT.holdTicks();
     }
 
     /**

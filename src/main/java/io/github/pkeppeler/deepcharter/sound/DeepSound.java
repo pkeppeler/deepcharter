@@ -95,6 +95,14 @@ public enum DeepSound {
     CREATURE_LIMPET_KNOCK("creature.limpet_knock"),
     /** A limpet's seal letting go. */
     CREATURE_LIMPET_PRY("creature.limpet_pry"),
+    /** The navigator's sonar burst (#928), at the pod. */
+    POD_SONAR_BURST("pod.sonar_burst"),
+    /** A Listener (#928) lifting itself to a ring, walking, cutting, going still, and falling to dust. */
+    CREATURE_LISTENER_WAKE("creature.listener_wake"),
+    CREATURE_LISTENER_WALK("creature.listener_walk"),
+    CREATURE_LISTENER_CUT("creature.listener_cut"),
+    CREATURE_LISTENER_FREEZE("creature.listener_freeze"),
+    CREATURE_LISTENER_BREAK("creature.listener_break"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),
     DRILL_SKATE("drill.skate"),

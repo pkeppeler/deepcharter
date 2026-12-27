@@ -46,6 +46,7 @@ record ZoneOre(
      * @param fallsPerRow drops into a cave that hurt with no rotor on, for each row gone down
      * @param fallBlocks  the blocks of one of those, on average
      * @param limpetChance the chance that one roll of the drilling draws a limpet, 0 where the caverns are dry
+     * @param crystal     the crystal under a drill here and what it wakes
      */
     record Danger(
             double gasPerRow,
@@ -56,8 +57,9 @@ record ZoneOre(
             double blocksPerOre,
             double fallsPerRow,
             double fallBlocks,
-            double limpetChance) {
-        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0);
+            double limpetChance,
+            Crystal crystal) {
+        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0, Crystal.NONE);
 
         /** This where no limpet comes to a drill. */
         Danger withoutLimpets() {
@@ -70,7 +72,8 @@ record ZoneOre(
                     blocksPerOre,
                     fallsPerRow,
                     fallBlocks,
-                    0);
+                    0,
+                    crystal);
         }
 
         private static Danger of(String zone, CaveOre caves) {
@@ -87,7 +90,30 @@ record ZoneOre(
                     met.blocksTaking() / ores,
                     met.falls() / rows,
                     met.falls() == 0 ? 0 : met.fallen() / (double) met.falls(),
-                    chanceOfLimpet(zone));
+                    chanceOfLimpet(zone),
+                    Crystal.of(zone));
+        }
+    }
+
+    /**
+     * Crystal under a drill and the Listeners it wakes (#928), as a pod that bores straight down through real terrain
+     * met them: {@code ListenerStandsTest} measures both, with {@code DEEPCHARTER_LISTENER_DIGS} set.
+     *
+     * @param share  the share of the drill's time that is in crystal, with no damped head
+     * @param woken  Listeners that a minute of drilling wakes
+     * @param damped the same with a damped head
+     */
+    record Crystal(double share, double woken, double damped) {
+        static final Crystal NONE = new Crystal(0, 0, 0);
+        /** The Lattice's zones, from the top. */
+        private static final List<Crystal> LATTICE =
+                List.of(new Crystal(0.1, 0.2, 0.05), new Crystal(0.05, 0.1, 0.02), new Crystal(0.05, 0.1, 0.02));
+
+        private static final int LAYER = 5;
+
+        private static Crystal of(String zone) {
+            int index = EarlyRunModel.zoneNames(LAYER).indexOf(zone);
+            return index < 0 ? NONE : LATTICE.get(index);
         }
     }
 

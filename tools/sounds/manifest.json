@@ -147,6 +147,26 @@
     "ogg_sha256": "006e06a5eb75d89ad5dd59f6c6bde537ff0cb17caa5ed6feec862b05cfbfb575",
     "pcm_sha256": "f79c39bda2489f4e6753d1d3ddb7c184d56cb626e2a730b113180135aeaec2a5"
   },
+  "creature/listener_break": {
+    "ogg_sha256": "ae269c0b48a3415fb43cb2e39c1978f0e12f1fce76be89a0169840cce6c311d4",
+    "pcm_sha256": "f896cf46f7d052745e47459f9e8816c1dadb99abb963b568343646d5025fd211"
+  },
+  "creature/listener_cut": {
+    "ogg_sha256": "f0bd6665fedd0bec1856b2dc7e3d0160b4b2444ff2edfd35203792306f4d3d82",
+    "pcm_sha256": "8533d415929d6b1fc7a9083f2f730a8d263c6dabae5c555daab5159ce5529531"
+  },
+  "creature/listener_freeze": {
+    "ogg_sha256": "ac67b5f378643869f37157c99aef2d2d4998fdf8745a0dd912d5307de5bd0229",
+    "pcm_sha256": "8a1930e6d3123d59d95061944711c43ebd638bd3655399438149aff848e10cf1"
+  },
+  "creature/listener_wake": {
+    "ogg_sha256": "9daf2d826905d7ac814581db910b47e8a6276a1b3b1e645692cd508380d4caff",
+    "pcm_sha256": "e6852553b19fbda05c375ce971791f95084590a3349ec89cf4fef611cb271757"
+  },
+  "creature/listener_walk": {
+    "ogg_sha256": "f99f81e22e52aad73dc7659718ea6a6249f5775baa03fb111917619b04bc87cc",
+    "pcm_sha256": "85aab05d82aae1b587cee6eb702ee087c1559a43defd96acd7640c63f46bd381"
+  },
   "creature/retained_dread_loop": {
     "ogg_sha256": "1853ff14b1c72beb93ce82f12c2f1c4f2f5fffef4a5247b3e36767684846cf4d",
     "pcm_sha256": "70766d474b49a02a1d1caad6d68d7b9e29e255c99fccce5fe21706ab0e9555d9"
@@ -338,6 +358,10 @@
   "pod/signal_lost": {
     "ogg_sha256": "5a5f2d50ef0e09636d5f90843a27bee868e6ba6afb917370ab75a0568cffb87c",
     "pcm_sha256": "20e4303bdb5df3284ac97f1b3ec3717115a2e52dbe2e78cb0a34aa8cbf424956"
+  },
+  "pod/sonar_burst": {
+    "ogg_sha256": "c4ca87623bbb654a834f70b13596435c67f5b29fa6368d4a0d79d7391d99d84f",
+    "pcm_sha256": "c4c8aa64f8cb191f45c77c0cc161d6be74b1e18494f8f1b109a7d1d9c3eb560d"
   },
   "radio/hal": {
     "ogg_sha256": "37b1726ebf75dd4e662828b8671e8f9ebbdffeccd7c53e6abfd96e273e3e277d",

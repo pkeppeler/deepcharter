@@ -26,6 +26,12 @@ public final class IsolatedBatches {
     /** The same for the test that digs by hand (#921). */
     public static final String LIMPET_DIGGING = "deepcharter-test:isolated_limpet_digging";
 
+    /** The same for the test of where Listeners stand (#928). */
+    public static final String LISTENER_STANDS = "deepcharter-test:isolated_listener_stands";
+
+    /** The same for the digs that count how often one wakes (#928). */
+    public static final String LISTENER_DIGS = "deepcharter-test:isolated_listener_digs";
+
     /** The same for the test that also turns the whole server Peaceful (#921). */
     public static final String LIMPET_PEACEFUL = "deepcharter-test:isolated_limpet_peaceful";
 

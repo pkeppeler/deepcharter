@@ -54,7 +54,7 @@ One session is thin. The marks of the next playtest should go into the same test
 
 Each judgment is a line of `Assumption` with its reason, and the `assumption` lines of the snapshot mark as "worth measuring" those that the climb hangs on, for the next playtest, with `tools/playlog.py`. A judgment without the mark may still matter, because which landing a purchase falls on hides it.
 
-**Danger** is gas, lava and falls, counted on real terrain from 25 starts (`balance/cave-ore.txt`), and in layer 4 the limpets a drill draws ([mechanics.md](mechanics.md#limpets-and-the-operators-arm-921-a)), each waited out or sprinted off. What a hit takes is the game's own sum for that pod with its parts. A pilot turns back with 40% of the hull left, and a wreck is towed home and restored, in time and money.
+**Danger** is gas, lava and falls, counted on real terrain from 25 starts (`balance/cave-ore.txt`), and in layer 4 the limpets a drill draws ([mechanics.md](mechanics.md#limpets-and-the-operators-arm-921-a)), each waited out or sprinted off, and in layer 5 the Listeners that crystal wakes ([mechanics.md](mechanics.md#listeners-the-burst-and-the-echoes-928-a)), each waited out in silence. What a hit takes is the game's own sum for that pod with its parts. A pilot turns back with 40% of the hull left, and a wreck is towed home and restored, in time and money.
 
 **The pilot** (A) buys the cheapest thing their pod can use, once what it needs is there (a spoil hopper comes with the first liner or shield, and a larger slag rack after them), works a layer from the top down, and goes deeper once ready. Below layer 1, a pod that has the next layer's chassis but is short of haul, tank or safety there gets the cheapest part that mends it first, and the pilot saves for that. Of two things at one price the next chassis comes before a part. They build the outposts on the floors of layers 1 and 3, find the Prospector and the Badger with their catalysts, and fly the tow job after their second dive. A crew flies a pod each and fits out one first.
 
@@ -63,7 +63,7 @@ Each judgment is a line of `Assumption` with its reason, and the `assumption` li
 ## What it leaves out
 
 - **Skill, getting lost, building, crafting, talking and dying.** All make real play slower. Read a figure as "about this, for someone who only digs".
-- **Other danger:** the breach crust, creatures but the limpets, spores, a leaking cab, long contact with lava, lava that flows in later, and that liner 2 also lines in a fall.
+- **Other danger:** the breach crust, creatures but the limpets and the Listeners, spores, a leaking cab, long contact with lava, lava that flows in later, and that liner 2 also lines in a fall.
 - **What it states and does not measure:** sight (the scanner map's three parts too), time on foot, tools, slag brick (the hopper), the breach crust (the brace) and lava past the next slab (coolant 3).
 - **What is used up by choice** (nanobots, explosives, teleporters), a repaint, pads and the First Colony vault. `Rules.java` gives each its place, and `balance/limits.txt` says how much may be left out ([ADR 0229](../adr/0229-every-price-is-a-registered-entry-and-the-balance-model-has-to-place-it.md)).
 - **The ore of the opening's road,** which pays the first repair and scanner: the model's pilots start with nothing.

@@ -66,6 +66,12 @@ public class SoundEventsTest {
             "creature.limpet_stir",
             "creature.limpet_knock",
             "creature.limpet_pry",
+            "creature.listener_wake",
+            "creature.listener_walk",
+            "creature.listener_cut",
+            "creature.listener_freeze",
+            "creature.listener_break",
+            "pod.sonar_burst",
             "pod.arm_reach",
             "suit.limpet_crack",
             "creature.tally_click",
@@ -281,6 +287,8 @@ public class SoundEventsTest {
                 || path.startsWith("town.")
                 || path.equals("creature.tally_take")
                 || path.startsWith("creature.limpet_")
+                || path.startsWith("creature.listener_")
+                || path.equals("pod.sonar_burst")
                 || path.equals("pod.arm_reach")
                 || path.equals("creature.retained_dread")
                 || path.startsWith("creature.hush_")

@@ -193,7 +193,9 @@ public final class UpgradeTerminal {
                     MAP_ABOVE,
                     MAP_OUTLINES,
                     MAP_CREW,
-                    MAP_XRAY -> {}
+                    MAP_XRAY,
+                    DAMPED_HEAD,
+                    SONAR_BURST -> {}
         }
     }
 

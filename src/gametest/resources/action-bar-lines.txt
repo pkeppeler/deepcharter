@@ -11,9 +11,11 @@
 
 # Creatures
 creature.deepcharter.alarm_foot
+creature.deepcharter.alarm_foot_lattice
 creature.deepcharter.approach
 creature.deepcharter.bitten
 creature.deepcharter.dead
+creature.deepcharter.drifter_burst
 creature.deepcharter.drifter_foot
 creature.deepcharter.drifter_outpost
 creature.deepcharter.drifter_pod
@@ -52,7 +54,17 @@ creature.deepcharter.limpet_suit  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_gives  2
 creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_off
+creature.deepcharter.listener_cuts
+creature.deepcharter.listener_cuts_foot
+creature.deepcharter.listener_glances
+creature.deepcharter.listener_woke_blast
+creature.deepcharter.listener_woke_decoy
+creature.deepcharter.listener_woke_drill
+creature.deepcharter.listener_woke_hand
+creature.deepcharter.listener_woke_machine
+creature.deepcharter.listener_woke_ping
 creature.deepcharter.spores_foot
+creature.deepcharter.swell_burst
 creature.deepcharter.swell_foot
 creature.deepcharter.swell_outpost
 creature.deepcharter.swell_pod
@@ -126,6 +138,9 @@ deepcharter.pod.seat.taken
 deepcharter.pod.seat.theirs  WWWWWWWWWWWWWWWW
 deepcharter.pod.seat.yours
 deepcharter.pod.tug.no_drill
+deepcharter.pod.sonar.burst_charging
+deepcharter.pod.sonar.burst_low_power
+deepcharter.pod.sonar.burst_no_part
 deepcharter.pod.sonar.cooling_down
 deepcharter.pod.sonar.low_power
 deepcharter.pod.sonar.no_aim

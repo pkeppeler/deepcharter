@@ -1,8 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
+import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
+import io.github.pkeppeler.deepcharter.pod.DampedHead;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
@@ -161,6 +163,24 @@ final class Hazards {
     }
 
     record Shedding(double seconds, double litres) {}
+
+    /** Seconds that {@code seconds} of drilling take with the pod's own head: a damped one is slower in crystal. */
+    double drilling(ZoneOre zone, double seconds) {
+        double slower = DampedHead.fitted(pod) ? DampedHead.SLOWER - 1 : 0;
+        return seconds * (1 + slower * zone.danger().crystal().share());
+    }
+
+    /**
+     * What Listeners cost a pilot alone who drills {@code seconds} with a plain head (#928): each is waited out in
+     * silence from its first tone, long before it cuts, so it costs time and no hull.
+     */
+    Shedding listeners(ZoneOre zone, double seconds) {
+        ZoneOre.Crystal crystal = zone.danger().crystal();
+        double woken = seconds / 60 * (DampedHead.fitted(pod) ? crystal.damped() : crystal.woken());
+        ListenerTuning tuning = ListenerTuning.DEFAULT;
+        double quiet = woken * (tuning.ringing().quietTicks() + tuning.body().giveUpTicks()) / TICKS_PER_SECOND;
+        return new Shedding(quiet, quiet * fit.stats().idleLitresPerSecond());
+    }
 
     /** {@code part} of a row further down, {@code depth} metres under the surface. */
     void row(ZoneOre zone, int depth, double part) {

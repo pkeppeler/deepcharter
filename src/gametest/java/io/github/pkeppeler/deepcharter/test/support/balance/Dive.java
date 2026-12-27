@@ -218,6 +218,8 @@ public record Dive(
                         / TICKS_PER_SECOND;
                 more = bored;
             }
+            double plainHead = drill;
+            drill = hazards.drilling(zone, drill);
             double spoil = waste
                     * (fromWall
                             ? zone.slabsPerOre() * chassis.boreWidth() * chassis.boreHeight()
@@ -258,6 +260,9 @@ public record Dive(
                 work += limpets * each.seconds();
                 litres += limpets * each.litres();
             }
+            Hazards.Shedding quiet = hazards.listeners(zone, part * plainHead);
+            work += quiet.seconds();
+            litres += quiet.litres();
             HullChance.Leaving hurt = hazards.hull().turnBack(turnBack);
             double lost = hazards.hull().takeWrecked();
             if (hurt.share() + lost > 0) {

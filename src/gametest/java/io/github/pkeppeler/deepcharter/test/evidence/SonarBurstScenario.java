@@ -1,0 +1,148 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
+import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
+import io.github.pkeppeler.deepcharter.creature.listener.Listener;
+import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSonar;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
+import io.github.pkeppeler.deepcharter.pod.SonarKind;
+import io.github.pkeppeler.deepcharter.pod.SonarTuning;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.LimpetScene;
+import io.github.pkeppeler.deepcharter.test.support.ListenerScene;
+import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Evidence scenario "sonar-burst" (#928): the real client is the navigator of a Prospector in a geode. The first ping
+ * has an Echo in it, contacts that moved where nothing is; the second does not, and says what to do. Those pings have
+ * called what stood by the wall; the key held, the pod bursts, and it stands shaking.
+ */
+public class SonarBurstScenario extends EvidenceScenario {
+    private static final int TICKS_PER_FRAME = 2;
+
+    @Override
+    protected String name() {
+        return "sonar-burst";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
+            two.server().runOnServer(server -> {
+                ServerLevel level = ListenerScene.level(server);
+                ListenerScene.build(level);
+                Vec3 at = ListenerScene.at(0, 0, -5);
+                real(two, level).teleportTo(level, at.x, at.y, at.z, Set.of(), 0f, 0f, true);
+                two.mock().teleportTo(level, at, 0f, 0f);
+            });
+            ClientWait.chunksAround(context, ListenerScene.X, ListenerScene.Z, ListenerScene.HALF);
+            ClientWait.lightSettled(
+                    context, two.server(), ListenerScene.LAYER, ListenerScene.X, ListenerScene.Z, ListenerScene.HALF);
+            ClientWait.arrived(context, two.server());
+            two.server().runOnServer(server -> {
+                ServerLevel level = ListenerScene.level(server);
+                ServerPlayer real = real(two, level);
+                LimpetScene.signOn(server, two.mock().player(), real);
+                PodEntity pod = ListenerScene.pod(
+                        level,
+                        PodRegistry.PROSPECTOR,
+                        Map.of(ComponentTrack.HULL, 3, ComponentTrack.SONAR_BURST, 1, ComponentTrack.LISTENER, 1),
+                        two.mock().player(),
+                        real);
+                long seed = 0;
+                while (RandomSource.create(seed).nextDouble() >= 0.2) {
+                    seed++;
+                }
+                Listeners.seedEchoes(pod, RandomSource.create(seed));
+                Listeners.stage(level, ListenerScene.at(3, 0, 10));
+            });
+            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+            ClientWait.until(
+                    context,
+                    "the sonar scope on the navigator's screen",
+                    client -> SonarHud.frame(client).isPresent());
+            context.runOnClient(client -> {
+                Aim aim = Aim.from(ClientSession.player(client).getEyePosition(), ListenerScene.at(3, 1, 10));
+                ClientSession.player(client).setYRot(aim.yaw());
+                ClientSession.player(client).setXRot(aim.pitch());
+            });
+            film(context, 10);
+            ClientChecks.requireNavigator(context);
+            context.getInput().pressKey(SonarKeys.PING);
+            ClientWait.until(context, "an Echo on the scope", client -> moved(client) > 0);
+            film(context, 12);
+            screenshot(context, "burst-1-contacts-that-moved");
+            film(context, SonarTuning.DEFAULT.cooldownTicks() / TICKS_PER_FRAME);
+            long first = context.computeOnClient(
+                    client -> PodSonar.reading(pod(client)).orElseThrow().pingedAt());
+            context.getInput().pressKey(SonarKeys.PING);
+            ClientWait.until(
+                    context,
+                    "the second ping",
+                    client -> PodSonar.reading(pod(client)).orElseThrow().pingedAt() > first);
+            film(context, 6);
+            screenshot(context, "burst-2-gone-from-the-next-ping");
+            film(context, 24);
+            context.getInput().holdKey(SonarKeys.PING);
+            film(context, SonarBurstTuning.DEFAULT.holdTicks() / TICKS_PER_FRAME);
+            context.getInput().releaseKey(SonarKeys.PING);
+            ClientWait.until(
+                    context,
+                    "it is stunned",
+                    client -> ClientSession.player(client)
+                            .level()
+                            .getEntitiesOfClass(
+                                    Listener.class,
+                                    ClientSession.player(client)
+                                            .getBoundingBox()
+                                            .inflate(30))
+                            .stream()
+                            .anyMatch(listener -> listener.phase() == Listener.Phase.STUNNED));
+            film(context, 10);
+            screenshot(context, "burst-3-stunned");
+            film(context, 40);
+        }
+    }
+
+    private void film(ClientGameTestContext context, int frames) {
+        for (int n = 0; n < frames; n++) {
+            context.waitTicks(TICKS_PER_FRAME);
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            frame(context);
+        }
+    }
+
+    private static PodEntity pod(Minecraft client) {
+        return (PodEntity) Objects.requireNonNull(ClientSession.player(client).getVehicle(), "aboard");
+    }
+
+    private static long moved(Minecraft client) {
+        return PodSonar.reading(pod(client)).orElseThrow().echoes().stream()
+                .filter(echo -> echo.kind() == SonarKind.MOVED)
+                .count();
+    }
+
+    private static ServerPlayer real(TwoPlayerServer two, ServerLevel level) {
+        return level.getServer().getPlayerList().getPlayers().stream()
+                .filter(player -> player != two.mock().player())
+                .findFirst()
+                .orElseThrow();
+    }
+}

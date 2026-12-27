@@ -129,6 +129,11 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.CREATURE_HUSH_LOWER, 3f); // HushSync.OVERHEAD
         LOUDER.put(DeepSound.CREATURE_HUSH_RECOIL, 3f); // HushSync.OVERHEAD
         LOUDER.put(DeepSound.CREATURE_LIMPET_STIR, 1.5f); // Limpets.place: the first warning of one
+        LOUDER.put(DeepSound.CREATURE_LISTENER_WAKE, 4f); // Listener.WAKE_VOLUME: it wakes to a ring 60 blocks off
+        LOUDER.put(DeepSound.CREATURE_LISTENER_WALK, 2.5f); // Listener.WALK_VOLUME: heard the whole way
+        LOUDER.put(DeepSound.CREATURE_LISTENER_CUT, 2f); // Listener.CUT_VOLUME
+        LOUDER.put(DeepSound.CREATURE_LISTENER_BREAK, 2f); // Listener.BREAK_VOLUME: a charge is thrown from afar
+        LOUDER.put(DeepSound.POD_SONAR_BURST, 3f); // PodSonarBurst.VOLUME: a very loud ping
         LOUDER.put(DeepSound.DRILL_PLASTIC, 4f); // PodCharge.BLAST_VOLUME: heard as far as a launcher fires
         LOUDER.put(DeepSound.TOOL_WINCH, 1.2f); // PodTether: a winch that hauls is loud
         LOUDER.put(DeepSound.TOOL_DECOY, 3f); // ThrownKitEntity.DECOY_VOLUME: a decoy draws from far off
@@ -192,6 +197,9 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_HUSH_RIPPLE, 48f);
         FADES.put(DeepSound.CREATURE_HUSH_LOWER, 43.2f);
         FADES.put(DeepSound.CREATURE_HUSH_RECOIL, 48f);
+        // A Listener (#928) hears a drill in crystal from 40 blocks, and 60 under the alarm.
+        FADES.put(DeepSound.CREATURE_LISTENER_WAKE, 64f);
+        FADES.put(DeepSound.CREATURE_LISTENER_WALK, 40f);
         // As the bell it was: a thrower 40 blocks off, as far as it draws a creature, hears it plainly.
         FADES.put(DeepSound.TOOL_DECOY, 576f);
     }

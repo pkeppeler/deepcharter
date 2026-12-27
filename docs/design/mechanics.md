@@ -3699,7 +3699,7 @@ The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/
 
 The client picks the look from a block's place (`LatticeLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
 
-**Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). No creature lives in the layer yet, so nothing tells a player this today: the line that explains it comes with the first creature it matters to (#928).
+**Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). What lives there, the [Listeners](#listeners-the-burst-and-the-echoes-928-a), is blind, so nothing tells a player this today: the line that explains it comes with the first creature of the dark in the layer.
 
 **The way home.** A climb from the layer's floor (1,343 m) takes a stock Badger 7.4 of its 10 L, with as much as it can lift, and the return gauge has that mark from the moment it lands. A wreck is brought up by a stock tug with a full fuel can.
 
@@ -3707,7 +3707,7 @@ The client picks the look from a block's place (`LatticeLook`): there is no bloc
 
 **An older world.** Chunks that exist keep plain shale in these rows. The Lattice is about 80 blocks past the ground a crew ever had loaded (measured, [ADR 0285](../adr/0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).
 
-**Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is what the Listeners (#928) and the Great Listener (#929) spawn by. Crystal, clusters and threads are blocks of their own, so a sonar burst or a damped head can ask what it hit.
+**Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is where the Listeners (#928) hear and stand, and what the Great Listener (#929) will go by. Crystal, clusters and threads are the block tag `deepcharter:ringing_crystal`: what rings under a drill.
 
 **Tuning knobs.** The layer 5 subtree of `campaign.json` and the `lattice_*` noises; `geodes.json`, `crystal_spires.json`, `crystal_threads.json`; `fill_<zone>.json`; `line_lattice.json`; each zone biome's fog, light and tint of block light; `LayerTuning`'s crystal, cluster and thread light; `RockTint`'s layer 5 colours; `RatingTuning`'s layer 5 row.
 
@@ -4450,6 +4450,65 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 **Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.
 
 **Open questions.** Whether a sprint should heat a hull at all with the stock radiator, slowly; whether the arm should be aimed once the Undertow (#922) gives it more to take.
+
+## Listeners, the burst and the Echoes (#928, A)
+
+**Problem.** The Lattice pays best where it is loudest, and nothing heard it. CREATURES gives it the Listener: a crystal cluster among crystal clusters, blind, that comes to what rings. It asks the opposite of the Undertow: there a pod must not stop, here a crew has to know when to be quiet.
+
+**One rule: it goes to a place, not to a person.** Whatever rings leaves a ring: a place, a reach and an end. A Listener that has a way to the place comes to it and cuts what it finds within 3 blocks of it. So quiet holds it, leaving the place beats it, and a noise thrown elsewhere leads it off.
+
+| What rings | Heard | For |
+|---|---|---|
+| A drill in crystal | 40 blocks | while it cuts, and 1 s after |
+| The same with a damped head | 12 | the same |
+| A drill in any other rock | 8 | the same |
+| A ping, a sonar burst | 48 | 4 s |
+| A charge, a pocket of gas | 48 | 4 s |
+| Crystal broken by hand | 16 | 2 s |
+| A decoy, thrown or fired | as far as it pulls | as long as it calls |
+| An outpost's running machine that no wall muffles | 24 | while it runs |
+
+The first run of crystal under a drill after the crossing goes unheard, until 10 s have passed without any, so nobody's first bite wakes one.
+
+**What a crew meets, in order.**
+
+| When | What happens | What they see and hear |
+|---|---|---|
+| Before | It stands beside a geode or a vein, still | a cluster like the others; on the sonar, ore |
+| Something rings in its reach | It lifts on three legs: 3 s, which nothing shortens | its own tone from its own place, a blue nerve lit through it, and a line that names the cause: drill, ping, charge or hand |
+| It walks, 3 blocks a second | To the ring, by a way it can walk. It drops down a shaft without harm and climbs nothing | a ringing step from where it is; on the sonar, something that moved |
+| It is there | It raises a blade for 1 s, then cuts: 70 hull, or 5 health (2.5 hearts), every 2 s | the raise, then "It cuts the hull. Stop the drill, or fly off." |
+| Quiet | It stands where it is, in mid step or mid cut | the tone stops |
+| 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the line said so when it woke |
+
+At most two are awake for each crewed pod within 48 blocks, three under the alarm, and a ring wakes one in 3 s. Two at a full Badger's 1,400 hull need 20 s, and the first cut comes no sooner than 4 s after the line.
+
+**In a pod's own shaft.** A Mole's shaft is 3 wide and a Badger's 4. A Listener that hears the drill drops down it, lands on the roof and cuts there. It is never in the way: a pod passes one that is awake, frozen or stunned, so the pilot climbs out through it. On foot it can be walked away from (a person walks 4.3 blocks a second) or stood out.
+
+**Answers.**
+
+- **Quiet.** Free, always there, and costs 10 s.
+- **Listening.** The passive listener names its steps and does not ring.
+- **A decoy,** thrown or fired, leads all of them to itself.
+- **The damped drill head,** a part: crystal rings to 12 blocks instead of 40 and takes twice as long to drill. Other rock is cut as before. Slower where the money is, so a sidegrade.
+- **The sonar burst,** a part: the navigator holds the ping key for 1 s. Listeners within 24 blocks in the water, the air or behind rock stand stunned for 5 s. It takes 2 L and 30 s to charge. It is a ping and more: Listeners from 24 to 48 blocks come to it, and whatever else hears a ping comes from 64.
+- **A charge** breaks one, and nothing else does. That raises the alarm the drifters have ([The Hush](#the-hush-920-a)): for its time Listeners hear half as far again and one more wakes.
+
+**Where they stand.** The world's seed and a cell of 32 blocks give each place, on a floor within 3 blocks of crystal: most in the Geode Fields, few in the other two zones and none in the Halls' clearings. None stands within 6 blocks of what somebody built, within 48 of a crew's landing, or appears in sight. Nothing is saved: a crew that comes back finds the same ones. The place of one that broke stays empty for 10 minutes. It drops nothing and pays nothing.
+
+**How often.** @DIGS@
+
+**Outposts.** The Lattice's outposts are heard as those of layer 3 are: only a running machine that no felt, damped crystal or rated shell muffles. A visit follows the same warnings, and none comes without them. **Damped crystal** is the layer's own damping block, made of felt and Lattice crystal: it muffles as felt does, a pod passes it, and it is rated for the Lattice, so shell and curtain are one block.
+
+**Echoes.** One ping in four, and never two within 2 minutes, shows one to three contacts that moved where nothing is, at places where something once did. They are on the ping alone. The passive listener hears nothing there and the next ping shows nothing, which is how to tell. They never act, never draw a wreck's mark or a waypoint, and nothing in the game explains them. When the first ones vanish the navigator reads once: "Ping twice before you trust one."
+
+**What it costs the server.** @COST@
+
+**What it is not.** It breaks no block, takes no cargo and no fuel, and does not come on Peaceful or with `spawn_mobs` off. A pod with nobody aboard rings nothing. The boss (#929) is not here: `Rings` is what it can listen to.
+
+**The look.** A cluster of Lattice crystal that lifts itself on three legs. `tools/listener.py` writes it, with the two looks that were not taken.
+
+**Knobs.** `ListenerTuning` (what rings, what one does, where they stand), `DampedHead`, `SonarBurstTuning`, `Echoes`, and the outposts' rate in `SettlingTuning`. **Tests:** `ListenerTest`, `ListenerStandsTest`, `OutpostNoiseTest`, `SonarHudClientTest`, `tools/tests/test_listener.py`.
 
 ## Flare and decoy rounds (#2469, A)
 
