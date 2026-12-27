@@ -58,6 +58,7 @@ test_phonograph_models.py 1
 test_playtest.py 1
 test_pngio.py 1
 test_pod_concepts.py 12
+test_registry_lookup.py 1
 test_renovate_no_automerge.py 1
 test_roadmap.py 1
 test_salvage_looks.py 1
