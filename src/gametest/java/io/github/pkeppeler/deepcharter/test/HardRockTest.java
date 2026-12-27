@@ -5,6 +5,9 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.layer.HandBreak;
+import io.github.pkeppeler.deepcharter.layer.HandRefusal;
+import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -17,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
@@ -33,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,6 +45,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -51,6 +57,7 @@ import net.minecraft.world.phys.Vec3;
  * rock as before, the crew is told while it does and once each in full, and a charge of any kind opens one slab of it.
  */
 public class HardRockTest {
+    private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final int Z = 33600;
     private static final int X = 33600;
     /** Blocks between two rooms, and from a room's middle to its sides. */
@@ -62,6 +69,58 @@ public class HardRockTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 1500;
     private static final String BAR = "deepcharter.pod.drill.hard_rock";
     private static final String FIRST = "deepcharter.pod.drill.hard_rock_first";
+
+    /**
+     * In layer 5 the hand is refused, and the readout of hornfels still says what does cut it, where siltstone's says
+     * why the hand does not. A swing at hornfels says that too.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void aSurvivorOnFootReadsWhatCutsHornfels(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = TestLayers.inLook(LatticeLook.SWITCHBOARD).offset(X, 0, Z);
+        MockPlayer person = MockPlayers.join(helper, "hard-rock-foot");
+        person.player().setGameMode(GameType.SURVIVAL);
+        person.player().setPermanentlyInvulnerable(true);
+        person.teleportTo(level, Vec3.atBottomCenterOf(at.above()), 0f, 0f);
+        FarChunks.whenBlocksLoaded(
+                helper,
+                FarChunks.overBlocks(level, at.getX(), at.getZ(), at.getX(), at.getZ()),
+                () -> helper.startSequence()
+                        .thenExecute(() -> {
+                            for (Block rock : List.of(LayerBlocks.SILTSTONE, LayerBlocks.HORNFELS)) {
+                                level.setBlock(at, rock.defaultBlockState(), Block.UPDATE_CLIENTS);
+                                expect(
+                                        helper,
+                                        HandBreak.refuses(person.player(), level, at, level.getBlockState(at)),
+                                        "a bare hand breaks %s in layer 5",
+                                        rock);
+                                String hint = rock == LayerBlocks.HORNFELS
+                                        ? "hint.deepcharter.hard_rock"
+                                        : HandRefusal.TOO_HARD.hint();
+                                Optional<Component> said = BlockReadouts.SHARED
+                                        .readout(level.getBlockState(at), level, at, person.player())
+                                        .orElseThrow()
+                                        .hint();
+                                expect(
+                                        helper,
+                                        said.filter(line -> is(line, hint)).isPresent(),
+                                        "the readout of %s says %s",
+                                        rock,
+                                        said);
+                            }
+                            AttackBlockCallback.EVENT
+                                    .invoker()
+                                    .interact(person.player(), level, InteractionHand.MAIN_HAND, at, Direction.UP);
+                        })
+                        // A mock reads its chat a tick late.
+                        .thenIdle(3)
+                        .thenExecute(() -> expect(
+                                helper,
+                                person.chatMessages().stream().anyMatch(line -> is(line, HandRefusal.TOO_HARD.chat())),
+                                "a swing at hornfels says nothing: %s",
+                                person.chatMessages()))
+                        .thenSucceed());
+    }
 
     /** The rule itself: the rock, under the tier. */
     @GameTest
@@ -167,11 +226,11 @@ public class HardRockTest {
             if (hard ? took < 250 || took > 400 : took > 60) {
                 throw failure(helper, "a %s with drill %s took %s ticks for a row of %s", type, drill, took, rock);
             }
-            // Once a slab, so that a warning keeps the bar for most of it.
+            // Once a slab, so that a warning keeps the bar for most of it, and not with the long line on the first.
             long bar = pilot.actionBarMessages().stream()
                     .filter(line -> is(line, BAR))
                     .count();
-            expect(helper, bar == (hard ? 2 : 0), "two slabs, and the bar said %s", pilot.actionBarMessages());
+            expect(helper, bar == (hard ? 1 : 0), "two slabs, and the bar said %s", pilot.actionBarMessages());
             for (MockPlayer player : List.of(pilot, mate)) {
                 long told = player.chatMessages().stream()
                         .filter(line -> is(line, FIRST))

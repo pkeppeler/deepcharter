@@ -91,19 +91,22 @@ public final class HardRock {
             return;
         }
         HardRockTuning tuning = HardRockTuning.DEFAULT;
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+        // The two lines would lie over each other, so a pilot who reads the long one has the short one next slab.
+        if (pod.getControllingPassenger() instanceof ServerPlayer pilot && !isToBeTaught(pilot)) {
             pilot.sendOverlayMessage(
                     Component.translatable("deepcharter.pod.drill.hard_rock", tuning.drillTier(), tuning.slower()));
         }
         for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player
-                    && ReadMarks.isReadable(player)
-                    && !ReadMarks.isRead(player, FIRST_CUT_MARK)) {
+            if (rider instanceof ServerPlayer player && isToBeTaught(player)) {
                 ReadMarks.mark(player, FIRST_CUT_MARK);
                 player.sendSystemMessage(Component.translatable(
                         "deepcharter.pod.drill.hard_rock_first", tuning.drillTier(), tuning.slower()));
             }
         }
+    }
+
+    private static boolean isToBeTaught(ServerPlayer player) {
+        return ReadMarks.isReadable(player) && !ReadMarks.isRead(player, FIRST_CUT_MARK);
     }
 
     /**

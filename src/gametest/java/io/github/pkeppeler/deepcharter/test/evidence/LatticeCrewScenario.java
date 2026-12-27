@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.layer.BlockReadoutHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts.Readout;
@@ -34,6 +35,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -248,6 +250,12 @@ public class LatticeCrewScenario extends EvidenceScenario {
                         && pod.getY() < breach.getY() - DROP + 1);
         context.getInput().holdKey(options -> options.keySprint);
         tickFrames(context, 18);
+        screenshot(context, "hornfels-first-slab-from-the-seat");
+        ClientWait.until(context, "the short line at the second slab", client -> {
+            Component line = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
+            return line != null && line.getString().startsWith("Hornfels");
+        });
+        tickFrames(context, 6);
         screenshot(context, "hornfels-lines-from-the-seat");
         context.getInput().releaseKey(options -> options.keySprint);
         return singleplayer.getServer().computeOnServer(server -> {
@@ -361,7 +369,7 @@ public class LatticeCrewScenario extends EvidenceScenario {
         }
         // On foot before the bare rock at the end of the wall.
         singleplayer.getServer().runOnServer(server -> {
-            player(server).setGameMode(GameType.CREATIVE);
+            player(server).setGameMode(GameType.SURVIVAL);
             player(server)
                     .teleportTo(
                             server.overworld(),
