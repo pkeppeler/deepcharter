@@ -205,9 +205,11 @@ public class ListenerStandsTest {
                     spawnMobs(helper, true);
                 })
                 .thenIdle(FILLED)
+                // Those that stand stay. The game's own spawner works while the rule is on, and is none of this.
+                .thenExecute(() -> spawnMobs(helper, false))
+                .thenIdle(200)
                 .thenExecute(() -> {
                     millis[1] = tickMillis(level);
-                    spawnMobs(helper, false);
                     for (Listener listener : level.getEntities(CreatureRegistry.LISTENER, one -> true)) {
                         Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, level);
                         drifter.setPos(listener.position().add(0, 1, 0));

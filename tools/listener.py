@@ -276,6 +276,8 @@ LIFT = 9
 STRETCH = 1.9
 LEG_TOP = 6
 LEG_UP = LEG_TOP * (STRETCH - 1)
+# How deep it stands in the floor, in pixels: its core and its legs are under it, and what shows is a cluster's points.
+SINK = 10
 
 
 def _wave(length, frames, value):
@@ -348,12 +350,12 @@ def animations(model):
         return keys
 
     wake = {
-        "body": {"position": ease(3, (0, 0, 0), (0, LIFT, 0), 0.6), "rotation": ease(3, (0, 0, 0), (10, 0, 0), 1.0)},
+        "body": {"position": ease(3, (0, -SINK, 0), (0, LIFT, 0), 0.6), "rotation": ease(3, (0, 0, 0), (10, 0, 0), 1.0)},
         "arm_l": {"rotation": ease(3, (0, 0, 0), (up, 0, 12), 1.2)},
         "arm_r": {"rotation": ease(3, (0, 0, 0), (up, 0, -12), 1.5)},
         "claw_l": {"rotation": ease(3, (0, 0, 0), (elbow, 0, 0), 1.2)},
         "claw_r": {"rotation": ease(3, (0, 0, 0), (elbow, 0, 0), 1.5)},
-        **{leg: {"position": ease(3, (0, 0, 0), (0, LEG_UP, 0), 0.6), "scale": ease(3, (1, 1, 1), (1, STRETCH, 1), 0.6)} for leg in legs},
+        **{leg: {"position": ease(3, (0, -SINK, 0), (0, LEG_UP, 0), 0.6), "scale": ease(3, (1, 1, 1), (1, STRETCH, 1), 0.6)} for leg in legs},
         # The points shiver from the first moment: the ring it heard.
         **{
             crown: {"rotation": _wave(3, 24, lambda t, n=n: (3 * (1 - t) * math.sin(2 * math.pi * (6 * t + n / 5)), 0, 0))}
@@ -390,7 +392,7 @@ def animations(model):
         name: {"scale": {"0.00": [1, 1, 1], "0.80": [1, 0.1, 1], "1.00": [0.1, 0.1, 0.1]}}
         for name in ("body", *legs)
     }
-    still = {"body": {"rotation": _held(1, (0, 0, 0))}}
+    still = {name: {"position": _held(1, (0, -SINK, 0))} for name in ("body", *legs)}
     return {
         "animation.listener.stand": (1.0, True, still),
         "animation.listener.wake": (3.0, False, wake),
