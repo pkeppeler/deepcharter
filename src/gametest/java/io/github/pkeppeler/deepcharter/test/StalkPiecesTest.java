@@ -5,16 +5,20 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -150,6 +154,40 @@ public class StalkPiecesTest {
             }
         });
         expect(helper, wrong.isEmpty(), "pieces that differ from oak's: %s", wrong);
+        helper.succeed();
+    }
+
+    /**
+     * Fire, a map and a note block read our wood as they read oak's (#2630): the planks and salvage timber as oak
+     * planks, each piece as oak's. Lava alone does not light salvage timber, which the layers' timbering stands over.
+     */
+    @GameTest
+    public void ourPlanksAndPiecesBurnShowAndSoundAsOaks(GameTestHelper helper) {
+        Map<Block, Block> pairs = new LinkedHashMap<>();
+        made(BuiltInRegistries.BLOCK).forEach((path, oak) -> pairs.put(block(path), oak));
+        pairs.put(SurfaceBlocks.SALVAGE_TIMBER, Blocks.OAK_PLANKS);
+        List<String> wrong = new ArrayList<>();
+        pairs.forEach((ours, oak) -> {
+            BlockState mine = ours.defaultBlockState();
+            BlockState theirs = oak.defaultBlockState();
+            String name = BuiltInRegistries.BLOCK.getKey(ours).getPath();
+            if (mine.getMapColor(helper.getLevel(), BlockPos.ZERO)
+                    != theirs.getMapColor(helper.getLevel(), BlockPos.ZERO)) {
+                wrong.add(name + " is another colour on a map");
+            }
+            if (mine.instrument() != theirs.instrument()) {
+                wrong.add(name + " sounds as " + mine.instrument() + " on a note block");
+            }
+            boolean lights = ours != SurfaceBlocks.SALVAGE_TIMBER && theirs.ignitedByLava();
+            if (mine.ignitedByLava() != lights) {
+                wrong.add(name + " lights from lava: " + mine.ignitedByLava());
+            }
+            FlammableBlockRegistry fire = FlammableBlockRegistry.getDefaultInstance();
+            if (!Objects.equals(fire.get(ours), fire.get(oak))) {
+                wrong.add(name + " catches and burns away unlike oak's");
+            }
+        });
+        expect(helper, wrong.isEmpty(), "wood of ours that is not as oak: %s", wrong);
         helper.succeed();
     }
 

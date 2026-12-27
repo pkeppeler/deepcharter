@@ -453,6 +453,9 @@ public final class UpgradeScreen extends TerminalViewScreen {
         List<String> lines = new ArrayList<>();
         lines.addAll(wrap(offer.fittedLine(), tierWidth));
         offer.nextLine().ifPresent(next -> lines.addAll(wrap(next, tierWidth)));
+        // Over the rows: a tier row's tooltip opens under it, and would cover a line there.
+        lines.addAll(powerLines(offer, tierWidth));
+        lines.addAll(needLines(offer, tierWidth));
         int rows = offer.rows().size() + (offer.lockLine().isPresent() ? 1 : 0);
         int rowsTop = listTop() + lines.size() * lineStep() + TEXT_GAP;
         return new Column(
@@ -839,21 +842,33 @@ public final class UpgradeScreen extends TerminalViewScreen {
         return readouts;
     }
 
+    /** What the building the track's part needs says while it is shut; empty otherwise. */
+    private List<String> powerLines(TrackOffer offer, int tierWidth) {
+        return upgrade()
+                .flatMap(shown -> shown.shutBuildingFor(offer.track()))
+                .map(building -> wrap(
+                        Component.translatable(
+                                "screen.deepcharter.upgrade.needs_power",
+                                building.title().getString().toUpperCase(Locale.ROOT)),
+                        tierWidth))
+                .orElse(List.of());
+    }
+
+    /** What else the part needs before it works; empty for a track that needs nothing or a pod that cannot take it. */
+    private List<String> needLines(TrackOffer offer, int tierWidth) {
+        String key = "screen.deepcharter.upgrade.need." + offer.track().id();
+        return offer.takes() && Language.getInstance().has(key)
+                ? wrap(Component.translatable(key), tierWidth)
+                : List.of();
+    }
+
     /**
      * What the chosen track's top tier does that its price does not say, one string for each line; none for a track
      * with no note (#712: the heat shield's pack-first order), and none for a pod that cannot take the track, since it
      * speaks of a part this pod cannot have (#1028).
      */
     private List<String> note(TrackOffer offer, int tierWidth) {
-        List<String> lines = new ArrayList<>();
-        upgrade()
-                .flatMap(shown -> shown.shutBuildingFor(offer.track()))
-                .ifPresent(building -> lines.add(Component.translatable(
-                                "screen.deepcharter.upgrade.needs_power",
-                                building.title().getString().toUpperCase(Locale.ROOT))
-                        .getString()));
-        lines.addAll(partNote(offer));
-        return lines.stream()
+        return partNote(offer).stream()
                 .flatMap(line -> wrap(Component.literal(line), tierWidth).stream())
                 .toList();
     }

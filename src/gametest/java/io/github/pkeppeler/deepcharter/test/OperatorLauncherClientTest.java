@@ -41,10 +41,12 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -109,6 +111,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                     "45 s ring",
                     "operator-launcher-decoy");
             underWaterTheClientFliesAsTheServerDoes(context, singleplayer);
+            aDryShotIntoWaterNamesNoDistance(context, singleplayer);
 
             singleplayer
                     .getServer()
@@ -219,7 +222,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                                 .isPresent());
         aimAtWhatIsRefused(context);
         require(says(context, "NO FLOOR WITHIN 30 M"), "the panel names the water's reach: " + panel(context));
-        require(says(context, "Under water: aim nearer"), "the panel says why it is short: " + panel(context));
+        require(says(context, "Water slows it: aim nearer"), "the panel says why it is short: " + panel(context));
         context.takeScreenshot("operator-launcher-under-water-out-of-reach");
 
         context.runOnClient(client -> {
@@ -270,6 +273,41 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
         });
         ClientWait.until(
                 context, "the hall dry on the client", client -> !podOf(client).isInWater());
+    }
+
+    /**
+     * A round fired dry into a pit of water deeper than dry air's reach is slowed short of it, so the panel names no
+     * distance (#2630). The pit is filled in again.
+     */
+    private static void aDryShotIntoWaterNamesNoDistance(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        BlockPos mouth = LauncherScene.pitMouth();
+        BlockState floor = singleplayer
+                .getServer()
+                .computeOnServer(server -> server.overworld().getBlockState(mouth));
+        singleplayer.getServer().runOnServer(server -> LauncherScene.sinkPit(server.overworld()));
+        hold(context, singleplayer, Consumable.THROWN_DECOY);
+        ClientWait.until(
+                context,
+                "the water in the pit on the client, and the reload over",
+                client -> ClientSession.player(client)
+                                .level()
+                                .getFluidState(mouth)
+                                .is(FluidTags.WATER)
+                        && OperatorHud.reading(client)
+                                .filter(reading -> !reading.reloading())
+                                .isPresent());
+        aimAt(context, LauncherScene.floor(0, 7));
+        require(says(context, "NO FLOOR HIT"), "the panel names no distance: " + panel(context));
+        require(says(context, "Water slows it: aim nearer"), "the panel says why it is short: " + panel(context));
+        singleplayer.getServer().runOnServer(server -> LauncherScene.fillPit(server.overworld(), floor));
+        ClientWait.until(
+                context,
+                "the pit filled in on the client",
+                client -> ClientSession.player(client)
+                        .level()
+                        .getBlockState(mouth)
+                        .equals(floor));
     }
 
     /** Turns the view to the first pitch straight down the hall that the launcher refuses for want of a floor. */

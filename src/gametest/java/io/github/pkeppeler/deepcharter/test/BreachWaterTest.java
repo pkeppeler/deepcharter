@@ -3,6 +3,11 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
 import io.github.pkeppeler.deepcharter.layer.BreachWater;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -17,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
@@ -25,9 +31,12 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -208,6 +217,69 @@ public class BreachWaterTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aPodDrillsThroughTheGrainedCrustAndTheShaftStaysDry(GameTestHelper helper) {
         dive(helper, 33040, LayerBlocks.GRAINED_CRUST, new int[] {0}, 1);
+    }
+
+    /**
+     * The first drill on the crust wakes the Undertow (#922), and the crew that has not driven it down gets through all
+     * the same. It speaks before the crossing and not after it: what a player reads last is why the water stays.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aCrewThatWakesTheUndertowStillGetsThrough(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Pool pool = new Pool(level, 34000, LayerBlocks.BREACH_CRUST);
+        MockPlayer pilot = MockPlayers.join(helper, "breach-undertow");
+        CharterId charter = TestCharters.found(helper, level.getServer(), pilot.player());
+        // It leaves those in creative alone.
+        pilot.player().setGameMode(GameType.SURVIVAL);
+        pilot.player().setPermanentlyInvulnerable(true);
+        Vec3 over = new Vec3(pool.x(), POOL + 2, Z);
+        pilot.teleportTo(level, over, 0f, 0f);
+        Diver[] diver = {null};
+        FarChunks.awaitAllEntityTicking(helper, level, pool.chunks(), () -> {
+            pool.build();
+            diver[0] = diver(helper, level, pilot, over);
+        });
+        int[] below = {0};
+        TestTicks.each(helper, () -> {
+            if (diver[0] == null) {
+                return;
+            }
+            PodEntity pod = diver[0].pod();
+            pool.check(helper);
+            pod.setHull(pod.maxHull());
+            pod.setFuel(10f);
+            if (pod.getY() >= CRUST - THROUGH + 1) {
+                if (pod.onGround()) {
+                    pilot.setInput(Inputs.SPRINT);
+                }
+                return;
+            }
+            pilot.releaseInput();
+            // It would warn within this many ticks if it came after them.
+            if (below[0]++ < UndertowTuning.DEFAULT.stirTicks()) {
+                return;
+            }
+            List<String> said = pilot.chatMessages().stream()
+                    .map(Component::getContents)
+                    .filter(TranslatableContents.class::isInstance)
+                    .map(line -> ((TranslatableContents) line).getKey())
+                    .filter(key -> key.contains("undertow") || key.equals("deepcharter.layer.dry_breach"))
+                    .toList();
+            expect(
+                    helper,
+                    said.equals(List.of("creature.deepcharter.undertow_wakes", "deepcharter.layer.dry_breach")),
+                    "on the way down the pilot read %s",
+                    said);
+            UndertowData.Record record = UndertowData.of(level.getServer(), charter);
+            expect(helper, record.heard() && !record.isBeaten(), "it was woken and not driven down: %s", record);
+            expect(
+                    helper,
+                    UndertowSigns.of(pod).equals(UndertowSigns.Signs.NONE),
+                    "a pod in the Lattice still carries a sign of it");
+            pod.discard();
+            Undertow.sleep(level, over);
+            helper.succeed();
+        });
     }
 
     /** Two pods side by side, and a third that follows the first down its bore. */

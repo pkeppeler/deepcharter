@@ -6,6 +6,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import io.github.pkeppeler.deepcharter.ore.ZoneFillFeature;
 import io.github.pkeppeler.deepcharter.surface.GiantFungusFeature;
@@ -14,8 +16,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.locale.Language;
 import net.minecraft.resources.RegistryOps;
 
 /**
@@ -26,6 +31,28 @@ import net.minecraft.resources.RegistryOps;
  * layer has, and the fungus threw mid-generation instead.
  */
 public class ZoneDataTest {
+    /** The explored map draws a zone's name from its biome's lang key: with none it draws the key. */
+    @GameTest
+    public void everyZoneOfEveryBuiltLayerHasAName(GameTestHelper helper) {
+        List<String> unnamed = new ArrayList<>();
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
+            CampaignBands.Band band = CampaignBands.LAYERS.get(layer - 1);
+            int count = Zones.count(layer);
+            for (int index = 0; index < count; index++) {
+                int y = Zones.span(count, band.minY(), band.height(), index).low();
+                String key = Zones.of(layer, band.minY(), band.height(), y)
+                        .orElseThrow()
+                        .id()
+                        .toLanguageKey("biome");
+                if (!Language.getInstance().has(key)) {
+                    unnamed.add(key);
+                }
+            }
+        }
+        expect(helper, unnamed.isEmpty(), "zones with no name: %s", unnamed);
+        helper.succeed();
+    }
+
     @GameTest
     public void dataNamingAZoneIsCheckedAgainstItsLayersCount(GameTestHelper helper) throws IOException {
         JsonObject fungus = read("/data/deepcharter/worldgen/feature/giant_fungus_spore_fields.json");

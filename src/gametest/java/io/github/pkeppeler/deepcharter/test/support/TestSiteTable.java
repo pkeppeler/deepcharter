@@ -123,8 +123,10 @@ final class TestSiteTable {
         claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31206, 31210);
 
         row("BreachWaterTest", 4, 32987, 33013, 40, 6, 32987, 33013);
+        claim("BreachWaterTest", 4, 33987, 34013, 32987, 33013);
         claim("BreachWaterTest", 4, 33232, 33279, 33000, 33047);
         row("BreachWaterTest", 5, 32987, 33013, 40, 6, 32987, 33013);
+        claim("BreachWaterTest", 5, 33987, 34013, 32987, 33013);
         claim("BreachWaterTest", 5, 33232, 33279, 33000, 33047);
 
         claim("CampaignCrossingTest", 1, 21200, 21215, 21200, 21215);
@@ -215,6 +217,13 @@ final class TestSiteTable {
         claim("DrifterTest", 1, 25992, 26015, 25992, 26015);
         claim("DrifterTest", 4, 25992, 26015, 25992, 26015);
 
+        // The Undertow's flooded halls, which its tests take turns in, 192 apart.
+        claim("UndertowTest", 4, 18011, 18069, 18011, 18069);
+        claim("UndertowTest", 4, 18011, 18069, 18203, 18261);
+        claim("UndertowTest", 4, 18011, 18069, 18395, 18453);
+        claim("UndertowTest", 4, 18011, 18069, 18587, 18645);
+        claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
+        claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
@@ -226,7 +235,7 @@ final class TestSiteTable {
         claim("LimpetTest", 3, 27706, 27718, 30426, 30438);
 
         row("ChargeLauncherTest", 1, 41015, 41065, 64, 21, 5375, 5425);
-        row("LauncherRoundsTest", 1, 42975, 43025, 64, 12, 5375, 5425);
+        row("LauncherRoundsTest", 1, 42975, 43025, 64, 13, 5375, 5425);
 
         row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
 

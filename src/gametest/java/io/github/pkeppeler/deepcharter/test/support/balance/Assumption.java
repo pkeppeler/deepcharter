@@ -15,6 +15,7 @@ import java.util.Map;
  * <li>which parts they want and when: {@link Buy#PART_FROM_LAYER}, {@link Buy#FIRST} (also {@link Buy#CORE}) and each
  * {@link Buy#fromLayer}, and that the next chassis comes before a part of the same price ({@link ProgressionModel});
  * <li>which chassis works which layer: {@link CaveSurvey#podOf};
+ * <li>what the fight for the Lymphium uses up: {@link Buy#FIGHT_STICKS};
  * <li>how they weigh ores against each other: {@link Luck#LOOK}.
  * </ul>
  */

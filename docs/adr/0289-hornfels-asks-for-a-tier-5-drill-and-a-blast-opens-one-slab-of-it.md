@@ -25,7 +25,7 @@ Measured in the progression model with the Hauler (#2550) as layer 5's pod, the 
 | **x7** | **$5,020** | $4,620, not ready | $10,920, ready | **368** |
 | x8 | $4,630 | $4,150, not ready | $10,920, ready | 368 |
 
-Layer 4 is ready at 263 min, so layer 5 comes 105 min later, in step with the layers before it. The table is the one the figure was picked from. The build after it, with the geodes' walls mended (ADR 0287), gives x7 $4,970, $4,580 and $10,880, and 348 min: a tier 4 Hauler with a tier 5 tank passes for ready by a hair, goes down, and buys the drill there.
+Layer 4 is ready at 263 min, so layer 5 comes 105 min later, in step with the layers before it. The table is the one the figure was picked from. The build after it, with the geodes' walls mended (ADR 0287), gives x7 $4,970, $4,580 and $10,880, and 348 min: a tier 4 Hauler with a tier 5 tank passes for ready by a hair, goes down, and buys the drill there. With the charges of the fight for the Lymphium in the model (#922) it is about 350 min, 90 after layer 4.
 
 **Blasting is a living, and less of one than the drill.** At one slab a charge, a tier 4 Badger that blasts its way through every dive earns about $6,800 a minute. That is an estimate from the blast's size, its price and about 5 s a charge. No `Assumption` holds it, and the model's pilot does not blast. It is meant: work may pay more than waiting, and less than the part.
 

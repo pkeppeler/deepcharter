@@ -163,7 +163,7 @@ public final class ProgressionModel {
                     && part.fromLayer() == 1
                     && part.tier() <= Chassis.MOLE.tierCap()
                     && !(part.track() == ComponentTrack.SCANNER && part.tier() == 1);
-            double price = prices.of(buy.entry());
+            double price = prices.of(buy.entry()) + Buy.usedUpFor(buy, prices);
             return raised ? Math.round(price * layerOnePrices) : price;
         }
     }

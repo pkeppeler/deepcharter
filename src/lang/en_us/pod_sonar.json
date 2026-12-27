@@ -1,4 +1,5 @@
 {
+  "deepcharter.pod.sonar.kind.undertow": "UNDERTOW",
   "key.deepcharter.sonar_ping": "Ping the sonar (navigator)",
   "deepcharter.pod.sonar.not_navigator": "Only the navigator works the sonar",
   "deepcharter.pod.sonar.no_power": "No power for the sonar",

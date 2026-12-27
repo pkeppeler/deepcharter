@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
@@ -34,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +55,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -406,6 +410,68 @@ public class LayerStructuresTest {
         return chunk;
     }
 
+    /** The furthest lava sets fire from itself: two steps, each a block up and at most a block to each side. */
+    private static final int LAVA_REACH = 2;
+
+    /**
+     * Where lava in or near {@code wood} could light wood of this mod by vanilla's {@code LavaFluid.randomTick}, or
+     * empty. Reads only loaded blocks.
+     */
+    static Optional<String> lavaThreat(ServerLevel level, BoundingBox wood) {
+        BoundingBox box = wood.inflatedBy(LAVA_REACH);
+        for (BlockPos pos :
+                BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            if (!level.isLoaded(pos) || !level.getFluidState(pos).is(FluidTags.LAVA)) {
+                continue;
+            }
+            // The first kind of tick: up to two steps up, a fire in the air beside something that burns.
+            Set<BlockPos> steps = Set.of(pos.immutable());
+            for (int pass = 0; pass < LAVA_REACH; pass++) {
+                Set<BlockPos> next = new HashSet<>();
+                for (BlockPos from : steps) {
+                    for (BlockPos to : BlockPos.betweenClosed(from.offset(-1, 1, -1), from.offset(1, 1, 1))) {
+                        if (!level.isLoaded(to)) {
+                            continue;
+                        }
+                        BlockState state = level.getBlockState(to);
+                        if (state.isAir()) {
+                            for (Direction side : Direction.values()) {
+                                if (burnsOfOurs(level.getBlockState(to.relative(side)))) {
+                                    return Optional.of(threat(pos, to.relative(side)));
+                                }
+                            }
+                        } else if (state.is(BlockTags.BLOCKS_LAVA_FIRE_SPREAD)) {
+                            continue;
+                        }
+                        next.add(to.immutable());
+                    }
+                }
+                steps = next;
+            }
+            // The second kind: a fire on top of something that burns, level with the lava.
+            for (BlockPos beside : BlockPos.betweenClosed(pos.offset(-1, 0, -1), pos.offset(1, 0, 1))) {
+                if (level.isLoaded(beside)
+                        && level.isEmptyBlock(beside.above())
+                        && burnsOfOurs(level.getBlockState(beside))) {
+                    return Optional.of(threat(pos, beside));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean burnsOfOurs(BlockState state) {
+        return state.ignitedByLava()
+                && BuiltInRegistries.BLOCK
+                        .getKey(state.getBlock())
+                        .getNamespace()
+                        .equals(DeepCharter.MOD_ID);
+    }
+
+    private static String threat(BlockPos lava, BlockPos wood) {
+        return "from lava at " + lava.toShortString() + " to wood at " + wood.toShortString();
+    }
+
     /** Whether every chunk that the site's bounds touch is loaded, so that reading a block of it loads nothing. */
     static boolean loaded(ServerLevel level, StructureSite site) {
         return chunksOf(site).stream()
@@ -475,6 +541,8 @@ public class LayerStructuresTest {
         if (fluid != null) {
             unmet.add(fluid);
         }
+        // A site's wood must not catch from lava by itself (#2630).
+        lavaThreat(level, site.bounds()).ifPresent(threat -> unmet.add("lava sets fire " + threat));
         Map<Integer, BlockPos> notes = new HashMap<>();
         BoundingBox box = site.bounds();
         for (BlockPos pos :
