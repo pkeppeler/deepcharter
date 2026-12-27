@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -11,7 +12,6 @@ import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -107,11 +107,10 @@ public class DebtShownTest {
                 throw failure(helper, "before the press the view carries %s and no sale, got %s", paid, before.sales());
             }
             SaleSplit expected = SaleSplit.of(paid, 2_001);
-            Optional<TerminalRefusal> refusal =
-                    Terminals.act(player, processor, OreProcessor.SELL_INVENTORY, new CompoundTag());
-            if (refusal.isPresent()) {
-                throw failure(helper, "selling should succeed, was refused: %s", refusal.get());
-            }
+            expectDone(
+                    helper,
+                    Terminals.act(player, processor, OreProcessor.SELL_INVENTORY, new CompoundTag()),
+                    "selling");
             Charter sold = Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
             if (sold.account() != expected.toAccount() || sold.debt() != expected.stillOwed()) {
                 throw failure(helper, "the sale should divide as %s shows, got %s", expected, sold);

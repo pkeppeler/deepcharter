@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -235,7 +236,7 @@ public class RampUpTest {
             playedFor(first.player(), START);
             sell(helper, first);
             playedFor(first.player(), 2 * START);
-            expectDone(helper, buyScanner(helper, first));
+            expectDone(helper, buyScanner(helper, first), "the press");
             playedFor(first.player(), 3 * START);
             sell(helper, first);
             playedFor(second.player(), 4 * START);
@@ -278,7 +279,10 @@ public class RampUpTest {
             pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             playedFor(hauler.player(), START);
             BlockPos processor = visit(helper, hauler, PROCESSOR, TerminalTypes.ORE_PROCESSOR);
-            expectDone(helper, Terminals.act(hauler.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));
+            expectDone(
+                    helper,
+                    Terminals.act(hauler.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()),
+                    "the press");
             expectMarks(helper, hauler.player(), Map.of(RampUpMark.SALE, START));
 
             playedFor(giver.player(), START);
@@ -286,7 +290,7 @@ public class RampUpTest {
             giver.player().getInventory().add(OreRegistry.stack(WorkOrder.FOUNDERS_HANDS.ore()));
             CompoundTag order = new CompoundTag();
             order.putString(WorkOrders.ORDER_KEY, WorkOrder.FOUNDERS_HANDS.id().toString());
-            expectDone(helper, Terminals.act(giver.player(), processor, WorkOrders.DELIVER, order));
+            expectDone(helper, Terminals.act(giver.player(), processor, WorkOrders.DELIVER, order), "the press");
             expectMarks(helper, giver.player(), Map.of());
 
             playedFor(giver.player(), 2 * START);
@@ -482,7 +486,10 @@ public class RampUpTest {
     private static void sell(GameTestHelper helper, MockPlayer mock) {
         BlockPos processor = visit(helper, mock, PROCESSOR, TerminalTypes.ORE_PROCESSOR);
         mock.player().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-        expectDone(helper, Terminals.act(mock.player(), processor, OreProcessor.SELL_INVENTORY, new CompoundTag()));
+        expectDone(
+                helper,
+                Terminals.act(mock.player(), processor, OreProcessor.SELL_INVENTORY, new CompoundTag()),
+                "the press");
     }
 
     private static Optional<TerminalRefusal> buyScanner(GameTestHelper helper, MockPlayer mock) {
@@ -491,12 +498,6 @@ public class RampUpTest {
         args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.SCANNER.id());
         args.putInt(UpgradeTerminal.TIER_KEY, 1);
         return Terminals.act(mock.player(), terminal, UpgradeTerminal.BUY, args);
-    }
-
-    private static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> refusal) {
-        if (refusal.isPresent()) {
-            throw failure(helper, "the terminal should do it, refused: %s", refusal.get());
-        }
     }
 
     private static void expectMarks(GameTestHelper helper, ServerPlayer player, Map<RampUpMark, Long> expected) {
