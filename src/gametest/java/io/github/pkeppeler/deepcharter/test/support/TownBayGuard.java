@@ -101,7 +101,8 @@ public final class TownBayGuard implements ModInitializer {
      */
     private static void found(MinecraftServer server) {
         // Once: a test may fire SERVER_STARTED itself, and replacing the record then would be a swap across a tick.
-        if (!(server instanceof GameTestServer) || HangarData.get(server).state().founded()) {
+        if (!(server instanceof GameTestServer)
+                || HangarData.get(server).state().founded()) {
             return;
         }
         CompoundTag saved = ((CompoundTag) HangarData.CODEC
