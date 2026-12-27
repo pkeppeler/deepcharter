@@ -12,13 +12,13 @@ import io.github.pkeppeler.deepcharter.creature.listener.Listener.Phase;
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerLandings;
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
 import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
-import io.github.pkeppeler.deepcharter.creature.listener.Rings;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.BoreBot;
@@ -144,7 +144,7 @@ public class ListenerStandsTest {
                         LOGGER.info("[listener] zone {}: {} stand in it, {} in all: {}", z, here, at.size(), at);
                         for (BlockPos pos : at) {
                             boolean crystal = BlockPos.betweenClosedStream(pos.offset(-3, -1, -3), pos.offset(3, 2, 3))
-                                    .anyMatch(cell -> level.getBlockState(cell).is(Rings.CRYSTAL));
+                                    .anyMatch(cell -> level.getBlockState(cell).is(PodDrill.RINGING));
                             expect(helper, crystal, "one stands at %s with no crystal by it", pos);
                         }
                     });
@@ -485,7 +485,7 @@ public class ListenerStandsTest {
             }
             if (pod.drilling()
                     && BlockPos.betweenClosedStream(pod.getBoundingBox().move(0, -1, 0))
-                            .anyMatch(cell -> level.getBlockState(cell).is(Rings.CRYSTAL))) {
+                            .anyMatch(cell -> level.getBlockState(cell).is(PodDrill.RINGING))) {
                 crystal++;
             }
             boolean falls = !pod.onGround();

@@ -302,15 +302,16 @@ public final class Listeners {
     /** Whether one more may be awake near {@code at}: so many for each crewed pod there, and for people alone. */
     private static boolean room(ServerLevel level, Cells cells, Vec3 at) {
         ListenerTuning.Body tuning = ListenerTuning.DEFAULT.body();
-        double near = TOLD_BLOCKS;
         long awake = cells.standing.values().stream()
                 .filter(listener -> listener.isAwake()
                         && !listener.isRemoved()
-                        && listener.position().closerThan(at, near))
+                        && listener.position().closerThan(at, TOLD_BLOCKS))
                 .count();
         // entity-query: round a ring that a ticking pod or a person made; one it misses only lowers the limit
         int pods = level.getEntitiesOfClass(
-                        PodEntity.class, AABB.ofSize(at, 2 * near, 2 * near, 2 * near), Listener::isCrewed)
+                        PodEntity.class,
+                        AABB.ofSize(at, 2 * TOLD_BLOCKS, 2 * TOLD_BLOCKS, 2 * TOLD_BLOCKS),
+                        Listener::isCrewed)
                 .size();
         int each = tuning.awake() + (DrifterAlarm.isRinging(level, Mth.floor(at.y)) ? tuning.awakeAlarm() : 0);
         return awake < (long) each * Math.max(1, pods);

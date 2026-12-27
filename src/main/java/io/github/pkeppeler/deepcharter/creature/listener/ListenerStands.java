@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
+import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -130,7 +131,7 @@ final class ListenerStands {
         int across = ListenerTuning.DEFAULT.stands().crystalBlocks();
         for (BlockPos cell :
                 BlockPos.betweenClosed(at.offset(-across, -1, -across), at.offset(across, CRYSTAL_ROWS, across))) {
-            if (blocks.getBlockState(cell).is(Rings.CRYSTAL)) {
+            if (blocks.getBlockState(cell).is(PodDrill.RINGING)) {
                 return true;
             }
         }

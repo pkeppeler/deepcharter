@@ -28,7 +28,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -44,10 +43,6 @@ public final class Rings {
     /** The biomes where rings are heard: layer 5's zones. */
     public static final TagKey<Biome> LATTICE =
             TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lattice"));
-
-    /** The blocks that ring when they are cut: the crystal of the layer, grown, in points or in threads. */
-    public static final TagKey<Block> CRYSTAL =
-            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "ringing_crystal"));
 
     /** What made a ring, as the line that a waking Listener brings names it. */
     public enum Cause {
@@ -126,7 +121,7 @@ public final class Rings {
             }
         });
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
-            if (level instanceof ServerLevel server && !player.isCreative() && state.is(CRYSTAL)) {
+            if (level instanceof ServerLevel server && !player.isCreative() && state.is(PodDrill.RINGING)) {
                 ListenerTuning.Ringing ringing = ListenerTuning.DEFAULT.ringing();
                 ring(server, Vec3.atCenterOf(pos), ringing.hand(), ringing.handTicks(), Cause.HAND, player);
             }

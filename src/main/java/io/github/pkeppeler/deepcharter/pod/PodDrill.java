@@ -53,8 +53,8 @@ public final class PodDrill {
     public static final TagKey<Block> POD_PASSES =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_passes"));
 
-    /** The blocks that ring under a drill (#928): the Lattice's crystal. */
-    private static final TagKey<Block> RINGING =
+    /** The blocks that ring when they are cut (#928): the Lattice's crystal, grown, in points or in threads. */
+    public static final TagKey<Block> RINGING =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "ringing_crystal"));
 
     /** A pod's drill works on a slab, every tick that it does, on the server. */
