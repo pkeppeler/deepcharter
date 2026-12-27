@@ -65,7 +65,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
       - id: decide
         env:
           # A batch PR counts as labelled: its label lands after `opened`, the one run it gets.
@@ -115,7 +115,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.changes.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main
@@ -166,7 +166,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.changes.outputs.main-sha }}
       - uses: ./.github/actions/setup-python-uv
@@ -209,7 +209,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.changes.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main

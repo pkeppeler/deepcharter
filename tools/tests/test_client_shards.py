@@ -166,8 +166,10 @@ class ClientShardWorkflowTest(unittest.TestCase):
     def test_the_gate_runs_the_merged_tree_not_the_bare_head(self):
         # A branch cut before tools/ci_await.py existed has none at its head, and its gate failed every client run (#1826). The gate
         # runs the tree the compile job and the shards run: the PR head with the run's pinned main merged in, before any tool.
-        merge = "uses: pkeppeler/deepcharter/.github/actions/merge-main@main\n        with:\n          main-sha: ${{ needs.changes.outputs.main-sha }}\n"
         gate = job("compile-gate")
+        used = re.search(r"uses: pkeppeler/deepcharter/\.github/actions/merge-main@.*\n", gate)
+        self.assertIsNotNone(used)
+        merge = used[0] + "        with:\n          main-sha: ${{ needs.changes.outputs.main-sha }}\n"
         for other in ("compile", "client-shard"):
             self.assertIn(merge, job(other), f"{other} merges the same way")
         self.assertIn(merge, gate)

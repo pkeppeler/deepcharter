@@ -14,6 +14,8 @@
 # budgets and ADR 0115 the arithmetic.
 name: CI
 
+# No push trigger for main: main moves only by the merge tools' fast-forward to a batch head whose full suites passed, plus a
+# generated roadmap commit, so a run on main would repeat a batch's jobs on a tree they have tested.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -77,7 +79,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.setup.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main
@@ -129,7 +131,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.setup.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main
@@ -183,7 +185,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.setup.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main
@@ -217,7 +219,7 @@ jobs:
           if [ -n "$CLASSES" ]; then args+=("-PgametestClasses=$CLASSES"); fi
           tools/ci-gradle-resolve.sh runGameTest "${args[@]}" $SKIP_COMPILE
 
-  # The build's checks run as three jobs: this one runs everything `./gradlew build` does but what the shards (runGameTest), build-style
+  # RELAXED: no job runs `./gradlew check` by name. The build's checks run as three jobs: this one runs everything `./gradlew build` does but what the shards (runGameTest), build-style
   # and build-health run, so a new check task lands here. The three Gradle calls below are the one list of what runs where, and
   # tools/tests/build_jobs_gate_check.py holds them to `build`'s task graph. This one also dry-runs the client run tasks. Its job id is
   # not the seeded `build`, so setup-gradle restores cache-seed.yml's entry through its same-OS fallback rather than the same-job-id match.
@@ -235,7 +237,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.setup.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main
@@ -279,7 +281,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.setup.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main
@@ -317,7 +319,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.setup.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main
@@ -446,7 +448,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.setup.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main
@@ -505,7 +507,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.setup.outputs.main-sha }}
       - uses: ./.github/actions/upload-merged-main
