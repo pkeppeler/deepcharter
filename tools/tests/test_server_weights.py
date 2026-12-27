@@ -70,6 +70,7 @@ LOG = [
     batch(10, "deepcharter-test:campaign_a", 1),
     batch(20, "deepcharter-test:pvp_off", 1),
     batch(22, "minecraft:default", 3),
+    bar(23, "++___"),
     held(25, "alpha_test_in_alayer", 4000),
     held(26, "alpha_test_in_alayer", 1000),
     complete(36, "26.00 s"),
@@ -175,6 +176,38 @@ class ServerWeightsTest(unittest.TestCase):
         self.assertAlmostEqual(seconds["test.AlphaTest"], 1 + 1)
         self.assertAlmostEqual(seconds["test.GammaTest"], 1 + 10)
 
+    def test_a_finished_shard_with_no_bar_to_read_is_refused(self):
+        # Split evenly without a word, it would give the quick tests the slow ones' wait (#2636).
+        renamed = bar(12, "+___").replace("(Minecraft)", "(Runner)")
+        for name, lines in (("none", []), ("another logger", [renamed])):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "one.log: no progress bar"):
+                self.one_batch(*lines)
+
+    def test_a_batch_too_short_for_a_bar_is_split_evenly(self):
+        seconds = server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG)})[0]
+        self.assertAlmostEqual(seconds["test.BetaTest"], 10 + 2)
+
+    def test_a_bar_with_an_unknown_character_or_no_end_is_refused(self):
+        for line in (bar(12, "+~~~"), bar(12, "+___")[:-1]):
+            with self.subTest(line), self.assertRaisesRegex(ValueError, "one.log: a progress bar it cannot read"):
+                self.one_batch(bar(11, "____"), line)
+
+    def test_another_line_in_brackets_is_no_bar(self):
+        self.one_batch(bar(11, "____"), f"{stamp(12)} (Minecraft) [STDOUT]: [campaign-atmosphere] edge blend")
+
+    def test_a_bar_that_does_not_fit_the_batch_is_refused(self):
+        # A lost batch line shifts the columns: tests before the batch still run, or tests after it have begun.
+        first, second = batch(10, "deepcharter-test:pvp_off", 1), batch(20, "deepcharter-test:campaign_a", 1)
+        for name, lines in (("before", [first, second, bar(21, "_+")]), ("after", [first, bar(21, "+_")])):
+            log = [f"{stamp(0)}   SHARD: 1/1", *lines]
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "one.log: a progress bar whose running tests are not"):
+                server_weights.run_seconds(self.tree, {"one.log": "\n".join(log)})
+
+    def test_a_batch_whose_first_is_lost_is_refused(self):
+        log = [f"{stamp(0)}   SHARD: 1/1", batch(10, "minecraft:default", 1).replace("batch 0", "batch 1"), batch(20, "deepcharter-test:pvp_off", 1)]
+        with self.assertRaisesRegex(ValueError, "one.log: minecraft:default batch 1 has no batch 0 before it"):
+            server_weights.run_seconds(self.tree, {"one.log": "\n".join(log)})
+
     def test_a_bar_shorter_than_the_tests_that_ran_is_refused(self):
         with self.assertRaisesRegex(ValueError, "one.log: a progress bar of 3 tests"):
             self.one_batch(bar(12, "+__"))
@@ -195,6 +228,7 @@ class ServerWeightsTest(unittest.TestCase):
             f"{stamp(0)}   CLASSES: DeltaTest,EpsilonTest",
             f"{stamp(0)}   SHARD: 1/1",
             batch(10, "minecraft:default", 1),
+            bar(10, "_" + " " * (here + 1)),
             batch(11, "deepcharter-test:campaign_a", here),
             batch(16, "deepcharter-test:campaign_a", 1),
             complete(25, "15.00 s"),
@@ -217,7 +251,7 @@ class ServerWeightsTest(unittest.TestCase):
             server_weights.run_seconds(self.tree, {"one.log": log})
 
     def test_a_finished_shard_that_does_not_hold_the_trees_tests_is_refused(self):
-        log = "\n".join(LOG).replace("(3 tests)", "(4 tests)")
+        log = "\n".join(LOG).replace("(3 tests)", "(4 tests)").replace("[++___]", "[++____]")
         with self.assertRaisesRegex(ValueError, "wrong --tree"):
             server_weights.run_seconds(self.tree, {"one.log": log})
 

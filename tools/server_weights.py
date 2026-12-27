@@ -4,7 +4,10 @@
 A batch runs its tests together, so no log line times one class; a class's seconds model its share of the suite's wall time,
 as HEADER says. A batch's wall time runs from its `Running test environment` line to the next, or to `GAME TESTS COMPLETE`.
 Which tests still run at each moment is read from the runner's progress bar, one character per test (#2636): a class of tests that
-wait long for far chunks takes the time the batch waits for it, and the quick tests beside it do not.
+wait long for far chunks takes the time the batch waits for it, and the quick tests beside it do not. The runner logs the bar every
+few ticks, not as a test ends, so an end is seen up to some seconds late, and one during a hold only after it; a batch shorter than
+that has no bar and is split evenly. A log whose bar cannot be read, or does not fit the batches, is refused. The columns are the
+tests in the order of their classes' names, so a log from -PgametestOrder=reverse would be misread; CI makes none.
 
 A shard's log names its shard and its class filter, not its classes, so the tool repeats the cut (tools/ci_shards.py) with the
 weights and sources of the tree the job ran, and takes each class's tests from those sources. A finished shard whose batches do
@@ -54,6 +57,8 @@ HEADER = """\
 _BATCH = re.compile(r"Running test environment '([^']+)' batch (\d+) \((\d+) tests\)")
 # The runner's progress bar: one character for each test of the run, in the order they run, "+" (or "x", "X") once it has ended.
 _BAR = re.compile(r"\(Minecraft\) \[([ _+xX]+)\]\s*$")
+# A line that starts as a bar does, whatever it holds after: `[STDOUT]` and the like start with another letter.
+_BAR_START = re.compile(r"\(Minecraft\) \[[ _+xX]")
 _ENDED = "+xX"
 _COMPLETE = re.compile(r"GAME TESTS COMPLETE IN ([\d.]+) (ms|s|min)\b")
 _HELD = re.compile(r"\[slow-test\] (\S+) held the server thread (\d+) ms")
@@ -167,6 +172,7 @@ def parse_log(log: str) -> Shard:
     since = datetime.datetime.min
     held_since = 0.0
     suite = None
+    bars = 0
 
     def share(now: datetime.datetime) -> None:
         """Gives the seconds since the last call, less the holds logged in them, to the tests that were running."""
@@ -187,9 +193,18 @@ def parse_log(log: str) -> Shard:
             holds[held[1]] += int(held[2]) / 1000
             held_since += int(held[2]) / 1000
         bar = _BAR.search(line)
+        if not bar and _BAR_START.search(line):
+            raise ValueError(f"a progress bar it cannot read: {line.strip()}")
         if bar and batch:
-            if len(bar[1]) < first + len(batch.seconds):
-                raise ValueError(f"a progress bar of {len(bar[1])} tests, while test {first + len(batch.seconds)} runs")
+            bars += 1
+            last = first + len(batch.seconds)
+            if len(bar[1]) < last:
+                raise ValueError(f"a progress bar of {len(bar[1])} tests, while test {last} runs")
+            if bar[1][:first].strip(_ENDED) or bar[1][last:].strip(" "):
+                raise ValueError(
+                    f"a progress bar whose running tests are not {first + 1} to {last}, those of {batch.environment} batch"
+                    f" {batch.number}: is a batch's line missing? {line.strip()}"
+                )
             share(stamp(line))
             running = [test for test in range(len(batch.seconds)) if bar[1][first + test] not in _ENDED]
         begins = _BATCH.search(line)
@@ -207,6 +222,8 @@ def parse_log(log: str) -> Shard:
             held_since = 0.0
         if complete:
             suite = float(complete[1]) * {"ms": 0.001, "s": 1, "min": 60}[complete[2]]
+    if suite is not None and batches and not bars:
+        raise ValueError("no progress bar in the log, so when each test ended is unknown")
     return Shard(batches, holds, suite)
 
 
@@ -223,6 +240,8 @@ def shard_seconds(tree: Tree, classes: list[str], shard: Shard) -> dict[str, flo
         groups = ran.setdefault(batch.environment, [])
         if batch.number == 0:
             groups.append([])
+        if not groups:
+            raise ValueError(f"{batch.environment} batch {batch.number} has no batch 0 before it: is a batch's line missing?")
         groups[-1].extend(batch.seconds)
 
     found: Counter[str] = Counter()
