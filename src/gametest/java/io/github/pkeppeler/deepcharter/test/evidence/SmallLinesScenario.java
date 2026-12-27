@@ -36,9 +36,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Evidence scenario "small-lines" for #2630, on the 320 x 240 GUI: boarding a pod with loose ore in the pack, which shows
- * vanilla's dismount line and the pod's loose-ore line, and the upgrade terminal on a part that needs the brickworks,
- * with the pointer on its tier row.
+ * Evidence scenario "small-lines" for #2630, on the 320 x 240 GUI: boarding a pod with loose ore in the pack, which
+ * shows vanilla's dismount line and the pod's loose-ore line, and the upgrade terminal on a part that needs the
+ * brickworks, with the pointer on its tier row.
  */
 public class SmallLinesScenario extends EvidenceScenario {
     @Override

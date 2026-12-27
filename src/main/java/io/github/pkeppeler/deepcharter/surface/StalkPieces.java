@@ -41,7 +41,8 @@ import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntPr
  * The building pieces vanilla makes from one named wood, made of stalk planks (#2270): sign, door, trapdoor, fence,
  * fence gate, stairs, slab, button and pressure plate. Each is vanilla's own block class with oak's numbers, but the
  * strength of the stairs, slab, fence and gate is the planks' own. Like the planks and oak they light from lava and
- * show as wood on a map and a note block. {@code StalkPiecesTest} fails when oak has a piece that stalk has not. Their ids are permanent.
+ * show as wood on a map and a note block. {@code StalkPiecesTest} fails when oak has a piece that stalk has not.
+ * Their ids are permanent.
  */
 final class StalkPieces {
     private static final BlockSetType SET = new BlockSetTypeBuilder().register(id("stalk"));
