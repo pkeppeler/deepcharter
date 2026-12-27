@@ -277,7 +277,7 @@
   "deepcharter.spec.item.fuse": "The gate breaker's fuse. While the town is dark, the box has a spare.",
   "deepcharter.spec.item.fuel_tank_unit": "From a deep crate. Use it on your pod to fit the fuel tank.",
   "deepcharter.spec.item.fuel_valve": "A spare valve. Goes into the light tower. Quarter turn, no drips.",
-  "deepcharter.spec.item.damped_crystal": "Muffles sound; pods pass. Rated for the Lattice: shell and seal in one.",
+  "deepcharter.spec.item.damped_crystal": "Muffles sound; pods pass. Rated for the Lattice: both shell and seal.",
   "deepcharter.spec.item.fungal_felt": "Muffles sound; pods pass. Creatures eat it: hang it in a rated shell.",
   "deepcharter.spec.item.fungal_stalk": "Local fungal stalk. Makes planks, or a hot meal at the fire.",
   "deepcharter.spec.item.furnace_hatch": "A furnace hatch for Company kilns. Warm to the touch.",
