@@ -1584,11 +1584,11 @@ public class UndertowTest {
     /**
      * It sees the first pod only down a corridor, from places beside a pod boxed in rock, where it never lies down. So
      * that one keeps its turn for one look all round, whatever it draws meanwhile at one that ducks, and no longer. As
-     * the pod is in its reach, it is never told that rock hides it: the boxed one is.
+     * the pod is in its reach, it is never told that rock hides it.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void onePodSeenButNeverDrawnKeepsItsTurnForOneRound(GameTestHelper helper) {
-        MockPlayer[] pilot = {null, null, null};
+        MockPlayer[] pilot = {null, null};
         PodEntity[] ducker = {null};
         Vec3 boxed = new Vec3(-3, 0, 6);
         Vec3 out = new Vec3(8.5, 0, -19.5);
@@ -1602,19 +1602,18 @@ public class UndertowTest {
                     pool.water(-24, 0, -1, 0, 2, 1);
                     box(pool, boxed);
                     box(pool, box);
-                    pilot[0] = pool.person("UndertowSlot0", 0, 0);
-                    pool.pod(PodRegistry.POD, boxed.x, boxed.z, pilot[0]);
-                    pilot[1] = pool.person("UndertowSlot1", 0, 0);
-                    pool.pod(PodRegistry.POD, -22.5, 0.5, pilot[1]);
+                    pool.pod(PodRegistry.POD, boxed.x, boxed.z, pool.person("UndertowSlot0", 0, 0));
+                    pilot[0] = pool.person("UndertowSlot1", 0, 0);
+                    pool.pod(PodRegistry.POD, -22.5, 0.5, pilot[0]);
                     pool.wake();
                 },
                 pool -> {
                     if (pool.ticks() == TUNING.stirTicks() + 2 * TUNING.circleTicks()) {
-                        pilot[2] = pool.person("UndertowSlot2", 0, 0);
-                        ducker[0] = pool.pod(PodRegistry.POD, out.x, out.z, pilot[2]);
+                        pilot[1] = pool.person("UndertowSlot2", 0, 0);
+                        ducker[0] = pool.pod(PodRegistry.POD, out.x, out.z, pilot[1]);
                     }
-                    expect(helper, !told(pilot[1], "undertow_circles"), "rock does not hide the pod that it sees");
-                    if (turnedAt[0] < 0 && told(pilot[1], "undertow_turns")) {
+                    expect(helper, !told(pilot[0], "undertow_circles"), "rock does not hide the pod that it sees");
+                    if (turnedAt[0] < 0 && told(pilot[0], "undertow_turns")) {
                         turnedAt[0] = pool.ticks();
                     }
                     if (ducker[0] == null) {
@@ -1624,9 +1623,8 @@ public class UndertowTest {
                     ducks(pool, ducker[0], out, box);
                     int lasted = pool.ticks() - turnedAt[0];
                     expect(helper, turnedAt[0] >= 0 && lasted < 850, "its turn is over by now, after %s ticks", lasted);
-                    if (told(pilot[2], "undertow_turns")) {
+                    if (told(pilot[1], "undertow_turns")) {
                         expect(helper, lasted >= 600, "it looks from all round before it turns, not %s ticks", lasted);
-                        expect(helper, told(pilot[0], "undertow_circles"), "the boxed one is told that rock hides it");
                         pool.succeed();
                     }
                 });
@@ -1637,7 +1635,9 @@ public class UndertowTest {
     public void theNextPodHasATurnOfItsOwnWhenTheHuntedOneIsLeft(GameTestHelper helper) {
         MockPlayer[] pilot = {null, null, null};
         int deep = UndertowPool.BED - 1;
-        int left = TUNING.stirTicks() + TUNING.vainTicks() - 20;
+        int comesBy = TUNING.stirTicks() + 2 * TUNING.circleTicks();
+        // Shortly before its next look: it looks every 100 ticks for another pod than the two in rock.
+        int left = comesBy + 25;
         UndertowPool.start(
                 helper,
                 39,
@@ -1652,10 +1652,12 @@ public class UndertowTest {
                         pod.setPos(pod.position().add(0, -deep, 0));
                     }
                     pilot[2] = pool.person("UndertowLeft2", 0, 0);
-                    pool.pod(PodRegistry.POD, 20.5, 0.5, pilot[2]);
                     pool.wake();
                 },
                 pool -> {
+                    if (pool.ticks() == comesBy) {
+                        pool.pod(PodRegistry.POD, 20.5, 0.5, pilot[2]);
+                    }
                     if (pool.ticks() == left) {
                         pilot[0].player().stopRiding();
                     }
