@@ -562,6 +562,8 @@ client_only "client-only: a skipped required check beside a failed aggregate has
   "$(runs build:2:success tool-tests:2:skipped client-gametest:3:failure)"
 client_only "client-only: another failed check beside a failed shard has no marker" no \
   "$(runs "${required_pass_specs[@]}" lint:4:failure "client-gametest-shard 1:5:failure")"
+client_only "client-only: a failed stalls job beside a failed shard does not hide the marker" yes \
+  "$(runs "${required_pass_specs[@]}" client-gametest:3:failure "client-gametest-shard 1:5:failure" client-gametest-stalls:6:failure)"
 client_only "client-only: a lookalike name has no marker" no \
   "$(runs "${required_pass_specs[@]}" client-gametest-extra:4:failure)"
 # Only the shard template is dropped: another template-named check that failed still refuses.
@@ -574,26 +576,42 @@ refusal "game path, a different template-named check failed" 'other-job ${{ matr
 client_args "$(runs "${required_pass_specs[@]}" "${cg_pass_specs[@]}" 'client-gametest-shard ${{ matrix.shard }}:7:cancelled')" "$game"
 run_script "${client_vars[@]}"
 exited "game path, passing shards beside a never-started cancelled matrix job merges" 0
-# Legacy (temporary, #1116): the pre-#1079 single `client-gametest` job has no shards and records merged-main itself.
-client_args "$(runs "${required_pass_specs[@]}" client-gametest:3:success)" "$game"
+# A stalled shard's second try runs under the first one's name in the same run (#2670, ADR 0303): its pass takes the place of the red one.
+for first in failure cancelled; do
+  client_args "$(runs "${required_pass_specs[@]}" client-gametest:9:success "client-gametest-shard 1:5:success" "client-gametest-shard 2:6:$first" \
+    client-gametest-stalls:7:success "client-gametest-shard 2:8:success")" "$game"
+  run_script "${client_vars[@]}"
+  exited "game path, a stalled shard ($first) whose second try passed merges" 0
+  client_args "$(runs "${required_pass_specs[@]}" client-gametest:9:failure "client-gametest-shard 1:5:success" "client-gametest-shard 2:6:$first" \
+    client-gametest-stalls:7:success "client-gametest-shard 2:8:failure")" "$game"
+  refusal "game path, a stalled shard ($first) whose second try failed" "[client-only]" "${client_vars[@]}"
+done
+# A red stalls job of the first attempt does not outlive a green re-run of the whole run, which skips it.
+client_args "$(runs "${required_pass_specs[@]}" "client-gametest-shard 1:4:failure" client-gametest-stalls:5:failure client-gametest:6:failure \
+  "client-gametest-shard 1:7:success" client-gametest-stalls:8:skipped client-gametest:9:success)" "$game"
 run_script "${client_vars[@]}"
-exited "game path, legacy single client-gametest job with its merged-main notice merges" 0
-logged "legacy client-gametest run's annotations read" "gh api repos/pkeppeler/deepcharter/check-runs/3/annotations?per_page=100 --paginate --jq .[] | select(.title == \"merged-main\") | .message"
-refusal "aggregate passed, no shard and no notice" "client-gametest run 3 recorded no merged main sha" "STUB_MERGED_MAIN_3=" "${client_vars[@]}"
-refusal "legacy client-gametest merged an older main" "client-gametest run 3 merged main" "STUB_MERGED_MAIN_3=$OLD_MAIN" "STUB_DIFF=src/A.java" "${client_vars[@]}"
-# The sharded aggregate carries a notice of its own (the shards' agreed main, for the gate on main); this gate reads the
-# shards, so a stale aggregate notice beside fresh passing shards still merges and a fresh one never stands in for shards.
+exited "game path, a green re-run after a red stalls job merges" 0
+# A PR-tier run can select no client class: no shard runs, and the aggregate's notice is the record.
+client_args "$(runs "${required_pass_specs[@]}" client-gametest:3:success)" "$game"
+run_check STUB_TIER_3=pr "${client_vars[@]}"
+exited "game path, a PR-tier aggregate with no shard passes --check" 0
+logged "shardless client-gametest run's annotations read" "gh api repos/pkeppeler/deepcharter/check-runs/3/annotations?per_page=100 --paginate --jq .[] | select(.title == \"merged-main\") | .message"
+refusal "aggregate passed, no shard and no notice" "client-gametest run 3 recorded no merged main sha" STUB_TIER_3=pr "STUB_MERGED_MAIN_3=" "${client_vars[@]}"
+refusal "shardless aggregate merged an older main" "client-gametest run 3 merged main" STUB_TIER_3=pr "STUB_MERGED_MAIN_3=$OLD_MAIN" "STUB_DIFF=src/A.java" "${client_vars[@]}"
+refusal "a PR-tier aggregate with no shard is not landable" "[pr-tier]" STUB_TIER_3=pr "${client_vars[@]}"
+refusal "a full-tier aggregate with no shard run" "client-gametest passed but no client-gametest-shard run did" "${client_vars[@]}"
+# A passing shard's own notice is read, so the aggregate's is not.
 client_args "$(runs "${required_pass_specs[@]}" "${cg_pass_specs[@]}")" "$game"
 run_script "STUB_MERGED_MAIN_3=$OLD_MAIN" "STUB_DIFF=src/A.java" "${client_vars[@]}"
 exited "aggregate with a notice plus passing shards merges on the shards' notices" 0
-# Any shard run, even a never-started template one, means the aggregate is not legacy.
+# A never-started template shard is no passing shard.
 # shellcheck disable=SC2016 # a literal template, not an expansion
 client_args "$(runs "${required_pass_specs[@]}" client-gametest:3:success 'client-gametest-shard ${{ matrix.shard }}:7:cancelled')" "$game"
-refusal "aggregate with a notice beside only a template shard, so not legacy" "client-gametest passed but no client-gametest-shard run did" "${client_vars[@]}"
+refusal "aggregate with a notice beside only a template shard" "client-gametest passed but no client-gametest-shard run did" "${client_vars[@]}"
 client_args "$(runs "${required_pass_specs[@]}" client-gametest:3:success "client-gametest-shard 1:5:failure")" "$game"
-refusal "aggregate with a notice beside a failed shard, so not legacy" "client-gametest-shard 1 (newest non-skipped run: failure)" "${client_vars[@]}"
+refusal "aggregate with a notice beside a failed shard" "client-gametest-shard 1 (newest non-skipped run: failure)" "${client_vars[@]}"
 client_args "$(runs "${required_pass_specs[@]}" client-gametest:3:success "client-gametest-shard 1:5:skipped")" "$game"
-refusal "aggregate with a notice beside only a skipped shard, so not legacy" "client-gametest passed but no client-gametest-shard run did" "${client_vars[@]}"
+refusal "aggregate with a notice beside only a skipped shard" "client-gametest passed but no client-gametest-shard run did" "${client_vars[@]}"
 client_args "$(runs "${required_pass_specs[@]}" "client-gametest-shard 1:5:success" "client-gametest-shard 2:6:success")" "$game"
 refusal "game path, shards passed but the aggregate never ran" "$client_msg" "${client_vars[@]}"
 client_args "$(runs "${required_pass_specs[@]}" "${cg_pass_specs[@]}" client-gametest:4:skipped)" "$game"
@@ -806,6 +824,7 @@ exited "annotations read after a 502 merge" 0
 count "the failed annotations listing was read again" "/check-runs/2/annotations" 4
 refusal "only a client shard merged an older main" "client-gametest-shard 2 run 6 merged main" "STUB_MERGED_MAIN_6=$OLD_MAIN" "STUB_DIFF=src/A.java"
 not_logged "with passing shards the aggregate's annotations are not read" "check-runs/3/annotations"
+refusal "a client shard with no record" "client-gametest-shard 2 run 6 recorded no merged main sha" "STUB_MERGED_MAIN_6="
 refusal "only tool-tests merged an older main" "tool-tests run 4 merged main" "STUB_DIFF=src/A.java" \
   "STUB_RUNS=$(runs build:1:success tool-tests:4:success)" "STUB_MERGED_MAIN_1=$MAIN_SHA" "STUB_MERGED_MAIN_4=$OLD_MAIN"
 refusal "a recorded sha off origin/main is stale" "which is not on origin/main" "STUB_MERGED_MAIN=$OLD_MAIN" STUB_MERGE_BASE_RC=1

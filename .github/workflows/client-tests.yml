@@ -114,14 +114,9 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
+      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.changes.outputs.main-sha }}
-      - uses: ./.github/actions/upload-merged-main
-        with:
-          main-sha: ${{ steps.merge.outputs.main-sha }}
-          name: compile
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -199,23 +194,24 @@ jobs:
       max-parallel: 10
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.client-matrix) }}
-    steps:
-      # The client action's deadline counts from here, the job's start (a few seconds after "Set up job").
-      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+    # The second try of a stalled shard (client-shard-again) runs these same steps.
+    steps: &shard-steps
+      # The client action's deadline counts from the job's start, as the five minutes do: the runner starts a
+      # Runner.Worker process for each job, before "Set up job", which took 58 s on a bad day (#2670). Without one, it
+      # counts from here.
+      - run: |
+          worker=$(ps -C Runner.Worker -o etimes= | head -n 1 || true)
+          echo "Runner.Worker had run for ${worker:-(no such process found) 0} s before this step"
+          echo "JOB_START=$(( $(date +%s) - ${worker:-0} ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
+      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.changes.outputs.main-sha }}
-      - uses: ./.github/actions/upload-merged-main
-        with:
-          main-sha: ${{ steps.merge.outputs.main-sha }}
-          name: ${{ matrix.shard }}
       # With the compile job planned, the action resolves, then waits for its artifact and downloads it.
       - uses: ./.github/actions/client-gametest
         with:
@@ -227,13 +223,67 @@ jobs:
           gradle-cache-read-only: "true"
           artifact-suffix: -${{ matrix.shard }}
 
-  # The one name tools/merge-pr.sh requires for the suite (#1079). Succeeds only when every shard did; skipped
-  # when the shards were (the changes job decided no run), which the gate reads as "skipping" like any skipped run.
-  # It also records the shards' agreed `merged-main` notice (tools/ci-shard-main.sh), for the gate on main. It never
-  # merges main itself (that could record a sha the shards did not test).
+  # Which shards GitHub held up before their tests began (#2670, ADR 0303). It runs only when a shard did not succeed,
+  # so a good run spends no runner on it. tools/ci_stalled.py is the whole rule: one failed test, crash or heavy
+  # shard, and nothing gets a second try.
+  client-stalls:
+    name: client-gametest-stalls
+    needs: [changes, compile, compile-gate, client-shard]
+    if: >-
+      ${{ !cancelled() && (needs.client-shard.result == 'failure' || needs.client-shard.result == 'cancelled')
+      && (needs.compile.result == 'success' || needs.compile.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      again: ${{ steps.stalled.outputs.again }}
+      stalled: ${{ steps.stalled.outputs.stalled }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
+        with:
+          main-sha: ${{ needs.changes.outputs.main-sha }}
+      - uses: ./.github/actions/setup-python-uv
+      - id: stalled
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COUNT: ${{ needs.changes.outputs.client-count }}
+        run: tools/py tools/ci_stalled.py "$COUNT"
+
+  # The second and last try of each stalled shard: the same steps, so the same classes and the same compiled output.
+  # The name is the first try's too, and the merge gate judges a name by its newest run (tools/lib/ci-gate.sh), so a
+  # pass here takes the place of the stalled run. When it is skipped GitHub lists it under its template name, which
+  # the gate drops.
+  client-shard-again:
+    name: client-gametest-shard ${{ matrix.shard }}
+    needs: [changes, client-stalls]
+    if: ${{ !cancelled() && needs.client-stalls.outputs.again != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: ${{ fromJSON(needs.client-stalls.outputs.again) }}
+    steps: *shard-steps
+
+  # The one name tools/merge-pr.sh requires for the suite (#1079). Succeeds only when every shard did, a stalled one
+  # at its second try; skipped when the shards were (the changes job decided no run), which the gate reads as
+  # "skipping" like any skipped run. The gate reads each shard's own `merged-main` notice, so this records one only
+  # when no shard ran. It never merges main itself (that could record a sha nothing tested).
   client-gametest:
     name: client-gametest
-    needs: [changes, compile, compile-gate, client-shard]
+    needs: [changes, compile, compile-gate, client-shard, client-stalls, client-shard-again]
     if: ${{ always() && needs.changes.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -246,6 +296,8 @@ jobs:
           COMPILE: ${{ needs.compile.result }}
           GATE: ${{ needs.compile-gate.result }}
           SHARDS: ${{ needs.client-shard.result }}
+          STALLED: ${{ needs.client-stalls.outputs.stalled }}
+          AGAIN: ${{ needs.client-shard-again.result }}
         # tools/tests/test_client_shards.py runs this script over every combination of its inputs.
         run: |
           [ "$COUNT" != 0 ] || exit 0
@@ -263,51 +315,20 @@ jobs:
             exit 1
           fi
           if [ "$SHARDS" != success ]; then
-            echo "::error::the client shards finished as '$SHARDS' ($COUNT selected): read the failed shard's log"
-            exit 1
+            # client-gametest-stalls names shards only when every shard that failed was stalled, so their second try
+            # decides the suite.
+            if [ -z "$STALLED" ] || [ "$AGAIN" != success ]; then
+              echo "::error::the client shards finished as '$SHARDS' ($COUNT selected; stalled: ${STALLED:-none}, their second try: $AGAIN): read the failed shard's log, and client-gametest-stalls for why it did or did not count as stalled"
+              exit 1
+            fi
+            echo "::notice title=stalled client shards::GitHub held up the set-up of client shard $STALLED; each ran once more and passed"
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          sparse-checkout: tools/ci-shard-main.sh
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          path: .ci-main
-          sparse-checkout: tools/ci-shard-main.sh
-          persist-credentials: false
-      # bootstrap-1093: until main has the script, use the PR's own copy. Delete this step once #1093 is on main.
-      - shell: bash
-        run: |
-          if [ ! -f .ci-main/tools/ci-shard-main.sh ]; then
-            mkdir -p .ci-main/tools
-            cp tools/ci-shard-main.sh .ci-main/tools/
-          fi
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.changes.outputs.client-count != '0'
-        with:
-          pattern: merged-main-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/shard-main
-      # The shards that ran merged one main; with none, the changes job's main is the one this run tested.
+      # With no class selected no shard ran, so the changes job's main is the one tested: the gate reads it here.
       - env:
           COUNT: ${{ needs.changes.outputs.client-count }}
           MAIN_SHA: ${{ needs.changes.outputs.main-sha }}
         run: |
-          if [ "$COUNT" = 0 ]; then
-            echo "::notice title=merged-main::$MAIN_SHA"
-          else
-            # ci-shard-main.sh counts the numbered shards; the compile job's sha must be the same one.
-            read -r first < "$RUNNER_TEMP/shard-main/main-sha-1" || true
-            compile=$first
-            [ ! -f "$RUNNER_TEMP/shard-main/main-sha-compile" ] || read -r compile < "$RUNNER_TEMP/shard-main/main-sha-compile" || true
-            if [ -z "$compile" ] || [ "$compile" != "$first" ]; then
-              echo "::error::client-compile merged main '$compile' but client-gametest-shard 1 merged '$first'"
-              exit 1
-            fi
-            .ci-main/tools/ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$COUNT"
-          fi
+          [ "$COUNT" != 0 ] || echo "::notice title=merged-main::$MAIN_SHA"
       # What ran, for tools/merge-pr.sh: it lands only a head whose client suite ran whole (ADR 0116).
       - env:
           FULL: ${{ needs.changes.outputs.client-full }}
