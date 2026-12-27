@@ -74,9 +74,9 @@ handbook-page-flow 33
 handbook-task-cue 25
 hangar-own-bay 73
 hud-top-margin 21
-hush 74
+hush 80
 hush-cut-free 128
-hush-ripples 107
+hush-ripples 124
 issued-mole-debt 58
 later-starts 85
 later-starts-deep 106
