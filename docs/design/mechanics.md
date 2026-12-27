@@ -3691,7 +3691,7 @@ These are the balance model's, with the Hauler in it (#2550). Layer 4 pays the s
 
 The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/recipes.py`): a low fifth with five notes of glass over it that swell and fade out of step.
 
-**The look.** The user's pick of 2026-12-26: "Frost for the singing halls, glass for the switchboard, nerve for the third." Each zone has rock and crystal of its own, so a crew sees where it is before it reads the depth.
+**The look.** The user's pick of 2026-12-26: "Frost for the singing halls, glass for the switchboard, nerve for the third." Of the veins in the Geode Fields' rock, on 2026-12-27: "small forks". Each zone has rock and crystal of its own, so a crew sees where it is before it reads the depth.
 
 | Zone | Rock | Crystal | Light it throws |
 |---|---|---|---|

@@ -128,7 +128,6 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
         }
         BlockState lined = lining.defaultBlockState();
         int sealReach = depth + SEAL_MARGIN;
-        // A lining of the rock as itself changes no rock, only what it seals.
         boolean sealsOnly = rock == lining;
         ChunkWrites writes = new ChunkWrites(chunk);
         // Read at the first block that asks: a chunk of a band that is mostly open can hold none.
