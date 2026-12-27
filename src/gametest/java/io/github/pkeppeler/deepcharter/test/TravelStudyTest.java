@@ -55,6 +55,7 @@ public class TravelStudyTest {
             mock.player().setPermanentlyInvulnerable(true);
             mocks.add(mock);
         }
+        long[] lastTick = {System.nanoTime()};
         int[] leg = {-1};
         boolean[] moving = {false};
         long[] began = {0};
@@ -62,13 +63,15 @@ public class TravelStudyTest {
         double[] lowest = {0};
         double[] sums = {0, 0};
         TestTicks.each(helper, () -> {
-            try {
-                Thread.sleep(FarChunks.POLL_MILLIS);
-            } catch (InterruptedException e) {
-                throw new IllegalStateException(e);
-            }
+            waitOutTheTick(chunks, lastTick);
             if (leg[0] < 0 || (moving[0] && seconds(began[0]) > SECONDS)) {
                 if (leg[0] >= 0) {
+                    StageClock.report(
+                            "travel-" + legs.get(leg[0]).players + "x" + legs.get(leg[0]).speed,
+                            leg[0],
+                            seconds(began[0]) - RUN_IN,
+                            (cpuNanos() - cpu[0]) / 1e6,
+                            0);
                     double cores = (cpuNanos() - cpu[0]) / 1e9 / (seconds(began[0]) - RUN_IN);
                     StageClock.LOGGER.info(
                             "[travel]\t{}\t{}\tlowest\t{}\tmean\t{}\tend\t{}\tcores\t{}",
@@ -112,6 +115,7 @@ public class TravelStudyTest {
             if (seconds(began[0]) >= RUN_IN) {
                 if (cpu[0] == 0) {
                     cpu[0] = cpuNanos();
+                    StageClock.reset();
                 }
                 double margin = margin(chunks, mocks, players);
                 lowest[0] = Math.min(lowest[0], margin);
@@ -119,6 +123,21 @@ public class TravelStudyTest {
                 sums[1]++;
             }
         });
+    }
+
+    /** Holds the server to 20 ticks a second, running its chunk tasks meanwhile as a real server does between ticks. */
+    private static void waitOutTheTick(ServerChunkCache chunks, long[] lastTick) {
+        long due = lastTick[0] + 50_000_000;
+        while (System.nanoTime() < due) {
+            if (!chunks.pollTask()) {
+                try {
+                    Thread.sleep(0, 500_000);
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }
+        lastTick[0] = System.nanoTime();
     }
 
     private static void place(ServerChunkCache chunks, MockPlayer mock, ServerLevel level, double x, double z) {
