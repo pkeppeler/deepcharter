@@ -43,6 +43,7 @@ Code lives under `io.github.pkeppeler.deepcharter`. Detail beyond this file:
 - A file written with `Util.safeReplaceFile` is read with a fallback to its `_old` copy, and a test plants only that copy.
 - A test that asserts something is not drawn over places it where the drawing would reach it without the guard.
 - A tool that deletes or writes from external data (an index, lock or log) resolves each path and checks it lies under its root before any unlink or write, and a test plants the escape in the stored copy, not only in the new input.
+- A tool that reads a CI log refuses when the lines its result rests on are missing or unreadable, and never falls back to an estimate, which gets committed as a measurement (#2636).
 - Loot tables: `tools/tests/test_loot_table_format.py` (run by unittest discover) fails on a pre-26.3 `conditions` or `functions` key in any `loot_table/**/*.json`, because 26.3 ignores them silently; write `condition` (one object with `type`) and `modifier`. `LootTableDropsTest` rolls every shipped table.
 - Replacing a vanilla sound (#2448): read its entries in vanilla's `sounds.json` for `volume` and `attenuation_distance`. The client fades it over max(call volume x entry volume, 1) x `attenuation_distance`, so ours needs the same, and a line in `SoundRangeTest.FADES`.
 - A sound that a tick repeats (#2448) is measured at its real interval (`repeat_ticks()` in `tools/tests/test_soundgen.py` reads it from the tuning), and is played once for all who hear it, not once per person: `SpacedSounds` drops the copies.

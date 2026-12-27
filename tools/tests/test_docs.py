@@ -1,10 +1,11 @@
 """Docs gate: no docs/**/*.md file repeats a heading under the same parent, no rule under .claude/ is written twice, no
-markdown link points at a file that is gone, and every version the README and docs/PLAYING.md quote matches the build.
+list item there says a clause twice, no markdown link points at a file that is gone, and every version the README and docs/PLAYING.md quote matches the build.
 
 A heading is a duplicate when the same text appears at the same level with the same chain of ancestor headings, so a repeated
 sub-heading such as "Knobs" under two different sections is fine, and a section pasted twice (the corruption this guards against)
 is not. Headings inside fenced code blocks do not count.
 """
+import collections
 import difflib
 import itertools
 import os
@@ -364,6 +365,20 @@ def same_rule_message(pairs):
     )
 
 
+# A sentence, a clause or a bracketed aside.
+CLAUSE_END = re.compile(r"[.;:](?:\s+|$)|[()]")
+
+
+def said_twice(files):
+    """(name, line, clause) for each clause of SHORTEST_RULE characters or more that one list item of `files` holds twice."""
+    found = []
+    for name, source in files.items():
+        for item in list_items(source):
+            clauses = collections.Counter(clause.strip() for clause in CLAUSE_END.split(plain(item.own)))
+            found += [(name, item.line, clause) for clause, n in clauses.items() if n > 1 and len(clause) >= SHORTEST_RULE]
+    return found
+
+
 def claude_markdown():
     return {
         path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8")
@@ -385,6 +400,18 @@ class RulesWrittenOnce(unittest.TestCase):
         self.assertGreater(len(files), 5, "the .claude markdown files were not found")
         pairs = rules_written_twice(files)
         self.assertFalse(pairs, "\n" + same_rule_message(pairs))
+
+    def test_no_list_item_under_claude_says_a_clause_twice(self):
+        found = said_twice(claude_markdown())
+        self.assertEqual([], found, "one list item says the same clause twice; say it once")
+
+    def test_a_clause_repeated_inside_one_item_is_caught(self):
+        aside = "only for an assertion that is meant to run after a wait on a constant"
+        item = f"# A\n- Mark it `x` ({aside}), mark it `x` ({aside}), and no more.\n"
+        self.assertEqual([("a", 2, aside)], said_twice({"a": item}))
+
+    def test_a_clause_in_two_items_or_a_short_one_twice_is_not_a_repeat(self):
+        self.assertEqual([], said_twice({"a": f"- {RULE}\n- {RULE}\n- Load it. Load it.\n"}))
 
     def test_no_code_fence_under_claude_is_left_open(self):
         self.assertEqual([], left_open(claude_markdown()), "a code fence is never closed: no rule after it is compared")
