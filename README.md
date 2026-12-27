@@ -52,7 +52,7 @@ At a dead dig site your Mole waits, dented and nearly dry. It is yours, and it i
 
 ![A pod drills down toward ore](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/drilling.gif?raw=true)
 
-Sprint to drill down, or drive into a wall and sprint to drill sideways. Ore goes into the cargo bay. A heavy load cuts your lift. Fuel drains while anyone is aboard, faster when you drill. A dry pod goes dark and stays where it is, so turn for home in time. A bar along the top of the screen shows fuel, hull, load, depth and heat. (This picture uses night vision.)
+Press sprint to drill down, or drive into a wall to drill sideways. Ore goes into the cargo bay. A heavy load cuts your lift. Fuel drains while anyone is aboard, faster when you drill. A dry pod goes dark and stays where it is, so turn for home in time. A bar along the top of the screen shows fuel, hull, load, depth and heat. (This picture uses night vision.)
 
 ### 4. Light the town
 
