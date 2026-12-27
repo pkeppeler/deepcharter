@@ -15,7 +15,8 @@ import net.minecraft.server.players.PlayerList;
  * a distance until it ends, however it ends, and the last to let go puts back what the server had before the first.
  *
  * <p>Two tests that each saved and restored it themselves left it changed for the rest of the run (#2669): the second
- * saved what the first had set, and restored that last. So {@link #judge} fails a test that leaves one changed any other way.
+ * saved what the first had set, and restored that last. So {@link #judge} fails a test that leaves one changed any
+ * other way.
  * Server thread only.
  */
 public final class ServerDistances {
@@ -95,8 +96,8 @@ public final class ServerDistances {
     }
 
     /**
-     * Notes the server's own distances the first time, before the tick of the first {@code test}. Later, a distance that
-     * is changed before {@code test} ticks is not its doing.
+     * Notes the server's own distances the first time, before the tick of the first {@code test}. Later, a distance
+     * that is changed before {@code test} ticks is not its doing.
      */
     static void note(GameTestInfo test) {
         MinecraftServer server = test.getLevel().getServer();
