@@ -1570,11 +1570,11 @@ public class UndertowTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aDrawThatCatchesNobodyIsInVainToo(GameTestHelper helper) {
         int[] drew = {0};
-        byOneThatDucks(helper, 41, "UndertowVain", (pool, other) -> {
+        byOneThatDucks(helper, 41, "UndertowVain", (pool, pilots) -> {
             drew[0] += pool.mouth().isPresent() ? 1 : 0;
             int late = TUNING.stirTicks() + TUNING.vainTicks() + 10;
             expect(helper, pool.ticks() < late, "it should have turned by now, it drew for %s ticks", drew[0]);
-            if (told(other, "undertow_turns")) {
+            if (told(pilots[1], "undertow_turns")) {
                 expect(helper, drew[0] > 0, "it drew before it turned");
                 pool.succeed();
             }
@@ -1585,13 +1585,13 @@ public class UndertowTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aBlowBeginsTheCountInVainAnew(GameTestHelper helper) {
         int[] struck = {-1};
-        byOneThatDucks(helper, 42, "UndertowStruck", (pool, other) -> {
+        byOneThatDucks(helper, 42, "UndertowStruck", (pool, pilots) -> {
             if (struck[0] < 0 && pool.mouth().isPresent()) {
                 struck[0] = pool.ticks();
                 blast(pool, pool.mouth().get());
             }
             expect(helper, pool.ticks() < LONGEST, "it should have turned by now");
-            if (told(other, "undertow_turns")) {
+            if (told(pilots[1], "undertow_turns")) {
                 int since = pool.ticks() - struck[0];
                 expect(helper, struck[0] >= 0 && since >= TUNING.vainTicks(), "it turned %s ticks after a blow", since);
                 pool.succeed();
@@ -1604,13 +1604,15 @@ public class UndertowTest {
     public void itTurnsToNoPodWhileADecoySounds(GameTestHelper helper) {
         Vec3[] decoy = {null};
         boolean[] drew = {false};
-        byOneThatDucks(helper, 43, "UndertowNoise", (pool, other) -> {
+        byOneThatDucks(helper, 43, "UndertowNoise", (pool, pilots) -> {
             drew[0] |= pool.mouth().isPresent();
             if (decoy[0] == null && drew[0] && pool.mouth().isEmpty()) {
                 decoy[0] = pool.decoy(-14, -14, LONGEST);
             }
             expect(helper, pool.ticks() < LONGEST, "it should lie round the decoy by now");
-            expect(helper, !told(other, "undertow_turns"), "it goes to the decoy, and turns to no pod");
+            for (MockPlayer pilot : pilots) {
+                expect(helper, !told(pilot, "undertow_turns"), "it goes to the decoy, and turns to no pod");
+            }
             if (decoy[0] != null
                     && pool.mouth().filter(at -> at.distanceTo(decoy[0]) < 3).isPresent()) {
                 pool.succeed();
@@ -1618,13 +1620,13 @@ public class UndertowTest {
         });
     }
 
-    /** It hunts one that hides at each draw, so every draw is in vain; the pilot {@code each} is given is another's. */
+    /** It hunts one that hides at each draw, so every draw is in vain. Its pilot is the first that {@code each} is given. */
     private static void byOneThatDucks(
-            GameTestHelper helper, int index, String name, BiConsumer<UndertowPool, MockPlayer> each) {
+            GameTestHelper helper, int index, String name, BiConsumer<UndertowPool, MockPlayer[]> each) {
         Vec3 out = new Vec3(-6.5, 0, 0.5);
         Vec3 box = new Vec3(-7, 0, 10);
         PodEntity[] ducker = {null};
-        MockPlayer[] other = {null};
+        MockPlayer[] pilots = {null, null};
         UndertowPool.start(
                 helper,
                 index,
@@ -1632,14 +1634,16 @@ public class UndertowTest {
                     // The other is in a pocket of its own, so that each draw is at the one that hides.
                     pool.pillar(14, -UndertowPool.HALF, 16, UndertowPool.HALF);
                     box(pool, box);
-                    ducker[0] = pool.pod(PodRegistry.POD, out.x, out.z, pool.person(name + 0, 0, 0));
-                    other[0] = pool.person(name + 1, 0, 0);
-                    pool.pod(PodRegistry.POD, 24.5, 0.5, other[0]);
+                    for (int i = 0; i < 2; i++) {
+                        pilots[i] = pool.person(name + i, 0, 0);
+                    }
+                    ducker[0] = pool.pod(PodRegistry.POD, out.x, out.z, pilots[0]);
+                    pool.pod(PodRegistry.POD, 24.5, 0.5, pilots[1]);
                     pool.wake();
                 },
                 pool -> {
                     ducks(pool, ducker[0], out, box);
-                    each.accept(pool, other[0]);
+                    each.accept(pool, pilots);
                 });
     }
 
