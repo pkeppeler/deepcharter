@@ -182,6 +182,10 @@ public final class LayerBlocks {
                     .noOcclusion()
                     .lightLevel(state -> LayerTuning.DEFAULT.crystalLight())
                     .requiresCorrectToolForDrops()));
+    /** The crystal a spire grew into open space: one state, so that a lining's question of each cell is one comparison. */
+    static final BlockState GROWN_CRYSTAL =
+            LATTICE_CRYSTAL.defaultBlockState().setValue(LatticeCrystalBlock.GROWN, true);
+
     /** Points of the crystal on a face of rock or crystal (#2563): they go when what they grew on goes. */
     public static final Block CRYSTAL_CLUSTER = registerBlock(
             id("crystal_cluster"),

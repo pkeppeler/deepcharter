@@ -29,6 +29,6 @@ public final class LatticeCrystalBlock extends HalfTransparentBlock {
 
     /** Whether {@code state} is crystal that stands where a cave was open. */
     public static boolean isGrown(BlockState state) {
-        return state.getBlock() instanceof LatticeCrystalBlock && state.getValue(GROWN);
+        return state == LayerBlocks.GROWN_CRYSTAL;
     }
 }
