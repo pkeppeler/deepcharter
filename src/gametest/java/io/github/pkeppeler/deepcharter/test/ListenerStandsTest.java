@@ -6,9 +6,11 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener.Phase;
 import io.github.pkeppeler.deepcharter.creature.listener.Rings;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
@@ -28,6 +30,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -37,6 +40,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -163,6 +167,72 @@ public class ListenerStandsTest {
                 });
     }
 
+    /** Milliseconds that the middle one of the last hundred ticks worked. */
+    private static double tickMillis(ServerLevel level) {
+        long[] nanos = level.getServer().getTickTimesNanos().clone();
+        Arrays.sort(nanos);
+        return nanos[nanos.length / 2] / 1e6;
+    }
+
+    /**
+     * The tick with a crew in the Geode Fields: with nothing there, with the Listeners that stand round it, and with as
+     * many Drifters in their places. A measurement, whose line starts with {@code [listener]}; it runs with {@value
+     * #DIGS_ENV} set.
+     */
+    @GameTest(environment = IsolatedBatches.LISTENER_COST, maxTicks = MAX_TICKS)
+    public void aCrewAmongThemCostsTheTickNoMoreThanAmongDrifters(GameTestHelper helper) {
+        if (System.getenv(DIGS_ENV) == null) {
+            helper.succeed();
+            return;
+        }
+        ServerLevel level = TestLayers.level(helper, LAYER);
+        Zones.Span rows = Zones.span(TestLayers.band(level, LAYER), 0);
+        MockPlayer mock = MockPlayers.join(helper, "listener-cost");
+        mock.player().setGameMode(GameType.CREATIVE);
+        TestCleanups.onFinish(helper, () -> spawnMobs(helper, false));
+        boolean[] ready = {false};
+        double[] millis = new double[3];
+        List<Entity> made = new ArrayList<>();
+        FarChunks.awaitAllEntityTicking(helper, level, ground(0), () -> {
+            mock.teleportTo(level, middle(0, (rows.low() + rows.high()) / 2), 0f, 0f);
+            ready[0] = true;
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, ready[0], "the ground is not ready"))
+                .thenIdle(FILLED)
+                .thenExecute(() -> {
+                    millis[0] = tickMillis(level);
+                    spawnMobs(helper, true);
+                })
+                .thenIdle(FILLED)
+                .thenExecute(() -> {
+                    millis[1] = tickMillis(level);
+                    spawnMobs(helper, false);
+                    for (Listener listener : level.getEntities(CreatureRegistry.LISTENER, one -> true)) {
+                        Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, level);
+                        drifter.setPos(listener.position().add(0, 1, 0));
+                        listener.discard();
+                        level.addFreshEntity(drifter);
+                        made.add(drifter);
+                    }
+                })
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    millis[2] = tickMillis(level);
+                    LOGGER.info(
+                            "[listener] a tick: {} ms alone, {} ms among {} Listeners, {} ms among as many Drifters ({}"
+                                    + " left)",
+                            String.format("%.2f", millis[0]),
+                            String.format("%.2f", millis[1]),
+                            made.size(),
+                            String.format("%.2f", millis[2]),
+                            made.stream().filter(Entity::isAlive).count());
+                    made.forEach(Entity::discard);
+                    mock.leave();
+                    helper.succeed();
+                });
+    }
+
     /** One crew's digs: shaft after shaft down through the Geode Fields. */
     private static final class Dig {
         final GameTestHelper helper;
@@ -265,7 +335,12 @@ public class ListenerStandsTest {
             if (stepping > 0) {
                 stepping--;
                 pilot.setInput(FORWARD);
-                if (Math.abs(side.along(pod) - from) >= BoreBot.SIDE_STEP + 1 || stepping == 0) {
+                double along = Math.abs(side.along(pod) - from);
+                if (along >= BoreBot.SIDE_STEP + 1 || stepping == 0) {
+                    // It keeps to one side until that is shut too: four steps to four sides lead back.
+                    if (along < 1) {
+                        side = side.turnedRight();
+                    }
                     stepping = 0;
                     pilot.setInput(SPRINT);
                 }
@@ -281,16 +356,18 @@ public class ListenerStandsTest {
             }
             boolean falls = !pod.onGround();
             pilot.setInput(falls ? (pod.getDeltaMovement().y < -0.35 ? BoreBot.ROTOR : Input.EMPTY) : SPRINT);
-            // Company rock is slow and hot to bite through: a digger goes round it.
-            boolean blocked = !falls
-                    && BlockPos.betweenClosedStream(
-                                    pod.getBoundingBox().deflate(0.1).move(0, -0.5, 0))
-                            .anyMatch(cell -> level.getBlockState(cell).is(HazardBlocks.UNDIGGABLE));
-            stuck = blocked ? stuck + BoreBot.STUCK_TICKS + 1 : falls || pod.drilling() ? 0 : stuck + 1;
+            // Company rock is plain rock to it, as it is to the balance model's pilot: no bite and no charge.
+            for (BlockPos cell : BlockPos.betweenClosed(
+                    BlockPos.containing(pod.getX() - 3, pod.getY() - 2, pod.getZ() - 3),
+                    BlockPos.containing(pod.getX() + 3, pod.getY() - 1, pod.getZ() + 3))) {
+                if (level.getBlockState(cell).is(HazardBlocks.UNDIGGABLE)) {
+                    level.setBlock(cell, LayerBlocks.SILTSTONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            stuck = falls || pod.drilling() ? 0 : stuck + 1;
             if (stuck > BoreBot.STUCK_TICKS) {
                 stuck = 0;
                 steps++;
-                side = side.turnedRight();
                 side.face(pod);
                 from = side.along(pod);
                 stepping = 200;

@@ -84,6 +84,8 @@ public final class Listener extends PathfinderMob {
     private static final int PATH_TICKS = 20;
 
     private static final int HEAR_TICKS = 5;
+    /** Ticks from one full tick of one that stands to the next. */
+    private static final int IDLE_TICKS = 10;
     /** Ticks between two rings of its steps, which say where it is. */
     private static final int WALK_SOUND_TICKS = 20;
     /** Heard 64 blocks off: as far as anything can wake one from. */
@@ -255,6 +257,24 @@ public final class Listener extends PathfinderMob {
 
     private void still() {
         setDeltaMovement(0, getDeltaMovement().y, 0);
+    }
+
+    /**
+     * One that stands does nothing, so it takes one full tick in {@link #IDLE_TICKS}, to fall where the floor was dug
+     * away: a crew has a dozen of them round it, and each costs the server more than a Drifter otherwise. What wakes
+     * it does not wait for that tick ({@code Listeners}).
+     */
+    @Override
+    public void tick() {
+        if (!level().isClientSide()
+                && phase() == Phase.STAND
+                && onGround()
+                && (tickCount + getId()) % IDLE_TICKS != 0) {
+            since++;
+            rest--;
+            return;
+        }
+        super.tick();
     }
 
     /** Whether something rings that it can hear and has a way to, which is then its goal. */

@@ -156,7 +156,7 @@ public record ListenerTuning(Ringing ringing, Body body, Stands stands) {
             int cellsASweep,
             int emptyTicks) {
         static final Stands DEFAULT =
-                new Stands(32, List.of(1.0, 0.6, 0.6), List.of(24, 4, 4), 64, 24, 3, 6, 48, 96, 80, 128, 40, 8, 12000);
+                new Stands(32, List.of(0.5, 0.3, 0.3), List.of(12, 4, 4), 64, 24, 3, 6, 48, 96, 80, 128, 40, 8, 12000);
 
         public Stands {
             chance = List.copyOf(chance);

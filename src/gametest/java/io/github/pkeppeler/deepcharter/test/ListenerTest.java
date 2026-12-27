@@ -67,11 +67,13 @@ public class ListenerTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2400;
     private static final ListenerTuning.Body BODY = ListenerTuning.DEFAULT.body();
     private static final ListenerTuning.Ringing RINGING = ListenerTuning.DEFAULT.ringing();
-    /** The first room's middle; each test's is 64 on from the one before, as {@code TestSiteTable} claims them. */
+    /** The first room's middle; each test's is 128 on from the one before, as {@code TestSiteTable} claims them. */
     private static final int X = 26432;
 
     private static final int Z = 30432;
-    private static final int STEP = 64;
+    /** One awake in a room, and a ring that woke it, count 48 blocks round. */
+    private static final int STEP = 128;
+
     private static final int HALF = 13;
     private static final int HEIGHT = 14;
     /** Rows of crystal under the floor. */

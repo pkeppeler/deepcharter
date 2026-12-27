@@ -76,6 +76,21 @@ record ZoneOre(
                     crystal);
         }
 
+        /** This where crystal is as slow under a damped head, and wakes nothing. */
+        Danger withoutListeners() {
+            return new Danger(
+                    gasPerRow,
+                    gasPerOre,
+                    lavaPerRow,
+                    lavaPerOre,
+                    blocksPerRow,
+                    blocksPerOre,
+                    fallsPerRow,
+                    fallBlocks,
+                    limpetChance,
+                    new Crystal(crystal.share(), 0, 0));
+        }
+
         private static Danger of(String zone, CaveOre caves) {
             CaveOre.Danger met = caves.danger();
             double ores = Math.max(1, caves.total());
@@ -109,7 +124,7 @@ record ZoneOre(
         private static final List<Crystal> LATTICE =
                 List.of(new Crystal(0.1, 0.2, 0.05), new Crystal(0.05, 0.1, 0.02), new Crystal(0.05, 0.1, 0.02));
 
-        private static final int LAYER = 5;
+        static final int LAYER = 5;
 
         private static Crystal of(String zone) {
             int index = EarlyRunModel.zoneNames(LAYER).indexOf(zone);

@@ -32,6 +32,8 @@ public final class IsolatedBatches {
     /** The same for the digs that count how often one wakes (#928). */
     public static final String LISTENER_DIGS = "deepcharter-test:isolated_listener_digs";
 
+    public static final String LISTENER_COST = "deepcharter-test:isolated_listener_cost";
+
     /** The same for the test that also turns the whole server Peaceful (#921). */
     public static final String LIMPET_PEACEFUL = "deepcharter-test:isolated_limpet_peaceful";
 

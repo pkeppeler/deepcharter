@@ -451,6 +451,37 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /**
+     * Listeners (#928) cost a dive in the Lattice a little of its time, and less of it under a damped head, which is
+     * slower in crystal: a sidegrade, never more than a tenth of a minute's pay either way.
+     */
+    @GameTest
+    public void listenersCostADiveInTheLatticeALittle(GameTestHelper helper) {
+        for (boolean damped : new boolean[] {false, true}) {
+            Map<String, Dive> clean = Dives.inCrystal(false, false);
+            Dives.inCrystal(damped, true).forEach((zone, dive) -> {
+                Dive before = Objects.requireNonNull(clean.get(zone), zone);
+                double share = 1 - (dive.net() / dive.seconds()) / (before.net() / before.seconds());
+                LOGGER.info(
+                        "[balance] listeners, {}, damped {}: {} s a dive of {} s and ${}, {}% of a minute's pay",
+                        zone,
+                        damped,
+                        String.format("%.1f", dive.seconds() - before.seconds()),
+                        Math.round(before.seconds()),
+                        Math.round(before.net()),
+                        String.format("%.2f", share * 100));
+                expect(
+                        helper,
+                        share > 0 && share < 0.1,
+                        "in %s with a damped head %s, Listeners cost %s of a minute's pay",
+                        zone,
+                        damped,
+                        share);
+            });
+        }
+        helper.succeed();
+    }
+
     /** Pace broken on purpose, both ways from the game as it is. */
     @GameTest
     public void aPaceOutsideItsRangeSaysWhichWay(GameTestHelper helper) {
