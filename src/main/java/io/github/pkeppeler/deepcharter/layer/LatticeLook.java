@@ -69,7 +69,7 @@ public enum LatticeLook {
     }
 
     /** The look of the layer's rock, and of the rock an ore sits in, in the layer's rows. */
-    static LatticeLook ofRock(int x, int y, int z) {
+    private static LatticeLook ofRock(int x, int y, int z) {
         for (int zone = 0; zone < CONTACTS.length; zone++) {
             RockTint.Rows rows = CONTACTS[zone];
             // Quick for all but the contact's own rows.

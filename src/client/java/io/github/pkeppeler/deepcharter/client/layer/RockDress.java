@@ -23,8 +23,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A model of something in layer 5's rock, drawn with the rock of one zone (#2563): each face that shows a texture of
  * the home rock, {@code block/hornfels_<n>} or {@code block/hornfels_end_<n>}, shows the same part of that zone's,
- * {@code block/hornfels_<zone>_<n>}, and the rest is as it was. So the eighteen blocks that can sit in the rock need no
- * models of their own for each zone, and a pack that draws a zone's rock again draws it under every ore.
+ * {@code block/hornfels_<zone>_<n>}, and the rest is as it was. So the blocks that can sit in the rock need no models
+ * of their own for each zone, and a pack that draws a zone's rock again draws it under every ore.
  */
 final class RockDress implements BlockStateModel {
     private static final String ROCK = "block/hornfels_";

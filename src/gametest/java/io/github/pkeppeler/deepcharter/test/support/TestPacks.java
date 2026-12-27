@@ -78,7 +78,7 @@ public final class TestPacks implements ModInitializer {
             TOW_CABLE_BRAID,
             SCANNER_STONE_MAGENTA,
             SCANNER_STONE_MISSING,
-            READOUT_FLOOR,
+            READOUT_FLOOR
         }) {
             ResourceLoader.registerBuiltinPack(
                     Identifier.fromNamespaceAndPath("deepcharter-test", pack),

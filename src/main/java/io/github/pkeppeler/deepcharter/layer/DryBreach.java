@@ -13,7 +13,8 @@ import net.minecraft.world.entity.Entity;
  * there (#2563, ADR 0286): it stands in the open over a dry hole, which looks like a fault.
  */
 final class DryBreach {
-    static final Identifier TOLD_MARK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_dry_breach");
+    private static final Identifier TOLD_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_dry_breach");
 
     /** The layer under the Basin. */
     private static final int LAYER = CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_5) + 1;
