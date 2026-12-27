@@ -2763,6 +2763,7 @@ A quantum teleporter is a way home from the floor; plastic explosives and a fuel
 - A site's bounds hold about 7 times the old bay's blocks, so the chunks that draw it cost more; the cost pair in the PR measures it.
 - Every site pays the same, so a charter that finds several sites in a layer of 384-block cells earns several hauls. That is the reward for travel along the floor, the exploring the playtest asked to pay; Einsteinium stays at exactly one a locker, so no locker is a catalyst seam.
 - The pod is where it was (the origin), so the slice, the pencil path and the wreck locator are unchanged.
+- A crew that finds PROSPECTOR-0002's bay empty reads which way the nearest site with a wreck lies, in steps of 50 m ([ADR 0299](../adr/0299-a-crew-that-finds-the-storys-bay-empty-is-told-which-way-another-prospector-lies.md)).
 
 **Knobs.** `ProspectorWrecks` (`HALF_U`, `HALF_V`, `HEIGHT`, `BREACH_U`, the spill spots and the camp's places); `loot_table/chests/wreck_locker.json` and `loot_table/parts/tier_2_unit.json`.
 

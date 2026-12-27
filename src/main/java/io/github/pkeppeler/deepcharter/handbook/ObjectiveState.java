@@ -64,14 +64,14 @@ public enum ObjectiveState {
     FOOT_DRY,
     /** By their own tug in the bay, back from a trip with nothing on its cable: it docks once boarded (#2590). */
     FOOT_TUG_HOME,
+    /**
+     * In PROSPECTOR-0002's bay with her gone, and no Prospector of their crew's: the way to another (#2648). Before the
+     * lines that send a sound player elsewhere, since it is told where they stand.
+     */
+    EMPTY_BAY,
     /** Their Mole is gone. */
     FOOT_NO_MOLE,
     FOOT_MOLE_AWAY,
-    /**
-     * In PROSPECTOR-0002's bay with her gone, and no Prospector of their crew's: the way to another (#2648). Before the
-     * steps, an earlier one of which can be open still.
-     */
-    EMPTY_BAY,
     /** A shut building's fuse in the pack, in a lit town or above it: put it in (#2303). */
     BUILDING_FUSE,
     /** Their own Mole has no scanner though the crew has fitted one: earn, sell, buy (#2284). */

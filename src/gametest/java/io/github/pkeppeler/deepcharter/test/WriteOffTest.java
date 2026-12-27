@@ -23,6 +23,7 @@ import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.press;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -60,6 +61,7 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrailData;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
@@ -475,6 +477,42 @@ public class WriteOffTest {
                     "one debt and one Badger, owed %s",
                     scene.debt());
         });
+    }
+
+    /**
+     * What the way to another Prospector goes by (#2648): a bare pod stands in for the one given up, so the crew has
+     * one still, and only a scrap leaves it without.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCrewIsWithoutAProspectorOnlyOnceItIsScrapped(GameTestHelper helper) {
+        scene(helper, "Trail Scrapper", scene -> {
+            ProspectorTrailData trail = new ProspectorTrailData();
+            WorldData.with(server(helper), ProspectorTrailData.TYPE, trail, () -> {
+                PodEntity pod = scene.pod(Chassis.PROSPECTOR, true);
+                expectBiggerPods(helper, trail, List.of(pod.getUUID()), "a Prospector of theirs");
+                scene.lose(pod, 300);
+                expectBiggerPods(helper, trail, List.of(pod.getUUID()), "a lost one is still theirs");
+                Set<UUID> before = scene.held();
+                scene.giveUp(scene.director(), pod.getUUID());
+                PodEntity bare = scene.bare(before).getFirst();
+                expectBiggerPods(helper, trail, List.of(bare.getUUID()), "given up for a bare one");
+                scene.lose(bare, 300);
+                bare.setPos(scene.home());
+                expectDone(helper, MoleSlotTest.scrap(helper, scene.director(), scene.console()), "the scrap");
+                expectBiggerPods(helper, trail, List.of(), "scrapped");
+            });
+        });
+    }
+
+    private static void expectBiggerPods(
+            GameTestHelper helper, ProspectorTrailData trail, List<UUID> pods, String when) {
+        String saved = ProspectorTrailData.CODEC
+                .encodeStart(JsonOps.INSTANCE, trail)
+                .getOrThrow()
+                .getAsJsonObject()
+                .toString();
+        String wanted = "\"pods\":" + pods.stream().map(id -> "\"" + id + "\"").toList();
+        expect(helper, saved.contains(wanted), "%s: %s should be on record, there is %s", when, wanted, saved);
     }
 
     /** On somebody's cable, it goes from the cable. */

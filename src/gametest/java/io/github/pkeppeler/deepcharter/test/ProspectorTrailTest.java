@@ -420,7 +420,7 @@ public class ProspectorTrailTest {
         helper.succeed();
     }
 
-    /** What is saved comes back, and a record of another version tells nobody anything and is written back as it was. */
+    /** What is saved comes back. A record of another version tells nobody anything and is written back as it was. */
     @GameTest
     public void anUnreadableRecordTellsNobodyAndIsKept(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

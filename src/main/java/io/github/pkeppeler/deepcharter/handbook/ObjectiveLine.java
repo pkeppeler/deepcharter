@@ -289,6 +289,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     riding.isEmpty()
                             ? tugHome().flatMap(found -> verdict(state, Optional.of(found)))
                             : Optional.empty();
+                case EMPTY_BAY ->
+                    trail().filter(ProspectorTrail.Hint::inBay)
+                            .flatMap(hint -> verdict(state, Optional.of(toAnother(hint))));
                 case FOOT_NO_MOLE ->
                     riding.isEmpty()
                                     && hangar.isPresent()
@@ -300,9 +303,6 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     riding.isEmpty() && slot.isPresent() && !moleHere()
                             ? verdict(state, Optional.of(away()))
                             : Optional.empty();
-                case EMPTY_BAY ->
-                    trail().filter(ProspectorTrail.Hint::inBay)
-                            .flatMap(hint -> verdict(state, Optional.of(toAnother(hint))));
                 case BUILDING_FUSE -> carriedFuse().flatMap(found -> verdict(state, Optional.of(found)));
                 case BARE_MOLE -> bareMole().flatMap(found -> verdict(state, Optional.of(found)));
                 case OPEN_STEP -> openStep().flatMap(found -> verdict(state, Optional.of(found)));
