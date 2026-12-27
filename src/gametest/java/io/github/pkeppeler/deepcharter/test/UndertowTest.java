@@ -90,6 +90,12 @@ public class UndertowTest {
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + UndertowPool.MOST_TURNS * LONGEST;
 
+    /** By then all of it has followed its head to the first pod, wherever on its circle it began. */
+    private static final int COMES_BY = TUNING.stirTicks() + 2 * TUNING.circleTicks();
+
+    /** How far down the middle of a pod's own bore it stays. */
+    private static final int DOWN_BORE = UndertowPool.BED - 1;
+
     /** The most ticks until it pulls at a pod in the open: a circle, a look all round, and the silt. */
     private static final int PULLED_BY = 950;
 
@@ -1236,16 +1242,15 @@ public class UndertowTest {
     /** Nor is one in its bore in a pocket of water of its own: from there no part of the body sees the other pocket. */
     @GameTest(maxTicks = MAX_TICKS)
     public void itGivesUpAPodInAnotherPocketForOneInTheOpen(GameTestHelper helper) {
-        int deep = UndertowPool.BED - 1;
         givesUp(
                 helper,
                 34,
                 "Pocket",
                 pool -> {
                     pool.pillar(9, -UndertowPool.HALF, 13, UndertowPool.HALF);
-                    pool.water(-13, -deep, -1, -11, -1, 1);
+                    pool.water(-13, -DOWN_BORE, -1, -11, -1, 1);
                 },
-                new Vec3(-11.5, -deep, 0.5),
+                new Vec3(-11.5, -DOWN_BORE, 0.5),
                 new Vec3(20.5, 0, 0.5));
     }
 
@@ -1281,8 +1286,6 @@ public class UndertowTest {
         int[] turnedAt = {-1};
         int[] coiled = {0};
         boolean[] held = {false};
-        // By then all of it has followed its head to the first pod, wherever on its circle it began.
-        int comesBy = TUNING.stirTicks() + 2 * TUNING.circleTicks();
         UndertowPool.start(
                 helper,
                 index,
@@ -1296,7 +1299,7 @@ public class UndertowTest {
                 pool -> {
                     expect(helper, pool.ticks() < LONGEST, "the pod in the open is coiled %s times only", coiled[0]);
                     first.tick(pool, pilot[0], pod[0]);
-                    if (pool.ticks() == comesBy) {
+                    if (pool.ticks() == COMES_BY) {
                         pilot[1] = pool.person("Undertow" + name + "B", 0, 0);
                         pod[1] = pool.pod(PodRegistry.POD, open.x, open.z, pilot[1]);
                     }
@@ -1418,14 +1421,11 @@ public class UndertowTest {
         PodEntity[] pods = {null, null};
         MockPlayer[] people = {null, null, null};
         int[] turns = {0};
-        int deep = UndertowPool.BED - 1;
         UndertowPool.start(
                 helper,
                 31,
                 pool -> {
-                    pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
-                    pool.water(-21, -deep, -1, -19, -1, 1);
-                    pool.water(19, -deep, -1, 21, -1, 1);
+                    twoPockets(pool);
                     for (int i = 0; i < 2; i++) {
                         people[i] = pool.person("UndertowBack" + i, 0, 0);
                         pods[i] = pool.pod(PodRegistry.POD, 0, 0, people[i]);
@@ -1446,7 +1446,6 @@ public class UndertowTest {
                     if (does(pods[open]) != Does.PULLS) {
                         return;
                     }
-                    // The next in the open is the one that hid until now.
                     turns[0]++;
                     comesOut(pool, pods, 1 - open);
                     if (turns[0] == 3) {
@@ -1457,11 +1456,24 @@ public class UndertowTest {
                 });
     }
 
+    /** A wall across the hall, with a pocket on each side of it and a bore in each pocket. */
+    private static void twoPockets(UndertowPool pool) {
+        pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
+        pool.water(-21, -DOWN_BORE, -1, -19, -1, 1);
+        pool.water(19, -DOWN_BORE, -1, 21, -1, 1);
+    }
+
     /** Pod {@code open} is in the open of its own pocket, and the other down the bore of its own. */
     private static void comesOut(UndertowPool pool, PodEntity[] pods, int open) {
         for (int i = 0; i < pods.length; i++) {
             pods[i].setPos(place(pool, i, i == open));
         }
+    }
+
+    /** Where pod {@code i} is in its own pocket: in the open, or down its bore. */
+    private static Vec3 place(UndertowPool pool, int i, boolean open) {
+        double x = i == 0 ? -19.5 : 20.5;
+        return open ? pool.at(x, 9.5) : pool.at(x, 0.5).add(0, -DOWN_BORE, 0);
     }
 
     /** Slips {@code pod} behind rock, in the box round {@code box}, at each draw, and else out to {@code out}. */
@@ -1489,7 +1501,7 @@ public class UndertowTest {
                 30,
                 pool -> {
                     pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
-                    pool.water(-21, 1 - UndertowPool.BED, -1, -19, -1, 1);
+                    pool.water(-21, -DOWN_BORE, -1, -19, -1, 1);
                     box(pool, box);
                     for (int i = 0; i < 2; i++) {
                         pilot[i] = pool.person("UndertowOut" + i, 0, 0);
@@ -1498,9 +1510,9 @@ public class UndertowTest {
                     comesOut(pool, pod, 1);
                     // A third stays in rock, nearer to the first than the second is.
                     pilot[2] = pool.person("UndertowOut2", 0, 0);
-                    pool.water(-21, 1 - UndertowPool.BED, -11, -19, -1, -9);
+                    pool.water(-21, -DOWN_BORE, -11, -19, -1, -9);
                     PodEntity stays = pool.pod(PodRegistry.POD, -19.5, -9.5, pilot[2]);
-                    stays.setPos(stays.position().add(0, 1 - UndertowPool.BED, 0));
+                    stays.setPos(stays.position().add(0, -DOWN_BORE, 0));
                     pool.wake();
                 },
                 pool -> {
@@ -1542,7 +1554,7 @@ public class UndertowTest {
                         ducks(pool, pods.get(i), out[i], boxes[i]);
                     }
                     // By then it hunts the two.
-                    if (pool.ticks() == TUNING.stirTicks() + 2 * TUNING.circleTicks()) {
+                    if (pool.ticks() == COMES_BY) {
                         pods.add(pool.pod(PodRegistry.POD, 20.5, 0.5, pool.person("UndertowThree2", 0, 0)));
                     }
                     if (pods.size() == 3 && does(pods.get(2)) == Does.COILS) {
@@ -1610,7 +1622,7 @@ public class UndertowTest {
                     pool.wake();
                 },
                 pool -> {
-                    if (pool.ticks() == TUNING.stirTicks() + 2 * TUNING.circleTicks()) {
+                    if (pool.ticks() == COMES_BY) {
                         pilot[1] = pool.person("UndertowSlot2", 0, 0);
                         ducker[0] = pool.pod(PodRegistry.POD, out.x, out.z, pilot[1]);
                     }
@@ -1636,10 +1648,8 @@ public class UndertowTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void theNextPodHasATurnOfItsOwnWhenTheHuntedOneIsLeft(GameTestHelper helper) {
         MockPlayer[] pilot = {null, null, null};
-        int deep = UndertowPool.BED - 1;
-        int comesBy = TUNING.stirTicks() + 2 * TUNING.circleTicks();
         // Shortly before its next look: it looks every 100 ticks for another pod than the two in rock.
-        int left = comesBy + 25;
+        int left = COMES_BY + 25;
         UndertowPool.start(
                 helper,
                 39,
@@ -1648,15 +1658,15 @@ public class UndertowTest {
                     for (int i = 0; i < 2; i++) {
                         // The first is the nearer.
                         int z = 10 * i;
-                        pool.water(-21, -deep, z - 1, -19, -1, z + 1);
+                        pool.water(-21, -DOWN_BORE, z - 1, -19, -1, z + 1);
                         pilot[i] = pool.person("UndertowLeft" + i, 0, 0);
                         PodEntity pod = pool.pod(PodRegistry.POD, -19.5, z + 0.5, pilot[i]);
-                        pod.setPos(pod.position().add(0, -deep, 0));
+                        pod.setPos(pod.position().add(0, -DOWN_BORE, 0));
                     }
                     pool.wake();
                 },
                 pool -> {
-                    if (pool.ticks() == comesBy) {
+                    if (pool.ticks() == COMES_BY) {
                         pilot[2] = pool.person("UndertowLeft2", 0, 0);
                         pool.pod(PodRegistry.POD, 20.5, 0.5, pilot[2]);
                     }
@@ -1673,8 +1683,8 @@ public class UndertowTest {
     }
 
     /**
-     * The crew of {@code pod} gets out every ten seconds, and in again after half a second. {@code ticks} is how long
-     * they have done so: the first time is once the circle has come round them.
+     * The crew of {@code pod} gets out every ten seconds, first 180 {@code ticks} into it, and in again after half a
+     * second.
      */
     private static void comesAndGoes(MockPlayer pilot, PodEntity pod, int ticks) {
         int at = ticks % 200;
@@ -1705,15 +1715,12 @@ public class UndertowTest {
         PodEntity[] pods = {null, null};
         MockPlayer[] pilots = {null, null};
         int first = before ? 1 : 0;
-        int comesBy = TUNING.stirTicks() + 2 * TUNING.circleTicks();
         int[] from = {-1};
         UndertowPool.start(
                 helper,
                 index,
                 pool -> {
-                    pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
-                    pool.water(-21, 1 - UndertowPool.BED, -1, -19, -1, 1);
-                    pool.water(19, 1 - UndertowPool.BED, -1, 21, -1, 1);
+                    twoPockets(pool);
                     pilots[first] = pool.person(name + first, first == 0 ? -20 : 20, 9);
                     pods[first] = pool.pod(PodRegistry.POD, 0, 0, pilots[first]);
                     pods[first].setPos(place(pool, first, false));
@@ -1721,24 +1728,22 @@ public class UndertowTest {
                 },
                 pool -> {
                     int second = 1 - first;
-                    if (pool.ticks() == comesBy) {
+                    if (pool.ticks() == COMES_BY) {
                         pilots[second] = pool.person(name + second, 0, 0);
                         pods[second] = pool.pod(PodRegistry.POD, 0, 0, pilots[second]);
                         pods[second].setPos(place(pool, second, true));
                     }
                     if (from[0] < 0) {
-                        if (pool.ticks() >= comesBy && (!before || told(pilots[0], "undertow_turns"))) {
-                            from[0] = pool.ticks();
-                            pods[0].setPos(place(pool, 0, false));
-                            pods[1].setPos(place(pool, 1, true));
-                        }
                         expect(helper, pool.ticks() < LONGEST, "it should have turned to the first pod");
-                    }
-                    if (from[0] < 0) {
-                        if (!before) {
-                            comesAndGoes(pilots[0], pods[0], pool.ticks());
+                        if (pool.ticks() >= COMES_BY && (!before || told(pilots[0], "undertow_turns"))) {
+                            from[0] = pool.ticks();
+                            comesOut(pool, pods, 1);
+                        } else {
+                            if (!before) {
+                                comesAndGoes(pilots[0], pods[0], pool.ticks());
+                            }
+                            return;
                         }
-                        return;
                     }
                     comesAndGoes(pilots[0], pods[0], before ? pool.ticks() - from[0] : pool.ticks());
                     int waited = pool.ticks() - from[0];
@@ -1749,18 +1754,11 @@ public class UndertowTest {
                 });
     }
 
-    /** Where pod {@code i} is in its own pocket: in the open, or down its bore. */
-    private static Vec3 place(UndertowPool pool, int i, boolean open) {
-        double x = i == 0 ? -19.5 : 20.5;
-        return open ? pool.at(x, 9.5) : pool.at(x, 0.5).add(0, 1 - UndertowPool.BED, 0);
-    }
-
     /** With every pod in rock there is none to turn to: it swims on, says why, and draws none of them. */
     @GameTest(maxTicks = MAX_TICKS)
     public void withEveryPodInRockItOnlyCircles(GameTestHelper helper) {
         PodEntity[] pods = {null, null};
         MockPlayer[] pilots = {null, null};
-        int deep = UndertowPool.BED - 1;
         int over = TUNING.stirTicks() + TUNING.circleTicks() + 3 * TUNING.vainTicks();
         UndertowPool.start(
                 helper,
@@ -1768,10 +1766,10 @@ public class UndertowTest {
                 pool -> {
                     for (int i = 0; i < 2; i++) {
                         int x = i == 0 ? -8 : 8;
-                        pool.water(x - 1, -deep, -1, x + 1, -1, 1);
+                        pool.water(x - 1, -DOWN_BORE, -1, x + 1, -1, 1);
                         pilots[i] = pool.person("UndertowBored" + i, x, 0);
                         pods[i] = pool.pod(PodRegistry.POD, x + 0.5, 0.5, pilots[i]);
-                        pods[i].setPos(pods[i].position().add(0, -deep, 0));
+                        pods[i].setPos(pods[i].position().add(0, -DOWN_BORE, 0));
                     }
                     pool.wake();
                 },

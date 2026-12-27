@@ -30,6 +30,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SequencedSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -128,16 +129,16 @@ final class UndertowFight {
     /** Where the water goes to, or comes from. */
     private Vec3 mouth = Vec3.ZERO;
 
-    /** Ticks it has circled and drawn since its water last carried a pod: a draw that carried none is in vain too. */
+    /** Ticks it has circled and drawn in vain, a draw that carried no pod too: at {@code vainTicks} it may turn. */
     private int vain;
-    /** Ticks it has circled and drawn in this turn: since it turned to a pod, or its water last carried one. */
+    /** As {@link #vain}, but over the whole turn: a turn refused does not set it back. */
     private int turn;
     /** Whether it has lain down in this turn to draw the pod that it hunts. */
     private boolean drew;
     /** The pod it swims round. */
     private @Nullable UUID hunted;
-    /** The pods it has passed over, the longest ago first: it swims round none of them while there is another. */
-    private final Set<UUID> passed = new LinkedHashSet<>();
+    /** The pods it has passed over, the longest ago first. */
+    private final SequencedSet<UUID> passed = new LinkedHashSet<>();
 
     private @Nullable Held held;
     /** The pods that were told it is awake round them. */
@@ -290,7 +291,7 @@ final class UndertowFight {
                 }
                 turn++;
                 if (phase == Phase.CIRCLES && ++vain >= tuning.vainTicks() && turns(level, pods)) {
-                    // A warning to whom it turns to: it is told anew each time that it is their turn.
+                    // Picks the next pod at once, to warn its crew: anew each time it is their turn.
                     focus(level, crew, pods);
                     tellAboard(
                             crew,
@@ -351,10 +352,9 @@ final class UndertowFight {
 
     /**
      * It has swum round one pod in vain: behind rock, at its drill, or gone at each draw. True when it turns to another
-     * that its water can reach, each in its turn: one that it has not passed over yet, else the one it passed over the
-     * longest ago. It then circles as long as before any draw. One in reach keeps its turn until it has lain down to
-     * draw it once, or has looked from all round it. With no other in reach it swims on as it does round a lone pod,
-     * and looks again soon.
+     * that its water can reach, which {@link #focus} then picks, and circles as long as before any draw. One in reach
+     * keeps its turn until it has lain down to draw it once, or has looked from all round it. With no other in reach it
+     * swims on as it does round a lone pod, and looks again soon.
      */
     private boolean turns(ServerLevel level, List<PodEntity> pods) {
         vain = UndertowTuning.DEFAULT.circleTicks();
@@ -375,15 +375,15 @@ final class UndertowFight {
         if (!drew
                 && turn < UndertowTuning.DEFAULT.circleTicks() + body.roundTicks()
                 && pods.stream().anyMatch(pod -> pod.getUUID().equals(left) && canReach(blocks, pod))) {
-            // It may only not have come by the one side from which it sees them, since it began to look. The limit is
-            // for one that it sees only from beside another pod, where it never lies down.
+            // It may not yet have come by the one side from which it sees this one. The limit is for one that it sees
+            // only from beside another pod, where it never lies down.
             return false;
         }
         // One out of reach is passed over too, or it would swim round that one next.
         pods.stream().map(Entity::getUUID).filter(id -> !others.contains(id)).forEach(passed::add);
-        passed.remove(left);
-        passed.add(left);
+        passed.addLast(left);
         if (passed.containsAll(others)) {
+            // The oldest of them comes back, or one out of reach that was passed over longer ago would be next.
             passed.stream().filter(others::contains).findFirst().ifPresent(passed::remove);
         }
         huntAnew();
@@ -417,8 +417,7 @@ final class UndertowFight {
         if (hunted != null && pods.stream().noneMatch(one -> one.getUUID().equals(hunted))) {
             // It has left, and with that gives up its turn: one that is back at once would else begin a new one each
             // time. The next has a turn of its own. Not at each change of the nearest, or no turn would end.
-            passed.remove(hunted);
-            passed.add(hunted);
+            passed.addLast(hunted);
             huntAnew();
         }
         List<UUID> order = List.copyOf(passed);
