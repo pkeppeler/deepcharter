@@ -40,7 +40,7 @@ The tour follows a new player's first run.
 
 ![The Haul Road at night, the town far ahead](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/road.png?raw=true)
 
-You wake in the dark on the Haul Road, outside a mining town called Prosperity. One terminal is lit. Sign on there, or join your friends' charter. Lamps light down the road as you walk. A broken-down hauler holds a lamp, a full fuel can and, while the town is still dark, a fuse. Whoever worked here left in a hurry. You can also report straight to town.
+You wake in the dark on the Haul Road, outside a mining town called Prosperity. One terminal is lit. Sign on there, or join your friends' charter. Then walk the road, or go straight to town. Lamps light down the road as you walk. A broken-down hauler holds a lamp, a full fuel can and, while the town is still dark, a fuse. Whoever worked here left in a hurry.
 
 ### 2. Your first pod
 
@@ -52,13 +52,13 @@ At a dead dig site your Mole waits, dented and nearly dry. It is yours, and it i
 
 ![A pod drills down toward ore](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/drilling.gif?raw=true)
 
-Standing still, hold sprint to drill down, or drive into a wall to drill sideways. Ore goes into the cargo bay. A heavy load cuts your lift. Fuel drains while anyone is aboard, faster when you drill. A dry pod loses power, and drops if it was flying. It waits there until someone brings fuel or tows it. A can of fuel or a lump of coal wakes it. In the pilot's seat, a bar along the top of the screen shows fuel, hull, load, depth and heat. (This picture uses night vision.)
+Standing still, hold sprint to drill down, or drive into a wall to drill sideways. Ore goes into the cargo bay. A heavy load cuts your lift. Fuel drains while anyone is aboard, faster when you drill. A dry pod loses power, and drops if it was flying. It waits there until someone tows it or brings fuel: a can or a lump of coal wakes it. In the pilot's seat, a bar along the top of the screen shows fuel, hull, load, depth and heat. (This picture uses night vision.)
 
 ### 4. Light the town
 
 ![Prosperity from above with its lamps on](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/town-street.png?raw=true)
 
-Drive on to town. It is dark and its machines are dead. Put the fuse in the breaker at the west gate. The lamps come on outward from the gate, and the fuel pump, ore processor, upgrade terminal, repair station and hangar start. One player does this once, for every charter in the world.
+Drive on to town. It is dark and its machines are dead. Put the fuse in the breaker at the west gate. The lamps come on outward from the gate, and the main machines start. One player does this once, for every charter in the world.
 
 ### 5. Sell, repair, upgrade
 
@@ -68,7 +68,7 @@ Park by the ore processor and sell. The money goes to your charter's account. Me
 
 ![The upgrade terminal listing parts and prices](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/upgrade-terminal.png?raw=true)
 
-The upgrade terminal sells your pod's parts, except a few you earn from finds. Each row says what the part does and what the next tier gains. Buy a scanner first: your first load of ore pays for it.
+The upgrade terminal sells your pod's parts, except a few you earn from finds. Each row says what the part does and what the next tier gains. Buy a scanner first: your first full hold of ore pays for it.
 
 ![The drill on the front of a Mole changes as better drills are bought](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-cutter-swap.gif?raw=true)
 
@@ -84,21 +84,23 @@ The scanner draws a side view of the rock around your pod. Better scanners see f
 
 ### 7. Deeper
 
-The first layer teaches the loop. Below it are collapsed mine levels, then the Fungal Hollows, then the Drowned Deep. Hard crust divides the layers. Any pod drill gets through, slowly and at a cost to the hull. Only the bottom of the last layer stays shut. Outposts you build underground sell fuel and buy ore. Somewhere on the way you find wrecks that become better pods. Bigger pods have seats for a navigator and an operator, so a crew can ride together.
+The first layer teaches the loop. Below it are collapsed mine levels, then the Fungal Hollows, then the Drowned Deep. Hard crust divides the layers. Any pod drill gets through, slowly and at a cost to the hull. Only the bottom of the last layer stays shut.
+
+![Glowing mushrooms on the rock of a Fungal Hollows cavern](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/hollows-garden.png?raw=true)
+
+The Fungal Hollows are huge caverns lit only by cold glowing mushrooms. (This picture uses night vision.) The Drowned Deep under them is flooded with still, black water. Down there a stock suit lasts about a minute on foot, less under water. Your pod leaks there too: no hull that a Mole can carry seals it, but a bigger pod's can.
+
+Outposts you build underground sell fuel and buy ore. Somewhere on the way you find wrecks that become better pods. Bigger pods add a navigator's seat, and later an operator's.
 
 ![A pod sits in lava with its hull glowing like hot metal](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-hot-hull.png?raw=true)
 
 Lava burns a pod's hull. At zero the pod is a wreck. You can line a shaft with slag brick to keep lava out, or buy parts that soak the heat. Gas pockets look like plain stone and burst when you drill them. A sounder part warns you.
 
-A wrecked or dry pod is not lost. A friend can tow it home with a cable. Playing alone, you can hire a rescue tug at the hangar, on credit if you must.
-
 ![A tall black figure stands at the edge of a pod's light](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/reacher.png?raw=true)
 
-You are not alone down there. Lampless figures, the Retained, walk to dark pods and drain their fuel. Lights keep them off, but do not free a pod they already hold. Drilling does. Brass drones click over ore and take samples from your hold.
+You are not alone down there. Lampless figures, the Retained, walk to dark pods and drain their fuel. A pod's lights keep them off, but do not free a pod they already hold. Drilling does. Brass drones click over ore and take samples from your hold.
 
-![A huge cavern of the Fungal Hollows with glowing mushrooms](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/hollows-garden.png?raw=true)
-
-The surface and the layers are one tall world. The Fungal Hollows are huge caverns lit only by cold glowing mushrooms. (This picture uses night vision.) The Drowned Deep under them is flooded with still, black water. Down there a stock suit lasts about a minute on foot, less under water. The pod needs a better hull too, or it leaks.
+A wrecked or dry pod is not lost. A friend can tow it home with a cable. Playing alone, you can hire a rescue tug at the hangar, on credit if you must.
 
 The repair station and the Company Store sell tools for when things go wrong, from flares and blasting charges to tow cables. Press H for the Employee Handbook. It gains pages as you do things, and one line on screen says what to do next.
 

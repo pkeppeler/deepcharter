@@ -164,6 +164,8 @@ public class DesignTourScenario extends EvidenceScenario {
     /** Layer 3's views are searched in the chunks this far round the layer's start column, for a floor with this long a view. */
     private static final int HOLLOWS_CHUNKS = 3;
 
+    private static final int GLOWCAP_VIEW_DISTANCE = 5;
+
     private static final int HOLLOWS_RUN = 32;
     /** Rows of rock the tour cuts through over the flood in Black Water, and the height of its dry shaft (#2162). */
     private static final int CUT_ROWS = 6;
@@ -190,8 +192,6 @@ public class DesignTourScenario extends EvidenceScenario {
 
     /** A room carved by the tour, in its dimension. */
     private record LitRoom(ResourceKey<Level> dimension, Box box) {}
-
-    private static final int GLOWCAP_VIEW = 5;
 
     /** A view of a zone of a cavern layer (3 or 4): the zone's name, and where the camera stands and looks. */
     private record HollowsView(String zone, Vec3 eye, Vec3 target) {}
@@ -1446,14 +1446,11 @@ public class DesignTourScenario extends EvidenceScenario {
             hud(false);
         }
 
-        /**
-         * The README's picture of layer 3: the thickest patch of glowcaps near the start column that can be seen from
-         * {@value #GLOWCAP_VIEW} blocks off, with night vision.
-         */
+        /** The README's layer 3 picture: the thickest patch of glowcaps near the start that a camera can see. */
         private void glowcaps() {
-            Vec3[] view = serverGet(server -> {
+            HollowsView spot = serverGet(server -> {
                 ServerLevel level = TestLayers.level(server, 3);
-                int reach = HOLLOWS_CHUNKS * 16 - GLOWCAP_VIEW - 4;
+                int reach = HOLLOWS_CHUNKS * 16 - GLOWCAP_VIEW_DISTANCE - 4;
                 LayerChain.Band band = TestLayers.band(level, 3);
                 List<BlockPos> caps = BlockPos.betweenClosedStream(
                                 LAYER_X - reach,
@@ -1465,22 +1462,22 @@ public class DesignTourScenario extends EvidenceScenario {
                         .filter(pos -> level.getBlockState(pos).is(LayerBlocks.GLOWCAP))
                         .map(BlockPos::immutable)
                         .toList();
-                Vec3[] best = null;
-                long most = 0;
+                HollowsView best = null;
+                long mostNear = 0;
                 for (BlockPos cap : caps) {
                     long near = caps.stream()
                             .filter(other -> other.closerThan(cap, 4))
                             .count();
-                    if (near <= most) {
+                    if (near <= mostNear) {
                         continue;
                     }
                     Vec3 target = Vec3.atCenterOf(cap);
                     for (Direction side : Direction.Plane.HORIZONTAL) {
-                        Vec3 eye =
-                                Vec3.atCenterOf(cap.relative(side, GLOWCAP_VIEW).above(2));
+                        Vec3 eye = Vec3.atCenterOf(
+                                cap.relative(side, GLOWCAP_VIEW_DISTANCE).above(2));
                         if (seesThroughAir(level, eye, target)) {
-                            best = new Vec3[] {eye, target};
-                            most = near;
+                            best = new HollowsView("glowcaps", eye, target);
+                            mostNear = near;
                             break;
                         }
                     }
@@ -1491,7 +1488,7 @@ public class DesignTourScenario extends EvidenceScenario {
                 return best;
             });
             nightVision();
-            view(3, view[0], view[1], 40);
+            view(3, spot.eye(), spot.target(), 40);
             still("layer-3-glowcaps");
             serverDo(server -> player(server).removeEffect(MobEffects.NIGHT_VISION));
         }

@@ -28,9 +28,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "pod-drill-lit": the real player drills a pod down through three slabs of stone with ore in them, in a
- * lit room. The player has night vision, as in the layer stills of the design tour, so the bore can be seen. The pilot only
- * holds sprint. Short on purpose: it feeds the README tour.
+ * Evidence scenario "pod-drill-lit": the real player drills a pod down through slabs of stone with ore in them, seen
+ * from beside the bore with night vision. The pilot only holds sprint. Short on purpose: it feeds the README tour.
  */
 public class PodDrillLitScenario extends EvidenceScenario {
     private static final int X = 4000;
@@ -118,10 +117,7 @@ public class PodDrillLitScenario extends EvidenceScenario {
         }
     }
 
-    /**
-     * The view from beside the bore, which stays put while the pod sinks out of sight. The player stays in the pod, so
-     * the sprint key still drills.
-     */
+    /** Moves only the view to a fixed spot beside the bore: the player stays in the pod, so sprint still drills. */
     private static void watch(Minecraft client) {
         ArmorStand camera = new ArmorStand(EntityTypes.ARMOR_STAND, Objects.requireNonNull(client.level));
         camera.setInvisible(true);
