@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import java.util.BitSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -120,8 +119,6 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         Band band = LayerChain.layerBand(generator, level, layer, "An air-face lining");
         ChunkAccess chunk = level.getChunk(origin);
-        int firstX = chunk.getPos().getMinBlockX();
-        int firstZ = chunk.getPos().getMinBlockZ();
         // A level cut to part of a band (the cost test's floors, ADR 0086) holds only some of its rows. Every shipped
         // level holds whole bands, so this changes nothing there.
         int low = Math.max(band.minY(), chunk.getMinY());
@@ -131,15 +128,14 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
         }
         BlockState lined = lining.defaultBlockState();
         int sealReach = depth + SEAL_MARGIN;
-        if (rock == lining) {
-            return sealOnly(level, chunk, low, high, sealReach);
-        }
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        // A lining of the rock as itself changes no rock, only what it seals.
+        boolean sealsOnly = rock == lining;
+        ChunkWrites writes = new ChunkWrites(chunk);
         OpenCells open = OpenCells.read(level, chunk, low, high, sealReach);
         boolean placed = false;
         for (int index = chunk.getSectionIndex(low); index <= chunk.getSectionIndex(high); index++) {
             LevelChunkSection section = chunk.getSection(index);
-            if (section.hasOnlyAir() || !section.maybeHas(state -> state.is(rock) || seals(state))) {
+            if (section.hasOnlyAir() || !section.maybeHas(state -> seals(state) || (!sealsOnly && state.is(rock)))) {
                 continue;
             }
             int sectionY = chunk.getSectionYFromSectionIndex(index) << 4;
@@ -148,15 +144,14 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
                     for (int z = 0; z < 16; z++) {
                         BlockState state = section.getBlockState(x, y & 15, z);
                         boolean seal = seals(state);
-                        if (!seal && !state.is(rock)) {
+                        if (!seal && (sealsOnly || !state.is(rock))) {
                             continue;
                         }
                         if (open.near(x, y, z, depth)) {
-                            chunk.setBlockState(pos.set(firstX + x, y, firstZ + z), lined, Block.UPDATE_CLIENTS);
+                            writes.set(x, y, z, lined);
                             placed = true;
                         } else if (seal && open.near(x, y, z, sealReach)) {
-                            chunk.setBlockState(
-                                    pos.set(firstX + x, y, firstZ + z), rock.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            writes.set(x, y, z, rock.defaultBlockState());
                             placed = true;
                         }
                     }
@@ -164,62 +159,6 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
             }
         }
         return placed;
-    }
-
-    /**
-     * The lining of a rock as itself (layer 4's, #2162), which changes no rock: each seal within {@code reach} blocks
-     * of an open cell, straight along an axis, becomes the rock. It reads each seal's own cells, those the open-cell
-     * map would hold for it, and no other, since a flooded band is mostly open and holds few seals; the result is the
-     * map's.
-     */
-    private boolean sealOnly(WorldGenLevel level, ChunkAccess chunk, int low, int high, int reach) {
-        BlockState sealed = rock.defaultBlockState();
-        int firstX = chunk.getPos().getMinBlockX();
-        int firstZ = chunk.getPos().getMinBlockZ();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        BlockPos.MutableBlockPos near = new BlockPos.MutableBlockPos();
-        boolean placed = false;
-        for (int index = chunk.getSectionIndex(low); index <= chunk.getSectionIndex(high); index++) {
-            LevelChunkSection section = chunk.getSection(index);
-            if (!section.maybeHas(this::seals)) {
-                continue;
-            }
-            int sectionY = chunk.getSectionYFromSectionIndex(index) << 4;
-            for (int y = Math.max(low, sectionY); y <= Math.min(high, sectionY + 15); y++) {
-                for (int x = 0; x < 16; x++) {
-                    for (int z = 0; z < 16; z++) {
-                        if (seals(section.getBlockState(x, y & 15, z))
-                                && openWithin(level, chunk, pos.set(firstX + x, y, firstZ + z), reach, near)) {
-                            chunk.setBlockState(pos, sealed, Block.UPDATE_CLIENTS);
-                            placed = true;
-                        }
-                    }
-                }
-            }
-        }
-        return placed;
-    }
-
-    /**
-     * Whether an open cell lies within {@code reach} blocks of {@code pos} along an axis: the home chunk read
-     * directly, a neighbour through the level, a cell outside the level closed, as {@link OpenCells} reads them.
-     */
-    private static boolean openWithin(
-            WorldGenLevel level, ChunkAccess chunk, BlockPos pos, int reach, BlockPos.MutableBlockPos near) {
-        for (Direction side : Direction.values()) {
-            for (int step = 1; step <= reach; step++) {
-                near.setWithOffset(pos, side.getStepX() * step, side.getStepY() * step, side.getStepZ() * step);
-                if (chunk.isOutsideBuildHeight(near.getY())) {
-                    break;
-                }
-                boolean home = (near.getX() >> 4) == chunk.getPos().x()
-                        && (near.getZ() >> 4) == chunk.getPos().z();
-                if (isOpen(home ? chunk.getBlockState(near) : level.getBlockState(near))) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     /** Whether {@code state} is one of the blocks the lining seals. */
