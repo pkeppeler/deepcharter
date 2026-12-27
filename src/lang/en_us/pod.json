@@ -57,7 +57,7 @@
   "deepcharter.pod.press.no_spoil": "Too little spoil: a brick takes %s",
   "deepcharter.pod.press.not_aboard": "Work the press from a seat",
   "deepcharter.pod.press.progress": "Pressing slag brick: %s of %s",
-  "deepcharter.pod.press.unreadable": "This hopper is from another version of the mod",
+  "deepcharter.pod.press.unreadable": "The hopper is from another mod version",
   "deepcharter.pod.loose.first": "Ore in your pack counts double aboard, slows the drill and steering, and rattles the hull on a hard landing. Rack it in the hold",
   "deepcharter.pod.no_brake": "Can't brake a fall: LOAD %s, brake limit %s. Lighten the pod",
   "deepcharter.pod.overloaded": "Over LOAD: open pod (%s), drop ore (%s)",

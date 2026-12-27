@@ -269,11 +269,11 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 Component.empty(),
                 button -> turn(PodMenu.SWAP_SEAT)));
         // Right of the rack's slots in either layout, where the bricks go.
-        int pressX = narrow ? PodMenu.FUEL_X : PodMenu.RACK_X;
+        int pressX = (narrow ? PodMenu.FUEL_X : PodMenu.RACK_X) + PodMenu.RACK_ROOM * SLOT + PRESS_GAP;
         press = addRenderableWidget(new CrtButton(
-                leftPos + pressX + PodLining.MOST_RACK_SLOTS * SLOT + PRESS_GAP,
+                leftPos + pressX,
                 topPos + (narrow ? NARROW_RACK_Y : PodMenu.RACK_Y) + 1,
-                (narrow ? NARROW_WIDTH : WIDE_WIDTH) - pressX - PodLining.MOST_RACK_SLOTS * SLOT - PRESS_GAP,
+                (narrow ? NARROW_WIDTH : WIDE_WIDTH) - pressX,
                 PAGE_BUTTON,
                 Component.empty(),
                 button -> {

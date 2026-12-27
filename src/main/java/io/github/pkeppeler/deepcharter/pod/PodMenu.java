@@ -117,9 +117,11 @@ public final class PodMenu extends SlottedMenu {
     public static final int RACK_X = HOPPER_X + HOPPER_COLUMNS * SLOT_SIZE + 8;
 
     public static final int RACK_Y = PARTS_Y + 2 * SLOT_SIZE;
-    /** How many rack slots fit between {@link #RACK_X} and the hold's right edge. */
-    // test-seam: the layout test holds the rack to it, so a larger rack that does not fit fails there
-    public static final int RACK_ROOM = (HOLD_X + HOLD_COLUMNS * SLOT_SIZE - RACK_X) / SLOT_SIZE;
+    /**
+     * How many rack slots fit right of {@link #RACK_X}: the brick press's button takes the rest of the row (#2508). The
+     * layout test holds the rack to it, so a larger rack that does not fit fails there.
+     */
+    public static final int RACK_ROOM = 2;
 
     /** The offhand slot, between the inventory and the hold on the hotbar's row, as the vanilla inventory has it. */
     public static final int OFFHAND_X = 165;
