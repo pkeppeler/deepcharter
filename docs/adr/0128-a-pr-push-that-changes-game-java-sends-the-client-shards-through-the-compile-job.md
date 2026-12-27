@@ -58,7 +58,7 @@ Measured totals: the PR-tier game-Java runs 46516864487, 46515838200 and 4651916
 
 `client-compile` took 258 s of its 300 in batch #2679. Its two Gradle calls were 218 s of that.
 
-- Both calls pass `-PskipErrorProne`, which compiles without Error Prone and NullAway. javac's own lints and `-Werror` stay on.
+- Both calls pass `-PskipErrorProne=true`, which compiles without Error Prone and NullAway. javac's own lints and `-Werror` stay on.
 - **The checks run in `ci.yml`.** Its `compile` job compiles the same three source sets with them for every PR that changes game Java, and the required check `build` fails unless that job succeeded. The merge gate accepts a head only when both workflows merged the same current main, so it is the same tree. `tools/tests/test_compile_checks.py` fails when `ci.yml` stops doing so, or when the flag reaches another compile.
 - **The class files are the same bytes.** The flag also passes `-XDcompilePolicy=simple`, the order Error Prone makes javac compile in; with javac's own order one class of 4,275 differed, in a line number.
 - **The flag is an input of the compile tasks**, set only when it is passed. Unchecked classes never come from the build cache in place of checked ones, and a compile without the flag keeps the keys `cache-seed.yml` fills. A shard that compiles for itself passes no flag.

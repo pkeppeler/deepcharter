@@ -134,9 +134,9 @@ jobs:
       # with them in a job that `build` needs, so a finding is still red there; tools/tests/test_compile_checks.py
       # fails if it stops.
       - name: Compile main and client
-        run: tools/ci-gradle-resolve.sh classes clientClasses resolveClientGameTestRuntime -PskipErrorProne
+        run: tools/ci-gradle-resolve.sh classes clientClasses resolveClientGameTestRuntime -PskipErrorProne=true
       - name: Compile gametest
-        run: ./gradlew gametestClasses -PskipErrorProne
+        run: ./gradlew gametestClasses -PskipErrorProne=true
       # The shards skip their compile tasks only if their merged tree has these compile inputs (tools/ci-reuse-compiled.sh).
       - run: tools/ci-reuse-compiled.sh record
       - uses: ./.github/actions/upload-compiled
