@@ -40,7 +40,7 @@ The tour follows a new player's first run.
 
 ![The Haul Road at night, the town far ahead](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/road.png?raw=true)
 
-You wake in the dark on the Haul Road, outside a mining town called Prosperity. One terminal is lit. Sign on there, or join your friends' charter. Then walk the road, or go straight to town. Lamps light down the road as you walk. A broken-down hauler holds a lamp, a full fuel can and, while the town is still dark, a fuse. Whoever worked here left in a hurry.
+You wake in the dark on the Haul Road, outside a mining town called Prosperity. One terminal is lit. Sign on there, or join your friends' charter. Then walk the road; its lamps light as you go. (The same terminal can also send you straight to town, where your Mole waits in the hangar.) A broken-down hauler holds a lamp, a full fuel can and, while the town is still dark, a fuse. Whoever worked here left in a hurry.
 
 ### 2. Your first pod
 
@@ -68,7 +68,7 @@ Park by the ore processor and sell. The money goes to your charter's account. Me
 
 ![The upgrade terminal listing parts and prices](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/upgrade-terminal.png?raw=true)
 
-The upgrade terminal sells your pod's parts, except a few you earn from finds. Each row says what the part does and what the next tier gains. Buy a scanner first: your first full hold of ore pays for it.
+The upgrade terminal sells your pod's parts, except a few you earn from finds. Pick a part to see what it does and what the next tier gains. Buy a scanner first: your first full hold of ore pays for it.
 
 ![The drill on the front of a Mole changes as better drills are bought](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-cutter-swap.gif?raw=true)
 
@@ -80,7 +80,7 @@ Better parts show on the pod. Each pod also wears its own paint, so a crew can t
 
 ![The full screen map: the rock the pod has scanned so far, and the scan it sees now](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/scanner-map.png?raw=true)
 
-The scanner draws a side view of the rock around your pod. Better scanners see farther and show hazards, such as lava and gas. With a scanner, press M in a pod to see its scan full screen. The Map memory part keeps everything you have explored, and further map parts add the views shown here.
+The scanner draws a side view of the rock around your pod. Better scanners see farther and show hazards, such as lava and gas. With a scanner, press M in a pod to see its scan full screen. The Map memory part shows everything you have explored, and further map parts add the views shown here.
 
 ### 7. Deeper
 
@@ -88,7 +88,7 @@ The first layer teaches the loop. Below it are collapsed mine levels, then the F
 
 ![Glowing mushrooms on the rock of a Fungal Hollows cavern](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/hollows-garden.png?raw=true)
 
-The Fungal Hollows are huge caverns lit only by cold glowing mushrooms. (This picture uses night vision.) The Drowned Deep under them is flooded with still, black water. Down there a stock suit lasts about a minute on foot, less under water. Your pod leaks there too: no hull that a Mole can carry seals it, but a bigger pod's can.
+The Fungal Hollows are huge caverns lit only by cold glowing mushrooms. (This picture uses night vision.) The Drowned Deep under them is flooded with still, black water. Down there a stock suit lasts about a minute on foot, less under water. A Mole leaks there as well: no hull it can carry seals it, though a better hull on a bigger pod will.
 
 Outposts you build underground sell fuel and buy ore. Somewhere on the way you find wrecks that become better pods. Bigger pods add a navigator's seat, and later an operator's.
 
