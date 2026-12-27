@@ -1651,17 +1651,17 @@ public class UndertowTest {
                         PodEntity pod = pool.pod(PodRegistry.POD, -19.5, z + 0.5, pilot[i]);
                         pod.setPos(pod.position().add(0, -deep, 0));
                     }
-                    pilot[2] = pool.person("UndertowLeft2", 0, 0);
                     pool.wake();
                 },
                 pool -> {
                     if (pool.ticks() == comesBy) {
+                        pilot[2] = pool.person("UndertowLeft2", 0, 0);
                         pool.pod(PodRegistry.POD, 20.5, 0.5, pilot[2]);
                     }
                     if (pool.ticks() == left) {
                         pilot[0].player().stopRiding();
                     }
-                    if (told(pilot[2], "undertow_turns")) {
+                    if (pilot[2] != null && told(pilot[2], "undertow_turns")) {
                         int lasted = pool.ticks() - left;
                         expect(helper, lasted >= TUNING.vainTicks(), "the next had %s ticks", lasted);
                         pool.succeed();
