@@ -42,6 +42,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.ShrineData;
 import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
+import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -612,7 +613,11 @@ public class BadgerShrineTest {
                     wreck.setNoGravity(true);
                     level.addFreshEntity(wreck);
                     first[0] = wreck;
-                    TestCleanups.onFinish(helper, wreck::discard);
+                    TestCleanups.onFinish(helper, () -> {
+                        wreck.discard();
+                        // It was unloaded by hand, so no later removal takes its sighting off the map.
+                        WreckSightings.forget(level.getServer(), wreck.getUUID());
+                    });
                     // Out of the shrine's chunk, before the shrine is looked at with anybody by.
                     wreck.setPos(site.middle(floor[0]).add(14, 0, 0));
                     crew.mock().teleportTo(level, site.near(), 0f, 0f);
