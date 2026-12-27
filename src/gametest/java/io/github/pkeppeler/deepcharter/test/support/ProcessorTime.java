@@ -24,7 +24,8 @@ public final class ProcessorTime {
 
     /** The current thread's processor time; never the wall clock in its place. */
     private static long read(ThreadMXBean threads) {
-        long nanos = threads.isCurrentThreadCpuTimeSupported() ? threads.getCurrentThreadCpuTime() : -1;
+        // -1 while the measurement is off; a JVM without it throws here by itself.
+        long nanos = threads.getCurrentThreadCpuTime();
         if (nanos < 0) {
             throw new IllegalStateException("this JVM does not measure the processor time of the current thread ("
                     + Thread.currentThread() + "), so a test cannot judge a cost");
