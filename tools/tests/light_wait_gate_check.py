@@ -123,6 +123,91 @@ public class ReadsLightSupport {
 }
 """,
 }
+# The methods the fixtures' tests read light through: the gate takes every @ReadsLight method of the tree and of the mod (#1108).
+CLEAN["support/Readers.java"] = """
+package fixture.support;
+
+public class Readers {
+    @ReadsLight
+    public static boolean dark(ServerLevel level, BlockPos pos) {
+        return true;
+    }
+
+    @ReadsLight
+    public boolean glows(BlockPos pos) {
+        return true;
+    }
+
+    @ReadsLight
+    private static boolean hidden(BlockPos pos) {
+        return true;
+    }
+}
+"""
+CLEAN["ReaderCallsTest.java"] = """
+public class ReaderCallsTest {
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void waits(GameTestHelper helper) {
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        TestTicks.each(helper, () -> deadline.await(helper, level, Readers.dark(level, pos), () -> "lit"));
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void asserts(GameTestHelper helper) {
+        // light-wait-ok: no light work is queued in this room
+        boolean dark = Readers.dark(level, pos);
+        boolean own = hidden(pos);
+        boolean other = Elsewhere.dark(level, pos);
+        check(pos);
+        waitsInside(helper);
+    }
+
+    private static void check(BlockPos pos) {
+        // light-wait-ok: the helper's read needs no wait, so its callers carry none
+        Readers.dark(level, pos);
+    }
+
+    private static void waitsInside(GameTestHelper helper) {
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        deadline.await(helper, level, Readers.dark(level, pos), () -> "lit");
+    }
+}
+"""
+# label: (the test method's statements, the file's other members, the line the gate reports, what it says reads)
+CALLS = {
+    "a static @ReadsLight method": ("boolean dark = Readers.dark(level, pos);", "", 5, "Readers.dark"),
+    "a method reference to one": ("positions.map(Readers::dark);", "", 5, "Readers.dark"),
+    "an instance @ReadsLight method": ("boolean lit = readers.glows(pos);", "", 5, "Readers.glows"),
+    "one in a poll of a method with a deadline": (
+        "FarChunks.Deadline deadline = FarChunks.deadline();\n        deadline.await(helper);\n        helper.succeedWhen(() -> Readers.dark(level, pos));",
+        "",
+        7,
+        "Readers.dark",
+    ),
+    "a helper that calls one": (
+        "check(pos);",
+        "private static void check(BlockPos pos) {\n        Readers.dark(level, pos);\n    }",
+        5,
+        "check, which reads Readers.dark",
+    ),
+    "a helper of a helper": (
+        "outer(pos);",
+        "private static void outer(BlockPos pos) {\n        inner(pos);\n    }\n\n    private static void inner(BlockPos pos) {\n        level.getBrightness(layer, pos);\n    }",
+        5,
+        "outer, which reads inner, which reads getBrightness",
+    ),
+}
+STATIC_IMPORT = """
+import static fixture.support.Readers.dark;
+
+public class LightsTest {
+    @GameTest
+    public void waits(GameTestHelper helper) {
+        boolean lit = dark(level, pos);
+    }
+}
+"""
+
 # label: (statement, extra text before it in the method, line the gate reports)
 VIOLATIONS = {
     "no deadline": ("int light = level.getBrightness(LightLayer.BLOCK, pos);", "", 5),
@@ -221,9 +306,24 @@ public class LightsTest {{
 fixture = functools.partial(gate_batch.fixture, CLEAN)
 
 
+def calling(statements: str, members: str) -> str:
+    return f"""
+public class LightsTest {{
+    @GameTest
+    public void waits(GameTestHelper helper) {{
+        {statements}
+    }}
+
+    {members}
+}}
+"""
+
+
 CASES = {
     "clean": Case(fixture({}), None),
     **{label: Case(fixture({"LightsTest.java": violating(statement, before, ANNOTATED.get(label, "@GameTest"))}), None) for label, (statement, before, _) in VIOLATIONS.items()},
+    **{label: Case(fixture({"LightsTest.java": calling(statements, members)}), None) for label, (statements, members, _, _) in CALLS.items()},
+    "a static import": Case(fixture({"LightsTest.java": STATIC_IMPORT}), None),
 }
 
 
@@ -246,3 +346,15 @@ class LightWaitGateTest(unittest.TestCase):
                 for path in CLEAN:
                     # An exact class name: "DeadlineTest" must not match FieldDeadlineTest or InlineDeadlineTest.
                     self.assertNotRegex(result.message, rf"(?<!\w){re.escape(PurePosixPath(path).stem)}:\d")
+
+    def test_a_call_that_reads_light_through_production_code_fails(self):
+        for label, (_, _, line, reader) in CALLS.items():
+            with self.subTest(label):
+                result = outcome(label)
+                self.assertFalse(result.ok, f"the gate should fail the build for {label}")
+                self.assertIn(f"LightsTest:{line} reads light ({reader})", result.message)
+
+    def test_a_statically_imported_reader_fails(self):
+        result = outcome("a static import")
+        self.assertFalse(result.ok)
+        self.assertIn("LightsTest:7 reads light (Readers.dark)", result.message)
