@@ -422,7 +422,7 @@ public final class MockPlayer {
         ticketedLevel = null;
     }
 
-    /** Leaves once its owner is done, or once the test that joined it with no owner has ended, which fails that test. */
+    /** Leaves once its owner is done, or once the test that joined it with no owner has ended, which it fails. */
     void leaveIfFinished() {
         if (ownerDone.getAsBoolean()) {
             leave();

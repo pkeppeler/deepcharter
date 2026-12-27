@@ -107,7 +107,7 @@ public class LeftoverGuardTest {
         });
     }
 
-    /** Takes the distance first and lets it go first, which left it changed when each test restored what it had seen. */
+    /** Takes the distance first and lets it go first: each test restoring what it had seen left it changed then. */
     @GameTest(environment = ENVIRONMENT, maxTicks = Subjects.MAX_TICKS)
     public void theFirstHolderOfADistanceEndsFirst(GameTestHelper helper) {
         own = players(helper).getSimulationDistance();
