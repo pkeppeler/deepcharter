@@ -264,7 +264,7 @@ runs:
         # bound, except the apt install and its wait (#1866). job_deadline leaves 30 s of the 300 for the post steps and
         # the runner's own teardown (tools/tests/test_ci_budget.py ties it to gradle/ci-budget.txt). Within it the step
         # runs Gradle (about 5 s), Minecraft (about 17 s) and the shard's tests, at most the budget's seconds by weight.
-        # The whole-suite branch (no client-shard) is record-evidence.yml's one scenario: the same limit.
+        # record-evidence.yml's one scenario (no client-shard) runs under the same deadline.
         job_deadline=270
         setup_seconds=$(( $(date +%s) - JOB_START ))
         max_seconds=$((job_deadline - setup_seconds))
