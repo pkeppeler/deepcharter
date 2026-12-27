@@ -342,7 +342,7 @@ public class ProspectorTrailTest {
                 expect(helper, way.get().equals(nearest), "it leads to the nearest site %s, not %s", nearest, way);
                 expect(
                         helper,
-                        ProspectorTrail.nearest(level, from.atY(level.getMaxY()))
+                        ProspectorTrail.nearest(level, from.atY(TestLayers.worldY(1, 40)))
                                 .equals(way),
                         "it leads there from any height");
                 for (BlockPos site : sites) {
@@ -401,7 +401,7 @@ public class ProspectorTrailTest {
     /** A direction and a distance in steps of 50 m, which name no place. */
     @GameTest
     public void theWayIsRough(GameTestHelper helper) {
-        BlockPos from = new BlockPos(1000, -300, 1000);
+        BlockPos from = TestLayers.pos(2, 1000, 20, 1000);
         record Case(int dx, int dz, String point, int metres) {}
         for (Case c : List.of(
                 new Case(190, -190, "NE", 250),
