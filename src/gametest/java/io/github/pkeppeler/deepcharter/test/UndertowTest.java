@@ -1552,30 +1552,29 @@ public class UndertowTest {
     /** A draw that catches nobody is in vain like the circle before it: it turns {@code vainTicks} after it began. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aDrawThatCatchesNobodyIsInVainToo(GameTestHelper helper) {
-        PodEntity[] pods = {null, null};
-        MockPlayer[] pilots = {null, null};
-        Vec3[] out = {new Vec3(-7.5, 0, 0.5), new Vec3(8.5, 0, 0.5)};
-        Vec3[] boxes = {new Vec3(-8, 0, 10), new Vec3(8, 0, 10)};
+        Vec3 out = new Vec3(-6.5, 0, 0.5);
+        Vec3 box = new Vec3(-7, 0, 10);
+        PodEntity[] ducker = {null};
+        MockPlayer[] other = {null};
         int[] drew = {0};
         UndertowPool.start(
                 helper,
                 41,
                 pool -> {
-                    for (int i = 0; i < 2; i++) {
-                        box(pool, boxes[i]);
-                        pilots[i] = pool.person("UndertowVain" + i, 0, 0);
-                        pods[i] = pool.pod(PodRegistry.POD, out[i].x, out[i].z, pilots[i]);
-                    }
+                    // The other is in a pocket of its own, so that each draw is at the one that hides.
+                    pool.pillar(14, -UndertowPool.HALF, 16, UndertowPool.HALF);
+                    box(pool, box);
+                    ducker[0] = pool.pod(PodRegistry.POD, out.x, out.z, pool.person("UndertowVain0", 0, 0));
+                    other[0] = pool.person("UndertowVain1", 0, 0);
+                    pool.pod(PodRegistry.POD, 24.5, 0.5, other[0]);
                     pool.wake();
                 },
                 pool -> {
                     drew[0] += pool.mouth().isPresent() ? 1 : 0;
-                    for (int i = 0; i < 2; i++) {
-                        ducks(pool, pods[i], out[i], boxes[i]);
-                    }
+                    ducks(pool, ducker[0], out, box);
                     int late = TUNING.stirTicks() + TUNING.vainTicks() + 10;
                     expect(helper, pool.ticks() < late, "it should have turned by now, it drew for %s ticks", drew[0]);
-                    if (told(pilots[0], "undertow_turns") || told(pilots[1], "undertow_turns")) {
+                    if (told(other[0], "undertow_turns")) {
                         expect(helper, drew[0] > 0, "it drew before it turned");
                         pool.succeed();
                     }
