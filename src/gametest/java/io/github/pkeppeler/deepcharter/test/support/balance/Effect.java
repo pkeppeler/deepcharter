@@ -103,6 +103,11 @@ record Effect(double haul, double reach, double survive) {
                     case SPOIL_HOPPER -> Optional.of("slag brick");
                     // It patches a hull for the crust, and no dive here crosses one.
                     case BRACE -> Optional.of("the breach crust");
+                    // It drills crystal slower so that less of it is heard. The model's pilot waits a Listener out in
+                    // silence either way, and what it reads as safety is only the rock a slower drill never meets.
+                    case DAMPED_HEAD -> Optional.of("quiet");
+                    // It stuns what comes for somebody else, and the model's pilot flies alone.
+                    case SONAR_BURST -> Optional.of("a crew's safety");
                     case DRILL,
                             HULL,
                             ENGINE,
@@ -113,9 +118,7 @@ record Effect(double haul, double reach, double survive) {
                             LINER,
                             SOUNDER,
                             HEAT_SHIELD,
-                            COOLANT,
-                            DAMPED_HEAD,
-                            SONAR_BURST -> Optional.empty();
+                            COOLANT -> Optional.empty();
                 };
             case Buy.Suit suit -> Optional.of("time on foot");
             case Buy.Tool tool -> Optional.of("a use of its own");

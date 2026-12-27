@@ -66,12 +66,5 @@ class Rules(unittest.TestCase):
         t.check(model, glow)
 
 
-class Looks(unittest.TestCase):
-    def test_every_look_obeys_the_rules_of_the_chosen_one(self):
-        for look in t.LOOKS:
-            with self.subTest(look=look):
-                t.build(look)
-
-
 if __name__ == "__main__":
     unittest.main()

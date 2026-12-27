@@ -4504,7 +4504,7 @@ At most two are awake for each crewed pod within 48 blocks, three under the alar
 | Singing Halls | 11 min (3) | never (0) | 46% |
 | Switchboard | 16 min (2) | 16 min (2) | 11% |
 
-To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays.
+To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance model names both parts as stated, not measured, as it does lights and scanners (the user's decision of 2026-12-27): its pilot flies alone and waits every Listener out, so it has no use for a quieter drill or a burst.
 
 **Outposts.** The Lattice's outposts are heard as those of layer 3 are: only a running machine that no felt, damped crystal or rated shell muffles. A visit follows the same warnings, and none comes without them. **Damped crystal** is the layer's own damping block, made of felt and Lattice crystal: it muffles as felt does, a pod passes it, and it is rated for the Lattice, so shell and curtain are one block.
 
@@ -4514,7 +4514,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays.
 
 **What it is not.** It breaks no block, takes no cargo and no fuel, and does not come on Peaceful or with `spawn_mobs` off. A pod with nobody aboard rings nothing. The boss (#929) is not here: `Rings` is what it can listen to.
 
-**The look.** A cluster of Lattice crystal that lifts itself on four legs. `tools/listener.py` writes it, with the two looks that were not taken.
+**The look.** A cluster of Lattice crystal that lifts itself on four legs. `tools/listener.py` writes it. The user picked it on 2026-12-27 over a tuning fork and a geode on legs.
 
 **Knobs.** `ListenerTuning` (what rings, what one does, where they stand), `DampedHead`, `SonarBurstTuning`, `Echoes`, and the outposts' rate in `SettlingTuning`. **Tests:** `ListenerTest`, `ListenerStandsTest`, `OutpostNoiseTest`, `SonarHudClientTest`, `tools/tests/test_listener.py`.
 

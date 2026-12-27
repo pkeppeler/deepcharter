@@ -21,5 +21,6 @@ The Lattice's creature (#928) hunts by sound. The other hunters steer at a pod o
 ## Consequences
 
 - A sounder or a shield is still the answer to gas, and gas is no part of the Listeners' balance.
+- Quiet answers a Listener for nothing, so the balance model, whose pilot always waits, finds no worth in the damped head or the sonar burst. Both are exempt from its 5% rule: stated, not measured ([the user's decision of 2026-12-27](https://github.com/pkeppeler/deepcharter/issues/928#issuecomment-8119047281)).
 - The boss (#929) can listen to the same rings.
 - A new loud thing has to say whether a crew chose it before it rings.

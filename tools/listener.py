@@ -2,9 +2,8 @@
 """Writes the Listener (#928): a blind crystal thing of the Lattice, with its texture, its glowmask and its animations.
 
 Usage:
-  tools/py tools/listener.py                 write the model, texture, glowmask and animations into src/main/resources
-  tools/py tools/listener.py --check         exit 1 if a written file differs from what this script makes
-  tools/py tools/listener.py --look <name>   the same for another of the looks the user chose among
+  tools/py tools/listener.py          write the model, texture, glowmask and animations into src/main/resources
+  tools/py tools/listener.py --check  exit 1 if a written file differs from what this script makes
 
 The code knows the files, the animation names and that the feet are at y 0. Standing, it is one more cluster of the Geode Fields' crystal
 grown out of a lump of nerve-veined rock. Waking, it lifts off the ground: what looked like points of the cluster are its legs and its two
@@ -105,26 +104,12 @@ def _nerve_light(glow, face, rng, seed):
             glow.set(face.x + i, face.y + j, tuple(round(c * heat) for c in GLOW))
 
 
-def _thread(canvas, face, _rng, _seed):
-    for j in range(face.h):
-        for i in range(face.w):
-            canvas.set(face.x + i, face.y + j, VEIN)
-
-
-def _thread_light(glow, face, rng, _seed):
-    for j in range(face.h):
-        for i in range(face.w):
-            heat = 0.6 + 0.4 * rng.random()
-            glow.set(face.x + i, face.y + j, tuple(round(c * heat) for c in GLOW))
-
-
 MATERIALS = {
     "crystal": lambda canvas, face, rng, _seed: crystal(canvas, face, rng),
     "rock": lambda canvas, face, rng, _seed: rock(canvas, face, rng),
     "nerve": _nerve,
-    "thread": _thread,
 }
-GLOWS = {"nerve": _nerve_light, "thread": _thread_light}
+GLOWS = {"nerve": _nerve_light}
 
 
 class ListenerBone(pc.Bone):
@@ -187,59 +172,6 @@ def cluster():
     return model
 
 
-def fork():
-    """A tuning fork as tall as a person: two prongs on one stem, with threads of glass strung between them."""
-    model = ListenerModel(ID, bore=16, height=MAX_HEIGHT_PX, texture=TEXTURE_SIZE)
-    model.bone("root")
-    body = model.bone("body", "root", (0, 8, 0))
-    body.box(-3, 3, -3, 3, 9, 3, "nerve")
-    body.box(-2, 9, -2, 2, 14, 2, "crystal")
-    body.box(-5, 13, -2, 5, 16, 2, "crystal")
-    for n, y in enumerate((17, 20, 23)):
-        body.box(-3, y, -0.5, 3, y + 1, 0.5, "thread")
-    for side, sign in (("l", 1), ("r", -1)):
-        blade(model, f"arm_{side}", "body", (sign * 4, 15, 0), (0, 0, sign * 2), 9, 3)
-        blade(model, f"claw_{side}", f"arm_{side}", (sign * 4, 23, 0), (0, 0, 0), 10, 3)
-    for n, (x, z) in enumerate(((5, -5), (-5, -5), (-5, 5), (5, 5))):
-        yaw = math.degrees(math.atan2(-x, -z))
-        px, pz = x * 0.5, z * 0.5
-        leg = model.bone(f"leg_{n}", "root", (px, 6, pz), (0, stable_floats.stable(yaw), 0))
-        leg.box(px - 1, 3, pz - 6, px + 1, 6, pz, "crystal", (-24, 0, 0))
-        leg.box(px - 0.5, 0, pz - 8, px + 0.5, 4, pz - 7, "crystal")
-    return model
-
-
-def geode():
-    """A geode on legs: a shell of rock, cracked open on rows of crystal teeth."""
-    model = ListenerModel(ID, bore=16, height=MAX_HEIGHT_PX, texture=TEXTURE_SIZE)
-    model.bone("root")
-    body = model.bone("body", "root", (0, 9, 0))
-    body.box(-6, 5, -5, 6, 11, 6, "nerve")
-    body.box(-5, 3, -4, 5, 5, 5, "rock")
-    for n, x in enumerate((-5, -2, 1, 4)):
-        blade(model, f"tooth_{n}", "body", (x, 11, -4), (12, 0, (x + 0.5) * 3), 5, 2)
-    lid = model.bone("crown_0", "body", (0, 13, 6), (0, 0, 0))
-    lid.box(-6, 14, -5, 6, 19, 6, "nerve")
-    lid.box(-5, 19, -4, 5, 22, 5, "rock")
-    lid.box(-3, 22, -2, 3, 23, 3, "rock")
-    body.box(-5, 11, -3, 5, 14, 5, "crystal")
-    for side, sign in (("l", 1), ("r", -1)):
-        blade(model, f"arm_{side}", "body", (sign * 7, 8, -2), (8, 0, sign * 14), 11, 3)
-        blade(model, f"claw_{side}", f"arm_{side}", (sign * 7, 18, -2), (0, 0, 0), 9, 3)
-    for n, (x, z) in enumerate(((6, -5), (-6, -5), (-6, 6), (6, 6))):
-        yaw = math.degrees(math.atan2(-x, -z))
-        px, pz = x * 0.7, z * 0.7
-        leg = model.bone(f"leg_{n}", "root", (px, 6, pz), (0, stable_floats.stable(yaw), 0))
-        leg.box(px - 1.5, 3, pz - 5, px + 1.5, 6, pz, "crystal", (-14, 0, 0))
-        leg.box(px - 1, 0, pz - 6, px + 1, 5, pz - 4, "crystal")
-    return model
-
-
-LOOKS = {"cluster": cluster, "fork": fork, "geode": geode}
-# The user's pick, once made; until then the one the session stands behind.
-CHOSEN = "cluster"
-
-
 def check(model, glow):
     lo, hi = limpet.extent(model)
     if hi[1] > MAX_HEIGHT_PX:
@@ -295,7 +227,7 @@ def animations(model):
     An arm's x turn tips its far end forward when it is negative here, as in the model's own space of a bone that points up."""
     names = [b.name for b in model.bones]
     legs = [n for n in names if n.startswith("leg_")]
-    crowns = [n for n in names if n.startswith(("crown_", "tooth_"))]
+    crowns = [n for n in names if n.startswith("crown_")]
     # Awake: the arms come down in front, the claws folded back at the elbow like a mantis.
     up, elbow = 62, -118
 
@@ -423,9 +355,9 @@ def animation_json(model):
     return '{\n\t"format_version": "1.8.0",\n\t"animations": {\n' + ",\n".join(blocks) + "\n\t}\n}\n"
 
 
-def build(look=CHOSEN):
+def build():
     """The model and its files, keyed by path. Throws if a rule is broken."""
-    model = LOOKS[look]()
+    model = cluster()
     pc.pack(model)
     canvas, glow = paint(model)
     check(model, glow)
@@ -441,9 +373,8 @@ def build(look=CHOSEN):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="fail if a written file differs from what this script makes")
-    parser.add_argument("--look", choices=sorted(LOOKS), default=CHOSEN, help="which look to write")
     args = parser.parse_args(argv)
-    model, files = build(args.look)
+    model, files = build()
     lo, hi = limpet.extent(model)
     print(f"{ID}: {len(model.bones)} bones, {len(model.cubes())} cubes, {hi[1] - lo[1]:.1f} px tall, {hi[0] - lo[0]:.1f} px wide")
     stale = []
