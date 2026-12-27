@@ -306,7 +306,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             slots.add(new UpgradeView.Slot(track, 0, 0));
         }
         return new UpgradeView(
-                Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)),
+                Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", Chassis.PROSPECTOR.id(), 3, false, true, slots)),
                 false,
                 List.of(new UpgradeView.Fuse("pay_office", true)));
     }
@@ -1133,7 +1133,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             slots.add(new UpgradeView.Slot(track, track.maxTier(), 0));
         }
         return new UpgradeView(
-                Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)),
+                Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", Chassis.PROSPECTOR.id(), 3, false, true, slots)),
                 false,
                 List.of(new UpgradeView.Fuse("pay_office", false)));
     }

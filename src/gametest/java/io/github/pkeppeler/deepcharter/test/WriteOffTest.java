@@ -37,7 +37,6 @@ import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.hangar.WriteOff;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -89,6 +88,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -500,7 +500,7 @@ public class WriteOffTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aFoundWreckIsBoughtOnceAndIsTheCrewsAfter(GameTestHelper helper) {
         scene(helper, "Finder", scene -> {
-            for (Chassis chassis : List.of(Chassis.PROSPECTOR, Chassis.BADGER)) {
+            for (Chassis chassis : List.of(Chassis.PROSPECTOR, Chassis.BADGER, Chassis.HAULER)) {
                 HangarTuning.RestoreCost price = HangarTuning.DEFAULT.restoreCost(chassis);
                 PodEntity found = scene.pod(chassis, false);
                 scene.lose(found, 500);
@@ -515,12 +515,12 @@ public class WriteOffTest {
                         act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK),
                         "a find with no money");
                 deposit(helper, scene.director(), price.money());
-                OreType ore = price.catalyst().orElseThrow().ore();
+                Item rare = price.rare().orElseThrow().item();
                 expectRefused(
                         helper,
                         act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK),
-                        "a find with no ore");
-                give(scene.director().player(), OreRegistry.item(ore), 1);
+                        "a find with nothing rare");
+                give(scene.director().player(), rare, 1);
                 long owed = scene.debt();
                 expectDone(
                         helper,

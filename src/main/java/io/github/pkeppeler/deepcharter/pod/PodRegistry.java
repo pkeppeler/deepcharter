@@ -44,6 +44,9 @@ public final class PodRegistry {
      */
     private static final List<Vec3> BADGER_SEATS = List.of(seat(16, 14), seat(-16, 14), seat(0, 14));
 
+    /** Three abreast, as in a Badger, six pixels further forward: the hold takes the room behind them (#2550). */
+    private static final List<Vec3> HAULER_SEATS = List.of(seat(16, 8), seat(-16, 8), seat(0, 8));
+
     /** The tug's one pilot sits on its middle line, six pixels back, in an open tub (#1627). */
     private static final List<Vec3> TUG_SEATS = List.of(seat(0, 6));
 
@@ -54,6 +57,8 @@ public final class PodRegistry {
             register(id("prospector"), Chassis.PROSPECTOR, PROSPECTOR_SEATS);
     // The pilot, the navigator and the operator sit three abreast.
     public static final EntityType<PodEntity> BADGER = register(id("badger"), Chassis.BADGER, BADGER_SEATS);
+    // The Badger's three seats, and a longer hold behind them (#2550).
+    public static final EntityType<PodEntity> HAULER = register(id("hauler"), Chassis.HAULER, HAULER_SEATS);
     // One pilot, no drill: bought at the hangar console to tow a wreck home (#1627).
     public static final EntityType<PodEntity> TUG = register(id("rescue_tug"), Chassis.TUG, TUG_SEATS);
 

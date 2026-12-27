@@ -227,3 +227,4 @@ deepcharter:shutter
 deepcharter:hoist_house
 deepcharter:hoist_house_fuse
 deepcharter:pad_plate
+deepcharter:lymphium

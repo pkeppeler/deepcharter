@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.Money;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -153,12 +152,9 @@ public final class HangarScrapScreen extends HangarAskScreen {
         if (restore.own() || restore.chassis().equals(Chassis.MOLE)) {
             return Component.translatable(KEY + "restore", Money.format(restore.dollars()));
         }
-        HangarTuning.Catalyst catalyst =
-                HangarTuning.DEFAULT.restoreCost(restore.chassis()).catalyst().orElseThrow();
+        HangarTuning.Rare rare =
+                HangarTuning.DEFAULT.restoreCost(restore.chassis()).rare().orElseThrow();
         return Component.translatable(
-                KEY + "restore_catalyst",
-                Money.format(restore.dollars()),
-                catalyst.count(),
-                OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT));
+                KEY + "restore_catalyst", Money.format(restore.dollars()), rare.count(), HangarScreen.capitals(rare));
     }
 }

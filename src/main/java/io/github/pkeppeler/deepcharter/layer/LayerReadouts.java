@@ -10,7 +10,8 @@ import net.minecraft.network.chat.Component;
  * a pod cuts it, or that it lies below the held drill's reach; layer 1 rock below its first zone says how much slower
  * a pick is there, so the cause shows for as long as it holds. Company rock reads its own hint ("Charges, or the best
  * drill", from the ore feature, which registers after this one), since that says what does break it. A creative
- * player is exempt from the rule, so they read no hint.
+ * player is exempt from the rule, so they read no hint. The Lymphium node says how to take from it, and a drowned pod
+ * of Convoy Nine that it is sealed (#2550).
  */
 final class LayerReadouts {
     private LayerReadouts() {}
@@ -27,6 +28,14 @@ final class LayerReadouts {
                 return Optional.of(HandBreak.slowedLine(HandDepth.slowdown(level, pos, state)));
             }
             return Optional.empty();
+        });
+        BlockReadouts.SHARED.addHint((state, level, pos, viewer) -> {
+            if (state.is(LayerBlocks.LYMPHIUM_NODE)) {
+                return Optional.of(Component.translatable("readout.deepcharter.lymphium_node"));
+            }
+            return state.is(LayerBlocks.DROWNED_POD)
+                    ? Optional.of(Component.translatable("readout.deepcharter.drowned_pod"))
+                    : Optional.empty();
         });
     }
 }

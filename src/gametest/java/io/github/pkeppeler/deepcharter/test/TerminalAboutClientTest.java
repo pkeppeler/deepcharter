@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
@@ -178,7 +179,10 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 BlockPos.ZERO,
                 TerminalTypes.UPGRADE_TERMINAL.id(),
                 Optional.<TerminalFeature>of(new UpgradeView(
-                        Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)), false, List.of())),
+                        Optional.of(
+                                new UpgradeView.Pod("PROSPECTOR-9999", Chassis.PROSPECTOR.id(), 3, false, true, slots)),
+                        false,
+                        List.of())),
                 List.of(),
                 PodChoice.NONE);
         context.setScreen(() -> new UpgradeScreen(terminal));
