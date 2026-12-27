@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
@@ -14,10 +15,14 @@ import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -25,6 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -65,11 +71,31 @@ public class NextProspectorScenario extends EvidenceScenario {
         StructureSite bay = LayerStructuresScenario.prepare(game, StructureKind.WRECK);
         ResourceKey<Level> layer =
                 game.getServer().computeOnServer(server -> TestLayers.dimension(server, StructureKind.WRECK.layer()));
-        // Past the 10 blocks at which she is found.
-        Vec3 view = along(bay, -13, 3);
-        LayerStructuresScenario.fly(game, layer, view, along(bay, 0, 1));
+        // Past the 10 blocks at which she is found, from the seat of the Mole they came down in.
+        Vec3 view = along(bay, -12, 1.5, -4);
+        LayerStructuresScenario.fly(game, layer, view, along(bay, 0, 1.5, -4));
         ClientWait.arrived(context, game.getServer());
+        game.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity mole = TestEntities.create(PodRegistry.POD, player.level());
+            mole.setNoGravity(true);
+            mole.setPos(view);
+            mole.setYRot(player.getYRot());
+            player.level().addFreshEntity(mole);
+            PodFuel.fillTank(mole);
+            ObjectiveMemory.change(player, memory -> memory.withFlown().withDrilled());
+            player.startRiding(mole, true, false);
+        });
+        context.runOnClient(client -> {
+            // The view a pilot has on taking a seat, which scenarios start without.
+            client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            client.gui.hud.getChat().clearMessages(false);
+            TransmissionOverlay.reset();
+        });
         context.waitTicks(SETTLE_TICKS); // tick-wait: the bay's chunks draw
+        // Hal greets whoever drives first.
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        context.waitTicks(TICKS_PER_FRAME); // tick-wait: the line moves up to where the message was
         requireLine(context, "Find the Prospector in the Old Workings");
         screenshot(context, "1-she-lies-in-her-bay");
         hold(context, 30);
@@ -87,20 +113,14 @@ public class NextProspectorScenario extends EvidenceScenario {
         screenshot(context, "2-the-next-crew-in-the-empty-bay");
         hold(context, 50);
 
-        BlockPos roof = bay.origin().above(RISE);
+        BlockPos over = bay.origin().above(RISE);
         game.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            ServerLevel level = player.level();
-            PodEntity mole = TestEntities.create(PodRegistry.POD, level);
-            mole.setNoGravity(true);
-            Vec3 at = Vec3.atBottomCenterOf(roof);
-            BlockPos.betweenClosed(roof.offset(-4, -1, -4), roof.offset(4, 4, 4))
-                    .forEach(pos -> level.removeBlock(pos, false));
-            mole.setPos(at);
-            level.addFreshEntity(mole);
-            PodFuel.fillTank(mole);
-            ObjectiveMemory.change(player, memory -> memory.withFlown().withDrilled());
-            player.startRiding(mole, true, false);
+            RoomCarver.carve(
+                    player.level(), over.offset(-9, -1, -9), over.offset(9, 5, 9), Blocks.AIR.defaultBlockState());
+            if (player.getVehicle() instanceof PodEntity mole) {
+                mole.setPos(Vec3.atBottomCenterOf(over));
+            }
         });
         requireLine(context, "Another Prospector: about");
         context.waitTicks(SETTLE_TICKS); // tick-wait: the cockpit comes up
@@ -123,11 +143,12 @@ public class NextProspectorScenario extends EvidenceScenario {
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
+            // Heard long ago: a message would cover the bay.
+            TransmissionCatalog.all()
+                    .forEach(message -> TransmissionData.get(server).fire(charter, message));
             HandbookChapters.all(server).stream()
                     .filter(chapter -> !chapter.key().identifier().getPath().equals("company_property"))
                     .flatMap(chapter -> chapter.value().directives().stream())
-                    // On foot with no Mole the line would send them to the hangar for one.
-                    .filter(entry -> !entry.id().getPath().endsWith("meet_the_mole/board_mole"))
                     .forEach(entry -> HandbookProgressData.get(server).complete(charter, entry.id()));
         });
     }
@@ -141,9 +162,9 @@ public class NextProspectorScenario extends EvidenceScenario {
                         .isPresent());
     }
 
-    private static Vec3 along(StructureSite site, double u, double up) {
+    private static Vec3 along(StructureSite site, double u, double up, double v) {
         Vec3 middle = Vec3.atBottomCenterOf(site.origin());
-        return site.alongZ() ? middle.add(0, up, u) : middle.add(u, up, 0);
+        return site.alongZ() ? middle.add(v, up, u) : middle.add(u, up, v);
     }
 
     /** Records {@code ticks} ticks. */

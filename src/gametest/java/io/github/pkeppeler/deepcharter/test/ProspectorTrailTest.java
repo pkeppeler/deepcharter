@@ -367,7 +367,9 @@ public class ProspectorTrailTest {
                 if (!there) {
                     return;
                 }
-                PodEntity wreck = prospectorsAt(level, nearest).getFirst();
+                List<PodEntity> wrecks = prospectorsAt(level, nearest);
+                expect(helper, wrecks.size() == 1, "one wreck lies at the site, %s do", wrecks.size());
+                PodEntity wreck = wrecks.getFirst();
                 PodEntity tower = TestEntities.create(PodRegistry.POD, level);
                 tower.setPos(wreck.position().add(0, 4, 0));
                 tower.setNoGravity(true);
