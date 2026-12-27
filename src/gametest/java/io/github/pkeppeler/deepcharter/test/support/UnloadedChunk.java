@@ -44,8 +44,8 @@ public final class UnloadedChunk {
         TestTicks.each(helper, () -> {
             switch (phase[0]) {
                 case 1 -> {
-                    // A chunk can tick before its entities are read from disk, and until they are, an unload keeps every
-                    // entity in it: forced again in time, they are all still there.
+                    // A chunk can tick before its entities are read from disk. An unload in that window keeps them all,
+                    // and a chunk forced again in time still has them.
                     boolean read = level.areEntitiesLoaded(chunk.pack());
                     by[0].await(
                             helper,
