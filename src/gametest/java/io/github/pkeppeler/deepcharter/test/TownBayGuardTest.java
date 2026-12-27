@@ -84,13 +84,11 @@ public class TownBayGuardTest {
         return pod;
     }
 
-    /** Two hires in town: in a world where nobody has founded yet, the first is issued the derelict, not a new Mole. */
-    private static void twoHiresInTown(GameTestHelper helper) {
-        for (String name : List.of("Guard Hire One", "Guard Hire Two")) {
-            MockPlayer hire = MockPlayers.join(helper, name);
-            TestCharters.found(helper, server(helper), hire.player());
-            stand(helper, hire, hangarAnchor(helper));
-        }
+    /** A player on a charter of their own, in town: due a Mole at the end of the tick. */
+    private static void hireInTown(GameTestHelper helper) {
+        MockPlayer hire = MockPlayers.join(helper, "Guard Hire");
+        TestCharters.found(helper, server(helper), hire.player());
+        stand(helper, hire, hangarAnchor(helper));
     }
 
     private static Runnable notFailed(GameTestHelper helper) {
@@ -163,7 +161,7 @@ public class TownBayGuardTest {
     @GameTest(environment = ENVIRONMENT, maxTicks = MAX_TICKS, required = false)
     public void subjectFoundsInTown(GameTestHelper helper) {
         ISSUED.set(MockPlayers.testInfo(helper));
-        inTown(helper, () -> twoHiresInTown(helper), notFailed(helper));
+        inTown(helper, () -> hireInTown(helper), notFailed(helper));
     }
 
     @GameTest(environment = ENVIRONMENT, maxTicks = MAX_TICKS)
@@ -174,7 +172,7 @@ public class TownBayGuardTest {
                 List.of(
                         "subject_founds_in_town keeps a pod",
                         ": mole ",
-                        "The test did not ask for this one: the hangar issued it to Guard Hire ",
+                        "The test did not ask for this one: the hangar issued it to Guard Hire,",
                         "founding",
                         "MockPlayers.backToStructure(helper)")));
     }
@@ -191,7 +189,7 @@ public class TownBayGuardTest {
         inTown(
                 helper,
                 () -> {
-                    twoHiresInTown(helper);
+                    hireInTown(helper);
                     helper.succeed();
                 },
                 () -> {});

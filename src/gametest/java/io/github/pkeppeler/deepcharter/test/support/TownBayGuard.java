@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
@@ -23,6 +24,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestServer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -47,14 +50,18 @@ import org.slf4j.LoggerFactory;
  *
  * <p>A pod is its test's when it was added to the world while the test ticked. A Mole the hangar issued at the end of a
  * tick is the test's that joined its owner. One that is neither stops the run, as {@link WorldDataGuard} does, because
- * no test can be named. The founding Mole belongs to the bay and is left alone, also once it is issued. In a bay that
- * is not loaded there is no pod to find, and looking loads nothing.
+ * no test can be named. The founding Mole belongs to the bay and is left alone. The world's hangar counts as founded from
+ * the start ({@link #found}): the first hire of a run would else be issued that Mole, which hides one leak per run, a
+ * different one in each order. In a bay that is not loaded there is no pod to find, and looking loads nothing.
  */
 public final class TownBayGuard implements ModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger(TownBayGuard.class);
 
     private static final Identifier AFTER_THE_ISSUE =
             Identifier.fromNamespaceAndPath("deepcharter-test", "town_bay_guard");
+
+    private static final Identifier AFTER_THE_DERELICT =
+            Identifier.fromNamespaceAndPath("deepcharter-test", "town_bay_guard_founds");
 
     /** The test each pod was added by or issued for, by the pod's id. Server thread only, like the rest. */
     private static final Map<UUID, GameTestInfo> TESTS = new HashMap<>();
@@ -71,6 +78,8 @@ public final class TownBayGuard implements ModInitializer {
         HangarEvents.ISSUED.register((server, owner, pod) -> issued(owner, pod));
         ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_THE_ISSUE);
         ServerTickEvents.END_SERVER_TICK.register(AFTER_THE_ISSUE, TownBayGuard::check);
+        ColonyEvents.BUILT.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_THE_DERELICT);
+        ColonyEvents.BUILT.register(AFTER_THE_DERELICT, (server, colony) -> found(server));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             TESTS.clear();
             ISSUED_TO.clear();
@@ -85,6 +94,23 @@ public final class TownBayGuard implements ModInitializer {
     /** Stops tracing pods; called as the test's tick returns. */
     public static void exit() {
         ticking = null;
+    }
+
+    /** Marks the world's hangar founded, once the build has put the derelict there: every hire is issued a new Mole. */
+    private static void found(MinecraftServer server) {
+        if (!(server instanceof GameTestServer)) {
+            return;
+        }
+        CompoundTag saved = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, HangarData.get(server))
+                        .getOrThrow())
+                .copy();
+        saved.putBoolean("founded", true);
+        // world-data: the GameTest server's own start, before any test runs
+        server.getDataStorage()
+                .set(
+                        HangarData.TYPE,
+                        HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow());
     }
 
     private static void added(Entity entity) {

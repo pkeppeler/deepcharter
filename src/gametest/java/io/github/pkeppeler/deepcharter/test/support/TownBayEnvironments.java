@@ -26,6 +26,9 @@ public final class TownBayEnvironments {
     /** One case: a tug does, with the widest wreck. */
     public static final String HATCH_BADGER = "deepcharter-test:hangar_hatch_badger";
 
+    /** One case: its pilot drives through the town for as long as it runs, so the hangar issues them their Mole. */
+    public static final String SERVICE_APRON = "deepcharter-test:service_apron";
+
     /** {@code TownBayGuardTest}'s: a test that may keep a pod is still failed for one it leaves behind. */
     public static final String GUARD = "deepcharter-test:town_bay_guard_kept";
 
@@ -37,6 +40,7 @@ public final class TownBayEnvironments {
             HATCH_MOLE,
             HATCH_TUG,
             HATCH_BADGER,
+            SERVICE_APRON,
             GUARD,
             // TugTripTest docks a tug and its tow there at the end of a drive through the campaign world, whose tests
             // must name a campaign environment. No other test of that batch comes to town.
