@@ -48,8 +48,9 @@ public final class TownBayEnvironments {
             GUARD);
 
     /**
-     * The one trip of {@code TugTripTest} that docks a tug and its tow in the bay, by its test id: it drives through the
-     * campaign world, whose tests must name a campaign environment, and the others of that batch keep nothing in town.
+     * The one trip of {@code TugTripTest} that docks a tug and its tow in the bay, by its test id: it drives through
+     * the campaign world, whose tests must name a campaign environment, and the others of that batch keep nothing in
+     * town.
      */
     private static final String DOCKING_TRIP =
             "deepcharter-test:tug_trip_test_a_stock_tug_brings_adry_mole_with_afull_hold_up_from_layer_ones_floor";
