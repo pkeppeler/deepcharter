@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -198,7 +199,7 @@ public class ExploredMapTest {
     }
 
     /** Eyes see the surfaces in the open round them: not what is walled in, and the sky is no explored space. */
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 20)
     public void eyesSeeSurfacesAndNothingBehindThem(GameTestHelper helper) {
         BlockPos seen = new BlockPos(4, 2, 1);
         BlockPos hidden = new BlockPos(3, 3, 5);
@@ -208,18 +209,31 @@ public class ExploredMapTest {
         }
         helper.setBlock(hidden, Blocks.DIAMOND_ORE);
         MockPlayer mock = MockPlayers.join(helper, "Looker");
-        ExploredProbe map = ExploredProbe.empty(helper.getLevel());
-        map.look(mock.player(), 500);
-        expectKind(helper, map, helper.absolutePos(seen), Kind.ORE, "ore in the open");
-        expectKind(helper, map, helper.absolutePos(hidden.north()), Kind.ROCK, "the near side of the wall");
-        expect(
-                helper,
-                map.at(helper.absolutePos(hidden)).isEmpty(),
-                "walled-in ore must be unknown, it is %s",
-                map.at(helper.absolutePos(hidden)));
-        BlockPos above = mock.player().blockPosition().above(20);
-        expect(helper, map.at(above).isEmpty(), "the sky should be left out, it is %s", map.at(above));
-        helper.succeed();
+        BlockPos at = helper.absolutePos(seen);
+        BooleanSupplier lit = FarChunks.lightTasksRun(FarChunks.overBlocks(
+                helper.getLevel(), at.getX() - 16, at.getZ() - 16, at.getX() + 16, at.getZ() + 16));
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        boolean[] done = {false};
+        TestTicks.each(helper, () -> {
+            boolean ran = lit.getAsBoolean();
+            deadline.await(helper, helper.getLevel(), ran, () -> "the light of the blocks set here was not worked out");
+            if (!ran || done[0]) {
+                return;
+            }
+            done[0] = true;
+            ExploredProbe map = ExploredProbe.empty(helper.getLevel());
+            map.lookRound(mock.player(), 500);
+            expectKind(helper, map, helper.absolutePos(seen), Kind.ORE, "ore in the open");
+            expectKind(helper, map, helper.absolutePos(hidden.north()), Kind.ROCK, "the near side of the wall");
+            expect(
+                    helper,
+                    map.at(helper.absolutePos(hidden)).isEmpty(),
+                    "walled-in ore must be unknown, it is %s",
+                    map.at(helper.absolutePos(hidden)));
+            BlockPos above = mock.player().blockPosition().above(20);
+            expect(helper, map.at(above).isEmpty(), "the sky should be left out, it is %s", map.at(above));
+            helper.succeed();
+        });
     }
 
     /** In the dark a player makes out space from rock close by: an ore there is remembered as rock, until it is lit. */
@@ -246,7 +260,7 @@ public class ExploredMapTest {
             if (waited[0] == 0) {
                 light[0].await(helper, level, dark, () -> "the closed room should be dark");
                 if (dark) {
-                    map.look(player, 100);
+                    map.lookRound(player, 100);
                     expectKind(helper, map, helper.absolutePos(ore), Kind.ROCK, "ore in the dark");
                     expectKind(helper, map, helper.absolutePos(find), Kind.ROCK, "a find in the dark");
                     expectKind(helper, map, helper.absolutePos(middle.north()), Kind.OPEN, "the dark room");
@@ -255,7 +269,7 @@ public class ExploredMapTest {
                     light[0] = FarChunks.deadline();
                 }
             } else if (waited[0] == 1) {
-                map.look(player, 100);
+                map.lookRound(player, 100);
                 Optional<Kind> read = map.at(helper.absolutePos(ore)).map(Reading::kind);
                 boolean seen = read.equals(Optional.of(Kind.ORE));
                 light[0].await(helper, level, seen, () -> "the ore once lit should be ORE, it is " + read);
@@ -267,10 +281,10 @@ public class ExploredMapTest {
             } else {
                 light[0].await(helper, level, dark, () -> "the room should be dark again");
                 if (dark) {
-                    map.look(player, 100);
+                    map.lookRound(player, 100);
                     expectKind(helper, map, helper.absolutePos(ore), Kind.ORE, "an ore seen by light, in the dark");
                     helper.setBlock(ore, Blocks.AIR);
-                    map.look(player, 100);
+                    map.lookRound(player, 100);
                     expectKind(helper, map, helper.absolutePos(ore), Kind.OPEN, "the ore's place, felt to be dug");
                     helper.succeed();
                 }

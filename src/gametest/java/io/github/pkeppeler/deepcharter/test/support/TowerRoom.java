@@ -84,14 +84,12 @@ public final class TowerRoom {
         // The carve above queued light work, and a test reads the room's light
         // (a dark place, a figure that may appear).
         BooleanSupplier carveLit = FarChunks.lightTasksRun(around);
-        FarChunks.Deadline[] by = {null};
+        // Started now: one Deadline covers the wait for the chunks to tick as well as the light.
+        FarChunks.Deadline by = FarChunks.deadline();
         TestTicks.each(helper, () -> {
             if (!ready[0] && loaded[0]) {
-                if (by[0] == null) {
-                    by[0] = FarChunks.deadline();
-                }
                 boolean lit = carveLit.getAsBoolean();
-                by[0].await(helper, level, lit, () -> "the light of the carved room's queued tasks did not run");
+                by.await(helper, level, lit, () -> "the light of the carved room's queued tasks did not run");
                 if (lit) {
                     first.accept(room);
                     ready[0] = true;

@@ -192,8 +192,8 @@ public final class Tally extends PathfinderMob {
     private void drift(ServerLevel level) {
         TallyTuning tuning = TallyTuning.DEFAULT;
         if (tickCount % CreatureTuning.DEFAULT.senseCheckTicks() == 0) {
-            // light-stops: the Tally's own AI step is the only way here, so a test
-            // meets it by watching the Tally across ticks
+            // light-stops: the Tally's own AI step is the only way here, so a test meets it by
+            // watching the Tally across ticks
             Entity found = Tallies.nearestMark(level, this, tuning.senseBlocks());
             if (found != null) {
                 begin(found);
@@ -235,9 +235,8 @@ public final class Tally extends PathfinderMob {
     private void trail() {
         TallyTuning tuning = TallyTuning.DEFAULT;
         Entity followed = mark;
-        // light-stops: the Tally's own AI step is the only way here, so a test meets it by watching
-        // the Tally across ticks light-stops: the Tally's own AI step is the only way here, so a
-        // test meets it by watching the Tally across ticks
+        // light-stops: the Tally's own AI step is the only way here, so a test meets it by
+        // watching the Tally across ticks
         if (followed == null || followed.isRemoved() || !drawsAny(followed)) {
             forget();
             return;

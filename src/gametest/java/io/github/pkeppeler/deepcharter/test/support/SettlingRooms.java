@@ -294,13 +294,11 @@ public final class SettlingRooms {
      */
     public static Runnable requireLit(GameTestHelper helper, Room... rooms) {
         BooleanSupplier run = FarChunks.lightTasksRun(lightChunks(rooms));
-        FarChunks.Deadline[] by = {null};
+        // Started now, in the test method: one Deadline covers the wait for the chunks before this step as well.
+        FarChunks.Deadline by = FarChunks.deadline();
         return () -> {
-            if (by[0] == null) {
-                by[0] = FarChunks.deadline();
-            }
             boolean lit = run.getAsBoolean();
-            by[0].await(helper, rooms[0].level(), lit, () -> "the light tasks of the carved halls did not run");
+            by.await(helper, rooms[0].level(), lit, () -> "the light tasks of the carved halls did not run");
             // await-ok: a throw in thenWaitUntil only asks again on the next tick
             expect(helper, lit, "waiting for the light tasks of the carved halls");
         };

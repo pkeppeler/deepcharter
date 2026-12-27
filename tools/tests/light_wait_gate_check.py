@@ -196,6 +196,30 @@ CALLS = {
         5,
         "outer, which reads inner, which reads getBrightness",
     ),
+    "an instance helper called through this": (
+        "this.dark(pos);",
+        "private void dark(BlockPos pos) {\n        level.getBrightness(layer, pos);\n    }",
+        5,
+        "dark, which reads getBrightness",
+    ),
+    "an instance helper of a nested record": (
+        "arena.lit(pos);",
+        "record Arena() {\n        void lit(BlockPos pos) {\n            level.getBrightness(layer, pos);\n        }\n    }",
+        5,
+        "lit, which reads getBrightness",
+    ),
+    "a static helper of a nested class": (
+        "Arena.lit(pos);",
+        "static class Arena {\n        static void lit(BlockPos pos) {\n            level.getBrightness(layer, pos);\n        }\n    }",
+        5,
+        "lit, which reads getBrightness",
+    ),
+    "a helper called through the class name": (
+        "LightsTest.dim(pos);",
+        "private static void dim(BlockPos pos) {\n        level.getBrightness(layer, pos);\n    }",
+        5,
+        "dim, which reads getBrightness",
+    ),
 }
 STATIC_IMPORT = """
 import static fixture.support.Readers.dark;
@@ -325,7 +349,7 @@ CASES = {
     # One tree, a class for each: the gate reports every problem of a run, and each job is priced by its trees.
     "calls": Case(
         fixture({
-            **{f"Calls{number}Test.java": calling(statements, members).replace("class LightsTest", f"class Calls{number}Test")
+            **{f"Calls{number}Test.java": calling(statements, members).replace("LightsTest", f"Calls{number}Test")
                for number, (statements, members, _, _) in enumerate(CALLS.values())},
             "StaticCallTest.java": STATIC_IMPORT.replace("class LightsTest", "class StaticCallTest"),
         }),

@@ -82,6 +82,9 @@ object LightScan {
 		return text.toString()
 	}
 
+	/** The names of the types [code] (from [code]) declares. */
+	fun typeNames(code: String): List<String> = typeHeader.findAll(code).map { it.groupValues[1] }.toList()
+
 	/** The methods with a body in [code] (from [code]), of the top-level and nested types. */
 	fun methods(code: String): List<SourceMethod> {
 		class Block(val type: String?, val method: ((Int) -> SourceMethod)?, val depth: Int)
@@ -174,6 +177,9 @@ object ReadsLightGate {
 		}
 		val problems = mutableListOf<String>()
 		val annotated = sources.flatMap { source -> source.methods.filter { it.readsLight }.map { source to it } }
+		fun stopped(source: Source, at: Int) = markedNear(source.lines, source.code.substring(0, at).count { it == '\n' }) { text ->
+			text.indexOf(LightScan.STOP_MARKER).let { i -> i >= 0 && text.substring(i + LightScan.STOP_MARKER.length).isNotBlank() }
+		}
 		for (source in sources) {
 			fun line(at: Int) = source.code.substring(0, at).count { it == '\n' }
 			val written = Regex("""@ReadsLight\b""").findAll(source.code).count()
@@ -181,7 +187,9 @@ object ReadsLightGate {
 				problems.add("${source.path} has a @ReadsLight the gate cannot tie to a method with a body; put it on the method that does the read")
 			}
 			val declarations = source.methods.map { it.nameAt }.toSet()
-			// Position to what is there; a direct read cannot be marked away, a call can say the dependency stops at it.
+			// A method whose callers depend on no light says so once, on its declaration, and is not annotated.
+			val stops = source.methods.filter { stopped(source, it.nameAt) }.toSet()
+			// Position to what is there, and whether it is a call, which can say on its own that the dependency stops at it.
 			val reads = LightScan.directRead.findAll(source.code)
 				.filter { !source.lines[line(it.range.first)].trimStart().startsWith("import ") }
 				.map { Triple(it.range.first, "reads light (${it.value})", false) }.toList()
@@ -196,22 +204,29 @@ object ReadsLightGate {
 					used.add(method)
 					continue
 				}
-				if (isCall && markedNear(source.lines, line(at)) { text ->
-						text.indexOf(LightScan.STOP_MARKER).let { i -> i >= 0 && text.substring(i + LightScan.STOP_MARKER.length).isNotBlank() }
-					}
-				) {
+				if (method in stops) {
+					used.add(method!!)
+					continue
+				}
+				if (isCall && stopped(source, at)) {
 					continue
 				}
 				val fix = if (isCall) {
 					"annotate it @ReadsLight if what it does or answers depends on that light, or mark the call with '${LightScan.STOP_MARKER} <why no caller depends on it>'"
+				} else if (method == null) {
+					"move the read into a method and annotate that: a field initializer or an initializer block cannot carry @ReadsLight"
 				} else {
-					"annotate it @ReadsLight (io.github.pkeppeler.deepcharter.layer.ReadsLight), so a test that calls it waits for light"
+					"annotate it @ReadsLight (io.github.pkeppeler.deepcharter.layer.ReadsLight), so a test that calls it waits for light, or, if no caller depends on what it reads, say why on its declaration with '${LightScan.STOP_MARKER} <reason>'"
 				}
 				val where = method?.let { "${it.name} $what" } ?: "code outside any method $what"
 				problems.add("${source.path}:${line(at) + 1} $where and is not @ReadsLight; $fix")
 			}
-			for (method in source.methods.filter { it.readsLight && it !in used }) {
-				problems.add("${source.path}:${line(method.nameAt) + 1} ${method.name} is @ReadsLight but reads no light and calls nothing that does; delete the annotation")
+			for (method in source.methods.filter { (it.readsLight || it in stops) && it !in used }) {
+				val what = if (method.readsLight) "is @ReadsLight" else "is marked '${LightScan.STOP_MARKER}'"
+				problems.add("${source.path}:${line(method.nameAt) + 1} ${method.name} $what but reads no light and calls nothing that does; delete it")
+			}
+			for (method in stops.filter { it.readsLight }) {
+				problems.add("${source.path}:${line(method.nameAt) + 1} ${method.name} is both @ReadsLight and '${LightScan.STOP_MARKER}' on its declaration; keep one")
 			}
 		}
 		return problems
@@ -331,8 +346,11 @@ object GametestScan {
 	// Wait under a Deadline, polled from TestTicks.each. A light read is a name in LightScan.testRead, a call of a method
 	// marked @ReadsLight (#1108), or a call of a same-file helper that holds one, awaits no Deadline and does not mark it.
 	// A read that is not a wait (an assertion after a deadline-based wait) carries the comment below, with a reason, on
-	// its statement or the comment line above it. Heuristic: a helper of another test or support class is not followed; an
-	// await on a Deadline anywhere in the method counts, even one that guards another wait.
+	// its statement or the comment line above it. A marker inside a shared helper exempts every later caller, polls
+	// included, so it goes at the narrowest site, and in a helper its reason holds for every caller. Heuristic: a helper
+	// of another test or support class is not followed; a static helper of this file is followed when called bare, or
+	// through this or a type the file declares; an await on a Deadline anywhere in the method counts, even one that
+	// guards another wait.
 	private const val LIGHT_WAIT_MARKER = "// light-wait-ok:"
 	private val deadlineName = Regex("""\bDeadline\s*(?:\[\s*]\s*)*(\w+)""")
 	private val inlineDeadlineAwait = Regex("""\bFarChunks\s*\.\s*deadline\s*\([^)]*\)\s*\.\s*await\s*\(""")
@@ -489,6 +507,9 @@ object GametestScan {
 			val ownFile = reader.owner == className.substringAfterLast(".")
 			LightScan.calls(code, reader, ownFile, declarations).forEach { reads[it] = "${reader.owner}.${reader.name}" }
 		}
+		// A same-file helper is called bare, or through this or a type the file declares; an instance helper through any
+		// receiver.
+		val types = LightScan.typeNames(code).joinToString("|")
 		val helpers = mutableSetOf<String>()
 		var found = reads.keys.toList()
 		while (found.isNotEmpty()) {
@@ -497,9 +518,10 @@ object GametestScan {
 				val method = methods.firstOrNull { at in it.body } ?: continue
 				if (tests.any { at in it } || awaits(method.body) || marked(markedNear, rawLines, lineOf(text, at), LIGHT_WAIT_MARKER)) continue
 				if (!helpers.add(method.name)) continue
-				val call = Regex("""(?:(?<![\w.])|(?<=::))${method.name}\b(?=\s*\(|)""")
+				val receiver = if (method.isStatic) """(?:(?<![\w.])|\b(?:this|$types)\s*\.\s*|::\s*)""" else """(?:(?<![\w.])|\.\s*|::\s*)"""
+				val call = Regex("""$receiver(${method.name})\b""")
 				for (match in call.findAll(code)) {
-					val site = match.range.first
+					val site = match.groups[1]!!.range.first
 					val isReference = code.substring(0, site).trimEnd().endsWith("::")
 					val isCall = code.substring(match.range.last + 1).trimStart().startsWith("(")
 					if ((isCall || isReference) && site !in declarations && site !in reads) {

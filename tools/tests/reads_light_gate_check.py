@@ -60,6 +60,21 @@ public class Carries {
     }
 }
 """,
+    "Says.java": """
+package fixture.e;
+
+public class Says {
+    // light-stops: the value only picks who is sent a packet again
+    static int print(ServerLevel level) {
+        Reader.dark(level, pos);
+        return level.getBrightness(LightLayer.BLOCK, pos);
+    }
+
+    static void caller(ServerLevel level) {
+        print(level);
+    }
+}
+""",
     "Elsewhere.java": """
 package fixture.c;
 
@@ -138,6 +153,24 @@ VIOLATIONS = {
         {"Caller.java": method(f"{MARK}\n        Reader.dark(level, pos);")},
         "Caller.java:6 call calls Reader.dark",
     ),
+    "a bare marker on a declaration": (
+        {"Caller.java": "package fixture.d;\n\nclass Caller {\n    // light-stops:\n    static int light() {\n"
+                        "        return level.getBrightness(layer, pos);\n    }\n}\n"},
+        "Caller.java:6 light reads light",
+    ),
+    "a declaration marker on a method that reads nothing": (
+        {"Caller.java": "package fixture.d;\n\nclass Caller {\n    // light-stops: nothing here\n    void call() {}\n}\n"},
+        "Caller.java:5 call is marked '// light-stops:' but reads no light",
+    ),
+    "a declaration both annotated and marked": (
+        {"Caller.java": "package fixture.d;\n\nclass Caller {\n    // light-stops: says both\n    @ReadsLight\n    static int light() {\n"
+                        "        return level.getBrightness(layer, pos);\n    }\n}\n"},
+        "Caller.java:6 light is both @ReadsLight and",
+    ),
+    "a read in the lambda of a field initializer": (
+        {"Caller.java": "package fixture.d;\n\nclass Caller {\n    IntSupplier light = () -> level.getBrightness(layer, pos);\n}\n"},
+        "Caller.java:4 code outside any method reads light (getBrightness) and is not @ReadsLight; move the read into a method",
+    ),
     "an annotation on a method that reads nothing": (
         {"Caller.java": "package fixture.d;\n\nclass Caller {\n    @ReadsLight\n    void call() {}\n}\n"},
         "Caller.java:5 call is @ReadsLight but reads no light",
@@ -180,6 +213,7 @@ class ReadsLightGateTest(unittest.TestCase):
                 self.assertIn(expected.replace("Caller", f"Caller{number}"), result.message)
         self.assertNotIn("Carries.java", result.message)
         self.assertNotIn("Elsewhere.java", result.message)
+        self.assertNotIn("Says.java", result.message)
 
     def test_the_message_says_what_to_do(self):
         message = outcome("violations").message

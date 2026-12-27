@@ -134,9 +134,8 @@ public final class LamplessFigures {
                                         site.origin().getZ() + 0.5)
                                 <= range * range
                         && visited.add(site)) {
-                    // light-stops: the level's spawn tick is the only way here, and it places
-                    // nothing a caller reads back light-stops: the level's spawn tick is the only
-                    // way here, and it hands nothing back to a caller
+                    // light-stops: the level's spawn tick is the only way here, and it places nothing a
+                    // caller reads back
                     spawnAt(level, site);
                 }
             }
