@@ -72,10 +72,16 @@ git revert --no-edit HEAD >/dev/null
 run check
 check "the source change reverted: skipped again (the fingerprint is the content)" "$output" "skip=$SKIP"
 
-echo "y" >gradle/libs.versions.toml
-git commit -q -am "a gradle change"
+for input in src/client/java/C.java src/gametest/java/D.java src/main/resources/r.json build.gradle.kts gradle/libs.versions.toml; do
+  mkdir -p "$(dirname "$input")"
+  echo "changed" >>"$input"
+  git add -A && git commit -q -m "touch $input"
+  run check
+  check "$input changed: nothing is skipped" "$output" "skip="
+  git revert --no-edit HEAD >/dev/null
+done
 run check
-check "a gradle file changed: nothing is skipped" "$output" "skip="
+check "all of them reverted: skipped again" "$output" "skip=$SKIP"
 
 rc=0
 out=$(bash "$script" 2>&1) || rc=$?

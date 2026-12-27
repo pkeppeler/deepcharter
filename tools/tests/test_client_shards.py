@@ -173,7 +173,7 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIsNotNone(waited, "the gate waits on a step of client-compile")
         self.assertIn(f"- name: {waited[1]}\n        run: tools/ci-gradle-resolve.sh classes clientClasses", job("compile"),
                       "the gate's step is the compile job's main-and-client step, its first Gradle call")
-        self.assertIn("- name: Compile gametest\n        run: ./gradlew gametestClasses\n", job("compile"))
+        self.assertIn("- name: Compile gametest\n        run: ./gradlew gametestClasses -PskipErrorProne\n", job("compile"))
         # About 20 s of setup and 5 s of teardown around the wait and the delay, with a margin of 30 s or more before the limit kills
         # the job without ci_await.py's message.
         self.assertLessEqual(20 + int(waited[2]) + int(waited[3]) + 5, 5 * 60 - 30, "the wait and the delay fit the gate's five minutes")

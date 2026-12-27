@@ -43,6 +43,7 @@ Seconds on the runners of this change's CI runs (2026-11-27, with other PRs' run
 | tool-tests-part | 7 | 100 | 76 to 125 | 163 |
 | tool-tests-gates | 3 | | 84, 162 and 177 | 230 |
 | client-compile | 1 | | 136 to 145 | 189 |
+| client-compile, 2026-12-27 (#2681) | 1 | | 192 to 258 before Error Prone moved out of it ([ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md)) | |
 | client-gametest-shard | 34 | 115 | 128 to 269 with the first weights; the table of the final weights is in the PR | (80 + 115) * 1.3 = 254 by the budget |
 | aggregates, client-changes, plan, setup | 5 | | 7 to 30 | 40 |
 

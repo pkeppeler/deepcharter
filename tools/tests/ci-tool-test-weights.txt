@@ -15,6 +15,7 @@ test_ci_affected.py 16
 test_ci_reach.py 4
 test_ci_stalled.py 1
 test_client_shards.py 1
+test_compile_checks.py 2
 test_closing_refs.py 1
 test_cockpit_ribbon.py 1
 test_colony.py 1
