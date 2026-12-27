@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * One trip of a far chunk through "loaded, unloaded, loaded again", for a test of what a query that sees only loaded chunks gets wrong
@@ -20,7 +21,7 @@ public final class UnloadedChunk {
     /**
      * What the test does at each stage. Every stage runs on the server thread, in one tick.
      *
-     * @param whileLoaded     runs once the chunk ticks: put the entities there
+     * @param whileLoaded     runs once the chunk ticks and its saved entities have loaded: put the entities there
      * @param whileUnloaded   runs once the chunk is not loaded: ask the question that must not depend on it
      * @param backWhen        holds once the chunk's entities have loaded again
      * @param backWhat        what {@code backWhen} waits for and what is there instead, named in the failure after {@link FarChunks#WAIT_SECONDS} seconds
@@ -37,15 +38,27 @@ public final class UnloadedChunk {
     public static void cycle(GameTestHelper helper, ServerLevel level, BlockPos far, Stages stages) {
         int chunkX = far.getX() >> 4;
         int chunkZ = far.getZ() >> 4;
+        ChunkPos chunk = new ChunkPos(chunkX, chunkZ);
         int[] phase = {0};
         FarChunks.Deadline[] by = {null};
         TestTicks.each(helper, () -> {
             switch (phase[0]) {
                 case 1 -> {
-                    stages.whileLoaded().run();
-                    FarChunks.release(helper, level, chunkX, chunkZ);
-                    by[0] = FarChunks.deadline();
-                    phase[0] = 2;
+                    // A chunk can tick before its entities are read from disk, and until they are, an unload keeps every
+                    // entity in it: forced again in time, they are all still there.
+                    boolean read = level.areEntitiesLoaded(chunk.pack());
+                    by[0].await(
+                            helper,
+                            level,
+                            read,
+                            () -> "the entities of chunk " + chunk + " in " + level.dimension()
+                                    + " did not load before the first stage");
+                    if (read) {
+                        stages.whileLoaded().run();
+                        FarChunks.release(helper, level, chunkX, chunkZ);
+                        by[0] = FarChunks.deadline();
+                        phase[0] = 2;
+                    }
                 }
                 case 2 -> {
                     if (by[0].awaitUnloaded(helper, level, chunkX, chunkZ)) {
@@ -72,6 +85,9 @@ public final class UnloadedChunk {
                 default -> {}
             }
         });
-        FarChunks.awaitEntityTicking(helper, level, far, () -> phase[0] = 1);
+        FarChunks.awaitEntityTicking(helper, level, far, () -> {
+            by[0] = FarChunks.deadline();
+            phase[0] = 1;
+        });
     }
 }
