@@ -30,7 +30,10 @@ public enum LatticeLook {
     public static final LatticeLook HOME = SINGING_HALLS;
 
     private static final Band BAND = CampaignBands.LAYER_5;
-    /** Every look by its zone, top first, and the rows of the contact under each but the last: a mesh asks per block. */
+    /**
+     * Every look by its zone, top first, and the rows of the contact under each but the last: held here, since a mesh
+     * asks for them once a block.
+     */
     private static final LatticeLook[] ZONES = values();
 
     private static final RockTint.Rows[] CONTACTS = IntStream.range(0, ZONES.length - 1)
