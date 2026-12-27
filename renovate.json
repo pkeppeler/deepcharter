@@ -18,6 +18,11 @@
   ],
   "packageRules": [
     {
+      "description": "CI's pin of its own merge-main action moves only when the action changes; tools/tests/test_ci_action_pin.py says when (ADR 0298).",
+      "matchPackageNames": ["pkeppeler/deepcharter"],
+      "enabled": false
+    },
+    {
       "description": "A wrapper update regenerates gradlew and drops the #1120 block (one daemon registry per checkout); this re-adds it. It needs the command in the Renovate host's allowedCommands; without that, tools/tests/gradlew-registry-block.test.sh fails and names the fix.",
       "matchManagers": ["gradle-wrapper"],
       "postUpgradeTasks": {
