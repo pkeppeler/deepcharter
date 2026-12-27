@@ -1672,12 +1672,15 @@ public class UndertowTest {
                 });
     }
 
-    /** The crew of {@code pod} gets out every ten seconds, and in again after half a second. */
-    private static void blinks(UndertowPool pool, MockPlayer pilot, PodEntity pod) {
-        int at = pool.ticks() % 200;
-        if (at == 0) {
+    /**
+     * The crew of {@code pod} gets out every ten seconds, and in again after half a second. {@code ticks} is how long
+     * they have done so: the first time is once the circle has come round them.
+     */
+    private static void comesAndGoes(MockPlayer pilot, PodEntity pod, int ticks) {
+        int at = ticks % 200;
+        if (at == 180) {
             pilot.player().stopRiding();
-        } else if (at == 10) {
+        } else if (at == 190) {
             pilot.player().startRiding(pod);
         }
     }
@@ -1732,9 +1735,12 @@ public class UndertowTest {
                         expect(helper, pool.ticks() < LONGEST, "it should have turned to the first pod");
                     }
                     if (from[0] < 0) {
+                        if (!before) {
+                            comesAndGoes(pilots[0], pods[0], pool.ticks());
+                        }
                         return;
                     }
-                    blinks(pool, pilots[0], pods[0]);
+                    comesAndGoes(pilots[0], pods[0], before ? pool.ticks() - from[0] : pool.ticks());
                     int waited = pool.ticks() - from[0];
                     expect(helper, waited < PULLED_BY, "the pod in the open should be pulled by now");
                     if (does(pods[1]) == Does.PULLS) {
