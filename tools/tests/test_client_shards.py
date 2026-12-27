@@ -60,7 +60,9 @@ class ClientShardWorkflowTest(unittest.TestCase):
     def test_the_aggregate_records_main_only_when_no_shard_ran(self):
         # With shards, the merge gate reads each shard's own notice (tools/tests/merge-pr.test.sh).
         job = self.aggregate_job()
-        step = job.split("MAIN_SHA: ${{ needs.changes.outputs.main-sha }}\n", 1)[1]
+        env_lines = "COUNT: ${{ needs.changes.outputs.client-count }}\n          MAIN_SHA: ${{ needs.changes.outputs.main-sha }}\n"
+        self.assertIn(env_lines, job)
+        step = job.split(env_lines, 1)[1]
         script = step.split("run: |\n", 1)[1].splitlines()[0].strip()
         for count, want in (("0", "::notice title=merged-main::abc\n"), ("3", "")):
             env = {**os.environ, "COUNT": count, "MAIN_SHA": "abc"}

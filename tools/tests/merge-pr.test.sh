@@ -581,6 +581,7 @@ exited "game path, a PR-tier aggregate with no shard passes --check" 0
 logged "shardless client-gametest run's annotations read" "gh api repos/pkeppeler/deepcharter/check-runs/3/annotations?per_page=100 --paginate --jq .[] | select(.title == \"merged-main\") | .message"
 refusal "aggregate passed, no shard and no notice" "client-gametest run 3 recorded no merged main sha" STUB_TIER_3=pr "STUB_MERGED_MAIN_3=" "${client_vars[@]}"
 refusal "shardless aggregate merged an older main" "client-gametest run 3 merged main" STUB_TIER_3=pr "STUB_MERGED_MAIN_3=$OLD_MAIN" "STUB_DIFF=src/A.java" "${client_vars[@]}"
+refusal "a PR-tier aggregate with no shard is not landable" "[pr-tier]" STUB_TIER_3=pr "${client_vars[@]}"
 refusal "a full-tier aggregate with no shard run" "client-gametest passed but no client-gametest-shard run did" "${client_vars[@]}"
 # A passing shard's own notice is read, so the aggregate's is not.
 client_args "$(runs "${required_pass_specs[@]}" "${cg_pass_specs[@]}")" "$game"
