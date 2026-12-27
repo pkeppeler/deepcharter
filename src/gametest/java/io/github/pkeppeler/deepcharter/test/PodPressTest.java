@@ -305,7 +305,7 @@ public class PodPressTest {
                 .thenSucceed();
     }
 
-    /** The open cells round the pod take a ring, so the lining key starts one: the arm and the press never both work. */
+    /** The ring round the pod is open, so the lining key starts one: the arm and the press never both work. */
     @GameTest(maxTicks = 300)
     public void liningEndsTheBatchAndNoneStartsWhileItWorks(GameTestHelper helper) {
         Rig rig = rig(helper, PodRegistry.POD, 1, FULL_HOPPER, 0);
