@@ -75,7 +75,7 @@ handbook-task-cue 25
 hangar-own-bay 73
 hud-top-margin 21
 hush 74
-hush-cut-free 115
+hush-cut-free 128
 hush-ripples 107
 issued-mole-debt 58
 later-starts 85

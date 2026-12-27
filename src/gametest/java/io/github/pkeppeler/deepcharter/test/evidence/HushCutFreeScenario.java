@@ -46,13 +46,19 @@ public class HushCutFreeScenario extends EvidenceScenario {
                 game,
                 "the wreck is free",
                 (player, wreck) -> {
-                    // SHORTCUT: nothing more comes for the player while the last strands are cut.
+                    // SHORTCUT: nothing more comes for the player while the last strands are cut. The grip still takes
+                    // them, but crushes no one: a crush shoves the server's player before the client has heard, and
+                    // vanilla then logs its "standing on air" resend.
                     player.setHealth(player.getMaxHealth());
+                    player.setPermanentlyInvulnerable(true);
                     player.attack(wreck);
                 },
                 wreck -> !PodGrowth.holds(wreck));
         fight.hold(context, 10);
         screenshot(context, "hush-cut-free-6-cut-free-in-its-grip");
+        game.getServer()
+                .runOnServer(
+                        server -> server.getPlayerList().getPlayers().getFirst().setPermanentlyInvulnerable(false));
     }
 
     private void chargeAndTow(ClientGameTestContext context, TestSingleplayerContext game, HushFight fight) {
