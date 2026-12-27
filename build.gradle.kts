@@ -34,8 +34,9 @@ java {
 dependencyLocking {
 	lockAllConfigurations()
 	lockMode = LockMode.STRICT
-	// Mojang's manifest rules make these OS-specific (macOS: Objective-C bridge, kqueue, Vulkan; Linux: epoll), so a lock
-	// written on one system fails on the other. Their checksums stay verified: the metadata holds both systems' artifacts.
+	// RELAXED: Mojang's manifest rules make these OS-specific (macOS: Objective-C bridge, kqueue, Vulkan; Linux:
+	// epoll), so a lock written on one system fails on the other. Their checksums stay verified: the metadata holds
+	// both systems' artifacts.
 	ignoredDependencies.addAll(
 		"ca.weblite:java-objc-bridge",
 		"io.netty:netty-transport-native-kqueue",
@@ -44,8 +45,9 @@ dependencyLocking {
 	)
 }
 
-// gradle/verification-metadata.xml trusts net.minecraft:minecraft-{merged,common,clientOnly}-*: Loom generates those jars per
-// machine with differing bytes, and checks the Mojang jars they come from against Mojang's manifest. All else is sha256-verified.
+// RELAXED: gradle/verification-metadata.xml trusts net.minecraft:minecraft-merged-*, -common-* and -clientOnly-*
+// unverified: Loom generates those jars per machine with differing bytes, and checks the Mojang jars they come from
+// against Mojang's manifest. All else is sha256-verified.
 
 group = providers.gradleProperty("maven_group").get()
 
@@ -317,7 +319,8 @@ spotless {
 	}
 }
 
-// RELAXED: Error Prone's unused checks would flag every injector method and its Mixin-supplied parameters; any other unused code is still reported.
+// RELAXED: UnusedMethod and Error Prone's other unused checks would flag every injector method and its Mixin-supplied
+// parameters; any other unused code is still reported.
 val mixinHandlers = (listOf("Inject", "Redirect", "ModifyArg", "ModifyArgs", "ModifyVariable", "ModifyConstant")
 	.map { "org.spongepowered.asm.mixin.injection.$it" } + listOf("ModifyExpressionValue", "wrapoperation.WrapOperation").map { "com.llamalad7.mixinextras.injector.$it" })
 	.joinToString(",")
@@ -386,5 +389,6 @@ dependencyAnalysis {
 		}
 	}
 }
-// check already runs runGameTest (Fabric API wires it in), the checkstyle tasks and the gates above; buildHealth is not part of check by default.
+// RELAXED: no dependsOn names runGameTest: Loom's fabricApi.configureTests (enableGameTests) makes check depend on it.
+// check also runs the checkstyle tasks and the gates above; buildHealth is not part of check by default.
 tasks.check { dependsOn(tasks.named("buildHealth")) }
