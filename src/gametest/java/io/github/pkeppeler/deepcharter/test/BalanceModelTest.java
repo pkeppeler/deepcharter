@@ -399,6 +399,14 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /** What the model states and does not measure is what {@code balance/limits.txt} lists, no more and no less. */
+    @GameTest
+    public void whatIsStatedIsWhatTheUserLetStand(GameTestHelper helper) {
+        List<String> problems = Questions.statedAndNotListed();
+        expect(helper, problems.isEmpty(), "what is stated:\n  %s", String.join("\n  ", problems));
+        helper.succeed();
+    }
+
     /** Pace, payoff and stakes (#2316) hold, but for what {@code balance/limits.txt} says that #2267 mends. */
     @GameTest
     public void theHardQuestionsHoldButForWhatTheReworkMends(GameTestHelper helper) {

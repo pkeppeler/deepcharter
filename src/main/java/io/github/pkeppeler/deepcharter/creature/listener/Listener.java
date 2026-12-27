@@ -218,11 +218,11 @@ public final class Listener extends PathfinderMob {
                         1f);
     }
 
-    /** A sonar burst: it does nothing at all for {@code ticks}, whatever rings. */
-    void stun(int ticks) {
+    /** A sonar burst: it does nothing at all for {@code ticks}, whatever rings. False for one that is dust already. */
+    boolean stun(int ticks) {
         Phase phase = phase();
         if (phase == Phase.DUST) {
-            return;
+            return false;
         }
         if (phase != Phase.STUNNED) {
             before = phase;
@@ -230,6 +230,7 @@ public final class Listener extends PathfinderMob {
         }
         stunned = ticks;
         cry(DeepSound.CREATURE_LISTENER_FREEZE, 0.7f);
+        return true;
     }
 
     @Override

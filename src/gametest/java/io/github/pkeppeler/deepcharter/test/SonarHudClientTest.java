@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
 import io.github.pkeppeler.deepcharter.client.pod.SonarScope;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -38,6 +39,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javax.imageio.ImageIO;
@@ -180,6 +182,7 @@ public class SonarHudClientTest implements FabricClientGameTest {
 
             burstsWhenHeld(context, two);
             namesTheAlarmByLayer(context);
+            keepsTheLineOffTheScope(context);
 
             // A pod entity the server's assignment has not reached yet (new after a crossing, or a boarding after the
             // pod's tick) leaves no rider without a role: the visible riders take their places in the passenger list.
@@ -333,6 +336,53 @@ public class SonarHudClientTest implements FabricClientGameTest {
     private static String actionBar(Minecraft client) {
         Component line = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
         return line != null && line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
+    }
+
+    /** On the smallest GUI the scope reaches the row of the line above the item bar: the line goes elsewhere. */
+    private static void keepsTheLineOffTheScope(ClientGameTestContext context) {
+        try {
+            for (int width : new int[] {640, 854}) {
+                context.getInput().resizeWindow(width, 480);
+                context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+                List<String> over = context.computeOnClient(client -> {
+                    Component line = Component.translatable(
+                            "deepcharter.pod.sonar.burst_held", SonarBurstTuning.DEFAULT.stunBlocks());
+                    client.gui.hud.setOverlayMessage(line, false);
+                    List<String> words = List.of(line.getString().split(" "));
+                    HudKeepClear.Rect scope = HudKeepClear.rects(
+                                    client,
+                                    client.getWindow().getGuiScaledWidth(),
+                                    client.getWindow().getGuiScaledHeight())
+                            .stream()
+                            .filter(rect -> rect.what().equals("sonar scope"))
+                            .findFirst()
+                            .orElseThrow();
+                    List<DrawnText.Drawn> rows = DrawnText.frame(
+                                    graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
+                            .text()
+                            .stream()
+                            .filter(drawn -> drawn.text().split(" ").length > 1
+                                    && words.containsAll(List.of(drawn.text().split(" "))))
+                            .toList();
+                    require(!rows.isEmpty(), "the line should be drawn");
+                    return rows.stream()
+                            .filter(drawn -> new HudKeepClear.Rect(
+                                            "line",
+                                            drawn.box().x(),
+                                            drawn.box().y(),
+                                            drawn.box().width(),
+                                            drawn.box().height())
+                                    .overlaps(scope))
+                            .map(DrawnText.Drawn::text)
+                            .toList();
+                });
+                ScopeShot.take(context, "sonar-line-" + width / 2);
+                require(over.isEmpty(), "at " + width / 2 + " wide the line lies over the scope: " + over);
+            }
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(3); // tick-wait: as above
+        }
     }
 
     /** The alarm's line names the crystal in the Lattice and the Drifters above it. */

@@ -20,6 +20,37 @@ ready_for_layer_2_least 45
 ready_for_layer_2_most 75
 # The share by which each upgrade changes haul, reach or survive, at least (the user's, 2026-12-24, #2316).
 payoff_least 0.05
+# What the model states and does not measure, so that payoff_least does not hold it: by name, or with its tier where
+# only that one is.
+# The user decided the first two (2026-12-27, #928: "exempt both"). The rest is what was stated as of 2026-12-27.
+stated damped_head
+stated sonar_burst
+stated brace
+stated coolant 3
+stated console
+stated lights
+stated listener
+stated locator
+stated map_above
+stated map_crew
+stated map_memory
+stated map_outlines
+stated map_xray
+stated return_gauge
+stated scanner
+stated spoil_hopper
+stated suit_air
+stated suit_heat
+stated suit_pressure
+stated bolt_driver
+stated fuel_can
+stated hand_drill
+stated rock_drill
+stated tether
+stated tow_cable
+stated badger restore
+stated hauler restore
+stated prospector restore
 # Minutes of digging that giving up a wreck costs, and the tow and restore bill of one brought home (the user's, 2026-12-24, #2316).
 # Asked in the middle of each layer and of its top and bottom zones. Near a border below layer 1 giving up leaves the range:
 # its price grows smoothly with depth, and what a minute earns jumps there.

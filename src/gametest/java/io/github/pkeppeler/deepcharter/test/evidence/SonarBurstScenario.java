@@ -131,8 +131,14 @@ public class SonarBurstScenario extends EvidenceScenario {
             film(context, SonarBurstTuning.DEFAULT.holdTicks() / TICKS_PER_FRAME / 2);
             context.getInput().releaseKey(SonarKeys.PING);
             until(context, "it is stunned", Listener.Phase.STUNNED);
-            film(context, 10);
+            film(context, 4);
             screenshot(context, "burst-3-stunned");
+            // The smallest GUI, 320 x 240, where the scope reaches the row of the line above the item bar.
+            context.getInput().resizeWindow(640, 480);
+            context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+            resizedStill(context, "burst-4-stunned-at-320");
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(3); // tick-wait: as above
             film(context, 40);
         } finally {
             PodChase.setAutomatic(false);

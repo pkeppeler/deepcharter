@@ -178,12 +178,14 @@ public final class Listeners {
         }
         int looked = 0;
         for (long cell : near) {
-            if (cells.standing.containsKey(cell)
+            Optional<BlockPos> place = cells.places.get(cell);
+            // Most cells have no place, and those are asked nothing more.
+            if ((place != null && place.isEmpty())
+                    || cells.standing.containsKey(cell)
                     || cells.emptyUntil.containsKey(cell)
                     || !ListenerStands.isLoaded(level, cell)) {
                 continue;
             }
-            Optional<BlockPos> place = cells.places.get(cell);
             if (place == null) {
                 if (looked >= tuning.cellsASweep()) {
                     continue;
@@ -374,8 +376,7 @@ public final class Listeners {
         int stunned = 0;
         if (cells != null) {
             for (Listener listener : cells.standing.values()) {
-                if (!listener.isRemoved() && listener.position().closerThan(at, blocks)) {
-                    listener.stun(ticks);
+                if (!listener.isRemoved() && listener.position().closerThan(at, blocks) && listener.stun(ticks)) {
                     stunned++;
                 }
             }

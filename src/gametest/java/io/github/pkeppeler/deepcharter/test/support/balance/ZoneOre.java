@@ -113,7 +113,8 @@ record ZoneOre(
     /**
      * Crystal under a drill and the Listeners it wakes (#928), as a pod that bores straight down through real terrain
      * met them: {@code ListenerStandsTest} measures both, with {@code DEEPCHARTER_LISTENER_DIGS} set. The figures are
-     * of 32 minutes on four grounds a zone (2026-12-27), which woke 8, 3 and 2, and 1, 0 and 2 with a damped head.
+     * of 32 minutes on four grounds a zone (2026-12-27), which woke 8, 2 and 2 in 25, 23 and 26 minutes of drilling.
+     * With a damped head, measured before the last change to where they stand, it was 1, 0 and 2.
      *
      * @param share  the share of the drill's time that is in crystal, with no damped head
      * @param woken  Listeners that a minute of drilling wakes
@@ -123,7 +124,7 @@ record ZoneOre(
         static final Crystal NONE = new Crystal(0, 0, 0);
         /** The Lattice's zones, from the top. */
         private static final List<Crystal> LATTICE =
-                List.of(new Crystal(0.16, 0.32, 0.04), new Crystal(0.46, 0.13, 0), new Crystal(0.11, 0.08, 0.08));
+                List.of(new Crystal(0.16, 0.32, 0.04), new Crystal(0.45, 0.09, 0), new Crystal(0.11, 0.08, 0.08));
 
         static final int LAYER = 5;
 

@@ -532,6 +532,8 @@ public class ListenerTest {
                     expect(helper, !DrifterAlarm.isRinging(room.level, FLOOR), "the alarm is quiet while it stands");
                     PodCharge.hurtCreatures(room.level, beside, 4);
                     expect(helper, listener.phase() == Phase.DUST, "two do, it is %s", listener.phase());
+                    int held = Listeners.stun(room.level, listener.position(), 2, 20);
+                    expect(helper, held == 0, "a burst holds no dust, it counts %s", held);
                     expect(helper, DrifterAlarm.isRinging(room.level, FLOOR), "and the zone's alarm rings");
                 })
                 .thenIdle(BODY.dustTicks() + 5)
@@ -597,6 +599,95 @@ public class ListenerTest {
                                     .map(one ->
                                             one.phase() + " " + one.position().subtract(room.at(0, 0, 0)))
                                     .toList());
+                    DrawSources.removeDecoy(room.level, decoy[0]);
+                })
+                .thenExecute(end(into));
+    }
+
+    /** One that a burst holds counts as what it was: one that walked is one of those awake, one that stood is not. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aStunnedOneCountsAsWhatItWas(GameTestHelper helper) {
+        Room[] into = {null};
+        Vec3[] decoy = {null};
+        int held = 2000;
+        room(helper, 14, PodRegistry.PROSPECTOR, into)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    for (int z : new int[] {-10, -5, 5, 10}) {
+                        room.stand(11, 0, z);
+                    }
+                    // Two that stand are held as they stand: the other two are all that may wake.
+                    for (Listener asleep : room.listeners.subList(0, 2)) {
+                        Listeners.stun(room.level, asleep.position(), 0.5, held);
+                    }
+                    decoy[0] = room.at(-10, 0, 0);
+                    DrawSources.addDecoy(room.level, decoy[0], 40, room.level.getGameTime() + held);
+                })
+                .thenWaitUntil(() -> {
+                    for (Listener free : into[0].listeners.subList(2, 4)) {
+                        expect(
+                                helper,
+                                free.phase() == Phase.WALK || free.phase() == Phase.CUT,
+                                "those that are held as they stand keep nobody asleep, it is %s",
+                                free.phase());
+                    }
+                })
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    for (Listener walker : room.listeners.subList(2, 4)) {
+                        Listeners.stun(room.level, walker.position(), 0.5, held);
+                    }
+                    room.stand(11, 0, 0);
+                })
+                .thenIdle(2 * BODY.wakeEvery() + 40)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    // Under another test's alarm there is room for a third.
+                    if (!DrifterAlarm.isRinging(room.level, FLOOR)) {
+                        expect(
+                                helper,
+                                room.listeners.getLast().phase() == Phase.STAND,
+                                "two that are held as they walk are the two that may be awake, a third is %s",
+                                room.listeners.getLast().phase());
+                    }
+                    DrawSources.removeDecoy(room.level, decoy[0]);
+                })
+                .thenExecute(end(into));
+    }
+
+    /** A pod with nobody aboard in its way stops it: it stands against the hull, never in it, and leaves it whole. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void itStopsAtAnEmptyPodInItsWay(GameTestHelper helper) {
+        Room[] into = {null};
+        Vec3[] decoy = {null};
+        double[] near = {Double.MAX_VALUE};
+        boolean[] inside = {false};
+        GameTestSequence sequence = room(helper, 15, PodRegistry.PROSPECTOR, into)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    room.pilot.player().stopRiding();
+                    room.pilot.teleportTo(room.level, room.at(HALF - 1, 0, HALF - 1), 0f, 0f);
+                    room.hull = room.pod.hull();
+                    room.stand(9, 0, 0);
+                    decoy[0] = room.at(-9, 0, 0);
+                    DrawSources.addDecoy(room.level, decoy[0], 40, room.level.getGameTime() + 1000);
+                });
+        until(sequence, into, Phase.WALK, 120)
+                .thenExecute(() -> into[0].mark = helper.getTick())
+                .thenWaitUntil(() -> {
+                    Room room = into[0];
+                    AABB hull = room.pod.getBoundingBox();
+                    AABB body = room.listener().getBoundingBox();
+                    near[0] =
+                            Math.min(near[0], hull.distanceToSqr(room.listener().position()));
+                    inside[0] |= hull.intersects(body.deflate(0.01));
+                    expect(helper, room.waited() > COMING_TICKS / 2, "it is still on its way");
+                })
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    expect(helper, !inside[0], "it never walks into the hull");
+                    expect(helper, near[0] < 1, "it came up to the hull, %s blocks off", Math.sqrt(near[0]));
+                    expect(helper, room.pod.hull() == room.hull, "and leaves an empty pod whole");
                     DrawSources.removeDecoy(room.level, decoy[0]);
                 })
                 .thenExecute(end(into));

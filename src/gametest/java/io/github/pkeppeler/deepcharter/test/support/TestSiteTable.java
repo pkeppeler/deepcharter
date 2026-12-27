@@ -214,7 +214,7 @@ final class TestSiteTable {
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
         claim("LatticeTest", 5, 1056, 1151, 1056, 1151);
         // One room each, with the chunks round it that it waits for: far enough apart that none counts for the next.
-        row("ListenerTest", 5, 26416, 26463, 128, 14, 30416, 30463);
+        row("ListenerTest", 5, 26416, 26463, 128, 16, 30416, 30463);
         // Grounds of ten chunks a side, as they generate, and the rows of layer 4 over the first.
         row("ListenerStandsTest", 5, 40960, 41119, 256, 4, 33280, 33439);
         claim("ListenerStandsTest", 4, 40960, 41119, 33280, 33439);

@@ -6,8 +6,12 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * What one upgrade changes about what a pod can do (#2316), over a whole layer.
@@ -71,6 +75,24 @@ record Effect(double haul, double reach, double survive) {
 
     String words() {
         return "haul %s, reach %s, survive %s".formatted(percent(haul), percent(reach), percent(survive));
+    }
+
+    /**
+     * What {@link #stated} covers, by name: a thing with all its tiers stated without a tier ({@code scanner}), one
+     * tier alone with it ({@code coolant 3}).
+     */
+    static List<String> allStated() {
+        Map<String, List<Buy>> things =
+                Buy.all().stream().collect(Collectors.groupingBy(buy -> buy.id().replaceFirst(" \\d+$", "")));
+        return things.entrySet().stream()
+                .flatMap(thing ->
+                        thing.getValue().stream().allMatch(buy -> stated(buy).isPresent())
+                                ? Stream.of(thing.getKey())
+                                : thing.getValue().stream()
+                                        .filter(buy -> stated(buy).isPresent())
+                                        .map(Buy::id))
+                .sorted()
+                .toList();
     }
 
     /**

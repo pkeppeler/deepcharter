@@ -4505,7 +4505,7 @@ At most two are awake for each crewed pod within 48 blocks, three under the alar
 | Zone | One wakes every | With a damped head | Share of the drilling that is in crystal |
 |---|---|---|---|
 | Geode Fields | 4 min (8) | 32 min (1) | 16% |
-| Singing Halls | 16 min (2) | never (0) | 46% |
+| Singing Halls | 16 min (2) | never (0) | 45% |
 | Switchboard | 16 min (2) | 16 min (2) | 11% |
 
 Cells of 40 blocks with 4, 3 and 3 at most in 64 were tried on the same walk: one in 8 minutes (4), in 32 (1) and in 16 (2). The aim is one in 4 to 6 minutes in the Geode Fields, so the cells stay at 32 and the most at 12, 4 and 4.

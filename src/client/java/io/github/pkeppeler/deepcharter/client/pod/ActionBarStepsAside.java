@@ -32,8 +32,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Vanilla's line above the item bar, moved while the pod's readout is where it would be drawn (#2557, ADR 0284): the
- * cockpit's plate, or the plain readout without a cockpit. The readout has nowhere to go and the line is up for three
- * seconds, so the line steps aside: up, to the nearest place clear of the HUD, wrapped where it is too wide for it.
+ * cockpit's plate, or the plain readout without a cockpit; or the navigator's sonar scope with its lines (#928), which
+ * reaches the row on a small GUI. They have nowhere to go and the line is up for three seconds, so the line steps
+ * aside: up, to the nearest place clear of the HUD, wrapped where it is too wide for it.
  * Everywhere else vanilla draws it.
  */
 public final class ActionBarStepsAside {
@@ -71,7 +72,7 @@ public final class ActionBarStepsAside {
             int guiHeight,
             List<HudKeepClear.Rect> avoid,
             Optional<HudKeepClear.Rect> chat,
-            HudKeepClear.Rect readout) {}
+            List<HudKeepClear.Rect> covers) {}
 
     /** Where the moved line is drawn: its wrapped rows, the box of their backdrops, and what is filled behind. */
     private record Placed(List<Component> rows, HudKeepClear.Rect box, HudKeepClear.Rect backing) {}
@@ -145,14 +146,17 @@ public final class ActionBarStepsAside {
 
     /**
      * Where {@code line} goes on a GUI {@code guiWidth} x {@code guiHeight}; empty where vanilla's place is clear of
-     * the readout. A moved line stays where it was put while it is up, so it never jumps under the eye: a place is
-     * chosen again only when something comes to cover it.
+     * the readout and the scope. A moved line stays where it was put while it is up, so it never jumps under the eye: a
+     * place is chosen again only when something comes to cover it.
      */
     private static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight, Component line) {
-        // The readout first: with none, which is every line on foot, there is nothing more to work out.
-        Optional<HudKeepClear.Rect> readout =
-                CockpitHud.plate(client, guiWidth, guiHeight).or(() -> PodStatusHud.box(client, guiWidth, guiHeight));
-        if (readout.isEmpty()) {
+        // These first: with neither, which is every line on foot, there is nothing more to work out.
+        List<HudKeepClear.Rect> covers = new ArrayList<>();
+        CockpitHud.plate(client, guiWidth, guiHeight)
+                .or(() -> PodStatusHud.box(client, guiWidth, guiHeight))
+                .ifPresent(covers::add);
+        SonarHud.box(client, guiHeight).ifPresent(covers::add);
+        if (covers.isEmpty()) {
             held = null;
             return Optional.empty();
         }
@@ -162,12 +166,13 @@ public final class ActionBarStepsAside {
                 guiHeight - TEXT_ABOVE - BACKDROP,
                 client.font.width(line) + 2 * BACKDROP,
                 rowPitch(client.font));
+        boolean covered = covers.stream().anyMatch(own::overlaps);
         Held kept = held;
         boolean same = kept != null
                 && kept.guiWidth() == guiWidth
                 && kept.guiHeight() == guiHeight
                 && kept.line().equals(line);
-        if (!same && !own.overlaps(readout.get())) {
+        if (!same && !covered) {
             held = null;
             return Optional.empty();
         }
@@ -178,14 +183,14 @@ public final class ActionBarStepsAside {
             return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), chat, avoid));
         }
         held = null;
-        if (!own.overlaps(readout.get())) {
+        if (!covered) {
             return Optional.empty();
         }
-        Search search = new Search(line, guiWidth, guiHeight, List.copyOf(avoid), chat, readout.get());
+        Search search = new Search(line, guiWidth, guiHeight, List.copyOf(avoid), chat, covers);
         if (search.equals(nowhere)) {
             return Optional.empty();
         }
-        Optional<Placed> found = chosen(client, line, avoid, chat, readout.get(), guiWidth, guiHeight, own.bottom());
+        Optional<Placed> found = chosen(client, line, avoid, chat, covers, guiWidth, guiHeight, own.bottom());
         nowhere = found.isEmpty() ? search : null;
         found.ifPresent(placed -> held = new Held(line, guiWidth, guiHeight, placed, over(placed.box(), avoid)));
         return found.map(placed -> backed(client, guiWidth, guiHeight, placed, chat, avoid));
@@ -199,14 +204,14 @@ public final class ActionBarStepsAside {
     /**
      * The best place there is: clear of the HUD and chat; else clear of the HUD, over chat; else, on a small GUI full
      * of popups and panels, clear of what the pilot flies by alone, which the line may then lie over for its three
-     * seconds. Never back over the readout.
+     * seconds. Never back over {@code covers}, what it stepped aside from.
      */
     private static Optional<Placed> chosen(
             Minecraft client,
             Component line,
             List<HudKeepClear.Rect> avoid,
             Optional<HudKeepClear.Rect> chat,
-            HudKeepClear.Rect readout,
+            List<HudKeepClear.Rect> covers,
             int guiWidth,
             int guiHeight,
             int lowest) {
@@ -223,7 +228,7 @@ public final class ActionBarStepsAside {
             return overChat;
         }
         List<HudKeepClear.Rect> flownBy = new ArrayList<>(CockpitHud.covers(client, guiWidth, guiHeight));
-        flownBy.add(readout);
+        flownBy.addAll(covers);
         return best(client.font, line, flownBy, guiWidth, lowest);
     }
 

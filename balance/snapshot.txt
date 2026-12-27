@@ -245,7 +245,7 @@ answer payoff drill 1: in layer 1, haul +9.6%, reach 0%, survive -4.7%, in a cre
 answer payoff drill 2: in layer 2, haul +10%, reach 0%, survive -0.4%, in a crew of 4 +5.5% at most
 answer payoff drill 3: in layer 2, haul +6.0%, reach 0%, survive 0%, in a crew of 4 +3.6% at most
 answer payoff drill 4: in layer 4, haul +9.2%, reach 0%, survive 0%, in a crew of 4 +9.2% at most
-answer payoff drill 5: in layer 5, haul +184%, reach 0%, survive -25%, in a crew of 4 +184% at most
+answer payoff drill 5: in layer 5, haul +184%, reach 0%, survive -24%, in a crew of 4 +184% at most
 answer payoff fuel_tank 1: in layer 1, haul +13%, reach +30%, survive -8.3%, in a crew of 4 +30% at most
 answer payoff fuel_tank 2: in layer 1, haul -0.1%, reach +31%, survive 0%, in a crew of 4 +31% at most
 answer payoff fuel_tank 3: in layer 3, haul -0.5%, reach +47%, survive 0%, in a crew of 4 +47% at most

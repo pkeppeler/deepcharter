@@ -517,6 +517,26 @@ public final class Questions {
         return problems;
     }
 
+    /**
+     * Where what the model states and does not measure is not what {@code balance/limits.txt} lists: nothing holds such
+     * a thing to {@code payoff_least}, so one more takes the user's word.
+     */
+    public static List<String> statedAndNotListed() {
+        List<String> listed = Limits.stated();
+        List<String> stated = Effect.allStated();
+        List<String> problems = new ArrayList<>();
+        stated.stream()
+                .filter(what -> !listed.contains(what))
+                .forEach(what ->
+                        problems.add(what + " is stated and not measured, and balance/limits.txt has no 'stated " + what
+                                + "' line: measure it, or ask the user"));
+        listed.stream()
+                .filter(what -> !stated.contains(what))
+                .forEach(what -> problems.add("balance/limits.txt lists '" + what
+                        + "' as stated, and the model does not: take the line out"));
+        return problems;
+    }
+
     /** As {@link #problems(Map, Map)}, with the misses that {@code balance/limits.txt} knows. */
     public List<String> problems() {
         return problems(misses(), Limits.misses());

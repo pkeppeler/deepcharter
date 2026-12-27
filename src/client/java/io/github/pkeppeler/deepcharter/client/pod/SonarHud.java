@@ -132,15 +132,17 @@ public final class SonarHud {
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        Optional<Frame> frame = frame(client);
-        if (client.gui.screen() == null && !client.gui.hud.isHidden() && frame.isPresent()) {
-            into.add(box(
-                    client.font,
-                    SonarLook.current(),
-                    guiHeight,
-                    Listener.of(frame.get().pod()),
-                    frame.get().pod()));
+        box(client, guiHeight).ifPresent(into::add);
+    }
+
+    /** The box of the scope as it is drawn now; empty while it is not. */
+    static Optional<HudKeepClear.Rect> box(Minecraft client, int guiHeight) {
+        if (client.gui.screen() != null || client.gui.hud.isHidden()) {
+            return Optional.empty();
         }
+        return frame(client)
+                .map(Frame::pod)
+                .map(pod -> box(client.font, SonarLook.current(), guiHeight, Listener.of(pod), pod));
     }
 
     /**
