@@ -22,9 +22,16 @@ public final class Subjects {
      * it passed) and succeeds. Call it from the test method. The wait is a {@link FarChunks.Deadline}, not a count of
      * ticks: a test ticks only once its own chunks do, and an idle server runs 20 ticks in a few milliseconds, so a
      * subject can start long after its reader (#2623).
+     *
+     * @throws IllegalStateException if the test's {@code maxTicks} is below {@link #MAX_TICKS}: it would end the wait
      */
     public static void whenDone(
             GameTestHelper helper, AtomicReference<@Nullable GameTestInfo> subject, Consumer<String> verdict) {
+        int maxTicks = MockPlayers.testInfo(helper).getTimeoutTicks();
+        if (maxTicks < MAX_TICKS) {
+            throw new IllegalStateException("A test that waits for a subject needs maxTicks = Subjects.MAX_TICKS ("
+                    + MAX_TICKS + ") or more; this one has " + maxTicks);
+        }
         FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
             @Nullable GameTestInfo info = subject.get();
