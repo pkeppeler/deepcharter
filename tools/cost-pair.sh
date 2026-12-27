@@ -15,8 +15,8 @@
 # The full-list runs (#2516): the absolute ceiling is judged on runs that started every world alone (cost_pair.py's
 # header says why, and how many). So after pairs of a short list come the runs of the branch that the judge says are
 # missing, over every band's window and floor and the reference, about 10 minutes each, into <dir>/full.tsv. It says
-# none when the pairs are such runs and no band is new, or when the pairs cannot be judged anyway. They run in a worktree of the branch sha,
-# so a HEAD that moved meanwhile changes nothing. A LOADED one is dropped and taken again like a pair.
+# none when the pairs are such runs and no band is new, or when the pairs cannot be judged anyway. They run in a worktree
+# of the branch sha, so a HEAD that moved meanwhile changes nothing. A LOADED one is dropped and taken again like a pair.
 #
 # Worlds: none means the window and floor of each band the change can reach, and always the reference (tall_layer and its
 # floor), in both trees. The reference feeds the absolute ceiling and a new band's bar, and its ratio is printed for every
@@ -420,7 +420,8 @@ for ((pair = done_pairs + 1; pair <= pairs; pair++)); do
     echo "[cost-pair] pair $pair had a LOADED run: its readings are cut and it runs again"
   done
 done
-# The full-list runs the ceiling and a new band's bar lack. Pairs that cannot be judged print no number: the judge below says why.
+# The full-list runs the ceiling and a new band's bar lack. Pairs that cannot be judged print no number:
+# the judge below says why.
 judge=("$out/base.tsv" "$out/branch.tsv" "$out/reach" "$out/full.tsv" ${new_bands[@]+"${new_bands[@]}"})
 ask() { missing=$("$here/tools/py" "$here/tools/cost_pair.py" --missing "${judge[@]}") || missing=0; }
 ask
