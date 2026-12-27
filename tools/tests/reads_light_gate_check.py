@@ -182,7 +182,6 @@ VIOLATIONS = {
 }
 
 
-
 def numbered(files: dict[str, str], number: int) -> dict[str, str]:
     """A violation's files under a name of its own, so one tree holds them all: the gate reports every problem of a run."""
     return {name.replace("Caller", f"Caller{number}"): body.replace("class Caller", f"class Caller{number}").replace("interface Caller", f"interface Caller{number}")

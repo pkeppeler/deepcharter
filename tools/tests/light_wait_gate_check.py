@@ -214,6 +214,13 @@ CALLS = {
         5,
         "lit, which reads getBrightness",
     ),
+    "an instance helper beside a static one of its name": (
+        "arena.seen(pos);",
+        "static class Poll {\n        static void seen(BlockPos pos) {\n            level.getBrightness(layer, pos);\n        }\n    }\n\n"
+        "    record Arena() {\n        void seen(BlockPos pos) {\n            level.getBrightness(layer, pos);\n        }\n    }",
+        5,
+        "seen, which reads getBrightness",
+    ),
     "a helper called through the class name": (
         "LightsTest.dim(pos);",
         "private static void dim(BlockPos pos) {\n        level.getBrightness(layer, pos);\n    }",
