@@ -20,7 +20,7 @@ Code lives under `io.github.pkeppeler.deepcharter`. Detail beyond this file:
 - Fast test command (server GameTests): `./gradlew runGameTest`
 - A change to `gradle/*.kts`, `build.gradle.kts` or `settings.gradle.kts` runs `./gradlew check -x runGameTest` twice with the configuration cache on (no `--no-configuration-cache`: the first run stores the entry, the second reuses it), because CI uses it and a task action that captures a script-level `val` fails only there. The pre-push hook's compile step already runs with it on.
 - One server GameTest, or a prefix: `tools/gametest.sh '<test_id or prefix*>'`
-- Server suite in reverse name order (leak check): `./gradlew runGameTest -PgametestOrder=reverse`
+- Server suite in reverse name order (leak check): `./gradlew runGameTest -PgametestOrder=reverse`; for a filter, `tools/gametest.sh --reverse '<prefix*>'` (only the classes reverse, not the tests in one)
 - One server shard as CI runs it: `./gradlew runGameTest -PgametestShard=<i>/<BUILD_SHARDS>` (weights in `gradle/server-test-weights.txt`; [tests.md](tests.md)). It composes with `-PgametestOrder=reverse`.
 - One client test class: `tools/gametest.sh --client <filter>` or `./gradlew runClientGameTest -PclientTests=<filter>`
 - Whole client suite (opens a window; the Mac runs at most two clients): `./gradlew runClientGameTest`
