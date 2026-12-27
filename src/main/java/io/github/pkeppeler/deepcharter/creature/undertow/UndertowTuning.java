@@ -8,8 +8,8 @@ package io.github.pkeppeler.deepcharter.creature.undertow;
  * @param sleepTicks  ticks with nobody of a crew there after which it sleeps again
  * @param stirTicks   ticks from waking to the first circle: the warning, in which it does nothing
  * @param circleTicks ticks it circles between two draws
- * @param vainTicks   ticks with no pod for its water to carry, circling and drawing, after which it gives up the pod it
- *     swims round for one that it can reach
+ * @param vainTicks   ticks of circling and drawing in vain after which it gives up the pod it swims round for one that
+ *     it can reach
  * @param sinkTicks   ticks it sinks for once it is driven down
  * @param body        how big it is and how it swims
  * @param draw        how it breathes the water in

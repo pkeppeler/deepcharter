@@ -28,10 +28,8 @@ final class UndertowBody {
     private static final double WINDING = 0.13;
 
     private static final int WINDINGS = 5;
-    /** Rows it rises and falls by as it goes round. */
-    static final double SWELL = 3;
-    /** Ways it looks from a pod for a place to lie. */
-    private static final int BEARINGS = 16;
+    /** Places on a circle at which it looks for one to lie: 4 blocks apart. */
+    private static final int BEARINGS = 32;
 
     private final UndertowTuning.Body tuning = UndertowTuning.DEFAULT.body();
     private final int low;
@@ -73,23 +71,21 @@ final class UndertowBody {
     }
 
     private Vec3 onCircle(double at) {
-        // It rises and falls as it goes, so that two pings do not find it on one row, and it winds.
-        double y = Mth.clamp(centre.y + SWELL * Math.sin(at * 2), low, high);
-        double out = radius * (1 + WINDING * Math.sin(at * WINDINGS));
-        return new Vec3(centre.x + out * Math.cos(at), y, centre.z + out * Math.sin(at));
+        return onCircle(centre, radius, at);
     }
 
-    /** Places all round {@code pod} where its circle would take it: between how far in and how far out it winds. */
-    List<Vec3> placesRound(Vec3 pod) {
-        double y = Mth.clamp(pod.y, low, high);
-        List<Vec3> places = new ArrayList<>();
-        for (double out : new double[] {tuning.circle(), tuning.circle() * (1 - WINDING)}) {
-            for (int i = 0; i < BEARINGS; i++) {
-                double at = 2 * Math.PI * i / BEARINGS;
-                places.add(new Vec3(pod.x + out * Math.cos(at), y, pod.z + out * Math.sin(at)));
-            }
-        }
-        return places;
+    private Vec3 onCircle(Vec3 middle, double wide, double at) {
+        // It rises and falls as it goes, so that two pings do not find it on one row, and it winds.
+        double y = Mth.clamp(middle.y + 3 * Math.sin(at * 2), low, high);
+        double out = wide * (1 + WINDING * Math.sin(at * WINDINGS));
+        return new Vec3(middle.x + out * Math.cos(at), y, middle.z + out * Math.sin(at));
+    }
+
+    /** Places all along the circle that it would swim round {@code pod}. */
+    List<Vec3> circleRound(Vec3 pod) {
+        return IntStream.range(0, BEARINGS)
+                .mapToObj(i -> onCircle(pod, tuning.circle(), 2 * Math.PI * i / BEARINGS))
+                .toList();
     }
 
     /** One tick of its circle round {@code crew}: out of a coil, or after a throw, it swims back out to it. */

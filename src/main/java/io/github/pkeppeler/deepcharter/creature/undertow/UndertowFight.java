@@ -65,6 +65,11 @@ final class UndertowFight {
     private static final int FLOW_TICKS = 5;
     /** Ticks a draw goes on with nothing in it to carry. */
     private static final int IDLE_DRAW_TICKS = 60;
+    /**
+     * Ticks in vain that a tick of pulling at a pod makes good. Not all of them: a drill lets go for a moment between
+     * two slabs, and that is no catch.
+     */
+    private static final int PULL_PAYS = 6;
     /** Ticks it lies on a decoy before the decoy is silent. */
     private static final int LURE_TICKS = 160;
     /** Ticks between two lines that say why it only circles: rock hides every pod. The first comes after a sixth. */
@@ -128,7 +133,7 @@ final class UndertowFight {
     /** Where the water goes to, or comes from. */
     private Vec3 mouth = Vec3.ZERO;
 
-    /** Ticks it has circled and drawn since its water last had a pod to carry. */
+    /** Ticks it has circled and drawn in vain: each tick in which its water carries a pod takes some off. */
     private int vain;
     /** The pod it swims round. */
     private @Nullable UUID hunted;
@@ -249,6 +254,7 @@ final class UndertowFight {
         if (empty > 0) {
             // They have come back, or the server has: it warns again before it does anything.
             empty = 0;
+            givenUp = Set.of();
             begin(Phase.STIRS);
             UndertowSound.stir(level, Vec3.atCenterOf(lair));
         }
@@ -290,10 +296,7 @@ final class UndertowFight {
                     tellAboard(crew, pods, line("circles"));
                 }
             }
-            case DRAWS -> {
-                draw(level, crew, pods, signs);
-                vain = idle == 0 ? 0 : vain + 1;
-            }
+            case DRAWS -> draw(level, crew, pods, signs);
             case COILS -> squeeze(level, crew, signs);
             case LURED -> {
                 if (since >= LURE_TICKS || lure == null || !DrawSources.isSounding(level, lure)) {
@@ -327,37 +330,46 @@ final class UndertowFight {
     }
 
     /**
-     * It has swum round one pod in vain, behind rock or at its drill. True when it gives that one up for another that
-     * its water can reach: it then circles as long as before any draw. With none in reach it swims on as it does round
-     * a lone pod, and looks again soon.
+     * It has swum round one pod in vain: behind rock, at its drill, or gone at each draw. True when it gives that one
+     * up for another that its water can reach: it then circles as long as before any draw. With no other in reach it
+     * swims on as it does round a lone pod, and looks again soon.
      */
     private boolean turns(ServerLevel level, List<PodEntity> pods) {
-        Set<UUID> hidden = outOfReach(level, pods);
-        if (lure != null || hidden.size() == pods.size() || !hidden.contains(hunted)) {
-            vain = UndertowTuning.DEFAULT.circleTicks();
+        vain = UndertowTuning.DEFAULT.circleTicks();
+        if (lure != null || hunted == null) {
             return false;
         }
-        givenUp = hidden;
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        Set<UUID> vainly = outOfReach(blocks, pods);
+        if (!vainly.contains(hunted)) {
+            // In reach, and still never caught: only one that it has not given up before is a better hunt.
+            vainly.addAll(givenUp);
+            vainly.add(hunted);
+            vainly.retainAll(pods.stream().map(Entity::getUUID).toList());
+        }
+        if (vainly.size() == pods.size()) {
+            return false;
+        }
+        givenUp = vainly;
         vain = 0;
         begin(Phase.CIRCLES);
         return true;
     }
 
-    /** The pods its water could not carry wherever it lay down round them. */
-    private Set<UUID> outOfReach(ServerLevel level, List<PodEntity> pods) {
-        LoadedBlocks blocks = new LoadedBlocks(level);
+    private Set<UUID> outOfReach(LoadedBlocks blocks, List<PodEntity> pods) {
         return pods.stream()
                 .filter(pod -> !canReach(blocks, pod))
                 .map(Entity::getUUID)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(HashSet::new));
     }
 
+    /** Whether it could lie down somewhere on its circle round {@code pod} and carry it from there. */
     private boolean canReach(LoadedBlocks blocks, PodEntity pod) {
         Vec3 middle = pod.getBoundingBox().getCenter();
         return !pod.drilling()
                 && isInWater(pod)
-                && body.placesRound(middle).stream()
-                        .map(place -> onFloor(blocks, place, UndertowBody.SWELL))
+                && body.circleRound(middle).stream()
+                        .map(place -> onFloor(blocks, place, 0))
                         .anyMatch(lying -> lying.distanceTo(middle)
                                         < UndertowTuning.DEFAULT.draw().reach()
                                 && isOpen(blocks, lying, middle));
@@ -488,6 +500,7 @@ final class UndertowFight {
         UndertowTuning.Draw tuning = UndertowTuning.DEFAULT.draw();
         LoadedBlocks blocks = new LoadedBlocks(level);
         idle++;
+        vain++;
         for (PodEntity pod : pods) {
             if (!isInReach(pod)) {
                 continue;
@@ -506,6 +519,7 @@ final class UndertowFight {
                 take(level, pod);
                 return;
             }
+            vain = Math.max(0, vain - PULL_PAYS);
             if (carry(level, pod, flow)) {
                 // It sees the mouth over the lip of a hollow, such as a charge's: the water lifts it out as it falls.
                 carry(level, pod, new Vec3(0, LIFT, 0));

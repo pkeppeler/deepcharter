@@ -1339,18 +1339,118 @@ public class UndertowTest {
                 new Vec3(face + 2.5, 0, 0.5),
                 new Vec3(14.5, 0, 12.5),
                 2,
+                (pool, pilot, pod) -> drillWest(helper, pool, pilot, pod, face));
+    }
+
+    /** Keeps {@code pod} drilling west at the rock that begins at {@code face}. */
+    private static void drillWest(GameTestHelper helper, UndertowPool pool, MockPlayer pilot, PodEntity pod, int face) {
+        expect(helper, does(pod) != Does.COILS, "its drill holds the first pod");
+        if (pool.ticks() == 1) {
+            pod.setYRot(90f);
+            pilot.setInput(Inputs.FORWARD);
+        }
+        // Back from each slab it has bored, with the rock whole again: the hall is not as long as the test.
+        if (pod.getX() < pool.at(face, 0).x) {
+            pod.setPos(pod.position().add(3, 0, 0));
+            pool.rock(face - 5, 0, -1, face, 2, 1);
+        }
+    }
+
+    /** A drill at a wall in open water is given up too, though the Undertow finds room to lie down and draws at it. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itGivesUpAPodThatDrillsInTheOpen(GameTestHelper helper) {
+        int face = -22;
+        givesUp(
+                helper,
+                33,
+                "Face",
+                pool -> {
+                    pool.pillar(-UndertowPool.HALF, -UndertowPool.HALF, face, UndertowPool.HALF);
+                    pool.pillar(4, -UndertowPool.HALF, 8, UndertowPool.HALF);
+                },
+                new Vec3(face + 2.5, 0, 0.5),
+                new Vec3(18.5, 0, 0.5),
+                2,
+                (pool, pilot, pod) -> drillWest(helper, pool, pilot, pod, face));
+    }
+
+    /** So is one that slips behind rock at each draw and comes out again as it circles. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itGivesUpAPodThatHidesAtEachDraw(GameTestHelper helper) {
+        Vec3 out = new Vec3(-20.5, 0, 0.5);
+        givesUp(
+                helper,
+                32,
+                "Duck",
+                pool -> {
+                    pool.pillar(-25, 8, -15, 16);
+                    pool.water(-22, 0, 11, -19, 3, 14);
+                    pool.pillar(4, -UndertowPool.HALF, 8, UndertowPool.HALF);
+                },
+                out,
+                new Vec3(18.5, 0, 0.5),
+                1,
                 (pool, pilot, pod) -> {
-                    expect(helper, does(pod) != Does.COILS, "its drill holds the first pod");
-                    if (pool.ticks() == 1) {
-                        pod.setYRot(90f);
-                        pilot.setInput(Inputs.FORWARD);
+                    expect(helper, does(pod) != Does.COILS, "it hides in time");
+                    Vec3 to = pool.mouth().isPresent() ? new Vec3(-20, 0, 13) : out;
+                    pod.setPos(pool.at(to.x, to.z));
+                });
+    }
+
+    /**
+     * What it gave up is not safe for good: when the other hides in its turn and the first comes out, it turns back.
+     * Who is on foot is told nothing of it: they have no pod to hide.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itTurnsBackToAPodThatComesOut(GameTestHelper helper) {
+        PodEntity[] pods = {null, null};
+        MockPlayer[] people = {null, null, null};
+        int[] turns = {0};
+        int deep = UndertowPool.BED - 1;
+        UndertowPool.start(
+                helper,
+                31,
+                pool -> {
+                    pool.pillar(-9, -UndertowPool.HALF, 9, UndertowPool.HALF);
+                    pool.water(-21, -deep, -1, -19, -1, 1);
+                    pool.water(19, -deep, -1, 21, -1, 1);
+                    for (int i = 0; i < 2; i++) {
+                        people[i] = pool.person("UndertowBack" + i, 0, 0);
+                        pods[i] = pool.pod(PodRegistry.POD, 0, 0, people[i]);
                     }
-                    // Back from each slab it has bored, with the rock whole again: the hall is not as long as the test.
-                    if (pod.getX() < pool.at(face, 0).x) {
-                        pod.setPos(pod.position().add(3, 0, 0));
-                        pool.rock(face - 5, 0, -1, face, 2, 1);
+                    people[2] = pool.person("UndertowBackFoot", -14, 20);
+                    comesOut(pool, pods, 1);
+                    pool.wake();
+                },
+                pool -> {
+                    expect(helper, pool.ticks() < LONGEST, "it should have turned back by now, turned %s", turns[0]);
+                    int open = 1 - turns[0] % 2;
+                    Does hidden = does(pods[1 - open]);
+                    expect(
+                            helper,
+                            hidden != Does.PULLS && hidden != Does.COILS,
+                            "rock shelters the pod that hides, it %s",
+                            hidden);
+                    if (does(pods[open]) != Does.PULLS) {
+                        return;
+                    }
+                    // The next in the open is the one that hid until now.
+                    turns[0]++;
+                    comesOut(pool, pods, 1 - open);
+                    if (turns[0] == 3) {
+                        expect(helper, timesTold(people[0], "undertow_turns") >= 2, "whoever is in a pod is told");
+                        expect(helper, !told(people[2], "undertow_turns"), "whoever is on foot is not");
+                        pool.succeed();
                     }
                 });
+    }
+
+    /** Pod {@code open} is in the open of its own pocket, and the other down the bore of its own. */
+    private static void comesOut(UndertowPool pool, PodEntity[] pods, int open) {
+        for (int i = 0; i < pods.length; i++) {
+            double x = i == 0 ? -19.5 : 20.5;
+            pods[i].setPos(i == open ? pool.at(x, 9.5) : pool.at(x, 0.5).add(0, 1 - UndertowPool.BED, 0));
+        }
     }
 
     /** With every pod in rock there is none to turn to: it swims on, says why, and draws none of them. */
