@@ -107,7 +107,7 @@ public final class UnvisitedWrecks {
                             site.origin(),
                             site.height(),
                             finished,
-                            finished.isEmpty() && SiteChunks.isReading(level, chunk));
+                            finished.isEmpty() && !SiteChunks.isUnreadable(level, chunk));
                 })
                 .toList();
     }
