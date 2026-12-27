@@ -12,12 +12,14 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,6 +60,9 @@ public final class MockPlayers {
     /** Where a helper-joined mock stands, relative to the test structure. */
     public static final Vec3 STRUCTURE_SPAWN = new Vec3(1.5, 1, 1.5);
 
+    private static final Identifier FINISHED_LEAVE =
+            Identifier.fromNamespaceAndPath("deepcharter-test", "finished_tests_players_leave");
+
     private static final List<MockPlayer> ACTIVE = new ArrayList<>();
     /** The test each mock was joined for, by the player's id; kept when the mock leaves. Server thread only. */
     private static final Map<UUID, GameTestInfo> JOINED_FOR = new HashMap<>();
@@ -65,6 +70,16 @@ public final class MockPlayers {
     private static boolean tickListsStale;
 
     static {
+        // Before the mod's own end-of-tick listeners: a finished test's hire who still stands in town would be issued a
+        // Mole there, which nobody takes away (#2611).
+        ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(FINISHED_LEAVE, Event.DEFAULT_PHASE);
+        ServerTickEvents.END_SERVER_TICK.register(FINISHED_LEAVE, server -> {
+            for (MockPlayer mock : List.copyOf(ACTIVE)) {
+                if (mock.server() == server) {
+                    mock.leaveIfFinished();
+                }
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (MockPlayer mock : List.copyOf(ACTIVE)) {
                 if (mock.server() == server) {
@@ -212,6 +227,19 @@ public final class MockPlayers {
     /** The test the player with this id was joined for last, also after they left; null for one joined without a test. */
     static @Nullable GameTestInfo testOf(UUID player) {
         return JOINED_FOR.get(player);
+    }
+
+    /**
+     * Sends every player of this test back to its structure. A hire who stands in town at the end of a tick is issued a
+     * Mole into the shared bay (#2611): a test that is done with the town calls this in the tick that brought them.
+     */
+    public static void backToStructure(GameTestHelper helper) {
+        GameTestInfo info = testInfo(helper);
+        for (MockPlayer mock : List.copyOf(ACTIVE)) {
+            if (testOf(mock.player().getUUID()) == info) {
+                mock.teleportTo(helper.getLevel(), helper.absoluteVec(STRUCTURE_SPAWN), 0f, 0f);
+            }
+        }
     }
 
     static void forget(MockPlayer mock) {

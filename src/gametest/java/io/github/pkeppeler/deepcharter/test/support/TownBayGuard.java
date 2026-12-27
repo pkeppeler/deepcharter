@@ -11,11 +11,9 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.Event;
@@ -25,110 +23,174 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestServer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** WIP: log-only. */
+/**
+ * Fails the server GameTest that holds a place of the town's hangar bay it may not (#2611). The world has one bay with
+ * about nine places. A test that fills them fails others, with a message that blames the game (#2578, #2610).
+ *
+ * <p>It looks at the end of every server tick, after {@code MoleIssue} has handed out its Moles, and has two rules:
+ * <ul>
+ *   <li>a pod in the bay fails its test, unless {@link TownBayEnvironments} lets that test keep one. A pod placed and
+ *       freed within the tick is never seen;</li>
+ *   <li>a pod whose test has finished fails that test, whatever its environment, and is taken away, so the tests after
+ *       it find the place free.</li>
+ * </ul>
+ *
+ * <p>A pod is its test's when it was added to the world while the test ticked. A Mole the hangar issued at the end of a
+ * tick is the test's that joined its owner. One that is neither stops the run, as {@link WorldDataGuard} does, because
+ * no test can be named. The founding Mole belongs to the bay and is left alone, also once it is issued. In a bay that
+ * is not loaded there is no pod to find, and looking loads nothing.
+ */
 public final class TownBayGuard implements ModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger(TownBayGuard.class);
-    private static final Identifier LAST = Identifier.fromNamespaceAndPath("deepcharter-test", "town_bay_guard");
 
-    private record Issue(String player) {}
+    private static final Identifier AFTER_THE_ISSUE =
+            Identifier.fromNamespaceAndPath("deepcharter-test", "town_bay_guard");
 
-    private static final Map<UUID, GameTestInfo> MADE_BY = new HashMap<>();
-    private static final Map<UUID, Issue> ISSUED = new HashMap<>();
-    private static final Set<String> SAID = new HashSet<>();
-    private static final Map<String, Integer> TICKS = new HashMap<>();
+    /** The test each pod was added by or issued for, by the pod's id. Server thread only, like the rest. */
+    private static final Map<UUID, GameTestInfo> TESTS = new HashMap<>();
+
+    /** The player the hangar issued each of these pods to at the end of a tick, by the pod's id. */
+    private static final Map<UUID, String> ISSUED_TO = new HashMap<>();
+
+    /** The test that ticks now. */
     private static @Nullable GameTestInfo ticking;
-    private static long nanos;
-    private static long ticks;
 
     @Override
     public void onInitialize() {
-        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            GameTestInfo test = ticking;
-            if (test != null && entity instanceof PodEntity) {
-                MADE_BY.putIfAbsent(entity.getUUID(), test);
-            }
-        });
-        HangarEvents.ISSUED.register((server, owner, pod) -> {
-            if (ticking == null) {
-                ISSUED.put(pod.getUUID(), new Issue(owner.getName().getString()));
-                GameTestInfo test = MockPlayers.testOf(owner.getUUID());
-                if (test != null) {
-                    MADE_BY.putIfAbsent(pod.getUUID(), test);
-                }
-            }
-        });
-        ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, LAST);
-        ServerTickEvents.END_SERVER_TICK.register(LAST, server -> {
-            if (server instanceof GameTestServer) {
-                long start = System.nanoTime();
-                check(server);
-                nanos += System.nanoTime() - start;
-                ticks++;
-            }
-        });
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            LOGGER.info("[town-bay] cost {} ns a tick over {} ticks", nanos / Math.max(1, ticks), ticks);
-            TICKS.forEach((what, n) -> LOGGER.info("[town-bay] total {} ticks: {}", n, what));
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> added(entity));
+        HangarEvents.ISSUED.register((server, owner, pod) -> issued(owner, pod));
+        ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_THE_ISSUE);
+        ServerTickEvents.END_SERVER_TICK.register(AFTER_THE_ISSUE, TownBayGuard::check);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            TESTS.clear();
+            ISSUED_TO.clear();
         });
     }
 
+    /** Starts tracing pods to {@code info}; {@code GameTestInfoMixin} calls it as the test's tick begins. */
     public static void enter(GameTestInfo info) {
         ticking = info;
     }
 
+    /** Stops tracing pods; called as the test's tick returns. */
     public static void exit() {
         ticking = null;
     }
 
-    private static void check(MinecraftServer server) {
-        Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
-        if (anchor.isEmpty()) {
+    private static void added(Entity entity) {
+        GameTestInfo test = ticking;
+        if (test != null && entity instanceof PodEntity) {
+            // The first one: a pod that unloads and loads again stays its test's.
+            TESTS.putIfAbsent(entity.getUUID(), test);
+        }
+    }
+
+    private static void issued(ServerPlayer owner, PodEntity pod) {
+        if (ticking != null) {
+            // The test issued it itself, and added() has it.
             return;
         }
-        AABB near = new AABB(anchor.get()).inflate(HangarTuning.DEFAULT.bayRadius() + 4);
+        ISSUED_TO.put(pod.getUUID(), owner.getName().getString());
+        GameTestInfo test = MockPlayers.testOf(owner.getUUID());
+        if (test != null) {
+            TESTS.put(pod.getUUID(), test);
+        }
+    }
+
+    private static void check(MinecraftServer server) {
+        Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
+        if (!(server instanceof GameTestServer) || anchor.isEmpty()) {
+            return;
+        }
+        // Wider than the bay by more than its edge; inBay has the bay's own bounds.
+        AABB around = new AABB(anchor.get()).inflate(HangarTuning.DEFAULT.bayRadius() + 4);
         List<PodEntity> pods =
-                server.overworld().getEntitiesOfClass(PodEntity.class, near, pod -> Hangar.inBay(server, pod));
-        Optional<UUID> derelict =
+                server.overworld().getEntitiesOfClass(PodEntity.class, around, pod -> Hangar.inBay(server, pod));
+        if (pods.isEmpty()) {
+            return;
+        }
+        Optional<UUID> founding =
                 HangarData.readable(server).flatMap(data -> data.state().derelict());
         for (PodEntity pod : pods) {
-            if (derelict.equals(Optional.of(pod.getUUID()))) {
-                continue;
-            }
-            GameTestInfo test = MADE_BY.get(pod.getUUID());
-            Issue issue = ISSUED.get(pod.getUUID());
-            String owner = PodComponents.registration(pod)
-                    .flatMap(reg -> Charters.readableFind(server, reg.owner()))
-                    .map(Charter::name)
-                    .orElse("nobody");
-            String what = (test == null
-                            ? "NOBODY"
-                            : (test.isDone() ? (test.hasFailed() ? "FAILED " : "LEFT ") : "KEEPS ") + test.id()
-                                    + " env "
-                                    + test.getTestHolder()
-                                            .value()
-                                            .batch()
-                                            .unwrapKey()
-                                            .orElseThrow()
-                                            .identifier())
-                    + " issued " + (issue == null ? "-" : issue.player());
-            TICKS.merge(what, 1, Integer::sum);
-            if (SAID.add(what + pod.getUUID())) {
-                LOGGER.info(
-                        "[town-bay] {} | {} {} at {} owner {} test tick {}",
-                        what,
-                        pod.chassis(),
-                        pod.getUUID(),
-                        pod.position(),
-                        owner,
-                        test == null ? -1 : test.getTick());
+            if (!founding.equals(Optional.of(pod.getUUID()))) {
+                judge(server, pod);
             }
         }
+    }
+
+    private static void judge(MinecraftServer server, PodEntity pod) {
+        GameTestInfo test = TESTS.get(pod.getUUID());
+        if (test == null) {
+            throw new IllegalStateException("No test can be named for a pod in the town's hangar bay: "
+                    + describe(server, pod)
+                    + ". It was not added while a test ticked, nor issued to a player a test joined with"
+                    + " MockPlayers.join(helper, ...). Add it, or join its owner, from the test's own tick.");
+        }
+        String environment = environment(test);
+        if (test.isDone()) {
+            String message = test.id() + " has finished and left a pod in the town's hangar bay: "
+                    + describe(server, pod)
+                    + ". Every server test shares the bay's few places. Discard it with TestCleanups.onFinish(helper,"
+                    + " pod::discard), which runs however the test ends." + issue(pod);
+            // The runner has logged the test as passed, and a test that failed keeps its own failure: say it here too.
+            LOGGER.error("{}", message);
+            if (!test.hasFailed()) {
+                test.fail(Component.literal(message));
+            }
+            pod.discard();
+        } else if (!test.hasFailed() && !TownBayEnvironments.mayKeep(environment)) {
+            test.fail(Component.literal(test.id() + " keeps a pod in the town's hangar bay past its tick, in the"
+                    + " environment " + environment + ": " + describe(server, pod)
+                    + ". Every server test shares the bay's few places. Free it in the tick that takes it, or run the"
+                    + " test in SharedEnvironments.TOWN_BAY, one test to a batch." + issue(pod)));
+        }
+    }
+
+    /** What a test that never asked for a Mole needs to know, or nothing for a pod it added itself. */
+    private static String issue(PodEntity pod) {
+        String player = ISSUED_TO.get(pod.getUUID());
+        return player == null
+                ? ""
+                : " The test did not ask for this one: the hangar issued it to " + player + ", because founding or"
+                        + " joining a charter makes a player due a free Mole, and they stood in town at the end of a"
+                        + " tick. If they need not stay there, call MockPlayers.backToStructure(helper) in the tick that"
+                        + " brings them, and none is issued.";
+    }
+
+    /** The pod's kind, id, place and owner. */
+    private static String describe(MinecraftServer server, PodEntity pod) {
+        Optional<PodComponents.Registration> registration = PodComponents.registration(pod);
+        String owner = registration
+                .map(owned -> Charters.readableFind(server, owned.owner())
+                        .map(Charter::name)
+                        .orElse("an unknown charter"))
+                .orElse("nobody");
+        return "%s %s (%s) at %s, owner: %s"
+                .formatted(
+                        pod.chassis().id(),
+                        registration.map(PodComponents.Registration::serial).orElse("with no serial"),
+                        pod.getUUID(),
+                        pod.position(),
+                        owner);
+    }
+
+    private static String environment(GameTestInfo test) {
+        return test.getTestHolder()
+                .value()
+                .batch()
+                .unwrapKey()
+                .orElseThrow()
+                .identifier()
+                .toString();
     }
 }

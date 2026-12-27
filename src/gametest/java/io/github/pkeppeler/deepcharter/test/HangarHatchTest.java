@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownBayEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -187,21 +188,17 @@ public class HangarHatchTest {
         helper.succeed();
     }
 
-    @GameTest(environment = "deepcharter-test:hangar_hatch", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
+    @GameTest(environment = TownBayEnvironments.HATCH_MOLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
     public void aMoleLowersAWreckThroughTheHatchAndItIsRestoredUnhurt(GameTestHelper helper) {
         lower(helper, PodRegistry.POD, PodRegistry.POD, "hatch-mole");
     }
 
-    @GameTest(
-            environment = "deepcharter-test:hangar_hatch_tug",
-            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
+    @GameTest(environment = TownBayEnvironments.HATCH_TUG, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
     public void aTugLowersAWreckStraightDownDocksAndLeavesItRestorable(GameTestHelper helper) {
         lower(helper, PodRegistry.TUG, PodRegistry.POD, "hatch-tug");
     }
 
-    @GameTest(
-            environment = "deepcharter-test:hangar_hatch_badger",
-            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
+    @GameTest(environment = TownBayEnvironments.HATCH_BADGER, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
     public void theWidestWreckPassesTheHatchUnderATug(GameTestHelper helper) {
         lower(helper, PodRegistry.TUG, PodRegistry.BADGER, "hatch-badger");
     }

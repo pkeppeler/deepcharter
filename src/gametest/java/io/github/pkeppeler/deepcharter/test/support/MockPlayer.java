@@ -415,6 +415,13 @@ public final class MockPlayer {
         ticketedLevel = null;
     }
 
+    /** {@link #leave}, once the owner is done. */
+    void leaveIfFinished() {
+        if (ownerDone.getAsBoolean()) {
+            leave();
+        }
+    }
+
     /** Disconnect and remove the player, also one that respawned (#698). Safe to call when it has already left. */
     public void leave() {
         releaseTicket();
@@ -443,10 +450,6 @@ public final class MockPlayer {
      * each keep-alive as a real client would.
      */
     void tick() {
-        if (ownerDone.getAsBoolean()) {
-            leave();
-            return;
-        }
         if (loaded) {
             confirmDimensionChange();
         }
