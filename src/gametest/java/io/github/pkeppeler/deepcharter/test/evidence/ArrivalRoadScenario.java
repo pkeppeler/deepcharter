@@ -70,6 +70,8 @@ public class ArrivalRoadScenario extends EvidenceScenario {
 
     private void searchTheHauler(ClientGameTestContext context, ArrivalShots shots, HaulRoad road) {
         BlockPos box = road.hauler().pos();
+        shots.walkUntil(options -> options.keyUp, ArrivalShots.EAST, () -> shots.playerAt().x >= box.getX() - 119);
+        screenshot(context, "road-to-town"); // the README's picture of the road
         shots.walkUntil(options -> options.keyUp, ArrivalShots.EAST, () -> shots.playerAt().x >= box.getX() + 0.4);
         context.getInput().lookAt(box);
         shots.watch(4);
@@ -81,6 +83,8 @@ public class ArrivalRoadScenario extends EvidenceScenario {
 
     private void fuelAndBoard(ClientGameTestContext context, ArrivalShots shots, HaulRoad road) {
         BlockPos bay = road.stalls().getFirst().pos();
+        shots.walkUntil(options -> options.keyUp, ArrivalShots.EAST, () -> shots.playerAt().x >= bay.getX() - 17);
+        screenshot(context, "motor-pool-ahead"); // the README's picture of the first Mole
         shots.walkUntil(options -> options.keyUp, ArrivalShots.EAST, () -> shots.playerAt().x >= bay.getX() + 0.5);
         shots.walkUntil(options -> options.keyUp, 180f, () -> shots.playerAt().z <= bay.getZ() + 3.5);
         PodEntity mole = clientEntity(context, shots.moleId(), PodEntity.class);
