@@ -44,6 +44,8 @@ public class ScabsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ScabsTest.class);
     /** The batch of these tests, with {@code spawn_mobs} on in it. */
     private static final String SPAWNS = "deepcharter-test:scabs_spawn";
+    /** A second one: a level has room for three pairs, and a fourth test in a batch would wait for one. */
+    private static final String WALKS = "deepcharter-test:scabs_walk";
 
     private static final int X = 36194;
     private static final int Z = 36270;
@@ -254,7 +256,7 @@ public class ScabsTest {
     }
 
     /** They climb: down an old shaft to where a pod bores on from its foot. */
-    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
+    @GameTest(environment = WALKS, maxTicks = MAX_TICKS)
     public void theyClimbDownAnOldShaft(GameTestHelper helper) {
         drill(helper, 5, true, (stage, ticks) -> {
             if (ticks == 0) {
@@ -266,7 +268,7 @@ public class ScabsTest {
     }
 
     /** A ring of slag brick round that shaft stops them. */
-    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
+    @GameTest(environment = WALKS, maxTicks = MAX_TICKS)
     public void aRingOfBrickStopsThem(GameTestHelper helper) {
         drill(helper, 6, true, (stage, ticks) -> {
             if (ticks == 0) {
@@ -284,7 +286,7 @@ public class ScabsTest {
     }
 
     /** The wall of an artery lets them out as open lava does. */
-    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
+    @GameTest(environment = WALKS, maxTicks = MAX_TICKS)
     public void theyComeOutOfAnArtery(GameTestHelper helper) {
         drill(helper, 7, false, (stage, ticks) -> {
             if (ticks == 0) {
@@ -293,6 +295,24 @@ public class ScabsTest {
             }
             expect(helper, ticks < 1000, "none came: %s", stage.state());
             return !stage.scabs().isEmpty();
+        });
+    }
+
+    /** With their pod gone, they go home. */
+    @GameTest(environment = WALKS, maxTicks = MAX_TICKS)
+    public void withoutThePodTheyGoHome(GameTestHelper helper) {
+        int[] came = {0};
+        drill(helper, 8, true, (stage, ticks) -> {
+            if (came[0] == 0) {
+                expect(helper, ticks < 1000, "none came: %s", stage.state());
+                if (!stage.scabs().isEmpty()) {
+                    came[0] = ticks;
+                    stage.pod().discard();
+                }
+                return false;
+            }
+            expect(helper, ticks - came[0] < 400, "%s stayed", stage.scabs().size());
+            return stage.scabs().isEmpty();
         });
     }
 

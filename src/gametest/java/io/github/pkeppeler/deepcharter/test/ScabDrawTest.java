@@ -85,17 +85,17 @@ public class ScabDrawTest {
         return asked == null ? otherwise : Integer.parseInt(asked);
     }
 
-    @GameTest(environment = "deepcharter-test:scabs_spawn", maxTicks = MAX_TICKS)
+    @GameTest(environment = "deepcharter-test:scabs_draw", maxTicks = MAX_TICKS)
     public void laneOne(GameTestHelper helper) {
         lane(helper, 0);
     }
 
-    @GameTest(environment = "deepcharter-test:scabs_spawn", maxTicks = MAX_TICKS)
+    @GameTest(environment = "deepcharter-test:scabs_draw", maxTicks = MAX_TICKS)
     public void laneTwo(GameTestHelper helper) {
         lane(helper, 1);
     }
 
-    @GameTest(environment = "deepcharter-test:scabs_spawn", maxTicks = MAX_TICKS)
+    @GameTest(environment = "deepcharter-test:scabs_draw", maxTicks = MAX_TICKS)
     public void laneThree(GameTestHelper helper) {
         lane(helper, 2);
     }

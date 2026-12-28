@@ -97,6 +97,9 @@ public final class Scab extends PathfinderMob {
         if (tickCount % EMBER_TICKS == 0) {
             level.sendParticles(ParticleTypes.SMALL_FLAME, getX(), getY() + 0.4, getZ(), 3, 0.3, 0.1, 0.3, 0);
         }
+        if (!home && tickCount % EMBER_TICKS == 0 && !Scabs.isSent(this)) {
+            home = true;
+        }
         if (home && (++homeTicks > HOME_TICKS || (at == 0 && there()))) {
             level.sendParticles(ParticleTypes.LAVA, getX(), getY(), getZ(), 4, 0.2, 0.1, 0.2, 0);
             discard();

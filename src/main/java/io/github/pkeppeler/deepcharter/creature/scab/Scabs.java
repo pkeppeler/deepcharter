@@ -66,6 +66,12 @@ public final class Scabs {
         return PAIRS.containsKey(pod);
     }
 
+    /** Whether a pod is still there that {@code scab} came for. One that is gone has no tick to send them home in. */
+    static boolean isSent(Scab scab) {
+        PAIRS.keySet().removeIf(PodEntity::isRemoved);
+        return PAIRS.values().stream().anyMatch(pair -> pair.scabs().contains(scab));
+    }
+
     private static void afterTick(PodEntity pod) {
         if (!(pod.level() instanceof ServerLevel level)) {
             return;
