@@ -36,7 +36,7 @@ public final class HushArena {
 
     /** The halls there are. */
     private static final int HALLS = 8;
-    /** One more hall past the shared ones, which are full: for the launcher's tests (#2469) and the crush shove (#2693). */
+    /** One more hall past the shared ones, which are full: the launcher tests (#2469) and the crush shove (#2693). */
     public static final int EXTRA_HALL = 1000;
     /** Ticks a hall rests between two tests, in which the last noise of the one is over ({@code Noise.blastTicks}). */
     private static final int QUIET_TICKS = HushTuning.DEFAULT.noise().blastTicks() + 20;
