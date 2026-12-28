@@ -4,6 +4,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
+import io.github.pkeppeler.deepcharter.layer.gen.OpenCells;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
 import java.lang.reflect.InvocationHandler;
@@ -45,6 +47,9 @@ public class DrownedDeepOrderTest {
     private static final String SAMPLE = "campaign_sample";
     /** The low corner of the chunks compared, where geodes and spires stand across chunk sides, and how many. */
     private static final ChunkPos FIRST = new ChunkPos(6348, 6300);
+
+    /** As far as the lining of layers 4 and 5 looks for an open cell. */
+    private static final int REACH = 1 + AirFaceLiningFeature.SEAL_MARGIN;
 
     private static final int WIDE = 6;
     private static final int DEEP = 4;
@@ -96,7 +101,48 @@ public class DrownedDeepOrderTest {
                 "%s blocks depend on which chunk was decorated first, the first: %s",
                 differ.size(),
                 differ.subList(0, Math.min(8, differ.size())));
+        ServerLevel full = TestLevels.deepcharter(helper.getLevel().getServer(), FULL);
+        ChunkPos inner = new ChunkPos(FIRST.x() + 1, FIRST.z() + 1);
+        for (CampaignBands.Band band : List.of(CampaignBands.LAYER_4, CampaignBands.LAYER_5)) {
+            expectOneAnswer(helper, standIn(full, forward, inner), Objects.requireNonNull(forward.get(inner)), band);
+        }
         helper.succeed();
+    }
+
+    /**
+     * The lining reads open cells in one of two ways, by how many seals a chunk holds, so both have to say the same
+     * of every cell of {@code band}, those at the chunk's sides included.
+     */
+    private static void expectOneAnswer(
+            GameTestHelper helper, WorldGenLevel level, ChunkAccess chunk, CampaignBands.Band band) {
+        int low = band.minY();
+        int high = low + band.height() - 1;
+        OpenCells each = OpenCells.each(level, chunk);
+        OpenCells map = OpenCells.map(level, chunk, low, high, REACH);
+        int near = 0;
+        int cells = 0;
+        for (int y = low; y <= high; y++) {
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int distance = 1; distance <= REACH; distance++) {
+                        boolean mapped = map.near(x, y, z, distance);
+                        expect(
+                                helper,
+                                each.near(x, y, z, distance) == mapped,
+                                "%s: an open cell within %s of %s %s %s is %s by the map alone",
+                                band,
+                                distance,
+                                x,
+                                y,
+                                z,
+                                mapped);
+                        near += mapped ? 1 : 0;
+                        cells++;
+                    }
+                }
+            }
+        }
+        expect(helper, near > 0 && near < cells, "%s: %s of %s cells are near an open one", band, near, cells);
     }
 
     /** The chunks of {@code order} in {@code level}, decorated in that order, with a ring of bare rock round them. */

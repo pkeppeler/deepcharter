@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -35,9 +36,17 @@ public final class ChunkWrites {
 
     /** Writes {@code state} in row {@code y} of the chunk's column {@code x}, {@code z}, each 0 to 15. */
     public void set(int x, int y, int z, BlockState state) {
+        set(chunk.getSection(chunk.getSectionIndex(y)), x, y, z, state);
+    }
+
+    /**
+     * The same for a caller that holds {@code section}, the chunk's own at row {@code y}: to look it up for each of
+     * the 30,000 blocks a flood writes in a chunk was a fifth of the flood's time (#2563).
+     */
+    public void set(LevelChunkSection section, int x, int y, int z, BlockState state) {
         if (y < below[x * 16 + z]) {
             // false: no ThreadingDetector lock, as ADR 0090's surface writes; nothing else changes.
-            chunk.getSection(chunk.getSectionIndex(y)).setBlockState(x, y & 15, z, state, false);
+            section.setBlockState(x, y & 15, z, state, false);
         } else {
             chunk.setBlockState(pos.set(firstX + x, y, firstZ + z), state, Block.UPDATE_CLIENTS);
             // It may have lowered a heightmap, so the column's later writes go this way too.

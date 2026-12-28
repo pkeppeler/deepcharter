@@ -177,7 +177,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                         if (ore < 0 && wouldFlow(level, chunk, state, pos, x, z)) {
                             continue;
                         }
-                        writes.set(x, y, z, state);
+                        writes.set(section, x, y, z, state);
                         placed = true;
                     }
                 }

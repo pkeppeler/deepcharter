@@ -75,7 +75,7 @@ public record FloodFeature(int layer, BlockState fluid) implements Feature {
                         if (!section.getBlockState(x, y & 15, z).isAir()) {
                             continue;
                         }
-                        writes.set(x, y, z, fluid);
+                        writes.set(section, x, y, z, fluid);
                         placed = true;
                     }
                 }
