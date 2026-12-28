@@ -6,19 +6,24 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryGrip;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryTuning;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -30,6 +35,7 @@ import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -91,6 +97,7 @@ public class RecoveryUnitTest {
         private final long builtAt;
         private PodEntity pod;
         private MockPlayer pilot;
+        private CharterId charter;
         private Optional<RecoveryUnit> unit = Optional.empty();
         private float fuel;
         private float hull;
@@ -120,7 +127,19 @@ public class RecoveryUnitTest {
             pod = TestEntities.create(chassis, level);
             pod.setPos(middle(0));
             level.addFreshEntity(pod);
+            charter = TestCharters.found(helper, level.getServer(), pilot.player());
+            PodComponents.register(pod, charter);
             expect(helper, pilot.player().startRiding(pod), "the pilot boards");
+        }
+
+        long account() {
+            return Charters.readableFind(level.getServer(), charter)
+                    .orElseThrow()
+                    .account();
+        }
+
+        void pay(long dollars) {
+            TestMoney.deposit(level.getServer(), charter, dollars);
         }
 
         private boolean inShaft(BlockPos cell) {
@@ -478,6 +497,8 @@ public class RecoveryUnitTest {
                 shaft -> {
                     shaft.load(OreType.IRONIUM, 2);
                     operator[0] = shaft.person("RecoveryArm", shaft.low.above(ROWS + 4));
+                    TestCharters.join(
+                            helper, shaft.level.getServer(), shaft.charter, shaft.pilot.player(), operator[0].player());
                     expect(helper, operator[0].player().startRiding(shaft.pod), "the operator boards");
                     expect(
                             helper,
@@ -643,10 +664,12 @@ public class RecoveryUnitTest {
             shaft.sent().discard();
             expect(helper, RecoveryUnits.refusal(shaft.level, shaft.pod).isEmpty(), "one may come to it alone");
             PodEntity other = TestEntities.create(PodRegistry.POD, shaft.level);
+            PodComponents.register(other, shaft.charter);
             other.setPos(shaft.middle(WAY.crewBelow() - 2));
             shaft.level.addFreshEntity(other);
             other.cargo().tryAdd(other, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             MockPlayer second = shaft.person("RecoverySecond", shaft.low.above(ROWS + 4));
+            TestCharters.join(helper, shaft.level.getServer(), shaft.charter, shaft.pilot.player(), second.player());
             expect(helper, second.player().startRiding(other), "a second pilot boards");
             expect(
                     helper,
@@ -778,6 +801,101 @@ public class RecoveryUnitTest {
                 blast(shaft, unit.position());
             }
             return false;
+        });
+    }
+
+    /** What a visit costs a charter with {@code before} dollars, and what its receipt says. */
+    private static void theFeeIs(GameTestHelper helper, int slot, long before, long fee) {
+        run(
+                helper,
+                slot,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    if (before > 0) {
+                        shaft.pay(before);
+                    }
+                },
+                shaft -> {
+                    if (shaft.freeAt < 0) {
+                        expect(helper, shaft.account() == before, "nothing is billed before it lets go");
+                        return false;
+                    }
+                    expect(helper, shaft.account() == before - fee, "the account has $%s", shaft.account());
+                    expect(
+                            helper,
+                            Charters.readableFind(shaft.level.getServer(), shaft.charter)
+                                            .orElseThrow()
+                                            .debt()
+                                    == 0,
+                            "a fee is never owed");
+                    return shaft.pilot.chatMessages().stream()
+                            .map(Component::getContents)
+                            .anyMatch(line -> line instanceof TranslatableContents receipt
+                                    && receipt.getKey().equals("creature.deepcharter.recovery_receipt")
+                                    && receipt.getArgs()[2].equals(Money.format(fee)));
+                });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aVisitIsBilled(GameTestHelper helper) {
+        long fee = RecoveryTuning.DEFAULT.feeDollars();
+        theFeeIs(helper, 22, fee + 500, fee);
+    }
+
+    /** An account with less pays what it has, and the receipt names that. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aShortAccountPaysWhatItHas(GameTestHelper helper) {
+        theFeeIs(helper, 23, 200, 200);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void anEmptyAccountPaysNothing(GameTestHelper helper) {
+        theFeeIs(helper, 24, 0, 0);
+    }
+
+    /** What is broken off a hull has recovered nothing, so nothing is billed; and none comes to a pod on no charter. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aVisitThatTookNothingIsFree(GameTestHelper helper) {
+        run(
+                helper,
+                25,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    shaft.pay(5000);
+                },
+                shaft -> {
+                    if (shaft.held() == 20) {
+                        blast(shaft, shaft.sent().position());
+                    }
+                    if (shaft.freeAt < 0) {
+                        return false;
+                    }
+                    expect(helper, shaft.account() == 5000, "the account has $%s", shaft.account());
+                    shaft.pod.removeAttached(PodComponents.STATE);
+                    expect(
+                            helper,
+                            RecoveryUnits.refusal(shaft.level, shaft.pod)
+                                    .equals(Optional.of(RecoveryUnits.Refusal.NO_CHARTER)),
+                            "none comes to a pod on no charter");
+                    return true;
+                });
+    }
+
+    /** A lid laid over the pod while one is on its way stops it: it goes through nothing, and gives up. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aLidLaidMeanwhileStopsIt(GameTestHelper helper) {
+        run(helper, 26, shaft -> shaft.load(OreType.IRONIUM, 1), shaft -> {
+            if (shaft.sentAt >= 0 && shaft.age() == shaft.sentAt + 60) {
+                for (BlockPos cell : BlockPos.betweenClosed(shaft.low.above(8), shaft.low.offset(1, 8, 1))) {
+                    // room-carver: a lid in this test's own shaft
+                    shaft.level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            expect(helper, shaft.clampedAt < 0, "it came through the lid");
+            if (shaft.sentAt >= 0) {
+                expect(helper, shaft.sent().getY() >= shaft.low.getY() + 9, "it is under the lid");
+            }
+            return shaft.told(shaft.pilot, "gives_up") && shaft.ore(OreType.IRONIUM) == 1;
         });
     }
 

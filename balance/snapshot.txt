@@ -83,6 +83,7 @@ price new mole: from $100
 price mole restore: $100
 price own pod restore: from $100
 price rescue tug: $100
+price recovery fee: $1,000
 price repaint: $25
 price write-off: from $2,000 of debt
 price catalyst einsteinium: $3,000

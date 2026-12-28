@@ -28,6 +28,7 @@ client.fuel.FuelPumpScreen.coolantGreyed: CoolantPump.price(1)
 client.repair.RepairStationScreen.sootRows: EngineSoot.ServiceQuote.cost x2
 colony.FuseSale.buy: Charters.spend, Cost.Charge.price of colony.Building.fuseSale
 colony.plinth.FirstColonyVault.open: Charters.deposit, Gain.Payout.income of colony.plinth.FindSetPrices.VAULT
+creature.recovery.RecoveryPrices.bill: Charters.spend, Cost.Charge.priceUpTo of creature.recovery.RecoveryPrices.FEE
 economy.AccountCommands.income: Gain.Payout.income
 economy.AccountCommands.init: AccountCommands.income, AccountCommands.price, Charters.deposit, Charters.spend
 economy.AccountCommands.price: Cost.Charge.price

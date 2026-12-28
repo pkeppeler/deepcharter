@@ -133,6 +133,8 @@ public final class Rules {
             // A Prospector works from layer 2 on and a Badger from layer 3: the first catalyst lies at each wreck.
             case "restore/prospector_ore", "catalyst/einsteinium" -> Optional.of(new Rule.Loss(2));
             case "restore/badger_ore", "catalyst/fermium" -> Optional.of(new Rule.Loss(3));
+            // Units work from layer 6 on: until the model has it, the fee is held to the layer above.
+            case "recovery/fee" -> Optional.of(new Rule.Loss(5));
             default -> Optional.empty();
         };
     }

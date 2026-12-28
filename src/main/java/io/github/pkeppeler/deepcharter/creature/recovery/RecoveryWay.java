@@ -101,6 +101,10 @@ final class RecoveryWay {
         return List.copyOf(way);
     }
 
+    static boolean isOpen(ServerLevel level, BlockPos cell) {
+        return isOpen(level, new LoadedBlocks(level), cell);
+    }
+
     private static boolean isOpen(ServerLevel level, LoadedBlocks blocks, BlockPos cell) {
         if (!LoadedBlocks.isLoaded(level, cell)) {
             return false;

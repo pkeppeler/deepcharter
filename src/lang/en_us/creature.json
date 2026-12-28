@@ -124,5 +124,5 @@
   "creature.deepcharter.recovery_blow": "The clamp gives a little. Blows to go: %s",
   "creature.deepcharter.recovery_freed": "You knock the clamp off. The pod is free.",
   "creature.deepcharter.recovery_goods": "%s %s",
-  "creature.deepcharter.recovery_receipt": "Recovered: %s. Credit: $%s."
+  "creature.deepcharter.recovery_receipt": "Recovered: %s. Credit: $%s. Recovery fee: $%s."
 }

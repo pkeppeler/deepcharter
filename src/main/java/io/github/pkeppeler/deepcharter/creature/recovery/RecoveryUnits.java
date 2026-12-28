@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
@@ -51,6 +52,8 @@ public final class RecoveryUnits {
     public enum Refusal {
         /** Nobody aboard who can be robbed: an empty pod, or one that a creative player or a spectator minds. */
         NOBODY,
+        /** On no charter, so there is nobody to bill. */
+        NO_CHARTER,
         /** No power: a dry tank is trouble enough. */
         NO_POWER,
         WRECK,
@@ -92,6 +95,9 @@ public final class RecoveryUnits {
         }
         if (Wrecks.isWreck(pod)) {
             return Optional.of(Refusal.WRECK);
+        }
+        if (PodComponents.ownerCharter(pod).isEmpty()) {
+            return Optional.of(Refusal.NO_CHARTER);
         }
         if (!PodEvents.isPowered(pod)) {
             return Optional.of(Refusal.NO_POWER);
@@ -351,8 +357,8 @@ public final class RecoveryUnits {
         }
     }
 
-    /** What the unit took, in the chat of whoever is aboard {@code pod} or on foot near it. */
-    static void receipt(PodEntity pod, List<ItemStack> taken) {
+    /** Bills the charter of {@code pod} for {@code taken}, and gives the receipt, in the chat of whoever is aboard {@code pod} or on foot near it. */
+    static void bill(PodEntity pod, List<ItemStack> taken) {
         Map<Item, Integer> counts = new LinkedHashMap<>();
         taken.forEach(ore -> counts.merge(ore.getItem(), ore.getCount(), Integer::sum));
         MutableComponent goods = Component.empty();
@@ -363,9 +369,13 @@ public final class RecoveryUnits {
             goods.append(Component.translatable(
                     "creature.deepcharter.recovery_goods", count, new ItemStack(ore).getHoverName()));
         });
-        Component receipt = Component.translatable("creature.deepcharter.recovery_receipt", goods, Money.format(0));
         double near = RecoveryTuning.DEFAULT.clamp().wonBackBlocks();
         if (pod.level() instanceof ServerLevel level) {
+            long fee = PodComponents.ownerCharter(pod)
+                    .map(charter -> RecoveryPrices.bill(level.getServer(), charter.id()))
+                    .orElse(0L);
+            Component receipt = Component.translatable(
+                    "creature.deepcharter.recovery_receipt", goods, Money.format(0), Money.format(fee));
             level.players().stream()
                     .filter(person -> person.getVehicle() == pod
                             || (!person.isPassenger() && person.distanceToSqr(pod) <= near * near))

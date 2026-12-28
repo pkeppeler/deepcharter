@@ -152,6 +152,7 @@ public final class Snapshot {
         lines.add("price mole restore: " + price(Entries.of("restore/mole")));
         lines.add("price own pod restore: from " + price(Entries.of("hangar/restore")));
         lines.add("price rescue tug: " + price(Entries.of("hangar/tug")));
+        lines.add("price recovery fee: " + price(Entries.of("recovery/fee")));
         lines.add("price repaint: " + price(Entries.of("hangar/repaint")));
         lines.add("price write-off: from %s of debt".formatted(price(Entries.of("hangar/write_off"))));
         for (OreType ore : OreType.values()) {

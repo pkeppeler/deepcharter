@@ -5,8 +5,9 @@ package io.github.pkeppeler.deepcharter.creature.recovery;
  *
  * @param way   how one comes and goes
  * @param clamp what it does on a hull, and what ends it
+ * @param feeDollars what the Company bills for a visit that took something
  */
-public record RecoveryTuning(Way way, Clamp clamp) {
+public record RecoveryTuning(Way way, Clamp clamp, long feeDollars) {
     /**
      * How one comes and goes.
      *
@@ -92,5 +93,5 @@ public record RecoveryTuning(Way way, Clamp clamp) {
     }
 
     public static final RecoveryTuning DEFAULT = new RecoveryTuning(
-            new Way(240, 0.15, 36, 96, 20_000, 10, 24, 400, 200, 12), new Clamp(200, 80, 6, 600, 120, 3, 16));
+            new Way(240, 0.15, 36, 96, 20_000, 10, 24, 400, 200, 12), new Clamp(200, 80, 6, 600, 120, 3, 16), 1000);
 }

@@ -164,7 +164,7 @@ public final class RecoveryUnit extends PathfinderMob {
         if (since <= waits) {
             return;
         }
-        if (since % LOOK_TICKS == 0 && !target.blockPosition().equals(seenAt)) {
+        if (since % LOOK_TICKS == 0 && (isShut(level) || !target.blockPosition().equals(seenAt))) {
             seenAt = target.blockPosition();
             way = RecoveryWay.between(level, target, blockPosition()).orElse(List.of());
             step = 0;
@@ -183,6 +183,11 @@ public final class RecoveryUnit extends PathfinderMob {
         }
     }
 
+    /** Whether something has come to lie in the next cell of its way. */
+    private boolean isShut(ServerLevel level) {
+        return step < way.size() && !RecoveryWay.isOpen(level, way.get(step));
+    }
+
     private boolean isBeside(PodEntity target) {
         return getBoundingBox().inflate(REACH).intersects(target.getBoundingBox())
                 && step >= way.size()
@@ -199,7 +204,11 @@ public final class RecoveryUnit extends PathfinderMob {
     /** Goes on along {@code cells} from {@link #step}. */
     private void walk(List<BlockPos> cells) {
         double left = RecoveryTuning.DEFAULT.way().speed();
-        while (left > 0 && step < cells.size()) {
+        // Brick, crust or a fall of rock may have come into the way meanwhile, and it goes through none.
+        while (left > 0
+                && step < cells.size()
+                && level() instanceof ServerLevel level
+                && RecoveryWay.isOpen(level, cells.get(step))) {
             Vec3 to = Vec3.atBottomCenterOf(cells.get(step));
             Vec3 gap = to.subtract(position());
             double far = gap.length();
@@ -286,7 +295,7 @@ public final class RecoveryUnit extends PathfinderMob {
         if (target != null && hose > 0) {
             take(target);
             cry(level, DeepSound.CREATURE_TALLY_TAKE);
-            RecoveryUnits.receipt(target, carried);
+            RecoveryUnits.bill(target, carried);
         } else if (target != null) {
             RecoveryUnits.tellCrew(target, Component.translatable("creature.deepcharter.recovery_off"));
         }
