@@ -19,6 +19,8 @@ In a run recorded with Java's flight recorder (`HITCH_JAVA_FLAGS`; `wreck_found`
 
 ## What it measured
 
+Every figure here comes from 4-core Linux cloud machines; none was measured on a Mac.
+
 `tools/hitch/run.sh` plays the shipped server (`-Xms2G -Xmx4G`) with 4 bot pilots on a 4-core cloud machine. Each pair is one run with vanilla's map and one with the shared map, built from the same commit, the first without the mixin's line. `tools/py tools/hitch/report.py --world <start world> <run>...` prints the figures. The first three are on the tree before layer 5, the last two with it.
 
 | Pair, on a quiet machine | New columns | Pauses over 150 ms | Longest pause | Total pause | Server gaps over 300 ms | CPU s per 1,000 columns | Peak memory |
@@ -37,8 +39,8 @@ Pauses over 300 ms per 1,000 new columns, the measure #1175 set: 10 in 29,639 co
 - The longest pauses left, 148 and 143 ms, were mixed collections late in a run, with the heap at 3.9 to 4.0 of its 4 GB and an evacuation failure. A request for a large array started the first of the two; which one is not known.
 - The least heap left after any collection past 15 minutes was 1.2 to 2.0 GB with either map. A histogram 14 minutes into a run with ours held 1.1 GB, most of it in `long[]` and `byte[]`, which fits loaded chunks with their blocks and light.
 - No pod in motion went six client ticks without a move with ours; the longest gap was 224 ms.
-- Building and lighting whole columns costs no more: 136.2 ms of processor time a column against 140.4 (medians of three runs of four rounds each, `tools/cost-run.sh campaign 4 tall_layer tall_layer_floor`). That test keeps few columns loaded, so its maps are small; the saving in the table comes with a server's many.
-- Copying the map and writing one column's sections took 10 to 29 ms with vanilla's map and under 0.1 ms with ours, at 849,000 sections.
+- Building and lighting whole columns costs no more: 136.2 ms of processor time a column against 140.4 (medians of three runs of four rounds each on that machine, taken in turn, `tools/cost-run.sh campaign 4 tall_layer tall_layer_floor`). That test keeps few columns loaded, so its maps are small; the saving in the table comes with a server's many.
+- Copying the map and writing one column's sections took 10 to 29 ms with vanilla's map and under 0.1 ms with ours, in a program of its own on that machine, with 849,000 sections in the map (76 by 76 columns) and seven rounds.
 
 ### The large arrays, before and after
 
@@ -72,14 +74,14 @@ So the shared map helps there too, but does not end the long stops: one pause of
 
 ## What a read costs
 
-A read goes through two maps where vanilla goes through one.
+A read goes through two maps where vanilla goes through one. The counts come from a client in a new single-player world and from the 4-pilot server, the times from replays in a program of its own, all on the same kind of machine.
 
 - Meshing a section on the client makes 670 to 4,260 lookups, most in layer 3 (five places from the surface to layer 5, three rounds each, 75 to 408 sections a round).
-- Reads spread over 849,000 sections take 8 to 13 ns longer, which would be 0.8 to 2.7% of meshing a section. That overstates it: a mesher asks for the same few sections again and again. Its own lookups, recorded and replayed in order through both maps, take 1.1 to 1.7 ns longer (medians of 41 passes, two runs), which is 0.2 to 0.3%.
-- A replay has no meshing between its lookups to push the maps out of the processor's cache, so the true figure can be higher. It would take about 4.7 ns a lookup to reach 1%. An order made up to look like a mesher's, timed on a loaded machine in review, took 3.2 to 5.1 ns longer, which is 0.7 to 1.1% of a section in layer 3. So the 1% holds by the recorded order, with a margin of about three, and is about used up by the made-up one.
+- Reads spread over 849,000 sections take 8 to 13 ns longer, which would be 0.8 to 2.7% of meshing a section. That overstates it: a mesher asks for the same few sections again and again. Its own lookups, recorded and replayed in order through both maps, take 1.1 to 1.7 ns longer (medians of 41 passes, two runs). By place that is 0.1 to 0.3% of a section: the 1.7 ns is the open surface's, where a section makes only 670 lookups, and layers 3 and 5, with 3,500 to 4,260, took at most 1.5.
+- A replay has no meshing between its lookups to push the maps out of the processor's cache, so the true figure can be higher. It would take about 4.7 ns a lookup to reach 1% where the lookups are most, in layer 3 (4,260 in a section of about 2,000 us). An order made up to look like a mesher's, timed on a loaded machine in review, took 3.2 to 5.1 ns longer, which is 0.7 to 1.1% of a section in layer 3. So the 1% holds by the recorded order, with a margin of about three, and the made-up one reaches or passes it.
 - Meshing runs on worker threads. The render thread makes up to about 13,000 lookups a frame (layer 3): 0.02 ms at the replayed figure, 0.17 ms at 13 ns.
 - Sodium 0.9.2, run with Lithium 0.26.2 at the same five places, makes no lookup while it meshes. It makes two for each section whose light it copies, 3 to 13 copies a meshed section: under 0.1% of the meshing.
-- A server tick makes 15,400 lookups on average and 65,100 in the busiest minute (`wreck_found`, 4 pilots, 16 minutes; ticks of 12.1 and 23.6 ms). Three spells of ten busy ticks, replayed the same way, took from 2.6 ns less to 1.6 ns more a lookup: at most 0.1 ms, 0.5% of a tick.
+- A server tick makes 15,400 lookups on average and 65,100 in the busiest minute (`wreck_found`, 4 pilots, 16 minutes; ticks of 12.1 and 23.6 ms). Three spells of ten busy ticks, replayed the same way, took from 2.6 ns less to 1.6 ns more a lookup: at most 0.1 ms, 0.4% of a tick in that busiest minute. The same caution holds as for meshing, since nothing runs between the lookups of a replay: at 4.7 ns it would be 0.3 ms, 1.3% of that tick.
 - To take these again: in `get` and `containsKey`, count on the calling thread, and between the start and end of `SectionCompiler.compile` (or of a run of server ticks) also keep each key and the map it was asked of, in order. Write out those maps' keys and that list. Then, in a program of its own, fill a `Long2ObjectOpenHashMap` and a `SharedSectionMap` with the same keys, call `get` down the list on each in turn, 20 passes to warm up and 41 timed, and compare the medians. That code was throwaway and is not in the tree.
 
 ## Consequences

@@ -96,6 +96,7 @@ public final class SharedSectionMapTest {
         map.ensureCapacity(64);
         map.trim();
         helper.assertTrue("nine".equals(map.get(9)), Component.literal("putAll did not put"));
+        helper.assertValueEqual(map.toString(), "1 sections", Component.literal("the map in a log line"));
         helper.succeed();
     }
 
