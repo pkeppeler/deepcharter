@@ -37,14 +37,6 @@ def violations(root: Path, shoves: dict[str, str]) -> list[str]:
     return found
 
 
-def plant(root: Path, types: list[str], values: list[object], replace: bool) -> None:
-    (root / TYPES).mkdir(parents=True)
-    (root / TAG).parent.mkdir(parents=True)
-    for name in types:
-        (root / TYPES / f"{name}.json").write_text("{}", encoding="utf-8")
-    (root / TAG).write_text(json.dumps({"replace": replace, "values": values}), encoding="utf-8")
-
-
 class DamageKnockbackTest(unittest.TestCase):
     def test_every_type_of_ours_says_which_it_is(self):
         self.assertTrue(list((ROOT / TYPES).rglob("*.json")), "no damage type found: the scan path is wrong")
@@ -52,14 +44,17 @@ class DamageKnockbackTest(unittest.TestCase):
 
 
 class GateFixturesTest(unittest.TestCase):
-    def scan(
-        self, types: list[str], tagged: list[str], shoves: dict[str, str], replace: bool = False, as_objects: bool = False
-    ) -> list[str]:
-        ids = [f"deepcharter:{name}" for name in tagged]
-        values: list[object] = [{"id": name, "required": True} for name in ids] if as_objects else list(ids)
+    def scan(self, types: list[str], tagged: list[object], shoves: dict[str, str], replace: bool = False) -> list[str]:
+        """A name in `tagged` is one of our types; anything else is written to the tag as it is."""
+        values = [f"deepcharter:{entry}" if isinstance(entry, str) else entry for entry in tagged]
         with tempfile.TemporaryDirectory() as tmp:
-            plant(Path(tmp), types, values, replace)
-            return violations(Path(tmp), shoves)
+            root = Path(tmp)
+            (root / TYPES).mkdir(parents=True)
+            (root / TAG).parent.mkdir(parents=True)
+            for name in types:
+                (root / TYPES / f"{name}.json").write_text("{}", encoding="utf-8")
+            (root / TAG).write_text(json.dumps({"replace": replace, "values": values}), encoding="utf-8")
+            return violations(root, shoves)
 
     def test_tagged_and_named_types_pass(self):
         self.assertEqual([], self.scan(["quiet", "ram"], ["quiet"], {"deepcharter:ram": "a ram throws what it hits"}))
@@ -70,7 +65,7 @@ class GateFixturesTest(unittest.TestCase):
         self.assertTrue(found[0].startswith("deepcharter:planted: add it to"), found)
 
     def test_an_entry_written_as_an_object_counts(self):
-        self.assertEqual([], self.scan(["quiet"], ["quiet"], {}, as_objects=True))
+        self.assertEqual([], self.scan(["quiet"], [{"id": "deepcharter:quiet", "required": True}], {}))
 
     def test_a_tag_that_replaces_vanillas_fails(self):
         found = self.scan(["quiet"], ["quiet"], {}, replace=True)

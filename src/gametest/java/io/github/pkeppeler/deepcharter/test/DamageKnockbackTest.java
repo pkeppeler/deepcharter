@@ -2,19 +2,16 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
-import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -29,10 +26,6 @@ import net.minecraft.world.phys.Vec3;
  * and the position check only catches the server moving them itself.
  */
 public class DamageKnockbackTest {
-    private static final ResourceKey<DamageType> HUSH =
-            ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("deepcharter", "hush"));
-    private static final List<ResourceKey<DamageType>> OURS =
-            List.of(SuitRegistry.EXPOSURE, HUSH, WreckRegistry.HULL_LOSS);
     /** Small, so the person lives: the game's hull loss kills, but knockback is decided by the type, not the amount. */
     private static final float DAMAGE = 1f;
 
@@ -50,22 +43,21 @@ public class DamageKnockbackTest {
 
     @GameTest
     public void aHitFromOurDamageTypesShovesNobody(GameTestHelper helper) {
-        List<Identifier> unlisted = helper.getLevel()
+        List<Holder.Reference<DamageType>> ours = helper.getLevel()
                 .registryAccess()
                 .lookupOrThrow(Registries.DAMAGE_TYPE)
-                .listElementIds()
-                .filter(key -> key.identifier().getNamespace().equals("deepcharter") && !OURS.contains(key))
-                .map(ResourceKey::identifier)
+                .listElements()
+                .filter(type -> type.key().identifier().getNamespace().equals("deepcharter"))
                 .toList();
-        expect(helper, unlisted.isEmpty(), "add to OURS the damage types this test does not hurt with: %s", unlisted);
-        expect(helper, OURS.size() <= IN_A_ROW * IN_A_ROW, "no room on the floor for %d people", OURS.size());
+        expect(helper, !ours.isEmpty(), "the registry holds no damage type of ours");
+        expect(helper, ours.size() <= IN_A_ROW * IN_A_ROW, "no room on the floor for %d people", ours.size());
         for (int x = 0; x < SIDE; x++) {
             for (int z = 0; z < SIDE; z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             }
         }
         List<MockPlayer> mocks = new ArrayList<>();
-        for (int i = 0; i < OURS.size(); i++) {
+        for (int i = 0; i < ours.size(); i++) {
             MockPlayer mock = MockPlayers.join(helper, "knockback-" + i);
             mock.player().setGameMode(GameType.SURVIVAL);
             int column = i % IN_A_ROW;
@@ -79,11 +71,9 @@ public class DamageKnockbackTest {
         helper.startSequence()
                 .thenExecuteAfter(SETTLE_TICKS, () -> {
                     ServerLevel level = helper.getLevel();
-                    for (int i = 0; i < OURS.size(); i++) {
+                    for (int i = 0; i < ours.size(); i++) {
                         ServerPlayer player = mocks.get(i).player();
-                        DamageSource source = new DamageSource(level.registryAccess()
-                                .lookupOrThrow(Registries.DAMAGE_TYPE)
-                                .getOrThrow(OURS.get(i)));
+                        DamageSource source = new DamageSource(ours.get(i));
                         // Standing: a shove of someone on the ground also throws them up.
                         player.setOnGround(true);
                         player.setDeltaMovement(Vec3.ZERO);
@@ -94,17 +84,17 @@ public class DamageKnockbackTest {
                                 helper,
                                 player.hurtServer(level, source, DAMAGE) && player.getHealth() < health,
                                 "%s should hurt",
-                                OURS.get(i).identifier());
+                                ours.get(i).key().identifier());
                         expect(
                                 helper,
                                 still(player.getDeltaMovement()),
                                 "%s should not move the person, their velocity is %s",
-                                OURS.get(i).identifier(),
+                                ours.get(i).key().identifier(),
                                 player.getDeltaMovement());
                     }
                 })
                 .thenExecuteAfter(SETTLE_TICKS, () -> {
-                    for (int i = 0; i < OURS.size(); i++) {
+                    for (int i = 0; i < ours.size(); i++) {
                         MockPlayer mock = mocks.get(i);
                         ServerPlayer player = mock.player();
                         List<Object> sent = mock.sequence();
@@ -117,13 +107,13 @@ public class DamageKnockbackTest {
                                 helper,
                                 !velocities.isEmpty() && velocities.stream().allMatch(DamageKnockbackTest::still),
                                 "%s should send the client no shove, it sent %s",
-                                OURS.get(i).identifier(),
+                                ours.get(i).key().identifier(),
                                 velocities);
                         expect(
                                 helper,
                                 player.position().distanceTo(places.get(i)) < EPSILON,
                                 "%s should leave the person at %s, they are at %s",
-                                OURS.get(i).identifier(),
+                                ours.get(i).key().identifier(),
                                 places.get(i),
                                 player.position());
                     }
