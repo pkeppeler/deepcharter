@@ -1,0 +1,293 @@
+"""A hung checkout is given up and tried again, in every workflow a merge waits for (#2746): those a PR starts, since the merge tools
+wait for every run of a head.
+
+Two things do it. The workflow sets git's low-speed limit, without which git waits on a transfer that stands still until the job dies.
+actions/checkout then tries its own fetch again, but not the request `git checkout` makes for the file contents of a `filter: blob:none`
+(or `sparse-checkout`, which implies it) clone, so such a step has a second one that runs when it failed. The last test shows git's part
+against a server that stands still. The standard library only: no YAML parser, so a step starts at `      - ` and aliases are expanded
+by hand."""
+import gzip
+import re
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import git_env
+
+REPO = Path(__file__).resolve().parents[2]
+LIMIT, TIME = "GIT_HTTP_LOW_SPEED_LIMIT", "GIT_HTTP_LOW_SPEED_TIME"
+MOST_SECONDS = 30
+STEP = re.compile(r"(?m)^      - ")
+CHECKOUT = re.compile(r"(?m)^\s*(?:-\s+)?(?:&[\w-]+\s+)?uses:\s*['\"]?actions/checkout@")
+LAZY = re.compile(r"(?m)^\s+(?:filter|sparse-checkout):")
+
+
+def pr_workflows(root: Path) -> list[Path]:
+    found = sorted([*root.glob(".github/workflows/*.yml"), *root.glob(".github/workflows/*.yaml")])
+    return [path for path in found if re.search(r"(?m)^  pull_request:", path.read_text())]
+
+
+def workflow_env(text: str) -> dict[str, str]:
+    block = re.search(r"(?m)^env:\n((?:  .*\n|\n)*)", text)
+    return dict(re.findall(r"(?m)^  (\w+):[ \t]*([^\s#]+)", block[1])) if block else {}
+
+
+def env_problems(text: str) -> list[str]:
+    env = workflow_env(text)
+    found = [f"the workflow's env has no {name} above 0" for name in (LIMIT, TIME) if not env.get(name, "0").isdigit() or not int(env.get(name, "0"))]
+    if not found and int(env[TIME]) > MOST_SECONDS:
+        found.append(f"{TIME} is {env[TIME]}, over {MOST_SECONDS} s")
+    for name in (LIMIT, TIME):
+        if len(re.findall(rf"(?m)^\s*{name}:", text)) > 1:
+            found.append(f"{name} is set more than once: a job or a step may not override it")
+    return found
+
+
+def job_steps(text: str) -> dict[str, list[str]]:
+    """Each job's steps, comments left out and `- *name` and `steps: *name` replaced by what they name."""
+    text = "".join(line for line in text.splitlines(keepends=True) if not line.lstrip().startswith("#"))
+    jobs = re.split(r"(?m)^jobs:\n", text)[1]
+    anchors: dict[str, str] = {}
+    lists: dict[str, list[str]] = {}
+    found = {}
+    for job, body in re.findall(r"(?ms)^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", jobs):
+        alias = re.search(r"(?m)^    steps: \*([\w-]+)", body)
+        if alias:
+            found[job] = lists[alias[1]]
+            continue
+        head = re.search(r"(?m)^    steps:(?: &([\w-]+))?\n", body)
+        if not head:
+            found[job] = []
+            continue
+        steps = []
+        for block in STEP.split(body[head.end():])[1:]:
+            block = block.rstrip() + "\n"
+            used = re.fullmatch(r"\*([\w-]+)\n", block)
+            if used:
+                block = anchors[used[1]]
+            elif named := re.match(r"&([\w-]+)\n {8}", block):
+                block = anchors[named[1]] = block[named.end():]
+            steps.append(block)
+        found[job] = steps
+        if head[1]:
+            lists[head[1]] = steps
+    return found
+
+
+def key(step: str, name: str) -> str | None:
+    found = re.search(rf"(?m)^(?: {{8}})?{name}:[ \t]*(.*?)[ \t]*(?:#.*)?$", step)
+    return found[1] if found else None
+
+
+def inputs(step: str) -> str:
+    found = re.search(r"(?m)^(?: {8})?with:\n((?: {10}.*\n)*)", step)
+    return found[1] if found else ""
+
+
+def step_problems(steps: list[str]) -> list[str]:
+    """What is wrong with the first lazy checkout of one job that is not as the rule has it."""
+    seconds = set()
+    for number, step in enumerate(steps):
+        if number in seconds or not CHECKOUT.search(step) or not LAZY.search(step):
+            continue
+        what = f"the checkout in step {number + 1} fetches its files lazily"
+        name = key(step, "id")
+        second = steps[number + 1] if number + 1 < len(steps) else ""
+        if not name or key(step, "continue-on-error") != "true":
+            return [f"{what}, so it needs an `id` and `continue-on-error: true`, and a second step after it"]
+        elif key(second, "if") != f"steps.{name}.outcome == 'failure'" or key(second, "uses") != key(step, "uses") or inputs(second) != inputs(step):
+            return [f"{what}, so the next step is the same checkout with `if: steps.{name}.outcome == 'failure'`"]
+        elif key(second, "continue-on-error"):
+            return [f"{what}: its second try may not `continue-on-error`"]
+        seconds.add(number + 1)
+    return []
+
+
+def violations(root: Path) -> list[str]:
+    found = []
+    for path in pr_workflows(root):
+        text, where = path.read_text(), path.relative_to(root)
+        if not CHECKOUT.search(text):
+            continue
+        found += [f"{where}: {problem}" for problem in env_problems(text)]
+        for job, steps in job_steps(text).items():
+            found += [f"{where} job {job}: {problem}" for problem in step_problems(steps)]
+    for path in sorted(root.glob(".github/actions/*/action.y*ml")):
+        if CHECKOUT.search(path.read_text()):
+            found.append(f"{path.relative_to(root)}: an action holds a checkout, which this test does not follow")
+    return found
+
+
+GOOD = """on:
+  pull_request:
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 20
+jobs:
+  a:
+    steps: &steps
+      - &checkout
+        id: checkout
+        uses: actions/checkout@abc # v7
+        continue-on-error: true
+        with:
+          filter: blob:none
+      - &checkout-again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@abc # v7
+        with:
+          filter: blob:none
+      - run: true
+  b:
+    steps:
+      - *checkout
+      # why
+      - *checkout-again
+  c:
+    steps: *steps
+  d:
+    steps:
+      - uses: actions/checkout@abc
+"""
+
+
+class CheckoutRuleTest(unittest.TestCase):
+    def test_every_checkout_of_the_workflows_a_merge_waits_for_is_given_up_and_tried_again(self):
+        names = {path.name for path in pr_workflows(REPO)}
+        self.assertLessEqual({"ci.yml", "client-tests.yml"}, names, "the scan is wrong")
+        self.assertEqual([], violations(REPO))
+
+    def test_the_scan_reads_every_checkout_of_the_real_workflows(self):
+        for name in ("ci.yml", "client-tests.yml"):
+            steps = job_steps((REPO / ".github/workflows" / name).read_text())
+            checkouts = [step for job in steps.values() for step in job if CHECKOUT.search(step)]
+            self.assertGreater(len(checkouts), 8, name)
+            self.assertFalse([step for step in checkouts if not LAZY.search(step)], f"{name}: an alias was not expanded")
+
+    def scan(self, text: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".github/workflows/fixture.yml"
+            path.parent.mkdir(parents=True)
+            path.write_text(text)
+            return violations(Path(tmp))
+
+    def test_the_rule_passes_the_pair_its_aliases_and_a_checkout_that_fetches_everything(self):
+        self.assertEqual([], self.scan(GOOD))
+
+    def test_a_step_or_a_workflow_without_it_fails(self):
+        for label, old, new, message, count in (
+            ("a bare lazy checkout", "      - uses: actions/checkout@abc\n",
+             "      - uses: actions/checkout@abc\n        with:\n          sparse-checkout: tools\n", "job d: the checkout in step 1", 1),
+            ("no second step", "      - *checkout\n      # why\n      - *checkout-again\n", "      - *checkout\n", "job b", 1),
+            ("first may not go on", "        continue-on-error: true\n", "", "needs an `id`", 3),
+            ("another condition", "if: steps.checkout.outcome == 'failure'", "if: failure()", "the next step is the same", 3),
+            ("other inputs", "        with:\n          filter: blob:none\n      - run: true", "      - run: true", "the next step is the same", 3),
+            ("no limit", "  GIT_HTTP_LOW_SPEED_LIMIT: 1000\n", "", "no GIT_HTTP_LOW_SPEED_LIMIT", 1),
+            ("too long", "TIME: 20", "TIME: 90", "over 30 s", 1),
+            ("overridden", "      - run: true\n", "      - run: true\n        env:\n          GIT_HTTP_LOW_SPEED_TIME: 0\n", "more than once", 1),
+        ):
+            with self.subTest(label):
+                self.assertIn(old, GOOD)
+                found = self.scan(GOOD.replace(old, new, 1))
+                self.assertEqual(count, len(found), found)
+                self.assertIn(message, found[0])
+
+
+class StandingStill(BaseHTTPRequestHandler):
+    """git's smart HTTP server (git http-backend) that answers the second `fetch` with its headers and then nothing: the request a
+    blobless clone's `git checkout` makes, after the clone's own."""
+
+    def log_message(self, *_args):
+        pass
+
+    def do_GET(self):
+        self.backend(b"")
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        sent = gzip.decompress(body) if self.headers.get("Content-Encoding") == "gzip" else body
+        if b"command=fetch" in sent:
+            self.server.fetches += 1
+            if self.server.fetches == 2:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-git-upload-pack-result")
+                self.end_headers()
+                self.server.release.wait(60)
+                return
+        self.backend(body)
+
+    def backend(self, body: bytes) -> None:
+        path, _, query = self.path.partition("?")
+        env = {
+            **self.server.env, "GIT_PROJECT_ROOT": self.server.root, "GIT_HTTP_EXPORT_ALL": "1", "REQUEST_METHOD": self.command,
+            "PATH_INFO": path, "QUERY_STRING": query, "CONTENT_TYPE": self.headers.get("Content-Type", ""),
+            "CONTENT_LENGTH": str(len(body)), "HTTP_CONTENT_ENCODING": self.headers.get("Content-Encoding", ""),
+            "GIT_PROTOCOL": self.headers.get("Git-Protocol", ""),
+        }
+        done = subprocess.run(["git", "http-backend"], input=body, env=env, capture_output=True, check=True)
+        head, _, answer = done.stdout.partition(b"\r\n\r\n")
+        headers = dict(line.split(": ", 1) for line in head.decode().split("\r\n"))
+        self.send_response(int(headers.pop("Status", "200").split()[0]))
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(answer)
+
+
+class GitGivesUpTest(unittest.TestCase):
+    SECONDS = 2  # in place of the workflow's, so the test is short
+
+    def test_a_checkout_whose_transfer_stands_still_fails_and_the_next_try_gets_the_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            top = Path(tmp)
+            env = {name: value for name, value in git_env.clean_env(top).items() if not name.lower().endswith("_proxy")}
+            env.update(HOME=tmp, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+
+            def git(*args: str, cwd: Path = top, **more: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(["git", *args], cwd=cwd, env={**env, **more}, capture_output=True, text=True, timeout=40)
+
+            def need(*args: str, cwd: Path = top) -> None:
+                done = git(*args, cwd=cwd)
+                self.assertEqual(0, done.returncode, f"git {' '.join(args)}: {done.stderr}")
+
+            need("init", "-q", "-b", "main", "src")
+            (top / "src/file").write_text("contents\n")
+            need("add", "file", cwd=top / "src")
+            need("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c", cwd=top / "src")
+            need("clone", "-q", "--bare", "src", "served.git")
+            need("config", "uploadpack.allowFilter", "true", cwd=top / "served.git")
+            need("config", "uploadpack.allowAnySHA1InWant", "true", cwd=top / "served.git")
+
+            server = ThreadingHTTPServer(("127.0.0.1", 0), StandingStill)
+            server.daemon_threads, server.env, server.root = True, env, tmp
+            server.fetches, server.release = 0, threading.Event()
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            self.addCleanup(server.release.set)
+
+            workflow = workflow_env((REPO / ".github/workflows/ci.yml").read_text())
+            limits = {LIMIT: workflow[LIMIT], TIME: str(self.SECONDS)}
+            url = f"http://127.0.0.1:{server.server_address[1]}/served.git"
+            need("clone", "-q", "--filter=blob:none", "--no-checkout", url, "work")
+            self.assertEqual(1, server.fetches, "the clone asked once, so the checkout's request is the one that stands still")
+
+            started = time.monotonic()
+            first = git("checkout", "-q", "--force", "main", cwd=top / "work", **limits)
+            took = time.monotonic() - started
+            self.assertNotEqual(0, first.returncode, "git did not give up")
+            self.assertRegex(first.stderr, r"(?i)too slow|timed out|less than \d+ bytes/sec")
+            self.assertEqual(2, server.fetches)
+            self.assertLess(took, self.SECONDS + 10)
+
+            again = git("checkout", "-q", "--force", "main", cwd=top / "work", **limits)
+            self.assertEqual(0, again.returncode, again.stderr)
+            self.assertEqual("contents\n", (top / "work/file").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
