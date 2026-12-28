@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
 public class LiningStrainPassingTest {
     private static final LiningStrainTuning TUNING = LiningStrainTuning.DEFAULT;
     private static final int LAYER = 5;
-    private static final int X = 36624;
+    private static final int X = 37648;
     private static final int Z = 35608;
     private static final int STEP = 32;
     /** One look short of the limit: the next look that counts cracks a brick. */
