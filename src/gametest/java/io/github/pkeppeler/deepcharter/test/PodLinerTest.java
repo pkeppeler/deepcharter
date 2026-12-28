@@ -934,9 +934,9 @@ public class PodLinerTest {
     }
 
     /**
-     * A ring is due with lava in the floor, over a second pod {@code down} blocks below in a shaft that opens there, half
-     * under the pod and half beside it: that shaft is bricked, or not one brick goes in it, and the ring round the pod
-     * is laid either way.
+     * A ring is due with lava in the floor, over a second pod {@code down} blocks below in a shaft that opens there,
+     * half under the pod and half beside it: that shaft is bricked, or not one brick goes in it, and the ring round the
+     * pod is laid either way.
      */
     private void overAPod(GameTestHelper helper, int x, int down, boolean crewed, boolean covered) {
         BlockPos lava = new BlockPos(x - 1, FLOOR - 1, Z);

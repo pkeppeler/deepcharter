@@ -736,8 +736,8 @@ public final class PodLining {
 
     /**
      * The cells the fitter's watch covers (#713): the lava in reach and the open cells beside it. It works by itself
-     * while the pod drives, so it closes no way out: never the lid, nor another crew's shaft below, nor, beside a pod in
-     * the air, an open passage that the pod could fly into, since no drill works from the air.
+     * while the pod drives, so it closes no way out: never the lid, nor another crew's shaft below, nor, beside a pod
+     * in the air, an open passage that the pod could fly into, since no drill works from the air.
      */
     static List<BlockPos> watchCells(PodEntity pod) {
         LoadedBlocks blocks = new LoadedBlocks(pod.level());
