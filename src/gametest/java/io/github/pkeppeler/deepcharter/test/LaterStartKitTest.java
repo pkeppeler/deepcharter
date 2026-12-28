@@ -161,8 +161,8 @@ public class LaterStartKitTest {
     }
 
     /**
-     * At {@code wreck_found} there is one thing to do, and it costs a cable and the restore: the cash and one dive of
-     * the first pod pay for both, or the start is stuck.
+     * At {@code wreck_found} there is one thing to do, and it costs a cable and the restore: the cash and what
+     * the first pod brings home pay for both after one dive.
      */
     @GameTest
     public void theWreckThatIsFoundIsPaidForAfterOneDive(GameTestHelper helper) {

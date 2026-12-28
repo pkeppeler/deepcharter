@@ -56,5 +56,5 @@
   "deepcharter.start.stage.layer_4_bottom": "the bottom of layer 4 in a Badger",
   "deepcharter.start.stage.layer_5": "layer 5 in a Hauler",
   "deepcharter.start.stage.wreck_found": "the first Prospector found",
-  "deepcharter.start.wreck": "The Prospector lies at the passage's end. Your Mole can tow her with a tow cable ($%s, Company Store)."
+  "deepcharter.start.wreck": "The Prospector lies at the passage's end. Take the Einsteinium in her locker, then tow her home ($%s cable, Company Store)."
 }

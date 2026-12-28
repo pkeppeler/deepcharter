@@ -183,12 +183,13 @@ public class BalanceModelTest {
 
     /**
      * The price of a lasting thing that moves by a few hundred dollars moves a later start's cash by about as much
-     * (#2624): no more for one player, and twice that for the four of a crew together. A supply's price is not asked
-     * here: that moves the cash by what three dives use.
+     * (#2624): no more for one player, and twice that for the four of a crew together. A supply that a modelled dive
+     * uses is not asked here, since its price moves the cash by what three dives use of it.
      *
      * <p>Seven wares are a sample, since all of them take two minutes. The radiator, the hull and the cargo bay are
      * bought early, so they shuffle most of what a crew buys after them. The two suit tiers and the Prospector come
-     * just before a stage begins, and the dynamite, which a Hauler takes eight of, first showed the fault.
+     * just before a stage begins. Dynamite is a supply that no modelled dive uses, and a Hauler takes eight sticks of
+     * it, so its price has to move the cash as a lasting thing's does.
      */
     @GameTest
     public void aLaterStartsCashMovesNoMoreThanAPrice(GameTestHelper helper) {

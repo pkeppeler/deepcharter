@@ -109,6 +109,7 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.FluidState;
@@ -913,6 +914,17 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 () -> "no Prospector there");
         server.runOnServer(running -> {
             PodEntity wreck = theWreck(running).orElseThrow();
+            // Their line sends them to it for what the restore takes: the dig has to leave it standing.
+            require(
+                    BlockPos.betweenClosedStream(wreck.getBoundingBox().inflate(12, 4, 12))
+                            .anyMatch(pos -> running.overworld().getBlockEntity(pos)
+                                            instanceof RandomizableContainerBlockEntity locker
+                                    && locker.getLootTable() != null
+                                    && locker.getLootTable()
+                                            .identifier()
+                                            .getPath()
+                                            .equals("chests/wreck_locker")),
+                    "her locker is gone");
             PodEntity mole =
                     Hangar.moleOf(running, started(running).players().getLast()).orElseThrow();
             Vec3 stood = mole.position();
