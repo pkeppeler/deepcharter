@@ -98,10 +98,23 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      # tools/ci-merge-main.sh as the pinned commit of main has it (ADR 0298), so a head cannot swap the script. It is read out of the
+      # checkout's own history: an action of this repository would make the runner download all of it (#2755). The blob is fetched
+      # lazily, so it has the checkouts' limit and tries of its own. test_ci_action_pin.py says when the pin moves.
+      - &merge-main
+        id: merge
+        env:
+          MERGE_MAIN_PIN: 9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MAIN_SHA: ${{ needs.setup.outputs.main-sha }}
+        run: |
+          script="$RUNNER_TEMP/ci-merge-main.sh"
+          for attempt in 1 2 3 4; do
+            GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME="${GIT_HTTP_LOW_SPEED_TIME:-20}" git show "$MERGE_MAIN_PIN:tools/ci-merge-main.sh" > "$script" && break
+            [ "$attempt" != 4 ] || { echo "::error::Network failure: could not read tools/ci-merge-main.sh at $MERGE_MAIN_PIN (the error is above)"; exit 1; }
+            sleep $((attempt * 5))
+          done
+          bash "$script" "$HEAD_SHA" ${MAIN_SHA:+"$MAIN_SHA"}
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -147,21 +160,19 @@ jobs:
     steps:
       - *checkout
       - *checkout-again
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
           name: compile
-      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/wrapper-validation
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
       # Reads the cache seeded on main (cache-seed.yml); writable so later pushes to the same PR also reuse what this run built.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: ./.ci-actions/gradle/setup-gradle
         # Reads the entry cache-seed.yml saves, by its job id `build`: setup-gradle prefers an entry of the job's own
         # id, however old, to a newer seed (#2686).
         env:
@@ -194,21 +205,19 @@ jobs:
     steps:
       - *checkout
       - *checkout-again
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
           name: check-main
-      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/wrapper-validation
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
       # Reads the entry the compile job reads, and saves nothing (ADR 0128).
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: ./.ci-actions/gradle/setup-gradle
         env:
           GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
         with:
@@ -227,10 +236,7 @@ jobs:
     steps: &check-gametest-steps
       - *checkout
       - *checkout-again
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -243,7 +249,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         env:
           GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
         with:
@@ -271,10 +278,7 @@ jobs:
     steps: &build-shard-steps
       - *checkout
       - *checkout-again
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -288,9 +292,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+      - run: tools/ci-gradle-actions.sh
       # Reads the cache seeded on main (cache-seed.yml), the Gradle build cache with it: without a compile job's output it compiles
       # for itself, and a source set it did not change comes from the cache. Read-only: build-checks saves.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: true
       # First Gradle call: retries once if the restored cache fails dependency verification (#830), and with backoff
@@ -322,10 +327,7 @@ jobs:
     steps: &checks-steps
       - *checkout
       - *checkout-again
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -340,8 +342,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+      - run: tools/ci-gradle-actions.sh
       # The job that compiles for itself on the PR tier, so it saves the Gradle cache (and its build cache) for the PR's later pushes.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: ${{ needs.compile.result == 'success' }}
       - run: tools/ci-gradle-resolve.sh build -x runGameTest -x checkstyleGametest -x spotlessCheck -x buildHealth ${{ steps.compiled.outputs.skip }}
@@ -363,10 +366,7 @@ jobs:
     steps: &style-steps
       - *checkout
       - *checkout-again
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -380,7 +380,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: true
       - run: tools/ci-gradle-resolve.sh checkstyleGametest spotlessCheck ${{ steps.compiled.outputs.skip }}
@@ -398,10 +399,7 @@ jobs:
     steps: &health-steps
       - *checkout
       - *checkout-again
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -415,7 +413,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: true
       - run: tools/ci-gradle-resolve.sh buildHealth ${{ steps.compiled.outputs.skip }}
@@ -560,10 +559,7 @@ jobs:
     steps:
       - *checkout
       - *checkout-again
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -614,10 +610,7 @@ jobs:
     steps: &gates-steps
       - *checkout
       - *checkout-again
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -634,7 +627,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: true
       - name: gate checks on fixtures
@@ -678,9 +672,7 @@ jobs:
     steps:
       - *checkout
       - *checkout-again
-      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *merge-main
       - uses: ./.github/actions/setup-python-uv
       - id: stalled
         env:

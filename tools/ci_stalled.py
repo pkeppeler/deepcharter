@@ -109,7 +109,8 @@ SUITES = {
         "ci-again-jobs",
     ),
 }
-NO_DOWNLOAD = re.compile(r"Failed to download (?:action|archive)")
+# The runner's words for an action it could not download, and ours for a download of our own (merge-main, ci-gradle-actions.sh).
+NO_DOWNLOAD = re.compile(r"Failed to download (?:action|archive)|Z ##\[error\]Network failure")
 
 
 def judge(kind: Kind, job: dict, log: str, limit: float) -> tuple[bool, str]:

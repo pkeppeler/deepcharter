@@ -4,13 +4,15 @@ one. ci-merge-main.test.sh holds the rest of the script."""
 import os
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
 import git_env
-from test_ci_checkout import standing_still
+from test_ci_checkout import job_steps, standing_still
 
 SCRIPT = Path(__file__).resolve().parents[1] / "ci-merge-main.sh"
+CI = SCRIPT.parents[1] / ".github/workflows/ci.yml"
 TEXT = "1\n2\n3\n4\n5\n"
 MORE_THAN_THE_TRIES = set(range(1, 100))
 
@@ -46,11 +48,17 @@ class MergeMainOverAStallingServerTest(unittest.TestCase):
         self.need("add", name)
         self.need("commit", "-q", "-m", name)
 
-    def clone(self, feature: str, main: str) -> None:
+    def clone(self, feature: str, main: str, head_script: str | None = None) -> None:
         """The PR's checkout, blobless: the head changed `both` and `ours`, and main changed `both` since. `main` moves once
-        more after the clone, so the script's own fetch has something to get."""
+        more after the clone, so the script's own fetch has something to get. `self.pin` holds the script; `head_script`
+        takes its place in the head."""
+        (self.src / "tools").mkdir(exist_ok=True)
+        self.commit("tools/ci-merge-main.sh", SCRIPT.read_text())
+        self.pin = self.need("rev-parse", "HEAD")
         self.commit("ours", "base\n")
         self.need("checkout", "-q", "-b", "feature")
+        if head_script:
+            self.commit("tools/ci-merge-main.sh", head_script)
         self.commit("both", feature)
         self.commit("ours", "changed\n")
         self.need("checkout", "-q", "main")
@@ -75,6 +83,27 @@ class MergeMainOverAStallingServerTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual("x\n2\n3\n4\ny\n", (self.work / "both").read_text())
         self.assertNotIn("Merge conflict", done.stdout)
+
+    def run_step(self, stall: set[int]) -> subprocess.CompletedProcess[str]:
+        """The workflow's own merge step, whose script comes out of the checkout's history."""
+        step = next(step for step in job_steps(CI.read_text())["plan"] if "MERGE_MAIN_PIN:" in step)
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        self.server.stall = {self.server.fetches + number for number in stall}
+        env = {**self.env, "MERGE_MAIN_PIN": self.pin, "HEAD_SHA": self.head, "MAIN_SHA": "", "RUNNER_TEMP": str(self.top)}
+        return subprocess.run(["bash", "-e", "-c", script], cwd=self.work, env=env, capture_output=True, text=True, timeout=120)
+
+    def test_the_step_runs_the_pinned_script_and_not_the_heads_through_a_download_that_stands_still(self):
+        self.clone("x\n2\n3\n4\n5\n", "1\n2\n3\n4\ny\n", head_script="exit 99\n")
+        done = self.run_step({1})
+        self.assert_merged(done)
+        self.assertIn("Operation too slow", done.stderr)
+
+    def test_a_script_that_cannot_be_downloaded_is_a_network_failure(self):
+        self.clone("x\n2\n3\n4\n5\n", "1\n2\n3\n4\ny\n", head_script="exit 99\n")
+        done = self.run_step(MORE_THAN_THE_TRIES)
+        self.assertEqual(1, done.returncode, done.stdout)
+        self.assertIn("::error::Network failure: could not read tools/ci-merge-main.sh", done.stdout)
+        self.assertEqual(self.head, self.need("rev-parse", "HEAD", cwd=self.work))
 
     def test_a_fetch_that_stands_still_is_given_up_and_tried_again(self):
         self.clone("x\n2\n3\n4\n5\n", "1\n2\n3\n4\ny\n")

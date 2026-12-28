@@ -190,12 +190,11 @@ class ClientShardWorkflowTest(unittest.TestCase):
         # A branch cut before tools/ci_await.py existed has none at its head, and its gate failed every client run (#1826). The gate
         # runs the tree the compile job and the shards run: the PR head with the run's pinned main merged in, before any tool.
         gate = job("compile-gate")
-        used = re.search(r"uses: pkeppeler/deepcharter/\.github/actions/merge-main@.*\n", gate)
-        self.assertIsNotNone(used)
-        merge = used[0] + "        with:\n          main-sha: ${{ needs.changes.outputs.main-sha }}\n"
+        steps = job_steps(WORKFLOW)
+        merge = next(step for step in steps["compile-gate"] if "MERGE_MAIN_PIN:" in step)
+        self.assertIn("MAIN_SHA: ${{ needs.changes.outputs.main-sha }}", merge)
         for other in ("compile", "client-shard"):
-            self.assertIn(merge, job(other), f"{other} merges the same way")
-        self.assertIn(merge, gate)
+            self.assertIn(merge, steps[other], f"{other} merges the same way")
         # The checkout steps are aliases of the first job's.
         checkout, after = "".join(job_steps(WORKFLOW)["compile-gate"]).split(merge, 1)
         self.assertIn("fetch-depth: 0", checkout, "the merge needs the history")

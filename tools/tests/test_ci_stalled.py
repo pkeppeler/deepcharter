@@ -107,6 +107,9 @@ class JudgeTest(unittest.TestCase):
         self.judged(True, "could not set up its job", early, seconds=20, steps=(("Set up job", "failure"),))
         self.judged(True, "300 s without reaching its tests", early, seconds=300, conclusion="cancelled")
         self.judged(True, "could not be downloaded", early + "\n2026-12-27T12:35:51.0Z ##[error]Failed to download archive 'https://x' after 3 attempts.", seconds=60)
+        # Our own downloads say so when they give up (tools/ci-gradle-actions.sh, the merge-main step).
+        self.judged(True, "could not be downloaded", early + "\n2026-12-27T12:35:51.0Z ##[error]Network failure: could not fetch gradle/actions", seconds=60)
+        self.judged(False, "failed after 40 s", early + '\n2026-12-27T12:35:31.0Z \x1b[36;1m  echo "::error::Network failure: x"\x1b[0m', seconds=40)
         # A set-up step that failed fast (a merge conflict, a broken cache) fails again.
         self.judged(False, "failed after 40 s", early, seconds=40)
 
@@ -225,10 +228,10 @@ class JudgeCiJobTest(unittest.TestCase):
         for key, block in covered.items():
             with self.subTest(key):
                 # Everything up to setup-gradle is set-up; the next step is the work, and its log group starts with its script's first line.
-                step = re.split(r"^      - ", block.split("uses: gradle/actions/setup-gradle@", 1)[1], flags=re.M)[1]
+                step = re.split(r"^      - ", block.split("uses: ./.ci-actions/gradle/setup-gradle\n", 1)[1], flags=re.M)[1]
                 script = re.search(r"^(?: {8})?run: (?:\|\n\s+)?(.*)$", step, re.M)[1]
                 self.assertRegex(f"2026-12-27T23:33:27.5Z ##[group]Run {script}", ci_stalled.GRADLE.began)
-                before = block.split("uses: gradle/actions/setup-gradle@", 1)[0]
+                before = block.split("uses: ./.ci-actions/gradle/setup-gradle\n", 1)[0]
                 self.assertNotRegex(before, r"run: tools/ci-gradle-resolve")
         parts = re.search(r"^        part: \[([\d, ]+)\]$", blocks["tool-gates"], re.M)[1].split(", ")
         self.assertEqual({"build-checks", "compile-checks-gametest", "build-style", "build-health", *(f"tool-tests-gates {part}" for part in parts)}, set(suite.single))
