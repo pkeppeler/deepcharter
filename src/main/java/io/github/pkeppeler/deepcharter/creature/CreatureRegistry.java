@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
@@ -101,6 +102,24 @@ public final class CreatureRegistry {
                     .clientTrackingRange(5)
                     .build(LISTENER_KEY));
 
+    private static final ResourceKey<EntityType<?>> RECOVERY_UNIT_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "recovery_unit"));
+
+    /**
+     * A Recovery unit (#930). Made by {@code RecoveryUnits}, never by the game's spawner, and not saved: the pod it
+     * held is free, with all its ore. The sonar's ore tag names it: a Company machine echoes as what was sold.
+     */
+    public static final EntityType<RecoveryUnit> RECOVERY_UNIT = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            RECOVERY_UNIT_KEY,
+            EntityType.Builder.<RecoveryUnit>of(RecoveryUnit::new, MobCategory.MONSTER)
+                    .sized(0.9f, 0.7f)
+                    .notInPeaceful()
+                    .noSave()
+                    .fireImmune()
+                    .clientTrackingRange(8)
+                    .build(RECOVERY_UNIT_KEY));
+
     /** Ticks for which one {@link #SPORE_GAS} shows the edge of the gas: a cloud sends the next as it ends. */
     public static final int SPORE_GAS_TICKS = 10;
 
@@ -145,5 +164,6 @@ public final class CreatureRegistry {
         FabricDefaultAttributeRegistry.register(LIMPET, Limpet.attributes());
         Listener.init();
         FabricDefaultAttributeRegistry.register(LISTENER, Listener.attributes());
+        FabricDefaultAttributeRegistry.register(RECOVERY_UNIT, RecoveryUnit.attributes());
     }
 }

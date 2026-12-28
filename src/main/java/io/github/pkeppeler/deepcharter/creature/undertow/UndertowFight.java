@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
+import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
@@ -44,7 +45,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -673,7 +673,7 @@ final class UndertowFight {
         }
         pod.setDeltaMovement(Vec3.ZERO);
         pod.setPos(grip.at());
-        int cut = drills(pod) ? grip.cut() + 1 : grip.cut();
+        int cut = PodDrill.holdsKey(pod) ? grip.cut() + 1 : grip.cut();
         int coils = grip.coils();
         if (grip.pried() || cut >= tuning.cutTicks()) {
             cut = 0;
@@ -698,15 +698,6 @@ final class UndertowFight {
             UndertowSound.crush(level, pod.position());
             HullLosses.take(pod, HullCause.UNDERTOW, pod.maxHull() * tuning.hullShare());
         }
-    }
-
-    /** Whether the pilot holds a key that drills: in a coil it bites the coil, whatever lies round the pod. */
-    private static boolean drills(PodEntity pod) {
-        if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
-            return false;
-        }
-        Input input = pilot.getLastClientInput();
-        return input.sprint() || input.forward();
     }
 
     /** Takes one coil off {@code pod}, as the operator's arm does. False when it holds none. */

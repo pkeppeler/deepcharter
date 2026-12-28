@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
@@ -94,7 +95,9 @@ public final class PodDrill {
 
     /** Called every pod tick, on the server only. */
     static void tick(PodEntity pod, PodStats stats) {
-        Direction wanted = PodEvents.isPowered(pod) && !PodLining.working(pod) ? wantedDirection(pod) : null;
+        // In a Recovery unit's clamp the keys cut that, and no rock (#930).
+        boolean free = !PodLining.working(pod) && !RecoveryUnits.holds(pod);
+        Direction wanted = PodEvents.isPowered(pod) && free ? wantedDirection(pod) : null;
         if (wanted == null) {
             stop(pod);
             return;
@@ -229,9 +232,24 @@ public final class PodDrill {
         return input.sprint() && !steers(input) && !refusesKeys(pod);
     }
 
-    /** Whether the drill takes no key at all now: the pilot lines a slab, or a limp pod may not launch. */
+    /**
+     * Whether the drill takes no key at all now: the pilot lines a slab, a unit holds the pod, or a limp pod may not
+     * launch.
+     */
     static boolean refusesKeys(PodEntity pod) {
-        return PodLining.working(pod) || EngineSoot.launchRefused(pod);
+        return PodLining.working(pod) || RecoveryUnits.holds(pod) || EngineSoot.launchRefused(pod);
+    }
+
+    /**
+     * Whether the pilot holds a key that drills, down or ahead: what has hold of the hull is cut with it, whatever lies
+     * round the pod. Server only.
+     */
+    public static boolean holdsKey(PodEntity pod) {
+        if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
+            return false;
+        }
+        Input input = pilot.getLastClientInput();
+        return input.sprint() || input.forward();
     }
 
     private static boolean steers(Input input) {

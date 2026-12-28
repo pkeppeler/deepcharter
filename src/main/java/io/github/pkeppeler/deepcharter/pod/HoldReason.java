@@ -14,6 +14,10 @@ public enum HoldReason {
     WITHDRAWN,
     /** A Tally ate it. */
     TALLY,
+    /** A Recovery unit left with it. */
+    RECOVERED,
+    /** Off a Recovery unit that was broken on its way out. */
+    WON_BACK,
     /** The brace patched the hull with it. */
     BRACE,
     TELEPORTED,

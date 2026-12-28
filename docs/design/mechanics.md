@@ -4641,6 +4641,48 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Knobs.** `ListenerTuning` (what rings, what one does, where they stand), `DampedHead`, `SonarBurstTuning`, `Echoes`, and the outposts' rate in `SettlingTuning`. **Tests:** `ListenerTest`, `ListenerStandsTest`, `OutpostNoiseTest`, `SonarHudClientTest`, `tools/tests/test_listener.py`.
 
+## Recovery units (#930, A)
+
+**Problem.** Layer 6 is where the Company turns on the crew that feeds it, and nothing in the game takes what a pod carries but a Tally's pinch. CREATURES gives act 3 the Recovery unit: a machine that takes cargo outright and bills you for it.
+
+**Built so far: the visit itself.** Nothing brings one yet. The draw, the rate, the fee, people on foot, the sounds and the body come in later steps; dust and an amber mote show where one is, and it borrows the Tally's sounds.
+
+**A visit, in order.**
+
+| When | What happens | What the crew sees and hears |
+|---|---|---|
+| 0 s | It sets out through open space at 3 blocks a second, from 36 cells off or more | the chime, a line for each seat that names what that seat can do, and once ever a chat line with the whole rule |
+| 12 s at the earliest | It clamps a pod that stands on something. It trails one in the air | the clamp; "CLAMPED: TAKES AN ORE IN 10 S" and "HOLD Left Control: CUT FREE IN 6 S" on the readout |
+| 10 s later | The first ore is in its hose | a click, and the count on the readout |
+| each 4 s after | One more, the cheapest first, six at most | the same |
+| 30 s after the clamp at the latest | It lets go, and only now does the ore leave the hold | the receipt in the chat |
+
+**What it leaves alone.** The hull, the tank and the pod's place: a held pod burns nothing, bores nothing and cannot fall. No ore is ever between the hold and the unit, so a crash, a logout or an unloaded chunk costs nothing.
+
+**The ways to answer it.**
+
+| Who | How | What it costs |
+|---|---|---|
+| The pilot | the drill key, held for 6 s in all: letting go keeps what is cut. It cuts the clamp and no rock, so a full hold, a full hopper or rock the drill cannot cut makes no difference | the 6 s; the unit breaks and all the ore is aboard |
+| The pilot | takes off before it arrives: it gives up after 20 s without coming nearer | the time |
+| The operator | the arm, 1 s | what is in the hose, so nothing in the first 10 s |
+| Anyone on foot | three blows on it | the same |
+| A blast within a block of it | breaks it on its way, on the hull or as it leaves | the charge, and what it does to the hull |
+
+**What is won back.** One broken in the 10 s it takes to leave gives back what it carried: into the hold it came from within 16 blocks, as far as there is room, and on the ground otherwise. It drops nothing of its own.
+
+**What is no way out (A).** Getting off: with nobody aboard the siphon stands still, but the 30 s run on. Throwing ore out: it takes what is left. When the last rider leaves the game it lets go and takes nothing.
+
+**Where none comes.** To a pod with nobody aboard, no power or no ore; a wreck; a pod that tows or is towed; one with another crew's pod within 12 rows under it, whose way up a held pod would shut; one in a light tower's light; and one with no open way of 36 cells to it. It goes through no rock, placed block, fluid or tower's light, and starts at least 10 blocks from everybody, 24 where they could see it. Pod lights and flares do not keep it off: its draw is not the dark.
+
+**Trade-offs.** The drill answers it alone, so a lone pilot is never helpless; a crew is quicker by a second seat. It collides with nothing, so it never blocks a bore.
+
+**Measured** (`RecoveryUnitTest`): 240 ticks from the chime to the clamp down a straight shaft, the first ore 200 ticks later, 600 ticks held when left alone, 120 ticks of the drill key, 20 ticks for the arm.
+
+**Knobs.** `RecoveryTuning`: `Way` (notice, speed, steps, patience, the way out) and `Clamp` (first ore, the next, the most, the hold, the cut, the blows, the reach of what is won back).
+
+**Open.** The cut over hot rock has no test until layer 6 is on main.
+
 ## Flare and decoy rounds (#2469, A)
 
 **Problem.** The launcher cleared rock and hurt what it struck, and did nothing about what a charge is the wrong answer to: the Retained and the Tallies, which want the dark, and what comes to the drill.

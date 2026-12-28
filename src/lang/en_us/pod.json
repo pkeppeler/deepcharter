@@ -240,5 +240,10 @@
   "hud.deepcharter.pod.undertow_dry": "NO POWER: CRUSHED TILL IT LETS GO",
   "hud.deepcharter.pod.undertow_gathers": "THROWN IN %s S: GET BEHIND ROCK",
   "hud.deepcharter.pod.undertow_throws": "THE WATER THROWS THE POD",
-  "hud.deepcharter.operator.coils": "COILS ON THE HULL: %s"
+  "hud.deepcharter.operator.coils": "COILS ON THE HULL: %s",
+  "hud.deepcharter.pod.recovery_next": "CLAMPED: TAKES AN ORE IN %s S",
+  "hud.deepcharter.pod.recovery_hose": "CLAMPED: %s IN ITS HOSE, NEXT IN %s S",
+  "hud.deepcharter.pod.recovery_fix": "HOLD %s: CUT FREE IN %s S",
+  "hud.deepcharter.pod.recovery_fix_arm": "%s: THE ARM TAKES IT OFF",
+  "hud.deepcharter.operator.recovery": "UNIT ON HULL: %s IN HOSE"
 }

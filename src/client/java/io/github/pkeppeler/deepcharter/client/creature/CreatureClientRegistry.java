@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.creature.undertow.UndertowScope;
 import io.github.pkeppeler.deepcharter.client.creature.undertow.UndertowSilt;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.minecraft.client.renderer.entity.NoopRenderer;
 
 public final class CreatureClientRegistry {
     private CreatureClientRegistry() {}
@@ -16,6 +17,8 @@ public final class CreatureClientRegistry {
         EntityRendererRegistry.register(CreatureRegistry.TALLY, TallyRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.LIMPET, LimpetRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.LISTENER, ListenerRenderer::new);
+        // No body until the user has picked one (#930): the server's dust shows where it is.
+        EntityRendererRegistry.register(CreatureRegistry.RECOVERY_UNIT, NoopRenderer::new);
         SporeGasParticles.register();
         DrifterPuffs.register();
         UndertowSilt.register();

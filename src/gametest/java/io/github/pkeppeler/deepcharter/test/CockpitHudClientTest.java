@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryTuning;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
@@ -361,7 +362,11 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "limpets_fix_dry",
                         "limpets_fix_hand",
                         "limpets_fix_room",
-                        "limpets_fix_refuel")
+                        "limpets_fix_refuel",
+                        "recovery_fix",
+                        "recovery_fix_arm",
+                        "recovery_hose",
+                        "recovery_next")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .collect(Collectors.toSet());
         if (!alerts.equals(expected)) {
@@ -369,7 +374,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
                             + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a cracked one, a hard"
-                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow and fuel to put in: got "
+                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, a Recovery unit, the Undertow and fuel to put in: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.spoil", 0, 0), 0);
@@ -1768,6 +1773,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("leak_limpets"),
                 line("limpets_press", limpets),
                 line("limpets_dry", limpetTuning.drySeconds()),
+                line("recovery_next", 10),
+                line("recovery_hose", RecoveryTuning.DEFAULT.clamp().mostOres(), 4),
+                line("recovery_fix", Component.keybind("key.sprint"), 6),
+                line("recovery_fix_arm", Component.keybind("key.attack")),
                 line("limpets_heating", hot, hot),
                 line("limpets_fix_arm"),
                 line("limpets_fix_hot", hot, "Right Shift", "W"),

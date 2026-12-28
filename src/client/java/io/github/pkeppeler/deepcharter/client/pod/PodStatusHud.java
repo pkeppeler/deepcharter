@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryGrip;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.fuel.CarriedFuel;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
@@ -31,6 +32,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLooseOre;
 import io.github.pkeppeler.deepcharter.pod.PodPress;
 import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.pod.PodSprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -290,6 +292,25 @@ public final class PodStatusHud {
             what = Component.translatable("hud.deepcharter.pod.limpets_hold", on);
         }
         return List.of(what, limpetFix(pod, state));
+    }
+
+    /**
+     * The two lines shown while a Recovery unit holds the pod (#930): what its hose has and when the next ore goes, and
+     * what cuts it. Nothing on a free pod.
+     */
+    public static List<Component> recoveryLines(PodEntity pod) {
+        return RecoveryGrip.of(pod)
+                .map(grip -> List.<Component>of(
+                        grip.hose() == 0
+                                ? Component.translatable("hud.deepcharter.pod.recovery_next", grip.next())
+                                : Component.translatable("hud.deepcharter.pod.recovery_hose", grip.hose(), grip.next()),
+                        // With nobody at the controls no key drills, and the reader is the operator.
+                        PodSeats.pilot(pod).isPresent()
+                                ? Component.translatable(
+                                        "hud.deepcharter.pod.recovery_fix", Component.keybind("key.sprint"), grip.cut())
+                                : Component.translatable(
+                                        "hud.deepcharter.pod.recovery_fix_arm", Component.keybind("key.attack"))))
+                .orElse(List.of());
     }
 
     private static Component limpetFix(PodEntity pod, PodLimpets.State state) {
@@ -616,11 +637,11 @@ public final class PodStatusHud {
     /**
      * The warnings, the most urgent first: where the readout has no room for them all, on the cockpit's plate or plain
      * beside chat, the last ones here give way ({@link CockpitHud#fitting}). What is taking the hull comes first, the
-     * Undertow's coils (#922) among it, then drowning, the limpets' cures, which say how to get out of it, the air
-     * left, what holds the lava off, a brick about to let it in (#715), what the limpets have done, the leaks' causes,
-     * a blow that slowing down still saves the hull from, the Undertow's throw and its pull, the ground ahead, a
-     * cracked seal that holds, gas, a tank that is running out, and what only slows the pod. A line is a warning
-     * ({@link Kind#ALERT}) by being here, so none is without a place in the order.
+     * Undertow's coils (#922) among it, then drowning, the limpets' cures, which say how to get out of it, a Recovery
+     * unit's clamp and its cure (#930), the air left, what holds the lava off, a brick about to let it in (#715), what
+     * the limpets have done, the leaks' causes, a blow that slowing down still saves the hull from, the Undertow's
+     * throw and its pull, the ground ahead, a cracked seal that holds, gas, a tank that is running out, and what only
+     * slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is without a place in the order.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
@@ -642,6 +663,10 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.limpets_fix_refuel",
             "hud.deepcharter.pod.limpets_heating",
             "hud.deepcharter.pod.limpets_dry",
+            "hud.deepcharter.pod.recovery_fix",
+            "hud.deepcharter.pod.recovery_fix_arm",
+            "hud.deepcharter.pod.recovery_hose",
+            "hud.deepcharter.pod.recovery_next",
             "hud.deepcharter.pod.air_left",
             "hud.deepcharter.pod.glaze_holding",
             "hud.deepcharter.pod.coolant_priming",
@@ -786,6 +811,7 @@ public final class PodStatusHud {
                         new Line(line, 0).kind() == Kind.ALERT ? look.podHardLandingColor() : look.podLinerColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         limpetLines(pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        recoveryLines(pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         airLine(player, pod).ifPresent(line -> readout.add(new Line(line, airColor(player, look))));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         coolantBurnLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));

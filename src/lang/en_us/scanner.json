@@ -7,6 +7,7 @@
   "deepcharter.scanner.heard_kind.listener": "LISTENER",
   "deepcharter.scanner.heard_kind.limpet": "LIMPET",
   "deepcharter.scanner.heard_kind.tally": "TALLY",
+  "deepcharter.scanner.heard_kind.recovery_unit": "RECOVERY",
   "deepcharter.scanner.survey_slip.full": "Your scanner holds %s marks. Dig one, then read this. Kept.",
   "deepcharter.scanner.survey_slip.left": "%s M left",
   "deepcharter.scanner.survey_slip.marked": "Survey slip: %s. %s. Your scanner shows it until it is dug.",

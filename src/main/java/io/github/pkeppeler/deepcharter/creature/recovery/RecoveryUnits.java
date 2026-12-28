@@ -1,0 +1,375 @@
+package io.github.pkeppeler.deepcharter.creature.recovery;
+
+import com.google.common.collect.MapMaker;
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.market.Money;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
+import io.github.pkeppeler.deepcharter.pod.PodCargo;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The Recovery units (#930): sends one to a pod, keeps the pod it holds in its place, and tells the crew. What brings
+ * one, by the depth and the act of the story, is not here yet: only {@link #send} makes one. Server thread only, but
+ * for what the grip says ({@link RecoveryGrip}).
+ */
+public final class RecoveryUnits {
+    /** Why none comes to a pod. */
+    public enum Refusal {
+        /** Nobody aboard who can be robbed: an empty pod, or one that a creative player or a spectator minds. */
+        NOBODY,
+        /** No power: a dry tank is trouble enough. */
+        NO_POWER,
+        WRECK,
+        /** No ore in the hold, or a hold this build cannot read. */
+        NO_ORE,
+        /** It tows or is towed: what hangs on the cable would be held with it. */
+        TOW,
+        /** Another crew's pod is under it: a held pod would shut their way up. */
+        OVER_A_CREW,
+        /** One is on it or on its way. */
+        TAKEN,
+        /** In a light tower's light. */
+        LIGHT,
+        /** A chassis with no plate known to clamp. */
+        CHASSIS
+    }
+
+    /** The unit on each pod that is held, by identity: a pod's copy at a crossing shares its id. */
+    private static final Map<PodEntity, RecoveryUnit> HELD =
+            new MapMaker().weakKeys().weakValues().makeMap();
+    /** The unit on its way to each pod. */
+    private static final Map<PodEntity, RecoveryUnit> COMING =
+            new MapMaker().weakKeys().weakValues().makeMap();
+
+    private RecoveryUnits() {}
+
+    public static void init() {
+        RecoveryGrip.init();
+        PodEvents.AFTER_TICK.register(RecoveryUnits::keepInPlace);
+        PodCharge.BLASTED.register((level, volume, gas) -> blasted(level, volume));
+        ServerPlayerEvents.LEAVE.register(RecoveryUnits::onLeave);
+    }
+
+    /** Why no unit comes to {@code pod} now; empty for one that it may come to. */
+    public static Optional<Refusal> refusal(ServerLevel level, PodEntity pod) {
+        Player minding = PodSeats.onWatch(pod);
+        if (minding == null || minding.isCreative() || minding.isSpectator()) {
+            return Optional.of(Refusal.NOBODY);
+        }
+        if (Wrecks.isWreck(pod)) {
+            return Optional.of(Refusal.WRECK);
+        }
+        if (!PodEvents.isPowered(pod)) {
+            return Optional.of(Refusal.NO_POWER);
+        }
+        if (!HullSpot.knows(pod.chassis())) {
+            return Optional.of(Refusal.CHASSIS);
+        }
+        if (!pod.cargo().isReadable() || ores(pod.cargo()) == 0) {
+            return Optional.of(Refusal.NO_ORE);
+        }
+        if (PodTowing.isTowed(pod) || PodTowing.isTowing(pod)) {
+            return Optional.of(Refusal.TOW);
+        }
+        if (unitOn(pod).isPresent()
+                || Optional.ofNullable(COMING.get(pod))
+                        .filter(unit -> unit.comesFor(pod))
+                        .isPresent()) {
+            return Optional.of(Refusal.TAKEN);
+        }
+        if (DrawSources.inTowerLight(level, pod.position())) {
+            return Optional.of(Refusal.LIGHT);
+        }
+        return isOverACrew(level, pod) ? Optional.of(Refusal.OVER_A_CREW) : Optional.empty();
+    }
+
+    private static boolean isOverACrew(ServerLevel level, PodEntity pod) {
+        AABB box = pod.getBoundingBox();
+        AABB under = new AABB(
+                box.minX, box.minY - RecoveryTuning.DEFAULT.way().crewBelow(), box.minZ, box.maxX, box.minY, box.maxZ);
+        // entity-query: a few rows under a pod with a crew, so in its own ticking chunks
+        return !level.getEntitiesOfClass(PodEntity.class, under, other -> other != pod && hasCrew(other))
+                .isEmpty();
+    }
+
+    /**
+     * Sends a unit to {@code pod}, unless there is a {@link #refusal} or no open way to it; the crew hears it and is
+     * told, each what their own seat can do.
+     */
+    // test-seam: what brings a unit is a later step of #930, and calls this
+    public static Optional<RecoveryUnit> send(ServerLevel level, PodEntity pod) {
+        if (refusal(level, pod).isPresent()) {
+            return Optional.empty();
+        }
+        Optional<List<BlockPos>> way = RecoveryWay.from(level, pod, cell -> mayStart(level, cell));
+        if (way.isEmpty()) {
+            return Optional.empty();
+        }
+        RecoveryUnit unit = CreatureRegistry.RECOVERY_UNIT.create(level, EntitySpawnReason.EVENT);
+        if (unit == null) {
+            throw new IllegalStateException("The Recovery unit could not be created in "
+                    + level.dimension().identifier());
+        }
+        unit.come(pod, way.get());
+        level.addFreshEntity(unit);
+        COMING.put(pod, unit);
+        tellComing(pod);
+        return Optional.of(unit);
+    }
+
+    /** Whether one may start in {@code cell}: ticking ground, clear of everybody and out of their plain sight. */
+    private static boolean mayStart(ServerLevel level, BlockPos cell) {
+        if (!level.isPositionEntityTicking(cell)) {
+            return false;
+        }
+        RecoveryTuning.Way tuning = RecoveryTuning.DEFAULT.way();
+        Vec3 at = Vec3.atCenterOf(cell);
+        for (ServerPlayer person : level.players()) {
+            if (!EntitySelector.NO_SPECTATORS.test(person)) {
+                continue;
+            }
+            double far = person.getEyePosition().distanceTo(at);
+            if (far < tuning.clearBlocks() || (far < tuning.hiddenBlocks() && sees(level, person, at))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean sees(ServerLevel level, ServerPlayer person, Vec3 at) {
+        return level.clip(new ClipContext(
+                                person.getEyePosition(),
+                                at,
+                                ClipContext.Block.COLLIDER,
+                                ClipContext.Fluid.NONE,
+                                person))
+                        .getType()
+                == HitResult.Type.MISS;
+    }
+
+    /** The unit that holds {@code pod}. Server only. */
+    static Optional<RecoveryUnit> unitOn(PodEntity pod) {
+        return Optional.ofNullable(HELD.get(pod)).filter(unit -> unit.holds() == pod);
+    }
+
+    /**
+     * Whether a unit holds {@code pod}: it stands where it is, burns nothing, and its drill key cuts the clamp in place
+     * of rock. Either side.
+     */
+    public static boolean holds(PodEntity pod) {
+        return pod.level().isClientSide()
+                ? RecoveryGrip.of(pod).isPresent()
+                : unitOn(pod).isPresent();
+    }
+
+    /** The operator's arm takes the clamp off {@code pod}. False when nothing holds it. */
+    public static boolean pry(PodEntity pod) {
+        Optional<RecoveryUnit> unit = unitOn(pod);
+        if (unit.isEmpty() || !(pod.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        unit.get().letGo(level);
+        return true;
+    }
+
+    static void hold(PodEntity pod, RecoveryUnit unit) {
+        COMING.remove(pod, unit);
+        HELD.put(pod, unit);
+    }
+
+    static void free(PodEntity pod, RecoveryUnit unit) {
+        COMING.remove(pod, unit);
+        if (HELD.remove(pod, unit)) {
+            RecoveryGrip.write(pod, Optional.empty());
+        }
+    }
+
+    /** After the pod's own tick: whatever its pilot pressed, it is where the clamp has it, and does nothing. */
+    private static void keepInPlace(PodEntity pod) {
+        unitOn(pod).ifPresent(unit -> {
+            pod.setDeltaMovement(Vec3.ZERO);
+            pod.setPos(unit.heldAt());
+            pod.setFlying(false);
+            pod.setStraining(false);
+        });
+    }
+
+    private static void blasted(ServerLevel level, AABB volume) {
+        // entity-query: round a blast that has just gone off, so in ticking chunks
+        for (RecoveryUnit unit :
+                level.getEntities(CreatureRegistry.RECOVERY_UNIT, volume.inflate(1), RecoveryUnit::isAlive)) {
+            unit.breakApart(level, Optional.empty());
+        }
+    }
+
+    /** The last of a held pod's crew has left the game: nobody could answer it, so it takes nothing. */
+    private static void onLeave(ServerPlayer player) {
+        if (player.getVehicle() instanceof PodEntity pod
+                && pod.level() instanceof ServerLevel level
+                && riders(pod).stream().allMatch(player::equals)) {
+            unitOn(pod).ifPresent(unit -> unit.drop(level));
+        }
+    }
+
+    static boolean hasCrew(PodEntity pod) {
+        return pod.hasPassenger(ServerPlayer.class::isInstance);
+    }
+
+    /** How many ores {@code cargo} holds. The locked slots of a strongbox are not among them. */
+    static int ores(PodCargo cargo) {
+        return cargo.entries().stream()
+                .mapToInt(entry -> entry.stack().getCount())
+                .sum();
+    }
+
+    /** The hold's slot with its cheapest ore, the first of equals; -1 with none. */
+    static int cheapest(PodCargo cargo) {
+        int found = -1;
+        int least = Integer.MAX_VALUE;
+        for (int slot = 0; slot < cargo.reach(); slot++) {
+            Optional<OreType> ore = OreRegistry.typeOf(cargo.stackAt(slot));
+            if (ore.isPresent() && ore.get().value() < least) {
+                least = ore.get().value();
+                found = slot;
+            }
+        }
+        return found;
+    }
+
+    private static List<ServerPlayer> riders(PodEntity pod) {
+        return pod.getPassengers().stream()
+                .filter(ServerPlayer.class::isInstance)
+                .map(ServerPlayer.class::cast)
+                .toList();
+    }
+
+    /** What a rider can do about one: their seat, or that of an operator who minds the pod alone. */
+    private enum Answer {
+        DRILL("pilot"),
+        ARM("operator"),
+        PING("navigator"),
+        GET_OUT("rider");
+
+        private final String key;
+
+        Answer(String key) {
+            this.key = key;
+        }
+
+        static Answer of(PodEntity pod, ServerPlayer rider) {
+            return PodSeat.find(pod, rider)
+                    .map(seat -> switch (seat) {
+                        case PILOT -> DRILL;
+                        case NAVIGATOR -> PING;
+                        case OPERATOR -> ARM;
+                    })
+                    .orElse(GET_OUT);
+        }
+
+        /** The {@code creature.deepcharter.recovery_<line>} line for this seat, with the key that answers. */
+        Component line(String line) {
+            String full = "creature.deepcharter.recovery_" + line + "_" + key;
+            return switch (this) {
+                case DRILL -> Component.translatable(full, Component.keybind("key.sprint"));
+                case ARM -> Component.translatable(full, Component.keybind("key.attack"));
+                case PING, GET_OUT -> Component.translatable(full);
+            };
+        }
+
+        /** The mark of the chat line that says, at a player's first unit, what it does and what this seat can do. */
+        Identifier mark() {
+            return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_recovery_" + key);
+        }
+    }
+
+    private static void tellComing(PodEntity pod) {
+        for (ServerPlayer rider : riders(pod)) {
+            Answer answer = Answer.of(pod, rider);
+            // At their ears: it starts farther off than a sound at its place carries.
+            SoundPackets.playTo(rider, DeepSound.CREATURE_TALLY_CLICK, SoundSource.HOSTILE, 0.8f);
+            // action-bar: creature.deepcharter.recovery_comes_pilot creature.deepcharter.recovery_comes_operator
+            // action-bar: creature.deepcharter.recovery_comes_navigator creature.deepcharter.recovery_comes_rider
+            rider.sendOverlayMessage(answer.line("comes"));
+            if (ReadMarks.isReadable(rider) && !ReadMarks.isRead(rider, answer.mark())) {
+                ReadMarks.mark(rider, answer.mark());
+                rider.sendSystemMessage(answer.line("first"));
+            }
+        }
+    }
+
+    /** Everyone aboard but whoever has the pod's readout, which says it itself and lies under the action bar. */
+    static void tellClamped(PodEntity pod) {
+        for (ServerPlayer rider : riders(pod)) {
+            if (!PodSeat.showsPodStatus(pod, rider)) {
+                // action-bar: creature.deepcharter.recovery_clamps_pilot creature.deepcharter.recovery_clamps_operator
+                // action-bar: creature.deepcharter.recovery_clamps_navigator creature.deepcharter.recovery_clamps_rider
+                rider.sendOverlayMessage(Answer.of(pod, rider).line("clamps"));
+            }
+        }
+    }
+
+    static void tellCrew(PodEntity pod, Component line) {
+        for (ServerPlayer rider : riders(pod)) {
+            // action-bar: creature.deepcharter.recovery_gives_up creature.deepcharter.recovery_less
+            // action-bar: creature.deepcharter.recovery_off creature.deepcharter.recovery_broken
+            // action-bar: creature.deepcharter.recovery_won_back creature.deepcharter.recovery_spilled
+            rider.sendOverlayMessage(line);
+        }
+    }
+
+    /** What the unit took, in the chat of whoever is aboard {@code pod} or on foot near it. */
+    static void receipt(PodEntity pod, List<ItemStack> taken) {
+        Map<Item, Integer> counts = new LinkedHashMap<>();
+        taken.forEach(ore -> counts.merge(ore.getItem(), ore.getCount(), Integer::sum));
+        MutableComponent goods = Component.empty();
+        counts.forEach((ore, count) -> {
+            if (!goods.getSiblings().isEmpty()) {
+                goods.append(", ");
+            }
+            goods.append(Component.translatable(
+                    "creature.deepcharter.recovery_goods", count, new ItemStack(ore).getHoverName()));
+        });
+        Component receipt = Component.translatable("creature.deepcharter.recovery_receipt", goods, Money.format(0));
+        double near = RecoveryTuning.DEFAULT.clamp().wonBackBlocks();
+        if (pod.level() instanceof ServerLevel level) {
+            level.players().stream()
+                    .filter(person -> person.getVehicle() == pod
+                            || (!person.isPassenger() && person.distanceToSqr(pod) <= near * near))
+                    .forEach(person -> person.sendSystemMessage(receipt));
+        }
+    }
+}

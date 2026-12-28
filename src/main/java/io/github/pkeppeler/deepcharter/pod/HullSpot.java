@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.pod;
 
 import io.netty.buffer.ByteBuf;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -23,7 +25,7 @@ public enum HullSpot {
     RIGHT(-1, 0, 0),
     TOP(0, 1, 0);
 
-    static final StreamCodec<ByteBuf, HullSpot> STREAM =
+    public static final StreamCodec<ByteBuf, HullSpot> STREAM =
             ByteBufCodecs.idMapper(index -> HullSpot.values()[index], HullSpot::ordinal);
 
     /**
@@ -101,6 +103,21 @@ public enum HullSpot {
         double face = pod.getBbWidth() / 2 / Math.max(Math.abs(out.x), Math.abs(out.z));
         double along = plate.x * out.x + plate.z * out.z;
         return pod.position().add(plate).add(out.scale(Math.max(0, face - along)));
+    }
+
+    /** Whether the plates of {@code chassis} are known, so that something can sit on one. */
+    public static boolean knows(Chassis chassis) {
+        return PLATES.containsKey(chassis);
+    }
+
+    /**
+     * The spot of {@code pod} nearest to {@code from} with room beside it for a hand, or the roof where none has any.
+     */
+    public static HullSpot nearestOpen(PodEntity pod, Vec3 from) {
+        return Arrays.stream(values())
+                .filter(spot -> spot.hasRoom(pod))
+                .min(Comparator.comparingDouble(spot -> spot.hold(pod).distanceToSqr(from)))
+                .orElse(TOP);
     }
 
     /** Whether open water lies beside this spot of {@code pod}, for a limpet to come by. */
