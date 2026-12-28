@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>It extends vanilla's class only because the field has that type. The methods the light engine does not call throw,
  * since the ones inherited would use an empty table without a word. SharedSectionMapTest fails for one left out.
- * {@code equals} throws too, on purpose: it would walk the entries.
+ * {@code equals} with another map of the same size throws too, on purpose: it would walk the entries.
  */
 @SuppressWarnings("serial") // vanilla never writes the map out
 public final class SharedSectionMap<V> extends Long2ObjectOpenHashMap<V> {
