@@ -82,7 +82,7 @@
   "deepcharter.pod.paint.plum": "plum",
   "deepcharter.pod.paint.rust": "rust",
   "deepcharter.pod.paint.sand": "sand",
-  "deepcharter.pod.seat.at_fitter": "Fitter: %s covers lava on the way, %s has the press",
+  "deepcharter.pod.seat.at_fitter": "Fitter: %s covers lava. Brick press: %s",
   "deepcharter.pod.seat.at_launcher": "At the launcher. To go back: %s, seat button",
   "deepcharter.pod.seat.back_at_controls": "The pod is falling: you are back at the controls",
   "deepcharter.pod.seat.fitter_taken": "The fitter's seat is taken",
