@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.PlainLightMap;
@@ -10,9 +11,9 @@ import io.github.pkeppeler.deepcharter.test.support.TestLevels;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -21,6 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
@@ -45,8 +47,8 @@ public class SharedSectionMapLightTest {
     private static final int CORNER = 1_002_000;
 
     private static final int SIDE = 4;
-    /** Glowing blocks taken away and put back in each layer, one at a time. */
-    private static final int LIGHTS_A_LAYER = 4;
+    /** Glowing blocks of each kind taken away and put back in each layer, one at a time. */
+    private static final int LIGHTS_A_KIND = 4;
 
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
     public void aGeneratedPatchIsLitTheSameWithEitherMap(GameTestHelper helper) {
@@ -68,9 +70,13 @@ public class SharedSectionMapLightTest {
         }
         expect(helper, pair.sections > 0, "no section held light: the comparison saw nothing");
 
-        Map<Integer, List<BlockPos>> glows = glows(level, chunks.values());
-        LOGGER.info("[same-light] {} sections with light, glowing blocks taken by layer {}", pair.sections, glows);
-        expect(helper, glows.size() >= 2, "only layers %s glow in this patch: choose another", glows.keySet());
+        Map<Glow, List<BlockPos>> glows = glows(level, chunks.values());
+        LOGGER.info("[same-light] {} sections with light, glowing blocks taken {}", pair.sections, glows);
+        expect(
+                helper,
+                glows.containsKey(new Glow(5, LayerBlocks.LATTICE_CRYSTAL)),
+                "layer 5's crystal does not glow in this patch, only %s: choose another",
+                glows.keySet());
         for (List<BlockPos> lights : glows.values()) {
             for (BlockPos at : lights) {
                 BlockState was = pair.swap(at, Blocks.AIR.defaultBlockState());
@@ -94,16 +100,20 @@ public class SharedSectionMapLightTest {
         helper.succeed();
     }
 
-    /** Blocks that give light, a few of each layer, keyed by the layer: 0 is the surface. */
-    private static Map<Integer, List<BlockPos>> glows(ServerLevel level, Iterable<LevelChunk> chunks) {
-        Map<Integer, List<BlockPos>> glows = new TreeMap<>();
+    /** A block that gives light, in a layer: 0 is the surface. */
+    private record Glow(int layer, Block block) {}
+
+    /** Blocks that give light, a few of each kind in each layer. */
+    private static Map<Glow, List<BlockPos>> glows(ServerLevel level, Iterable<LevelChunk> chunks) {
+        Map<Glow, List<BlockPos>> glows = new LinkedHashMap<>();
         for (LevelChunk chunk : chunks) {
             chunk.findBlockLightSources((at, state) -> {
                 int layer = LayerChain.bandAt(level, at.getY())
                         .map(LayerChain.Band::layer)
                         .orElse(0);
-                List<BlockPos> lights = glows.computeIfAbsent(layer, key -> new ArrayList<>());
-                if (lights.size() < LIGHTS_A_LAYER) {
+                List<BlockPos> lights =
+                        glows.computeIfAbsent(new Glow(layer, state.getBlock()), key -> new ArrayList<>());
+                if (lights.size() < LIGHTS_A_KIND) {
                     lights.add(at.immutable());
                 }
             });

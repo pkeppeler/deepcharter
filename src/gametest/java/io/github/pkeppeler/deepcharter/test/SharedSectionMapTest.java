@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -97,6 +98,90 @@ public final class SharedSectionMapTest {
         SharedSectionMap<String> written = map.clone();
         plain.keySet().forEach((long section) -> written.put(section, "other"));
         same(helper, map, plain, "the map whose copy was written to");
+        helper.succeed();
+    }
+
+    /** Copies read beside the writer: with a write that reaches a shared part, the first few already differ. */
+    private static final int COPIES_READ = 1_000;
+
+    /** What the light thread published, and what it held at that moment. */
+    private record Published(Storage copy, Long2ObjectOpenHashMap<DataLayer> held) {}
+
+    /** The storage's writer, as the light engine's thread: it changes some sections, publishes a copy, and goes on. */
+    private static final class Writer extends Thread {
+        /** Few columns, so nearly every batch writes to parts the last copy still shares. */
+        private static final int COLUMNS = 3;
+
+        private volatile boolean stop;
+        private volatile Published last =
+                new Published(new Storage(new Long2ObjectOpenHashMap<>()), new Long2ObjectOpenHashMap<>());
+
+        Writer() {
+            super("shared-section-map-writer");
+            setDaemon(true);
+        }
+
+        @Override
+        public void run() {
+            Random random = new Random(1175);
+            Storage updating = new Storage(new Long2ObjectOpenHashMap<>());
+            Long2ObjectOpenHashMap<DataLayer> held = new Long2ObjectOpenHashMap<>();
+            while (!stop) {
+                for (int change = 0; change < 40; change++) {
+                    long section = section(random.nextInt(COLUMNS * COLUMNS * SECTIONS));
+                    if (random.nextInt(4) == 0) {
+                        updating.removeLayer(section);
+                        held.remove(section);
+                    } else {
+                        DataLayer light = new DataLayer(random.nextInt(16));
+                        updating.setLayer(section, light);
+                        held.put(section, light);
+                    }
+                }
+                updating.clearCache();
+                Storage copy = updating.copy();
+                copy.disableCache();
+                last = new Published(copy, held.clone());
+            }
+        }
+
+        static long section(int index) {
+            int column = index / SECTIONS;
+            return SectionPos.asLong(column % COLUMNS, index % SECTIONS, column / COLUMNS);
+        }
+    }
+
+    /** The race the other cases cannot see: this thread reads what was published while the writer goes on. */
+    @GameTest
+    public void aPublishedCopyHoldsWhileTheWriterGoesOn(GameTestHelper helper) {
+        Writer writer = new Writer();
+        writer.start();
+        int copies = 0;
+        Published before = writer.last;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        try {
+            while (copies < COPIES_READ) {
+                helper.assertTrue(writer.isAlive(), Component.literal("the writer died after " + copies + " copies"));
+                helper.assertTrue(
+                        System.nanoTime() < deadline, Component.literal("only " + copies + " copies read in 10 s"));
+                Published published = writer.last;
+                if (published == before) {
+                    Thread.onSpinWait();
+                    continue;
+                }
+                before = published;
+                copies++;
+                for (int index = 0; index < Writer.COLUMNS * Writer.COLUMNS * SECTIONS; index++) {
+                    long section = Writer.section(index);
+                    helper.assertTrue(
+                            published.copy().getLayer(section)
+                                    == published.held().get(section),
+                            Component.literal("published copy " + copies + " changed while the writer went on"));
+                }
+            }
+        } finally {
+            writer.stop = true;
+        }
         helper.succeed();
     }
 
