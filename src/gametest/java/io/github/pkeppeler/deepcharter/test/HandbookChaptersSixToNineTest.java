@@ -189,7 +189,8 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(
                 base + "staying_safe.text.5",
                 "Near a layer's floor the line turns to noise. The hull alarm never lies. A console helps.");
-        CANON.put(base + "staying_safe.text.6", "Below the Claim hands are slow. The repair station sells drills.");
+        CANON.put(
+                base + "staying_safe.text.6", "Below the Claim hands are slow. Repair station: hand and rock drills.");
         CANON.put(base + "staying_safe.text.7", "An outpost hall is as safe as its shell. Seal it, keep lamps lit.");
         CANON.put(
                 base + "staying_safe.text.8",
@@ -200,7 +201,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(
                 base + "staying_safe.text.10",
                 "Limpets crack a hull's seals. Climb out and pull (%1$s), sprint with a radiator (%2$s+%3$s), reach dry air, or use the operator's arm (%1$s).");
-        CANON.put(base + "staying_safe.text.11", "Scabs shut a bore behind a hot drill: rest %s s, or climb through.");
+        CANON.put(base + "staying_safe.text.11", "Scabs shut hot bores: rest the drill %s s, or climb through.");
     }
 
     private static String directive(String chapter, String name) {
