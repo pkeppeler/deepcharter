@@ -25,8 +25,8 @@ public final class SwapLightOrder {
         /** After the print is taken, before the packet is built, so the packet is newer than its print. */
         BETWEEN_PRINT_AND_PACKET,
         /**
-         * As {@link #AFTER_THE_SEND}, and then the lamp is put back and published between the build and the record of the
-         * first light packet of the chunk.
+         * As {@link #AFTER_THE_SEND}, and then the lamp is put back and published between the build and the record of
+         * the first light packet of the chunk.
          */
         LAMP_BACK_UNDER_THE_LIGHT_PACKET
     }
@@ -121,8 +121,8 @@ public final class SwapLightOrder {
     }
 
     /**
-     * Releases the engine and waits until it has published {@code light} at the lamp. The light thread needs nothing from
-     * the server thread for a block's light, so this thread may wait on what it publishes.
+     * Releases the engine and waits until it has published {@code light} at the lamp. The light thread needs nothing
+     * from the server thread for a block's light, so this thread may wait on what it publishes.
      */
     private static void publish(Script script, int light) {
         script.held = false;

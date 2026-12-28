@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Tells {@link SwapLightOrder} when a light-carrying packet is built and recorded. Inert unless a test sets an order. */
+/** Tells {@link SwapLightOrder} when a packet with light is built and recorded. Inert unless a test sets an order. */
 @Mixin(value = LightSync.class, remap = false)
 public abstract class SwapLightPacketMixin {
     @Inject(

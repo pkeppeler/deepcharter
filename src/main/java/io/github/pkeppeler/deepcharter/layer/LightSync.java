@@ -412,10 +412,10 @@ public final class LightSync {
     }
 
     /**
-     * A packet that carries a chunk's light, with the print of that light taken before the packet was built. Only {@link
-     * #printed} makes one, so what a player is recorded to hold cannot be read after the packet: the light thread
-     * publishes at any moment, and a print newer than the packet would leave the player its old light for good (#2700).
-     * A print older than the packet only costs one more light packet.
+     * A packet that carries a chunk's light, with the print of that light taken before the packet was built. Only
+     * {@link #printed} makes one, so what a player is recorded to hold cannot be read after the packet: the light
+     * thread publishes at any moment, and a print newer than the packet would leave the player its old light for good
+     * (#2700). A print older than the packet only costs one more light packet.
      */
     public static final class Printed<T> {
         private final T packet;
