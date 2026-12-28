@@ -111,6 +111,7 @@ test_soundgen_recipes.py 51
 test_stable_floats.py 14
 test_stereo_places.py 3
 test_surface_seams.py 1
+test_listener.py 1
 test_tally.py 1
 test_terminal_concepts.py 1
 test_terminal_models.py 1

@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.colony.WorldFormat;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetData;
 import io.github.pkeppeler.deepcharter.creature.hush.HushData;
+import io.github.pkeppeler.deepcharter.creature.listener.ListenerLandings;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipesData;
@@ -73,6 +74,7 @@ public final class WorldDataGuard implements ModInitializer {
             HangarData.TYPE,
             LostPods.TYPE,
             HushData.TYPE,
+            ListenerLandings.TYPE,
             TowJobData.TYPE,
             WorkOrderData.TYPE,
             PodLightLedger.TYPE,

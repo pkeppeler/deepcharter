@@ -138,6 +138,7 @@ public final class PodSonar {
     public static void init() {
         SonarPingPayload.register();
         SonarMarkPayload.register();
+        PodSonarBurst.init();
         SonarEchoes.init();
         SonarLure.init();
         PodEvents.AFTER_TICK.register(PodSonar::afterTick);

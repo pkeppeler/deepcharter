@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
@@ -81,6 +82,25 @@ public final class CreatureRegistry {
                     .clientTrackingRange(8)
                     .build(LIMPET_KEY));
 
+    private static final ResourceKey<EntityType<?>> LISTENER_KEY =
+            ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "listener"));
+
+    /**
+     * A Listener (#928). Made by {@code Listeners}, never by the game's spawner, and not saved: the world's seed says
+     * where each stands. The sonar's echo tag names it: an ore's return while it is still, else something that moved.
+     * It is tracked for 80 blocks, beyond which one may be put in its place in plain sight.
+     */
+    public static final EntityType<Listener> LISTENER = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            LISTENER_KEY,
+            EntityType.Builder.<Listener>of(Listener::new, MobCategory.MONSTER)
+                    .sized(0.9f, 1.9f)
+                    .notInPeaceful()
+                    .noSave()
+                    .fireImmune()
+                    .clientTrackingRange(5)
+                    .build(LISTENER_KEY));
+
     /** Ticks for which one {@link #SPORE_GAS} shows the edge of the gas: a cloud sends the next as it ends. */
     public static final int SPORE_GAS_TICKS = 10;
 
@@ -123,5 +143,7 @@ public final class CreatureRegistry {
         FabricDefaultAttributeRegistry.register(TALLY, Tally.attributes());
         Limpet.init();
         FabricDefaultAttributeRegistry.register(LIMPET, Limpet.attributes());
+        Listener.init();
+        FabricDefaultAttributeRegistry.register(LISTENER, Listener.attributes());
     }
 }

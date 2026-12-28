@@ -22,7 +22,14 @@ public final class OutpostRegistry {
     public static final Item KIT = kit();
 
     /** The curtain pods and crew push through and creatures and sound do not ({@link FeltBlock}). */
-    public static final Block FUNGAL_FELT = felt();
+    public static final Block FUNGAL_FELT = curtain("fungal_felt", MapColor.COLOR_CYAN, 0.8F, SoundType.WOOL);
+
+    /**
+     * Damped crystal (#928): the Lattice's crystal bedded in felt. It is a curtain as felt is, and holds in every built
+     * layer, so it is the shell and the seal in one.
+     */
+    public static final Block DAMPED_CRYSTAL =
+            curtain("damped_crystal", MapColor.COLOR_PURPLE, 1.5F, SoundType.AMETHYST);
 
     private OutpostRegistry() {}
 
@@ -38,8 +45,8 @@ public final class OutpostRegistry {
                 new OutpostKit(new Item.Properties().setId(key).stacksTo(4)));
     }
 
-    private static Block felt() {
-        Identifier id = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fungal_felt");
+    private static Block curtain(String path, MapColor colour, float hardness, SoundType sound) {
+        Identifier id = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
         ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
         // Not suffocating and not view-blocking: a person standing in the curtain sees out of it. No occlusion, so
         // the faces of the blocks round a person inside it are still drawn.
@@ -48,9 +55,9 @@ public final class OutpostRegistry {
                 blockKey,
                 new FeltBlock(BlockBehaviour.Properties.of()
                         .setId(blockKey)
-                        .mapColor(MapColor.COLOR_CYAN)
-                        .strength(0.8F)
-                        .sound(SoundType.WOOL)
+                        .mapColor(colour)
+                        .strength(hardness)
+                        .sound(sound)
                         .noOcclusion()
                         .isSuffocating((state, level, pos) -> false)
                         .isViewBlocking((state, level, pos, box) -> false)));

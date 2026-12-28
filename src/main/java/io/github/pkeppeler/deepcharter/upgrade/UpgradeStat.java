@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
+import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PartAxis;
@@ -14,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Arrays;
@@ -125,7 +127,13 @@ public enum UpgradeStat {
             ComponentTrack.RETURN_GAUGE,
             Shown.CHANGE,
             Unit.SHARE,
-            tier -> tier >= 2 ? FuelTuning.DEFAULT.returnGauge().chimeHeadroom() : 0f);
+            tier -> tier >= 2 ? FuelTuning.DEFAULT.returnGauge().chimeHeadroom() : 0f),
+    /** How far crystal rings under the damped head (#928). */
+    CRYSTAL_RING(ComponentTrack.DAMPED_HEAD, Shown.CHANGE, Unit.METRES, tier ->
+            (float) ListenerTuning.DEFAULT.ringing().damped()),
+    /** How far off the sonar burst stuns a Listener (#928). */
+    BURST_REACH(ComponentTrack.SONAR_BURST, Shown.CHANGE, Unit.METRES, tier ->
+            (float) SonarBurstTuning.DEFAULT.stunBlocks());
 
     /**
      * How a gain reads: as a rise in percent ("DRILL SPEED +43%"), only for a figure that grows with the tier, or as
