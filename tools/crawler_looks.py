@@ -289,7 +289,7 @@ def feet():
     deck, glass = 38, SILL + LIFT + 6
     raised_tub(m, half, front, back, ROWS)
     body = m.bones[0]
-    roz_lamp(m, -20, 24, -11)
+    roz_lamp(m, -20.5, 32, -9)
     body.box(-half, SILL + LIFT, back - 2, half, deck, back, "paint")
     canopy = m.bone("canopy", "body")
     screen(canopy, half, front, deck, (), SILL + LIFT)
