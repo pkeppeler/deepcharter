@@ -106,6 +106,7 @@ public class SeamSwapTest {
                     d.crystalLight(),
                     d.clusterLight(),
                     d.threadLight(),
+                    d.arteryLight(),
                     d.seamLeadPerRow(),
                     d.seamFloorMargin(),
                     d.seamSpeedWindow(),

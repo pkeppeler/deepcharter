@@ -43,3 +43,10 @@
 10	3	deepcharter:crate_caves
 10	4	deepcharter:badger_shrine
 10	5	deepcharter:deep_claim_cave_ores
+11	0	deepcharter:fill_checkpoint
+11	1	deepcharter:fill_arteries
+11	2	deepcharter:fill_cinder_crust
+11	3	deepcharter:line_magma
+11	4	deepcharter:checkpoint
+11	5	deepcharter:still_rivers
+11	6	deepcharter:lava_blisters

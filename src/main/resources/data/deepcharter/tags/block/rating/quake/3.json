@@ -38,6 +38,7 @@
     "deepcharter:basalt_core",
     "deepcharter:columnar_basalt",
     "deepcharter:hornfels",
+    "deepcharter:scoria",
     "deepcharter:chalcedony"
   ]
 }

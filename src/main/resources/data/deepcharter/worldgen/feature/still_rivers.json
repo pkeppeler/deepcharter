@@ -1,0 +1,25 @@
+{
+  "type": "deepcharter:still_rivers",
+  "layer": 6,
+  "depth": 1,
+  "width": 0.075,
+  "hall": 0.3,
+  "arteries": 2,
+  "rivers": [
+    {
+      "noise": "deepcharter:magma_river_upper",
+      "surface": -1383,
+      "artery_top": -1365
+    },
+    {
+      "noise": "deepcharter:magma_river_middle",
+      "surface": -1413,
+      "artery_top": -1395
+    },
+    {
+      "noise": "deepcharter:magma_river_lower",
+      "surface": -1443,
+      "artery_top": -1425
+    }
+  ]
+}
