@@ -38,6 +38,7 @@ The floor for one is 84 s by sums: a gap from blow to blow is four strikes and a
 - The suit's warning comes before the fight. While the amber or the red one is up, what the fight has to say goes to the chat, and its sounds start at half their volume for that player (`AirDuck`).
 - A pod parked there with nobody aboard is never struck. With somebody aboard it is struck only when something rings within 5 blocks of it, and a whole hull takes 10 strikes.
 - It departs from [ADR 0262](0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md) in how it will be drawn: it has an edge, so one entity that is not saved can carry its body. The state stays the world's, so an unload or a `/kill` loses nothing.
-- While it is awake no charge is set by hand on its floor but on a node. No blast opens the floor that was laid, awake or asleep (`PodCharge.SPARES`): under it are wells. A drill does.
+- While it is awake no charge is set by hand on its floor but on a node. No blast, gas included, opens the floor that was laid, awake or asleep (`PodCharge.SPARES`): under it are wells. A drill does.
 - A charge that a resting pod sets beside a node does nothing. The blast does not say whose it was, so everybody there is told that it takes a hand.
+- Its nodes are the one creature's sign with a sonar kind of its own (`SonarKind.NODE`). As ore, two or three of the four were cut from a ping in a real lair, where 133 to 192 ore echoes compete for 32 places.
 - A new loud thing rings here when it rings for a Listener (`Rings.live`).

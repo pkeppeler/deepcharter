@@ -22,6 +22,7 @@
   "deepcharter.pod.sonar.kind.gas": "GAS",
   "deepcharter.pod.sonar.kind.cave": "CAVE",
   "deepcharter.pod.sonar.kind.moved": "MOVED",
+  "deepcharter.pod.sonar.kind.node": "NODE",
   "deepcharter.pod.sonar.title_listening": "SONAR  GEOPHONE %s m",
   "deepcharter.pod.sonar.title_listening_off": "SONAR  GEOPHONE OFF: NO POWER",
   "deepcharter.pod.sonar.legend_heard": "Diamonds: heard moving"

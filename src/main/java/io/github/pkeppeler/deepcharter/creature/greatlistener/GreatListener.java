@@ -66,9 +66,8 @@ public final class GreatListener {
         });
         PodCharge.BLASTED.register((level, volume, gas) -> {
             if (!gas) {
-                Vec3 at = volume.getCenter();
-                near(level, at).ifPresent(fight -> fight.blasted(level, at));
-                hears(level, at);
+                awake(level).forEach(fight -> fight.blasted(level, volume));
+                hears(level, volume.getCenter());
             }
         });
         // Asleep too: what looks like solid ground lies over a well.
@@ -93,7 +92,7 @@ public final class GreatListener {
         SonarEvents.COLLECT.register((ping, sink) -> awake(ping.level()).stream()
                 .flatMap(fight -> fight.nodes().stream())
                 .filter(node -> node.closerThan(ping.origin(), ping.rangeBlocks()))
-                .forEach(node -> sink.add(SonarKind.ORE, BlockPos.containing(node))));
+                .forEach(node -> sink.add(SonarKind.NODE, BlockPos.containing(node))));
     }
 
     /** Tells {@code player}, who comes into the game, that their charter has driven it off, unless they know. */

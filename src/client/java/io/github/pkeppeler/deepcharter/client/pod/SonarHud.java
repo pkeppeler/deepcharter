@@ -347,6 +347,11 @@ public final class SonarHud {
                 graphics.fill(x - 1, y, x + 2, y + 1, colour);
                 graphics.fill(x, y - 1, x + 1, y + 2, colour);
             }
+            case NODE -> {
+                for (int[] point : new int[][] {{-1, -1}, {1, -1}, {0, 0}, {-1, 1}, {1, 1}}) {
+                    graphics.fill(x + point[0], y + point[1], x + point[0] + 1, y + point[1] + 1, colour);
+                }
+            }
         }
         if (rise > 0) {
             graphics.fill(x, y - 3, x + 1, y - 2, colour);

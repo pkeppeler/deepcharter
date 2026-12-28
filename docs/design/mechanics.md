@@ -4806,6 +4806,8 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 
 **What rings.** A pod that flies, drives or drills; a drill in crystal, a charge, a shot, a ping; a decoy, which it hears alone while it sounds and breaks in four strikes. A pod that idles on the ground is silent.
 
+**What the sonar shows.** A ping marks each lit or shut node of a standing leg as NODE, a kind of its own in its own colour. A lair has more ore round it than the 32 echoes that a ping returns, so nodes come before all else.
+
 **What hurts it.** A charge set by hand on a lit node, 2.5 blocks up a standing leg. It burns 3 s, counts for whoever set it wherever they are by then, and folds the leg for 75 s. One burns at a time. A blow shuts every node until it has struck some rounds more: 12 shared over the fight. A shot, something thrown or a working pod within 12 blocks shuts a node for 4 s.
 
 **What it takes.** 4 blows, 2 more for each pod past the first and 1 for each person on foot past the first, 12 at most, saved for each charter as a share. A crew that makes no mistake takes 102 s alone and 142 s as four, with 4 to 7 charges and 4 or 5 decoys.
@@ -4821,7 +4823,7 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 **Trade-offs.**
 - *Air.* A stock suit holds 60 s there, less than the fight, so one alone goes back to a pod between two blows. A pod parked in the lair is never struck while nobody is aboard. The suit's warning is read and heard over the fight: its lines go to the chat, and its sounds drop to half for that player.
 - *The burst* holds it for 5 s with its nodes open, and rings. While a blow has it shut the burst does nothing to it: the navigator is told so, and none goes out unless another creature is near enough to be held.
-- *The floor.* While it is awake no charge is set on it but on a node, and no blast opens it, awake or asleep: under it are wells. A drill does. Near its edge a strike throws towards the middle.
+- *The floor.* While it is awake no charge is set on it but on a node, and no blast opens it, a gas pocket's neither, awake or asleep: under it are wells. A drill does. Near its edge a strike throws towards the middle.
 
 **Solo.** A decoy on the far side, a charge on the nearest open node, back from the leg, air, again: 4 decoys and 4 charges.
 

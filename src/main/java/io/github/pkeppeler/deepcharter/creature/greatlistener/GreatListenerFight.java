@@ -272,7 +272,7 @@ final class GreatListenerFight {
         }
         carry(level);
         if (stunned == GreatListenerTuning.DEFAULT.will().stunTicks()) {
-            // A tick after the burst, whose navigator is told first how many it holds.
+            // A tick after the burst: its navigator reads at once how far it reaches, and this in place of that.
             Component held = Component.translatable(
                     "creature.deepcharter.great_listener_held", Math.ceilDiv(stunned, TICKS_PER_SECOND));
             crew.forEach(player -> tell(player, held));
@@ -645,7 +645,10 @@ final class GreatListenerFight {
         tight = GreatListenerTuning.DEFAULT.will().shutFor(whole);
         for (ServerPlayer player : crew) {
             int left = struck.leftFor(level.getServer(), player);
-            if (blows.driven(level.getServer(), player) >= 1) {
+            // Not a stranger, whose blows count together: theirs may be enough while a charter's are not.
+            boolean signedOn = Charters.readableCharterOf(level.getServer(), player.getUUID())
+                    .isPresent();
+            if (signedOn && blows.driven(level.getServer(), player) >= 1) {
                 player.sendSystemMessage(Component.translatable("creature.deepcharter.great_listener_done", left));
             } else {
                 tell(player, Component.translatable("creature.deepcharter.great_listener_struck", left, tight));
@@ -709,10 +712,10 @@ final class GreatListenerFight {
         }
     }
 
-    /** A charge has gone off at {@code at}, no matter whose: beside a node it does nothing, and its crew is told so. */
-    void blasted(ServerLevel level, Vec3 at) {
+    /** A charge has gone off in {@code volume}, whoever set it: beside a node it does nothing, and all are told so. */
+    void blasted(ServerLevel level, AABB volume) {
         double near = GreatListenerTuning.DEFAULT.strike().radius();
-        if (phase == Phase.LISTENS && legs.stream().anyMatch(leg -> leg.node().closerThan(at, near))) {
+        if (phase == Phase.LISTENS && legs.stream().anyMatch(leg -> volume.distanceToSqr(leg.node()) <= near * near)) {
             crew(level).forEach(player -> tell(player, line("by_hand")));
         }
     }

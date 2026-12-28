@@ -353,6 +353,7 @@ public class ThemeLooksTest {
                         0xFFE040E0,
                         0xFF7A8896,
                         0xFFFF7A2A,
+                        0xFFF2E14C,
                         0xFF66F0D0,
                         0xFF7CE0FF,
                         0x80000000,

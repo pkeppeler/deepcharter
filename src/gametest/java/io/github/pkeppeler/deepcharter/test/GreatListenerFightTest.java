@@ -13,17 +13,22 @@ import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
 import io.github.pkeppeler.deepcharter.pod.SonarBurstPayload;
+import io.github.pkeppeler.deepcharter.pod.SonarEcho;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
+import io.github.pkeppeler.deepcharter.pod.SonarTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.LooseCharges;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
@@ -35,6 +40,7 @@ import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.GreatListenerHall;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
@@ -54,6 +60,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
@@ -611,16 +619,8 @@ public class GreatListenerFightTest {
                                 helper,
                                 !told(person, "by_hand"),
                                 "no flare, no gas and no charge farther off is meant for a node");
-                        PodCharge.BLASTED
-                                .invoker()
-                                .onBlasted(
-                                        hall.level, AABB.ofSize(hall.at(-9, -9).add(0, 1, 0), 3, 3, 3), false);
                     }
                     if (hall.ticks == down + 6) {
-                        expect(
-                                helper,
-                                told(person, "by_hand"),
-                                "a pod's charge beside one does nothing, which they read");
                         hall.look(person, hall.at(-6, -6), hall.at(-9, -9));
                         expect(
                                 helper,
@@ -843,7 +843,13 @@ public class GreatListenerFightTest {
                 helper,
                 0,
                 hall -> {
-                    hall.pod(17, 0, hall.person("ListenerPings", 17, 3));
+                    PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, hall.level);
+                    pod.setPos(hall.at(0, 0));
+                    pod.setFuel(100f);
+                    pod.setOnGround(true);
+                    hall.level.addFreshEntity(pod);
+                    hall.pods.add(pod);
+                    expect(helper, hall.person("ListenerPings", 0, 3).player().startRiding(pod), "they board");
                     GreatListener.wake(hall.level, hall.lair);
                 },
                 hall -> {
@@ -866,17 +872,34 @@ public class GreatListenerFightTest {
                                 hall.open().stream().map(BlockPos::containing).toList();
                         expect(helper, nodes.size() >= 3, "its legs are down: %s", nodes);
                         expect(helper, marks(hall).containsAll(nodes), "%s are marked, not %s", marks(hall), nodes);
+                        // As much ore round the pod as in a real lair, all of it nearer than any node.
+                        PodEntity pod = hall.pods.getFirst();
+                        BlockPos.betweenClosedStream(
+                                        pod.blockPosition().offset(-4, 1, -4),
+                                        pod.blockPosition().offset(4, 5, 4))
+                                .filter(at -> (at.getX() + at.getY() + at.getZ()) % 2 == 0)
+                                .forEach(at -> hall.level.setBlock(
+                                        at, OreBlocks.of(OreType.IRONIUM).defaultBlockState(), Block.UPDATE_CLIENTS));
+                        PodSonar.Result result = PodSonar.ping(pod);
+                        expect(helper, result == PodSonar.Result.PINGED, "it pings: %s", result);
+                        List<SonarEcho> echoes =
+                                PodSonar.reading(pod).orElseThrow().echoes();
+                        expect(helper, echoes.size() == SonarTuning.DEFAULT.maxEchoes(), "%s echoes", echoes.size());
+                        long found = echoes.stream()
+                                .filter(echo -> echo.kind() == SonarKind.NODE)
+                                .count();
+                        expect(helper, found == marks(hall).size() && found >= 3, "%s nodes among the ore", found);
                         hall.succeed();
                     }
                 });
     }
 
-    /** What a ping of the hall's pod shows that stands: a node does not move, as a creature would. */
+    /** The nodes that a ping of the hall's pod shows. */
     private static List<BlockPos> marks(GreatListenerHall hall) {
         PodEntity pod = hall.pods.getFirst();
         List<BlockPos> marks = new ArrayList<>();
         SonarEvents.COLLECT.invoker().collect(new SonarPing(pod, hall.level, pod.position(), 48, 0), (kind, at) -> {
-            if (kind == SonarKind.ORE) {
+            if (kind == SonarKind.NODE) {
                 marks.add(at);
             }
         });
@@ -1220,6 +1243,155 @@ public class GreatListenerFightTest {
                         hall.succeed();
                     }
                 });
+    }
+
+    /** A blasting charge set from the seat of a pod at rest beside a node does nothing to it, as all there read. */
+    @GameTest(maxTicks = GreatListenerHall.MAX_TICKS)
+    public void aSeatedChargeBesideANodeIsSaidToDoNothing(GameTestHelper helper) {
+        int[] set = {0};
+        CharterId[] charter = {null};
+        GreatListenerHall.start(
+                helper,
+                4,
+                hall -> {
+                    // A blasting charge is set only where there is Company rock to clear.
+                    BlockPos.betweenClosed(hall.middle.offset(-9, -5, -9), hall.middle.offset(-5, -1, -5))
+                            .forEach(at -> hall.level.setBlock(
+                                    at, HazardBlocks.COMPANY_ROCK.defaultBlockState(), Block.UPDATE_ALL));
+                    MockPlayer pilot = hall.person("ListenerSits", -7, 2);
+                    charter[0] = hall.found(pilot);
+                    hall.pod(-7, -7, pilot);
+                    hall.person("ListenerWalks", 0, 3);
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    MockPlayer pilot = hall.people.getFirst();
+                    if (hall.ticks == WARNED) {
+                        hall.decoy(15, 15);
+                    }
+                    if (hall.ticks == WARNED + DOWN + 5) {
+                        pilot.player()
+                                .setItemInHand(
+                                        InteractionHand.MAIN_HAND,
+                                        new ItemStack(RepairRegistry.item(Consumable.BLASTING_CHARGE)));
+                        expect(
+                                helper,
+                                ChargeUse.use(pilot.player(), Consumable.BLASTING_CHARGE)
+                                        .consumesAction(),
+                                "it is set from the seat: %s",
+                                pilot.actionBarMessages());
+                        set[0] = hall.ticks;
+                    }
+                    if (set[0] > 0 && hall.people.stream().allMatch(one -> told(one, "by_hand"))) {
+                        expect(helper, hall.driven(charter[0]) == 0, "it is no blow");
+                        hall.succeed();
+                    }
+                });
+    }
+
+    /** Whatever rings after a decoy broke is what fell silent: then it is only too quiet. */
+    @GameTest(maxTicks = GreatListenerHall.MAX_TICKS)
+    public void aNoiseAfterABrokenDecoyIsWhatFellSilent(GameTestHelper helper) {
+        int[] broke = {0};
+        GreatListenerHall.start(
+                helper,
+                5,
+                hall -> {
+                    hall.pod(12, 0, hall.person("ListenerRevs", 12, 3));
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    MockPlayer pilot = hall.people.getFirst();
+                    if (hall.ticks == WARNED) {
+                        hall.decoy(-12, 0);
+                    }
+                    if (broke[0] == 0
+                            && hall.ticks > WARNED
+                            && !DrawSources.isSounding(hall.level, hall.decoys.getFirst())) {
+                        broke[0] = hall.ticks;
+                    }
+                    if (broke[0] > 0 && hall.ticks > broke[0] + 5 && hall.ticks < broke[0] + 15) {
+                        hall.pods.getFirst().setPos(hall.at(12 + 0.1 * (hall.ticks % 2), 0));
+                    }
+                    if (told(pilot, "quiet")) {
+                        expect(helper, last(pilot).endsWith("listener_quiet"), "not the decoy: %s", last(pilot));
+                        hall.succeed();
+                    }
+                });
+    }
+
+    /**
+     * Strangers count their blows together. They may have landed all of theirs while a charter that came late has not:
+     * none of them reads that a charter of theirs has done its part.
+     */
+    @GameTest(maxTicks = GreatListenerHall.MAX_TICKS + 3000)
+    public void aStrangerIsNeverToldThatTheirCharterIsDone(GameTestHelper helper) {
+        int[] blows = {0};
+        CharterId[] late = {null};
+        GreatListenerHall.start(
+                helper,
+                1,
+                hall -> {
+                    hall.person("ListenerNobodys", 0, 0);
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    MockPlayer stranger = hall.people.getFirst();
+                    SuitScenes.setReserve(
+                            stranger.player(), SuitTuning.DEFAULT.capacities().getFirst(), true);
+                    if (hall.ticks < WARNED) {
+                        return;
+                    }
+                    if (hall.decoys.stream().noneMatch(at -> DrawSources.isSounding(hall.level, at))) {
+                        hall.decoy(-12, 0);
+                    }
+                    long struck = stranger.actionBarMessages().stream()
+                            .filter(line -> line.toString().contains("great_listener_struck"))
+                            .count();
+                    if (struck == 3 && late[0] == null) {
+                        MockPlayer other = hall.person("ListenerComesLate", 0, 3);
+                        other.player().setPermanentlyInvulnerable(true);
+                        late[0] = hall.found(other);
+                    }
+                    if (struck == 5) {
+                        expect(helper, hall.driven(late[0]) < 1, "the charter's are not enough");
+                        expect(
+                                helper,
+                                !read(stranger, "done"),
+                                "a stranger has no charter: %s",
+                                stranger.chatMessages());
+                        hall.succeed();
+                    }
+                    if (!hall.open().isEmpty() && struck == blows[0]) {
+                        hall.before(stranger, hall.open().getFirst());
+                        blows[0] += hall.plants(stranger) ? 1 : 0;
+                        hall.look(stranger, hall.at(0, 0), hall.at(1, 0));
+                    }
+                });
+    }
+
+    /** A pocket of gas that goes off under it opens no hole in its floor either. */
+    @GameTest(maxTicks = GreatListenerHall.MAX_TICKS)
+    public void gasOpensNoHoleInItsFloor(GameTestHelper helper) {
+        GreatListenerHall.start(helper, 0, hall -> {}, hall -> {
+            BlockPos pocket = hall.middle.offset(12, -2, 0);
+            hall.level.setBlock(pocket, HazardBlocks.GAS_POCKET.defaultBlockState(), Block.UPDATE_CLIENTS);
+            WorldData.with(
+                    hall.level.getServer(),
+                    LairData.TYPE,
+                    LairData.of(hall.lair),
+                    () -> GasHazard.vent(hall.level, pocket));
+            expect(
+                    helper,
+                    !hall.level.getBlockState(pocket.offset(1, 0, 0)).is(LayerBlocks.CHALCEDONY),
+                    "it clears the rock under the floor");
+            expect(
+                    helper,
+                    BlockPos.betweenClosedStream(pocket.offset(-3, 1, -3), pocket.offset(3, 1, 3))
+                            .allMatch(at -> hall.level.getBlockState(at).is(LayerBlocks.CHALCEDONY)),
+                    "and none of the floor");
+            hall.succeed();
+        });
     }
 
     /** A decoy that it has broken leaves a quiet, and its legs lift: whoever stands there reads what broke. */
