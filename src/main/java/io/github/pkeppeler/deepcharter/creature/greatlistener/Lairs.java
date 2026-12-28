@@ -92,7 +92,7 @@ public final class Lairs {
                 // A map that cannot be read says nothing, and must not keep a world without its lair.
                 if (waiting.explored().exceptionally(failed -> false).join()) {
                     PASSED.put(waiting.corner().pack(), "explored");
-                } else if (mayComeNow(waiting.level(), waiting.corner())) {
+                } else if (barred(waiting.level(), waiting.corner()).isEmpty()) {
                     settle(waiting.level(), waiting.corner());
                 }
             }
@@ -119,7 +119,7 @@ public final class Lairs {
                 .filter(found -> !PASSED.containsKey(found.getKey().pack()))
                 .sorted(Map.Entry.comparingByValue(Comparator.naturalOrder()))
                 .map(Map.Entry::getKey)
-                .filter(corner -> mayComeNow(level, corner))
+                .filter(corner -> barred(level, corner).isEmpty())
                 .findFirst();
     }
 
@@ -136,32 +136,34 @@ public final class Lairs {
         return new BlockPos(corner.getMinBlockX() + 16, 0, corner.getMinBlockZ() + 16);
     }
 
-    /**
-     * Whether the clearing's ground is all there to read, with no pod on it and nobody who would see its floor
-     * come.
-     */
+    /** What bars the clearing's floor from coming now: ground that is not there to read, a pod on it, or a witness. */
     // test-seam: a test asks it of one clearing, with somebody put where they see it or do not
-    public static boolean mayComeNow(ServerLevel level, ChunkPos corner) {
+    public static Optional<String> barred(ServerLevel level, ChunkPos corner) {
         BlockPos middle = middle(corner);
         int radius = GreatListenerTuning.DEFAULT.lair().radius();
-        List<ChunkPos> chunks = ChunkPos.rangeClosed(
+        Optional<ChunkPos> missing = ChunkPos.rangeClosed(
                         ChunkPos.containing(middle.offset(-radius, 0, -radius)),
                         ChunkPos.containing(middle.offset(radius, 0, radius)))
-                .toList();
-        if (!chunks.stream()
-                .allMatch(chunk ->
-                        LoadedBlocks.isLoaded(level, chunk.x(), chunk.z()) && level.areEntitiesLoaded(chunk.pack()))) {
-            return false;
+                .filter(chunk ->
+                        !LoadedBlocks.isLoaded(level, chunk.x(), chunk.z()) || !level.areEntitiesLoaded(chunk.pack()))
+                .findFirst();
+        if (missing.isPresent()) {
+            return Optional.of("not loaded: " + missing.get());
         }
         Zones.Span halls = halls(level);
         AABB whole =
                 new AABB(middle.atY(halls.low())).inflate(radius, 0, radius).expandTowards(0, halls.size(), 0);
         // entity-query: every chunk of the box has its entities, as asked above
-        return level.getEntitiesOfClass(PodEntity.class, whole).isEmpty() && !isInSight(level, middle, halls);
+        List<PodEntity> pods = level.getEntitiesOfClass(PodEntity.class, whole);
+        if (!pods.isEmpty()) {
+            return Optional.of("a pod at " + pods.getFirst().blockPosition().toShortString());
+        }
+        return witness(level, middle, halls)
+                .map(player -> "seen from " + player.blockPosition().toShortString());
     }
 
-    /** Whether anybody could see the floor of the clearing come, at any height it may be laid at. */
-    private static boolean isInSight(ServerLevel level, BlockPos middle, Zones.Span halls) {
+    /** Whoever could see the floor of the clearing come, at any height it may be laid at. */
+    private static Optional<ServerPlayer> witness(ServerLevel level, BlockPos middle, Zones.Span halls) {
         GreatListenerTuning.Lair tuning = GreatListenerTuning.DEFAULT.lair();
         LoadedBlocks blocks = new LoadedBlocks(level);
         for (ServerPlayer player : level.players()) {
@@ -171,7 +173,7 @@ public final class Lairs {
                 continue;
             }
             if (across <= tuning.radius() && eye.y >= halls.low() - halls.size() && eye.y <= halls.high()) {
-                return true;
+                return Optional.of(player);
             }
             for (int up = 0; up <= halls.size() / 2; up += 6) {
                 for (int turn = 0; turn < 8; turn++) {
@@ -179,12 +181,12 @@ public final class Lairs {
                     Vec3 to = Vec3.atCenterOf(middle.atY(halls.low() + up))
                             .add(out * Math.sin(turn * Math.PI / 4), 0, out * Math.cos(turn * Math.PI / 4));
                     if (eye.distanceTo(to) <= tuning.unseenBlocks() && !isHidden(blocks, eye, to)) {
-                        return true;
+                        return Optional.of(player);
                     }
                 }
             }
         }
-        return false;
+        return Optional.empty();
     }
 
     private static boolean isHidden(LoadedBlocks blocks, Vec3 eye, Vec3 to) {

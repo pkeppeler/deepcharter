@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.Lairs;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -16,6 +17,8 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -48,11 +51,8 @@ public class GreatListenerLairTest {
     private static final int LAID_CELL = 78;
 
     private static final int SEEN_CELL = 102;
-    /** A row in the open middle of the Halls. */
-    private static final int HALL_ROW = -1160;
-
-    /** Ground under this row of the Halls is their floor, and over it ledges under the roof. */
-    private static final int FLOORS_UNDER = -1165;
+    /** Rows of rock past the Halls that are looked at. */
+    private static final int ROOF = 20;
 
     private static final int BUILT_CELL = 90;
 
@@ -106,7 +106,7 @@ public class GreatListenerLairTest {
                     .filter(cell ->
                             cell.getKey().getX() == over.getX() && cell.getKey().getZ() == over.getZ())
                     .filter(cell ->
-                            cell.getKey().getY() < FLOORS_UNDER && isOpen(level, cell.getValue(), cell.getKey()))
+                            cell.getKey().getY() < middleRow(level) && isOpen(level, cell.getValue(), cell.getKey()))
                     .map(Map.Entry::getKey)
                     .filter(at -> !isOpen(level, level.getBlockState(at.below()), at.below()))
                     .max(Comparator.comparingInt(BlockPos::getY))
@@ -133,25 +133,52 @@ public class GreatListenerLairTest {
                         new ChunkPos(corner.x() - 1, corner.z() - 1), new ChunkPos(corner.x() + 2, corner.z() + 2))
                 .map(chunk -> chunk.getMiddleBlockPosition(0))
                 .toList();
-        FarChunks.awaitAllEntityTicking(helper, level, columns, () -> {
-            BlockPos middle = new BlockPos(corner.getMinBlockX() + 16, HALL_ROW, corner.getMinBlockZ() + 16);
-            expect(helper, Lairs.mayComeNow(level, corner), "with nobody there it may come");
+        boolean[] ticking = new boolean[2];
+        FarChunks.awaitAllEntityTicking(helper, level, columns, () -> ticking[0] = true);
+        TestTicks.each(helper, () -> {
+            // A chunk ticks a moment before what stands in it is read from the disk, and the rule waits for that.
+            if (!ticking[0]
+                    || ticking[1]
+                    || columns.stream()
+                            .anyMatch(at -> !level.areEntitiesLoaded(
+                                    ChunkPos.containing(at).pack()))) {
+                return;
+            }
+            ticking[1] = true;
+            BlockPos middle = new BlockPos(corner.getMinBlockX() + 16, middleRow(level), corner.getMinBlockZ() + 16);
+            expect(
+                    helper,
+                    Lairs.barred(level, corner).isEmpty(),
+                    "with nobody there it may come, but: %s",
+                    Lairs.barred(level, corner));
             MockPlayer watcher = MockPlayers.join(helper, "LairWatcher");
             // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
             watcher.teleportTo(level, Vec3.atCenterOf(middle), 0f, 0f);
             watcher.player().setGameMode(GameType.SURVIVAL);
-            expect(helper, !Lairs.mayComeNow(level, corner), "not before the eyes of somebody in the hall");
+            expect(helper, Lairs.barred(level, corner).isPresent(), "not before the eyes of somebody in the hall");
             watcher.player().setGameMode(GameType.SPECTATOR);
-            expect(helper, Lairs.mayComeNow(level, corner), "a spectator is no bar");
+            expect(
+                    helper,
+                    Lairs.barred(level, corner).isEmpty(),
+                    "a spectator is no bar, but: %s",
+                    Lairs.barred(level, corner));
             watcher.player().setGameMode(GameType.SURVIVAL);
             watcher.teleportTo(level, Vec3.atCenterOf(rockOver(helper, level, middle)), 0f, 0f);
-            expect(helper, Lairs.mayComeNow(level, corner), "nor is somebody shut in the rock over the hall");
+            expect(
+                    helper,
+                    Lairs.barred(level, corner).isEmpty(),
+                    "nor is somebody shut in the rock over the hall, but: %s",
+                    Lairs.barred(level, corner));
             PodEntity pod = TestEntities.create(PodRegistry.POD, level);
             pod.setPos(Vec3.atCenterOf(middle));
             level.addFreshEntity(pod);
-            expect(helper, !Lairs.mayComeNow(level, corner), "not where a pod is");
+            expect(helper, Lairs.barred(level, corner).isPresent(), "not where a pod is");
             pod.discard();
-            expect(helper, Lairs.mayComeNow(level, corner), "once it is gone it may");
+            expect(
+                    helper,
+                    Lairs.barred(level, corner).isEmpty(),
+                    "once it is gone it may, but: %s",
+                    Lairs.barred(level, corner));
             helper.succeed();
         });
     }
@@ -190,7 +217,8 @@ public class GreatListenerLairTest {
     /** A cell in the Geode Fields over {@code middle} with rock on every side. */
     private static BlockPos rockOver(GameTestHelper helper, ServerLevel level, BlockPos middle) {
         return BlockPos.betweenClosedStream(
-                        middle.atY(-1085).offset(-12, 0, -12), middle.atY(-1040).offset(12, 0, 12))
+                        middle.atY(halls(level).high() + ROOF).offset(-12, 0, -12),
+                        middle.atY(halls(level).high() + 3 * ROOF).offset(12, 0, 12))
                 .filter(at -> BlockPos.betweenClosedStream(at.offset(-1, -1, -1), at.offset(1, 3, 1))
                         .allMatch(near -> level.getBlockState(near).canOcclude()))
                 .map(BlockPos::immutable)
@@ -212,6 +240,15 @@ public class GreatListenerLairTest {
                 () -> then.at(corner));
     }
 
+    private static Zones.Span halls(ServerLevel level) {
+        return Zones.span(TestLayers.band(level, 5), 1);
+    }
+
+    /** The row in the middle of the Halls: open space over their floor, and under the ledges by their roof. */
+    private static int middleRow(ServerLevel level) {
+        return (halls(level).low() + halls(level).high()) / 2;
+    }
+
     /** The low corner chunk of the clearing in the cell whose low corner chunk is {@code cell}, {@code cell}. */
     private static ChunkPos corner(ServerLevel level, int cell) {
         return ChunkPos.rangeClosed(new ChunkPos(cell, cell), new ChunkPos(cell + 5, cell + 5))
@@ -225,10 +262,10 @@ public class GreatListenerLairTest {
         Map<BlockPos, BlockState> cells = new HashMap<>();
         for (BlockPos at : BlockPos.betweenClosed(
                 corner.getMinBlockX() - 5,
-                -1215,
+                halls(level).low() - ROOF,
                 corner.getMinBlockZ() - 5,
                 corner.getMinBlockX() + 37,
-                -1100,
+                halls(level).high() + ROOF,
                 corner.getMinBlockZ() + 37)) {
             cells.put(at.immutable(), level.getBlockState(at));
         }
