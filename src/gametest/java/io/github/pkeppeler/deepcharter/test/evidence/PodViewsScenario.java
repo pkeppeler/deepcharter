@@ -35,9 +35,9 @@ import net.minecraft.world.phys.Vec3;
  * bore of its own size in layer 1, lit by its own lamps, it drives forward ({@code <id>-seat-driving}, and {@code
  * -driving-hud} with the HUD) and, if it has a drill, cuts the end wall ({@code -seat-drilling}). On a pad in the
  * open, the chase camera follows it as it drives, and the one before it shows it bore down ({@code -chase-driving},
- * {@code -front-drilling}), then it stands in front of the camera, whole and, but for the tug, as a wreck ({@code
- * -front}, {@code -side}, {@code -wreck}), and all of them stand in a row ({@code row}, {@code row-wrecks}). A new
- * chassis is in it by itself.
+ * {@code -front-drilling}, and {@code -seat-boring-down} from the seat), then it stands in front of the camera, whole
+ * and, but for the tug, as a wreck ({@code -front}, {@code -side}, {@code -wreck}), and all of them stand in a row
+ * ({@code row}, {@code row-wrecks}). A new chassis is in it by itself.
  */
 public class PodViewsScenario extends EvidenceScenario {
     private static final int X = 4200;
@@ -174,6 +174,8 @@ public class PodViewsScenario extends EvidenceScenario {
             context.getInput().holdKey(options -> options.keySprint);
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
             drilling(context, chassis, "-front-drilling");
+            view(context, CameraType.FIRST_PERSON, 0f);
+            drilling(context, chassis, "-seat-boring-down");
             context.getInput().releaseKey(options -> options.keySprint);
         }
         remove(context, singleplayer, id);
