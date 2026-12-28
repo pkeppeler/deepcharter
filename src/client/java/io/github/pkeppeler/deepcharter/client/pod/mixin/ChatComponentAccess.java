@@ -21,6 +21,13 @@ public interface ChatComponentAccess {
     @Accessor("chatScrollbarPos")
     int deepcharter$chatScrollbarPos();
 
+    /** Whether a message arrived since the player scrolled back, which colours the scroll bar. */
+    @Accessor("newMessageSinceScroll")
+    boolean deepcharter$newMessageSinceScroll();
+
+    @Accessor("newMessageSinceScroll")
+    void deepcharter$setNewMessageSinceScroll(boolean newMessage);
+
     @Invoker("refreshTrimmedMessages")
     void deepcharter$refreshTrimmedMessages();
 }

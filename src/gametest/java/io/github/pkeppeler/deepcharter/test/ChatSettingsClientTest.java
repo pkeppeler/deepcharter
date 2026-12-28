@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.test.mixin.ChatComponentTestAccess;
@@ -19,6 +20,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +42,7 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             ChatClearsHudClientTest.board(context, two);
             problems.addAll(chatSettings(context));
+            problems.addAll(movesOnlyOnceOpened(context));
             keepsItsPlaceWithoutPower(context, two);
         } finally {
             context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
@@ -144,5 +147,41 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
                 context,
                 "the listener on again",
                 client -> PodListening.powered(TestEntities.vehicle(ClientSession.player(client), PodEntity.class)));
+    }
+
+    /**
+     * At GUI scale 1 the default window is high enough that the closed page lies under the scope and only the opened
+     * one reaches it: closed chat stays in vanilla's place, and opening it moves it clear.
+     */
+    private static List<String> movesOnlyOnceOpened(ClientGameTestContext context) {
+        context.getInput().resizeWindow(854, 480);
+        int scale = context.computeOnClient(client -> client.options.guiScale().get());
+        try {
+            context.runOnClient(client -> {
+                client.options.guiScale().set(1);
+                client.gui.hud.getChat().clearMessages(false);
+                for (int line = 0; line < 40; line++) {
+                    client.gui.hud.getChat().addClientSystemMessage(Component.literal("shift " + line));
+                }
+            });
+            ClientWait.until(
+                    context, "GUI scale 1", client -> client.getWindow().getGuiScale() == 1);
+            context.waitTicks(3); // tick-wait: chat takes its place on the client tick
+            int closed = context.computeOnClient(client -> ChatKeepsClear.shift());
+            require(closed == 0, "closed chat under the scope's rows moved by " + closed);
+            List<HudKeepClear.Rect> parts = context.computeOnClient(ChatClearsHudClientTest::parts);
+            context.getInput().pressKey(options -> options.keyChat);
+            ClientWait.screen(context, ChatScreen.class);
+            context.waitTicks(3); // tick-wait: as above
+            int opened = context.computeOnClient(client -> ChatKeepsClear.shift());
+            require(opened > 0, "the opened chat reaches the scope and did not move");
+            ScreenInk.shot(context, "chat-opened-moves");
+            List<String> found = context.computeOnClient(client -> ChatClearsHudClientTest.covered(
+                    client, parts, ChatComponent.DisplayMode.FOREGROUND, "GUI scale 1, chat opened"));
+            context.setScreen(() -> null);
+            return found;
+        } finally {
+            context.runOnClient(client -> client.options.guiScale().set(scale));
+        }
     }
 }

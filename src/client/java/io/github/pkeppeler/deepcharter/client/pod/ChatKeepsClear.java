@@ -131,12 +131,16 @@ public final class ChatKeepsClear {
         Optional<GuiMessage> inView = scrolled > 0 && scrolled < lines.size()
                 ? Optional.of(lines.get(scrolled).parent())
                 : Optional.empty();
+        boolean news = access.deepcharter$newMessageSinceScroll();
         access.deepcharter$refreshTrimmedMessages();
         chat.resetChatScroll();
-        inView.ifPresent(message -> chat.scrollChat(IntStream.range(0, lines.size())
-                .filter(row -> lines.get(row).parent() == message)
-                .findFirst()
-                .orElse(scrolled)));
+        inView.ifPresent(message -> {
+            chat.scrollChat(IntStream.range(0, lines.size())
+                    .filter(row -> lines.get(row).parent() == message)
+                    .findFirst()
+                    .orElse(scrolled));
+            access.deepcharter$setNewMessageSinceScroll(news);
+        });
     }
 
     /**

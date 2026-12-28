@@ -19,6 +19,9 @@ public interface ChatComponentTestAccess {
     @Accessor("chatScrollbarPos")
     int deepcharter$chatScrollbarPos();
 
+    @Accessor("newMessageSinceScroll")
+    boolean deepcharter$newMessageSinceScroll();
+
     @Invoker("getWidth")
     int deepcharter$width();
 }

@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -241,6 +242,7 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
                 .filter(fill -> fill.right() > bound)
                 .findFirst()
                 .ifPresent(fill -> found.add(where + ": " + fill + " reaches past " + bound));
+        keepsVanillasRight(client, fills, where).ifPresent(found::add);
         for (HudKeepClear.Rect part : parts) {
             fills.stream()
                     .filter(part::overlaps)
@@ -280,6 +282,28 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
         return Math.min(
                 Math.max(across(width, scale), left + across(needed(client), scale)),
                 client.getWindow().getGuiScaledWidth());
+    }
+
+    /**
+     * Moved chat at the game's own chat settings ends where vanilla's would, or at the screen's edge or short of the
+     * plate where that comes first: the player loses no width on the right.
+     */
+    private static Optional<String> keepsVanillasRight(Minecraft client, List<HudKeepClear.Rect> fills, String where) {
+        double scale = client.options.chatScale().get();
+        int width = ChatComponent.getWidth(client.options.chatWidth().get());
+        int left = fills.stream().mapToInt(HudKeepClear.Rect::x).min().orElseThrow();
+        if (left == 0 || scale != 1 || width != ChatComponent.getWidth(1)) {
+            return Optional.empty();
+        }
+        int guiWidth = client.getWindow().getGuiScaledWidth();
+        int limit = CockpitHud.plate(client, guiWidth, client.getWindow().getGuiScaledHeight())
+                .map(plate -> plate.x() - CockpitLook.current().chatGap())
+                .orElse(guiWidth);
+        int expected = Math.min(across(width, scale), limit);
+        int right = fills.stream().mapToInt(HudKeepClear.Rect::right).max().orElseThrow();
+        return Math.abs(right - expected) <= 1
+                ? Optional.empty()
+                : Optional.of(where + ": moved chat ends at " + right + ", not " + expected);
     }
 
     /** The width of the backdrop of chat wrapped to {@code width} at {@code scale}, as vanilla fills it. */

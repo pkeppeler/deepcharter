@@ -207,6 +207,8 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         context.waitTicks(3); // tick-wait: the open chat takes its place
         context.runOnClient(client -> client.gui.hud.getChat().scrollChat(5));
         String inView = context.computeOnClient(OperatorSeatClientTest::lowestInView);
+        context.runOnClient(
+                client -> client.gui.hud.getChat().addClientSystemMessage(Component.literal("news from below")));
         int calm = context.computeOnClient(OperatorSeatClientTest::chatWidth);
 
         two.server().runOnServer(server -> {
@@ -234,6 +236,10 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         ClientWait.until(context, "chat rewrapped for the warning", client -> chatWidth(client) != calm);
         String stillInView = context.computeOnClient(OperatorSeatClientTest::lowestInView);
         require(stillInView.equals(inView), "the rewrap scrolled chat from '" + inView + "' to '" + stillInView + "'");
+        require(
+                context.computeOnClient(client ->
+                        ((ChatComponentTestAccess) client.gui.hud.getChat()).deepcharter$newMessageSinceScroll()),
+                "the rewrap forgot that a message arrived under the scrolled chat");
         context.setScreen(() -> null);
         for (int[] window : WINDOWS) {
             aloneAt(context, window, "dry");
