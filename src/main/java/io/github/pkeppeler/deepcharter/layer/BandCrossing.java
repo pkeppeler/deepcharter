@@ -28,8 +28,7 @@ final class BandCrossing {
 
     static void init() {
         ServerPlayerEvents.LEAVE.register(player -> SEEN.remove(player.getUUID()));
-        // The next world in this game may hold the same player in the same level, and must not read a crossing from
-        // this.
+        // The next world of this game may hold the same player in the same level: it starts with a first sighting.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SEEN.clear());
         // A respawn in the same level lands at the surface: it is a new sighting, not an ascent from where they died.
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> SEEN.remove(newPlayer.getUUID()));
