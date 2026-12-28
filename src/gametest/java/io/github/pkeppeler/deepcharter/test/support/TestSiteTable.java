@@ -229,6 +229,14 @@ final class TestSiteTable {
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
         claim("LatticeTest", 5, 1056, 1151, 1056, 1151);
+        // One room each, with the chunks round it that it waits for: far enough apart that none counts for the next.
+        row("ListenerTest", 5, 26416, 26463, 128, 18, 30416, 30463);
+        // The gallery that is as long as a ring under the alarm is heard, and the pocket over the last room.
+        claim("ListenerTest", 5, 26416, 26511, 30704, 30751);
+        claim("ListenerTest", 4, 28592, 28639, 30416, 30463);
+        // Grounds of ten chunks a side, as they generate, and the rows of layer 4 over the first.
+        row("ListenerStandsTest", 5, 40960, 41119, 256, 4, 33280, 33439);
+        claim("ListenerStandsTest", 4, 40960, 41119, 33280, 33439);
 
         // One room each, with the chunks round it that it waits for.
         row("LimpetTest", 4, 26416, 26463, 64, 28, 30416, 30463);
@@ -499,6 +507,7 @@ final class TestSiteTable {
         row("OutpostNoiseTest", 3, 12144, 12175, 64, 4, 9584, 9615);
         claim("OutpostNoiseTest", 1, 12400, 12431, 9584, 9615);
         row("OutpostNoiseTest", 3, 12464, 12495, 64, 2, 9584, 9615);
+        claim("OutpostNoiseTest", 5, 12592, 12623, 9584, 9615);
 
         claim("OutpostRiskLineTest", 1, 6755, 6773, 9491, 9509);
         claim("OutpostRiskLineTest", 1, 6883, 6901, 9491, 9509);

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -36,6 +37,17 @@ public record Limits(double onceIncomeDives, double choiceShareOfDive, double ke
             misses.put(line.substring(MISS.length(), colon), Double.parseDouble(line.substring(colon + 2)));
         });
         return misses;
+    }
+
+    private static final String STATED = "stated ";
+
+    /** What the model may state and not measure, each a line {@code stated <what>}. */
+    static List<String> stated() {
+        return BalanceFiles.read(FILE).stream()
+                .filter(line -> line.startsWith(STATED))
+                .map(line -> line.substring(STATED.length()))
+                .sorted()
+                .toList();
     }
 
     /** The number on the line {@code name}. */

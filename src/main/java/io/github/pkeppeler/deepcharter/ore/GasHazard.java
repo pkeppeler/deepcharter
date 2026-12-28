@@ -100,6 +100,6 @@ public final class GasHazard {
         } finally {
             venting = false;
         }
-        PodCharge.BLASTED.invoker().onBlasted(level, new AABB(pos).inflate(OreTuning.DEFAULT.blastRadius()));
+        PodCharge.BLASTED.invoker().onBlasted(level, new AABB(pos).inflate(OreTuning.DEFAULT.blastRadius()), true);
     }
 }
