@@ -64,6 +64,7 @@ deepcharter:fuel_can
 deepcharter:fuel_pump
 deepcharter:fuel_tank_unit
 deepcharter:fuel_valve
+deepcharter:damped_crystal
 deepcharter:fungal_felt
 deepcharter:fungal_stalk
 deepcharter:furnace_hatch
@@ -121,6 +122,7 @@ deepcharter:part_brick_rack
 deepcharter:part_cargo_bay
 deepcharter:part_console
 deepcharter:part_coolant
+deepcharter:part_damped_head
 deepcharter:part_drill
 deepcharter:part_engine
 deepcharter:part_fossil_sensor
@@ -139,6 +141,7 @@ deepcharter:part_map_crew
 deepcharter:part_map_xray
 deepcharter:part_return_gauge
 deepcharter:part_scanner
+deepcharter:part_sonar_burst
 deepcharter:part_sounder
 deepcharter:part_spoil_hopper
 deepcharter:part_strongbox

@@ -322,12 +322,13 @@ public final class Drifter extends Mob {
         if (!swellTold && level.getPlayerByUUID(noise.listener()) instanceof ServerPlayer person) {
             swellTold = true;
             // action-bar: creature.deepcharter.swell_pod creature.deepcharter.swell_foot
-            // action-bar: creature.deepcharter.swell_outpost
+            // action-bar: creature.deepcharter.swell_outpost creature.deepcharter.swell_burst
             person.sendOverlayMessage(Component.translatable(
                     switch (noise.kind()) {
                         case DRILL -> "creature.deepcharter.swell_pod";
                         case STEPS -> "creature.deepcharter.swell_foot";
                         case MACHINE -> "creature.deepcharter.swell_outpost";
+                        case BURST -> "creature.deepcharter.swell_burst";
                     }));
         }
     }
@@ -355,12 +356,13 @@ public final class Drifter extends Mob {
             return false;
         }
         // action-bar: creature.deepcharter.drifter_pod creature.deepcharter.drifter_foot
-        // action-bar: creature.deepcharter.drifter_outpost
+        // action-bar: creature.deepcharter.drifter_outpost creature.deepcharter.drifter_burst
         person.sendOverlayMessage(Component.translatable(
                 switch (noise.kind()) {
                     case DRILL -> "creature.deepcharter.drifter_pod";
                     case STEPS -> "creature.deepcharter.drifter_foot";
                     case MACHINE -> "creature.deepcharter.drifter_outpost";
+                    case BURST -> "creature.deepcharter.drifter_burst";
                 }));
         level.playSound(
                 null,

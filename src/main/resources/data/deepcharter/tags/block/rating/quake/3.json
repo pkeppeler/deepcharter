@@ -39,6 +39,7 @@
     "deepcharter:columnar_basalt",
     "deepcharter:hornfels",
     "deepcharter:scoria",
-    "deepcharter:chalcedony"
+    "deepcharter:chalcedony",
+    "deepcharter:damped_crystal"
   ]
 }

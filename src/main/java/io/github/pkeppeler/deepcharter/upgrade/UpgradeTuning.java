@@ -228,6 +228,10 @@ public record UpgradeTuning(
         // costs what a Prospector's restore does, which a pilot in a Mole buys first.
         tracks.put(ComponentTrack.MAP_CREW, new Tiers(List.of(0f, 1f), List.of(0L, 2500L)));
         tracks.put(ComponentTrack.MAP_XRAY, new Tiers(List.of(0f, 1f), List.of(0L, 50_000L)));
+        // Invented (#928): the Lattice's two parts, one tier each, 1 for "fitted"; what they do is in DampedHead and
+        // SonarBurstTuning. Each is under a dive's worth in layer 5, where the first Listener is met.
+        tracks.put(ComponentTrack.DAMPED_HEAD, new Tiers(List.of(0f, 1f), List.of(0L, 24_000L)));
+        tracks.put(ComponentTrack.SONAR_BURST, new Tiers(List.of(0f, 1f), List.of(0L, 16_000L)));
         return tracks;
     }
 }

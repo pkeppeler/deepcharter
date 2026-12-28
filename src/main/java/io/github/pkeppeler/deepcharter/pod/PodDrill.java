@@ -23,6 +23,8 @@ import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -51,6 +53,24 @@ public final class PodDrill {
      */
     public static final TagKey<Block> POD_PASSES =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_passes"));
+
+    /** The blocks that ring when they are cut (#928): the Lattice's crystal, grown, in points or in threads. */
+    public static final TagKey<Block> RINGING =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "ringing_crystal"));
+
+    /** A pod's drill works on a slab, every tick that it does, on the server. */
+    public static final Event<Cutting> CUTTING =
+            EventFactory.createArrayBacked(Cutting.class, listeners -> (pod, level, crystal) -> {
+                for (Cutting listener : listeners) {
+                    listener.onCutting(pod, level, crystal);
+                }
+            });
+
+    @FunctionalInterface
+    public interface Cutting {
+        /** {@code crystal} says that some of the slab rings: the Lattice's crystal. */
+        void onCutting(PodEntity pod, ServerLevel level, boolean crystal);
+    }
 
     private static final double ALIGNED = 1e-6;
 
@@ -136,6 +156,7 @@ public final class PodDrill {
         if (!centred || !squared) {
             return;
         }
+        CUTTING.invoker().onCutting(pod, slab.level(), slab.hasCrystal());
         if (slab.hasCompanyRock()) {
             // Every tick of the slab, the first and the last included (#526): the cutter's heat and its extra fuel.
             PodRockBite.heat(pod);
@@ -151,7 +172,10 @@ public final class PodDrill {
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
         slab.hardFor(drillTier).ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock));
-        if (ticks < slab.drillTicks(stats, drillTier) + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
+        float damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
+        if (ticks
+                < damped * slab.drillTicks(stats, drillTier)
+                        + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
             pod.setDrillProgress(new Progress(wanted, slab.origin(), ticks));
             return;
         }
@@ -259,6 +283,10 @@ public final class PodDrill {
 
         boolean hasCompanyRock() {
             return cells.stream().anyMatch(pos -> state(pos).is(HazardBlocks.UNDIGGABLE));
+        }
+
+        boolean hasCrystal() {
+            return cells.stream().anyMatch(pos -> state(pos).is(RINGING));
         }
 
         boolean hasOvergrowth() {
