@@ -311,11 +311,13 @@ runs:
           echo "No $gclog: the client JVM never started."
           exit 0
         fi
-        peak=$(grep -oE '[0-9]+[MG]->[0-9]+[MG]\([0-9]+[MG]\)' "$gclog" | awk -F'[>(]' '
+        # No matching line is a result (grep exits 1); a log that cannot be read is not (grep exits 2).
+        matches() { grep "$@" || [ $? -eq 1 ]; }
+        peak=$(matches -oE '[0-9]+[MG]->[0-9]+[MG]\([0-9]+[MG]\)' "$gclog" | awk -F'[>(]' '
           function mb(v) { n = v + 0; return v ~ /G$/ ? n * 1024 : n }
           { sub(/-$/, "", $1); before = mb($1); if (before > peak) peak = before }
           END { printf "%d", peak }')
-        live=$(grep 'Pause Full' "$gclog" | grep -oE '[0-9]+[MG]->[0-9]+[MG]\([0-9]+[MG]\)' | awk -F'[>(]' '
+        live=$(matches 'Pause Full' "$gclog" | matches -oE '[0-9]+[MG]->[0-9]+[MG]\([0-9]+[MG]\)' | awk -F'[>(]' '
           function mb(v) { n = v + 0; return v ~ /G$/ ? n * 1024 : n }
           { after = mb($2); if (after > live) live = after; fulls++ }
           END { if (fulls) printf "largest live set after a full collection %d MB, %d full collections", live, fulls; else printf "no full collection logged" }')

@@ -169,10 +169,11 @@ public class CompanyRockRungsScenario extends EvidenceScenario {
                     "the shaped charge should stop at the stone under the column, and leave the Company rock beside it"
                             + " and under the stone");
         }
-        // Back over the hole: the pod sinks down the whole cleared column.
+        // Back over the hole: the pod sinks down the whole cleared column. The key is held until it drops, because the
+        // pod is nearly as wide as the hole and rests on the lip if it stops short of the middle.
         context.getInput().holdKey(options -> options.keyDown);
         ticks = 0;
-        while (podZ(singleplayer) > Z + 0.45 && ticks < MAX_TICKS) {
+        while (podY(singleplayer) > FLOOR_Y - 0.5 && ticks < MAX_TICKS) {
             context.waitTicks(TICKS_PER_FRAME);
             ticks += TICKS_PER_FRAME;
             frame(context);
@@ -189,11 +190,13 @@ public class CompanyRockRungsScenario extends EvidenceScenario {
             throw new AssertionError("the pod should sink the whole " + ROWS
                     + " rows of the cleared column, it is at y " + podY(singleplayer));
         }
+        // At once: the pod's particles soon rise into the camera, which the shaft holds close.
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        screenshot(context, "rungs-shaped-shaft");
         for (int i = 0; i < 6; i++) {
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
         }
-        screenshot(context, "rungs-shaped-shaft");
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         floatAbovePod(singleplayer, X, FLOOR_Y + 4.0, Z);
         for (int i = 0; i < 10; i++) {
