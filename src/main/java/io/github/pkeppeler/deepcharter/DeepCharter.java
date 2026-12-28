@@ -34,9 +34,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class DeepCharter implements ModInitializer {
-    /** THROWAWAY for the CI timing of #2698: an ABI change, so every source set compiles. Removed after the run. */
-    public static final int TIMING_THROWAWAY = 2698;
-
     public static final String MOD_ID = "deepcharter";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
