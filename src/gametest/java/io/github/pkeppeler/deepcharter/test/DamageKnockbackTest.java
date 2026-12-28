@@ -40,7 +40,7 @@ public class DamageKnockbackTest {
     private static final int IN_A_ROW = 3;
 
     private static final double APART = 2.5;
-    private static final int FLOOR = 8;
+    private static final int SIDE = 8;
     private static final int SETTLE_TICKS = 5;
     private static final double EPSILON = 1.0E-6;
 
@@ -59,8 +59,8 @@ public class DamageKnockbackTest {
                 .toList();
         expect(helper, unlisted.isEmpty(), "add to OURS the damage types this test does not hurt with: %s", unlisted);
         expect(helper, OURS.size() <= IN_A_ROW * IN_A_ROW, "no room on the floor for %d people", OURS.size());
-        for (int x = 0; x < FLOOR; x++) {
-            for (int z = 0; z < FLOOR; z++) {
+        for (int x = 0; x < SIDE; x++) {
+            for (int z = 0; z < SIDE; z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             }
         }
