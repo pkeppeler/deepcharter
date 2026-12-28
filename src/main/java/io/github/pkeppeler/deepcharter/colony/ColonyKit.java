@@ -99,11 +99,11 @@ public final class ColonyKit {
             SoundType.METAL,
             properties -> new KitSculptureBlock(properties.noOcclusion().noCollision()));
 
-    /** One tile of a Company sign, its face to {@code facing}. */
-    public static BlockState sign(int tile, Direction facing) {
+    /** One tile of a Company sign that is read by who comes from the west. */
+    public static BlockState westSign(int tile) {
         return ENAMEL_SIGN
                 .defaultBlockState()
-                .setValue(HorizontalDirectionalBlock.FACING, facing)
+                .setValue(HorizontalDirectionalBlock.FACING, Direction.WEST)
                 .setValue(KitSignBlock.TILE, tile);
     }
 

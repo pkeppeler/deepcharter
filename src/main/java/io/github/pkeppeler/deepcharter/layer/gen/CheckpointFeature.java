@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -129,10 +128,10 @@ public record CheckpointFeature() implements Feature {
         }
         // The sign over the gate, on the side a crew comes from: two rows of letters on a red board.
         if (u == GATE - 2 && h == GATE_HEIGHT + 4 && v >= -3 && v < SIGN_TOP_TILES - 3) {
-            return ColonyKit.sign(SIGN_TOP + v + 3, Direction.WEST);
+            return ColonyKit.westSign(SIGN_TOP + v + 3);
         }
         if (u == GATE - 2 && h == GATE_HEIGHT + 3 && v >= -2 && v < SIGN_BOTTOM_TILES - 2) {
-            return ColonyKit.sign(SIGN_BOTTOM + v + 2, Direction.WEST);
+            return ColonyKit.westSign(SIGN_BOTTOM + v + 2);
         }
         if (u == GATE - 1 && side <= 7 && h >= GATE_HEIGHT + 2 && h <= GATE_HEIGHT + 4) {
             return ColonyKit.RIVETED_PLATE_RED.defaultBlockState();
