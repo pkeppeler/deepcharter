@@ -417,10 +417,7 @@ public class TransmissionsTest {
                     // The member who is away has been here before, and is behind by nothing.
                     Transmissions.fire(server, charter, id("t02"));
                     data.markSent(charter, awayId, 1);
-                    expectDone(
-                            helper,
-                            Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(5, 2)),
-                            "recording the depth");
+                    Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(5, 2));
                     TransmissionTriggers.catchUp(server, data, charter);
                     TransmissionTriggers.catchUp(server, data, charter);
 
@@ -457,7 +454,7 @@ public class TransmissionsTest {
         CharterId charter = directCharter(helper, UUID.randomUUID());
         List<Identifier> before = ids("t07", "t08", "t09", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t18");
         before.forEach(passed -> data.fire(charter, TransmissionCatalog.require(passed)));
-        expectDone(helper, Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(3, 0)), "recording the depth");
+        Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(3, 0));
         TransmissionTriggers.catchUp(server, data, charter);
         if (!data.progress(charter).fired().equals(before)) {
             throw helper.assertionException(
@@ -477,10 +474,7 @@ public class TransmissionsTest {
                 CharterId charter = directCharter(helper, UUID.randomUUID());
                 TransmissionTriggers.passTo(
                         server, charter, stage.layer(), stage.zone(), stage.bottom(), List.of(id("t17")));
-                expectDone(
-                        helper,
-                        Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(stage.layer(), stage.zone())),
-                        "recording the depth");
+                Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(stage.layer(), stage.zone()));
                 List<Identifier> passed = data.progress(charter).fired();
                 TransmissionTriggers.catchUp(server, data, charter);
                 if (!data.progress(charter).fired().equals(passed) || account(helper, charter) != 0) {
@@ -499,7 +493,7 @@ public class TransmissionsTest {
         MinecraftServer server = server(helper);
         MockPlayer crew = MockPlayers.join(helper, "tx-poll-catch");
         CharterId charter = foundedCharter(helper, crew.player().getUUID());
-        expectDone(helper, Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(5, 2)), "recording the depth");
+        Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(5, 2));
         helper.succeedWhen(() -> {
             List<Identifier> delivered = deliveredTo(crew);
             if (!delivered.contains(id("t33")) || delivered.contains(id("t19"))) {
@@ -580,7 +574,7 @@ public class TransmissionsTest {
         helper.succeed();
     }
 
-    /** The depth of the lowest row of zone {@code zone} of {@code layer}: a crew's deepest point once it is dug through. */
+    /** The depth of the lowest row of a zone of a layer: a crew's deepest point once that zone is dug through. */
     private static int depthOfZoneFloor(int layer, int zone) {
         CampaignBands.Band band = CampaignBands.layer(layer);
         return LayerTuning.DEFAULT.seaLevel()

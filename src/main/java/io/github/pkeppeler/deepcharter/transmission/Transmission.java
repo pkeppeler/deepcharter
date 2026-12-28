@@ -22,8 +22,8 @@ import net.minecraft.util.StringRepresentable;
  *               pod whose beacon repeats it
  * @param loop   for a relay, and only for one, how many times it had looped when the colony was settled again: the header's
  *               loop counter starts there and gains one each day of the world ({@link #loopOn})
- * @param end    the closing line, a key under {@code deepcharter.transmission.end.}, where the script gives one of its own in
- *               place of the framing's
+ * @param end    the closing line, a key under {@code deepcharter.transmission.end.}, where the script gives one of its
+ *               own in place of the framing's
  * @param italic whether the text is drawn in italics, as a song is
  * @param replay true for a repair transmission: a charter founded after it first fired is sent it too
  * @param bonus  the employer bonus credited once to the charter that fires it live, never on a replay

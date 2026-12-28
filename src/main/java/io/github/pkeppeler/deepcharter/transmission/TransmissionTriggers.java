@@ -174,6 +174,7 @@ public final class TransmissionTriggers {
      * past their zones: where they are of more than one place, all are fired at once, and only the deepest plays. Those
      * of a single place are left to fire as a member stands in it.
      */
+    // test-seam: TransmissionsTest catches a charter up on data of its own, without the poll of every player online
     public static void catchUp(MinecraftServer server, TransmissionData data, CharterId charter) {
         catchUp(server, data, charter, Integer.MAX_VALUE);
     }
