@@ -38,16 +38,10 @@ public final class Scabs {
     /**
      * The pair that a pod has drawn.
      *
-     * @param rows  the rows it closes, from the mouth inward
-     * @param cells every cell of them
+     * @param cells every cell of the rows it closes, which grow as the bore goes on
      * @param scabs its bodies
      */
-    private record Pair(
-            ServerLevel level,
-            FreshBores.Row mouth,
-            List<FreshBores.Row> rows,
-            Set<BlockPos> cells,
-            List<Scab> scabs) {}
+    private record Pair(ServerLevel level, FreshBores.Row mouth, Set<BlockPos> cells, List<Scab> scabs) {}
 
     private static final Map<PodEntity, Heat> HEAT = new MapMaker().weakKeys().makeMap();
     private static final Map<PodEntity, Pair> PAIRS = new MapMaker().weakKeys().makeMap();
@@ -88,7 +82,7 @@ public final class Scabs {
         HEAT.put(pod, heat);
         if (pair != null) {
             boolean quiet = now - heat.lastDrill() > tuning.quietTicks();
-            if (!draws || quiet || pair.level() != level || !work(pair, now)) {
+            if (!draws || quiet || pair.level() != level || !work(pair, pod, now)) {
                 pair.scabs().forEach(Scab::goHome);
                 PAIRS.remove(pod);
                 HEAT.put(pod, new Heat(-tuning.restTicks(), heat.lastDrill(), 0));
@@ -141,9 +135,10 @@ public final class Scabs {
             return;
         }
         FreshBores.Row mouth = found.get().mouth();
-        List<FreshBores.Row> rows = inward(bored, mouth, pod);
-        Set<BlockPos> cells = new HashSet<>();
-        rows.forEach(row -> cells.addAll(row.cells()));
+        // They come for a row that they can close, so not yet while the pod is still under the mouth.
+        if (inward(bored, mouth, pod).stream().noneMatch(row -> ScabCrust.canClose(level, row))) {
+            return;
+        }
         List<Scab> scabs = new ArrayList<>();
         for (int n = 0; n < tuning.pair(); n++) {
             Scab scab = Scab.TYPE.create(level, EntitySpawnReason.EVENT);
@@ -153,11 +148,13 @@ public final class Scabs {
             }
             // The second a step behind the first, and so a step from it at the mouth.
             List<BlockPos> way = found.get().way();
-            scab.come(way.subList(0, way.size() - n));
+            // From close by they set out later, so a crew always has as long to let go.
+            int early = Math.max(0, tuning.minSteps() - way.size());
+            scab.come(way.subList(0, way.size() - n), (int) Math.ceil(early / tuning.speed()));
             level.addFreshEntity(scab);
             scabs.add(scab);
         }
-        PAIRS.put(pod, new Pair(level, mouth, rows, cells, scabs));
+        PAIRS.put(pod, new Pair(level, mouth, new HashSet<>(), scabs));
     }
 
     /** The rows that a pair closes: the mouth, and those next to it on the pod's side of it. */
@@ -177,8 +174,8 @@ public final class Scabs {
                 .toList();
     }
 
-    /** One tick of {@code pair}; false when it has nothing left to do or cannot do it. */
-    private static boolean work(Pair pair, long now) {
+    /** One tick of {@code pair}; false when it has nothing left to do, or nothing that waiting would let it do. */
+    private static boolean work(Pair pair, PodEntity pod, long now) {
         List<Scab> alive = pair.scabs().stream().filter(Scab::isAlive).toList();
         if (alive.isEmpty() || ScabWalk.lined(new LoadedBlocks(pair.level()), pair.mouth())) {
             return false;
@@ -188,13 +185,17 @@ public final class Scabs {
             return true;
         }
         // The deepest first, so that it closes toward the mouth where they stand.
-        List<FreshBores.Row> rows = pair.rows();
-        for (int n = rows.size() - 1; n >= 0; n--) {
-            if (ScabCrust.layNext(pair.level(), rows.get(n)).isPresent()) {
+        List<FreshBores.Row> rows = inward(FreshBores.of(pair.level(), pod.getUUID()), pair.mouth(), pod);
+        rows.forEach(row -> pair.cells().addAll(row.cells()));
+        boolean waits = rows.size() < ScabTuning.DEFAULT.draw().rows();
+        for (FreshBores.Row row : rows.reversed()) {
+            if (ScabCrust.layNext(pair.level(), row).isPresent()) {
                 return true;
             }
+            waits |= ScabCrust.refusal(pair.level(), row)
+                    .filter(ScabCrust.Refusal::passes)
+                    .isPresent();
         }
-        // Every row is closed or must stay open: there is nothing left to do here.
-        return false;
+        return waits;
     }
 }

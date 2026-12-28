@@ -80,7 +80,12 @@ public final class ScabCrust {
         /** As many rows as may be lie over a pod already. */
         ENOUGH,
         /** The tank of a pod would not last through what lies over it and the climb out of the layer. */
-        TANK
+        TANK;
+
+        /** Whether it is over as soon as somebody moves on. */
+        boolean passes() {
+            return this == POD || this == OCCUPIED || this == TOW_LINE;
+        }
     }
 
     private ScabCrust() {}
@@ -103,6 +108,13 @@ public final class ScabCrust {
                 .findFirst();
         next.ifPresent(cell -> level.setBlock(cell, BLOCK.defaultBlockState(), Block.UPDATE_ALL));
         return next;
+    }
+
+    /** Whether there is a cell of {@code row} left to lay, and nothing against it. */
+    static boolean canClose(ServerLevel level, FreshBores.Row row) {
+        return refusal(level, row).isEmpty()
+                && row.cells().stream()
+                        .anyMatch(cell -> level.getBlockState(cell).isAir());
     }
 
     /** Why {@code row} must stay open now, if it must. Loads nothing. */

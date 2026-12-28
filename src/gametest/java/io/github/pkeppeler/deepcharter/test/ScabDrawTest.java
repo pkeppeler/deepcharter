@@ -1,0 +1,328 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+
+import io.github.pkeppeler.deepcharter.creature.scab.Scab;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
+import io.github.pkeppeler.deepcharter.creature.scab.Scabs;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.BoreBot;
+import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * How often the Scabs (#931) come on real ground: a Hauler with drill 5 that leaves a cave of the Arteries by boring
+ * straight down, flat out, for the rows of one dive or until it breaks into the next cave. In a cave a pilot flies from
+ * ore to ore, which draws none. It prints a {@code [scab-draw]} line for each bore.
+ *
+ * <p>The default run is one bore in each lane and proves the harness. {@value #BORES_ENV}{@code =<n>} asks for n in
+ * each, and {@value #RADIATOR_ENV}{@code =<tier>} for a radiator. Three lanes, for a level has room for three pairs.
+ */
+public class ScabDrawTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ScabDrawTest.class);
+    private static final String BORES_ENV = "DEEPCHARTER_SCAB_BORES";
+    private static final String RADIATOR_ENV = "DEEPCHARTER_SCAB_RADIATOR";
+    private static final int BORES = Math.min(25, asked(BORES_ENV, 1));
+    private static final int RADIATOR = asked(RADIATOR_ENV, 0);
+
+    /** What the claims have room for. */
+    private static final int MOST_BORES = 25;
+
+    private static final int X = 36864;
+    private static final int LANE = 96;
+    private static final int Z = 36864;
+    private static final int STEP = 64;
+    /** Chunks a side round each bore, its own in the middle. */
+    private static final int REACH = 2;
+
+    private static final int WIDTH = 4;
+    /** What the balance model's dive into the Arteries bores ({@code Dives}). */
+    private static final int DIVE_ROWS = 29;
+
+    private static final int MOST_TICKS = 3500;
+    /** A drop this deep is a cave and not a crack. */
+    private static final int CAVE_DROP = 5;
+
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 5_000 * MOST_BORES;
+
+    private static int asked(String name, int otherwise) {
+        String asked = System.getenv(name);
+        return asked == null ? otherwise : Integer.parseInt(asked);
+    }
+
+    @GameTest(environment = "deepcharter-test:scabs_spawn", maxTicks = MAX_TICKS)
+    public void laneOne(GameTestHelper helper) {
+        lane(helper, 0);
+    }
+
+    @GameTest(environment = "deepcharter-test:scabs_spawn", maxTicks = MAX_TICKS)
+    public void laneTwo(GameTestHelper helper) {
+        lane(helper, 1);
+    }
+
+    @GameTest(environment = "deepcharter-test:scabs_spawn", maxTicks = MAX_TICKS)
+    public void laneThree(GameTestHelper helper) {
+        lane(helper, 2);
+    }
+
+    private static void lane(GameTestHelper helper, int lane) {
+        ServerLevel level = TestLayers.level(helper, 6);
+        MockPlayer pilot = MockPlayers.join(helper, "scab-draw-" + lane);
+        @Nullable Bore[] bore = {null};
+        int[] done = {0};
+        TestTicks.each(helper, () -> {
+            Bore now = bore[0];
+            if (now == null) {
+                now = new Bore(helper, level, pilot, lane, done[0]);
+                bore[0] = now;
+            }
+            if (!now.tick()) {
+                return;
+            }
+            bore[0] = null;
+            if (++done[0] >= BORES) {
+                pilot.leave();
+                helper.succeed();
+            }
+        });
+    }
+
+    /** One bore, from a cave's floor to the next cave. */
+    private static final class Bore {
+        private final GameTestHelper helper;
+        private final ServerLevel level;
+        private final MockPlayer pilot;
+        private final int lane;
+        private final int number;
+        private final BlockPos middle;
+        private final FarChunks.Deadline deadline = FarChunks.deadline();
+        private final List<BlockPos> rows = new ArrayList<>();
+        private @Nullable PodEntity pod;
+        private BoreBot.@Nullable Side aside;
+        private double asideFrom;
+        private int stuck;
+        private int asides;
+        private int ticks;
+        private int drilled;
+        private int pairs;
+        private int firstPair = -1;
+        private boolean out;
+        private int most;
+
+        private Bore(GameTestHelper helper, ServerLevel level, MockPlayer pilot, int lane, int number) {
+            this.helper = helper;
+            this.level = level;
+            this.pilot = pilot;
+            this.lane = lane;
+            this.number = number;
+            this.middle = new BlockPos(X + lane * LANE + 8, 0, Z + number * STEP + 8);
+            chunks(middle).forEach(chunk -> FarChunks.force(helper, level, chunk.x(), chunk.z()));
+            if (number + 1 < BORES) {
+                chunks(middle.south(STEP)).forEach(chunk -> FarChunks.force(helper, level, chunk.x(), chunk.z()));
+            }
+        }
+
+        private static List<ChunkPos> chunks(BlockPos round) {
+            ChunkPos at = ChunkPos.containing(round);
+            return ChunkPos.rangeClosed(at, REACH).toList();
+        }
+
+        /** True once it is over. */
+        private boolean tick() {
+            if (pod == null) {
+                boolean there = chunks(middle).stream()
+                        .allMatch(chunk -> level.isPositionEntityTicking(chunk.getWorldPosition())
+                                && level.areEntitiesLoaded(chunk.pack()));
+                deadline.await(helper, level, there, () -> "the ground of a bore did not load");
+                return there && !start();
+            }
+            return drive(pod);
+        }
+
+        /** Sets the pod down on a cave's floor; false where there is none. */
+        private boolean start() {
+            LayerChain.Band band = TestLayers.band(level, 6);
+            Zones.Span zone = Zones.span(band, 1);
+            List<BlockPos> floors = new ArrayList<>();
+            for (int x = -12; x <= 8; x += 4) {
+                for (int z = -12; z <= 8; z += 4) {
+                    for (int y = zone.low() + DIVE_ROWS + 6; y < zone.high() - 6; y++) {
+                        BlockPos low = middle.offset(x, y, z);
+                        if (isCaveFloor(low)) {
+                            floors.add(low);
+                        }
+                    }
+                }
+            }
+            if (floors.isEmpty()) {
+                LOGGER.info("[scab-draw] lane {} bore {}: no cave", lane, number);
+                release();
+                return false;
+            }
+            // A pilot hears the pockets on a sounder and goes round the Company rock, and this one bores blind.
+            for (BlockPos cell : BlockPos.betweenClosed(
+                    middle.offset(-24, zone.low() - 20, -24), middle.offset(23, zone.high(), 23))) {
+                BlockState state = level.getBlockState(cell);
+                if (state.is(HazardBlocks.GAS_POCKET) || state.is(HazardBlocks.COMPANY_ROCK)) {
+                    level.setBlock(cell, LayerBlocks.SCORIA.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            BlockPos low = floors.get(new Random(31L * number + lane).nextInt(floors.size()));
+            PodEntity hauler = TestEntities.create(PodRegistry.HAULER, level);
+            hauler.setPos(low.getX() + WIDTH / 2.0, low.getY(), low.getZ() + WIDTH / 2.0);
+            level.addFreshEntity(hauler);
+            ScannerPods.fit(level.getServer(), pilot.player(), hauler, ComponentTrack.DRILL, 5);
+            if (RADIATOR > 0) {
+                ScannerPods.fit(level.getServer(), pilot.player(), hauler, ComponentTrack.RADIATOR, RADIATOR);
+            }
+            pilot.teleportTo(level, hauler.position(), 0f, 0f);
+            expect(helper, pilot.player().startRiding(hauler), "the pilot could not board");
+            pilot.player().setGameMode(GameType.SURVIVAL);
+            pod = hauler;
+            return true;
+        }
+
+        private boolean isCaveFloor(BlockPos low) {
+            for (BlockPos cell : BlockPos.betweenClosed(low.offset(0, -1, 0), low.offset(3, 4, 3))) {
+                boolean floor = cell.getY() < low.getY();
+                if (floor != level.getBlockState(cell).isFaceSturdy(level, cell, Direction.UP)
+                        || !level.getFluidState(cell).isEmpty()) {
+                    return false;
+                }
+            }
+            // Smaller than this it is a crack, as the survey counts them, and no pilot stops in it.
+            int open = 0;
+            for (BlockPos cell : BlockPos.betweenClosed(low.offset(-4, 1, -4), low.offset(7, 1, 7))) {
+                open += level.getBlockState(cell).isAir() ? 1 : 0;
+            }
+            return open >= 60;
+        }
+
+        private boolean drive(PodEntity pod) {
+            ticks++;
+            // What the rock does to the hull and the tank is another measurement.
+            pod.setFuel(100f);
+            pod.setHull(pod.maxHull());
+            if (pod.cargo().occupied() > 0) {
+                pod.cargo().takeAll(pod, HoldReason.DUMPED);
+            }
+            pilot.player().setHealth(pilot.player().getMaxHealth());
+            drilled += pod.drilling() ? 1 : 0;
+            int y = Math.round((float) pod.getY());
+            if (pod.onGround() && (rows.isEmpty() || y < rows.getLast().getY())) {
+                rows.add(BlockPos.containing(pod.getX() - WIDTH / 2.0 + 0.5, y, pod.getZ() - WIDTH / 2.0 + 0.5));
+            }
+            if (Scabs.outFor(pod) != out) {
+                out = !out;
+                pairs += out ? 1 : 0;
+                firstPair = firstPair < 0 ? ticks : firstPair;
+            }
+            if (ticks % 20 == 0) {
+                most = Math.max(most, standing());
+            }
+            boolean cave =
+                    rows.size() > CAVE_DROP && pod.getY() < rows.getLast().getY() - CAVE_DROP;
+            if (cave || rows.size() > DIVE_ROWS || ticks > MOST_TICKS || asides > 12) {
+                LOGGER.info(
+                        "[scab-draw] lane {} bore {}: {} rows in {} ticks, drilled {}, ended {}, pairs {}, first {},"
+                                + " shut {}",
+                        lane,
+                        number,
+                        rows.size(),
+                        ticks,
+                        drilled,
+                        cave ? "cave" : asides > 12 ? "stuck" : "full",
+                        pairs,
+                        firstPair,
+                        standing());
+                expect(helper, most <= ScabTuning.DEFAULT.place().mostClosed(), "%s rows lay over one pod", most);
+                release();
+                return true;
+            }
+            pilot.setInput(input(pod));
+            return false;
+        }
+
+        /** Rows of the bore with crust in them now. */
+        private int standing() {
+            int standing = 0;
+            for (BlockPos row : rows) {
+                for (BlockPos cell : BlockPos.betweenClosed(row, row.offset(WIDTH - 1, 0, WIDTH - 1))) {
+                    if (level.getBlockState(cell).is(ScabCrust.BLOCK)) {
+                        standing++;
+                        break;
+                    }
+                }
+            }
+            return standing;
+        }
+
+        private Input input(PodEntity pod) {
+            BoreBot.Side side = aside;
+            boolean braking = !pod.onGround() && -pod.getDeltaMovement().y > EarlyRunModel.DRIVE_DOWN_SINK;
+            boolean waits = pod.onGround() && !pod.drilling();
+            stuck = waits ? stuck + 1 : 0;
+            if (side != null) {
+                if (Math.abs(side.along(pod) - asideFrom) < BoreBot.SIDE_STEP && stuck <= BoreBot.STUCK_TICKS) {
+                    return Inputs.FORWARD;
+                }
+                aside = null;
+                stuck = 0;
+            } else if (stuck > BoreBot.STUCK_TICKS) {
+                BoreBot.Side next = BoreBot.Side.values()[asides++ % BoreBot.Side.values().length];
+                next.face(pod);
+                asideFrom = next.along(pod);
+                aside = next;
+                stuck = 0;
+                return Inputs.FORWARD;
+            }
+            return braking ? BoreBot.withRotor(Inputs.SPRINT) : Inputs.SPRINT;
+        }
+
+        private void release() {
+            pilot.releaseInput();
+            // Left behind in a bore by a river of lava.
+            pilot.player().setGameMode(GameType.CREATIVE);
+            PodEntity over = pod;
+            if (over != null) {
+                pilot.player().stopRiding();
+                over.discard();
+            }
+            level.getEntities(Scab.TYPE, new AABB(middle).inflate(40, 4000, 40), scab -> true)
+                    .forEach(Scab::discard);
+            // One stays held: the pilot stands in it until the next bore's ground is there.
+        }
+    }
+}

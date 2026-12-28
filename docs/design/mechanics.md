@@ -3763,9 +3763,19 @@ Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, wit
 
 **Where it never lies:** in a cave; on or in place of any block; within 2 blocks of slag brick; at a pad or in an outpost; on a pod, a person, a creature, a dropped item or a tow line; within 4 blocks of the nearest pod of the bore, or between two pods with either under 12 off. Never a sixth row over one pod, and none over a pod whose tank would not last through what is shut and the climb out of the layer. A pair that may close nothing more goes home.
 
-**What brings them.** The heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works and goes half as fast while it does not, and a radiator slows it, by half of what it takes off lava. At 20 s' worth a pair comes, if open lava lies 8 to 32 steps from where the bore left the open ground, over floor it can walk. Staged (`ScabsTest`), a Hauler with drill 5 that never lets go sees them after 25 s, since a drill rests between two rows; the first row is shut 20 s later and the fifth after 52. One that drills 8 s in every 24 draws none. Ten seconds of quiet, or slag brick at the mouth, send them home, and the next 20 s of drilling are free. While a pair is at work the crust under it does not cool. Two for a pod, six in a level, none with `spawn_mobs` off or on Peaceful. How often they come on real dives is not measured yet.
+**What brings them.** The heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works and goes half as fast while it does not, and a radiator slows it, by half of what it takes off lava. At 12 s' worth a pair looks for a way: from open lava or the wall of an artery, up to 96 steps over any rock they can hold on to, floor, wall or roof, to where the fresh bore is open to a cave or goes on from an old shaft. They come only for a row that they can close. Two for a pod, six in a level, none with `spawn_mobs` off or on Peaceful.
 
-**Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`, `Draw`. **Tests:** `ScabsTest`, `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab_looks.py`.
+**The ways to be rid of them.** Let go of the drill for 5 s at the sight of them, and they go home with nothing laid: the first crust never lies sooner than 7 s after they show. Slag brick within 2 blocks of the mouth keeps them off, and they hold on to no brick, so one ring of it round a shaft stops them for good. One that drills 8 s in every 24 draws none. Once a pair has gone, the next 20 s of drilling are free.
+
+| Staged, a Hauler with drill 5 that never lets go (`ScabsTest`) | Measured |
+|---|---|
+| the pair shows | after 15 s |
+| the first row is shut | after 26 s |
+| the fifth | after 42 s |
+
+**On real ground** (`ScabDrawTest`, measured: a blind bot bores the 29 rows of an average dive down from a cave of the Arteries, with gas and Company rock taken out of its way): 10 of 18 dives drew one pair and none drew two; each of those shut 3 to 5 rows, 4.2 on average. What kept the others open was mostly lava that had run down the bore, where no crust goes. Pushing out through 4.2 rows takes 6 to 9 s empty and 12 to 17 s with all the load a pod climbs with: 2 to 6% of the model's average dive of 271 s (modelled from the measured push), so 1 to 3% over all dives. Letting go for 5 s is 1.8%.
+
+**Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`, `Draw`. **Tests:** `ScabsTest`, `ScabDrawTest`, `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab_looks.py`.
 
 ## Suit timer and habitable outposts (#993, A)
 

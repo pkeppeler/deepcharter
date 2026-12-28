@@ -52,6 +52,9 @@ public class ScabsTest {
     private static final int FLOOR = CampaignBands.LAYER_6.maxY() - 100;
 
     private static final int DEEP = 48;
+    /** Rows of an old shaft. */
+    private static final int OLD = 12;
+
     /** Where the lava starts, in blocks from the shaft's low corner. */
     private static final int POOL = 18;
 
@@ -179,12 +182,17 @@ public class ScabsTest {
                     DRAW.rows(),
                     ticks,
                     FLOOR - stage.pod().getY());
-            expect(helper, at[2] - at[0] >= 300, "a row closed %s ticks after they showed", at[2] - at[0]);
+            // Two seconds to see them and let go, and the quiet that sends them home.
+            expect(
+                    helper,
+                    at[1] - at[0] >= 40 + DRAW.quietTicks(),
+                    "the first crust lay %s ticks after they showed",
+                    at[1] - at[0]);
             return true;
         });
     }
 
-    /** Ten seconds of quiet send them home, and they are gone. */
+    /** Five seconds of quiet send them home, and they are gone. */
     @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
     public void quietSendsThemHome(GameTestHelper helper) {
         int[] came = {0};
@@ -243,5 +251,58 @@ public class ScabsTest {
             expect(helper, stage.scabs().isEmpty(), "a pair came with no lava after %s ticks", ticks);
             return ticks > 1000;
         });
+    }
+
+    /** They climb: down an old shaft to where a pod bores on from its foot. */
+    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
+    public void theyClimbDownAnOldShaft(GameTestHelper helper) {
+        drill(helper, 5, true, (stage, ticks) -> {
+            if (ticks == 0) {
+                oldShaft(stage);
+            }
+            expect(helper, ticks < 2000, "no crust under an old shaft: %s", stage.state());
+            return stage.crust() >= 16;
+        });
+    }
+
+    /** A ring of slag brick round that shaft stops them. */
+    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
+    public void aRingOfBrickStopsThem(GameTestHelper helper) {
+        drill(helper, 6, true, (stage, ticks) -> {
+            if (ticks == 0) {
+                oldShaft(stage);
+                BlockPos low = stage.shaft().offset(-1, -OLD / 2, -1);
+                for (BlockPos cell : BlockPos.betweenClosed(low, low.offset(5, 0, 5))) {
+                    if (!stage.level().getBlockState(cell).isAir()) {
+                        stage.level().setBlockAndUpdate(cell, SlagBrick.BLOCK.defaultBlockState());
+                    }
+                }
+            }
+            expect(helper, stage.scabs().isEmpty(), "a pair passed a ring of brick after %s ticks", ticks);
+            return ticks > 1000;
+        });
+    }
+
+    /** The wall of an artery lets them out as open lava does. */
+    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
+    public void theyComeOutOfAnArtery(GameTestHelper helper) {
+        drill(helper, 7, false, (stage, ticks) -> {
+            if (ticks == 0) {
+                stage.level()
+                        .setBlockAndUpdate(stage.shaft().offset(POOL, -1, 0), LayerBlocks.ARTERY.defaultBlockState());
+            }
+            expect(helper, ticks < 1000, "none came: %s", stage.state());
+            return !stage.scabs().isEmpty();
+        });
+    }
+
+    /** Opens the shaft {@link #OLD} rows deep, as a dive before this one left it, with the pod at its foot. */
+    private static void oldShaft(Stage stage) {
+        RoomCarver.carve(
+                stage.level(),
+                stage.shaft().offset(0, -OLD, 0),
+                stage.shaft().offset(3, -1, 3),
+                Blocks.AIR.defaultBlockState());
+        stage.pod().setPos(stage.pod().position().subtract(0, OLD, 0));
     }
 }

@@ -52,6 +52,7 @@ public final class Scab extends PathfinderMob {
     /** The cell of the way it is at or makes for. */
     private int at;
 
+    private int sitTicks;
     private boolean home;
     private int homeTicks;
 
@@ -68,9 +69,10 @@ public final class Scab extends PathfinderMob {
                         .add(Attributes.KNOCKBACK_RESISTANCE, 1.0));
     }
 
-    /** Sets it down at the lava's end of {@code along}. */
-    void come(List<BlockPos> along) {
+    /** Sets it down at the lava's end of {@code along}, where it sits for {@code sits} ticks first. */
+    void come(List<BlockPos> along, int sits) {
         way = along;
+        sitTicks = sits;
         at = 0;
         setPos(Vec3.atBottomCenterOf(along.getFirst()));
     }
@@ -98,6 +100,10 @@ public final class Scab extends PathfinderMob {
         if (home && (++homeTicks > HOME_TICKS || (at == 0 && there()))) {
             level.sendParticles(ParticleTypes.LAVA, getX(), getY(), getZ(), 4, 0.2, 0.1, 0.2, 0);
             discard();
+            return;
+        }
+        if (!home && sitTicks > 0) {
+            sitTicks--;
             return;
         }
         if (there() && at != (home ? 0 : way.size() - 1)) {

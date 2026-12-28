@@ -66,8 +66,8 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      * @param restTicks    ticks of drilling that a pod gets free once a pair has gone
      * @param pair         how many come
      * @param most         the most in one level
-     * @param minSteps     the shortest way they come by, which is the warning a crew has
-     * @param maxSteps     the longest
+     * @param minSteps     the fewest steps' worth of time from their showing to the mouth: a crew's warning
+     * @param maxSteps     the longest way they come by
      * @param mostCells    cells that one search may look at
      * @param speed        blocks a tick they walk
      * @param layTicks     ticks in which one of them lays a cell
@@ -101,7 +101,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
             new Crust(400, 3600, 1.5f, 7, 1f),
             new Push(30, 40, 2f, 5, 0.03f, 0.05f),
             new Place(6000, 600, 4, 12, 64, 2, 5, 128),
-            new Draw(400, 0.5f, 0.5f, 100, 200, 400, 2, 6, 8, 32, 4000, 0.05, 20, 5, 8f, 1f));
+            new Draw(240, 0.5f, 0.5f, 100, 100, 400, 2, 6, 16, 96, 3000, 0.1, 10, 5, 8f, 1f));
 
     public ScabTuning {
         if (crust.coolTicks() < 1 || crust.crumbleTicks() < 1 || !(crust.hardness() > 0f)) {
@@ -115,6 +115,9 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
         }
         if (draw.checkTicks() < 1 || draw.layTicks() < 1 || draw.pair() < 1 || !(draw.speed() > 0)) {
             throw new IllegalArgumentException("a pair is one or more, and it looks, walks and lays");
+        }
+        if (draw.minSteps() / draw.speed() <= draw.quietTicks()) {
+            throw new IllegalArgumentException("a crew that lets go at the sight of a pair is rid of it in time");
         }
         if (place.boreTicks() < 1
                 || place.betweenPods() < place.overPod()
