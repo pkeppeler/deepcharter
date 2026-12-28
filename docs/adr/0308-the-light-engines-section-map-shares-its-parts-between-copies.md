@@ -32,11 +32,29 @@ In a run recorded with Java's flight recorder (`HITCH_JAVA_FLAGS`; `wreck_found`
 Each cell is vanilla's map, then ours. One more `fresh` run with ours alone had a longest pause of 143 ms.
 
 - The crew's-pace pair has two pilots on new ground and two in shafts they have dug. Its runs are 14 minutes and not 20: the server kicked a bot for floating at the same moment in both, which ended them. `run.sh` allows flight since.
-- The longest pauses left, 148 and 143 ms, were mixed collections late in a run, with the heap at 3.9 to 4.0 of its 4 GB and an evacuation failure. That is the heap filling, not the light map.
+- The longest pauses left, 148 and 143 ms, were mixed collections late in a run, with the heap at 3.9 to 4.0 of its 4 GB and an evacuation failure. A request for a large array started the first of the two; which one is not known.
 - The least heap left after any collection past 15 minutes was 1.2 to 2.0 GB with either map. A histogram 14 minutes into a run with ours held 1.1 GB, most of it in `long[]` and `byte[]`, which fits loaded chunks with their blocks and light.
 - No pod in motion went six client ticks without a move with ours; the longest gap was 224 ms.
 - Building and lighting whole columns costs no more: 136.2 ms of processor time a column against 140.4 (medians of three runs of four rounds each, `tools/cost-run.sh campaign 4 tall_layer tall_layer_floor`). That test keeps few columns loaded, so its maps are small; the saving in the table comes with a server's many.
 - Copying the map and writing one column's sections took 10 to 29 ms with vanilla's map and under 0.1 ms with ours, at 849,000 sections.
+
+### The large arrays, before and after
+
+Arrays of 1 MiB or more in 10 minutes of `wreck_found` with 4 pilots, by the code that made them. The run without the map is on the tree before layer 5, the run with it has layer 5.
+
+| Made by | Without | With |
+| --- | --- | --- |
+| Copies of the light map | 22,089 (82.2 GB) | 0 |
+| The light engine's work queue, as it grows | 10 (0.01 GB) | 109 (0.12 GB) |
+| The light engine's other tables, as they grow | 24 (0.06 GB) | 22 (0.06 GB) |
+| Density buffers of world generation | 411 (0.99 GB) | 417 (1.00 GB) |
+| Points of interest, and start-up | 21 (0.09 GB) | 21 (0.09 GB) |
+
+Why the work queue's went from 10 to 109 has not been looked into. The queue is vanilla's own, and so are the tables.
+
+### On a busy machine
+
+The run with the map in that table shared its 4 cores with a push's checks. It had six pauses over 150 ms in its first 503 seconds, the longest 182 ms, all while the checks ran. The three quiet `wreck_found` runs with the map had none in the same 503 seconds, the longest 82 to 97 ms. The players' host is a Mac that runs the server and a client, so it is the case that matters most: the stops of 0.3 to 0.7 s are gone, and pauses up to about 0.2 s can remain when every core is taken.
 
 ## What a read costs
 
