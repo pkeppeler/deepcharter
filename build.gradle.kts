@@ -329,8 +329,8 @@ val mixinHandlers = (listOf("Inject", "Redirect", "ModifyArg", "ModifyArgs", "Mo
 // RELAXED -processing: javac warns about annotations no processor claims.
 // RELAXED -classfile: third-party class files warn per class (Gson's @InlineMe needs error_prone_annotations; JOML's type annotations predate the class-file version javac reads them from).
 // -PskipErrorProne=true compiles without Error Prone and NullAway, about a fifth of the time, into the same class
-// files. Only client-compile (client-tests.yml) passes it: ci.yml's compile job checks the same tree (ADR 0128,
-// tools/tests/test_compile_checks.py).
+// files. The compile jobs that shards wait for pass it (ci.yml's compile, client-tests.yml's client-compile): ci.yml's
+// compile-checks jobs check the same tree (ADR 0128, tools/tests/test_compile_checks.py).
 val skipErrorProne = when (val value = providers.gradleProperty("skipErrorProne").orNull) {
 	null -> false
 	"true" -> true

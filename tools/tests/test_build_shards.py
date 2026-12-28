@@ -36,13 +36,15 @@ def passes(script: str, env: dict[str, str]) -> bool:
     return subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **env}, capture_output=True, check=False).returncode == 0
 
 
-# Each job that takes the compile job's output, its second try, the output of ci-stalls that starts it, and its matrix.
+# Each job that takes the compile job's output, its second try, the output of ci-stalls that starts it, its matrix, and the name its
+# results have in its aggregate's script, with that aggregate.
 SECOND_TRIES = (
-    ("build", "build-again", "shards", "shard"),
-    ("checks", "checks-again", "checks", None),
-    ("style", "style-again", "style", None),
-    ("health", "health-again", "health", None),
-    ("tool-gates", "tool-gates-again", "gates", "part"),
+    ("build", "build-again", "shards", "shard", "SHARDS", "build-result"),
+    ("checks", "checks-again", "checks", None, "CHECKS", "build-result"),
+    ("check-gametest", "check-gametest-again", "gametest", None, "CHECK_GAMETEST", "build-result"),
+    ("style", "style-again", "style", None, "STYLE", "build-result"),
+    ("health", "health-again", "health", None, "HEALTH", "build-result"),
+    ("tool-gates", "tool-gates-again", "gates", "part", "GATES", "tool-tests"),
 )
 
 
@@ -130,7 +132,8 @@ class BuildShardWorkflowTest(unittest.TestCase):
         self.assertIn("max-parallel: 6", job("build"))
 
     def test_every_job_that_tests_uploads_the_main_sha_it_merged(self):
-        for key, suffix in (("build", "${{ matrix.shard }}"), ("checks", "checks"), ("style", "style"), ("health", "health")):
+        for key, suffix in (("build", "${{ matrix.shard }}"), ("checks", "checks"), ("style", "style"), ("health", "health"),
+                            ("check-main", "check-main"), ("check-gametest", "check-gametest")):
             with self.subTest(key):
                 self.assertIn(UPLOAD.format(suffix), job(key))
 
@@ -146,7 +149,8 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_aggregate_is_build_needs_every_job_and_runs_after_a_failure(self):
         aggregate = job("build-result")
         self.assertIn("name: build\n", aggregate)
-        self.assertIn("needs: [plan, compile, build, checks, style, health, ci-stalls, build-again, checks-again, style-again, health-again]", aggregate)
+        self.assertIn("needs: [plan, compile, check-main, check-gametest, build, checks, style, health, ci-stalls, build-again, checks-again, "
+                      "check-gametest-again, style-again, health-again]", aggregate)
         self.assertIn("needs.plan.result", aggregate)
         self.assertIn("always()", aggregate)
         self.assertIn("needs.compile.result", aggregate)
@@ -159,7 +163,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
 
     def test_a_stalled_jobs_second_try_runs_the_same_steps_under_the_same_name_once(self):
         # #2697, ADR 0303: the merge gate judges a check name by its newest run, so the second try must carry the first one's name.
-        for key, again, output, matrix in SECOND_TRIES:
+        for key, again, output, matrix, kind, aggregate in SECOND_TRIES:
             with self.subTest(key):
                 first, second = job(key), job(again)
                 self.assertEqual(re.search(r"^    name: .*$", first, re.M)[0], re.search(r"^    name: .*$", second, re.M)[0])
@@ -174,12 +178,17 @@ class BuildShardWorkflowTest(unittest.TestCase):
                     self.assertIn(f"        {matrix}: ${{{{ fromJSON(needs.ci-stalls.outputs.{output}) }}}}\n", second)
                 name = re.search(r"^    name: ([\w-]+)", first, re.M)[1]
                 self.assertIn(f"      {output}: ${{{{ steps.stalled.outputs.{name} }}}}\n", job("ci-stalls"))
+                # The aggregate reads each try's own result: with the first one's under both names, a second try never counts.
+                self.assertIn(f"          {kind}: ${{{{ needs.{key}.result }}}}\n", job(aggregate))
+                self.assertIn(f"          {kind}_AGAIN: ${{{{ needs.{again}.result }}}}\n", job(aggregate))
 
     def test_the_stalls_job_starts_only_when_a_covered_job_failed(self):
         stalls = job("ci-stalls")
-        self.assertIn("needs: [setup, plan, compile, build, checks, style, health, tool-gates, tool-part]\n", stalls)
+        self.assertIn("needs: [setup, plan, compile, check-main, check-gametest, build, checks, style, health, tool-gates, tool-part]\n", stalls)
         self.assertIn("!cancelled() && needs.plan.result == 'success' && needs.tool-part.result == 'success'", stalls)
         self.assertIn("&& (needs.compile.result == 'success' || needs.compile.result == 'skipped')", stalls)
+        # compile-checks-main downloads nothing and gets no second try: when it fails the run is red, and no other job should get one.
+        self.assertIn("&& (needs.check-main.result == 'success' || needs.check-main.result == 'skipped')", stalls)
         self.assertIn("&& (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}", stalls)
         self.assertIn("      actions: read\n", stalls)
         self.assertIn('tools/ci_stalled.py ci "$COUNT"', stalls)
@@ -187,11 +196,11 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_aggregate_takes_a_stalled_jobs_second_try_and_nothing_else(self):
         script = aggregate_script("build-result")
         green = {"PLAN": "success", "COMPILE": "success", "COUNT": "30", "NEEDED": "true", "FULL": "true", "WARM": "true", "GAME_JAVA": "false",
-                 "STALLED": "", **{kind + end: result for kind in ("SHARDS", "CHECKS", "STYLE", "HEALTH") for end, result in (("", "success"), ("_AGAIN", "skipped"))}}
+                 "CHECK_MAIN": "success", "STALLED": "", **{kind + end: result for kind in ("SHARDS", "CHECKS", "CHECK_GAMETEST", "STYLE", "HEALTH") for end, result in (("", "success"), ("_AGAIN", "skipped"))}}
         self.assertTrue(passes(script, green))
         self.assertFalse(passes(script, {**green, "PLAN": "failure"}))
         for kind, first, again, stalled in itertools.product(
-                ("SHARDS", "CHECKS", "STYLE", "HEALTH"), ("failure", "cancelled"), ("success", "failure", "cancelled", "skipped"), ("", "build-shard 14")):
+                ("SHARDS", "CHECKS", "CHECK_GAMETEST", "STYLE", "HEALTH"), ("failure", "cancelled"), ("success", "failure", "cancelled", "skipped"), ("", "build-shard 14")):
             env = {kind: first, f"{kind}_AGAIN": again, "STALLED": stalled}
             with self.subTest(**env):
                 self.assertEqual(stalled != "" and again == "success", passes(script, {**green, **env}))
@@ -206,7 +215,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
         self.assertIn("merge-multiple: true", aggregate)
         self.assertIn('.ci-main/tools/ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$COUNT"', aggregate)
         self.assertIn("main-sha-$other", aggregate)
-        self.assertIn("for other in checks style health compile", aggregate)
+        self.assertIn("for other in checks style health compile check-main check-gametest", aggregate)
         self.assertIn("main-sha-plan", aggregate)
         self.assertNotIn("merge-main", aggregate.replace("merged-main", ""), "the aggregate must not merge main itself")
 
@@ -227,7 +236,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_compile_job_hands_its_merged_main_to_the_aggregate_too(self):
         self.assertIn("name: compile\n", job("compile").split("upload-merged-main")[1])
         self.assertIn("main-sha-$other", job("build-result"))
-        self.assertIn("for other in checks style health compile", job("build-result"))
+        self.assertIn("for other in checks style health compile check-main check-gametest", job("build-result"))
 
     def test_a_push_that_changes_nothing_gradle_reads_runs_no_gradle_job(self):
         for key in ("checks", "style", "health", "build"):

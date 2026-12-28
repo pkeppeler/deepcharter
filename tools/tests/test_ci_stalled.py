@@ -161,6 +161,10 @@ def with_line(line):
     return SERVER_LOG.replace("2026-12-27T23:35:19.2800053Z ##[error]", f"{line}\n2026-12-27T23:35:19.2800053Z ##[error]")
 
 
+# How GitHub ends the log of a job that it cancels.
+CANCELLED = "2026-12-28T01:23:32.0000000Z ##[error]The operation was canceled.\n2026-12-28T01:23:32.5000000Z Cleaning up orphan processes\n"
+
+
 class JudgeCiJobTest(unittest.TestCase):
     """The jobs of ci.yml, which GitHub cancels at their limit: the real log, and what one change of it makes of the verdict."""
 
@@ -227,31 +231,43 @@ class JudgeCiJobTest(unittest.TestCase):
                 before = block.split("uses: gradle/actions/setup-gradle@", 1)[0]
                 self.assertNotRegex(before, r"run: tools/ci-gradle-resolve")
         parts = re.search(r"^        part: \[([\d, ]+)\]$", blocks["tool-gates"], re.M)[1].split(", ")
-        self.assertEqual({"build-checks", "build-style", "build-health", *(f"tool-tests-gates {part}" for part in parts)}, set(suite.single))
+        self.assertEqual({"build-checks", "compile-checks-gametest", "build-style", "build-health", *(f"tool-tests-gates {part}" for part in parts)}, set(suite.single))
 
     def test_a_checks_job_and_a_gate_check_are_judged_by_what_their_own_logs_say(self):
         kinds = ci_stalled.SUITES["ci"].kinds
-        end = "2026-12-28T01:23:32.0000000Z ##[error]The operation was canceled.\n2026-12-28T01:23:32.5000000Z Cleaning up orphan processes\n"
         for name, lines in HELD_UP.items():
             kind = kinds[ci_stalled.split(name)[0]]
             failed = {"build-style": "2026-12-28T01:23:30.0Z > Task :checkstyleGametest FAILED\n",
                       "tool-tests-gates 17": "2026-12-28T01:23:30.0Z FAIL: test_cases (client_filter_gate_check.ClientFilterTest.test_cases)\n"}[name]
             for text, started, want, why in (
-                    (lines + end, "01:18:18", True, "ran out of time with no test failed"),
-                    (lines + failed + end, "01:18:18", False, "a test failed"),
-                    (lines + end.replace("01:23:3", "01:26:3"), "01:21:20", False, "after a usual set-up"),
-                    (lines + end.replace("01:23:3", "01:25:3"), "01:18:18", False, "a hang")):
+                    (lines + CANCELLED, "01:18:18", True, "ran out of time with no test failed"),
+                    (lines + failed + CANCELLED, "01:18:18", False, "a test failed"),
+                    (lines + CANCELLED.replace("01:23:3", "01:26:3"), "01:21:20", False, "after a usual set-up"),
+                    (lines + CANCELLED.replace("01:23:3", "01:25:3"), "01:18:18", False, "a hang")):
                 with self.subTest(name, why=why):
                     held_up = {**server_job(name), "started_at": f"2026-12-28T{started}Z", "completed_at": "2026-12-28T01:26:33Z"}
                     verdict, reason = ci_stalled.judge(kind, held_up, text, LIMIT)
                     self.assertEqual(want, verdict, reason)
                     self.assertIn(why, reason)
 
+    def test_the_checked_gametest_compile_may_be_silent_for_longer(self):
+        # 120 s of silence before the cancellation: over the usual limit, under this job's.
+        text = """2026-12-28T01:21:00.0000000Z ##[group]Run tools/ci-gradle-resolve.sh gametestClasses -x compileJava -x compileClientJava
+2026-12-28T01:21:32.0000000Z > Task :classes UP-TO-DATE
+""" + CANCELLED
+        held_up = {**server_job("compile-checks-gametest"), "started_at": "2026-12-28T01:18:18Z", "completed_at": "2026-12-28T01:23:33Z"}
+        kinds = ci_stalled.SUITES["ci"].kinds
+        verdict, reason = ci_stalled.judge(kinds["compile-checks-gametest"], held_up, text, LIMIT)
+        self.assertTrue(verdict, reason)
+        verdict, reason = ci_stalled.judge(kinds["build-checks"], held_up, text, LIMIT)
+        self.assertFalse(verdict, reason)
+        self.assertIn("a hang", reason)
+
     def test_the_limit_is_the_jobs_own(self):
         self.assertEqual({str(int(ci_stalled.JOB_LIMIT_SECONDS / 60))}, set(re.findall(r"timeout-minutes: (\d+)", CI)))
 
 
-NOTHING = {"build-shard": "", "build-checks": "", "build-style": "", "build-health": "", "tool-tests-gates": "", "stalled": ""}
+NOTHING = {"build-shard": "", "build-checks": "", "compile-checks-gametest": "", "build-style": "", "build-health": "", "tool-tests-gates": "", "stalled": ""}
 
 
 class SecondTryTest(unittest.TestCase):
@@ -324,6 +340,15 @@ class SecondTryTest(unittest.TestCase):
         status, printed, outputs = self.run_ci(stalled, dict.fromkeys(stalled, SERVER_LOG))
         self.assertEqual((0, {**NOTHING, "build-shard": "[2]", "build-style": "true", "tool-tests-gates": "[17]",
                               "stalled": "build-shard 2, build-style, tool-tests-gates 17"}), (status, outputs), printed)
+
+    def test_a_skipped_compile_check_does_not_cost_a_stalled_shard_its_second_try(self):
+        # A push with no game Java skips the compile job and, with it, compile-checks-gametest, which then has no log to read.
+        names = ["build-shard 1", "build-shard 2", *ci_stalled.SUITES["ci"].single]
+        results = {"build-shard 2": "cancelled", "compile-checks-gametest": "skipped"}
+        jobs = [server_job(name, results.get(name, "success"), number=n) for n, name in enumerate(names)]
+        logs = {names.index("build-shard 2"): SERVER_LOG, names.index("compile-checks-gametest"): ci_await.Transient("HTTP 404")}
+        status, printed, outputs = self.run_tool(jobs, logs, count=2, suite="ci")
+        self.assertEqual((0, {**NOTHING, "build-shard": "[2]", "stalled": "build-shard 2"}), (status, outputs), printed)
 
     def test_one_failed_check_beside_a_stalled_shard_leaves_the_run_red(self):
         logs = {"build-shard 1": SERVER_LOG, "build-checks": with_line("2026-12-27T23:35:03.0Z > Task :checkColourGate FAILED")}
