@@ -44,8 +44,8 @@ import org.jspecify.annotations.Nullable;
  * <p>Each tick, for every rider of an approach that ready, whose client announced the seam
  * channels and who is in the approach's upper level: a {@link SeamPreparePayload} once per area (again when the centre moves), then the
  * chunks of the area nearest the centre first, until the tick's estimated bytes reach {@link LayerTuning#seamBytesPerTick()}, and at
- * least one. A rider whose approach ends, or who leaves its level, is sent a {@link SeamDiscardPayload}; a leave and the server
- * stopping drop the state without sending.
+ * least one. A rider whose approach ends, or who leaves its level, is sent a {@link SeamDiscardPayload}; a leave and
+ * the server stopping drop the state without sending.
  *
  * <p>The state is on the server thread only and holds no level, entity or player: a rider's UUID, a level key, a chunk and the chunks sent.
  */

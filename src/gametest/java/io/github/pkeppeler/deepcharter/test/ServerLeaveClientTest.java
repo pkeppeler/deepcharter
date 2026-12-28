@@ -34,7 +34,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client GameTest for the thread the server clears a leaving player up on (#2741). A real client of a dedicated server
+ * Client GameTest for the thread a leaving player is cleared up on (#2741). A real client of a dedicated server
  * leaves by each way out: it quits, is kicked, times out and stays aboard as the server stops. A mock player cannot show
  * this, since it disconnects and is removed in one call on the server thread. Every probed handler of the mod runs on
  * the server thread, each way out writes one {@code session} line of the play log, and a stop leaves no state for the
@@ -142,7 +142,7 @@ public class ServerLeaveClientTest implements FabricClientGameTest {
         }
     }
 
-    /** A layer seen in a level that no tick of the campaign world looks at, so that it stays until something clears it. */
+    /** A layer seen in a level that no tick of the campaign world looks at, so it stays until something clears it. */
     private static Object seenInTheEnd() {
         try {
             Constructor<?> seen = bandCrossing("$Seen").getDeclaredConstructors()[0];
