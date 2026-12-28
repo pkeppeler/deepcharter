@@ -1007,7 +1007,8 @@ public class HushTest {
                 }
                 expect(helper, since < began + 80, "the red line comes");
             } else if (covering != null && covering.isOver(helper, step, person, since, crushed, onFoot.line)) {
-                // The last strand, while the cutter is held.
+                // One who is not held cuts a strand and reads the count; the held cutter then parts the last.
+                cutStrand(arena, watcher());
                 PodGrowth.set(arena.badger(), new PodGrowth.State(1, true));
                 person.player().attack(arena.badger());
                 arena.decoy(8, 0, DOWN_TICKS);
@@ -1035,7 +1036,18 @@ public class HushTest {
                                 .anyMatch(m -> m.getString().equals(free)),
                         "the last strand's line is in chat, the held cutter reads %s",
                         person.chatMessages());
-                expect(helper, !onActionBar(person, free), "and not on the action bar, where a grip would cover it");
+                expect(helper, !onActionBar(person, free), "and not on the action bar, which keeps the way out");
+                expect(
+                        helper,
+                        watcher().chatMessages().stream()
+                                .anyMatch(m -> m.getString().equals(free)),
+                        "one who is not held has it in chat too, they read %s",
+                        watcher().chatMessages());
+                expect(
+                        helper,
+                        lastRead(watcher()).equals(free),
+                        "and on the action bar, over the strand count: %s",
+                        lastRead(watcher()));
             }
             if (covering == null) {
                 if (told(person, "hush_smothers")) {
