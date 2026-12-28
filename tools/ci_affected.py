@@ -34,7 +34,8 @@ the change and the test), and:
   - init or registration code, which no test reaches, runs what its changed lines register; if that reaches no test, the tests of its
     package; if there are none, its side's suites whole (main: both, client: the client's);
   - a changed container screen or menu runs ScreenLayoutClientTest, and a change to how a pod moves over a hole (PodDrill, PodMovement,
-    PodSpan) runs every LaterStart*ClientTest (#2735);
+    PodSpan) runs one LaterStart class for each stage (#2735): from layer 4 the lone player's, below it the crew's. The merge's full
+    suites walk every one;
 
   - a lang key runs the tests that reach the Java members whose literals name it (the key, a dotted prefix or a dotted tail), plus the
     tests that read the language wholesale; a key that is still in the file and that no Java file names runs both suites whole;
@@ -112,9 +113,15 @@ _PACKAGE_INFO = re.compile(r"/package-info\.java$")
 # Two kinds of change that a test walks without naming what changed (#2735). ScreenLayoutClientTest walks every container screen's slots.
 _CONTAINER = re.compile(r"\bextends\s+(CrtMenuScreen|AbstractContainerScreen|SlottedMenu|AbstractContainerMenu)\b")
 _CONTAINER_TEST = "ScreenLayoutClientTest"
-# How a pod moves over a hole is what every later start rides on.
+# How a pod moves over a hole: one later start a stage walks it on a push, and the merge's full suites walk them all.
 _POD_OVER_HOLE = tuple(f"src/main/java/io/github/pkeppeler/deepcharter/pod/{name}.java" for name in ("PodDrill", "PodMovement", "PodSpan"))
-_LATER_START = "LaterStart*ClientTest"
+# A later start's class names its stage and crew; Stage.java gives each stage its layer. From layer 4 the lone player's class drives a
+# wide pod onto the mouth and drops it on sprint (LaterStartCases), which finds a fault in the drop that no crew's dive does. Below it
+# the lone player drives nothing, and the crew's class dives.
+_STARTS = re.compile(r"super\(Stage\.(\w+), (\d+|StageKits\.CREW)\)")
+_STAGE_FILE = "src/main/java/io/github/pkeppeler/deepcharter/start/Stage.java"
+_STAGE = re.compile(r'^\s+([A-Z0-9_]+)\("\w+", (\d+), (?:true|false)\)', re.M)
+_WIDE_DROP_LAYER = 4
 # Any other path under src/ is not understood: both suites run whole.
 _SRC = re.compile(r"^src/")
 # A test that reads the language as a whole (every key, every page), which any lang change can affect.
@@ -166,7 +173,20 @@ def same_name_tests(changed: list[str], root: Path, texts: Texts) -> frozenset[s
     return frozenset(stem + suffix for stem in stems for suffix in _SAME_NAME_SUFFIXES)
 
 
-def walked_tests(changed: list[str], client: list[str], texts: Texts) -> dict[str, str]:
+def later_starts(root: Path, client: list[str]) -> dict[str, str]:
+    """For each stage with a later-start class among the listed client classes, the simple name of the one a push runs (_STARTS)."""
+    classes: dict[str, list[tuple[bool, str]]] = {}
+    for name in client:
+        source = root / "src/gametest/java" / (name.replace(".", "/") + ".java")
+        if found := _STARTS.search(source.read_text()):
+            classes.setdefault(found[1], []).append((found[2] == "1", name.rsplit(".", 1)[-1]))
+    if not classes:
+        return {}
+    layers = {stage: int(layer) for stage, layer in _STAGE.findall((root / _STAGE_FILE).read_text())}
+    return {stage: max(found, key=lambda c: c[0] == (layers[stage] >= _WIDE_DROP_LAYER))[1] for stage, found in classes.items()}
+
+
+def walked_tests(changed: list[str], root: Path, client: list[str], texts: Texts) -> dict[str, str]:
     """The simple names of the client tests a change runs by the two rules above, each with why."""
     found: dict[str, str] = {}
     for path in (p for p in changed if _GAME_CLASS.match(p) and not _same_code(*texts(p))):
@@ -174,7 +194,7 @@ def walked_tests(changed: list[str], client: list[str], texts: Texts) -> dict[st
         if _CONTAINER.search(new or old or ""):
             found[_CONTAINER_TEST] = "a container screen or its menu changed"
         if path in _POD_OVER_HOLE:
-            found |= {name: "how a pod moves over a hole changed" for name in client if fnmatch.fnmatchcase(name, _LATER_START)}
+            found |= {name: "how a pod moves over a hole changed" for name in later_starts(root, client).values()}
     return found
 
 
@@ -494,7 +514,7 @@ def plan(
         via: dict[str, str] = {}
         reached = graph.reach(selection.seeds, via, tests_only=selection.tests_only - selection.seeds_changed) | selection.extra_tests
         same_name = same_name_tests(changed, root, texts)
-        walked = walked_tests(changed, [c.rsplit(".", 1)[-1] for c in client], texts)
+        walked = walked_tests(changed, root, client, texts)
         for path in sorted(reached & graph.leaves):
             chain = [path]
             while chain[-1] in via and len(chain) < 8:
