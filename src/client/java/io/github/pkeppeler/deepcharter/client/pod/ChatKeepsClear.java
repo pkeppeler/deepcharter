@@ -69,8 +69,8 @@ public final class ChatKeepsClear {
     }
 
     /**
-     * The rows of chat showing now on a GUI {@code guiHeight} high, from their backdrop's left to its right; empty while
-     * none shows.
+     * The rows of chat showing now on a GUI {@code guiHeight} high, from their backdrop's left to its right; empty
+     * while none shows.
      */
     public static Optional<HudKeepClear.Rect> showing(Minecraft client, int guiHeight) {
         ChatComponent chat = client.gui.hud.getChat();

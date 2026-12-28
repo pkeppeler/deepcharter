@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -112,6 +113,11 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
                         && screen.children().stream()
                                 .anyMatch(child -> child instanceof EditBox box
                                         && box.getValue().equals(SUGGESTED)));
+        // Closing keeps what is typed as a draft, which the next case's open chat would show.
+        context.runOnClient(
+                client -> Objects.requireNonNull(client.gui.screen(), "the chat is open").children().stream()
+                        .filter(EditBox.class::isInstance)
+                        .forEach(box -> ((EditBox) box).setValue("")));
         context.setScreen(() -> null);
     }
 
@@ -162,6 +168,8 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             TransmissionOverlay.reset();
             client.gui.toastManager().clear();
+            // The line that says how to dismount is up for the first seconds in a seat, and is not what is judged here.
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
             ChatComponent chat = client.gui.hud.getChat();
             chat.clearMessages(false);
             if (full) {
