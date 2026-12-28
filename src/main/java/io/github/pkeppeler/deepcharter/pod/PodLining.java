@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -414,7 +415,12 @@ public final class PodLining {
     /** How many slabs below the pod's feet the lining looks for lava in the footprint: the slab it will bore next, and the one under that. */
     private static final int FLOOR_DEPTH = 2;
     /** The slab below the pod's feet is the first one a hand lining's ring covers: the one the drill bores next. */
-    private static final int HAND_REACH = 1;
+    static final int HAND_REACH = 1;
+
+    /** The lid goes before lava, and a cracked brick (#715) before both. */
+    private static final int LID_URGENCY = -1;
+
+    private static final int CRACK_URGENCY = -2;
 
     private PodLining() {}
 
@@ -633,7 +639,7 @@ public final class PodLining {
         }
         BlockPos cell = cells.getFirst().pos();
         ServerLevel level = (ServerLevel) pod.level();
-        setBrick(level, cell);
+        setBrick(level, cell, LiningStrain.fuses(pod));
         level.playSound(null, cell, DeepSound.POD_LINING_PLACE.event(), SoundSource.BLOCKS);
         State after = state.laying(cells.getFirst().part()).placed(fromRack);
         pod.setAttached(STATE, Versioned.of(after));
@@ -642,8 +648,9 @@ public final class PodLining {
     }
 
     /** Puts a slag brick in a cell of the plan; the caller has taken the brick from its store. */
-    static void setBrick(ServerLevel level, BlockPos cell) {
-        level.setBlock(cell, SlagBrick.BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+    static void setBrick(ServerLevel level, BlockPos cell, boolean fused) {
+        level.setBlock(
+                cell, SlagBrick.BLOCK.defaultBlockState().setValue(SlagBrickBlock.FUSED, fused), Block.UPDATE_ALL);
     }
 
     private static void stop(PodEntity pod, ServerPlayer pilot, State state, String messageKey) {
@@ -673,10 +680,10 @@ public final class PodLining {
      * the open cells (air or any fluid) beside the pod's footprint from the slab below the pod to the top of its box.
      * The floor is the lava in the footprint's cells of the slab below (which the drill will not bore) and of the one
      * under that (which the pod touches the moment it sinks into the slab below). The lid, while lava is over the pod,
-     * goes first, then lava, then open cells beside lava, then the rest, lowest first. Rock, ore, company rock and a
-     * cell in or beside an unloaded chunk are never in it. With {@code whole} it is every such cell; otherwise only the
-     * lid and the lava with the open cells beside it, which is empty once the lava is covered, where a covering lining
-     * stops (#1673).
+     * goes first after any cracked brick of the ring (#715), then lava, then open cells beside lava, then the rest,
+     * lowest first. Rock, ore, company rock and a cell in or beside an unloaded chunk are never in it. With {@code
+     * whole} it is every such cell; otherwise only the cracked bricks, the lid and the lava with the open cells beside
+     * it, which is empty once the lava is covered, where a covering lining stops (#1673).
      */
     public static List<Cell> plan(PodEntity pod, boolean whole) {
         List<Cell> cells = planned(pod, HAND_REACH, false).cells();
@@ -732,12 +739,13 @@ public final class PodLining {
                     lavaInReach |= (ring || floor) && blocks.getFluidState(pos).is(FluidTags.LAVA);
                     // The pod's own riders do not block its lining, even in the cell under the pod (a low seat puts
                     // them there); a stranger does.
-                    boolean reachedByLava = floor || !lavaOnly || flooded.contains(pos);
+                    boolean cracked = ring && SlagBrickBlock.isCracked(blocks.getBlockState(pos));
+                    boolean reachedByLava = floor || !lavaOnly || cracked || flooded.contains(pos);
                     if ((ring || floor || lid)
                             && reachedByLava
                             && !level.isOutsideBuildHeight(pos)
                             && blocks.canChange(pos)
-                            && needsBrick(blocks.getBlockState(pos), floor)
+                            && (cracked || needsBrick(blocks.getBlockState(pos), floor))
                             // entity-query: the cell is beside a ticking pod, and canChange above refuses a cell in or
                             // beside an unloaded chunk
                             && level.getEntities(
@@ -750,7 +758,8 @@ public final class PodLining {
                 }
             }
         }
-        cells.sort(Comparator.comparingInt((Cell cell) -> cell.part() == Part.LID ? -1 : urgency(blocks, cell.pos()))
+        cells.sort(Comparator.comparingInt(
+                        (Cell cell) -> cell.part() == Part.LID ? LID_URGENCY : urgency(blocks, cell.pos()))
                 .thenComparingInt(cell -> cell.pos().getY())
                 .thenComparingLong(cell -> cell.pos().asLong()));
         return new Plan(cells, lavaInReach || cells.stream().anyMatch(cell -> cell.part() == Part.LAVA));
@@ -810,8 +819,11 @@ public final class PodLining {
         return needsBrick(state, false);
     }
 
-    /** 0 for lava, 1 for an open cell beside lava, 2 for any other. */
+    /** {@link #CRACK_URGENCY} for a cracked brick, 0 for lava, 1 for an open cell beside lava, 2 for any other. */
     private static int urgency(LoadedBlocks blocks, BlockPos pos) {
+        if (SlagBrickBlock.isCracked(blocks.getBlockState(pos))) {
+            return CRACK_URGENCY;
+        }
         if (blocks.getFluidState(pos).is(FluidTags.LAVA)) {
             return 0;
         }

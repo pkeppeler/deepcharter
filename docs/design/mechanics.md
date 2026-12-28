@@ -5015,6 +5015,23 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Knobs.** `PodPressTuning` (the batch and the ticks a brick takes) and the price in `UpgradeTuning`.
 
+## Lining cracks (#715, A)
+
+**Problem.** The user's idea (#232): deep down, a lined shaft should need a second look. Until now a brick held lava back for good. [ADR 0316](../adr/0316-strain-on-a-lining-counts-on-the-crewed-pod-beside-it.md) has the decision, what was measured for it and what was rejected.
+
+**What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks. Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. The brick is never deleted.
+
+**The ladder.**
+1. **By hand.** The lining key takes the cracked brick first: one brick, 0.4 s. On foot, use a slag brick on it. Drilling on is an answer too.
+2. **The liner** lays cracked bricks again with its next ring, so a pod that keeps sinking need not stop. Liner 2 fuses what it lays, and fused brick strains at half the rate for everyone who uses the shaft.
+3. **Mastery.** Coolant puts a spit out for one quench, and the radiator and the heat shield cut it as they cut lava.
+
+**Staying put.** A place that was re-lined holds twice as long each time, so five minutes parked by one wall of layer 6 ask for three bricks and not fifteen.
+
+**Trade-offs.** A crack costs a brick or the place. Pressing brick, waiting on a fuse and boring Densestone beside lava are what the strain asks a crew to think about.
+
+**Knobs.** `LiningStrainTuning`.
+
 ## Night vision, fog and water under the surface (#1201, #1213, A)
 
 **Problem.** Vanilla brightens a fog colour to a full channel under night vision (air) and as the eyes adjust (water), unless one channel is exactly 0. Night vision turned every layer's dark fog into bright haze, snapping to black at the unbuilt depth. Water at the top of layer 1 lifted to lavender and gold where the camera blends in the surface, and water blocks above layer 4 were vanilla's blue.
