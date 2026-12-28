@@ -681,15 +681,8 @@ public class LightTowerTest {
                 helper,
                 roomX(9),
                 room -> {
-                    expect(helper, room.placeTower().consumesAction(), "the person could not place tower A");
-                    LightTowerBlockEntity first = room.tower();
-                    LightTowerBlockEntity other = TowerRoom.stand(room.level(), room.cell(SECOND_TOWER_DX, 0, 0));
-                    if (first == null || other == null) {
-                        throw failure(helper, "two towers should stand");
-                    }
-                    first.useTuning(shortBurn);
-                    other.useTuning(shortBurn);
-                    expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "A refused a coal");
+                    LightTowerBlockEntity other = twoShortTowers(helper, room, shortBurn);
+                    LightTowerBlockEntity first = Objects.requireNonNull(room.tower());
                     TowerRoom.reload(room.level(), other, saved -> saved.putFloat("litres", first.litres()));
                 },
                 room -> {
@@ -697,9 +690,7 @@ public class LightTowerTest {
                     if (told.stream().noneMatch(words -> words.getKey().endsWith(".out_many"))) {
                         return;
                     }
-                    List<String> keys = told.stream()
-                            .map(words -> words.getKey().replaceFirst(".*light_tower\\.", ""))
-                            .toList();
+                    List<String> keys = kinds(told);
                     expect(
                             helper,
                             keys.equals(List.of("low_many", "out_many")),
@@ -726,48 +717,32 @@ public class LightTowerTest {
         LightTowerTuning shortBurn = TowerRoom.withBurn(6f);
         @Nullable LightTowerBlockEntity[] second = {null};
         List<Integer> toldAt = new ArrayList<>();
-        TowerRoom.start(
-                helper,
-                roomX(10),
-                room -> {
-                    expect(helper, room.placeTower().consumesAction(), "the person could not place tower A");
-                    LightTowerBlockEntity first = room.tower();
-                    second[0] = TowerRoom.stand(room.level(), room.cell(SECOND_TOWER_DX, 0, 0));
-                    if (first == null || second[0] == null) {
-                        throw failure(helper, "two towers should stand");
-                    }
-                    first.useTuning(shortBurn);
-                    Objects.requireNonNull(second[0]).useTuning(shortBurn);
-                    expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "A refused a coal");
-                },
-                room -> {
-                    if (room.ticks() == 40) {
-                        TowerRoom.reload(
-                                room.level(), Objects.requireNonNull(second[0]), saved -> saved.putFloat("litres", 1f));
-                    }
-                    List<TranslatableContents> told = warnings(room.person());
-                    while (toldAt.size() < told.size()) {
-                        toldAt.add(room.ticks());
-                    }
-                    if (told.size() < 2) {
-                        return;
-                    }
-                    List<String> keys = told.stream()
-                            .map(words -> words.getKey().replaceFirst(".*light_tower\\.", ""))
-                            .toList();
-                    expect(
-                            helper,
-                            keys.equals(List.of("low", "out_and_low")),
-                            "one low, then one line for both, the person was told %s",
-                            keys);
-                    // A tick of slack: the mock reads what it was sent on its own tick.
-                    expect(
-                            helper,
-                            toldAt.get(1) - toldAt.get(0) >= 199,
-                            "the second line came %s ticks after the first",
-                            toldAt.get(1) - toldAt.get(0));
-                    helper.succeed();
-                });
+        TowerRoom.start(helper, roomX(10), room -> second[0] = twoShortTowers(helper, room, shortBurn), room -> {
+            if (room.ticks() == 40) {
+                TowerRoom.reload(
+                        room.level(), Objects.requireNonNull(second[0]), saved -> saved.putFloat("litres", 1f));
+            }
+            List<TranslatableContents> told = warnings(room.person());
+            while (toldAt.size() < told.size()) {
+                toldAt.add(room.ticks());
+            }
+            if (told.size() < 2) {
+                return;
+            }
+            List<String> keys = kinds(told);
+            expect(
+                    helper,
+                    keys.equals(List.of("low", "out_and_low")),
+                    "one low, then one line for both, the person was told %s",
+                    keys);
+            // A tick of slack: the mock reads what it was sent on its own tick.
+            expect(
+                    helper,
+                    toldAt.get(1) - toldAt.get(0) >= 199,
+                    "the second line came %s ticks after the first",
+                    toldAt.get(1) - toldAt.get(0));
+            helper.succeed();
+        });
     }
 
     /**
@@ -782,13 +757,12 @@ public class LightTowerTest {
                 room -> {
                     expect(helper, room.placeTower().consumesAction(), "the person could not place tower A");
                     LightTowerBlockEntity near = room.tower();
-                    LightTowerBlockEntity far = TowerRoom.stand(room.level(), room.cell(30, 0, 0));
-                    if (near == null || far == null) {
-                        throw failure(helper, "two towers should stand");
+                    if (near == null) {
+                        throw failure(helper, "placing tower A left no tower");
                     }
                     // Both warn on the next tick: A is under its minute, B has less than a tick's fuel.
                     TowerRoom.reload(room.level(), near, saved -> saved.putFloat("litres", 0.1f));
-                    TowerRoom.reload(room.level(), far, saved -> saved.putFloat("litres", 1.0E-6f));
+                    standWith(helper, room.level(), room.cell(30, 0, 0), 1.0E-6f);
                 },
                 room -> {
                     List<TranslatableContents> told = warnings(room.person());
@@ -842,11 +816,7 @@ public class LightTowerTest {
                     if (warnedAt[0] < 0) {
                         if (figure[0].isClinging()) {
                             // Past the figure's light-free reach, within a tower's telling: it warns on the next tick.
-                            LightTowerBlockEntity far = TowerRoom.stand(room.level(), room.cell(-35, 0, 0));
-                            if (far == null) {
-                                throw failure(helper, "no tower stood");
-                            }
-                            TowerRoom.reload(room.level(), far, saved -> saved.putFloat("litres", 0.1f));
+                            standWith(helper, room.level(), room.cell(-35, 0, 0), 0.1f);
                             warnedAt[0] = room.ticks();
                         } else if (room.ticks() > GRAB_TICKS) {
                             throw failure(helper, "the figure never took hold of the dark pod");
@@ -877,9 +847,7 @@ public class LightTowerTest {
                 roomX(14),
                 room -> {
                     SuitLimpet.settle(room.person().player());
-                    tower[0] = TowerRoom.stand(room.level(), room.cell(0, 0, 0));
-                    TowerRoom.reload(
-                            room.level(), Objects.requireNonNull(tower[0]), saved -> saved.putFloat("litres", 0.1f));
+                    tower[0] = standWith(helper, room.level(), room.cell(0, 0, 0), 0.1f);
                 },
                 room -> {
                     expect(
@@ -918,9 +886,7 @@ public class LightTowerTest {
                     back[0] = MockPlayers.join(helper, "tower-leaver");
                     back[0].teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, 5)), 0f, 0f);
                     id[0] = back[0].player().getUUID();
-                    LightTowerBlockEntity first = TowerRoom.stand(room.level(), room.cell(0, 0, 0));
-                    TowerRoom.reload(
-                            room.level(), Objects.requireNonNull(first), saved -> saved.putFloat("litres", 0.1f));
+                    standWith(helper, room.level(), room.cell(0, 0, 0), 0.1f);
                 },
                 room -> {
                     if (leftAt[0] < 0) {
@@ -928,11 +894,7 @@ public class LightTowerTest {
                             back[0].leave();
                             back[0] = MockPlayers.join(helper, "tower-leaver", id[0]);
                             back[0].teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, 5)), 0f, 0f);
-                            LightTowerBlockEntity next = TowerRoom.stand(room.level(), room.cell(4, 0, 0));
-                            TowerRoom.reload(
-                                    room.level(),
-                                    Objects.requireNonNull(next),
-                                    saved -> saved.putFloat("litres", 0.1f));
+                            standWith(helper, room.level(), room.cell(4, 0, 0), 0.1f);
                             leftAt[0] = room.ticks();
                         }
                     } else if (!warnings(back[0]).isEmpty()) {
@@ -945,6 +907,31 @@ public class LightTowerTest {
                                 "a person back again was not told of a tower for 2 seconds");
                     }
                 });
+    }
+
+    /**
+     * Places tower A, stands tower B {@link #SECOND_TOWER_DX} along, sets both to {@code tuning} and gives A a coal.
+     * Returns B.
+     */
+    private static LightTowerBlockEntity twoShortTowers(
+            GameTestHelper helper, TowerRoom room, LightTowerTuning tuning) {
+        expect(helper, room.placeTower().consumesAction(), "the person could not place tower A");
+        LightTowerBlockEntity first = room.tower();
+        LightTowerBlockEntity second = TowerRoom.stand(room.level(), room.cell(SECOND_TOWER_DX, 0, 0));
+        if (first == null || second == null) {
+            throw failure(helper, "two towers should stand");
+        }
+        first.useTuning(tuning);
+        second.useTuning(tuning);
+        expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "A refused a coal");
+        return second;
+    }
+
+    /** The end of each warning's key, after the tower's own prefix. */
+    private static List<String> kinds(List<TranslatableContents> told) {
+        return told.stream()
+                .map(words -> words.getKey().replaceFirst(".*light_tower\\.", ""))
+                .toList();
     }
 
     /** The warnings {@code person} has been sent, oldest first: not the reading a use of the tower gives. */
@@ -1093,12 +1080,19 @@ public class LightTowerTest {
 
     /** Stands a tower at {@code footing} with a full tank, by the blocks alone, and returns the tick it was lit. */
     private static long light(GameTestHelper helper, ServerLevel level, BlockPos footing) {
+        standWith(helper, level, footing, TUNING.tankLitres());
+        return helper.getTick();
+    }
+
+    /** Stands a tower at {@code footing} with {@code litres} in its tank, by the blocks alone. */
+    private static LightTowerBlockEntity standWith(
+            GameTestHelper helper, ServerLevel level, BlockPos footing, float litres) {
         LightTowerBlockEntity tower = TowerRoom.stand(level, footing);
         if (tower == null) {
             throw failure(helper, "no tower stood at %s", footing.toShortString());
         }
-        TowerRoom.reload(level, tower, saved -> saved.putFloat("litres", TUNING.tankLitres()));
-        return helper.getTick();
+        TowerRoom.reload(level, tower, saved -> saved.putFloat("litres", litres));
+        return tower;
     }
 
     /** The first chunk three rings from the forced chunk that is loaded, as text, or null when none is. */

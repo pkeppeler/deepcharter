@@ -448,10 +448,16 @@ public class WriteOffTest {
     }
 
     private static long told(MockPlayer mock, String key) {
+        return hangarLines(mock, key).count();
+    }
+
+    /** The {@code deepcharter.hangar.<key>} lines {@code mock} was sent, in order. */
+    private static Stream<TranslatableContents> hangarLines(MockPlayer mock, String key) {
         return mock.chatMessages().stream()
-                .filter(message -> message.getContents() instanceof TranslatableContents line
-                        && line.getKey().equals("deepcharter.hangar." + key))
-                .count();
+                .map(Component::getContents)
+                .filter(TranslatableContents.class::isInstance)
+                .map(TranslatableContents.class::cast)
+                .filter(line -> line.getKey().equals("deepcharter.hangar." + key));
     }
 
     /** Every member sees the crew's lost pod alike, nobody another's Mole; two who press at once pay once. */
@@ -1275,11 +1281,7 @@ public class WriteOffTest {
 
     /** The arguments of the one {@code deepcharter.hangar.<key>} line {@code mock} was sent, as text; none if not. */
     private static List<String> packLine(MockPlayer mock, String key) {
-        return mock.chatMessages().stream()
-                .map(Component::getContents)
-                .filter(TranslatableContents.class::isInstance)
-                .map(TranslatableContents.class::cast)
-                .filter(line -> line.getKey().equals("deepcharter.hangar." + key))
+        return hangarLines(mock, key)
                 .flatMap(line -> Arrays.stream(line.getArgs()))
                 .map(arg -> arg instanceof Component words ? words.getString() : String.valueOf(arg))
                 .toList();
@@ -1287,13 +1289,16 @@ public class WriteOffTest {
 
     /** The pilots {@code mock} was told had their pack go home, in order. */
     private static List<Object> wentHome(MockPlayer mock) {
-        return mock.chatMessages().stream()
-                .map(Component::getContents)
-                .filter(TranslatableContents.class::isInstance)
-                .map(TranslatableContents.class::cast)
-                .filter(line -> line.getKey().equals("deepcharter.hangar.pack_went_home"))
+        return hangarLines(mock, "pack_went_home")
                 .map(line -> line.getArgs()[0])
                 .toList();
+    }
+
+    /** {@code data} as it is saved, the caller's to change. */
+    private static CompoundTag encoded(HangarData data) {
+        return ((CompoundTag)
+                        HangarData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow())
+                .copy();
     }
 
     /**
@@ -1305,10 +1310,7 @@ public class WriteOffTest {
         UUID written = UUID.randomUUID();
         UUID writer = UUID.randomUUID();
         UUID crews = UUID.randomUUID();
-        CompoundTag saved = ((CompoundTag) HangarData.CODEC
-                        .encodeStart(NbtOps.INSTANCE, new HangarData())
-                        .getOrThrow())
-                .copy();
+        CompoundTag saved = encoded(new HangarData());
         saved.putInt("version", 8);
         ListTag condemned = new ListTag();
         condemned.add(new IntArrayTag(UUIDUtil.uuidToIntArray(written)));
@@ -1332,8 +1334,7 @@ public class WriteOffTest {
                 "version 8 should read as %s, it reads %s",
                 expected,
                 older.isReadable() ? older.state() : "unreadable");
-        CompoundTag written9 = (CompoundTag)
-                HangarData.CODEC.encodeStart(NbtOps.INSTANCE, older).getOrThrow();
+        CompoundTag written9 = encoded(older);
         HangarData again = HangarData.CODEC.parse(NbtOps.INSTANCE, written9).getOrThrow();
         expect(
                 helper,
@@ -1347,10 +1348,7 @@ public class WriteOffTest {
     /** Who paid for a condemned wreck, and what a player is owed of a pack, survive a save and a load (#2736). */
     @GameTest
     public void whoPaidAndWhatTheyAreOwedSurviveASave(GameTestHelper helper) {
-        CompoundTag owed = ((CompoundTag) HangarData.CODEC
-                        .encodeStart(NbtOps.INSTANCE, new HangarData())
-                        .getOrThrow())
-                .copy();
+        CompoundTag owed = encoded(new HangarData());
         UUID id = UUID.randomUUID();
         CompoundTag wreck = new CompoundTag();
         wreck.putIntArray("pod", UUIDUtil.uuidToIntArray(UUID.randomUUID()));
@@ -1366,8 +1364,7 @@ public class WriteOffTest {
         notices.add(notice);
         owed.put("owed_pack_notices", notices);
         HangarData loaded = HangarData.CODEC.parse(NbtOps.INSTANCE, owed).getOrThrow();
-        CompoundTag again = (CompoundTag)
-                HangarData.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
+        CompoundTag again = encoded(loaded);
         expect(
                 helper,
                 again.getListOrEmpty("condemned_wrecks").equals(wrecks)

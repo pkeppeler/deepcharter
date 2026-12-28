@@ -33,6 +33,10 @@ import net.minecraft.world.phys.Vec3;
 public final class LightTowerNotices {
     /** A tower that warns: dark, or with {@code minutes} of fuel left. */
     private record Notice(ServerLevel level, BlockPos lamp, boolean out, int minutes, double reach) {
+        static Notice of(ServerLevel level, LightTowerBlockEntity tower) {
+            return new Notice(level, tower.lamp(), !tower.burning(), tower.minutesLeft(), tower.tellBlocks());
+        }
+
         double distanceSqr(ServerPlayer player) {
             return player.position().distanceToSqr(Vec3.atCenterOf(lamp));
         }
@@ -84,17 +88,10 @@ public final class LightTowerNotices {
         });
     }
 
-    static void out(ServerLevel level, BlockPos lamp, LightTowerTuning tuning) {
-        warn(new Notice(level, lamp, true, 0, tuning.tellBlocks()));
-    }
-
-    static void low(ServerLevel level, BlockPos lamp, LightTowerTuning tuning, int minutes) {
-        warn(new Notice(level, lamp, false, minutes, tuning.tellBlocks()));
-    }
-
-    private static void warn(Notice notice) {
-        PENDING.add(notice);
-        WARNED.add(GlobalPos.of(notice.level().dimension(), notice.lamp().below()));
+    /** {@code tower} has just run low, or gone dark. */
+    static void warn(ServerLevel level, LightTowerBlockEntity tower) {
+        PENDING.add(Notice.of(level, tower));
+        WARNED.add(GlobalPos.of(level.dimension(), tower.getBlockPos()));
     }
 
     private static void tell(MinecraftServer server) {
@@ -161,8 +158,7 @@ public final class LightTowerNotices {
                     || (tower.burning() && !tower.low())) {
                 return true;
             }
-            now.add(new Notice(
-                    level, footing.pos().above(), !tower.burning(), tower.minutesLeft(), tower.tellBlocks()));
+            now.add(Notice.of(level, tower));
             return false;
         });
         return now;

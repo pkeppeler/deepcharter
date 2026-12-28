@@ -102,7 +102,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
     }
 
     /** The cell of the lamp, over the footing: the centre of the light. */
-    private BlockPos lamp() {
+    BlockPos lamp() {
         return getBlockPos().above();
     }
 
@@ -279,7 +279,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
         DrawSources.darkTower(level, getBlockPos());
         showLit(level, false);
         warned = false;
-        LightTowerNotices.out(level, lamp(), tuning);
+        LightTowerNotices.warn(level, this);
     }
 
     private void warnIfLow(ServerLevel level) {
@@ -287,7 +287,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
             return;
         }
         warned = true;
-        LightTowerNotices.low(level, lamp(), tuning, tuning.minutesOf(litres));
+        LightTowerNotices.warn(level, this);
     }
 
     /** {@code player} puts one fuel item of {@code stack} in the tank, or is told the tank is full. */

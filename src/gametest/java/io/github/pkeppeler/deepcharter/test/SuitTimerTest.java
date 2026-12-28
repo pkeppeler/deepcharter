@@ -172,7 +172,7 @@ public class SuitTimerTest {
         });
     }
 
-    /** A breach's alarm sounds again every nine seconds while it lasts, and stops with it (#2736). */
+    /** A breach's alarm sounds again every four seconds while it lasts, and stops with it (#2736). */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aBreachedSuitsAlarmRepeatsUntilTheBreachEnds(GameTestHelper helper) {
         Pocket pocket = SuitScenes.unbuilt(helper.getLevel(), 7300);
