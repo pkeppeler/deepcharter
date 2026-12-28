@@ -29,7 +29,8 @@ import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Lava as a pod hazard (SPEC section 10): a pod in or touching lava loses hull each tick, and at 0 it is a wreck (#67).
- * Lava burns hotter in layer 6 (#2717, {@link LayerTuning#lavaTimes}). A radiator cuts the loss by the tier's damage multiplier. The pod shields the pilot seated in it, as it does from gas (#288):
+ * Lava burns hotter in layer 6 (#2717, {@link LayerTuning#lavaTimes}). A radiator cuts the loss by the tier's damage
+ * multiplier. The pod shields the pilot seated in it, as it does from gas (#288):
  * lava and the burning it starts do not hurt a rider, and its fire is put out, so the hull is what lava takes. Players outside a
  * pod, and the crew of a wreck, burn by vanilla's rules. The pod flags {@link PodEntity#hullBurning()} and hisses while it burns.
  * A coolant system quenches the lava that touches it ({@link PodCoolant}, #1666).

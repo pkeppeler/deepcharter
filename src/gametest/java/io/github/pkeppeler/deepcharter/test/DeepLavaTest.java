@@ -59,7 +59,9 @@ public class DeepLavaTest {
         PodEvents.AFTER_TICK.register(pod -> POD_TICKS.computeIfPresent(pod.getUUID(), (id, ticks) -> ticks + 1));
     }
 
-    /** Layers 1 to 5 burn as they always did, and layer 6 leaves the smallest pod that works there time to climb out. */
+    /**
+     * Layers 1 to 5 burn as they always did, and layer 6 leaves the smallest pod that works there time to climb out.
+     */
     @GameTest
     public void lavaLeavesAPodThatWorksThereTimeToClimbOut(GameTestHelper helper) {
         LayerTuning tuning = LayerTuning.DEFAULT;
@@ -112,8 +114,8 @@ public class DeepLavaTest {
     }
 
     /**
-     * Hotter lava spends a shield's bricks no faster: each one buys the seconds it buys at the top. The sum of the ticks
-     * may round one brick over.
+     * Hotter lava spends a shield's bricks no faster: each one buys the seconds it buys at the top. The sum of the
+     * ticks may round one brick over.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aBrickBuysTheSameSecondsInLayerSix(GameTestHelper helper) {

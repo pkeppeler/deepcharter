@@ -70,8 +70,8 @@ public class SuitPacingTest {
     }
 
     /**
-     * Why {@code row} breaks the floor, when it leaves {@code suit} under {@value #FLOOR_SECONDS} s dry; empty when it does not. Every built
-     * row that asks something is held to it: ratings start at layer 3, so today that is layer 3 and down.
+     * Why {@code row} breaks the floor, when it leaves {@code suit} under {@value #FLOOR_SECONDS} s dry; empty when
+     * it does not. Every built row that asks something is held to it: ratings start at layer 3.
      */
     private static Optional<String> floorBreach(Ratings row, SuitTracks suit) {
         int seconds = modelled(row, false, suit);

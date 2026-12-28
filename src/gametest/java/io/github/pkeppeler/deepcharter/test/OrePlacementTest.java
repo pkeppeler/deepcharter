@@ -276,8 +276,8 @@ public class OrePlacementTest {
      * geometric mean of the ore below it and the original's ore above it, or half the one below where nothing above it
      * places, so a dearer ore is always the rarer. Layers 1 and 2 are also held to the original's rows by {@link
      * #ladderChance}; this covers every fill, layer 3's too, from the tables alone. From layer 6 down Einsteinium
-     * leaves (#2717, ADR 0310): the cheapest ore of a zone takes the chance the cheapest of the zone above has. No layer
-     * above that drops an ore of its window this way.
+     * leaves (#2717, ADR 0310): the cheapest ore of a zone takes the chance the cheapest of the zone above has. No
+     * layer above that drops an ore of its window this way.
      */
     @GameTest
     public void everyNewOreTakesItsChanceFromItsNeighbours(GameTestHelper helper) {

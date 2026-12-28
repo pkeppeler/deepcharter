@@ -15,10 +15,10 @@ import java.util.List;
  * @param structureSpacing  each kind of structure has one site in every square of this many blocks (a multiple of 16)
  * @param structureFloorMargin  structures keep this many blocks above the floor of the layer, clear of the crust and the rock floor
  * @param structureCeilingMargin  structures keep this many blocks below the top of the layer, clear of the rock roof
- * @param lavaHullPerSecond hull points a pod loses each second while it is in or touching lava, before a radiator, where
- *                       lava burns as it does at the top
- * @param lavaTimes        how many times as fast lava burns a hull in each layer, layer 1 first (#2717, ADR 0311); at a depth
- *                       with no entry it burns as in the last layer
+ * @param lavaHullPerSecond hull points a pod loses each second while it is in or touching lava, before a radiator,
+ *                        where lava burns as it does at the top
+ * @param lavaTimes how many times as fast lava burns a hull in each layer, layer 1 first (#2717, ADR 0311); at a
+ *                        depth with no entry it burns as in the last layer
  * @param lavaLeastSeconds the seconds a full hull lasts in lava at least, before a radiator, however deep: a tug's thin
  *                       hull has time to climb out
  * @param lavaCueTicks      ticks between the hiss that tells the crew the hull is burning
