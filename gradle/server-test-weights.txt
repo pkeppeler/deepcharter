@@ -10,6 +10,8 @@
 # ignored. Stale numbers only unbalance the shards, never drop a test. Classes that share a campaign environment share a shard,
 # whatever their weights. Refresh from build-shard job logs when the shard wall times drift apart, averaging several runs:
 # runner speed alone moved the suite from 16 to 31 minutes.
+# BreachWaterTest, ChunkWritesTest, HardRockTest, LatticeTest and OldChunkFloorTest (#2563) are newer than those runs: theirs are this
+# tool's figures from CI run 52201967874 (d4669c19d) alone.
 AbsoluteWritesTest 1
 ActiveStateTest 1
 AirCanisterTest 6
@@ -37,6 +39,7 @@ BoltDriverTest 36
 BoreBotTest 1
 BreachCrossingTest 9
 BreachCrustMoversTest 11
+BreachWaterTest 79
 BuildingTest 2
 BurningFuelTest 1
 CampaignAtmosphereTest 3
@@ -53,6 +56,7 @@ CharterCoreTest 1
 CharterSidebarTest 1
 ChunkTaskQueueOrderTest 1
 ChunkUnloadTest 1
+ChunkWritesTest 1
 ClaimCaveStalksTest 1
 ClaimFeaturesTest 42
 ClientTestWatchdogTest 2
@@ -138,6 +142,7 @@ HandbookFirstStepsTest 1
 HangarForeignWreckTest 3
 HangarHatchTest 4
 HangarPodReachTest 1
+HardRockTest 7
 HaulRoadEdgesTest 1
 HaulRoadLampReachTest 2
 HaulRoadSalvageTest 4
@@ -159,6 +164,7 @@ LamplessFigureTest 7
 LateStalkTest 1
 LaterStartDescentTest 17
 LaterStartKitTest 1
+LatticeTest 9
 LauncherRoundsTest 16
 LavaBoreTest 5
 LavaShieldTest 2
@@ -192,6 +198,7 @@ NotesTest 1
 ObjectiveLineTest 5
 ObtainableItemsTest 10
 OddChassisTest 13
+OldChunkFloorTest 17
 OpenedLavaFlowsTest 6
 OreCargoTest 11
 OreHostTest 4

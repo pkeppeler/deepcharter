@@ -106,7 +106,7 @@ public class CampaignCostTest {
      * Layer 5 came in over it, at the figure ADR 0124 gives. No other band may have one ({@link #RATCHETED}).
      */
     private static final List<Ratchet> RATCHETS =
-            List.of(new Ratchet(CampaignBands.LAYER_2, 1.597, 1132), new Ratchet(CampaignBands.LAYER_5, 2.400, 233));
+            List.of(new Ratchet(CampaignBands.LAYER_2, 1.597, 1132), new Ratchet(CampaignBands.LAYER_5, 2.356, 233));
 
     /** The only bands a ratchet may hold. */
     private static final Set<CampaignBands.Band> RATCHETED = Set.of(CampaignBands.LAYER_2, CampaignBands.LAYER_5);
