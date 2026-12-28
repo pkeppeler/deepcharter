@@ -16,11 +16,11 @@ import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -52,14 +52,6 @@ public class OutpostSettlingSweepTest {
 
     /** The wait for the chunk, then several sweeps (one every 100 ticks) and the light going out. */
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 800;
-    /** The hall's lamps, as offsets from the floor: the builder's six. */
-    private static final List<BlockPos> LAMPS = List.of(
-            new BlockPos(-2, 3, -4),
-            new BlockPos(2, 3, -4),
-            new BlockPos(0, 5, -4),
-            new BlockPos(0, 5, 4),
-            new BlockPos(-4, 5, 0),
-            new BlockPos(4, 5, 0));
 
     @GameTest(environment = CampaignEnvironments.B, maxTicks = MAX_TICKS)
     public void theServerTickSettlesAnOverdueDarkOutpostWithoutAnyoneCalling(GameTestHelper helper) {
@@ -106,7 +98,7 @@ public class OutpostSettlingSweepTest {
                             Vec3.atBottomCenterOf(helper.absolutePos(BlockPos.ZERO.above())),
                             0f,
                             0f);
-                    for (BlockPos lamp : LAMPS) {
+                    for (BlockPos lamp : OutpostScene.LAMPS) {
                         RoomCarver.carve(one, floor.offset(lamp), floor.offset(lamp), Blocks.AIR.defaultBlockState());
                     }
                     darkBy[0] = FarChunks.deadline();
