@@ -32,7 +32,8 @@ public abstract class BossData extends SavedData {
      * What one charter has done.
      *
      * @param driven how far off it is driven, from 0 (untouched) to 1 (gone for good, for this charter)
-     * @param heard  whether this charter's noise has woken it once: noise alone never wakes it again
+     * @param heard  whether this charter's own noise has woken it once, such as its drill at the Undertow's breach:
+     *               noise alone never wakes it for them again
      */
     public record Record(float driven, boolean heard) {
         public static final Record NONE = new Record(0, false);
@@ -112,12 +113,12 @@ public abstract class BossData extends SavedData {
     }
 
     /** What {@code charter} has done. */
-    public final Record recordOf(CharterId charter) {
+    protected final Record recordOf(CharterId charter) {
         return live().records().getOrDefault(charter, Record.NONE);
     }
 
     /** Changes what {@code charter} has done. */
-    public final void change(CharterId charter, UnaryOperator<Record> change) {
+    protected final void change(CharterId charter, UnaryOperator<Record> change) {
         Record before = recordOf(charter);
         Record after = change.apply(before);
         if (!after.equals(before)) {
@@ -133,11 +134,11 @@ public abstract class BossData extends SavedData {
     }
 
     /** The lairs in which it is awake. */
-    public final List<GlobalPos> lairs() {
+    protected final List<GlobalPos> lairs() {
         return List.copyOf(live().awake());
     }
 
-    public final void markAwake(GlobalPos lair, boolean awake) {
+    protected final void markAwake(GlobalPos lair, boolean awake) {
         Set<GlobalPos> lairs = live().awake();
         if (awake ? lairs.add(lair) : lairs.remove(lair)) {
             setDirty();

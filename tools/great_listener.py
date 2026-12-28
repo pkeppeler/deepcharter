@@ -111,7 +111,7 @@ MATERIALS = {
     "light": light_paint,
     "thread": thread_paint,
 }
-pc.MATERIALS = {**getattr(pc, "MATERIALS", {}), **MATERIALS}
+pc.MATERIALS.update(MATERIALS)
 
 
 class Look(pc.Model):

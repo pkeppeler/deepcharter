@@ -28,14 +28,23 @@ public final class BossBlows {
         this.data = data;
     }
 
-    /**
-     * What a blow came to.
-     *
-     * @param over whether everyone there is done with it
-     * @param left the blows left for each charter there
-     * @param most the most that are left for anyone there
-     */
-    public record Struck(boolean over, Map<CharterId, Integer> left, int most) {
+    /** What a blow came to. */
+    public static final class Struck {
+        private final boolean over;
+        private final Map<CharterId, Integer> left;
+        private final int most;
+
+        private Struck(boolean over, Map<CharterId, Integer> left, int most) {
+            this.over = over;
+            this.left = Map.copyOf(left);
+            this.most = most;
+        }
+
+        /** Whether everyone there is done with it. */
+        public boolean over() {
+            return over;
+        }
+
         /** The blows left as {@code player} is told them: a crew that is done with it fights on for the others. */
         public int leftFor(MinecraftServer server, ServerPlayer player) {
             int theirs = charterOf(server, player)
