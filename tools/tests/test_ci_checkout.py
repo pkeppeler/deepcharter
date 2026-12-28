@@ -127,9 +127,12 @@ def violations(root: Path) -> list[str]:
         for job, steps in jobs.items():
             for number, step in enumerate(steps):
                 if CHECKOUT.search(step):
-                    found += [f"{where} job {job}: the checkout in step {number + 1}: {problem}" for problem in env_problems(step)]
+                    problems = env_problems(step)
+                    if re.search(r"(?m)^(?: {8})?with:[ \t]*[^\s#]", step):
+                        problems.append("its `with:` is on one line, which hides from this test whether it fetches lazily")
+                    found += [f"{where} job {job}: the checkout in step {number + 1}: {problem}" for problem in problems]
             found += [f"{where} job {job}: {problem}" for problem in step_problems(steps)]
-    for path in sorted(root.glob(".github/actions/*/action.y*ml")):
+    for path in sorted(root.glob(".github/actions/**/action.y*ml")):
         if CHECKOUT.search(path.read_text()):
             found.append(f"{path.relative_to(root)}: an action holds a checkout, which this test does not follow")
     return found
@@ -187,12 +190,19 @@ class CheckoutRuleTest(unittest.TestCase):
             self.assertGreater(len(checkouts), 8, name)
             self.assertFalse([step for step in checkouts if not LAZY.search(step)], f"{name}: an alias was not expanded")
 
-    def scan(self, text: str) -> list[str]:
+    def scan(self, text: str, actions: dict[str, str] | None = None) -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / ".github/workflows/fixture.yml"
-            path.parent.mkdir(parents=True)
-            path.write_text(text)
+            for name, content in {".github/workflows/fixture.yml": text, **(actions or {})}.items():
+                path = Path(tmp) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
             return violations(Path(tmp))
+
+    def test_a_checkout_inside_an_action_fails_however_deep_it_lies(self):
+        for name in (".github/actions/a/action.yml", ".github/actions/a/b/action.yaml"):
+            with self.subTest(name):
+                found = self.scan(GOOD, {name: "runs:\n  steps:\n    - uses: actions/checkout@abc\n"})
+                self.assertEqual([f"{name}: an action holds a checkout, which this test does not follow"], found)
 
     def test_the_rule_passes_the_pair_its_aliases_and_a_checkout_that_fetches_everything(self):
         self.assertEqual([], self.scan(GOOD))
@@ -212,6 +222,8 @@ class CheckoutRuleTest(unittest.TestCase):
         commented = self.BARE.replace("  a:\n", "  a: # why\n")
         for label, text, message in (
             ("steps indented by 4", head + four, "read no steps"),
+            ("inputs on one line", head + self.BARE.replace("with:\n          filter: blob:none", "with: { filter: blob:none }"),
+             "on one line"),
             ("a comment on the job's line", head + commented, "the checkout in step 1"),
             ("jobs indented by 4", head + self.BARE.replace("\n  ", "\n    "), "for 1 `runs-on:` lines"),
         ):

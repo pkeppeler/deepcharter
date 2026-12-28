@@ -50,6 +50,7 @@ tools/tests/ci-gradle-resolve-gate.test.sh  shell
 tools/tests/ci-merge-main-uses.test.sh  shell
 tools/tests/test_ci_action_pin.py  unittest
 tools/tests/gradle-worktree-isolation.test.sh  shell
+tools/tests/test_ci_checkout.py  unittest
 tools/tests/*  ignore
 
 .githooks/pre-push  unswept a hook, not a build task: read its diff against each open PR by hand
