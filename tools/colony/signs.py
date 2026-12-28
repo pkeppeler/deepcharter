@@ -47,6 +47,7 @@ FONT = {
     "&": ["01100", "10010", "10100", "01000", "10101", "10010", "01101"],
     ".": ["00000", "00000", "00000", "00000", "00000", "01100", "01100"],
     "!": ["00100", "00100", "00100", "00100", "00100", "00000", "00100"],
+    "?": ["01110", "10001", "00001", "00010", "00100", "00000", "00100"],
     " ": ["000", "000", "000", "000", "000", "000", "000"],
 }
 
@@ -140,6 +141,9 @@ SIGN_TEXTS = {
     "road_name": ("PROSPERITY", "enamel"),
     "road_distance": ("^ 770 M", "enamel"),
     **{f"bay_{n}": (str(n), "enamel") for n in range(1, 9)},
+    # Over the gate of layer 6's Checkpoint (#2717), in two rows: CheckpointFeature counts on their tiles.
+    "checkpoint_have": ("HAVE YOU BEEN", "enamel"),
+    "checkpoint_authorised": ("AUTHORISED?", "enamel"),
 }
 
 

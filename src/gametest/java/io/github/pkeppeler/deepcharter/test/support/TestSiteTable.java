@@ -120,7 +120,9 @@ final class TestSiteTable {
         row("BreachCrustMoversTest", 4, 31040, 31056, 32, 10, 31168, 31184);
         claim("BreachCrustMoversTest", 5, 31302, 31306, 31174, 31178);
         row("BreachCrustMoversTest", 5, 31040, 31056, 32, 10, 31200, 31216);
-        claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31206, 31210);
+        claim("BreachCrustMoversTest", 6, 31302, 31306, 31206, 31210);
+        row("BreachCrustMoversTest", 6, 31040, 31056, 32, 10, 31232, 31248);
+        claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31238, 31242);
 
         row("BreachWaterTest", 4, 32987, 33013, 40, 6, 32987, 33013);
         claim("BreachWaterTest", 4, 33987, 34013, 32987, 33013);
@@ -279,6 +281,7 @@ final class TestSiteTable {
         claim("HandBreakTest", 3, 7836, 10416, 7695, 7705);
         claim("HandBreakTest", 4, 7836, 10416, 7695, 7705);
         claim("HandBreakTest", 5, 7836, 10416, 7695, 7705);
+        claim("HandBreakTest", 6, 7836, 10416, 7695, 7705);
 
         claim("HandDepthTest", 1, 41296, 41307, 41295, 41305);
         claim("HandDepthTest", 1, 41396, 41407, 41295, 41305);
@@ -453,11 +456,12 @@ final class TestSiteTable {
 
         row("OreCargoTest", 1, 3195, 3206, 64, 3, 3195, 3205);
 
-        claim("OreHostTest", 1, 7399, 7415, 3007, 3009);
-        claim("OreHostTest", 2, 7399, 7415, 3015, 3017);
-        claim("OreHostTest", 3, 7399, 7415, 3023, 3025);
-        claim("OreHostTest", 4, 7399, 7415, 3031, 3033);
-        claim("OreHostTest", 5, 7399, 7415, 3039, 3041);
+        claim("OreHostTest", 1, 7399, 7417, 3007, 3009);
+        claim("OreHostTest", 2, 7399, 7417, 3015, 3017);
+        claim("OreHostTest", 3, 7399, 7417, 3023, 3025);
+        claim("OreHostTest", 4, 7399, 7417, 3031, 3033);
+        claim("OreHostTest", 5, 7399, 7417, 3039, 3041);
+        claim("OreHostTest", 6, 7399, 7417, 3047, 3049);
         claim("OreHostTest", 1, 7024, 7135, 7040, 7135);
 
         claim("OrePlacementTest", 1, 7088, 7103, 2992, 3007);
@@ -472,13 +476,20 @@ final class TestSiteTable {
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
         row("HardRockTest", 1, 33593, 33607, 32, 8, 33593, 33607);
+        claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);
         claim("HardRockTest", 5, 33600, 33600, 33600, 33600);
         claim("OldChunkFloorTest", 4, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33427, 33437, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33456, 33487, 33392, 33407);
         row("OldChunkFloorTest", 5, 33523, 33533, 32, 2, 33395, 33405);
+        // The last floor is layer 6's (#2717).
+        claim("OldChunkFloorTest", 6, 33427, 33437, 33395, 33405);
+        claim("OldChunkFloorTest", 6, 33456, 33487, 33392, 33407);
+        row("OldChunkFloorTest", 6, 33523, 33533, 32, 3, 33395, 33405);
         row("OldChunkFloorTest", UNBUILT, 33523, 33533, 32, 3, 33395, 33405);
+        row("DeepLavaTest", 5, 33715, 33725, 32, 2, 33395, 33405);
+        row("DeepLavaTest", 6, 33715, 33725, 32, 4, 33395, 33405);
         // It decorates these chunks by hand and leaves them so: a test that loaded one would get it as they are.
         claim("DrownedDeepOrderTest", 0, 101552, 101679, 100784, 100879);
         claim("DrownedDeepOrderTest", 1, 101552, 101679, 100784, 100879);
@@ -979,6 +990,7 @@ final class TestSiteTable {
         String layerDimensions =
                 "stages only in the layer dimensions, which the guards do not check; SeamSite's index keeps"
                         + " the seam tests' sites apart";
+        exempt("CheckpointTest", "only reads the hall that the world generates, inside the spawn square");
         exempt("SeamAscentTest", layerDimensions);
         exempt("SeamSwapTest", layerDimensions);
         exempt("SeamDataAheadTest", layerDimensions);

@@ -74,6 +74,13 @@ public final class RockTint {
     /** The Switchboard: a pale sea-blue, as approved with Ruby. */
     static final int SWITCHBOARD = 0x74A4B0;
 
+    /** The Cinder Crust's scoria: a burnt brown-grey; the scoria's home colour. */
+    static final int CINDER_CRUST = 0x8A7A74;
+    /** The Arteries: a dull blood red, the look Rutherfordium was approved on (docs/design/ore-looks/). */
+    static final int ARTERIES = 0xB86454;
+    /** Checkpoint: a warm grey, as approved with Dubnium. */
+    static final int CHECKPOINT = 0x9C9284;
+
     /**
      * One zone contact of a layer's tint: its style, the rows it spans ({@code 0} for a sharp one) and its centre's
      * rows under the upper zone's lower edge.
@@ -178,7 +185,12 @@ public final class RockTint {
                     CampaignBands.LAYER_5,
                     List.of(LayerBlocks.HORNFELS),
                     List.of(GEODE_FIELDS, SINGING_HALLS, SWITCHBOARD),
-                    List.of(new Contact(Style.SHORT_GRADIENT, 16, 0), new Contact(Style.LONG_GRADIENT, 48, 0))));
+                    List.of(new Contact(Style.SHORT_GRADIENT, 16, 0), new Contact(Style.LONG_GRADIENT, 48, 0))),
+            new Profile(
+                    CampaignBands.LAYER_6,
+                    List.of(LayerBlocks.SCORIA),
+                    List.of(CINDER_CRUST, ARTERIES, CHECKPOINT),
+                    List.of(new Contact(Style.SHORT_GRADIENT, 16, 0), new Contact(Style.SHORT_GRADIENT, 16, 0))));
 
     /** {@link #columnCast} by row of layer 3: a section's mesh asks for it once an open block. */
     private static final int[] COLUMN_CASTS = columnCasts();

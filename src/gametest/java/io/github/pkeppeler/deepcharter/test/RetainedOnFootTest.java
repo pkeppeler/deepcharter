@@ -1072,6 +1072,8 @@ public class RetainedOnFootTest {
             "minecraft:crying_obsidian",
             "minecraft:large_amethyst_bud",
             "minecraft:amethyst_cluster",
+            // A wall with lava in it (#2717): it glows, and is no lamp.
+            "deepcharter:artery",
             "minecraft:vault",
             "deepcharter:furnace_hatch",
             "deepcharter:gauge_panel",

@@ -27,5 +27,6 @@
   "message.deepcharter.suit.reserve_unreadable": "Your suit's log cannot be read, so the canister stays sealed",
   "message.deepcharter.suit.top_tier": "That track is at its top tier. The Company has no more to sell",
   "message.deepcharter.suit.tracks_unreadable": "Your suit's fitting log cannot be read, so nothing can be fitted",
-  "message.deepcharter.suit.unknown_track": "The station does not fit that"
+  "message.deepcharter.suit.unknown_track": "The station does not fit that",
+  "deepcharter.suit.heat_below": "Under the Switchboard lava lies in the open, and eats a hull %1$s times as fast. A better radiator slows it. On foot the ground asks heat %2$s of your suit: the Company Store sells heat tracks."
 }

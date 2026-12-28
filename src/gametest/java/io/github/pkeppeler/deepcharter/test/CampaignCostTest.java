@@ -99,7 +99,8 @@ public class CampaignCostTest {
             new Window(CampaignBands.LAYER_2, "campaign_layer_2", "campaign_layer_2_floor"),
             new Window(CampaignBands.LAYER_3, "campaign_layer_3", "campaign_layer_3_floor"),
             new Window(CampaignBands.LAYER_4, "campaign_layer_4", "campaign_layer_4_floor"),
-            new Window(CampaignBands.LAYER_5, "campaign_layer_5", "campaign_layer_5_floor"));
+            new Window(CampaignBands.LAYER_5, "campaign_layer_5", "campaign_layer_5_floor"),
+            new Window(CampaignBands.LAYER_6, "campaign_layer_6", "campaign_layer_6_floor"));
 
     /**
      * The bands still over the bar (ADR 0086), each at its measured ratio. Layer 1 had one until #1160 (ADR 0090) took it under.
@@ -127,7 +128,8 @@ public class CampaignCostTest {
             "campaign_layer_2",
             "campaign_layer_3",
             "campaign_layer_4",
-            "campaign_layer_5");
+            "campaign_layer_5",
+            "campaign_layer_6");
 
     private static final List<String> WORLDS =
             REQUESTED_WORLD == null ? ALL_WORLDS : List.of(REQUESTED_WORLD.split(","));

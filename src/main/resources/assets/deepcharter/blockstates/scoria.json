@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deepcharter:block/scoria_0"
+      },
+      {
+        "model": "deepcharter:block/scoria_1"
+      },
+      {
+        "model": "deepcharter:block/scoria_2"
+      },
+      {
+        "model": "deepcharter:block/scoria_3"
+      },
+      {
+        "model": "deepcharter:block/scoria_4"
+      },
+      {
+        "model": "deepcharter:block/scoria_5"
+      },
+      {
+        "model": "deepcharter:block/scoria_6"
+      },
+      {
+        "model": "deepcharter:block/scoria_7"
+      },
+      {
+        "model": "deepcharter:block/scoria_8"
+      },
+      {
+        "model": "deepcharter:block/scoria_9"
+      }
+    ]
+  }
+}

@@ -1,0 +1,105 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+
+import com.mojang.serialization.JsonOps;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.layer.Checkpoint;
+import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestLevels;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import java.util.List;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+
+/**
+ * Server GameTests for where Checkpoint's hall lies (#2717, ADR 0309): one in each world, whole, at the first of the
+ * seed's sites with no ground from before layer 6 in it, and at the same place for good.
+ */
+public class CheckpointTest {
+    private static final String SAMPLE = "deepcharter:campaign_sample";
+
+    /** A new world's hall is as far out as the Badger's shrine, and the sign over its gate stands. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void theHallStandsWhereTheWorldSettledIt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        LayerChain.Band band = TestLayers.band(level, Checkpoint.LAYER);
+        BlockPos middle = CheckpointSites.middle(level)
+                .orElseThrow(() -> new IllegalStateException("no site for Checkpoint was settled"));
+        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band);
+        expect(helper, middle.equals(sites.getFirst()), "a new world took %s, not its first site", middle);
+        double away = Math.sqrt(middle.distToCenterSqr(0, middle.getY(), 0));
+        expect(helper, away > 90 && away < 198, "the hall lies %s blocks out", away);
+        double last = 0;
+        for (BlockPos site : sites) {
+            double far = Math.hypot(site.getX(), site.getZ());
+            expect(helper, far > last - 100, "the sites do not go outward: %s after %s", far, last);
+            last = Math.max(last, far);
+        }
+        List<FarChunks.At> hall = Checkpoint.chunks(middle).stream()
+                .map(chunk -> new FarChunks.At(level, chunk.x(), chunk.z()))
+                .toList();
+        FarChunks.whenBlocksLoaded(helper, hall, () -> {
+            int board = 0;
+            int tiles = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    middle.offset(-Checkpoint.HALF_LENGTH, 0, -Checkpoint.HALF_WIDTH),
+                    middle.offset(Checkpoint.HALF_LENGTH, Checkpoint.HEIGHT, Checkpoint.HALF_WIDTH))) {
+                board += level.getBlockState(pos).is(ColonyKit.RIVETED_PLATE_RED) ? 1 : 0;
+                tiles += level.getBlockState(pos).is(ColonyKit.ENAMEL_SIGN) ? 1 : 0;
+            }
+            expect(helper, board > 0 && tiles == 11, "the hall at %s has %s tiles of its sign", middle, tiles);
+            expect(helper, level.getBlockState(middle).isAir(), "the hall at %s is not open", middle);
+            helper.succeed();
+        });
+    }
+
+    /** A saved chunk at a site, finished or not, is ground the hall would lie in with a piece missing. */
+    @GameTest(maxTicks = 200)
+    public void theHallPassesOverGroundThatWasThereBefore(GameTestHelper helper) {
+        ServerLevel level = TestLevels.deepcharter(helper.getLevel().getServer(), "campaign_full");
+        LayerChain.Band band = TestLayers.band(level, Checkpoint.LAYER);
+        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band);
+        BlockPos before = CheckpointSites.firstFree(level, band).orElseThrow();
+        ChunkPos touched = Checkpoint.chunks(before).getLast();
+        CompoundTag old = new CompoundTag();
+        old.putString("Status", "minecraft:biomes");
+        level.getChunkSource().chunkMap.write(touched, () -> old).join();
+        BlockPos after = CheckpointSites.firstFree(level, band).orElseThrow();
+        expect(helper, sites.contains(after), "%s is no site of the seed", after);
+        expect(helper, sites.indexOf(after) > sites.indexOf(before), "took %s again, whose ground is old", after);
+        expect(helper, !Checkpoint.chunks(after).contains(touched), "the hall at %s lies in old ground", after);
+        helper.succeed();
+    }
+
+    /** The settled place is read back as it was, and a record of a later build is kept and not guessed at. */
+    @GameTest
+    public void theSettledSitesAreSavedAsTheyAre(GameTestHelper helper) {
+        var saved = com.google.gson.JsonParser.parseString(
+                "{\"version\":1,\"sites\":[{\"level\":\"minecraft:overworld\",\"x\":-120,\"z\":431}]}");
+        CheckpointSites read =
+                CheckpointSites.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        var written = CheckpointSites.CODEC.encodeStart(JsonOps.INSTANCE, read).getOrThrow();
+        expect(helper, written.equals(saved), "%s came back as %s", saved, written);
+        CompoundTag future = UnreadableChecks.futureData();
+        CheckpointSites later =
+                CheckpointSites.CODEC.parse(NbtOps.INSTANCE, future).getOrThrow();
+        expect(
+                helper,
+                CheckpointSites.CODEC
+                        .encodeStart(NbtOps.INSTANCE, later)
+                        .getOrThrow()
+                        .equals(future),
+                "a later build's record is not written back as it was");
+        helper.succeed();
+    }
+}

@@ -157,6 +157,51 @@ def layer_5_loop():
     return _loop(length, voice)
 
 
+def _furnace(length, seed, beats=0):
+    """Layer 6's bed, `length` seconds of it: rock over a fire. A roar with no top to it, two low tones a half step apart that grind on each
+    other, and a dull glow an octave and a half up for a small speaker. With `beats`, as many slow double strokes of it, evenly spaced."""
+
+    def voice(count, side):
+        rng = random.Random(seed + side)
+        breath = [0.7 + 0.3 * v for v in cycles(count, length, 3, 1.7 * side)]
+        roar = dsp.times(dsp.filt(dsp.noise(rng, count), "lp", 170, 0.8), breath)
+        draught = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", 330, 2.5), [0.5 + 0.5 * v for v in cycles(count, length, 2, 2.6 + side)])
+        out = dsp.plus(
+            dsp.scale(roar, 1.5),
+            dsp.scale(draught, 1.3),
+            dsp.scale(cycles(count, length, round(41 * length), 0.5 * side), 0.32),
+            dsp.scale(cycles(count, length, round(43.5 * length), 1.9 * side), 0.26),
+            dsp.scale(cycles(count, length, round(123 * length), 0.8 * side), 0.24),
+            dsp.scale(cycles(count, length, round(130.5 * length), 2.3 * side), 0.21),
+        )
+        if not beats:
+            return out
+        every = count / beats
+        strokes = []
+        for i in range(count):
+            at = (i % every) / RATE
+            strokes.append(sum(w * _stroke(at - start) for start, w in ((0.2, 1.0), (0.75, 0.6))))
+        deep = dsp.plus(cycles(count, length, round(54 * length)), dsp.scale(cycles(count, length, round(162 * length)), 0.4))
+        return dsp.plus(out, dsp.scale(dsp.times(deep, strokes), 0.8), dsp.times(roar, dsp.scale(strokes, 1.0)))
+
+    return _loop(length, voice)
+
+
+def _stroke(at):
+    """The swell of one stroke `at` seconds after it starts: up in a tenth of a second, gone in one."""
+    return 0.0 if at < 0 else math.sin(min(at / 0.12, 1.0) * math.pi / 2) * math.exp(-max(0.0, at - 0.12) / 0.28)
+
+
+def layer_6_loop():
+    """The Magma Belt: a furnace behind the wall, that nobody tends."""
+    return _furnace(24.0, 2717)
+
+
+def layer_6_pulse_loop():
+    """The Arteries: the same fire with a pulse in it, twelve to the minute, as the rivers' light has."""
+    return _furnace(25.0, 2718, beats=5)
+
+
 def _creak(seed, length, freqs, rates, q, mono=False):
     """A creak: sparse stick-slip pulses, rung by a narrow band that slides, swelling and fading. A `mono` one is also played at a place
     (MONO below)."""
@@ -2001,6 +2046,8 @@ RECIPES = {
     "ambient/layer_2_knock": layer_2_knock,
     "ambient/layer_5_loop": layer_5_loop,
     "ambient/layer_5_chime": layer_5_chime,
+    "ambient/layer_6_loop": layer_6_loop,
+    "ambient/layer_6_pulse_loop": layer_6_pulse_loop,
     "hymn/colony": hymn_colony,
     "hymn/layer_1": hymn_layer_1,
     "hymn/layer_2": hymn_layer_2,

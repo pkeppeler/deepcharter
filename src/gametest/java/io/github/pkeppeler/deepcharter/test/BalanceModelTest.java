@@ -779,4 +779,33 @@ public class BalanceModelTest {
         expect(helper, Math.abs(whole.share() - 0.25) < 1e-9, "%s of the dives are whole, not a quarter", whole);
         helper.succeed();
     }
+
+    /**
+     * The aim of layer 6's ore (#2717, ADR 0310): with a pod that has every part, a dive into each of its zones nets
+     * more a minute than one into the zone above it, from layer 5's floor on.
+     */
+    @GameTest
+    public void eachZoneOfLayerSixPaysBetterThanTheOneAboveIt(GameTestHelper helper) {
+        String above = "";
+        double before = 0;
+        Map<String, Double> pay = Dives.netWithEveryPart(5);
+        LOGGER.info("[balance] net a minute with every part: {}, {}", pay, Dives.netWithEveryPart(6));
+        for (Map.Entry<String, Double> zone : pay.entrySet()) {
+            above = zone.getKey();
+            before = zone.getValue();
+        }
+        for (Map.Entry<String, Double> zone : Dives.netWithEveryPart(6).entrySet()) {
+            expect(
+                    helper,
+                    zone.getValue() > before,
+                    "%s nets $%s a minute, and %s above it $%s",
+                    zone.getKey(),
+                    Math.round(zone.getValue()),
+                    above,
+                    Math.round(before));
+            above = zone.getKey();
+            before = zone.getValue();
+        }
+        helper.succeed();
+    }
 }

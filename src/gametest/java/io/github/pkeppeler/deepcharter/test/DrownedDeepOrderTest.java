@@ -20,11 +20,15 @@ import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -54,12 +58,13 @@ public class DrownedDeepOrderTest {
     private static final int WIDE = 6;
     private static final int DEEP = 4;
 
-    /** Blocks that only a feature of layer 5 places: a run without one of them has not tried that feature. */
+    /** Blocks that only a feature of layers 5 and 6 places: a run without one of them has not tried that feature. */
     private static final List<Block> GROWN = List.of(
             LayerBlocks.CHALCEDONY,
             LayerBlocks.LATTICE_CRYSTAL,
             LayerBlocks.CRYSTAL_CLUSTER,
-            LayerBlocks.CRYSTAL_THREAD);
+            LayerBlocks.CRYSTAL_THREAD,
+            LayerBlocks.ARTERY);
 
     /** What the stand-in level asks the real one: nothing that reads or changes a block. */
     private static final Set<String> FORWARDED = Set.of(
@@ -94,16 +99,17 @@ public class DrownedDeepOrderTest {
         }
         LOGGER.info(
                 "[decoration-order] {} blocks compared in {} chunks, {} differ", compared, order.size(), differ.size());
-        expect(helper, seen.containsAll(GROWN), "the chunks hold no trace of a feature of layer 5: %s", GROWN);
+        expect(helper, seen.containsAll(GROWN), "the chunks hold no trace of a feature of layers 5 and 6: %s", GROWN);
         expect(
                 helper,
                 differ.isEmpty(),
                 "%s blocks depend on which chunk was decorated first, the first: %s",
                 differ.size(),
                 differ.subList(0, Math.min(8, differ.size())));
+        expectBanks(helper, forward, order);
         ServerLevel full = TestLevels.deepcharter(helper.getLevel().getServer(), FULL);
         ChunkPos inner = new ChunkPos(FIRST.x() + 1, FIRST.z() + 1);
-        for (CampaignBands.Band band : List.of(CampaignBands.LAYER_4, CampaignBands.LAYER_5)) {
+        for (CampaignBands.Band band : List.of(CampaignBands.LAYER_4, CampaignBands.LAYER_5, CampaignBands.LAYER_6)) {
             expectOneAnswer(helper, standIn(full, forward, inner), Objects.requireNonNull(forward.get(inner)), band);
         }
         helper.succeed();
@@ -145,6 +151,52 @@ public class DrownedDeepOrderTest {
         expect(helper, near > 0 && near < cells, "%s: %s of %s cells are near an open one", band, near, cells);
     }
 
+    /**
+     * Gives {@code chunk} the biome that ground from before every layer has, as the ring round an old world's ground
+     * has its rock and its caves and nothing grown in them (ADR 0285).
+     */
+    private static void makeOld(ServerLevel level, ChunkAccess chunk) {
+        Holder<Biome> plains = level.registryAccess().getOrThrow(Biomes.PLAINS);
+        chunk.fillBiomesFromNoise((x, y, z) -> plains);
+    }
+
+    /**
+     * No river of layer 6 stands open beside old ground: each lava block at the side of a chunk there has rock across
+     * the side, or ends short of it (ADR 0309).
+     */
+    private static void expectBanks(GameTestHelper helper, Map<ChunkPos, ChunkAccess> chunks, List<ChunkPos> order) {
+        int rivers = 0;
+        for (ChunkPos pos : order) {
+            ChunkAccess chunk = Objects.requireNonNull(chunks.get(pos));
+            for (BlockPos at : BlockPos.betweenClosed(
+                    pos.getMinBlockX(),
+                    CampaignBands.LAYER_6.minY(),
+                    pos.getMinBlockZ(),
+                    pos.getMaxBlockX(),
+                    CampaignBands.LAYER_6.maxY(),
+                    pos.getMaxBlockZ())) {
+                if (!chunk.getFluidState(at).isSource()) {
+                    continue;
+                }
+                rivers++;
+                for (Direction way : Direction.Plane.HORIZONTAL) {
+                    BlockPos beside = at.relative(way);
+                    ChunkPos there = ChunkPos.containing(beside);
+                    expect(
+                            helper,
+                            there.equals(pos)
+                                    || order.contains(there)
+                                    || !Objects.requireNonNull(chunks.get(there))
+                                            .getBlockState(beside)
+                                            .isAir(),
+                            "lava at %s stands open beside old ground",
+                            at);
+                }
+            }
+        }
+        expect(helper, rivers > 0, "the chunks hold no lava of layer 6");
+    }
+
     /** The chunks of {@code order} in {@code level}, decorated in that order, with a ring of bare rock round them. */
     private static Map<ChunkPos, ChunkAccess> decorated(ServerLevel level, List<ChunkPos> order) {
         Map<ChunkPos, ChunkAccess> chunks = new HashMap<>();
@@ -154,6 +206,9 @@ public class DrownedDeepOrderTest {
                 ChunkAccess chunk =
                         Objects.requireNonNull(level.getChunk(FIRST.x() + x, FIRST.z() + z, ChunkStatus.TERRAIN, true));
                 chunks.put(chunk.getPos(), chunk);
+                if (x < 0 || x == WIDE || z < 0 || z == DEEP) {
+                    makeOld(level, chunk);
+                }
             }
         }
         for (ChunkPos pos : order) {

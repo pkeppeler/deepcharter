@@ -68,6 +68,7 @@ public class OreHostTest {
             case 3 -> Host.BASALT_CORE;
             case 4 -> Host.SILTSTONE;
             case 5 -> Host.HORNFELS;
+            case 6 -> Host.SCORIA;
             default -> throw new IllegalArgumentException("layer " + layer + " has no host rock in OreHostTest");
         };
     }
@@ -83,6 +84,7 @@ public class OreHostTest {
             case 3 -> Set.of(Host.BASALT_CORE, Host.GREEN_SHALE);
             case 4 -> Set.of(Host.SILTSTONE, Host.BASALT_CORE);
             case 5 -> Set.of(Host.HORNFELS, Host.SILTSTONE);
+            case 6 -> Set.of(Host.SCORIA, Host.HORNFELS);
             default -> Set.of(expectedHost(layer));
         };
     }
@@ -105,7 +107,14 @@ public class OreHostTest {
         List<String> names =
                 Arrays.stream(Host.values()).map(Host::getSerializedName).toList();
         if (!names.equals(List.of(
-                "packed_shale", "green_shale", "basalt_core", "hardpan", "black_shale", "siltstone", "hornfels"))) {
+                "packed_shale",
+                "green_shale",
+                "basalt_core",
+                "hardpan",
+                "black_shale",
+                "siltstone",
+                "hornfels",
+                "scoria"))) {
             throw helper.assertionException("the host names are %s", names);
         }
         helper.succeed();
