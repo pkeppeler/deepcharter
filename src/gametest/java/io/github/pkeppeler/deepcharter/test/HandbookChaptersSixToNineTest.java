@@ -179,10 +179,10 @@ public class HandbookChaptersSixToNineTest {
                 base + "seeing_below.text.3", "Cyan glints are Company deep crates, in sealed caves. Break one open.");
         CANON.put(
                 base + "staying_safe.text.2",
-                "Tier 2 scanners mark lava and VOIDs. The rotor brakes falls. A seep sounder hears gas.");
+                "Tier 2 scanners mark lava and VOIDs. The rotor brakes falls. Seep sounders hear gas.");
         CANON.put(
                 base + "staying_safe.text.3",
-                "With Brickworks power ore processors fuse spoil into slag brick. At lava, stop and press %1$s, again for the ring. Deep down a lined wall cracks beside a lingering pod: %1$s or slag brick on it mends it, for longer.");
+                "With the Brickworks powered, ore processors fuse spoil into slag brick. At lava, stop and press %1$s; again lines the ring. Deep down a lined wall cracks beside a lingering pod: press %1$s or use slag brick on it. Mended places hold longer.");
         CANON.put(
                 base + "staying_safe.text.4",
                 "Deeper, lava bites: heat shields, radiators and coolant (%s cells a canister) help.");
@@ -195,10 +195,10 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "staying_safe.text.7", "An outpost is as safe as its shell: seal it, light it.");
         CANON.put(
                 base + "staying_safe.text.8",
-                "Some things hunt by sound. A ping calls them. Drilled crystal wakes Listeners: go quiet. Geophones hear silently.");
+                "Some things hunt by sound. Pings call them. Drilled crystal wakes Listeners: go quiet. Geophones hear silently.");
         CANON.put(
                 base + "staying_safe.text.9",
-                "The Retained will not cross a light tower's %2$s m of light. A tank lasts %1$s minutes.");
+                "The Retained never cross a light tower's %2$s m of light. A tank lasts %1$s minutes.");
         CANON.put(
                 base + "staying_safe.text.10",
                 "Limpets crack seals. Pull them from outside (%1$s), sprint with a radiator (%2$s+%3$s), reach dry air, or use the operator's arm (%1$s).");
