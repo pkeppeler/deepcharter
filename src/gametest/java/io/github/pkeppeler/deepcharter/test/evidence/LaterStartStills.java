@@ -4,9 +4,11 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.start.Stage;
 import io.github.pkeppeler.deepcharter.start.StageKits;
 import io.github.pkeppeler.deepcharter.start.StartData;
@@ -34,7 +36,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Later starts (#2345) as a crew of four first sees them: the crew's lines, the pods in the bay, then the seat and the
- * screen of the pod the first player drives. Two scenarios share it, since a recording has five minutes.
+ * screen of the pod the first player drives. Three scenarios share it, since a recording has five minutes.
  */
 record LaterStartStills(EvidenceScenario scenario) {
     private static final Logger LOGGER = LoggerFactory.getLogger("LaterStart");
@@ -44,8 +46,8 @@ record LaterStartStills(EvidenceScenario scenario) {
     /** Ticks for which the camera is held still for the pods to be drawn: 5 s. */
     private static final int STILL_LOOKS = 100;
 
-    /** The lines of a player's arrival. */
-    private static final int ARRIVAL_LINES = 3;
+    /** The lines of the arrival of a player who reads one on what they have to get, or on the rock. */
+    private static final int ARRIVAL_LINES = 4;
 
     void record(ClientGameTestContext context, Stage... stages) {
         for (Stage stage : stages) {
@@ -100,6 +102,11 @@ record LaterStartStills(EvidenceScenario scenario) {
             fittedOut(context, server, CREW + 1);
             chatOf(context, server, late, "layer_3-chat-late-joiner");
         }
+        if (stage == Stage.LAYER_5) {
+            // Theirs is a pod that does not take the drill its rock asks for.
+            chatOf(context, server, mocks.getFirst(), "layer_5-chat-in-a-badger");
+            chatOf(context, server, mocks.getLast(), "layer_5-chat-in-a-prospector");
+        }
         if (stage == Stage.LAYER_4) {
             theMouth(context, server);
         }
@@ -116,6 +123,38 @@ record LaterStartStills(EvidenceScenario scenario) {
         ClientWait.screen(context, PodScreen.class);
         scenario.still(context, stage.getSerializedName() + "-pod");
         context.runOnClient(client -> client.gui.setScreen(null));
+        if (stage == Stage.LAYER_5) {
+            theFlooredHall(context, server);
+        }
+    }
+
+    /** Layer 4's hall, over the breach: the brick that a stage lays in the middle of its floor and of its ceiling. */
+    private void theFlooredHall(ClientGameTestContext context, TestServerContext server) {
+        ClientWait.until(
+                context,
+                "the shaft dug",
+                () -> server.computeOnServer(running ->
+                        StartData.get(running).started().orElseThrow().isDug()),
+                () -> "still digging");
+        BlockPos floor = server.computeOnServer(running -> OutpostData.get(running).all().stream()
+                .filter(hall -> hall.layer() == PodSeals.FLOODED_LAYER)
+                .findFirst()
+                .orElseThrow()
+                .centre());
+        server.runOnServer(running -> {
+            ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+            player.stopRiding();
+            player.teleportTo(floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 4.5);
+        });
+        ClientWait.arrived(context, server);
+        ClientWait.worldDrawn(context);
+        context.waitTicks(20); // tick-wait: the hall's lamps are lit, sent and meshed before the still
+        context.getInput().lookAt(floor);
+        frames(context, 10);
+        scenario.screenshot(context, "layer_5-hall-floor");
+        context.getInput().lookAt(floor.above(6));
+        frames(context, 10);
+        scenario.screenshot(context, "layer_5-hall-ceiling");
     }
 
     private static StageKits.Rig kitOf(MinecraftServer server, MockPlayer mock) {

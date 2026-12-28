@@ -40,6 +40,7 @@
     "deepcharter:hornfels",
     "deepcharter:chalcedony",
     "deepcharter:window_glass",
-    "deepcharter:grating"
+    "deepcharter:grating",
+    "deepcharter:damped_crystal"
   ]
 }

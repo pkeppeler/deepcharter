@@ -54,6 +54,16 @@ final class Digging {
         return toured;
     }
 
+    /** The first {@code count} dives of {@code fit} in {@code ground}, from the top of its zone {@code zone}. */
+    static List<Dive> first(int count, RealPods.Fit fit, Ground ground, int zone) {
+        Digging digging = new Digging(ground, zone, 0, PodLining.rackSize(0));
+        List<Dive> dives = new ArrayList<>();
+        for (int dive = 0; dive < count; dive++) {
+            dives.add(digging.dive(fit, null));
+        }
+        return dives;
+    }
+
     /** The next dive, from where the last one stopped. */
     Dive dive(RealPods.Fit fit, @Nullable Luck luck) {
         List<ZoneOre> zones = ground.zones();

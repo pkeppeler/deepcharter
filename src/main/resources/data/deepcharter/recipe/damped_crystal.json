@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "#C",
+    "C#"
+  ],
+  "key": {
+    "#": "deepcharter:fungal_felt",
+    "C": "deepcharter:lattice_crystal"
+  },
+  "result": {
+    "id": "deepcharter:damped_crystal",
+    "count": 4
+  }
+}

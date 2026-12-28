@@ -81,9 +81,14 @@ public final class Undertow {
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, Undertow::hearTheBreach);
         PodListening.VOICES.register(level ->
                 awake(level).stream().flatMap(fight -> fight.voice().stream()).toList());
-        PodCharge.BLASTED.register(Undertow::blasted);
+        PodCharge.BLASTED.register((level, volume, gas) -> blasted(level, volume));
         SonarEvents.COLLECT.register(Undertow::echo);
         SonarEvents.PINGED.register(Undertow::picture);
+    }
+
+    /** Records that {@code charter} has driven it down, for a world started past that (#2624): it is done with it. */
+    public static void alreadyDriven(MinecraftServer server, CharterId charter) {
+        UndertowData.update(server, charter, was -> new UndertowData.Record(1, true));
     }
 
     /** Whether {@code y} of {@code level} is in the Basin. */
