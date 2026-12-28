@@ -39,4 +39,5 @@ With a timer on each brick, a crew that comes back after an hour finds all of th
 ## Consequences
 
 - No block entity, no random tick, and no work for a shaft with nobody in it. A pod is looked at once a second, in layers 5 and below, with a crew aboard. The dearest look cost 17 microseconds: a timed loop of 20,000, five times over, in a GameTest in a cloud container (2026-12-28), that read 96 blocks round a Hauler and the six sides of each. The look as built reads 64 and stops at the first lava.
+- Four crewed Haulers, each in a bore of brick with lava behind every wall, cost 20 to 37 microseconds a server tick between them, with strain gathering and with all four bricks spitting (three runs after 200 ticks of warm-up, 2026-12-28). Single calls took up to 4 ms, and one 13 ms as the cracks opened: this did not look into whether that is the game warming up.
 - Bricks from before this are sound and not fused, and nothing happens to them until a crew stays beside them.
