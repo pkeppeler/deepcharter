@@ -43,8 +43,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for a pod over a hole of its own size (#2694): it rolls over, at any offset, speed and heading, and
- * goes down when its pilot asks; a wider hole, a shaft at a tunnel's end and ground taken from under it drop it, as
- * they did. Each case drives in a room of its own, in layer 1.
+ * goes down when its pilot asks; a wider hole, a shaft at a tunnel's end and ground taken from under it drop it.
+ * Each case drives in a room of its own, in layer 1.
  */
 public class PodOverShaftTest {
     /** Ticks a case may take once its pod is seated: more than the crossings of the widest chassis. */

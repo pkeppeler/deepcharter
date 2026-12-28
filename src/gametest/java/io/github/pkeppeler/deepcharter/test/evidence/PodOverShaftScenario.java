@@ -23,7 +23,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.phys.Vec3;
@@ -231,11 +230,11 @@ public class PodOverShaftScenario extends EvidenceScenario {
      * camera, and the shaft's wall on that side is glass, so that it is seen in section.
      */
     private static void carve(ServerLevel one) {
-        fill(one, X - HALF, X + HALF, FLOOR_Y - DEPTH - 2, FLOOR_Y - 1, Z - HALF, Z + HALF, Blocks.STONE);
-        fill(one, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + HEIGHT, Z - HALF, Z + HALF, Blocks.AIR);
-        fill(one, X + 2, X + HALF, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - HALF, Z + HALF, Blocks.AIR);
-        fill(one, X - 1, X, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - 1, Z, Blocks.AIR);
-        fill(one, X + 1, X + 1, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - 1, Z, Blocks.GLASS);
+        RoomCarver.carve(one, X - HALF, X + HALF, FLOOR_Y - DEPTH - 2, FLOOR_Y - 1, Z - HALF, Z + HALF, Blocks.STONE);
+        RoomCarver.carve(one, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + HEIGHT, Z - HALF, Z + HALF, Blocks.AIR);
+        RoomCarver.carve(one, X + 2, X + HALF, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - HALF, Z + HALF, Blocks.AIR);
+        RoomCarver.carve(one, X - 1, X, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - 1, Z, Blocks.AIR);
+        RoomCarver.carve(one, X + 1, X + 1, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - 1, Z, Blocks.GLASS);
         for (int dx = -HALF + 2; dx < HALF; dx += 4) {
             for (int dz = -HALF + 2; dz < HALF; dz += 4) {
                 BlockPos lamp = new BlockPos(X + dx, FLOOR_Y + 4, Z + dz);
@@ -245,9 +244,5 @@ public class PodOverShaftScenario extends EvidenceScenario {
                 }
             }
         }
-    }
-
-    private static void fill(ServerLevel one, int x1, int x2, int y1, int y2, int z1, int z2, Block block) {
-        RoomCarver.carve(one, new BlockPos(x1, y1, z1), new BlockPos(x2, y2, z2), block.defaultBlockState());
     }
 }

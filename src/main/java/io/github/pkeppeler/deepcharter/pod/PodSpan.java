@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A pod's treads span a hole of its own size (#2694). A pod is a hair narrower than its bore, so over its own shaft it
- * hangs in the clear for a tick or two at most, and whether it fell in was a matter of where a tick caught it.
+ * hangs in the clear for a tick or two at most: under gravity alone, whether it fell in would be a matter of where a
+ * tick caught it.
  *
  * <p>The rule: a pod that rolls from the ground onto a hole no wider than its bore stays level on it, moving or at
  * rest, while level ground with room for it goes on at two opposite sides, until its pilot asks to go down ({@link
@@ -54,11 +55,11 @@ final class PodSpan {
      * Tells the pilot of a powered pod at rest over a shaft of its own size that sprint drops it, and that the rotor
      * brakes the fall if it can. The pod may stand in the clear or on the shaft's lip: sprint takes it down from
      * either. {@link #LINES} times a stop, and again once the pilot has held a key or the pod has moved; nothing where
-     * the keys would not take it down. {@code pilot} is null for a pod with none or with no power.
+     * the keys would not take it down. {@code pilot} is null for a pod with none or with no power, and {@code from} is
+     * where this tick's move started.
      */
-    static void cue(PodEntity pod, @Nullable ServerPlayer pilot, PodLoad load) {
-        PodMovement.OwnMove last = pod.ownMove();
-        boolean still = last != null && last.from().equals(pod.position());
+    static void cue(PodEntity pod, @Nullable ServerPlayer pilot, PodLoad load, Vec3 from) {
+        boolean still = from.equals(pod.position());
         if (pilot == null || !still || !pod.onGround() || pod.noPhysics || !PodBrace.idle(pilot.getLastClientInput())) {
             pod.setRestTicks(0);
             return;
