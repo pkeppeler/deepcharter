@@ -300,7 +300,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
                             ? trail().flatMap(hint -> verdict(state, Optional.of(toAnother("empty_bay", hint))))
                             : Optional.empty();
                 case CREW_POD ->
-                    riding.isEmpty() && !playerInColony() && (slot.isEmpty() || !moleHere())
+                    riding.isEmpty() && !onTownStreets() && (slot.isEmpty() || !moleHere())
                             ? crewPod().flatMap(pod -> verdict(state, Optional.of(boardCrewPod(pod))))
                             : Optional.empty();
                 case FOOT_NO_MOLE ->
@@ -508,6 +508,14 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
                     .filter(colony -> Math.abs(pod.getX() - colony.center().getX()) <= reach
                             && Math.abs(pod.getZ() - colony.center().getZ()) <= reach)
                     .isPresent();
+        }
+
+        /** In the colony and not in the ground under it. */
+        private boolean onTownStreets() {
+            return playerInColony()
+                    && Colony.placed(server)
+                            .filter(colony -> player.getY() >= colony.groundY() - 1)
+                            .isPresent();
         }
 
         private boolean playerInColony() {

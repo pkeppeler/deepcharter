@@ -740,7 +740,7 @@ public class LightTowerTest {
                 room -> {
                     if (room.ticks() == 40) {
                         TowerRoom.reload(
-                                room.level(), Objects.requireNonNull(second[0]), saved -> saved.putFloat("litres", 2f));
+                                room.level(), Objects.requireNonNull(second[0]), saved -> saved.putFloat("litres", 1f));
                     }
                     List<TranslatableContents> told = warnings(room.person());
                     while (toldAt.size() < told.size()) {
@@ -754,8 +754,8 @@ public class LightTowerTest {
                             .toList();
                     expect(
                             helper,
-                            keys.equals(List.of("low", "out_many")),
-                            "one low, then both dark, the person was told %s",
+                            keys.equals(List.of("low", "out_and_low")),
+                            "one low, then one line for both, the person was told %s",
                             keys);
                     // A tick of slack: the mock reads what it was sent on its own tick.
                     expect(

@@ -183,8 +183,8 @@ public class SuitTimerTest {
             SuitScenes.setReserve(player, 0f, true);
             SuitScenes.onFootIn(mock, pocket, () -> {
                 SuitScenes.seconds(player, 1);
-                // Seconds 10 and 19 of the breach sound again; 20 to 27 do not.
-                SuitScenes.seconds(player, 26);
+                // Seconds 5 and 9 of the breach sound again; 10 and 11 do not.
+                SuitScenes.seconds(player, 10);
                 player.setGameMode(GameType.CREATIVE);
                 SuitScenes.seconds(player, 30);
                 player.setGameMode(GameType.SURVIVAL);
@@ -193,7 +193,7 @@ public class SuitTimerTest {
                 long alarms = mock.entitySoundsFrom(player).stream()
                         .filter(beep(DeepSound.SUIT_CRITICAL, 0.6f)::equals)
                         .count();
-                expect(helper, alarms == 3, "27 seconds breached and 30 out of it sounded %s alarms, not 3", alarms);
+                expect(helper, alarms == 3, "11 seconds breached and 30 out of it sounded %s alarms, not 3", alarms);
                 helper.succeed();
             });
         });

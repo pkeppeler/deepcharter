@@ -1227,7 +1227,8 @@ public class WriteOffTest {
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aRestoreNamesThePilotToWhoeverPaidAndToTheHolder(GameTestHelper helper) {
-        scene(helper, "Mole Holder", scene -> {
+        List<Runnable> read = new ArrayList<>();
+        Consumer<Scene> restore = scene -> {
             MockPlayer payer = scene.crew("Paying Mate");
             MockPlayer home = scene.crew("Home Pilot");
             MockPlayer away = scene.crew("Away Passenger");
@@ -1243,21 +1244,33 @@ public class WriteOffTest {
             expectDone(
                     helper, act(payer.player(), scene.console(), HangarTerminal.RESTORE_WRECK), "a crewmate's restore");
 
-            expect(
-                    helper,
-                    packLine(payer, "pack_went_home").equals(List.of("Home Pilot", serial)),
-                    "who paid should read whose pack went home and from which wreck, read %s",
-                    packLine(payer, "pack_went_home"));
-            expect(
-                    helper,
-                    packLine(scene.director(), "pack_held").equals(List.of("Away Passenger", serial, "1")),
-                    "the holder should read whose stacks they hold and from which wreck, read %s",
-                    packLine(scene.director(), "pack_held"));
-            expect(
-                    helper,
-                    told(payer, "pack_went_home") == 1 && told(scene.director(), "pack_went_home") == 0,
-                    "only who paid is told, once");
-        });
+            MockPlayer holder = scene.director();
+            // A mock reads what it was sent on its own tick.
+            read.add(() -> {
+                expect(
+                        helper,
+                        packLine(payer, "pack_went_home").equals(List.of("Home Pilot", serial)),
+                        "who paid should read whose pack went home and from which wreck, read %s",
+                        packLine(payer, "pack_went_home"));
+                expect(
+                        helper,
+                        packLine(holder, "pack_held").equals(List.of("Away Passenger", serial, "1")),
+                        "the holder should read whose stacks they hold and from which wreck, read %s",
+                        packLine(holder, "pack_held"));
+                expect(
+                        helper,
+                        told(payer, "pack_went_home") == 1 && told(holder, "pack_went_home") == 0,
+                        "only who paid is told, once");
+            });
+        };
+        scene(
+                helper,
+                "Mole Holder",
+                restore,
+                () -> helper.runAfterDelay(2, () -> {
+                    read.forEach(Runnable::run);
+                    helper.succeed();
+                }));
     }
 
     /** The arguments of the one {@code deepcharter.hangar.<key>} line {@code mock} was sent, as text; none if not. */
