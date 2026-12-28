@@ -5,6 +5,7 @@
   "width": 0.075,
   "hall": 0.36,
   "arteries": 2,
+  "siphons": 3,
   "rivers": [
     {
       "noise": "deepcharter:magma_river_upper",

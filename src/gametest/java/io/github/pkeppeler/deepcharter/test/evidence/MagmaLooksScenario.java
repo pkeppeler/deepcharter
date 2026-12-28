@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.layer.Checkpoint;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -47,7 +49,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 /**
  * Evidence scenario "magma-looks" (#2717): one zone of layer 6 as the build under test draws it, in a world as it
  * generates: by its own light, by a lit pod's, and its ores in its rock by the pod's lamp. The Arteries are also filmed
- * for a beat and more. {@value #ZONE} names the zone by its index, 0 for the Cinder Crust.
+ * for a beat and more. {@value #ZONE} names the zone by its index, 0 for the Cinder Crust. With none named it takes the
+ * stills of all three and films one way down through them, from the roof of the layer to its floor.
  */
 public class MagmaLooksScenario extends EvidenceScenario {
     private static final String ZONE = "DEEPCHARTER_MAGMA_ZONE";
@@ -72,7 +75,6 @@ public class MagmaLooksScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         String named = System.getenv(ZONE);
-        int zone = named == null ? 1 : Integer.parseInt(named);
         ClientChecks.withHudHidden(context, () -> {
             try (TestSingleplayerContext world = context.worldBuilder()
                     .setUseConsistentSettings(false)
@@ -83,14 +85,25 @@ public class MagmaLooksScenario extends EvidenceScenario {
                 EvidencePins.lightFlickerOff = true;
                 EvidencePins.vignetteHidden = true;
                 EvidencePins.handsHidden = true;
-                ClientChecks.withRenderDistance(context, RENDER_DISTANCE, () -> shoot(context, world, zone));
+                ClientChecks.withRenderDistance(context, RENDER_DISTANCE, () -> {
+                    CharterId charter = ready(context, world);
+                    if (named != null) {
+                        shoot(context, world, charter, Integer.parseInt(named), true);
+                        return;
+                    }
+                    for (int zone = 0; zone < Zones.count(LAYER); zone++) {
+                        shoot(context, world, charter, zone, false);
+                    }
+                    descend(context, world);
+                });
             } finally {
                 EvidencePins.reset();
             }
         });
     }
 
-    private void shoot(ClientGameTestContext context, TestSingleplayerContext world, int zone) {
+    /** The camera's player, who owns a charter for the pods. */
+    private static CharterId ready(ClientGameTestContext context, TestSingleplayerContext world) {
         CharterId charter = world.getServer().computeOnServer(server -> {
             ServerPlayer player = player(server);
             player.setGameMode(GameType.CREATIVE);
@@ -105,10 +118,20 @@ public class MagmaLooksScenario extends EvidenceScenario {
                     .id();
         });
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+        return charter;
+    }
+
+    private void shoot(
+            ClientGameTestContext context, TestSingleplayerContext world, CharterId charter, int zone, boolean alone) {
+        String of = alone
+                ? ""
+                : List.of("cinder-crust-", "arteries-", "checkpoint-").get(zone);
         Spot spot = world.getServer().computeOnServer(server -> zone == 2 ? gate(server) : best(server, zone));
         view(context, world, spot);
-        shootSettled(context, "own-light", spot.eye());
-        if (zone == 1) {
+        shootSettled(context, of + "own-light", spot.eye());
+        if (!alone) {
+            context.waitTicks(1);
+        } else if (zone == 1) {
             for (int tick = 0; tick < FILMED; tick++) {
                 frame(context);
                 // tick-wait: a frame for each tick of the beat
@@ -120,7 +143,7 @@ public class MagmaLooksScenario extends EvidenceScenario {
         PodEntity pod = lit(world, charter, spot);
         // tick-wait: the lights part sets its light block and the beam reaches full length over the pod's next ticks
         context.waitTicks(60);
-        shootSettled(context, "pod-lamp", spot.eye());
+        shootSettled(context, of + "pod-lamp", spot.eye());
         world.getServer().runOnServer(server -> {
             pod.discard();
             stand(TestLayers.level(server, LAYER), spot, Blocks.AIR);
@@ -130,8 +153,72 @@ public class MagmaLooksScenario extends EvidenceScenario {
         PodEntity lamp = lit(world, charter, new Spot(wall.eye().add(0, 0, -POD_AHEAD - 4), wall.ahead()));
         // tick-wait: as above, for the ores by the pod's lamp
         context.waitTicks(60);
-        shootSettled(context, "ores-by-lamp", wall.eye());
+        shootSettled(context, of + "ores-by-lamp", wall.eye());
         world.getServer().runOnServer(server -> lamp.discard());
+    }
+
+    /** Films the way down one column, a row a frame, the camera turning once round on the way. */
+    private void descend(ClientGameTestContext context, TestSingleplayerContext world) {
+        int top = CampaignBands.LAYER_6.maxY() - 4;
+        int bottom = CampaignBands.LAYER_6.minY() + LayerTuning.DEFAULT.crustThickness() + 12;
+        BlockPos column = world.getServer().computeOnServer(server -> shaft(server, bottom, top));
+        view(context, world, new Spot(Vec3.atCenterOf(column), new Vec3(0, -0.6, 1)));
+        ClientWait.until(context, "the world drawn at the top", ClientWait::isWorldDrawn);
+        for (int y = top; y >= bottom; y--) {
+            double turn = 2 * Math.PI * (top - y) / (top - bottom);
+            Vec3 eye = Vec3.atCenterOf(column.atY(y));
+            Aim aim = Aim.from(eye, eye.add(Math.sin(turn), -0.6, Math.cos(turn)));
+            world.getServer()
+                    .runOnServer(server -> player(server)
+                            .teleportTo(
+                                    TestLayers.level(server, LAYER),
+                                    eye.x,
+                                    eye.y - EYE,
+                                    eye.z,
+                                    Set.of(),
+                                    aim.yaw(),
+                                    aim.pitch(),
+                                    true));
+            ClientWait.until(
+                    context,
+                    "the camera at " + eye,
+                    client -> ClientSession.player(client).distanceToSqr(eye.add(0, -EYE, 0)) < 0.01);
+            ClientWait.until(context, "the world drawn at row " + y, ClientWait::isWorldDrawn);
+            frame(context);
+        }
+    }
+
+    /** The column of the ground with the most open rows, what rock is in its way opened as a bore would, and lit. */
+    private static BlockPos shaft(MinecraftServer server, int bottom, int top) {
+        ServerLevel level = TestLayers.level(server, LAYER);
+        BlockPos best = BlockPos.ZERO;
+        int most = -1;
+        for (int x = COLUMN - 40; x <= COLUMN + 40; x += 2) {
+            for (int z = COLUMN - 40; z <= COLUMN + 40; z += 2) {
+                int open = 0;
+                boolean wet = false;
+                for (int y = bottom; y <= top; y++) {
+                    BlockState state = level.getBlockState(new BlockPos(x, y, z));
+                    open += state.isAir() ? 1 : 0;
+                    wet |= state.is(Blocks.LAVA);
+                }
+                if (!wet && open > most) {
+                    most = open;
+                    best = new BlockPos(x, top, z);
+                }
+            }
+        }
+        for (int y = bottom - 2; y <= top + 1; y++) {
+            boolean bored = !level.getBlockState(best.atY(y)).isAir();
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    best.offset(-1, 0, -1).atY(y), best.offset(1, 0, 1).atY(y))) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            if (bored && y % 6 == 0) {
+                level.setBlock(best.atY(y), Blocks.LIGHT.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        return best;
     }
 
     private static PodEntity lit(TestSingleplayerContext world, CharterId charter, Spot spot) {
@@ -207,7 +294,7 @@ public class MagmaLooksScenario extends EvidenceScenario {
     /** Checkpoint's gate, from the floor a crew comes in by. */
     private static Spot gate(MinecraftServer server) {
         ServerLevel level = TestLayers.level(server, LAYER);
-        BlockPos middle = Checkpoint.middle(level.getSeed(), TestLayers.band(level, LAYER));
+        BlockPos middle = CheckpointSites.middle(level).orElseThrow();
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 level.getChunk((middle.getX() >> 4) + dx, (middle.getZ() >> 4) + dz);
@@ -284,7 +371,7 @@ public class MagmaLooksScenario extends EvidenceScenario {
 
     /** The sale ores of each zone, top zone first, dearest first. */
     private static final List<List<OreType>> ORES = List.of(
-            List.of(OreType.RUBY, OreType.EMERALD, OreType.LAWRENCIUM, OreType.NOBELIUM, OreType.EINSTEINIUM),
+            List.of(OreType.RUBY, OreType.EMERALD, OreType.LAWRENCIUM, OreType.NOBELIUM, OreType.FERMIUM),
             List.of(OreType.RUTHERFORDIUM, OreType.RUBY, OreType.LAWRENCIUM, OreType.EMERALD, OreType.FERMIUM),
             List.of(OreType.DUBNIUM, OreType.RUTHERFORDIUM, OreType.RUBY, OreType.LAWRENCIUM, OreType.NOBELIUM));
 

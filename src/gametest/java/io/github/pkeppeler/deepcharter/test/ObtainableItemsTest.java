@@ -1214,7 +1214,7 @@ public class ObtainableItemsTest {
             Map.entry("deepcharter:crystal_spires", List.of(LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER)),
             Map.entry("deepcharter:crystal_threads", List.of(LayerBlocks.CRYSTAL_THREAD)),
             // The Magma Belt's pillars (#2717), in layer 6 only.
-            Map.entry("deepcharter:still_rivers", List.of(LayerBlocks.ARTERY)),
+            Map.entry("deepcharter:still_rivers", List.of(LayerBlocks.ARTERY, ColonyKit.PIPE, ColonyKit.PIPE_BRASS)),
             Map.entry("deepcharter:lava_blisters", List.of()),
             // The gate hall and its booths, of layer rock and the colony's kit.
             Map.entry(

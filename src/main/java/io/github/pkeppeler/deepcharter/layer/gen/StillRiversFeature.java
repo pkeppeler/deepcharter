@@ -4,19 +4,26 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.ArteryBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -39,9 +46,11 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
  * @param width    how far from 0 the noise is at a river's bank
  * @param hall     how far from 0 the noise is where a hall has ended, and three blocks more
  * @param arteries one chunk in this many tries for an artery in each hall
+ * @param siphons  one chunk in this many tries for a Company siphon pipe in each hall
  * @param rivers   the rivers, top first
  */
-public record StillRiversFeature(int layer, int depth, double width, double hall, int arteries, List<River> rivers)
+public record StillRiversFeature(
+        int layer, int depth, double width, double hall, int arteries, int siphons, List<River> rivers)
         implements Feature {
     /**
      * One river: the noise its hall follows, the row of its surface, and the row an artery that stands in it ends at,
@@ -62,6 +71,9 @@ public record StillRiversFeature(int layer, int depth, double width, double hall
      */
     private static final int BED = 4;
 
+    private static final TagKey<Biome> LAYER_BIOMES =
+            TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "magma_belt"));
+
     /** Blocks from an artery's middle to the outside of its wall. */
     private static final double RADIUS = 2.4;
 
@@ -76,6 +88,7 @@ public record StillRiversFeature(int layer, int depth, double width, double hall
                     Codec.doubleRange(0, 1).fieldOf("width").forGetter(StillRiversFeature::width),
                     Codec.doubleRange(0, 2).fieldOf("hall").forGetter(StillRiversFeature::hall),
                     Codec.intRange(1, 1024).fieldOf("arteries").forGetter(StillRiversFeature::arteries),
+                    Codec.intRange(1, 1024).fieldOf("siphons").forGetter(StillRiversFeature::siphons),
                     River.CODEC.listOf().fieldOf("rivers").forGetter(StillRiversFeature::rivers))
             .apply(instance, StillRiversFeature::new));
 
@@ -101,11 +114,15 @@ public record StillRiversFeature(int layer, int depth, double width, double hall
         ChunkWrites writes = new ChunkWrites(chunk);
         BlockState rock = LayerBlocks.layerGround(layer).defaultBlockState();
         BlockState lava = Blocks.LAVA.defaultBlockState();
+        Dams dams = Dams.of(level, chunk, rivers.getFirst().surface());
         boolean placed = false;
         for (River river : rivers) {
             boolean stands = random.nextInt(arteries) == 0;
             int middleX = INSET + random.nextInt(16 - 2 * INSET);
             int middleZ = INSET + random.nextInt(16 - 2 * INSET);
+            boolean tapped = random.nextInt(siphons) == 0;
+            int tapX = INSET + random.nextInt(16 - 2 * INSET);
+            int tapZ = INSET + random.nextInt(16 - 2 * INSET);
             int low = river.surface() - depth - BED + 1;
             // A level cut to part of the band (the cost test's floors, ADR 0086) may hold none of its rows.
             if (low < chunk.getMinY() || river.arteryTop() >= chunk.getMinY() + chunk.getHeight()) {
@@ -120,7 +137,7 @@ public record StillRiversFeature(int layer, int depth, double width, double hall
                         continue;
                     }
                     for (int y = low; y <= river.surface(); y++) {
-                        if (off < width && y > river.surface() - depth) {
+                        if (off < width && y > river.surface() - depth && !dams.at(x, z)) {
                             writes.set(x, y, z, lava);
                         } else if (!(chunk.getSection(chunk.getSectionIndex(y))
                                         .getBlockState(x, y & 15, z)
@@ -137,9 +154,66 @@ public record StillRiversFeature(int layer, int depth, double width, double hall
                     chunk.getPos().getBlockX(middleX), 0, chunk.getPos().getBlockZ(middleZ)));
             if (stands && off < width) {
                 artery(writes, middleX, middleZ, river);
+            } else if (tapped
+                    && Math.abs(noise.get(
+                                    chunk.getPos().getBlockX(tapX),
+                                    0,
+                                    chunk.getPos().getBlockZ(tapZ)))
+                            < width) {
+                siphon(chunk, writes, tapX, tapZ, river);
             }
         }
         return placed;
+    }
+
+    /**
+     * The sides of a chunk where its neighbour is ground from before layer 6: that one has the hall's air, or none, and
+     * no river nor bed (ADR 0285), so a bank of rock ends the river there.
+     */
+    private record Dams(boolean west, boolean east, boolean north, boolean south) {
+        private static Dams of(WorldGenLevel level, ChunkAccess chunk, int row) {
+            ChunkPos pos = chunk.getPos();
+            return new Dams(
+                    isOld(level, pos.x() - 1, pos.z(), row),
+                    isOld(level, pos.x() + 1, pos.z(), row),
+                    isOld(level, pos.x(), pos.z() - 1, row),
+                    isOld(level, pos.x(), pos.z() + 1, row));
+        }
+
+        private static boolean isOld(WorldGenLevel level, int chunkX, int chunkZ, int row) {
+            return !level.getChunk(chunkX, chunkZ)
+                    .getNoiseBiome(QuartPos.fromSection(chunkX), QuartPos.fromBlock(row), QuartPos.fromSection(chunkZ))
+                    .is(LAYER_BIOMES);
+        }
+
+        private boolean at(int x, int z) {
+            return (west && x == 0) || (east && x == 15) || (north && z == 0) || (south && z == 15);
+        }
+    }
+
+    /**
+     * A Company pipe from the river's surface up through its hall's roof, with a brass length at the lava and one
+     * under the roof. A hall whose roof is out of reach gets none.
+     */
+    private static void siphon(ChunkAccess chunk, ChunkWrites writes, int x, int z, River river) {
+        int roof = river.surface() + 1;
+        while (roof <= river.arteryTop() && isAir(chunk, x, roof, z)) {
+            roof++;
+        }
+        if (roof > river.arteryTop() || roof < river.surface() + 6) {
+            return;
+        }
+        BlockState pipe = ColonyKit.PIPE.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y);
+        BlockState brass = ColonyKit.PIPE_BRASS.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y);
+        for (int y = river.surface() + 1; y <= roof + 1; y++) {
+            writes.set(x, y, z, y == river.surface() + 1 || y == roof - 1 ? brass : pipe);
+        }
+    }
+
+    private static boolean isAir(ChunkAccess chunk, int x, int y, int z) {
+        return chunk.getSection(chunk.getSectionIndex(y))
+                .getBlockState(x, y & 15, z)
+                .isAir();
     }
 
     private void artery(ChunkWrites writes, int middleX, int middleZ, River river) {

@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.layer;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 
@@ -22,6 +25,9 @@ public final class Checkpoint {
     /** Blocks from its middle to its sides. */
     public static final int HALF_WIDTH = 16;
 
+    /** Blocks of rock kept whole round the hall. */
+    public static final int SHELL = 3;
+
     /** Rows of open space over its floor. */
     public static final int HEIGHT = 22;
 
@@ -38,14 +44,41 @@ public final class Checkpoint {
 
     private Checkpoint() {}
 
-    /** The hall's middle, at its lowest open row, in a world of {@code seed} with its layer in {@code band}. */
-    public static BlockPos middle(long seed, LayerChain.Band band) {
+    /** Sites the seed gives in each ring after the first. */
+    static final int SITES_A_RING = 4;
+
+    /**
+     * The first {@code count} sites that {@code seed} gives the hall, nearest ring first: one in the ring of the
+     * shrine's distance, then {@link #SITES_A_RING} in each ring past it. Which of them holds it is {@link
+     * CheckpointSites}'s to say.
+     */
+    public static List<BlockPos> sites(long seed, LayerChain.Band band, int count) {
         WorldgenRandom random = new WorldgenRandom(new XoroshiroRandomSource(seed ^ SALT));
-        double angle = random.nextDouble() * 2 * Math.PI;
-        double radius = MIN_RADIUS + random.nextDouble() * (MAX_RADIUS - MIN_RADIUS);
-        return new BlockPos(
-                (int) Math.floor(radius * Math.cos(angle)),
-                Zones.span(band, ZONE).low() + FLOOR,
-                (int) Math.floor(radius * Math.sin(angle)));
+        List<BlockPos> sites = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            int ring = (i + SITES_A_RING - 1) / SITES_A_RING;
+            double angle = random.nextDouble() * 2 * Math.PI;
+            double radius = MIN_RADIUS + (ring + random.nextDouble()) * (MAX_RADIUS - MIN_RADIUS);
+            sites.add(at(band, (int) Math.floor(radius * Math.cos(angle)), (int) Math.floor(radius * Math.sin(angle))));
+        }
+        return sites;
+    }
+
+    /** The hall's middle, at its lowest open row, over this column. */
+    static BlockPos at(LayerChain.Band band, int x, int z) {
+        return new BlockPos(x, Zones.span(band, ZONE).low() + FLOOR, z);
+    }
+
+    /** Every chunk the hall round {@code middle} draws a part of. */
+    public static List<ChunkPos> chunks(BlockPos middle) {
+        List<ChunkPos> chunks = new ArrayList<>();
+        int across = HALF_LENGTH + SHELL;
+        int along = HALF_WIDTH + SHELL;
+        for (int x = (middle.getX() - across) >> 4; x <= (middle.getX() + across) >> 4; x++) {
+            for (int z = (middle.getZ() - along) >> 4; z <= (middle.getZ() + along) >> 4; z++) {
+                chunks.add(new ChunkPos(x, z));
+            }
+        }
+        return chunks;
     }
 }

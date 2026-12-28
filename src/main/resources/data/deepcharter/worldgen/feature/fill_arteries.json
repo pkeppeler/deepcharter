@@ -43,7 +43,7 @@
     },
     {
       "block": "deepcharter:gas_pocket",
-      "chance": 0.05
+      "chance": 0.02
     }
   ]
 }

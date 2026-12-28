@@ -310,61 +310,63 @@ again switchboard ore lawrencium 429
 again switchboard ore emerald 156
 again switchboard ore ruby 77
 again cinder_crust rows 6800
-again cinder_crust bored 6633
+again cinder_crust bored 6574
 again cinder_crust caves 14
-again cinder_crust flown 2534
-again cinder_crust gas bored 2843
-again cinder_crust gas taking 9
-again cinder_crust lava bored 1129
+again cinder_crust flown 1846
+again cinder_crust gas bored 1252
+again cinder_crust gas taking 0
+again cinder_crust lava bored 1122
 again cinder_crust lava taking 8
-again cinder_crust lava blocks bored 2350
-again cinder_crust lava blocks taking 9
-again cinder_crust slabs taking 1010
+again cinder_crust lava blocks bored 2288
+again cinder_crust lava blocks taking 7
+again cinder_crust slabs taking 692
 again cinder_crust falls 4
 again cinder_crust fallen 47
-again cinder_crust ore einsteinium 337
-again cinder_crust ore fermium 145
-again cinder_crust ore mendelevium 140
-again cinder_crust ore nobelium 42
-again cinder_crust ore lawrencium 26
-again cinder_crust ore emerald 19
+again cinder_crust ore fermium 239
+again cinder_crust ore mendelevium 111
+again cinder_crust ore nobelium 77
+again cinder_crust ore lawrencium 33
+again cinder_crust ore emerald 17
+again cinder_crust ore ruby 18
 again arteries rows 6800
-again arteries bored 5739
-again arteries caves 108
-again arteries flown 19002
-again arteries gas bored 1954
-again arteries gas taking 21
-again arteries lava bored 694
-again arteries lava taking 185
-again arteries lava blocks bored 1823
-again arteries lava blocks taking 926
-again arteries slabs taking 6219
-again arteries falls 83
-again arteries fallen 793
-again arteries ore fermium 2573
-again arteries ore mendelevium 1222
-again arteries ore nobelium 491
-again arteries ore lawrencium 315
-again arteries ore emerald 166
-again arteries ore ruby 122
-again arteries ore rutherfordium 68
+again arteries bored 5798
+again arteries caves 110
+again arteries flown 19849
+again arteries gas bored 971
+again arteries gas taking 11
+again arteries lava bored 707
+again arteries lava taking 170
+again arteries lava blocks bored 1781
+again arteries lava blocks taking 962
+again arteries slabs taking 6423
+again arteries falls 87
+again arteries fallen 833
+again arteries ore fermium 2652
+again arteries ore mendelevium 1264
+again arteries ore nobelium 505
+again arteries ore lawrencium 332
+again arteries ore emerald 172
+again arteries ore ruby 121
+again arteries ore rutherfordium 64
 again checkpoint rows 6640
 again checkpoint bored 6619
 again checkpoint caves 4
-again checkpoint flown 103
-again checkpoint gas bored 4048
-again checkpoint gas taking 3
-again checkpoint lava bored 971
+again checkpoint flown 134
+again checkpoint gas bored 1683
+again checkpoint gas taking 2
+again checkpoint lava bored 928
 again checkpoint lava taking 0
-again checkpoint lava blocks bored 1179
+again checkpoint lava blocks bored 1113
 again checkpoint lava blocks taking 0
-again checkpoint slabs taking 59
+again checkpoint slabs taking 64
 again checkpoint falls 0
 again checkpoint fallen 0
-again checkpoint ore mendelevium 23
-again checkpoint ore nobelium 11
-again checkpoint ore lawrencium 4
-again checkpoint ore emerald 1
+again checkpoint ore nobelium 19
+again checkpoint ore lawrencium 14
+again checkpoint ore emerald 5
+again checkpoint ore ruby 2
+again checkpoint ore rutherfordium 1
+again checkpoint ore dubnium 3
 once topsoil_claims rows 20480
 once topsoil_claims bored 8856
 once topsoil_claims caves 329
@@ -672,62 +674,61 @@ once switchboard ore lawrencium 1196
 once switchboard ore emerald 581
 once switchboard ore ruby 269
 once cinder_crust rows 27200
-once cinder_crust bored 26821
+once cinder_crust bored 26808
 once cinder_crust caves 42
-once cinder_crust flown 3822
-once cinder_crust gas bored 11800
-once cinder_crust gas taking 29
-once cinder_crust lava bored 4423
-once cinder_crust lava taking 26
-once cinder_crust lava blocks bored 11254
-once cinder_crust lava blocks taking 22
-once cinder_crust slabs taking 1697
+once cinder_crust flown 3458
+once cinder_crust gas bored 5223
+once cinder_crust gas taking 11
+once cinder_crust lava bored 4415
+once cinder_crust lava taking 14
+once cinder_crust lava blocks bored 11228
+once cinder_crust lava blocks taking 14
+once cinder_crust slabs taking 1605
 once cinder_crust falls 24
 once cinder_crust fallen 225
 once arteries rows 27200
-once arteries bored 23817
-once arteries caves 463
-once arteries flown 90324
-once arteries gas bored 8510
-once arteries gas taking 204
-once arteries lava bored 3327
-once arteries lava taking 1001
-once arteries lava blocks bored 10777
-once arteries lava blocks taking 6495
-once arteries slabs taking 29110
-once arteries falls 395
-once arteries fallen 3238
-once arteries ore fermium 11681
-once arteries ore mendelevium 5886
-once arteries ore nobelium 3273
-once arteries ore lawrencium 1530
-once arteries ore emerald 696
-once arteries ore ruby 429
-once arteries ore rutherfordium 158
+once arteries bored 23695
+once arteries caves 471
+once arteries flown 91228
+once arteries gas bored 4029
+once arteries gas taking 85
+once arteries lava bored 2694
+once arteries lava taking 952
+once arteries lava blocks bored 8485
+once arteries lava blocks taking 6346
+once arteries slabs taking 29319
+once arteries falls 399
+once arteries fallen 3342
+once arteries ore fermium 11769
+once arteries ore mendelevium 5864
+once arteries ore nobelium 3384
+once arteries ore lawrencium 1500
+once arteries ore emerald 712
+once arteries ore ruby 377
+once arteries ore rutherfordium 157
 once checkpoint rows 26560
-once checkpoint bored 26457
-once checkpoint caves 14
+once checkpoint bored 26493
+once checkpoint caves 13
 once checkpoint flown 436
-once checkpoint gas bored 16339
-once checkpoint gas taking 4
-once checkpoint lava bored 3741
+once checkpoint gas bored 6866
+once checkpoint gas taking 0
+once checkpoint lava bored 3711
 once checkpoint lava taking 6
-once checkpoint lava blocks bored 4471
-once checkpoint lava blocks taking 2
-once checkpoint slabs taking 222
-once checkpoint falls 4
-once checkpoint fallen 20
-once checkpoint ore mendelevium 67
-once checkpoint ore lawrencium 25
-once cinder_crust ore einsteinium 653
-once cinder_crust ore fermium 313
-once cinder_crust ore mendelevium 148
-once cinder_crust ore nobelium 93
-once cinder_crust ore lawrencium 43
-once cinder_crust ore emerald 31
-once cinder_crust ore ruby 11
-once checkpoint ore nobelium 47
-once checkpoint ore emerald 9
-once checkpoint ore rutherfordium 1
+once checkpoint lava blocks bored 4420
+once checkpoint lava blocks taking 4
+once checkpoint slabs taking 225
+once checkpoint falls 3
+once checkpoint fallen 15
+once checkpoint ore nobelium 87
+once checkpoint ore lawrencium 46
+once checkpoint ore emerald 20
+once checkpoint ore rutherfordium 6
+once cinder_crust ore fermium 576
+once cinder_crust ore mendelevium 311
+once cinder_crust ore nobelium 141
+once cinder_crust ore lawrencium 81
+once cinder_crust ore emerald 45
+once cinder_crust ore ruby 24
 once deep_claim ore platinium 4
-once checkpoint ore ruby 4
+once checkpoint ore ruby 5
+once checkpoint ore dubnium 2

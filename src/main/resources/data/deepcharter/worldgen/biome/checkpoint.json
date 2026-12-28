@@ -1,7 +1,7 @@
 {
   "attributes": {
     "minecraft:audio/ambient_sounds": {
-      "loop": "deepcharter:ambient.layer_5_loop"
+      "loop": "deepcharter:ambient.layer_6_loop"
     },
     "minecraft:audio/background_music": {
       "default": {

@@ -4,8 +4,8 @@ import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
+import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
-import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -21,7 +21,7 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
 /**
- * Checkpoint's hall (#2717), where {@link Checkpoint#middle} puts it: a clear floor west of the gate, the gate with its
+ * Checkpoint's hall (#2717), where {@link CheckpointSites} puts it: a clear floor west of the gate, the gate with its
  * booths and its sign, and an empty bay east of it. A closed channel of lava runs under part of the floor. Each chunk
  * draws the part of the hall that lies in it and reads only its own blocks, so the hall is whole in any order of
  * generation (ADR 0088).
@@ -31,9 +31,6 @@ public record CheckpointFeature() implements Feature {
 
     /** Rows under the hall's floor that it draws: the lava channel and the rock round it. */
     private static final int UNDER = 8;
-
-    /** Blocks of rock kept whole round the hall. */
-    private static final int SHELL = 3;
 
     private static final int GATE = 4;
     private static final int GATE_HALF = 4;
@@ -55,13 +52,13 @@ public record CheckpointFeature() implements Feature {
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource unused, BlockPos origin) {
         ChunkAccess chunk = level.getChunk(origin);
-        Optional<Band> band = CrateCaveFeature.bandOf(level, generator, Checkpoint.LAYER);
-        if (band.isEmpty()) {
+        Optional<BlockPos> settled = CheckpointSites.middle(level.getLevel());
+        if (settled.isEmpty()) {
             return false;
         }
-        BlockPos middle = Checkpoint.middle(level.getSeed(), band.get());
+        BlockPos middle = settled.get();
         int low = middle.getY() - UNDER;
-        int high = middle.getY() + Checkpoint.HEIGHT + SHELL;
+        int high = middle.getY() + Checkpoint.HEIGHT + Checkpoint.SHELL;
         // A level cut to part of the band (the cost test's floors, ADR 0086) may not hold the hall's rows.
         if (low < chunk.getMinY() || high >= chunk.getMinY() + chunk.getHeight()) {
             return false;
@@ -70,12 +67,12 @@ public record CheckpointFeature() implements Feature {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = 0; x < 16; x++) {
             int u = chunk.getPos().getBlockX(x) - middle.getX();
-            if (Math.abs(u) > Checkpoint.HALF_LENGTH + SHELL) {
+            if (Math.abs(u) > Checkpoint.HALF_LENGTH + Checkpoint.SHELL) {
                 continue;
             }
             for (int z = 0; z < 16; z++) {
                 int v = chunk.getPos().getBlockZ(z) - middle.getZ();
-                if (Math.abs(v) > Checkpoint.HALF_WIDTH + SHELL) {
+                if (Math.abs(v) > Checkpoint.HALF_WIDTH + Checkpoint.SHELL) {
                     continue;
                 }
                 for (int y = low; y <= high; y++) {
