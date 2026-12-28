@@ -3763,7 +3763,7 @@ Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, wit
 
 **Where it never lies:** in a cave; on or in place of any block; within 2 blocks of slag brick; at a pad or in an outpost; on a pod, a person, a creature, a dropped item or a tow line; within 4 blocks of the nearest pod of the bore, or between two pods with either under 12 off. Never a sixth row over one pod, and none over a pod whose tank would not last through what is shut and the climb out of the layer. A pair that may close nothing more goes home.
 
-**What brings them.** The heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works and goes half as fast while it does not, and a radiator slows it, by half of what it takes off lava. At 12 s' worth a pair looks for a way: from open lava or the wall of an artery, up to 96 steps over any rock they can hold on to, floor, wall or roof, to where the fresh bore is open to a cave or goes on from an old shaft. They come only for a row that they can close or a leak, and never out within 4 blocks of a pod or of a person on foot. Two for a pod, six in a level, none with `spawn_mobs` off or on Peaceful.
+**What brings them.** The heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works and goes half as fast while it does not, and a radiator slows it, by three quarters of what it takes off lava. In full, a crew with a radiator of tier 5 would draw next to none (1 of 27 dives). At 12 s' worth a pair looks for a way: from open lava or the wall of an artery, up to 96 steps over any rock they can hold on to, floor, wall or roof, to where the fresh bore is open to a cave or goes on from an old shaft. They come only for a row that they can close or a leak, and never out within 4 blocks of a pod or of a person on foot. Two for a pod, six in a level, none with `spawn_mobs` off or on Peaceful.
 
 **The ways to be rid of them.** Let go of the drill for 5 s at the sight of them, and they go home with nothing laid: the first crust never lies sooner than 9 s after they show, so a crew has 4 s to see them and stop. Slag brick within 2 blocks of the mouth keeps them off, and they hold on to no brick, so one ring of it round a shaft stops them for good. One that drills 8 s in every 24 draws none. Once a pair has gone, the next 20 s of drilling are free.
 
@@ -3779,10 +3779,10 @@ Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, wit
 
 | Dive | Pair came | Dives with a lid | Rows of a lid |
 |---|---|---|---|
-| radiator 4: 15 rows, 199 s | 28 of 35 | 2 | 1 |
-| radiator 5: 41 rows, 430 s | 24 of 27 | 15 | 4.1 |
+| radiator 4: 15 rows, 199 s | 18 of 35 | 0 | |
+| radiator 5: 41 rows, 430 s | 14 of 27 | 12 | 4.7 |
 
-A lid of 4.1 rows takes 6 to 16 s to push out through, by what the pod carries: 1.4 to 3.7% of the longer dive (worked out from the measured push, not flown). The hull that fresh rows take comes to less than a second of digging, since a point costs $1 to repair. Letting go for 5 s is 1.2% of that dive and 2.5% of the shorter one.
+A lid of 4.7 rows takes 7 to 18 s to push out through, by what the pod carries: 1.6 to 4.2% of the longer dive (worked out from the measured push, not flown). The hull that fresh rows take comes to less than a second of digging, since a point costs $1 to repair. Letting go for 5 s is 1.2% of that dive and 2.5% of the shorter one.
 
 **Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`, `Draw`. **Tests:** `ScabsTest`, `ScabDrawTest`, `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab_looks.py`.
 
