@@ -53,7 +53,9 @@ public final class ScabCrustBlock extends Block {
                 && entity instanceof LivingEntity
                 && !entity.isSteppingCarefully()) {
             entity.hurtServer(
-                    server, level.damageSources().hotFloor(), ScabTuning.DEFAULT.crust().stepDamage());
+                    server,
+                    level.damageSources().hotFloor(),
+                    ScabTuning.DEFAULT.crust().stepDamage());
         }
         super.stepOn(level, pos, state, entity);
     }

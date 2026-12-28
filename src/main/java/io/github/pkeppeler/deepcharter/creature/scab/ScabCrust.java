@@ -32,8 +32,8 @@ import net.minecraft.world.phys.AABB;
  * pod, and never on anything that is somebody's. The crust itself is {@link ScabCrustBlock}.
  */
 public final class ScabCrust {
-    private static final ResourceKey<Block> KEY = ResourceKey.create(
-            Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scab_crust"));
+    private static final ResourceKey<Block> KEY =
+            ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scab_crust"));
 
     /** It has no item and drops nothing, and a bare hand takes it away. */
     public static final Block BLOCK = Registry.register(
@@ -134,8 +134,7 @@ public final class ScabCrust {
         }
         AABB box = AABB.encapsulatingFullBlocks(low, high);
         // entity-query: the row's own chunks are loaded, and are asked for above
-        if (!level.getEntities((Entity) null, box, one -> !one.isSpectator())
-                .isEmpty()) {
+        if (!level.getEntities((Entity) null, box, one -> !one.isSpectator()).isEmpty()) {
             return Optional.of(Refusal.OCCUPIED);
         }
         return pods(level, row, box);

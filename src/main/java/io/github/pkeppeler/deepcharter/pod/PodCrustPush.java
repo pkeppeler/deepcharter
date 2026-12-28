@@ -55,7 +55,9 @@ public final class PodCrustPush {
         List<BlockPos> crust = way == null ? List.of() : against(level, pod, way);
         Lean lean = LEANS.get(pod);
         if (way == null || crust.isEmpty()) {
-            if (lean != null && pod.tickCount - lean.lastTick() > ScabTuning.DEFAULT.push().restTicks()) {
+            if (lean != null
+                    && pod.tickCount - lean.lastTick()
+                            > ScabTuning.DEFAULT.push().restTicks()) {
                 LEANS.remove(pod);
             }
             return;
@@ -65,7 +67,8 @@ public final class PodCrustPush {
                 && lean.way() == way
                 && lean.corner().equals(corner)
                 && pod.tickCount - lean.lastTick() <= ScabTuning.DEFAULT.push().restTicks();
-        boolean fresh = crust.stream().anyMatch(cell -> level.getBlockState(cell).getValue(ScabCrustBlock.FRESH));
+        boolean fresh =
+                crust.stream().anyMatch(cell -> level.getBlockState(cell).getValue(ScabCrustBlock.FRESH));
         float done = (goesOn ? lean.done() : 0f) + 1f / ticksPerRow(pod, fresh);
         if (done < 1f) {
             LEANS.put(pod, new Lean(corner, way, done, pod.tickCount));

@@ -81,8 +81,7 @@ public class ScabCrustTest {
 
     private static Row row(ServerLevel level, BlockPos shaft, int up) {
         List<BlockPos> cells = new ArrayList<>();
-        for (BlockPos cell :
-                BlockPos.betweenClosed(shaft.offset(0, up, 0), shaft.offset(WIDTH - 1, up, WIDTH - 1))) {
+        for (BlockPos cell : BlockPos.betweenClosed(shaft.offset(0, up, 0), shaft.offset(WIDTH - 1, up, WIDTH - 1))) {
             cells.add(cell.immutable());
         }
         return new Row(Direction.Axis.Y, cells, level.getGameTime());
@@ -336,7 +335,10 @@ public class ScabCrustTest {
             TestOutposts.record(
                     level.getServer(),
                     new OutpostData.Outpost(
-                            new CharterId(UUID.randomUUID()), 6, level.dimension(), row.cells().getFirst()));
+                            new CharterId(UUID.randomUUID()),
+                            6,
+                            level.dimension(),
+                            row.cells().getFirst()));
             expectRefused(helper, level, row, Refusal.OUTPOST, "an outpost");
             helper.succeed();
         });

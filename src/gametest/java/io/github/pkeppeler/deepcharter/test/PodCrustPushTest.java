@@ -98,7 +98,10 @@ public class PodCrustPushTest {
             if (pushed[0] < 0 && rig.crustLeft() < MOST_ROWS * rig.width * rig.width) {
                 pushed[0] = (int) helper.getTick();
             }
-            if (shut || pod.getY() < helper.absolutePos(new BlockPos(0, first + MOST_ROWS, 0)).getY()) {
+            if (shut
+                    || pod.getY()
+                            < helper.absolutePos(new BlockPos(0, first + MOST_ROWS, 0))
+                                    .getY()) {
                 return;
             }
             float litres = (fuel - pod.fuel()) / 100f * PodStats.of(pod).tankLitres();
@@ -124,7 +127,9 @@ public class PodCrustPushTest {
                     perRow);
             float least = ScabTuning.DEFAULT.push().leastHull() * pod.maxHull();
             float due = fresh
-                    ? Math.max(least, before - MOST_ROWS * ScabTuning.DEFAULT.push().freshHull() * pod.maxHull())
+                    ? Math.max(
+                            least,
+                            before - MOST_ROWS * ScabTuning.DEFAULT.push().freshHull() * pod.maxHull())
                     : before;
             expect(
                     helper,

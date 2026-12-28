@@ -75,8 +75,7 @@ public final class FreshBores {
     }
 
     static boolean isFresh(ServerLevel level, Row row) {
-        return level.getGameTime() - row.boredAt()
-                <= ScabTuning.DEFAULT.place().boreTicks();
+        return level.getGameTime() - row.boredAt() <= ScabTuning.DEFAULT.place().boreTicks();
     }
 
     private static void bored(PodEntity pod) {
