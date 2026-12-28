@@ -111,9 +111,10 @@ jobs:
           tools/py tools/ci_affected.py --head-ref "$HEAD_REF" --labels "$LABELS" --base "$base" \
             --server-shards "$BUILD_SHARDS" --client-shards 1 < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
 
-  # Compiles every source set once, without Error Prone and NullAway (the two jobs after it run them), and hands build/ and
-  # .gradle/ to the jobs below, so none of them compiles for a minute or two of its five (.github/actions/upload-compiled). It also resolves the dependencies, which seeds the Gradle cache the PR's
-  # later pushes reuse.
+  # Compiles every source set once, without Error Prone and NullAway (the two jobs after it run them), and hands build/
+  # and .gradle/ to the jobs below, so none of them compiles for a minute or two of its five
+  # (.github/actions/upload-compiled). It also resolves the dependencies, which seeds the Gradle cache the PR's later
+  # pushes reuse.
   compile:
     name: compile
     needs: [setup, plan]
@@ -165,10 +166,11 @@ jobs:
         with:
           name: compiled-ci
 
-  # Error Prone and NullAway, apart from the compile job that the shards wait for: they are about four fifths of a compile (#2698,
-  # ADR 0128). The compile job leaves them out, so these two jobs are where a game-Java change is checked. They run
-  # exactly when it does (a run without it compiles with the checks in build-checks). This one checks main and client; the gametest
-  # set has a job of its own below, because the two together did not leave a slow runner room in five minutes.
+  # Error Prone and NullAway, apart from the compile job that the shards wait for: they are about four fifths of a
+  # compile (#2698, ADR 0128). The compile job leaves them out, so these two jobs are where a game-Java change is
+  # checked. They run exactly when it does (a run without it compiles with the checks in build-checks). This one checks
+  # main and client; the gametest set has a job of its own below, because the two together did not leave a slow runner
+  # room in five minutes.
   check-main:
     name: compile-checks-main
     needs: [setup, plan]
@@ -203,8 +205,8 @@ jobs:
           cache-read-only: true
       - run: tools/ci-gradle-resolve.sh classes clientClasses
 
-  # The gametest set with the checks, against the main and client classes of the compile job. Its own classes from there were
-  # compiled without the checks, which is an input of the task, so Gradle compiles them again.
+  # The gametest set with the checks, against the main and client classes of the compile job. Its own classes from there
+  # were compiled without the checks, which is an input of the task, so Gradle compiles them again.
   check-gametest:
     name: compile-checks-gametest
     needs: [setup, plan, compile]
@@ -423,10 +425,10 @@ jobs:
           cache-read-only: true
       - run: tools/ci-gradle-resolve.sh buildHealth ${{ steps.compiled.outputs.skip }}
 
-  # The one name tools/merge-pr.sh requires for the build (REQUIRED_CHECKS). Succeeds only when the compile job, the two compile-checks
-  # jobs, every shard and the three checks jobs did, and they all merged the same main; then it records that main in its own `merged-main`
-  # notice (tools/ci-shard-main.sh, main's copy). The gate also reads each shard's and each checks job's own notice. It never merges
-  # main itself (that could record a sha the jobs did not test).
+  # The one name tools/merge-pr.sh requires for the build (REQUIRED_CHECKS). Succeeds only when the compile job, the two
+  # compile-checks jobs, every shard and the three checks jobs did, and they all merged the same main; then it records
+  # that main in its own `merged-main` notice (tools/ci-shard-main.sh, main's copy). The gate also reads each shard's
+  # and each checks job's own notice. It never merges main itself (that could record a sha the jobs did not test).
   build-result:
     name: build
     needs: [plan, compile, check-main, check-gametest, build, checks, style, health]
@@ -434,8 +436,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # A job the plan skipped is a pass: no Gradle job when nothing Gradle reads changed, no compile job for a PR-tier run on a warm cache
-      # that changes no game Java (nor its two compile-checks jobs, which run when it does), no shard when it selected no class. Anything else must have succeeded.
+      # A job the plan skipped is a pass: no Gradle job when nothing Gradle reads changed, no compile job for a PR-tier
+      # run on a warm cache that changes no game Java (nor its two compile-checks jobs, which run when it does), no
+      # shard when it selected no class. Anything else must have succeeded.
       - env:
           PLAN: ${{ needs.plan.result }}
           COMPILE: ${{ needs.compile.result }}
@@ -473,8 +476,9 @@ jobs:
           pattern: merged-main-*
           merge-multiple: true
           path: ${{ runner.temp }}/shard-main
-      # Every job that ran (the plan job always, build-checks, build-style, build-health, the compile job, the compile-checks jobs and the shards when they did)
-      # merged one main; the notice records it. Main's tools/ci-shard-main.sh counts the numbered shards; the others are compared here.
+      # Every job that ran (the plan job always, build-checks, build-style, build-health, the compile job, the
+      # compile-checks jobs and the shards when they did) merged one main; the notice records it. Main's
+      # tools/ci-shard-main.sh counts the numbered shards; the others are compared here.
       - env:
           COUNT: ${{ needs.plan.outputs.server-count }}
           SHARD_KIND: build
