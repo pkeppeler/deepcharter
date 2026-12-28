@@ -3930,7 +3930,7 @@ Neighbouring zones are at least 40 apart in tint (of 441); on the scanner the te
 | its pilot holds sprint with no direction key | centres and goes down, the tug too, which has no drill but takes an open bore |
 | drives over a hole a block or more wider than its bore (a Mole over a Prospector's 3-wide shaft, a tug over a Mole's) | falls in every time |
 | is bigger than the shaft (a Prospector over a Mole's) | rolls over, as it always did |
-| comes along a tunnel that ends at the shaft | falls in every time, as before: there is no ground on the far side |
+| comes along a tunnel as wide as the shaft that ends at it | falls in every time, as before: there is no ground on the far side |
 | comes along a tunnel that goes on past the shaft | rolls over |
 | bores the ground from under itself, or has it dug or blasted away | falls, as before |
 | is in the air: in a fall, a hover, or a climb out of the shaft | meets no new floor |
@@ -3942,7 +3942,7 @@ A trench as wide as the bore counts by its narrow side, so a pod rolls across it
 
 **Knobs.** The hole's limit is the chassis's bore. `PodSpan`: `FIRST_LINE_TICKS` (10), `LINE_TICKS` (40), `LINES` (3), `SHAFT_ROWS` (2).
 
-**The cue.** When a pod comes to rest over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar: "Over a shaft: hold Left Control to drop, Space brakes". The keys are the pilot's own. A pod past its brake limit reads "Over a shaft: too heavy to brake. Lighten the pod first". The line comes three times a stop, two seconds apart, and again after the pilot has held a key or the pod has moved. The later starts send a lone pilot to exactly such a shaft with no key named. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, at a ledge or on the lip of a wider hole, or over a dip one block deep.
+**The cue.** When a pod comes to rest over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar: "Over a shaft: hold Left Control to drop, Space brakes". The keys are the pilot's own. A pod past its brake limit reads "Over a shaft: too heavy to brake. Lighten the pod first". The line comes three times a stop, two seconds apart, and again after the pilot has held a key or the pod has moved. The later starts send a lone pilot to exactly such a shaft with no key named. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, at a ledge or on the lip of a wider hole, over a dip one block deep, or where lava or water stands in the first two rows down; deeper liquid it does not see.
 
 ## Pod sprint (#1276, #1594, A)
 

@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Input;
@@ -81,18 +83,26 @@ final class PodSpan {
                                 Component.keybind("key.jump")));
     }
 
-    /** Whether the pod's whole footprint is open for {@link #SHAFT_ROWS} rows down, in a hole of its own size. */
+    /**
+     * Whether the pod's whole footprint is open and dry for {@link #SHAFT_ROWS} rows down, in a hole of its own size:
+     * nobody is told to drop into lava or water that is in those rows.
+     */
     private static boolean overShaft(PodEntity pod) {
         PodFootprint foot = PodFootprint.of(pod);
         double feet = pod.getBoundingBox().minY;
         AABB rows = new AABB(
-                foot.lowX(),
-                feet - SHAFT_ROWS,
-                foot.lowZ(),
-                foot.lowX() + foot.width(),
-                feet,
-                foot.lowZ() + foot.width());
-        return open(pod, rows.deflate(HAIR)) && spans(pod);
+                        foot.lowX(),
+                        feet - SHAFT_ROWS,
+                        foot.lowZ(),
+                        foot.lowX() + foot.width(),
+                        feet,
+                        foot.lowZ() + foot.width())
+                .deflate(HAIR);
+        LoadedBlocks blocks = new LoadedBlocks(pod.level());
+        return open(pod, rows)
+                && BlockPos.betweenClosedStream(rows)
+                        .allMatch(pos -> blocks.getFluidState(pos).isEmpty())
+                && spans(pod);
     }
 
     /**

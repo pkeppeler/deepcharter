@@ -116,6 +116,8 @@ public class PodOverShaftTest {
         TRENCH_ACROSS,
         /** The same trench along z, from the hole on, which a drive along z enters at its end. */
         TRENCH_ALONG,
+        /** The hole with lava in it, from the second row down. */
+        LAVA,
         /** No ground at all north of the hole's south edge. */
         LEDGE
     }
@@ -194,6 +196,9 @@ public class PodOverShaftTest {
                 north = corner.getZ() - ROOM;
             }
             RoomCarver.carve(level, west, east, FLOOR - depth, FLOOR - 1, north, south, Blocks.AIR);
+            if (test.ground == Ground.LAVA) {
+                RoomCarver.carve(level, west, east, FLOOR - depth, FLOOR - 2, north, south, Blocks.LAVA);
+            }
         }
 
         void board() {
@@ -603,7 +608,8 @@ public class PodOverShaftTest {
                     }
                     stage.check(ticks < 5 + FALL_TICKS, "a towed pod should follow its tower down the shaft");
                     boolean down = stage.pod().getY() < FLOOR - 1;
-                    if (down && tower[0] != null) {
+                    if (down) {
+                        stage.check(tower[0] != null, "the pod fell before the tower had it on a cable");
                         tower[0].discard();
                     }
                     return down;
@@ -623,6 +629,7 @@ public class PodOverShaftTest {
         // Both with the pod's middle past the edge, so that all of the bore under it is open.
         cases.add(told("on a ledge", 2, DEPTH, Ground.LEDGE, 0.3, 0f, null));
         cases.add(told("on the lip of a wider hole", 3, DEPTH, Ground.NONE, 0.8, 0f, null));
+        cases.add(told("over lava below the rim", 2, DEPTH, Ground.LAVA, 0, 0f, null));
         Crossings across = new Crossings(false, Drive.CRUISE, Drive.REVERSE);
         cases.add(new Case("told nothing on the way across", Chassis.MOLE, 2, DEPTH, Ground.NONE, stage -> {
             boolean done = across.tick(stage);
@@ -630,7 +637,7 @@ public class PodOverShaftTest {
             stage.check(heard(stage).isEmpty(), "a pilot who drives across should be told nothing: " + heard(stage));
             return done;
         }));
-        run(helper, 39, cases);
+        run(helper, 38, cases);
     }
 
     private static Case told(
@@ -655,6 +662,9 @@ public class PodOverShaftTest {
                         stage.check(
                                 heard(stage).equals(twoStops),
                                 "a second stop should be told as the first was: " + heard(stage));
+                        if (ground == Ground.LAVA) {
+                            return true;
+                        }
                         stage.pilot.setInput(SPRINT);
                     }
                     stage.check(
