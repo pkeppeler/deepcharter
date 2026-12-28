@@ -22,8 +22,7 @@ import net.minecraft.world.level.Level;
 /** What the bosses share (#929): the form in which a fight is saved, and how its blows are counted to the last. */
 public class BossRecordsTest {
     /** As a world wrote it before the record was shared. */
-    private static final String SAVED =
-            """
+    private static final String SAVED = """
             {version: 1,
              charters: [{charter: [I; 1, 2, 3, 4], driven: 0.5f, heard: 1b}],
              awake: [{dimension: "minecraft:overworld", pos: [I; 10, -900, 20]}]}""";
@@ -67,9 +66,17 @@ public class BossRecordsTest {
         for (int blow = 0; blow < 4; blow++) {
             blows.strike(server, List.of(signed), 6);
         }
-        expect(helper, blows.driven(server, stray) == 0, "the stray has struck nothing: %s", blows.driven(server, stray));
+        expect(
+                helper,
+                blows.driven(server, stray) == 0,
+                "the stray has struck nothing: %s",
+                blows.driven(server, stray));
         BossBlows.Struck struck = blows.strike(server, List.of(signed, stray), 6);
-        expect(helper, struck.leftFor(server, signed) == 1, "one left for the first: %s", struck.leftFor(server, signed));
+        expect(
+                helper,
+                struck.leftFor(server, signed) == 1,
+                "one left for the first: %s",
+                struck.leftFor(server, signed));
         struck = blows.strike(server, List.of(signed, stray), 6);
         expect(helper, blows.driven(server, signed) == 1, "the first is done: %s", blows.driven(server, signed));
         expect(helper, !struck.over(), "it goes on for the stray");
