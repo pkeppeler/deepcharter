@@ -714,8 +714,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 UndertowData.of(server, started(server).charter().orElseThrow());
         require(
                 stage.layer() >= 5 ? record.isBeaten() : record.equals(UndertowData.Record.NONE),
-                "the Undertow should " + (stage.layer() >= 5 ? "be driven down" : "not have been met") + ": "
-                        + record);
+                "the Undertow should " + (stage.layer() >= 5 ? "be driven down" : "not have been met") + ": " + record);
     }
 
     /** Open air all the way down the shaft, and the {@link #outposts} on it. */
@@ -808,9 +807,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
     }
 
     private List<Integer> outposts() {
-        return stage.layer() < 4 ? List.of(1) : stage.layer() < 5
-                ? List.of(1, 3)
-                : stage.layer() < 6 ? List.of(1, 3, 4) : List.of(1, 3, 4, 5);
+        return stage.layer() < 4
+                ? List.of(1)
+                : stage.layer() < 5 ? List.of(1, 3) : stage.layer() < 6 ? List.of(1, 3, 4) : List.of(1, 3, 4, 5);
     }
 
     /**
