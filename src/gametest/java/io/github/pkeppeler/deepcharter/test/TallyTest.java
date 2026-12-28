@@ -473,6 +473,9 @@ public class TallyTest {
             if (clampedAt[0] < 0) {
                 if (arena.tally.isClamped()) {
                     clampedAt[0] = arena.age(helper);
+                    if (!PlayerHolds.any(arena.holder.player())) {
+                        throw failure(helper, "a Tally on the pack is a hold on the person (#2736)");
+                    }
                 } else if (arena.age(helper) > CLAMP_BUDGET_TICKS) {
                     throw failure(helper, "the Tally had not clamped to the pack");
                 }
@@ -490,9 +493,6 @@ public class TallyTest {
                             arena.dear(),
                             arena.finds(),
                             ORES - 1);
-                }
-                if (!PlayerHolds.any(arena.holder.player())) {
-                    throw failure(helper, "a Tally on the pack is a hold on the person (#2736)");
                 }
                 if (arena.holder.player().getHealth() != arena.holder.player().getMaxHealth()) {
                     throw failure(helper, "the person was hurt");
