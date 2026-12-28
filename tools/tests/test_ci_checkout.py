@@ -48,7 +48,7 @@ def step_env(step: str) -> dict[str, str]:
 
 def env_problems(step: str) -> list[str]:
     env = step_env(step)
-    found = [f"its env has no {name} above 0" for name in (LIMIT, TIME) if not env.get(name, "0").isdigit() or not int(env.get(name, "0"))]
+    found = [f"its env has no {name} above 0" for name in (LIMIT, TIME) if not re.fullmatch(r"0*[1-9][0-9]*", env.get(name, ""))]
     if not found and int(env[TIME]) > MOST_SECONDS:
         found.append(f"{TIME} is {env[TIME]}, over {MOST_SECONDS} s")
     return found
@@ -60,7 +60,8 @@ def job_steps(text: str) -> dict[str, list[str]]:
     anchors: dict[str, str] = {}
     lists: dict[str, list[str]] = {}
     found = {}
-    for job, body in re.findall(r"(?ms)^  ([\w-]+):[ \t]*(?:#[^\n]*)?\n(.*?)(?=^  [\w-]+:[ \t]*(?:#[^\n]*)?\n|\Z)", jobs):
+    parts = re.split(r"(?m)^  ([\w-]+):[ \t]*(?:#[^\n]*)?\n", jobs)
+    for job, body in zip(parts[1::2], parts[2::2]):
         alias = re.search(r"(?m)^    steps: \*([\w-]+)", body)
         if alias:
             found[job] = lists[alias[1]]

@@ -105,7 +105,6 @@ class StepTest(unittest.TestCase):
         self.assertFalse(ci_await.StepWatch(steps_run([jobs]), "client-compile", STEP)())
 
 
-
 def paged(*pages):
     """A fake listing of a run: `pages` are (total_count, job names), by the page asked for. Records the pages asked for."""
     asked = []
