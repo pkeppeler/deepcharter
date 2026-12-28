@@ -126,6 +126,25 @@ class JudgeTest(unittest.TestCase):
         self.assertIn('"CLIENT-GAMETEST START {}"', (java / "ClientTestLog.java").read_text())
         self.assertIn('"CLIENT-GAMETEST TIMEOUT "', (java / "support/ClientTestWatchdog.java").read_text())
 
+# Lines of `build-style` and `tool-tests-gates 17` in run 52200993276, whose set-up a planted sleep held up for 200 s. Both still ended in
+# time there, so the end is the one GitHub writes when they do not, as in SERVER_LOG.
+HELD_UP = {
+    "build-style": """2026-12-28T01:18:29.1624116Z ##[group]Run sleep 200
+2026-12-28T01:21:52.3885321Z ##[group]Run gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+2026-12-28T01:21:57.4655347Z ##[group]Run tools/ci-gradle-resolve.sh checkstyleGametest spotlessCheck -x compileJava -x compileClientJava
+2026-12-28T01:22:16.7086037Z > Task :processClientResources NO-SOURCE
+2026-12-28T01:22:38.3048281Z > Task :spotlessCheck
+2026-12-28T01:22:47.2047272Z > Task :checkstyleGametest
+""",
+    "tool-tests-gates 17": """2026-12-28T01:18:30.7049278Z ##[group]Run sleep 200
+2026-12-28T01:22:00.1445460Z ##[group]Run gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+2026-12-28T01:22:05.8744795Z ##[group]Run case $PART in
+2026-12-28T01:22:21.5437167Z > Task :help
+2026-12-28T01:22:21.6496050Z BUILD SUCCESSFUL in 15s
+2026-12-28T01:22:23.7163171Z gate_checks: 39 fixture trees from 1 checks, one Gradle run
+""",
+}
+
 
 def server_job(name="build-shard 14", conclusion="cancelled", started="23:30:06", completed="23:35:21", number=14):
     return {"name": name, "id": 1000 + number, "status": "completed", "conclusion": conclusion, "started_at": f"2026-12-27T{started}Z",
@@ -206,6 +225,24 @@ class JudgeCiJobTest(unittest.TestCase):
                 self.assertNotRegex(before, r"run: tools/ci-gradle-resolve")
         parts = re.search(r"^        part: \[([\d, ]+)\]$", blocks["tool-gates"], re.M)[1].split(", ")
         self.assertEqual({"build-checks", "build-style", "build-health", *(f"tool-tests-gates {part}" for part in parts)}, set(suite.single))
+
+    def test_a_checks_job_and_a_gate_check_are_judged_by_what_their_own_logs_say(self):
+        kinds = ci_stalled.SUITES["ci"].kinds
+        end = "2026-12-28T01:23:32.0000000Z ##[error]The operation was canceled.\n2026-12-28T01:23:32.5000000Z Cleaning up orphan processes\n"
+        for name, lines in HELD_UP.items():
+            kind = kinds[ci_stalled.split(name)[0]]
+            failed = {"build-style": "2026-12-28T01:23:30.0Z > Task :checkstyleGametest FAILED\n",
+                      "tool-tests-gates 17": "2026-12-28T01:23:30.0Z FAIL: test_cases (client_filter_gate_check.ClientFilterTest.test_cases)\n"}[name]
+            for text, started, want, why in (
+                    (lines + end, "01:18:18", True, "ran out of time with no test failed"),
+                    (lines + failed + end, "01:18:18", False, "a test failed"),
+                    (lines + end.replace("01:23:3", "01:26:3"), "01:21:20", False, "after a usual set-up"),
+                    (lines + end.replace("01:23:3", "01:25:3"), "01:18:18", False, "a hang")):
+                with self.subTest(name, why=why):
+                    held_up = {**server_job(name), "started_at": f"2026-12-28T{started}Z", "completed_at": "2026-12-28T01:26:33Z"}
+                    verdict, reason = ci_stalled.judge(kind, held_up, text, LIMIT)
+                    self.assertEqual(want, verdict, reason)
+                    self.assertIn(why, reason)
 
     def test_the_limit_is_the_jobs_own(self):
         self.assertEqual({str(int(ci_stalled.JOB_LIMIT_SECONDS / 60))}, set(re.findall(r"timeout-minutes: (\d+)", CI)))
