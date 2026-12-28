@@ -50,11 +50,11 @@ final class HushFight {
     private static final Identifier KIND = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hush");
 
     private static final int TICKS_PER_SECOND = 20;
-    /** Ticks the action bar keeps a line up: what the Hush says of itself has them before a crush speaks again. */
+    /** Ticks the action bar keeps a line up: what else the Hush says has them before a crush speaks again. */
     private static final int LINE_UP_TICKS = 60;
     /** The volume of the hold's creak at a crush: under the grip's own, and still over the drill. */
     private static final float CRUSH_VOLUME = 0.9f;
-    /** Its pitch there: short enough to be over before the next crush, so that it never plays over itself. */
+    /** Its pitch there: short enough to be over before the next crush, so that one crush's creak ends before another. */
     private static final float CRUSH_PITCH = 1.7f;
     /** Share of the way down it comes while its tip is still off to the side of the noise. */
     private static final double STALKING = 0.55;
@@ -98,7 +98,7 @@ final class HushFight {
     private long reprieveUntil;
 
     private long deafUntil;
-    /** Until when the line it last said of itself to everyone under it is up. */
+    /** Until when the last line it said of a charge, a decoy or the growth is up. */
     private long saidUntil;
 
     private double nerve;
@@ -302,9 +302,14 @@ final class HushFight {
         }
     }
 
+    /** A line of the Hush's that a crush must not cover has just gone up. */
+    void said(long now) {
+        saidUntil = now + LINE_UP_TICKS;
+    }
+
     /** Puts {@code line} on the action bar of everyone under it, spectators too. */
     private void tellUnder(ServerLevel level, Component line) {
-        saidUntil = level.getGameTime() + LINE_UP_TICKS;
+        said(level.getGameTime());
         for (ServerPlayer player : level.players()) {
             if (isUnder(level, badgerAt, player)) {
                 // action-bar: creature.deepcharter.hush_smothers
@@ -359,8 +364,8 @@ final class HushFight {
 
     /**
      * One tick of its hold on {@code body}: the first closes on it, and a crush comes when one is due. Each crush is
-     * heard and says again how to get free. A crush on the first tick has the grip's line and creak, and one soon after
-     * it is heard in that creak, which drops its own.
+     * heard and says again how to get free. A crush on the first tick has the grip's line and creak, and one that comes
+     * while that creak still sounds has no creak of its own.
      */
     private Held grasp(ServerLevel level, Entity body, long now) {
         HushTuning.Hold tuning = HushTuning.DEFAULT.hold();
@@ -382,13 +387,13 @@ final class HushFight {
         int crushing = after.ticks() - tuning.graceTicks();
         if (crushing >= 0 && crushing % tuning.crushTicks() == 0) {
             if (before != null) {
-                if (now >= saidUntil && !isWarnedOfWorse(body)) {
+                if (now >= saidUntil && !(body instanceof ServerPlayer person && SuitTicker.isWarningUp(person))) {
                     tellHeld(body);
                 }
                 SpacedSounds.play(
                         level,
                         body.position(),
-                        DeepSound.CREATURE_HUSH_HOLD,
+                        DeepSound.CREATURE_HUSH_TIGHTEN,
                         SoundSource.HOSTILE,
                         CRUSH_VOLUME,
                         CRUSH_PITCH,
@@ -399,13 +404,14 @@ final class HushFight {
         return after;
     }
 
+    /** How to get free; for a person in a breached suit, in one line with the breach, which would else cover it. */
     private static void tellHeld(Entity body) {
-        tell(body, body instanceof PodEntity ? "hush_holds_pod" : "hush_holds");
-    }
-
-    /** A breached suit kills sooner than the crush and says so at every hit: its line keeps the action bar. */
-    private static boolean isWarnedOfWorse(Entity body) {
-        return body instanceof ServerPlayer person && SuitTicker.isBreached(person);
+        if (body instanceof ServerPlayer person && SuitTicker.isBreached(person)) {
+            // action-bar: creature.deepcharter.hush_holds_breached
+            person.sendOverlayMessage(SuitTicker.breachedLine(true));
+        } else {
+            tell(body, body instanceof PodEntity ? "hush_holds_pod" : "hush_holds");
+        }
     }
 
     private void warn(ServerLevel level, Entity body) {

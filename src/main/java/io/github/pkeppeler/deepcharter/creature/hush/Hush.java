@@ -282,6 +282,10 @@ public final class Hush {
             Component line = standing > 0
                     ? Component.translatable("creature.deepcharter.hush_strand", standing)
                     : Component.translatable("creature.deepcharter.hush_free");
+            HushFight fight = FIGHTS.get(badger.getUUID());
+            if (fight != null) {
+                fight.said(level.getGameTime());
+            }
             for (ServerPlayer player : HushFight.crowd(level, badger)) {
                 // action-bar: creature.deepcharter.hush_strand creature.deepcharter.hush_free
                 player.sendOverlayMessage(line);
