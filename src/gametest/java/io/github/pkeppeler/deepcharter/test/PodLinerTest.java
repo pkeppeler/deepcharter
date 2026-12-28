@@ -934,8 +934,9 @@ public class PodLinerTest {
     }
 
     /**
-     * A ring is due with lava in the floor, over a second pod {@code down} blocks below in a shaft that opens there: the
-     * lava is covered or left, and the ring round the pod is laid either way.
+     * A ring is due with lava in the floor, over a second pod {@code down} blocks below in a shaft that opens there, half
+     * under the pod and half beside it: that shaft is bricked, or not one brick goes in it, and the ring round the pod
+     * is laid either way.
      */
     private void overAPod(GameTestHelper helper, int x, int down, boolean crewed, boolean covered) {
         BlockPos lava = new BlockPos(x - 1, FLOOR - 1, Z);
@@ -945,10 +946,9 @@ public class PodLinerTest {
                 helper,
                 x,
                 1,
-                10,
+                PLENTY,
                 level -> {
-                    RoomCarver.carve(
-                            level, x - 3, x + 1, FLOOR - down - 1, FLOOR - 1, Z - 2, Z + 1, Blocks.STONE);
+                    RoomCarver.carve(level, x - 3, x + 1, FLOOR - down - 1, FLOOR - 1, Z - 2, Z + 1, Blocks.STONE);
                     RoomCarver.carve(level, x - 2, x - 1, FLOOR - down, FLOOR - 1, Z - 1, Z, Blocks.AIR);
                     PodEntity pod = TestEntities.create(PodRegistry.POD, level);
                     pod.setPos(x - 1, FLOOR - down, Z);
@@ -968,24 +968,28 @@ public class PodLinerTest {
                     ServerLevel level = TestLayers.level(helper, 1);
                     boolean brick = level.getBlockState(lava).is(SlagBrick.BLOCK);
                     long ring = bricksIn(level, ringCells(x));
+                    long shaft = BlockPos.betweenClosedStream(x - 2, FLOOR - down, Z - 1, x - 1, FLOOR - 1, Z)
+                            .filter(cell -> level.getBlockState(cell).is(SlagBrick.BLOCK))
+                            .count();
                     crew.forEach(MockPlayer::leave);
                     below.forEach(PodEntity::discard);
-                    if (brick != covered || ring != 4) {
+                    if (brick != covered || (!covered && shaft > 0) || ring != 4) {
                         throw failure(
                                 helper,
-                                "over a pod %s blocks down (crewed %s) the lava in the floor should be covered: %s, was: %s; %s of 4 cells of the ring were laid",
+                                "over a pod %s blocks down (crewed %s) the lava in the floor should be covered: %s, was: %s; %s bricks in that shaft, %s of 4 cells of the ring laid",
                                 down,
                                 crewed,
                                 covered,
                                 brick,
+                                shaft,
                                 ring);
                     }
                 });
     }
 
-    /** A brick there would shut the crew below in: they have to climb past it. */
+    /** Bricks there would shut the crew below in: they have to climb past them. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RING_TICKS)
-    public void theLinerClosesNoFloorOverAnotherCrew(GameTestHelper helper) {
+    public void theLinerLeavesTheShaftOfACrewBelowOpen(GameTestHelper helper) {
         overAPod(helper, 6308, 6, true, false);
     }
 

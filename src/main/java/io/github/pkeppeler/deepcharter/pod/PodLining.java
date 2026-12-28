@@ -424,7 +424,7 @@ public final class PodLining {
     private static final int HAND_REACH = 1;
 
     /**
-     * How far under a pod a crewed one is looked for before a lining that nobody asked for closes the floor between.
+     * How far under a pod a crewed one is looked for before a lining that nobody asked for shuts its way up.
      */
     private static final int CREW_BELOW = 12;
 
@@ -736,7 +736,7 @@ public final class PodLining {
 
     /**
      * The cells the fitter's watch covers (#713): the lava in reach and the open cells beside it. It works by itself
-     * while the pod drives, so it closes no way out: never the lid, nor a floor over another crew, nor, beside a pod in
+     * while the pod drives, so it closes no way out: never the lid, nor another crew's shaft below, nor, beside a pod in
      * the air, an open passage that the pod could fly into, since no drill works from the air.
      */
     static List<BlockPos> watchCells(PodEntity pod) {
@@ -753,16 +753,19 @@ public final class PodLining {
                 .toList();
     }
 
-    /** Whether a cell is in the floor under {@code pod} and over a crewed pod that may have to climb past it. */
+    /**
+     * Whether a cell is lower than {@code pod}'s feet and over a crewed pod that may have to climb past it: in the
+     * floor, or beside it where the lower pod's shaft lies a block or more aside.
+     */
     private static Predicate<BlockPos> overACrew(PodEntity pod) {
         PodFootprint foot = PodFootprint.of(pod);
         AABB shaft = new AABB(
-                foot.lowX(),
+                foot.lowX() - 1,
                 foot.feetY() - CREW_BELOW,
-                foot.lowZ(),
-                foot.lowX() + foot.width(),
+                foot.lowZ() - 1,
+                foot.lowX() + foot.width() + 1,
                 foot.feetY(),
-                foot.lowZ() + foot.width());
+                foot.lowZ() + foot.width() + 1);
         // entity-query: a pod that is not loaded climbs nowhere
         List<AABB> crews = pod
                 .level()
@@ -774,7 +777,6 @@ public final class PodLining {
                 .map(Entity::getBoundingBox)
                 .toList();
         return cell -> cell.getY() < foot.feetY()
-                && inside(foot, cell)
                 && crews.stream()
                         .anyMatch(box -> box.minY < cell.getY()
                                 && box.minX < cell.getX() + 1
