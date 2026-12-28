@@ -22,6 +22,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -105,8 +106,8 @@ public final class ExploredMaps {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> current = null);
         ServerPlayConnectionEvents.JOIN.register(
                 (handler, sender, server) -> of(server).join(handler.getPlayer().getUUID()));
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> of(server).leave(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(
+                player -> of(player.level().getServer()).leave(player.getUUID()));
         ServerLifecycleEvents.BEFORE_SAVE.register(
                 (server, flush, force) -> of(server).saveAll());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {

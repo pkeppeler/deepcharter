@@ -9,8 +9,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -54,8 +54,7 @@ public final class BurstBreaks {
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(_ -> TOLD.clear());
         // One who leaves and comes back is told afresh, and the map holds only the players online.
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, _) -> TOLD.remove(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> TOLD.remove(player.getUUID()));
         SporeClouds.RELEASED.register((level, centre, radius) -> {
             if (!apply(level, centre, radius, ShellTuning.DEFAULT.burstBreaks()).isEmpty()) {
                 tell(level, centre);
