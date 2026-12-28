@@ -20,9 +20,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.Identifier;
@@ -116,8 +116,7 @@ public final class ProspectorTrail {
                 PodComponents.registration(pod).ifPresent(owned -> own(level.getServer(), owned.owner(), pod));
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> LAST.remove(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> LAST.remove(player.getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> LAST.clear());
     }
 

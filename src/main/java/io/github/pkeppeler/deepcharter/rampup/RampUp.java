@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.LongStream;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
@@ -33,7 +34,7 @@ public final class RampUp {
 
     static void init() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> seen(handler.getPlayer()));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> seen(handler.getPlayer()));
+        ServerPlayerEvents.LEAVE.register(RampUp::seen);
         ServerLifecycleEvents.SERVER_STOPPING.register(
                 server -> server.getPlayerList().getPlayers().forEach(RampUp::seen));
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, RampUp::onPodTick);

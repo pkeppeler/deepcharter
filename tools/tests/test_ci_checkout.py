@@ -24,11 +24,13 @@ MOST_SECONDS = 30
 STEP = re.compile(r"(?m)^      - ")
 CHECKOUT = re.compile(r"(?m)^\s*(?:-\s+)?(?:&[\w-]+\s+)?uses:\s*['\"]?actions/checkout@")
 LAZY = re.compile(r"(?m)^\s+(?:filter|sparse-checkout):")
+# `pull_request` or `pull_request_target`, as a key under `on:`, an item of its list or on its line.
+PR_TRIGGER = re.compile(r"(?m)^(?:on:[^#\n]*[\s\[,]|  (?:- )?)pull_request(?:_target)?\b")
 
 
 def pr_workflows(root: Path) -> list[Path]:
     found = sorted([*root.glob(".github/workflows/*.yml"), *root.glob(".github/workflows/*.yaml")])
-    return [path for path in found if re.search(r"(?m)^  pull_request:", path.read_text())]
+    return [path for path in found if PR_TRIGGER.search(path.read_text())]
 
 
 def expand_env(text: str) -> str:
@@ -58,7 +60,7 @@ def job_steps(text: str) -> dict[str, list[str]]:
     anchors: dict[str, str] = {}
     lists: dict[str, list[str]] = {}
     found = {}
-    for job, body in re.findall(r"(?ms)^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", jobs):
+    for job, body in re.findall(r"(?ms)^  ([\w-]+):[ \t]*(?:#[^\n]*)?\n(.*?)(?=^  [\w-]+:[ \t]*(?:#[^\n]*)?\n|\Z)", jobs):
         alias = re.search(r"(?m)^    steps: \*([\w-]+)", body)
         if alias:
             found[job] = lists[alias[1]]
@@ -115,9 +117,13 @@ def violations(root: Path) -> list[str]:
     found = []
     for path in pr_workflows(root):
         text, where = path.read_text(), path.relative_to(root)
-        if not CHECKOUT.search(text):
-            continue
-        for job, steps in job_steps(text).items():
+        jobs = job_steps(text)
+        # Every job here has a runner and steps, so a layout this cannot read shows as one of the two missing.
+        runners = len(re.findall(r"(?m)^\s+runs-on:", text))
+        if len(jobs) != runners:
+            found.append(f"{where}: read {len(jobs)} jobs for {runners} `runs-on:` lines, so a job's checkouts may be missed")
+        found += [f"{where} job {job}: read no steps" for job, steps in jobs.items() if not steps]
+        for job, steps in jobs.items():
             for number, step in enumerate(steps):
                 if CHECKOUT.search(step):
                     found += [f"{where} job {job}: the checkout in step {number + 1}: {problem}" for problem in env_problems(step)]
@@ -132,6 +138,7 @@ GOOD = """on:
   pull_request:
 jobs:
   a:
+    runs-on: x
     steps: &steps
       - &checkout
         id: checkout
@@ -150,13 +157,16 @@ jobs:
           filter: blob:none
       - run: true
   b:
+    runs-on: x
     steps:
       - *checkout
       # why
       - *checkout-again
   c:
+    runs-on: x
     steps: *steps
   d:
+    runs-on: x
     steps:
       - uses: actions/checkout@abc
         env: *limit
@@ -185,6 +195,28 @@ class CheckoutRuleTest(unittest.TestCase):
 
     def test_the_rule_passes_the_pair_its_aliases_and_a_checkout_that_fetches_everything(self):
         self.assertEqual([], self.scan(GOOD))
+
+    BARE = "jobs:\n  a:\n    runs-on: x\n    steps:\n      - uses: actions/checkout@abc\n        with:\n          filter: blob:none\n"
+
+    def test_every_way_to_start_on_a_pull_request_is_scanned(self):
+        for trigger in ("on:\n  pull_request:\n", "on:\n  pull_request_target:\n", "on: pull_request\n",
+                        "on: [push, pull_request]\n", "on:\n  - push\n  - pull_request\n"):
+            with self.subTest(trigger):
+                self.assertTrue(self.scan(trigger + self.BARE))
+        self.assertEqual([], self.scan("on:\n  push:\n" + self.BARE))
+
+    def test_a_layout_it_cannot_read_fails_rather_than_passes(self):
+        head = "on: pull_request\n"
+        four = self.BARE.replace("\n      ", "\n    ").replace("\n        ", "\n      ")
+        commented = self.BARE.replace("  a:\n", "  a: # why\n")
+        for label, text, message in (
+            ("steps indented by 4", head + four, "read no steps"),
+            ("a comment on the job's line", head + commented, "the checkout in step 1"),
+            ("jobs indented by 4", head + self.BARE.replace("\n  ", "\n    "), "for 1 `runs-on:` lines"),
+        ):
+            with self.subTest(label):
+                found = self.scan(text)
+                self.assertTrue(any(message in problem for problem in found), found)
 
     def test_a_step_or_a_workflow_without_it_fails(self):
         for label, old, new, message, count in (
@@ -293,7 +325,8 @@ class GitGivesUpTest(unittest.TestCase):
             self.assertEqual(2, server.fetches)
             self.assertLess(took, self.SECONDS + 10)
 
-            again = git("checkout", "-q", "--force", "main", cwd=top / "work", **limits)
+            # With the workflow's own time: a loaded machine can be slow for longer than the short one.
+            again = git("checkout", "-q", "--force", "main", cwd=top / "work", **{**limits, TIME: workflow[TIME]})
             self.assertEqual(0, again.returncode, again.stderr)
             self.assertEqual("contents\n", (top / "work/file").read_text())
 
