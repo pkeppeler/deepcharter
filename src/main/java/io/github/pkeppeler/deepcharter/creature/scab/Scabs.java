@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -44,13 +46,25 @@ public final class Scabs {
      *
      * @param cells every cell of the rows it closes, which grow as the bore goes on, and the leaks it stopped
      * @param scabs its bodies
+     * @param shut  whether a row of its lid is shut, and the crew has been told
      * @param until the level's game time at which it goes home if it has laid nothing more
      */
-    private record Pair(ServerLevel level, FreshBores.Row mouth, Set<BlockPos> cells, List<Scab> scabs, long until) {
+    private record Pair(
+            ServerLevel level, FreshBores.Row mouth, Set<BlockPos> cells, List<Scab> scabs, boolean shut, long until) {
         /** This pair, which has just laid a cell. */
         private Pair laid(long now) {
             return new Pair(
-                    level, mouth, cells, scabs, now + ScabTuning.DEFAULT.draw().stayTicks());
+                    level,
+                    mouth,
+                    cells,
+                    scabs,
+                    shut,
+                    now + ScabTuning.DEFAULT.draw().stayTicks());
+        }
+
+        /** This pair, whose lid the crew knows of. */
+        private Pair told() {
+            return new Pair(level, mouth, cells, scabs, true, until);
         }
     }
 
@@ -102,6 +116,9 @@ public final class Scabs {
             Optional<Pair> stays = !draws || quiet || pair.level() != level ? Optional.empty() : work(pair, pod, now);
             stays.ifPresent(still -> PAIRS.put(pod, still));
             if (stays.isEmpty()) {
+                if (quiet) {
+                    ScabWords.turnBack(pod);
+                }
                 pair.scabs().forEach(Scab::goHome);
                 PAIRS.remove(pod);
                 HEAT.put(pod, new Heat(-tuning.restTicks(), heat.lastDrill(), 0));
@@ -183,7 +200,10 @@ public final class Scabs {
         long there =
                 (long) Math.ceil(Math.max(tuning.minSteps(), found.get().way().size()) / tuning.speed());
         PAIRS.put(
-                pod, new Pair(level, mouth, new HashSet<>(), scabs, level.getGameTime() + there + tuning.stayTicks()));
+                pod,
+                new Pair(
+                        level, mouth, new HashSet<>(), scabs, false, level.getGameTime() + there + tuning.stayTicks()));
+        ScabWords.come(pod);
     }
 
     /** Whether a cell is far enough from every pod and every person on foot for a pair to come out there. */
@@ -253,8 +273,18 @@ public final class Scabs {
             if (ScabCrust.wayHome(level, pod, row).isPresent()) {
                 continue;
             }
-            if (ScabCrust.layNext(level, row).isPresent()) {
-                return Optional.of(pair.laid(now));
+            Optional<BlockPos> laid = ScabCrust.layNext(level, row);
+            if (laid.isPresent()) {
+                Pair on = pair.laid(now);
+                if (row.cells().stream()
+                        .allMatch(cell -> level.getBlockState(cell).is(ScabCrust.BLOCK))) {
+                    SpacedSounds.play(level, laid.get(), DeepSound.CREATURE_SCAB_LAY, 1f, 1f, SpacedSounds.ONCE_A_TICK);
+                    if (!on.shut()) {
+                        ScabWords.shut(pod);
+                        on = on.told();
+                    }
+                }
+                return Optional.of(on);
             }
             waits |= ScabCrust.refusal(level, row)
                     .filter(ScabCrust.Refusal::passes)

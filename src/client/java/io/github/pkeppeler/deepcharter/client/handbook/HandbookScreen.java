@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreen
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
 import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
@@ -33,6 +34,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -77,6 +79,8 @@ public final class HandbookScreen extends Screen {
 
     /** The page on limpets (#921), which names the keys that get one off. */
     private static final String LIMPET_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.10";
+    /** The page on Scabs (#931), which quotes the rest that sends them home. */
+    private static final String SCABS_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.11";
 
     /** The sheet is wide enough for a margin column from this width on. */
     private static final int MARGIN_MIN_PAPER_WIDTH = 220;
@@ -337,6 +341,10 @@ public final class HandbookScreen extends Screen {
         }
         if (key.equals(COOLANT_PAGE)) {
             return Component.translatable(key, PodCoolantTuning.DEFAULT.quenchesPerCanister());
+        }
+        if (key.equals(SCABS_PAGE)) {
+            return Component.translatable(
+                    key, ScabTuning.DEFAULT.draw().quietTicks() / SharedConstants.TICKS_PER_SECOND);
         }
         if (key.equals(LIMPET_PAGE)) {
             return Component.translatable(

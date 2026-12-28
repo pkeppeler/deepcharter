@@ -6,6 +6,7 @@
 # online, terminal.online (#1267), have no original, so the private pack leaves them playing. Nor the Tally's take
 # (creature.tally_take) and the Retained's dread bed (creature.retained_dread, #1450), nor the limpets' sounds
 # (creature.limpet_*) and the operator's arm (pod.arm_reach, #921), nor the brick press (pod.brick_press, #2508), nor
+# the Scabs (creature.scab_*, #931), nor
 # the find sets' sounds (find_set.*, #1878), nor the return gauge's chime (fuel.return_chime, #1275), nor a pad's
 # count (pad.count, #2512), nor the grained crust (grain.*, drill.skate, #2448), the tools (tool.*) and the stalks
 # (stalk.*), the suit's warnings (suit.*), the soot scraped out (repair.scrape) and the wreck locator's find

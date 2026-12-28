@@ -477,7 +477,7 @@ final class TestSiteTable {
 
         row("HardRockTest", 1, 33593, 33607, 32, 8, 33593, 33607);
         claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);
-        row("ScabCrustTest", 6, 36192, 36207, 48, 18, 36192, 36207);
+        row("ScabCrustTest", 6, 36192, 36207, 48, 19, 36192, 36207);
         claim("ScabCrustTest", 5, 36192, 36207, 36192, 36207);
         row("ScabsTest", 6, 36190, 36221, 48, 20, 36264, 36279);
         // Bores on real ground: 25 for each of three lanes.

@@ -27,6 +27,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -291,6 +292,11 @@ public class PodCrustPushTest {
             }
             float lost = before - pod.hull();
             expect(helper, Math.abs(lost - share * pod.maxHull()) < 0.01f, "a fresh row took %s hull", lost);
+            rig.pilot.readSent();
+            boolean told = rig.pilot.actionBarMessages().stream()
+                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                            && contents.getKey().equals("creature.deepcharter.scab_burns"));
+            expect(helper, told == (share > 0), "told of hull lost: %s, for a share of %s", told, share);
             int burned = rack - PodLining.of(pod).bricks();
             expect(helper, burned == bricks, "a fresh row burned %s bricks, not %s", burned, bricks);
             rig.finish();

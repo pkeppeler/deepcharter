@@ -1084,6 +1084,38 @@ def limpet_stir():
     return _world(out, 0.4, 0.2, 0.5)
 
 
+def scab_stir():
+    """Scabs come up the rock (#931), heard through it: hard limbs scraping in quick uneven pairs, nearer each time, over
+    a low rumble of hot stone."""
+    rng = random.Random(931)
+    out = [0.0] * dsp.seconds(1.8)
+    _place(out, 0.0, _sub(dsp.seconds(1.7), 62, 48, 0.9, 0.2), 0.45)
+    at = 0.08
+    for step in range(8):
+        for limb in range(2):
+            length = dsp.seconds(rng.uniform(0.05, 0.09))
+            rub = dsp.filt(dsp.noise(rng, length), "bp", 520 + 60 * limb + 25 * step, 1.8)
+            _place(out, at, dsp.times(rub, dsp.swell(length, 1.0)), 1.3 * (0.4 + 0.08 * step))
+            _place(out, at, _tick(rng, 0.03, rng.uniform(900, 1500), 0.005), 0.18 + 0.03 * step)
+            at += rng.uniform(0.05, 0.08)
+        at += rng.uniform(0.03, 0.07)
+    return _world(out, 0.4, 0.2, 0.5)
+
+
+def scab_lay():
+    """A row of the Scabs' crust sets (#931): a thick slap of hot stone, and a hiss that dies as the skin forms."""
+    rng = random.Random(9310)
+    out = [0.0] * dsp.seconds(1.4)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.3), 95, 0.06), 1.0)
+    slap = dsp.seconds(0.2)
+    _place(out, 0.0, _hit(dsp.filt(dsp.noise(rng, slap), "bp", 420, 1.0), 0.05, 0.002), 0.9)
+    hiss = dsp.seconds(1.2)
+    _place(out, 0.06, _hit(dsp.filt(dsp.noise(rng, hiss), "bp", 1500, 0.8), 0.35, 0.02), 0.35)
+    for _ in range(5):
+        _place(out, rng.uniform(0.2, 0.9), _tick(rng, 0.03, rng.uniform(1000, 1700), 0.004), 0.12)
+    return _world(out, 0.4, 0.2, 0.5)
+
+
 def limpet_knock():
     """A limpet settles on the hull (#921), heard inside it: three slow knocks of stone on a plate, each with the hull's low ring."""
     rng = random.Random(9210)
@@ -2105,6 +2137,8 @@ RECIPES = {
     "creature/limpet_stir": limpet_stir,
     "creature/limpet_knock": limpet_knock,
     "creature/limpet_pry": limpet_pry,
+    "creature/scab_stir": scab_stir,
+    "creature/scab_lay": scab_lay,
     "pod/arm_reach": arm_reach,
     "suit/limpet_crack": limpet_crack,
     "creature/retained_dread_loop": retained_dread_loop,
@@ -2195,6 +2229,8 @@ MONO = frozenset(
         "creature/limpet_stir",
         "creature/limpet_knock",
         "creature/limpet_pry",
+        "creature/scab_stir",
+        "creature/scab_lay",
         "pod/arm_reach",
         "suit/limpet_crack",
         "find_set/place",

@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.creature.scab.FreshBores.Row;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust.Refusal;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabLid;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
@@ -692,6 +693,37 @@ public class ScabCrustTest {
             GameTestHelper helper, ServerLevel level, Row row, Optional<BlockPos> leak, String what) {
         Optional<BlockPos> found = ScabCrust.leak(level, row);
         expect(helper, found.equals(leak), "%s: %s, not %s", what, found, leak);
+    }
+
+    /** What the readout says of a lid: the way, the blocks, the rows that shut the bore, and whether it is hot. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aLidIsReadFromTheBlocks(GameTestHelper helper) {
+        shaft(helper, 18, (level, shaft) -> {
+            PodEntity pod = pod(level, PodRegistry.HAULER, shaft, 0);
+            int over = ROW - pod.chassis().boreHeight();
+            expectLid(helper, pod, Optional.empty(), "an open shaft");
+            close(level, row(level, shaft, ROW));
+            BlockState cold = ScabCrust.BLOCK.defaultBlockState().setValue(ScabCrustBlock.FRESH, false);
+            // One cell of a row shuts it as well.
+            level.setBlock(shaft.above(ROW + 1), cold, Block.UPDATE_CLIENTS);
+            expectLid(helper, pod, Optional.of(new ScabLid(Direction.UP, over, 2, true)), "a hot row and a cold one");
+            // Over a roof it is another bore's.
+            level.setBlock(shaft.above(ROW + 3), LayerBlocks.SCORIA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(shaft.above(ROW + 5), cold, Block.UPDATE_CLIENTS);
+            expectLid(helper, pod, Optional.of(new ScabLid(Direction.UP, over, 2, true)), "crust over a roof");
+            row(level, shaft, ROW).cells().forEach(cell -> level.setBlock(cell, cold, Block.UPDATE_CLIENTS));
+            expectLid(helper, pod, Optional.of(new ScabLid(Direction.UP, over, 2, false)), "two cold rows");
+            RoomCarver.carve(level, shaft, shaft.offset(3, DEEP - 1, 3), Blocks.AIR.defaultBlockState());
+            RoomCarver.carve(level, shaft.offset(4, 0, 0), shaft.offset(6, 3, 3), Blocks.AIR.defaultBlockState());
+            close(level, tunnel(level, shaft, 6));
+            expectLid(helper, pod, Optional.of(new ScabLid(Direction.EAST, 2, 1, true)), "a tunnel");
+            helper.succeed();
+        });
+    }
+
+    private static void expectLid(GameTestHelper helper, PodEntity pod, Optional<ScabLid> lid, String what) {
+        Optional<ScabLid> read = ScabLid.over(pod);
+        expect(helper, read.equals(lid), "%s: %s, not %s", what, read, lid);
     }
 
     /** Fresh, then cold, then gone, with nobody there to see to it. */

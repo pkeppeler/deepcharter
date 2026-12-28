@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -61,6 +62,12 @@ public class ScabDrawTest {
 
     /** What the claims have room for. */
     private static final int MOST_BORES = 25;
+
+    /** Dives over all lanes that say something of the rate. */
+    private static final int ENOUGH_DIVES = 20;
+
+    private static final AtomicInteger DIVES = new AtomicInteger();
+    private static final AtomicInteger DRAWN = new AtomicInteger();
 
     private static final int X = 36864;
     private static final int LANE = 96;
@@ -122,10 +129,25 @@ public class ScabDrawTest {
             }
             bore[0] = null;
             if (++done[0] >= BORES) {
+                theRateIsInRange(helper);
                 pilot.leave();
                 helper.succeed();
             }
         });
+    }
+
+    /**
+     * Over enough dives the share that draws a pair lies where mechanics.md has it: a half to one without a
+     * radiator, and with the best one still a fifth or more.
+     */
+    private static void theRateIsInRange(GameTestHelper helper) {
+        int dives = DIVES.get();
+        double rate = DRAWN.get() / (double) Math.max(1, dives);
+        LOGGER.info("[scab-draw] {} of {} dives drew a pair", DRAWN.get(), dives);
+        if (dives >= ENOUGH_DIVES) {
+            double least = RADIATOR == 0 ? 0.5 : 0.2;
+            expect(helper, rate >= least && rate <= 1, "%s of %s dives drew a pair", DRAWN.get(), dives);
+        }
     }
 
     /** One bore, from a cave's floor to the next cave. */
@@ -276,6 +298,8 @@ public class ScabDrawTest {
                         pairs,
                         firstPair,
                         standing());
+                DIVES.incrementAndGet();
+                DRAWN.addAndGet(pairs);
                 expect(helper, most <= ScabTuning.DEFAULT.place().mostClosed(), "%s rows lay over one pod", most);
                 release();
                 return true;

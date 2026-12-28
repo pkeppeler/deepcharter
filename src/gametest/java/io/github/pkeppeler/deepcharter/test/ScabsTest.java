@@ -2,16 +2,20 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.scab.FreshBores;
 import io.github.pkeppeler.deepcharter.creature.scab.Scab;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabWords;
 import io.github.pkeppeler.deepcharter.creature.scab.Scabs;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -27,6 +31,9 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -168,6 +175,13 @@ public class ScabsTest {
                         stage.scabs().size() == DRAW.pair(),
                         "%s came",
                         stage.scabs().size());
+                expectTold(helper, stage, "creature.deepcharter.scabs_come");
+                expect(
+                        helper,
+                        stage.pilot()
+                                .soundsHeard()
+                                .contains(DeepSound.CREATURE_SCAB_STIR.event().location()),
+                        "the crew did not hear them come");
                 // A drill stops for a moment between two rows, so the heat takes a little longer than its ticks.
                 expect(
                         helper,
@@ -200,6 +214,7 @@ public class ScabsTest {
                     at[1] - at[0] >= ScabTuning.NOTICE_TICKS + DRAW.quietTicks(),
                     "the first crust lay %s ticks after they showed",
                     at[1] - at[0]);
+            theLidIsTaught(helper, stage);
             return true;
         });
     }
@@ -226,8 +241,42 @@ public class ScabsTest {
             if (since > ScabTuning.NOTICE_TICKS + DRAW.quietTicks() + 5) {
                 expect(helper, !Scabs.outFor(stage.pod()), "the pair is still out for a quiet pod");
             }
-            return stage.scabs().isEmpty();
+            if (stage.scabs().isEmpty()) {
+                expectTold(helper, stage, "creature.deepcharter.scabs_go");
+                return true;
+            }
+            return false;
         });
+    }
+
+    private static void expectTold(GameTestHelper helper, Stage stage, String key) {
+        stage.pilot().readSent();
+        expect(helper, said(stage.pilot().actionBarMessages(), key) > 0, "the crew was not told %s", key);
+    }
+
+    private static long said(List<Component> messages, String key) {
+        return messages.stream()
+                .filter(message -> message.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals(key))
+                .count();
+    }
+
+    /** Five rows are one lid, told once in chat; what to press under one is told for the first three. */
+    private static void theLidIsTaught(GameTestHelper helper, Stage stage) {
+        ServerPlayer player = stage.pilot().player();
+        stage.pilot().readSent();
+        long lessons = said(stage.pilot().chatMessages(), "creature.deepcharter.scabs_first");
+        expect(helper, lessons == 1, "the first lid was explained %s times", lessons);
+        expect(helper, ReadMarks.isRead(player, ScabWords.FIRST_MARK), "the handbook's page is not open");
+        for (int lid = 1; lid <= 4; lid++) {
+            Identifier mark = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/scab_lid_" + lid);
+            expect(helper, ReadMarks.isRead(player, mark) == (lid == 1), "lid %s is counted wrong", lid);
+            if (lid > 1) {
+                expect(helper, ScabWords.isLearning(player), "lid %s is told without what to press", lid - 1);
+                ReadMarks.mark(player, mark);
+            }
+        }
+        expect(helper, !ScabWords.isLearning(player), "a fourth lid still says what to press");
     }
 
     /** A crew that drills for a while, and does something else for as long, draws none. */

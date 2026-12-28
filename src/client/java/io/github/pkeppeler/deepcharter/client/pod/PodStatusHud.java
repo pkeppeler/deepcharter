@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabLid;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabWords;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.fuel.CarriedFuel;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
@@ -324,6 +326,44 @@ public final class PodStatusHud {
                 powered ? "hud.deepcharter.pod.limpets_fix_room" : "hud.deepcharter.pod.limpets_fix_refuel");
     }
 
+    /** Ticks between two looks for crust: the readout is asked for several times a frame. */
+    private static final int LID_LOOK_TICKS = 5;
+
+    private record LidLook(int pod, int look, Optional<ScabLid> lid) {}
+
+    private static @Nullable LidLook lastLid;
+
+    /**
+     * The lines shown while the Scabs' crust shuts the bore (#931): how far off, how many rows, and whether it is still
+     * hot; and for a person's first lids what gets the pod through it.
+     */
+    public static List<Component> lidLines(LocalPlayer player, PodEntity pod) {
+        int look = player.tickCount / LID_LOOK_TICKS;
+        LidLook last = lastLid;
+        if (last == null || last.pod() != pod.getId() || last.look() != look) {
+            last = new LidLook(pod.getId(), look, ScabLid.over(pod));
+            lastLid = last;
+        }
+        return last.lid()
+                .map(lid -> lidLines(lid, ScabWords.isLearning(player)))
+                .orElse(List.of());
+    }
+
+    /** What {@code lid} is told with, to one who is still {@code learning} with what to press. */
+    public static List<Component> lidLines(ScabLid lid, boolean learning) {
+        boolean up = lid.way() == Direction.UP;
+        String key = up ? lid.hot() ? "scab_shut_hot" : "scab_shut" : "scab_aside";
+        Component what = Component.translatable("hud.deepcharter.pod." + key, lid.blocks(), lid.rows());
+        if (!learning) {
+            return List.of(what);
+        }
+        return List.of(
+                what,
+                up
+                        ? Component.translatable("hud.deepcharter.pod.scab_fix_up", Component.keybind("key.jump"))
+                        : Component.translatable("hud.deepcharter.pod.scab_fix_aside", Component.keybind("key.back")));
+    }
+
     /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
     public static Component depthLeakLine(PodEntity pod, int pressure) {
         OptionalInt tier = PodSeals.fittableTierSealing(pod, pressure);
@@ -567,7 +607,8 @@ public final class PodStatusHud {
      * beside chat, the last ones here give way ({@link CockpitHud#fitting}). What is taking the hull comes first, the
      * Undertow's coils (#922) among it, then drowning, the limpets' cures, which say how to get out of it, the air
      * left, what holds the lava off, what the limpets have done, the leaks' causes, a blow that slowing down still
-     * saves the hull from, the Undertow's throw and its pull, the ground ahead, a cracked seal that holds, gas, a tank
+     * saves the hull from, the Undertow's throw and its pull, the ground ahead, crust that
+     * shuts the way home, a cracked seal that holds, gas, a tank
      * that is running out, and what only slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none
      * is without a place in the order.
      */
@@ -610,6 +651,11 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.crust_in",
             "hud.deepcharter.pod.crust_ahead_drop",
             "hud.deepcharter.pod.crust_ahead",
+            "hud.deepcharter.pod.scab_fix_up",
+            "hud.deepcharter.pod.scab_fix_aside",
+            "hud.deepcharter.pod.scab_shut_hot",
+            "hud.deepcharter.pod.scab_shut",
+            "hud.deepcharter.pod.scab_aside",
             "hud.deepcharter.pod.limpets_hold",
             "hud.deepcharter.pod.seepage_bleeding",
             "hud.deepcharter.pod.seepage",
@@ -723,6 +769,7 @@ public final class PodStatusHud {
                         new Line(line, 0).kind() == Kind.ALERT ? look.podHardLandingColor() : look.podLinerColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         limpetLines(pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        lidLines(player, pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         airLine(player, pod).ifPresent(line -> readout.add(new Line(line, airColor(player, look))));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         coolantBurnLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));

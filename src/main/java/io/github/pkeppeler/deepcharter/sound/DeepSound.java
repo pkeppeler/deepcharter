@@ -110,6 +110,10 @@ public enum DeepSound {
     CREATURE_LIMPET_KNOCK("creature.limpet_knock"),
     /** A limpet's seal letting go. */
     CREATURE_LIMPET_PRY("creature.limpet_pry"),
+    /** A pair of Scabs on its way up the rock (#931), heard through it at the pod. */
+    CREATURE_SCAB_STIR("creature.scab_stir"),
+    /** A row of the Scabs' crust setting. */
+    CREATURE_SCAB_LAY("creature.scab_lay"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),
     DRILL_SKATE("drill.skate"),

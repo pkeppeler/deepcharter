@@ -4,6 +4,7 @@ import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabWords;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.LavaHazard;
@@ -175,6 +176,7 @@ public final class PodCrustPush {
         float past = due > 0f ? PodHeatShield.absorb(pod, due, LavaHazard.times(pod)) : 0f;
         if (past > 0f) {
             HullLosses.take(pod, HullCause.SCAB_CRUST, past);
+            ScabWords.burned(pod, past);
         }
     }
 }
