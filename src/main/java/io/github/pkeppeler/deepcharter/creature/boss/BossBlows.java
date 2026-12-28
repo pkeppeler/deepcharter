@@ -70,12 +70,13 @@ public final class BossBlows {
 
     /**
      * One blow of {@code whole} for every charter of {@code crew}, and for {@code setter}, whose blow it is, wherever
-     * its people are by now. There is one of the two at the least.
+     * its people are by now. With neither it is the blow of one of no charter who has gone.
      */
     public Struck strike(MinecraftServer server, List<ServerPlayer> crew, Optional<CharterId> setter, int whole) {
         float share = 1f / whole;
         boolean over = true;
-        boolean strangersHere = false;
+        // A blow with nobody there and nobody's charter behind it is some stranger's who has gone: paid for, it counts.
+        boolean strangersHere = crew.isEmpty() && setter.isEmpty();
         Set<CharterId> charters = new LinkedHashSet<>();
         setter.ifPresent(charters::add);
         for (ServerPlayer player : crew) {

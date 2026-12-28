@@ -616,10 +616,6 @@ final class GreatListenerFight {
         }
         remember(leg.foot, level.getGameTime());
         List<ServerPlayer> crew = crew(level);
-        if (crew.isEmpty() && leg.setter.isEmpty()) {
-            // One of no charter has set it and gone: there is nobody whose blow it could be.
-            return;
-        }
         int whole = whole();
         BossBlows.Struck struck = blows.strike(level.getServer(), crew, leg.setter, whole);
         if (struck.over() || struck.overForCharters()) {

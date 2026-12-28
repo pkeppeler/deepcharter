@@ -1065,7 +1065,7 @@ public class GreatListenerFightTest {
                 });
     }
 
-    /** A charge of somebody of no charter who has gone is nobody's blow: it does not end the fight. */
+    /** A charge of somebody of no charter who has gone is one blow of theirs: it does not end the fight. */
     @GameTest(maxTicks = GreatListenerHall.MAX_TICKS)
     public void aStrangersChargeWithNobodyThereEndsNothing(GameTestHelper helper) {
         int down = WARNED + DOWN + 5;
@@ -1089,6 +1089,7 @@ public class GreatListenerFightTest {
                     if (hall.ticks == down + TUNING.legs().fuseTicks() + 5) {
                         expect(helper, GreatListener.folded(hall.level, hall.lair) == 1, "it has gone off");
                         expect(helper, awake(hall), "and it is still there");
+                        expect(helper, hall.open().isEmpty(), "shut by it, as by any blow: %s", hall.open());
                         expect(helper, !read(person, "over"), "nobody is told that it is over");
                         hall.succeed();
                     }
