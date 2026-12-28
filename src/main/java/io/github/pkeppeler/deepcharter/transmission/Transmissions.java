@@ -301,8 +301,8 @@ public final class Transmissions {
      * Sends {@code player} each transmission after their place, in order, but for those filed (#2752), which only move
      * their place. The next one sent after filed ones carries how many, and the last one sent also carries
      * {@code filed}, how many {@link #fileThenSend} filed before it. The place moves past a transmission only once it
-     * is sent, so a failure sends it again later and loses nothing; a listener that throws is logged and does not stop the
-     * rest.
+     * is sent, so a failure sends it again later and loses nothing; a listener that throws is logged and does not
+     * stop the rest.
      */
     private static void sendUnsent(
             MinecraftServer server, TransmissionData data, Charter charter, ServerPlayer player, int filed) {
