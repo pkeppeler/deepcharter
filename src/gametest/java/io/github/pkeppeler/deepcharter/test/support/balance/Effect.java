@@ -6,8 +6,12 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * What one upgrade changes about what a pod can do (#2316), over a whole layer.
@@ -74,6 +78,24 @@ record Effect(double haul, double reach, double survive) {
     }
 
     /**
+     * What {@link #stated} covers, by name: a thing with all its tiers stated without a tier ({@code scanner}), one
+     * tier alone with it ({@code coolant 3}).
+     */
+    static List<String> allStated() {
+        Map<String, List<Buy>> things =
+                Buy.all().stream().collect(Collectors.groupingBy(buy -> buy.id().replaceFirst(" \\d+$", "")));
+        return things.entrySet().stream()
+                .flatMap(thing ->
+                        thing.getValue().stream().allMatch(buy -> stated(buy).isPresent())
+                                ? Stream.of(thing.getKey())
+                                : thing.getValue().stream()
+                                        .filter(buy -> stated(buy).isPresent())
+                                        .map(Buy::id))
+                .sorted()
+                .toList();
+    }
+
+    /**
      * What a track gives that the model cannot put a number on, in words; empty for one that it measures. A better
      * tier of these counts as a payoff because its own number is better, and the report says that it is not measured.
      */
@@ -103,6 +125,11 @@ record Effect(double haul, double reach, double survive) {
                     case SPOIL_HOPPER -> Optional.of("slag brick");
                     // It patches a hull for the crust, and no dive here crosses one.
                     case BRACE -> Optional.of("the breach crust");
+                    // It drills crystal slower so that less of it is heard. The model's pilot waits a Listener out in
+                    // silence either way, and what it reads as safety is only the rock a slower drill never meets.
+                    case DAMPED_HEAD -> Optional.of("quiet");
+                    // It stuns what comes for somebody else, and the model's pilot flies alone.
+                    case SONAR_BURST -> Optional.of("a crew's safety");
                     case DRILL,
                             HULL,
                             ENGINE,
@@ -110,6 +137,7 @@ record Effect(double haul, double reach, double survive) {
                             RADIATOR,
                             CARGO_BAY,
                             BRICK_RACK,
+                            BRICK_PRESS,
                             LINER,
                             SOUNDER,
                             HEAT_SHIELD,

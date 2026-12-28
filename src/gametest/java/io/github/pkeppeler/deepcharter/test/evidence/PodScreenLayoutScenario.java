@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
+import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -49,6 +50,7 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                 narrowStills(context, pod, 320);
                 if (type == PodRegistry.BADGER) {
                     narrowStills(context, pod, 400);
+                    scrolledStills(context, screen, pod);
                 }
                 if (type == PodRegistry.POD) {
                     messageLine(context, singleplayer, screen, id);
@@ -60,6 +62,22 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                         .runOnServer(server -> podOnServer(server, id).discard());
             }
         }
+    }
+
+    /** The rows of parts turned to the last (#928), at the default window and at 320 x 240. */
+    private void scrolledStills(ClientGameTestContext context, PodScreen screen, String pod) {
+        SlotClicks.hover(
+                context,
+                screen,
+                context.computeOnClient(client -> screen.getMenu().partSlot(ComponentTrack.DRILL)));
+        RealInput.scroll(context, -1);
+        context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+        still(context, pod + "-last-parts");
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(20);
+        resizedStill(context, pod + "-last-parts-320x240");
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(10);
     }
 
     /** A still in each view at a 240 high GUI {@code width} wide, and back to the default window. */

@@ -102,8 +102,10 @@ final class Digging {
      * @param wrecked    the share that ended in a wreck
      * @param spare      the share of the tank left on landing, on average
      * @param harm       hull points that the rock takes from a dive, on average
+     * @param stores     what the spoil and the slag bricks aboard weigh, on average
      */
-    record Work(double dives, double minutes, double dollars, double wrecked, double spare, double harm) {
+    record Work(
+            double dives, double minutes, double dollars, double wrecked, double spare, double harm, double stores) {
         /** What comes of {@code dives}, dug {@link #STARTS} times over. */
         private static Work of(List<Dive> dives) {
             return new Work(
@@ -112,7 +114,8 @@ final class Digging {
                     dives.stream().mapToDouble(Dive::net).sum() / STARTS,
                     dives.stream().mapToDouble(Dive::wreck).average().orElseThrow(),
                     dives.stream().mapToDouble(Dive::spare).average().orElseThrow(),
-                    dives.stream().mapToDouble(Dive::harm).average().orElseThrow());
+                    dives.stream().mapToDouble(Dive::harm).average().orElseThrow(),
+                    dives.stream().mapToDouble(Dive::stores).average().orElseThrow());
         }
 
         double dollarsAMinute() {

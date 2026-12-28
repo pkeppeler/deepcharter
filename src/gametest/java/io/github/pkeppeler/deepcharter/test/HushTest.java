@@ -34,6 +34,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstPayload;
 import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
@@ -275,7 +276,10 @@ public class HushTest {
                 });
     }
 
-    /** A pod it holds is pinned and loses hull; a pilot who takes their hands off is let go, and a wreck is left be. */
+    /**
+     * A pod it holds is pinned and loses hull; a pilot who takes their hands off is let go, and a wreck is left be.
+     * What a sonar burst has to say meanwhile (#928) goes to the chat, clear of the line that says how to get free.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void aHeldPodIsPinnedUntilItsPilotLetsGo(GameTestHelper helper) {
         MockPlayer[] pilot = {null};
@@ -305,6 +309,9 @@ public class HushTest {
                     int since = arena.ticks() - heldAt[0];
                     if (since < 80) {
                         pilot[0].setInput(RIGHT);
+                        if (since == 40) {
+                            pilot[0].send(new SonarBurstPayload());
+                        }
                         expect(helper, Hush.isHeld(pod[0]), "a pod that strains stays held");
                     } else if (since == 80) {
                         expect(
@@ -322,6 +329,14 @@ public class HushTest {
                         pilot[0].releaseInput();
                     } else if (!Hush.isHeld(pod[0])) {
                         expect(helper, told(pilot[0], "hush_holds_pod"), "the pilot is told how to get free");
+                        String refused = translated("deepcharter.pod.sonar.not_navigator");
+                        expect(
+                                helper,
+                                !onActionBar(pilot[0], refused)
+                                        && pilot[0].chatMessages().stream()
+                                                .anyMatch(
+                                                        line -> line.getString().equals(refused)),
+                                "the burst's answer goes to the chat while the pod is held, not over that line");
                         arena.succeed();
                     }
                     expect(helper, since < 400, "a silent pod should be let go");
@@ -1007,7 +1022,8 @@ public class HushTest {
                 }
                 expect(helper, since < began + 80, "the red line comes");
             } else if (covering != null && covering.isOver(helper, step, person, since, crushed, onFoot.line)) {
-                // The last strand, while the cutter is held.
+                // One who is not held cuts a strand and reads the count; the held cutter then parts the last.
+                cutStrand(arena, watcher());
                 PodGrowth.set(arena.badger(), new PodGrowth.State(1, true));
                 person.player().attack(arena.badger());
                 arena.decoy(8, 0, DOWN_TICKS);
@@ -1035,7 +1051,18 @@ public class HushTest {
                                 .anyMatch(m -> m.getString().equals(free)),
                         "the last strand's line is in chat, the held cutter reads %s",
                         person.chatMessages());
-                expect(helper, !onActionBar(person, free), "and not on the action bar, where a grip would cover it");
+                expect(helper, !onActionBar(person, free), "and not on the action bar, which keeps the way out");
+                expect(
+                        helper,
+                        watcher().chatMessages().stream()
+                                .anyMatch(m -> m.getString().equals(free)),
+                        "one who is not held has it in chat too, they read %s",
+                        watcher().chatMessages());
+                expect(
+                        helper,
+                        lastRead(watcher()).equals(free),
+                        "and on the action bar, over the strand count: %s",
+                        lastRead(watcher()));
             }
             if (covering == null) {
                 if (told(person, "hush_smothers")) {
@@ -1442,7 +1469,7 @@ public class HushTest {
 
     /** A charge that goes off at {@code at}, without the rock it would break. */
     private static void blast(HushArena arena, Vec3 at) {
-        PodCharge.BLASTED.invoker().onBlasted(arena.level(), new AABB(at, at).inflate(1));
+        PodCharge.BLASTED.invoker().onBlasted(arena.level(), new AABB(at, at).inflate(1), false);
     }
 
     /** The charter whose pod tows the Badger out is done with it, though the tower was out of the Quiet first. */

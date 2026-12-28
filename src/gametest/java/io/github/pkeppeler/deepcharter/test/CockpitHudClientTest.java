@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -315,6 +316,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "coolant_low",
                         "coolant_priming",
                         "drifter_alarm",
+                        "lattice_alarm",
                         "soot_limp",
                         "undertow_stirs",
                         "undertow_drifts",
@@ -1686,6 +1688,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("glaze_holding", 12),
                 line("glaze_spent"),
                 line("drifter_alarm", alarmSeconds),
+                line("lattice_alarm", alarmSeconds),
                 line("soot_limp"),
                 line("undertow_stirs", 10),
                 line("undertow_drifts", 3),
@@ -1763,6 +1766,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         // ring are fitted alone.
         cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
         cases.add(rowsOf(head, List.of(line("lining_ring", PodLining.rackSize(0)))));
+        // The brick press never works while the pod lines (#2508).
+        int batch = PodPressTuning.DEFAULT.batch();
+        cases.add(rowsOf(head, List.of(line("pressing", batch - 1, batch))));
         cases.add(rowsOf(
                 head,
                 Stream.concat(

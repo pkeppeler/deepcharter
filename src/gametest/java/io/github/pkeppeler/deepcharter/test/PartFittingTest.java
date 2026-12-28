@@ -638,6 +638,7 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.LIGHTS, 125L),
                 Map.entry(ComponentTrack.SPOIL_HOPPER, 100L),
                 Map.entry(ComponentTrack.BRICK_RACK, 600L),
+                Map.entry(ComponentTrack.BRICK_PRESS, 1000L),
                 Map.entry(ComponentTrack.LINER, 900L),
                 Map.entry(ComponentTrack.SOUNDER, 800L),
                 Map.entry(ComponentTrack.BRACE, 400L),
@@ -653,7 +654,9 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.MAP_ABOVE, 750L),
                 Map.entry(ComponentTrack.MAP_OUTLINES, 1000L),
                 Map.entry(ComponentTrack.MAP_CREW, 2500L),
-                Map.entry(ComponentTrack.MAP_XRAY, 50_000L));
+                Map.entry(ComponentTrack.MAP_XRAY, 50_000L),
+                Map.entry(ComponentTrack.DAMPED_HEAD, 24_000L),
+                Map.entry(ComponentTrack.SONAR_BURST, 16_000L));
         Map<ComponentTrack, Long> tierTwo = Map.ofEntries(
                 Map.entry(ComponentTrack.DRILL, 1300L),
                 Map.entry(ComponentTrack.HULL, 1000L),

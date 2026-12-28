@@ -141,7 +141,7 @@ public final class Hush {
         PodListening.VOICES.register(level -> FIGHTS.values().stream()
                 .flatMap(fight -> fight.voice(level).stream())
                 .toList());
-        PodCharge.BLASTED.register(Hush::blasted);
+        PodCharge.BLASTED.register((level, volume, gas) -> blasted(level, volume));
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> strike(player, entity));
         OreEncumbrance.EXTRA_MASS.register(
                 person -> isHeld(person) ? HushTuning.DEFAULT.hold().loadMass() : 0f);
@@ -281,12 +281,18 @@ public final class Hush {
         if (parts) {
             for (ServerPlayer player : HushFight.crowd(level, badger)) {
                 if (standing > 0 && !isHeld(player)) {
-                    // Not to the held, whose line says how to get free; the next strand tells them the count.
+                    // Not to the held, whose line says how to get free.
                     // action-bar: creature.deepcharter.hush_strand
                     player.sendOverlayMessage(Component.translatable("creature.deepcharter.hush_strand", standing));
                 } else if (standing == 0) {
-                    // The next step, said once, by a cut that brings the Hush down: a grip's line would cover it.
-                    player.sendSystemMessage(Component.translatable("creature.deepcharter.hush_free"));
+                    // The next step, said once, by a cut that brings the Hush down: in chat too, as a grip's line
+                    // would cover it. On the bar of whoever is not held, it takes the place of the count.
+                    Component free = Component.translatable("creature.deepcharter.hush_free");
+                    player.sendSystemMessage(free);
+                    if (!isHeld(player)) {
+                        // action-bar: creature.deepcharter.hush_free
+                        player.sendOverlayMessage(free);
+                    }
                 }
             }
         }

@@ -39,3 +39,7 @@ status: accepted
 ## Amendment (2026-12-26, #2443)
 
 The timbering of the layers' structures is our own building wood now: `salvage_timber`, `timber_beam` and `timber_post`, all in `burst_breaks`, because what players build with breaks alike. So the closed set no longer keeps a structure's boards by itself. The depth rating does: a burst eats only what the depth does not hold, layers 1 and 2 ask no rating, and every timbered structure stands there. A drifter can reach them, up the Kells' shaft from layer 3, and breaks nothing. `LayerStructuresTest` lets a burst off in that shaft and fails if a structure is ever placed in a layer that asks a rating.
+
+## Amendment (2026-12-27, #928)
+
+The Lattice listens too, so noise counts there, and only a running machine does: a pad and a parked pod's engine do not ring crystal. It is a ring for the Listeners (`Rings.Cause.MACHINE`, 24 blocks) and a draw for away settling. Damped crystal is built: `deepcharter:damped_crystal` is felt's rule and felt's code, but rated for the Lattice, so there a shell and its curtain can be one block.

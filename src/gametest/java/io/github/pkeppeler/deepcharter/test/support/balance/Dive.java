@@ -52,6 +52,7 @@ import org.jspecify.annotations.Nullable;
  * @param wreck     the chance that it ended in a wreck
  * @param limpets   limpets that come to a dive that nothing cuts short
  * @param harm      hull points that the rock takes on average from a dive that nothing cuts short
+ * @param stores    what the spoil and the slag bricks aboard weigh on average while it digs
  */
 public record Dive(
         double seconds,
@@ -68,7 +69,8 @@ public record Dive(
         double cutShort,
         double wreck,
         double limpets,
-        double harm) {
+        double harm,
+        double stores) {
     private static final double TICKS_PER_SECOND = 20;
 
     /** What sends a pilot home. */
@@ -218,6 +220,8 @@ public record Dive(
                         / TICKS_PER_SECOND;
                 more = bored;
             }
+            double plainHead = drill;
+            drill = hazards.drilling(zone, drill);
             double spoil = waste
                     * (fromWall
                             ? zone.slabsPerOre() * chassis.boreWidth() * chassis.boreHeight()
@@ -236,6 +240,7 @@ public record Dive(
             double part = full == null ? 1 : room.most(stats, step);
             litres += part * step.litres();
             work += part * (fly + drill);
+            hazards.carry(part * (fly + drill));
             ores += part * more.ores();
             gross += part * more.value();
             mass += part * more.mass();
@@ -248,6 +253,7 @@ public record Dive(
                 inSight += part * zone.wallPerRow() / pilot.get(Assumption.SEEN_PER_TAKEN);
                 hazards.row(zone, depth, part);
             }
+            hazards.press();
             double pause = hazards.takePause();
             work += pause;
             litres += pause * stats.idleLitresPerSecond();
@@ -258,6 +264,9 @@ public record Dive(
                 work += limpets * each.seconds();
                 litres += limpets * each.litres();
             }
+            Hazards.Shedding quiet = hazards.listeners(zone, part * plainHead);
+            work += quiet.seconds();
+            litres += quiet.litres();
             HullChance.Leaving hurt = hazards.hull().turnBack(turnBack);
             double lost = hazards.hull().takeWrecked();
             if (hurt.share() + lost > 0) {
@@ -299,7 +308,8 @@ public record Dive(
                 cutShort,
                 wreck,
                 sealed,
-                hazards.harm());
+                hazards.harm(),
+                hazards.stores());
     }
 
     /** What an ore off a wall or a row bored puts in the hold, on average, and what it sells for. */

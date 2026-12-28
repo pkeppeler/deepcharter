@@ -193,6 +193,7 @@ public final class UpgradeTerminal {
                     LIGHTS,
                     SPOIL_HOPPER,
                     BRICK_RACK,
+                    BRICK_PRESS,
                     LINER,
                     SOUNDER,
                     BRACE,
@@ -208,7 +209,9 @@ public final class UpgradeTerminal {
                     MAP_ABOVE,
                     MAP_OUTLINES,
                     MAP_CREW,
-                    MAP_XRAY -> {}
+                    MAP_XRAY,
+                    DAMPED_HEAD,
+                    SONAR_BURST -> {}
         }
     }
 

@@ -39,6 +39,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.StageFile;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -515,6 +516,14 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /** What the model states and does not measure is what {@code balance/limits.txt} lists, no more and no less. */
+    @GameTest
+    public void whatIsStatedIsWhatTheUserLetStand(GameTestHelper helper) {
+        List<String> problems = Questions.statedAndNotListed();
+        expect(helper, problems.isEmpty(), "what is stated:\n  %s", String.join("\n  ", problems));
+        helper.succeed();
+    }
+
     /** Pace, payoff and stakes (#2316) hold, but for what {@code balance/limits.txt} says that #2267 mends. */
     @GameTest
     public void theHardQuestionsHoldButForWhatTheReworkMends(GameTestHelper helper) {
@@ -561,6 +570,38 @@ public class BalanceModelTest {
                         "in %s with radiator %s limpets cost %s of a minute's pay",
                         zone,
                         radiator,
+                        share);
+            });
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Listeners (#928) cost a dive in the Lattice a little of its time: always something under a plain head and never a
+     * tenth of a minute's pay, each against the same pod in a Lattice that has none. Under a damped head none wakes in
+     * the Halls, so there it is nothing at all.
+     */
+    @GameTest
+    public void listenersCostADiveInTheLatticeALittle(GameTestHelper helper) {
+        for (boolean damped : new boolean[] {false, true}) {
+            Map<String, Dive> clean = Dives.inCrystal(damped, false);
+            Dives.inCrystal(damped, true).forEach((zone, dive) -> {
+                Dive before = Objects.requireNonNull(clean.get(zone), zone);
+                double share = 1 - (dive.net() / dive.seconds()) / (before.net() / before.seconds());
+                LOGGER.info(
+                        "[balance] listeners, {}, damped {}: {} s a dive of {} s and ${}, {}% of a minute's pay",
+                        zone,
+                        damped,
+                        String.format("%.1f", dive.seconds() - before.seconds()),
+                        Math.round(before.seconds()),
+                        Math.round(before.net()),
+                        String.format("%.2f", share * 100));
+                expect(
+                        helper,
+                        (damped ? share >= 0 : share > 0) && share < 0.1,
+                        "in %s with a damped head %s, Listeners cost %s of a minute's pay",
+                        zone,
+                        damped,
                         share);
             });
         }
@@ -682,6 +723,24 @@ public class BalanceModelTest {
                     "with a rack of tier %s a hull lasts through %.1f%% more harm than on a pod as heavy with the tier"
                             + " below: 5%% at least",
                     tier,
+                    survive * 100);
+        }
+        helper.succeed();
+    }
+
+    /** #2508: the press is worth its price to a pilot who carries bricks too, which a larger rack is not. */
+    @GameTest
+    public void aBrickPressPaysForAPilotWhoCarriesBricks(GameTestHelper helper) {
+        Questions questions = new Questions(WhatIf.AS_IT_IS);
+        for (int packed : new int[] {0, 24, 64}) {
+            Map<String, String> effects = new LinkedHashMap<>();
+            double survive = questions.survivesWithPress(packed, effects);
+            LOGGER.info("[balance] a brick press beside {} bricks in the pack: {}", packed, effects);
+            expect(
+                    helper,
+                    !Questions.isMiss(survive, 0.05),
+                    "with %s bricks in the pack a press lets a hull last through %.1f%% more harm: 5%% at least",
+                    packed,
                     survive * 100);
         }
         helper.succeed();

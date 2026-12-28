@@ -296,6 +296,36 @@ public final class Questions {
         return best;
     }
 
+    /**
+     * What a brick press (#2508) does for a pilot who fills the rack and carries {@code packed} bricks more, in each
+     * layer and with each part that burns them. The pod without one is made as heavy as the press makes the other, by
+     * what the spoil and bricks aboard weigh on average: a heavy pod turns home sooner ({@link #rackBricksSurvive}).
+     *
+     * @param words takes what it does in each case, for the log
+     * @return the most it adds to the harm that the hull takes, as a share
+     */
+    public double survivesWithPress(int packed, Map<String, String> words) {
+        double best = 0;
+        for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
+            RealPods.Fit pod = Dives.bestPod(layer).with(ComponentTrack.SPOIL_HOPPER, 1);
+            for (ComponentTrack use : Buy.USE_BRICK) {
+                int tier = Math.min(use.maxTier(), pod.chassis().tierCap());
+                RealPods.Fit burns = pod.with(use, tier);
+                Digging.Ground ground = ground(layer);
+                RealPods.Fit without = burns.carrying(packed);
+                RealPods.Fit with = burns.with(ComponentTrack.BRICK_PRESS, 1).carrying(packed);
+                double heavier = Digging.wholeLayer(with, ground).stores()
+                        - Digging.wholeLayer(without, ground).stores();
+                Effect effect = Effect.of(without.laden((float) Math.max(0, heavier)), with, ground);
+                words.put(
+                        "layer %d, %s %d".formatted(layer, use.id(), tier),
+                        "%s, %.1f heavier".formatted(effect.words(), heavier));
+                best = Math.max(best, effect.survive());
+            }
+        }
+        return best;
+    }
+
     /** True for an upgrade whose most is under {@code least}, and for one that does nothing, whatever the range. */
     public static boolean isMiss(double most, double least) {
         return most < Math.max(least, NOTHING);
@@ -514,6 +544,26 @@ public final class Questions {
         known.keySet().stream()
                 .filter(what -> !misses.containsKey(what))
                 .forEach(what -> problems.add(what + ": it holds now, so take its line out of balance/limits.txt"));
+        return problems;
+    }
+
+    /**
+     * Where what the model states and does not measure is not what {@code balance/limits.txt} lists: nothing holds such
+     * a thing to {@code payoff_least}, so one more takes the user's word.
+     */
+    public static List<String> statedAndNotListed() {
+        List<String> listed = Limits.stated();
+        List<String> stated = Effect.allStated();
+        List<String> problems = new ArrayList<>();
+        stated.stream()
+                .filter(what -> !listed.contains(what))
+                .forEach(what ->
+                        problems.add(what + " is stated and not measured, and balance/limits.txt has no 'stated " + what
+                                + "' line: measure it, or ask the user"));
+        listed.stream()
+                .filter(what -> !stated.contains(what))
+                .forEach(what -> problems.add("balance/limits.txt lists '" + what
+                        + "' as stated, and the model does not: take the line out"));
         return problems;
     }
 

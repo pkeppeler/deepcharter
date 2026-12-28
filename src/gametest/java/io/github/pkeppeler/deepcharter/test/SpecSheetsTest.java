@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
@@ -33,10 +34,12 @@ import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
+import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
@@ -761,6 +764,7 @@ public class SpecSheetsTest {
                         List.of(Integer.toString(
                                 PodLinerTuning.DEFAULT.tier(fitted).ringEverySlabs()));
                     case BRICK_RACK -> List.of(Integer.toString(PodLining.rackSize(pod)));
+                    case BRICK_PRESS -> List.of(Integer.toString(PodPressTuning.DEFAULT.batch()));
                     case SOUNDER ->
                         List.of(Integer.toString(
                                 PodSounderTuning.DEFAULT.tier(fitted).slabsBelow()));
@@ -782,6 +786,9 @@ public class SpecSheetsTest {
                                 PodStrongbox.readable(pod).orElseThrow().slots().size()));
                     // The listener fitted earlier in this loop stays: the sensor's figure is how far it hears.
                     case FOSSIL_SENSOR -> List.of(Integer.toString(PodListening.range(pod)));
+                    case DAMPED_HEAD ->
+                        List.of(figure((float) ListenerTuning.DEFAULT.ringing().damped()));
+                    case SONAR_BURST -> List.of(Integer.toString(SonarBurstTuning.DEFAULT.stunBlocks()));
                     case RETURN_GAUGE ->
                         List.of(figure(
                                 fitted >= 2 ? FuelTuning.DEFAULT.returnGauge().chimeHeadroom() * 100f : 0f));

@@ -29,6 +29,8 @@ public enum ComponentTrack implements StringRepresentable {
     SPOIL_HOPPER("spoil_hopper", 1),
     /** The slag brick rack (#2311): every pod has the stock one, and a tier holds more ({@code PodLining.rackSize}). */
     BRICK_RACK("brick_rack", 1),
+    /** The brick press (#2508), worked by hand aboard: it presses the hopper's spoil ({@code PodPress}). */
+    BRICK_PRESS("brick_press", 1),
     LINER("liner", 2),
     SOUNDER("sounder", 2),
     BRACE("brace", 1),
@@ -72,7 +74,14 @@ public enum ComponentTrack implements StringRepresentable {
      */
     MAP_CREW("map_crew", 1),
     /** The explored mine in 3D, a toggle in the large view (#2292). It works over {@link #MAP_ABOVE}. */
-    MAP_XRAY("map_xray", 1);
+    MAP_XRAY("map_xray", 1),
+    /**
+     * The damped drill head (#928, {@code DampedHead}): the Lattice's crystal rings less under it and takes
+     * 1.5 times as long. It does nothing in other rock, so it goes on over any drill.
+     */
+    DAMPED_HEAD("damped_head", 1),
+    /** The navigator's sonar burst (#928, {@code PodSonarBurst}): the ping key held. */
+    SONAR_BURST("sonar_burst", 1);
 
     public static final Codec<ComponentTrack> CODEC = StringRepresentable.fromEnum(ComponentTrack::values);
     public static final StreamCodec<ByteBuf, ComponentTrack> STREAM_CODEC =
@@ -116,6 +125,7 @@ public enum ComponentTrack implements StringRepresentable {
                     LIGHTS,
                     SPOIL_HOPPER,
                     BRICK_RACK,
+                    BRICK_PRESS,
                     LINER,
                     SOUNDER,
                     BRACE,
@@ -129,18 +139,30 @@ public enum ComponentTrack implements StringRepresentable {
                     MAP_ABOVE,
                     MAP_OUTLINES,
                     MAP_CREW,
-                    MAP_XRAY -> Source.SOLD;
+                    MAP_XRAY,
+                    DAMPED_HEAD,
+                    SONAR_BURST -> Source.SOLD;
         };
     }
 
     /**
      * True when the track has a unit item, fitted by use ({@link PartUnits}): a deep crate's, a find set's, or one a
-     * player holds from before tier 1 was sold (#2195). The brick rack, the passive listener, the return gauge and
-     * the map parts never had one.
+     * player holds from before tier 1 was sold (#2195). The brick rack and press, the passive listener, the return
+     * gauge, the map parts and layer 5's two never had one.
      */
     public boolean hasUnit() {
         return switch (this) {
-            case BRICK_RACK, LISTENER, RETURN_GAUGE, MAP_MEMORY, MAP_ABOVE, MAP_OUTLINES, MAP_CREW, MAP_XRAY -> false;
+            case BRICK_RACK,
+                    BRICK_PRESS,
+                    LISTENER,
+                    RETURN_GAUGE,
+                    MAP_MEMORY,
+                    MAP_ABOVE,
+                    MAP_OUTLINES,
+                    MAP_CREW,
+                    MAP_XRAY,
+                    DAMPED_HEAD,
+                    SONAR_BURST -> false;
             case DRILL,
                     HULL,
                     ENGINE,
@@ -168,6 +190,7 @@ public enum ComponentTrack implements StringRepresentable {
             case MAP_ABOVE -> Optional.of(MAP_MEMORY);
             case MAP_OUTLINES, MAP_XRAY -> Optional.of(MAP_ABOVE);
             case MAP_CREW -> Optional.of(MAP_OUTLINES);
+            case BRICK_PRESS -> Optional.of(SPOIL_HOPPER);
             case DRILL,
                     HULL,
                     ENGINE,
@@ -189,16 +212,18 @@ public enum ComponentTrack implements StringRepresentable {
                     STRONGBOX,
                     FOSSIL_SENSOR,
                     RETURN_GAUGE,
-                    MAP_MEMORY -> Optional.empty();
+                    MAP_MEMORY,
+                    DAMPED_HEAD,
+                    SONAR_BURST -> Optional.empty();
         };
     }
 
     /**
-     * True for a navigator's part, which needs a navigator seat: the passive listener (#1028) and the fossil sensor
-     * that shows what it hears (#1878).
+     * True for a navigator's part, which needs a navigator seat: the passive listener (#1028), the fossil sensor
+     * that shows what it hears (#1878) and the sonar burst (#928).
      */
     public boolean navigators() {
-        return this == LISTENER || this == FOSSIL_SENSOR;
+        return this == LISTENER || this == FOSSIL_SENSOR || this == SONAR_BURST;
     }
 
     /** The best tier a part of this track comes in. */
