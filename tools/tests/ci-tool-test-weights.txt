@@ -40,6 +40,7 @@ test_cost_pair.py 1
 test_cost_paths.py 1
 test_cost_reach.py 2
 test_crate_models.py 1
+test_crawler_looks.py 5
 test_creature_sounds.py 5
 test_densestone_name.py 1
 test_diff_stills.py 1
