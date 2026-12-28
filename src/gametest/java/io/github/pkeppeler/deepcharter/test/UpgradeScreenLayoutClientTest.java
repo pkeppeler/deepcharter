@@ -28,8 +28,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
 
 /**
  * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240)
@@ -94,7 +96,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             // The longest rows (#1661, #1672): a Prospector holding tier 2 of every track it can, so each track's next
             // row names its price, the part it trades in and its credit, and the engine's its lift too; then the same
             // at the smallest GUI.
-            singleplayer.getServer().runOnServer(server -> {
+            int prospectorId = singleplayer.getServer().computeOnServer(server -> {
                 PodEntity mole = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
                 CharterId charter =
                         PodComponents.registration(mole).orElseThrow().owner();
@@ -107,6 +109,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     PodComponents.install(
                             prospector, ComponentItems.mint(server, track, Math.min(2, track.maxTier()), charter));
                 }
+                return prospector.getId();
             });
             for (int[] size : new int[][] {{WIDTH, HEIGHT}, {NARROW, HEIGHT}}) {
                 context.setScreen(() -> null);
@@ -131,10 +134,70 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     context.clickScreenButton(name + "  T" + Math.min(2, track.maxTier()));
                     ClientWait.until(context, "the track " + track.id(), client -> UpgradeShown.isChosen(held, track));
                     context.runOnClient(client -> checkLayout(held, track));
+                    if (track == ComponentTrack.DRILL) {
+                        require(
+                                !context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                                "a Prospector, two tiers short of the drill for it, is told of hornfels");
+                    }
                 }
             }
+            int badgerId =
+                    isToldWhatTheTierFiveDrillIsFor(context, singleplayer, scene, prospectorId, PodRegistry.BADGER, 4);
+            isToldWhatTheTierFiveDrillIsFor(context, singleplayer, scene, badgerId, PodRegistry.HAULER, 5);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #2563: a pod that takes the drill hornfels asks for, or stops one tier short of it, reads about it, and the note
+     * fits at both sizes. Parks a new {@code type} in the place of the pod {@code parked} and answers its id.
+     */
+    private static int isToldWhatTheTierFiveDrillIsFor(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            UpgradeTerminalClientTest.Scene scene,
+            int parked,
+            EntityType<PodEntity> type,
+            int cap) {
+        int id = singleplayer.getServer().computeOnServer(server -> {
+            PodEntity last = TestEntities.require(server.overworld(), parked, PodEntity.class);
+            CharterId charter = PodComponents.registration(last).orElseThrow().owner();
+            PodEntity next = TestEntities.create(type, server.overworld());
+            next.setPos(last.position());
+            last.discard();
+            server.overworld().addFreshEntity(next);
+            PodComponents.register(next, charter);
+            PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.DRILL, 4, charter));
+            return next.getId();
+        });
+        for (int width : new int[] {WIDTH, NARROW}) {
+            context.setScreen(() -> null);
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
+            ClientWait.screen(context, UpgradeScreen.class);
+            UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+            ClientWait.until(
+                    context,
+                    "the cap " + cap + " in the view",
+                    client -> screen.upgrade()
+                            .flatMap(view -> view.pod())
+                            .map(pod -> pod.cap() == cap)
+                            .orElse(false));
+            context.runOnClient(client -> screen.resize(width, HEIGHT));
+            context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.DRILL));
+            context.clickScreenButton("DRILL  T4");
+            ClientWait.until(context, "the drill track", client -> UpgradeShown.isChosen(screen, ComponentTrack.DRILL));
+            context.runOnClient(client -> checkLayout(screen, ComponentTrack.DRILL));
+            require(
+                    context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                    "the drill page of a pod with cap " + cap + " does not say what the tier 5 drill is for, " + width
+                            + " wide");
+        }
+        return id;
+    }
+
+    private static boolean namesHornfels(Minecraft client) {
+        return DrawnText.of(ClientSession.screen(client, UpgradeScreen.class)).stream()
+                .anyMatch(line -> line.text().contains("HORNFELS"));
     }
 
     /** The list scrolls to its ends with the wheel: the first track leaves the screen when the last one comes in, and the hint says which tracks are shown. */

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.layer.RockTint;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -223,9 +224,10 @@ final class ScannerMap {
 
     /**
      * A cell of the explored map (#2264) as this map draws one, {@code pixels} square, but for its rock grain: the
-     * block's texture at the tint of the height {@code y}, or a flat mark where a cell is too small for a texture.
+     * block's texture at the tint of the height {@code y} and with the look {@code zone} of layer 5, or a flat mark
+     * where a cell is too small for a texture.
      */
-    static int[] drawn(ScannerLook look, Cell found, BlockState state, int y, int pixels) {
+    static int[] drawn(ScannerLook look, Cell found, BlockState state, LatticeLook zone, int y, int pixels) {
         readTilesFrom(Minecraft.getInstance().getModelManager().getBlockStateModelSet());
         boolean small = pixels < look.oreMarkBelowPixels();
         int[] cell = new int[pixels * pixels];
@@ -233,7 +235,7 @@ final class ScannerMap {
         Optional<int[]> tile = flat.isPresent()
                 ? Optional.empty()
                 : tile(
-                        ScannerSprites.of(found, state),
+                        ScannerSprites.of(found, state, zone),
                         pixels,
                         look.airColor(),
                         ScannerTint.quantise(RockTint.of(state, y)));

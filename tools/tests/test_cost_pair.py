@@ -1,6 +1,7 @@
 import contextlib
 import io
 import math
+import re
 import sys
 import tempfile
 import unittest
@@ -132,6 +133,14 @@ class CostPairTest(unittest.TestCase):
         lines, over = judge(pool("a", heights_runs), pool("b", heights_runs))
         self.assertFalse(over)
         self.assertIn("at least 1.600x of the 1.837x ceiling (within)", lines[0])
+
+    def test_each_ratchet_of_the_cost_test_is_a_ceiling_of_its_figure_plus_15_percent(self):
+        source = Path(__file__).resolve().parents[2] / (
+            "src/gametest/java/io/github/pkeppeler/deepcharter/test/CampaignCostTest.java"
+        )
+        ratchets = re.findall(r"new Ratchet\(CampaignBands\.(\w+), ([\d.]+), \d+\)", source.read_text(encoding="utf-8"))
+        ceilings = {f"campaign_{band.lower()}": round(float(measured) * c.BAR, 3) for band, measured in ratchets}
+        self.assertEqual(c.CEILINGS, ceilings)
 
     def test_too_few_pairs_are_not_judged(self):
         with self.assertRaisesRegex(c.Unjudged, "8 pairs; the gate judges 10"):

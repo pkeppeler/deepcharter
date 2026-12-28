@@ -4,7 +4,8 @@ package io.github.pkeppeler.deepcharter.creature;
  * Tunables for the creature feature, read as {@code CreatureTuning.DEFAULT.thing()}.
  *
  * @param walkSpeed            the figure's movement speed attribute; 0.22 is about 2 blocks a second
- * @param litBlockLight        block light at a place at which it counts as lit: no figure appears there
+ * @param litBlockLight        block light at a place at which it counts as lit: no figure appears there (more in the
+ *                             Lattice, see {@link Lit})
  * @param senseCheckTicks      how often a figure looks for a dark pod
  * @param spawnIntervalTicks   how often each rail level looks for a rail site that needs a figure
  * @param spawnRangeBlocks     a rail site spawns a figure when a player is within this many blocks of its centre

@@ -23,9 +23,9 @@ creature.deepcharter.tower_release
 creature.deepcharter.foot_grab
 creature.deepcharter.grab
 creature.deepcharter.hush_flinches  8
-creature.deepcharter.hush_free
 creature.deepcharter.hush_get_out
 creature.deepcharter.hush_holds
+creature.deepcharter.hush_holds_breached
 creature.deepcharter.hush_holds_pod
 creature.deepcharter.hush_lets_go
 creature.deepcharter.hush_lets_go_pod
@@ -114,6 +114,7 @@ deepcharter.pod.hard_landing  180 | Left Control
 
 # Pod
 deepcharter.fuel.launch_refused
+deepcharter.pod.drill.hard_rock  5 | 7
 deepcharter.pod.drill.last_crust
 deepcharter.pod.fuse_box.empty
 deepcharter.pod.fuse_box.no_room

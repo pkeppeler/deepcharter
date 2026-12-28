@@ -1,11 +1,15 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
+import io.github.pkeppeler.deepcharter.client.layer.ZoneLookModel;
+import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -13,6 +17,7 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
@@ -32,7 +37,8 @@ import org.jspecify.annotations.Nullable;
 final class ScannerSprites {
     private static final Direction FACE = Direction.NORTH;
     /** Layers by block state for the model set they were read from; a resource reload bakes a new set, which drops them all. */
-    private static final IdentityHashMap<BlockState, List<TextureAtlasSprite>> BY_STATE = new IdentityHashMap<>();
+    private static final Map<LatticeLook, IdentityHashMap<BlockState, List<TextureAtlasSprite>>> BY_STATE =
+            new EnumMap<>(LatticeLook.class);
 
     /** The model set {@code BY_STATE} was read from; null before the first cell is drawn. */
     private static @Nullable BlockStateModelSet readFrom;
@@ -41,27 +47,29 @@ final class ScannerSprites {
 
     /** The layers for the cell {@code (ahead, up)} of {@code slice}, which holds {@code cell}; empty for open space and for a cell with no usable sprite. */
     static List<TextureAtlasSprite> of(ScanSlice slice, Cell cell, int ahead, int up) {
-        return of(cell, slice.state(ahead, up));
+        BlockState state = slice.state(ahead, up);
+        return of(cell, state, LatticeLook.of(state, BlockPos.of(slice.posLong(ahead, up))));
     }
 
-    /** The layers for a cell that holds {@code cell} and is drawn as {@code state}. */
-    static List<TextureAtlasSprite> of(Cell cell, BlockState state) {
+    /** The layers for a cell that holds {@code cell} and is drawn as {@code state}, where layer 5 has {@code look}. */
+    static List<TextureAtlasSprite> of(Cell cell, BlockState state, LatticeLook look) {
         return switch (cell) {
             case Cell.Air air -> List.of();
-            case Cell.Rock _, Cell.Ore _, Cell.FindGlint _, Cell.Find _ -> ofState(state);
+            case Cell.Rock _, Cell.Ore _, Cell.FindGlint _, Cell.Find _ -> ofState(state, look);
             case Cell.Lava lava -> lava();
             case Cell.LavaNear near -> lava();
-            case Cell.Gas gas -> ofState(HazardBlocks.GAS_POCKET.defaultBlockState());
+            case Cell.Gas gas -> ofState(HazardBlocks.GAS_POCKET.defaultBlockState(), look);
         };
     }
 
-    private static List<TextureAtlasSprite> ofState(BlockState state) {
+    private static List<TextureAtlasSprite> ofState(BlockState state, LatticeLook look) {
         BlockStateModelSet models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
         if (models != readFrom) {
             BY_STATE.clear();
             readFrom = models;
         }
-        return BY_STATE.computeIfAbsent(state, s -> layers(models.get(s)));
+        return BY_STATE.computeIfAbsent(look, any -> new IdentityHashMap<>())
+                .computeIfAbsent(state, s -> layers(ZoneLookModel.in(models.get(s), look)));
     }
 
     private static List<TextureAtlasSprite> layers(BlockStateModel model) {

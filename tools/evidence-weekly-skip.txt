@@ -18,4 +18,6 @@ m2-transmissions  still running after 300 s, over the 150 s a job has for one sc
 m3-campaign-atmosphere  still running after 300 s, over the 150 s a job has for one scenario
 drifter-sac  measured 1080 s, over the 150 s a job has for one scenario
 drifter-swell  measured 844 s, over the 150 s a job has for one scenario
+lattice-zones  measured 386 s, over the 150 s a job has for one scenario
+lattice-crew  measured 286 s, over the 150 s a job has for one scenario
 drifter-chain  measured 525 s, over the 150 s a job has for one scenario

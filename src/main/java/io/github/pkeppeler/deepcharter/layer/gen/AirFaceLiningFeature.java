@@ -4,19 +4,18 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.LatticeCrystalBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
-import java.util.BitSet;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,7 +23,6 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Lines the faces of a layer's rock that are open to its caverns (#504): every block of {@code rock} in the band of {@code layer} within
@@ -104,15 +102,21 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
 
     /** Air, or growth that leaves a cave open. */
     public static boolean isOpen(BlockState state) {
-        return state.isAir() || state.is(OPEN);
+        return state.isAir() || isGrowth(state);
+    }
+
+    /**
+     * What a feature put into a cave's open space: {@link #OPEN}, and the crystal of a spire, which unlike the same
+     * crystal in a geode's wall stands where there was air.
+     */
+    public static boolean isGrowth(BlockState state) {
+        return state.is(OPEN) || LatticeCrystalBlock.isGrown(state);
     }
 
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         Band band = LayerChain.layerBand(generator, level, layer, "An air-face lining");
         ChunkAccess chunk = level.getChunk(origin);
-        int firstX = chunk.getPos().getMinBlockX();
-        int firstZ = chunk.getPos().getMinBlockZ();
         // A level cut to part of a band (the cost test's floors, ADR 0086) holds only some of its rows. Every shipped
         // level holds whole bands, so this changes nothing there.
         int low = Math.max(band.minY(), chunk.getMinY());
@@ -120,13 +124,13 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
         if (low > high) {
             return false;
         }
-        BlockState lined = lining.defaultBlockState();
         int sealReach = depth + SEAL_MARGIN;
         if (rock == lining) {
             return sealOnly(level, chunk, low, high, sealReach);
         }
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        OpenCells open = OpenCells.read(level, chunk, low, high, sealReach);
+        BlockState lined = lining.defaultBlockState();
+        ChunkWrites writes = new ChunkWrites(chunk);
+        OpenCells open = OpenCells.map(level, chunk, low, high, sealReach);
         boolean placed = false;
         for (int index = chunk.getSectionIndex(low); index <= chunk.getSectionIndex(high); index++) {
             LevelChunkSection section = chunk.getSection(index);
@@ -143,11 +147,10 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
                             continue;
                         }
                         if (open.near(x, y, z, depth)) {
-                            chunk.setBlockState(pos.set(firstX + x, y, firstZ + z), lined, Block.UPDATE_CLIENTS);
+                            writes.set(section, x, y, z, lined);
                             placed = true;
                         } else if (seal && open.near(x, y, z, sealReach)) {
-                            chunk.setBlockState(
-                                    pos.set(firstX + x, y, firstZ + z), rock.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            writes.set(section, x, y, z, rock.defaultBlockState());
                             placed = true;
                         }
                     }
@@ -158,59 +161,46 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
     }
 
     /**
-     * The lining of a rock as itself (layer 4's, #2162), which changes no rock: each seal within {@code reach} blocks
-     * of an open cell, straight along an axis, becomes the rock. It reads each seal's own cells, those the open-cell
-     * map would hold for it, and no other, since a flooded band is mostly open and holds few seals; the result is the
-     * map's.
+     * The lining of a rock as itself, which changes no rock: each seal within {@code reach} blocks of an open cell
+     * becomes the rock. It finds the chunk's seals first, since how many there are decides how their cells are read
+     * ({@link OpenCells#forSeals}). A sealed cell was closed and stays closed, so the order does not matter.
      */
     private boolean sealOnly(WorldGenLevel level, ChunkAccess chunk, int low, int high, int reach) {
-        BlockState sealed = rock.defaultBlockState();
-        int firstX = chunk.getPos().getMinBlockX();
-        int firstZ = chunk.getPos().getMinBlockZ();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        BlockPos.MutableBlockPos near = new BlockPos.MutableBlockPos();
-        boolean placed = false;
+        IntArrayList found = new IntArrayList();
         for (int index = chunk.getSectionIndex(low); index <= chunk.getSectionIndex(high); index++) {
             LevelChunkSection section = chunk.getSection(index);
-            if (!section.maybeHas(this::seals)) {
+            if (section.hasOnlyAir() || !section.maybeHas(this::seals)) {
                 continue;
             }
             int sectionY = chunk.getSectionYFromSectionIndex(index) << 4;
             for (int y = Math.max(low, sectionY); y <= Math.min(high, sectionY + 15); y++) {
                 for (int x = 0; x < 16; x++) {
                     for (int z = 0; z < 16; z++) {
-                        if (seals(section.getBlockState(x, y & 15, z))
-                                && openWithin(level, chunk, pos.set(firstX + x, y, firstZ + z), reach, near)) {
-                            chunk.setBlockState(pos, sealed, Block.UPDATE_CLIENTS);
-                            placed = true;
+                        if (seals(section.getBlockState(x, y & 15, z))) {
+                            found.add((y - low) << 8 | x << 4 | z);
                         }
                     }
                 }
             }
         }
-        return placed;
-    }
-
-    /**
-     * Whether an open cell lies within {@code reach} blocks of {@code pos} along an axis: the home chunk read
-     * directly, a neighbour through the level, a cell outside the level closed, as {@link OpenCells} reads them.
-     */
-    private static boolean openWithin(
-            WorldGenLevel level, ChunkAccess chunk, BlockPos pos, int reach, BlockPos.MutableBlockPos near) {
-        for (Direction side : Direction.values()) {
-            for (int step = 1; step <= reach; step++) {
-                near.setWithOffset(pos, side.getStepX() * step, side.getStepY() * step, side.getStepZ() * step);
-                if (chunk.isOutsideBuildHeight(near.getY())) {
-                    break;
-                }
-                boolean home = (near.getX() >> 4) == chunk.getPos().x()
-                        && (near.getZ() >> 4) == chunk.getPos().z();
-                if (isOpen(home ? chunk.getBlockState(near) : level.getBlockState(near))) {
-                    return true;
-                }
+        if (found.isEmpty()) {
+            return false;
+        }
+        BlockState sealed = rock.defaultBlockState();
+        ChunkWrites writes = new ChunkWrites(chunk);
+        OpenCells open = OpenCells.forSeals(found.size(), level, chunk, low, high, reach);
+        boolean placed = false;
+        for (int i = 0; i < found.size(); i++) {
+            int cell = found.getInt(i);
+            int x = cell >> 4 & 15;
+            int y = low + (cell >> 8);
+            int z = cell & 15;
+            if (open.near(x, y, z, reach)) {
+                writes.set(x, y, z, sealed);
+                placed = true;
             }
         }
-        return false;
+        return placed;
     }
 
     /** Whether {@code state} is one of the blocks the lining seals. */
@@ -221,117 +211,5 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
             }
         }
         return false;
-    }
-
-    /**
-     * Which cells around a chunk's band are open, read once before the chunk is lined: the chunk's columns and {@code reach} columns of
-     * its neighbours, from {@code reach} rows below the band to {@code reach} rows above it. A cell outside the level is closed: only a
-     * level cut to a band's rows (the cost test's windows, ADR 0086) reads past its edge, and the campaign world it is cut from has
-     * rock there, never a cavern. Lining never opens or closes a cell (neither the lining nor the rock is open), so the cells read before
-     * it are the cells it would see.
-     */
-    private static final class OpenCells {
-        private final int reach;
-        private final int low;
-        private final int width;
-        private final int rows;
-        private final BitSet open;
-        private @Nullable BlockState lastState;
-        private boolean lastOpen;
-
-        private OpenCells(int reach, int low, int rows) {
-            this.reach = reach;
-            this.low = low;
-            this.width = 16 + 2 * reach;
-            this.rows = rows;
-            this.open = new BitSet(width * width * rows);
-        }
-
-        static OpenCells read(WorldGenLevel level, ChunkAccess chunk, int low, int high, int reach) {
-            OpenCells cells = new OpenCells(reach, low - reach, high - low + 1 + 2 * reach);
-            ChunkPos home = chunk.getPos();
-            for (int chunkX = home.x() - 1; chunkX <= home.x() + 1; chunkX++) {
-                for (int chunkZ = home.z() - 1; chunkZ <= home.z() + 1; chunkZ++) {
-                    ChunkAccess source =
-                            chunkX == home.x() && chunkZ == home.z() ? chunk : level.getChunk(chunkX, chunkZ);
-                    cells.readFrom(source, (chunkX - home.x()) * 16, (chunkZ - home.z()) * 16);
-                }
-            }
-            return cells;
-        }
-
-        /** Reads the cells of {@code source}, whose first column is {@code offsetX}, {@code offsetZ} from the home chunk's. */
-        private void readFrom(ChunkAccess source, int offsetX, int offsetZ) {
-            int fromX = Math.max(-reach, offsetX);
-            int toX = Math.min(15 + reach, offsetX + 15);
-            int fromZ = Math.max(-reach, offsetZ);
-            int toZ = Math.min(15 + reach, offsetZ + 15);
-            if (fromX > toX || fromZ > toZ) {
-                return;
-            }
-            int top = low + rows - 1;
-            int y = low;
-            while (y <= top) {
-                int sectionTop = Math.min(top, ((y >> 4) << 4) + 15);
-                int index = source.getSectionIndex(y);
-                // Outside the level a cell is closed, so its bit stays clear.
-                LevelChunkSection section =
-                        index < 0 || index >= source.getSectionsCount() ? null : source.getSection(index);
-                if (section != null && section.hasOnlyAir()) {
-                    fill(fromX, toX, fromZ, toZ, y, sectionTop);
-                } else if (section != null && section.maybeHas(AirFaceLiningFeature::isOpen)) {
-                    for (int row = y; row <= sectionTop; row++) {
-                        for (int x = fromX; x <= toX; x++) {
-                            for (int z = fromZ; z <= toZ; z++) {
-                                if (isOpenCached(section.getBlockState(x - offsetX, row & 15, z - offsetZ))) {
-                                    open.set(index(x, row, z));
-                                }
-                            }
-                        }
-                    }
-                }
-                y = sectionTop + 1;
-            }
-        }
-
-        private void fill(int fromX, int toX, int fromZ, int toZ, int fromY, int toY) {
-            for (int row = fromY; row <= toY; row++) {
-                for (int x = fromX; x <= toX; x++) {
-                    // z is the innermost index, so a row of z is one run of bits.
-                    open.set(index(x, row, fromZ), index(x, row, toZ) + 1);
-                }
-            }
-        }
-
-        /** {@link #isOpen}, remembering the last state that is not air: most cells read are air or the same rock. */
-        private boolean isOpenCached(BlockState state) {
-            if (state.isAir()) {
-                return true;
-            }
-            if (state != lastState) {
-                lastState = state;
-                lastOpen = isOpen(state);
-            }
-            return lastOpen;
-        }
-
-        /** Whether an open cell lies within {@code distance} blocks of chunk cell {@code x}, {@code y}, {@code z} along an axis. */
-        boolean near(int x, int y, int z, int distance) {
-            for (int step = 1; step <= distance; step++) {
-                if (open.get(index(x + step, y, z))
-                        || open.get(index(x - step, y, z))
-                        || open.get(index(x, y + step, z))
-                        || open.get(index(x, y - step, z))
-                        || open.get(index(x, y, z + step))
-                        || open.get(index(x, y, z - step))) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private int index(int x, int y, int z) {
-            return ((y - low) * width + x + reach) * width + z + reach;
-        }
     }
 }

@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
+import io.github.pkeppeler.deepcharter.suit.SuitTicker;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -49,8 +50,12 @@ final class HushFight {
     private static final Identifier KIND = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hush");
 
     private static final int TICKS_PER_SECOND = 20;
-    /** Ticks between two tellings of what lets go of the held. */
-    private static final int TELL_AGAIN_TICKS = 200;
+    /** Ticks until a line starts to fade: what it says of a charge or a decoy has them before a crush speaks again. */
+    private static final int SOLID_TICKS = SuitTicker.SOLID_SECONDS * TICKS_PER_SECOND;
+    /** The volume of the hold's creak at a crush: under the grip's own, and still over the drill. */
+    private static final float CRUSH_VOLUME = 0.9f;
+    /** Its pitch there: short enough that one crush's creak is over before the next crush. */
+    private static final float CRUSH_PITCH = 1.7f;
     /** Share of the way down it comes while its tip is still off to the side of the noise. */
     private static final double STALKING = 0.55;
     /** Blocks over a head at which the person under the tip is told, and ticks before they are told again. */
@@ -68,7 +73,11 @@ final class HushFight {
     /** What a decoy's place is asked for with, when nothing else sounds. */
     private static final Vec3 NOWHERE = new Vec3(0, Double.NEGATIVE_INFINITY, 0);
 
-    private record Held(int ticks, Vec3 at) {}
+    /**
+     * A grip: the ticks of its hold and where the body was taken; the game time at which it closed and said how to get
+     * free; and the seconds the person's suit had left then, endless for a suit that does not run down.
+     */
+    private record Held(int ticks, Vec3 at, long since, float suitLeft) {}
 
     /** A grip that slipped, after {@code ticks} of holding, at game time {@code when}. */
     private record Slipped(int ticks, long when) {}
@@ -93,6 +102,12 @@ final class HushFight {
     private long reprieveUntil;
 
     private long deafUntil;
+    /**
+     * The game time of the last line it said of a charge or a decoy. A crush waits for one that still stands solid and
+     * came after the body's grip, whose own line has covered any before: a decoy's in the grip's tick is said first.
+     */
+    private long saidAt = Long.MIN_VALUE / 2;
+
     private double nerve;
     private long lastStruck = Long.MIN_VALUE / 2;
 
@@ -296,6 +311,7 @@ final class HushFight {
 
     /** Puts {@code line} on the action bar of everyone under it, spectators too. */
     private void tellUnder(ServerLevel level, Component line) {
+        saidAt = level.getGameTime();
         for (ServerPlayer player : level.players()) {
             if (isUnder(level, badgerAt, player)) {
                 // action-bar: creature.deepcharter.hush_smothers
@@ -348,16 +364,19 @@ final class HushFight {
         held = still;
     }
 
-    /** One tick of its hold on {@code body}: the first closes on it, and a crush comes when one is due. */
+    /**
+     * One tick of its hold on {@code body}: the first closes on it, and a crush comes when one is due. Each crush is
+     * heard and says again how to get free. A crush on the first tick has the grip's line and creak, and one that comes
+     * while that creak still sounds has no creak of its own.
+     */
     private Held grasp(ServerLevel level, Entity body, long now) {
+        HushTuning.Hold tuning = HushTuning.DEFAULT.hold();
         Held before = held.get(body.getUUID());
         Held after = before == null
-                ? new Held(ticksBefore(body.getUUID(), now), body.position())
-                : new Held(before.ticks() + 1, before.at());
-        if (before == null || after.ticks() % TELL_AGAIN_TICKS == 0) {
-            tell(body, body instanceof PodEntity ? "hush_holds_pod" : "hush_holds");
-        }
+                ? new Held(ticksBefore(body.getUUID(), now), body.position(), now, suitLeft(body))
+                : new Held(before.ticks() + 1, before.at(), before.since(), before.suitLeft());
         if (before == null) {
+            tellHeld(body);
             SpacedSounds.play(
                     level,
                     body.position(),
@@ -367,8 +386,44 @@ final class HushFight {
                     1,
                     HushSound.HOLD.ticksAt(1));
         }
-        crush(level, body, after.ticks());
+        int crushing = after.ticks() - tuning.graceTicks();
+        if (crushing >= 0 && crushing % tuning.crushTicks() == 0) {
+            if (before != null) {
+                if (!isWaiting(body, after, now)) {
+                    tellHeld(body);
+                }
+                SpacedSounds.play(
+                        level,
+                        body.position(),
+                        DeepSound.CREATURE_HUSH_TIGHTEN,
+                        SoundSource.HOSTILE,
+                        CRUSH_VOLUME,
+                        CRUSH_PITCH,
+                        HushSound.HOLD.ticksAt(CRUSH_PITCH));
+            }
+            crush(level, body);
+        }
         return after;
+    }
+
+    /** Whether a line that came after {@code grip} closed still stands solid on {@code body}'s action bar. */
+    private boolean isWaiting(Entity body, Held grip, long now) {
+        boolean said = saidAt > grip.since() && now < saidAt + SOLID_TICKS;
+        return said || (body instanceof ServerPlayer person && SuitTicker.isWarningUp(person, grip.suitLeft()));
+    }
+
+    private static float suitLeft(Entity body) {
+        return body instanceof ServerPlayer person ? SuitTicker.secondsLeft(person) : Float.POSITIVE_INFINITY;
+    }
+
+    /** How to get free; for a person in a breached suit, in one line with the breach, which would else cover it. */
+    private static void tellHeld(Entity body) {
+        if (body instanceof ServerPlayer person && SuitTicker.isBreached(person)) {
+            // action-bar: creature.deepcharter.hush_holds_breached
+            person.sendOverlayMessage(SuitTicker.breachedLine(true));
+        } else {
+            tell(body, body instanceof PodEntity ? "hush_holds_pod" : "hush_holds");
+        }
     }
 
     private void warn(ServerLevel level, Entity body) {
@@ -417,11 +472,8 @@ final class HushFight {
         }
     }
 
-    private void crush(ServerLevel level, Entity body, int ticks) {
+    private static void crush(ServerLevel level, Entity body) {
         HushTuning.Hold tuning = HushTuning.DEFAULT.hold();
-        if (ticks < tuning.graceTicks() || (ticks - tuning.graceTicks()) % tuning.crushTicks() != 0) {
-            return;
-        }
         if (body instanceof PodEntity pod) {
             HullLosses.take(pod, HullCause.HUSH, pod.maxHull() * tuning.hullShare());
         } else if (body instanceof ServerPlayer person) {

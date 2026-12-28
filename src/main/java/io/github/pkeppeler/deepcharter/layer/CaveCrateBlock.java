@@ -14,8 +14,8 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
  * crate cave feature sets the layer it places in; a placed one keeps layer 1.
  */
 public final class CaveCrateBlock extends HorizontalDirectionalBlock {
-    /** The deepest layer with crate caves (layer 4, #2162). */
-    public static final int DEEPEST_LAYER = 4;
+    /** The deepest layer with crate caves (layer 5, #2563). */
+    public static final int DEEPEST_LAYER = 5;
 
     /** The layer whose crate table the crate rolls: the layers that have crate caves. */
     public static final IntegerProperty LAYER = IntegerProperty.create("layer", 1, DEEPEST_LAYER);

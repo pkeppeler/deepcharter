@@ -876,6 +876,8 @@ public class ObtainableItemsTest {
                 "goldium_ore",
                 "ironium_ore",
                 "lawrencium_ore",
+                "emerald_ore",
+                "ruby_ore",
                 "mendelevium_ore",
                 "nobelium_ore",
                 "platinium_ore",
@@ -1205,6 +1207,13 @@ public class ObtainableItemsTest {
                     LayerBlocks.PRAYER_CARD,
                     LayerBlocks.GLOWCAP,
                     BadgerShrine.offering().getBlock()),
+            // The Lattice's crystal (#2563), in layer 5 only.
+            "deepcharter:geodes",
+            List.of(LayerBlocks.CHALCEDONY, LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER),
+            "deepcharter:crystal_spires",
+            List.of(LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER),
+            "deepcharter:crystal_threads",
+            List.of(LayerBlocks.CRYSTAL_THREAD),
             // Convoy Nine (#2550), once on layer 4's Drowned Road, and the node under its head in the Basin.
             "deepcharter:convoy_nine",
             List.of(LayerBlocks.DROWNED_POD, HandbookRegistry.NOTE, LayerBlocks.SILTSTONE, Blocks.LIGHT),

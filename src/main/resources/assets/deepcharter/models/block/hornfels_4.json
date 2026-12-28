@@ -1,0 +1,7 @@
+{
+  "parent": "deepcharter:block/tinted_cube_column",
+  "textures": {
+    "side": "deepcharter:block/hornfels_4",
+    "end": "deepcharter:block/hornfels_end_0"
+  }
+}

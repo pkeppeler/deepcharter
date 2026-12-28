@@ -68,7 +68,8 @@ CEILING = 1.40
 # The bands with a ceiling of their own, new ones too: a new band dearer than BAR needs an entry, which a reviewer sees.
 # An entry is the band's measured ratio plus 15%, and names here the open issue that tracks the cost.
 # Layer 2: ADR 0086's ratchet, 1.597x plus 15%, from before that rule (its issue, #1132, is closed).
-CEILINGS = {"campaign_layer_2": 1.837}
+# Layer 5: a new band at 2.356x, plus 15% (#2563, ADR 0124). #233, filling a band only near a player, tracks the cost.
+CEILINGS = {"campaign_layer_2": 1.837, "campaign_layer_5": 2.709}
 REFERENCE = "tall_layer"
 FLOOR = "_floor"
 # One-sided 90% Student t for 1 to 9 degrees of freedom (BandCost.T90), and the 10-or-more value.

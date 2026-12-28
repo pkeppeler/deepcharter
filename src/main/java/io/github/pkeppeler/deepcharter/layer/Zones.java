@@ -23,7 +23,8 @@ public final class Zones {
             List.of("topsoil_claims", "stone_benches", "deep_claim"),
             List.of("upper_levels", "shift_change", "prospectors_run"),
             List.of("garden", "spore_fields", "quiet"),
-            List.of("seep", "drowned_road", "black_water", "basin"));
+            List.of("seep", "drowned_road", "black_water", "basin"),
+            List.of("geode_fields", "singing_halls", "switchboard"));
 
     private Zones() {}
 

@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.outpost;
 
 import com.google.common.base.Suppliers;
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.creature.CreatureTuning;
+import io.github.pkeppeler.deepcharter.creature.Lit;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -43,7 +43,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -316,7 +315,7 @@ public final class OutpostSettling {
 
     @ReadsLight
     private static boolean isDark(ServerLevel level, BlockPos pos) {
-        return level.getBrightness(LightLayer.BLOCK, pos) < CreatureTuning.DEFAULT.litBlockLight();
+        return !Lit.at(level, pos);
     }
 
     /** Storage anywhere in the zone: the reach of a count that asks only what is stored. */

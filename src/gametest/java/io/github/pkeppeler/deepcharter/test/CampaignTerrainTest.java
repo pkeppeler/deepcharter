@@ -131,6 +131,14 @@ public class CampaignTerrainTest {
             "deepcharter:spire_tip",
             "deepcharter:spire_base");
 
+    private static final Set<String> LAYER_5_BLOCKS = Set.of(
+            "deepcharter:hornfels",
+            SILTSTONE,
+            "deepcharter:chalcedony",
+            "deepcharter:lattice_crystal",
+            "deepcharter:crystal_cluster",
+            "deepcharter:crystal_thread");
+
     /** Air, and the lava the zone fill leaves in a layer (#743). */
     private static final Set<String> FLUIDS_AND_AIR = Set.of("minecraft:air", "minecraft:cave_air", "minecraft:lava");
 
@@ -142,7 +150,8 @@ public class CampaignTerrainTest {
         expect(helper, CampaignBands.LAYER_2.minY() == -512 && CampaignBands.LAYER_2.maxY() == -257, "layer 2");
         expect(helper, CampaignBands.LAYER_3.minY() == -768 && CampaignBands.LAYER_3.maxY() == -513, "layer 3");
         expect(helper, CampaignBands.LAYER_4.minY() == -1024 && CampaignBands.LAYER_4.maxY() == -769, "layer 4");
-        expect(helper, CampaignBands.UNBUILT.minY() == -2032 && CampaignBands.UNBUILT.maxY() == -1025, "unbuilt depth");
+        expect(helper, CampaignBands.UNBUILT.minY() == -2032 && CampaignBands.UNBUILT.maxY() == -1281, "unbuilt depth");
+        expect(helper, CampaignBands.LAYER_5.minY() == -1280 && CampaignBands.LAYER_5.maxY() == -1025, "layer 5");
         for (int i = 0; i < CampaignBands.ALL.size(); i++) {
             Band band = CampaignBands.ALL.get(i);
             expect(helper, Math.floorMod(band.minY(), 16) == 0, "%s starts on a section edge", band.name());
@@ -292,7 +301,9 @@ public class CampaignTerrainTest {
         expectOnly(helper, found, CampaignBands.LAYER_3, LAYER_3_BLOCKS);
         // Layer 4 (#2162): siltstone, layer 3's basalt in its top beds, and the water of its flooded caverns.
         expectOnly(helper, found, CampaignBands.LAYER_4, Set.of(SILTSTONE, BASALT_CORE, "minecraft:water"));
-        // Unbuilt depth is plain rock, the rock of the last layer.
+        // Layer 5 (#2563): hornfels, layer 4's siltstone in its top beds, and what its geodes, halls and wells hold.
+        expectOnly(helper, found, CampaignBands.LAYER_5, LAYER_5_BLOCKS);
+        // Unbuilt depth is plain rock, the generator's default.
         expectOnly(helper, found, CampaignBands.UNBUILT, Set.of(GREEN_SHALE));
         expect(
                 helper,
@@ -314,6 +325,11 @@ public class CampaignTerrainTest {
                         .containsAll(Set.of(SILTSTONE, "minecraft:water")),
                 "layer 4 has no siltstone or no water: %s",
                 found.get(CampaignBands.LAYER_4.name()));
+        expect(
+                helper,
+                found.getOrDefault(CampaignBands.LAYER_5.name(), Set.of()).contains("deepcharter:hornfels"),
+                "layer 5 has no hornfels: %s",
+                found.get(CampaignBands.LAYER_5.name()));
         expect(
                 helper,
                 found.getOrDefault(CampaignBands.SURFACE.name(), Set.of()).contains("deepcharter:regolith"),
@@ -466,7 +482,7 @@ public class CampaignTerrainTest {
         // column of the surface band pays for none of their noise. Below it the density picks layers 1 and 2's shared
         // profile above layer 3's top and the deeper bands' own below (#972); the three after that pick between layers
         // 1 and 2. Below layer 3's top each band's term is a y_band of its own rows (#2162, ADR 0136): layer 3's, layer
-        // 4's and unbuilt depth's.
+        // 4's, layer 5's and unbuilt depth's.
         List<String> expectedRanges = new ArrayList<>();
         expectedRanges.add(CampaignBands.UNBUILT.minY() + ".." + CampaignBands.SURFACE.minY());
         expectedRanges.add(CampaignBands.LAYER_3.topExclusive() + ".." + CampaignBands.SURFACE.minY());
@@ -495,7 +511,7 @@ public class CampaignTerrainTest {
         Set<Integer> expectedGradients =
                 new TreeSet<>(List.of(CampaignBands.SURFACE.minY() - 4, CampaignBands.SURFACE.minY()));
         // Layers 1 and 2 each have a layer dimension, whose noise settings hold the profile the band moves. Layers 3
-        // and 4 have their profiles only in the campaign world (#972, #2162): their gradients must lie in their bands.
+        // to 5 have their profiles only in the campaign world (#972, #2162, #2563): their gradients lie in their bands.
         for (int y : gradients) {
             for (int number = withDimensions + 1; number <= CampaignBands.lastLayer(); number++) {
                 Band band = CampaignBands.layer(number);
