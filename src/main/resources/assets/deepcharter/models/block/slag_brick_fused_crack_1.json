@@ -1,0 +1,7 @@
+{
+  "parent": "deepcharter:block/slag_brick_hairline",
+  "textures": {
+    "base": "deepcharter:block/slag_brick_fused",
+    "wide": "deepcharter:block/slag_brick_crack_1"
+  }
+}
