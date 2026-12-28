@@ -2060,7 +2060,178 @@ def tug():
     return m
 
 
-PODS = {"mole": mole, "prospector": prospector, "badger": badger, "hauler": hauler, "tug": tug}
+# The Crawler (#713): four seats in two rows, a Badger's box, 3.9 blocks wide and 2.9 tall. A STAND-IN: the user has not picked its look.
+# This is sheet C of tools/crawler_looks.py, which holds the three to pick from; another pick replaces all from here to crawler().
+# The cab sits five pixels higher than a Badger's, so that the pilot looks over the drill and not at it.
+CRAWLER_BORE = 32
+CRAWLER_HEIGHT = 46.4
+CRAWLER_LIFT = 5
+CRAWLER_SILL = 22
+# Half the cab's width, its front and its back.
+CRAWLER_CAB = (18, -9, 31)
+CRAWLER_SEATS = (("pilot", 8.5, 5), ("navigator", -8.5, 5), ("operator", 8.5, 20), ("fitter", -8.5, 20))
+CRAWLER_RIG = Rig(-48, axis_y=16, back_z=-14.6, yoke_x=18)
+CRAWLER_SCALES = {"tricone": (1.1, 1.35), "stacked": (1.05, 1.35), "fluted": (1.0, 1.15), "cluster": (1.05, 1.35)}
+TILE = ((52, 48, 46), (74, 69, 65), (97, 91, 85), (118, 111, 103), (141, 133, 123))
+COPPER = ((58, 28, 18), (96, 48, 30), (142, 76, 46), (182, 106, 66), (216, 146, 98))
+
+
+def heat_tile(canvas, _glow, face, rng):
+    """Heat tiles: plain squares set edge to edge with dark joints, no two quite the same grey, some with a corner gone."""
+    for j in range(face.h):
+        for i in range(face.w):
+            joint = i % 7 == 6 or j % 7 == 6
+            level = 0 if joint else 1 + (i // 7 * 5 + j // 7 * 3) % 3 + (1 if j % 7 == 0 else 0)
+            if face.kind == "bottom":
+                level -= 1
+            if not joint and rng.random() < 0.03:
+                level -= 1
+            canvas.set(face.x + i, face.y + j, TILE[max(0, min(4, level))])
+
+
+def copper_fin(canvas, _glow, face, rng):
+    """Radiator copper: bright edges, a darker middle, and the brown and blue that heat leaves on it."""
+    for j in range(face.h):
+        for i in range(face.w):
+            edge = j == 0 or i in (0, face.w - 1)
+            colour = COPPER[4 if edge else 2 if (i + j) % 5 else 3]
+            if not edge and rng.random() < 0.12:
+                colour = mix(colour, (66, 74, 96), 0.45)
+            canvas.set(face.x + i, face.y + j, colour)
+
+
+MATERIALS.update(tile=heat_tile, fin=copper_fin)
+
+
+def roz_lamp(m, x, y, z):
+    """A hand lamp on a hook, its lens turned forward."""
+    lamp = m.bone("lamps_roz", "body")
+    lamp.box(x - 1, y, z - 1, x + 1, y + 2, z, "lens")
+    lamp.box(x - 1.5, y - 1, z, x + 1.5, y + 3, z + 2, "brass")
+    lamp.box(x - 0.5, y + 3, z, x + 0.5, y + 5, z + 1, "frame")
+
+
+def crawler_screen(canopy, half, front, deck, pillars, sill):
+    """A windscreen from the sill to deck, with a pillar at each x of pillars."""
+    canopy.centred(0.3, (sill + deck - 1) / 2 + HAIR, front - 0.6, 2 * half - 2, deck - 1 - sill, 1, "pane")
+    canopy.box(-half + 1, deck - 1, front - 1.5, half - 1, deck, front + 0.5, "brass")
+    for x in pillars:
+        canopy.box(x - 0.5, sill, front - 1.5, x + 0.5, deck - 1, front - 0.5, "brass")
+
+
+def crawler_side_panes(canopy, half, deck, spans, sill):
+    for sx in (-1, 1):
+        x0, x1 = (half, half + 1) if sx > 0 else (-half - 1, -half)
+        for z0, z1 in spans:
+            # A hair up and back, so that no edge of the glass ends in the plane of its frame.
+            canopy.box(x0, sill + HAIR, z0 + HAIR, x1, deck - 1 + HAIR, z1 + HAIR, "pane")
+            canopy.box(x0 - 0.5, deck - 1, z0 - 1, x1 + 0.5, deck, z1 + 1, "brass")
+            canopy.box(x0 - 0.5, sill, z0 - 1, x1 + 0.5, deck - 1, z0, "brass")
+            canopy.box(x0 - 0.5, sill, z1, x1 + 0.5, deck - 1, z1 + 1, "brass")
+
+
+def crawler_rotor(m, z, foot, hub, reach):
+    mast = m.bone("mast", "body")
+    mast.box(-1, foot, z - 1, 1, hub - 1, z + 1, "frame")
+    head = m.bone("rotor", "mast", (0, hub, z))
+    head.box(-1.5, hub - 1, z - 1.5, 1.5, hub + 1, z + 1.5, "brass")
+    for side, sx in (("l", 1), ("r", -1)):
+        blade = m.bone(f"blade_{side}", "rotor", (sx * 2, hub, z))
+        for near, far, material in ((2, reach - 4, "paint"), (reach - 4, reach, "trim")):
+            blade.box(min(sx * near, sx * far), hub - 0.5, z - 1, max(sx * near, sx * far), hub + 0.5, z + 1, material)
+
+
+def crawler_foot(m, side, sx, z):
+    """One of four tracks: a broad belt in a triangle round a sprocket, under a thick guard, on an arm of its own."""
+    name = f"{side}{'f' if z < 0 else 'b'}"
+    tread = m.bone(f"tread_{name}", "body")
+    x0, x1 = sorted((sx * 20, sx * 31))
+    for low, high, reach in ((1, 5, 14), (5, 9, 12), (9, 13, 9), (13, 18, 6)):
+        tread.box(x0, low, z - reach, x1, high, z + reach, "rubber")
+    links = m.bone(f"links_{name}", tread.name)
+    for n in range(-13, 12, 3):
+        links.box(x0, 0, z + n, x1, 1, z + n + 2, "frame")
+    outer = sx * 31.5
+    for n, (y, dz, size) in enumerate(((5, -9, 6), (5, 0, 5), (5, 9, 6), (12, 0, 7))):
+        bone = m.bone(f"wheel_{name}{n + 1}", tread.name, (outer, y, z + dz))
+        road_wheel(bone, outer, y, z + dz, 1, size)
+    guard = m.bone(f"fender_{name}", "body")
+    guard.centred(sx * 25.5, 20, z, 12, 4, 16, "tile")
+    for dz in (-1, 1):
+        guard.centred(sx * 25.5, 15.8, z + dz * 10.2, 12, 3, 9, "tile", (dz * 45, 0, 0))
+    arm = m.bone(f"strut_{name}", "body")
+    arm.centred(sx * 19.5, 14.5, z, 5, 6, 8, "iron")
+
+
+def crawler_tub(m, half, front, back, seats):
+    """The lower hull and the cab's open tub, with a nose of heat tile under the windscreen and plate up the cab's sides."""
+    body = m.bones[0]
+    floor, sill = CAB_FLOOR + CRAWLER_LIFT, CRAWLER_SILL
+    bevelled_box(body, -half, 9, front, half, floor + 3, back, 3, core_top=floor)
+    body.box(-half, floor, front + 3, half, sill, front + 5, "paint")
+    body.box(-half, sill - 1, front, half, sill, front + 3, "paint")
+    for x0, x1 in ((-half, -half + 1), (half - 1, half)):
+        body.box(x0, floor, front + 5, x1, sill, back - 6, "paint")
+    body.box(-half, floor, back - 6, half, sill, back - 3, "paint")
+    body.box(-half, sill - 1, back - 3, half, sill, back, "paint")
+    body.box(-half + 2, 7, front + 2, half - 2, 9, back - 2, "iron")
+    body.box(-half - 0.5, sill - 3, front - 0.5, half + 0.5, sill - 2, front + 5.5, "trim")
+    for name, x, z in seats:
+        body.box(x - 4, floor, z + 2, x + 4, floor + 11, z + 4, "steel")
+        m.bone(f"seat_{name}", "body", (x, SEAT_FEET + CRAWLER_LIFT, z))
+    nose = m.bone("hull_nose", "body")
+    nose.centred(0, 14.4, front - 1.5, 33, 11, 4, "tile")
+    for sx in (-1, 1):
+        nose.centred(sx * 19, 23.7, 11.7, 3, 9, 38, "tile")
+
+
+def crawler():
+    """The Crawler: each corner stands on a broad track of its own under a thick guard. The cab hangs between them, plated up to the
+    crew's shoulders, and copper sails carry off the heat from between two bulkheads behind the pilot's shoulder."""
+    m = Model("crawler", bore=CRAWLER_BORE, height=CRAWLER_HEIGHT, texture=512)
+    m.bone("body")
+    half, front, back = CRAWLER_CAB
+    deck, glass = 38, CRAWLER_SILL + 6
+    crawler_tub(m, half, front, back, CRAWLER_SEATS)
+    body = m.bones[0]
+    roz_lamp(m, -20.5, 32, -9)
+    body.box(-half, CRAWLER_SILL, back - 2, half, deck, back, "paint")
+    canopy = m.bone("canopy", "body")
+    crawler_screen(canopy, half, front, deck, (), CRAWLER_SILL)
+    crawler_side_panes(canopy, half, deck, ((-5, 8), (13, 27)), glass)
+    roof = m.bone("hull_roof", "body")
+    roof.centred(0, deck + 0.5, 11, 2 * half + 2, 1, 41, "trim")
+    bevelled_box(roof, -half + 1, deck + 1, front, half - 1, deck + 5, 31, 1)
+    roof.centred(0, deck + 1.8, front - 1, 30, 2, 6, "tile", (-20, 0, 0))
+    body.box(-12, 24, 30.5, 12, 34, 31.5, "grille")
+    # The sails, each two pixels thick, stand between two bulkheads of heat tile, all behind the pilot's shoulder.
+    for sx in (-1, 1):
+        for z, top in ((6, 41), (27, 41)):
+            roof.centred(sx * 25.5, (27 + top) / 2, z, 11, top - 27, 3, "tile")
+        for z, top in ((10.5, 41), (14.5, 43), (18.5, 43), (22.5, 41)):
+            roof.centred(sx * 25.5, (28 + top) / 2, z, 9, top - 28, 2, "fin")
+        for y in (30, 37):
+            roof.centred(sx * 25.5, y, 16.5, 3, 2, 20, "brass")
+        for z in (-17, 17):
+            crawler_foot(m, "l" if sx > 0 else "r", sx, z)
+    lamps = m.bone("lamps", "body")
+    for sx in (-1, 1):
+        lamps.box(sx * 26 - 1, 21, -20, sx * 26 + 1, 23, -18, "frame")
+        caged_lamp(lamps, sx * 26, 25.5, -20)
+    hatch = m.bone("hatch", "body")
+    for x in (-8.5, 8.5):
+        for z in (3, 18):
+            hatch.box(x - 3, deck + 5, z, x + 3, deck + 6, z + 5, "brass")
+    exhaust = m.bone("exhaust", "body")
+    exhaust.box(-2, deck + 4.5, 25.5, 2, deck + 6.5, 29.5, "exhaust")
+    crawler_rotor(m, 14, deck + 5, 45, 26)
+    cone_mount(m, CRAWLER_RIG)
+    for name, build_cutter in CUTTERS.items():
+        build_cutter(m, CRAWLER_RIG.scaled(*CRAWLER_SCALES[name]), "_" + name)
+    return m
+
+
+PODS = {"mole": mole, "prospector": prospector, "badger": badger, "hauler": hauler, "crawler": crawler, "tug": tug}
 
 
 # ---------------------------------------------------------------------------------------------

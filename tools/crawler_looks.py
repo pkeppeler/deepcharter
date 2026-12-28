@@ -248,7 +248,7 @@ def foot(m, side, sx, z):
 
 # C's cab sits this much higher than the others', so that the pilot looks over the drill and not at it.
 LIFT = 5
-FEET_RIG = pc.Rig(-48, axis_y=16, back_z=-14, yoke_x=18)
+FEET_RIG = pc.Rig(-48, axis_y=16, back_z=-14.6, yoke_x=18)
 FEET_SCALES = {"tricone": (1.1, 1.35), "stacked": (1.05, 1.35), "fluted": (1.0, 1.15), "cluster": (1.05, 1.35)}
 
 

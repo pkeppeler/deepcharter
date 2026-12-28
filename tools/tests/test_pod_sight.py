@@ -89,12 +89,13 @@ class Sight(unittest.TestCase):
                 with self.subTest(pod=name, cutter=cutter):
                     self.assertLessEqual(share, MOST_COVERED, "lower or thin what stands before the pilot: tools/pod_sight.py --parts names it")
 
-    def test_a_hauler_pilot_sees_the_ground_ahead_and_both_walls(self):
-        for cutter in pc.CUTTERS:
-            seen = ps.sights(pod("hauler"), cutter)
-            for part in ("floor", "left", "right"):
-                with self.subTest(cutter=cutter, part=part):
-                    self.assertGreaterEqual(min(sight[part] for sight in seen), LEAST_SEEN)
+    def test_a_hauler_and_a_crawler_pilot_see_the_ground_ahead_and_both_walls(self):
+        for name in ("hauler", "crawler"):
+            for cutter in pc.CUTTERS:
+                seen = ps.sights(pod(name), cutter)
+                for part in ("floor", "left", "right"):
+                    with self.subTest(pod=name, cutter=cutter, part=part):
+                        self.assertGreaterEqual(min(sight[part] for sight in seen), LEAST_SEEN)
 
     def test_the_cover_is_the_most_at_any_angle_of_the_cutter(self):
         model = self.seat()
