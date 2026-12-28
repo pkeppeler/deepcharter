@@ -34,7 +34,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Later starts (#2345) as a crew of four first sees them: the crew's lines, the pods in the bay, then the seat and the
- * screen of the pod the first player drives. Two scenarios share it, since a recording has five minutes.
+ * screen of the pod the first player drives. Three scenarios share it, since a recording has five minutes.
  */
 record LaterStartStills(EvidenceScenario scenario) {
     private static final Logger LOGGER = LoggerFactory.getLogger("LaterStart");
