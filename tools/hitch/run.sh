@@ -18,7 +18,8 @@ cp -r "$server"/{mods,libraries,versions,.fabric,eula.txt,server.properties} "$s
 rm -rf "$out/run/world"
 cp -r "$world" "$out/run/world"
 cd "$out/run"
-# The heap of the shipped start.sh.
-"$java/java" -Xms2G -Xmx4G "-Xlog:gc,safepoint:file=$out/gc.log:uptime" \
+# HITCH_JAVA_FLAGS replaces the flags of the shipped start.sh, to compare others.
+read -ra flags <<<"${HITCH_JAVA_FLAGS:--Xms2G -Xmx4G}"
+"$java/java" "${flags[@]}" "-Xlog:gc,safepoint:file=$out/gc.log:uptime" \
   "-Dfabric.addMods=$out/hitch-probe.jar" "-Dhitch.out=$out" "-Dhitch.pilots=$pilots" "-Dhitch.stage=$stage" \
   "-Dhitch.minutes=$minutes" -jar fabric-server-*.jar nogui </dev/null >"$out/server.log" 2>&1 || echo "server exit $?"
