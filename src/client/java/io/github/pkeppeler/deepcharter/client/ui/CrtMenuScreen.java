@@ -86,8 +86,8 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
 
     /**
      * Vanilla takes a release whose press its slot code never saw for a click with the stack on the cursor, which puts
-     * it down or, off the content, throws it. So a release is vanilla's only after a press on no widget. A subclass that
-     * takes a press for something of its own returns without calling this, and is covered too.
+     * it down or, off the content, throws it. So a release is vanilla's only after a press on no widget. A subclass
+     * that takes a press for something of its own returns without calling this, and is covered too.
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
