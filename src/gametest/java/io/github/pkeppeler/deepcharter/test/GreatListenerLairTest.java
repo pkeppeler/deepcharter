@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -35,7 +36,10 @@ public class GreatListenerLairTest {
     /** The low corner chunks of the cells whose clearings are read, clear of LatticeTest's. */
     private static final int LAID_CELL = 78;
 
-    private static final int BUILT_CELL = 84;
+    /** Ground under this row of the Halls is their floor, and over it ledges under the roof. */
+    private static final int FLOORS_UNDER = -1165;
+
+    private static final int BUILT_CELL = 90;
 
     /** Four feet and the Nervium stand on one piece of ground a person walks, over no well; and no rock is cut. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
@@ -48,7 +52,7 @@ public class GreatListenerLairTest {
             BlockPos middle = lair.middle().pos();
             int laid = 0;
             for (Map.Entry<BlockPos, BlockState> cell : read(level, corner).entrySet()) {
-                BlockState was = before.get(cell.getKey());
+                BlockState was = Objects.requireNonNull(before.get(cell.getKey()), "read twice alike");
                 if (cell.getValue().equals(was)) {
                     continue;
                 }
@@ -59,15 +63,16 @@ public class GreatListenerLairTest {
             }
             expect(helper, laid > 100, "%s cells were laid", laid);
             expect(helper, level.getBlockState(lair.nervium()).is(LayerBlocks.NERVIUM_NODE), "the Nervium stands");
-            for (int x = -RADIUS; x <= RADIUS; x++) {
-                for (int z = -RADIUS; z <= RADIUS; z++) {
-                    BlockPos under = middle.offset(x, -1, z);
-                    if (Math.hypot(x, z) <= RADIUS) {
-                        expect(helper, !isOpen(level, level.getBlockState(under), under), "a hole at %s", under);
+            Set<BlockPos> walked = walk(level, lair.nervium().relative(Direction.NORTH), middle);
+            expect(helper, walked.size() > 400, "only %s cells to fight on", walked.size());
+            for (BlockPos at : walked) {
+                for (Direction way : Direction.Plane.HORIZONTAL) {
+                    BlockPos step = at.relative(way);
+                    if (Math.hypot(step.getX() - middle.getX(), step.getZ() - middle.getZ()) <= RADIUS) {
+                        expect(helper, !fallsPast(level, step, middle.getY()), "a step off %s falls into a well", at);
                     }
                 }
             }
-            Set<BlockPos> walked = walk(level, lair.nervium().relative(Direction.NORTH), middle);
             expect(helper, lair.feet().size() == 4, "%s feet", lair.feet().size());
             for (BlockPos foot : lair.feet()) {
                 expect(helper, walked.contains(foot), "nobody walks to the foot at %s", foot);
@@ -83,8 +88,10 @@ public class GreatListenerLairTest {
             ServerLevel level = helper.getLevel();
             BlockPos over = new BlockPos(corner.getMinBlockX() + 8, 0, corner.getMinBlockZ() + 8);
             BlockPos plank = read(level, corner).entrySet().stream()
-                    .filter(cell -> cell.getKey().getX() == over.getX() && cell.getKey().getZ() == over.getZ())
-                    .filter(cell -> isOpen(level, cell.getValue(), cell.getKey()))
+                    .filter(cell ->
+                            cell.getKey().getX() == over.getX() && cell.getKey().getZ() == over.getZ())
+                    .filter(cell ->
+                            cell.getKey().getY() < FLOORS_UNDER && isOpen(level, cell.getValue(), cell.getKey()))
                     .map(Map.Entry::getKey)
                     .filter(at -> !isOpen(level, level.getBlockState(at.below()), at.below()))
                     .max(Comparator.comparingInt(BlockPos::getY))
@@ -120,8 +127,12 @@ public class GreatListenerLairTest {
     private static Map<BlockPos, BlockState> read(ServerLevel level, ChunkPos corner) {
         Map<BlockPos, BlockState> cells = new HashMap<>();
         for (BlockPos at : BlockPos.betweenClosed(
-                corner.getMinBlockX() - 5, -1215, corner.getMinBlockZ() - 5,
-                corner.getMinBlockX() + 37, -1100, corner.getMinBlockZ() + 37)) {
+                corner.getMinBlockX() - 5,
+                -1215,
+                corner.getMinBlockZ() - 5,
+                corner.getMinBlockX() + 37,
+                -1100,
+                corner.getMinBlockZ() + 37)) {
             cells.put(at.immutable(), level.getBlockState(at));
         }
         return cells;
@@ -130,6 +141,15 @@ public class GreatListenerLairTest {
     private static boolean isOpen(ServerLevel level, BlockState state, BlockPos at) {
         return state.getFluidState().isEmpty()
                 && state.getCollisionShape(level, at).isEmpty();
+    }
+
+    /** Whether whoever steps to {@code at} falls through the floor whose top is {@code row}. */
+    private static boolean fallsPast(ServerLevel level, BlockPos at, int row) {
+        BlockPos down = at;
+        while (down.getY() >= row && isOpen(level, level.getBlockState(down), down)) {
+            down = down.below();
+        }
+        return isOpen(level, level.getBlockState(down), down);
     }
 
     /** Every cell a person stands in that they walk to from {@code from}, a step of one row at a time. */

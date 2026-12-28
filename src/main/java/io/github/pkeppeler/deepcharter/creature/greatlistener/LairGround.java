@@ -160,10 +160,11 @@ final class LairGround {
         List<BlockPos> laid = new ArrayList<>();
         for (int x = 0; x < side; x++) {
             for (int z = 0; z < side; z++) {
-                boolean over = isUnder(x, z) && floor[x][z] < row;
-                ground[x][z] = over ? row : floor[x][z];
-                if (over) {
-                    laid.add(new BlockPos(lowX + x, row - 1, lowZ + z));
+                ground[x][z] = isUnder(x, z) && floor[x][z] < row ? row : floor[x][z];
+                // Under a ledge too, which hides from above that the ground there is a well.
+                BlockPos under = new BlockPos(lowX + x, row - 1, lowZ + z);
+                if (isUnder(x, z) && isOpen(blocks, under)) {
+                    laid.add(under);
                 }
             }
         }
