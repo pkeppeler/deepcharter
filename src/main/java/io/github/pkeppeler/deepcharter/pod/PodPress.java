@@ -91,14 +91,14 @@ public final class PodPress {
         /** Whoever works it may not use the pod: they left its charter while they sat in it. */
         NOT_YOURS,
         NO_FUEL,
-        /** The arm that lines and the press are not worked at once. */
+        /** The arm that lines and the press are not worked at once: the pilot lines, or the fitter covers lava. */
         LINING,
         TOWED,
         /** The hopper and rack were saved by another version of the mod. */
         UNREADABLE,
         NO_SPOIL,
         NO_ROOM,
-        /** The pod drives, drills, flies or falls. */
+        /** The pod drives, drills, flies or falls, and whoever works it is not in the fitter's seat. */
         MOVING;
 
         /** What it says, by itself at a press of the button and after the count when it ends a batch. */
@@ -137,6 +137,9 @@ public final class PodPress {
         // Where the pod was a tick ago: one that slides or falls does not stand still, whoever moves it.
         Optional<Halt> halt = halt(pod, player, new Vec3(pod.xo, pod.yo, pod.zo));
         if (halt.isEmpty()) {
+            if (PodSeat.isFitter(pod, player)) {
+                PodSeats.keepFitter(pod, player);
+            }
             set(
                     pod,
                     new State(
@@ -165,7 +168,8 @@ public final class PodPress {
     /** Why {@code player} cannot press a brick in {@code pod}, which stood at {@code at}, now. */
     private static Optional<Halt> halt(PodEntity pod, ServerPlayer player, Vec3 at) {
         Optional<Halt> halt = haltAtRest(pod, player);
-        if (halt.isPresent()) {
+        // The fitter works it from their seat while the pod moves (#713).
+        if (halt.isPresent() || PodSeat.isFitter(pod, player)) {
             return halt;
         }
         boolean still = PodBrace.pilotIdle(pod) && pod.position().distanceToSqr(at) < STILL;
@@ -194,11 +198,11 @@ public final class PodPress {
         if (!PodEvents.isPowered(pod)) {
             return Optional.of(Halt.NO_FUEL);
         }
-        if (PodLining.working(pod)) {
+        if (PodLining.working(pod) || PodFitter.of(pod).laying()) {
             return Optional.of(Halt.LINING);
         }
         // A towed pod at rest is moved again on the next tick: its place wanders with the cable.
-        if (PodTowing.isTowed(pod)) {
+        if (PodTowing.isTowed(pod) && !PodSeat.isFitter(pod, player)) {
             return Optional.of(Halt.TOWED);
         }
         Optional<PodLining.State> stores = PodLining.readable(pod);

@@ -332,6 +332,11 @@ public final class PodLining {
             return new State(taken.hopper, taken.rack, used, working, false, whole, part);
         }
 
+        /** This state with a brick at hand again: it clears the out-of-brick line. */
+        State stocked() {
+            return new State(hopper, rack, used, working, false, whole, part);
+        }
+
         State begun(boolean whole, Part part) {
             return new State(hopper, rack, 0, true, false, whole, part);
         }
@@ -526,19 +531,30 @@ public final class PodLining {
     }
 
     /**
-     * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. Nothing happens
-     * for a player who does not pilot a powered pod. A press with nothing to line, or no brick to line with, says so
+     * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. The fitter's
+     * press is {@link PodFitter#toggle}, and one person lines at a time. Nothing happens for any other player. A press with nothing to line, or no brick to line with, says so
      * and starts nothing. With lava in reach (or over the pod) the lining covers it and stops ({@link #plan} not
      * whole); with none, it lines the whole ring. So a second press after the lava is covered builds the rest of the
      * ring (#1673).
      */
     public static void toggle(ServerPlayer player) {
-        if (!(player.getVehicle() instanceof PodEntity pod) || pod.getControllingPassenger() != player) {
+        if (!(player.getVehicle() instanceof PodEntity pod)) {
+            return;
+        }
+        if (PodSeat.isFitter(pod, player)) {
+            PodFitter.toggle(pod, player);
+            return;
+        }
+        if (pod.getControllingPassenger() != player) {
             return;
         }
         State state = of(pod);
         if (state.working()) {
             stop(pod, player, state, "deepcharter.pod.lining.stopped");
+            return;
+        }
+        if (PodFitter.of(pod).by().isPresent()) {
+            player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.fitter_works"));
             return;
         }
         if (!PodEvents.isPowered(pod)) {
@@ -562,8 +578,8 @@ public final class PodLining {
         modify(pod, current -> current.begun(whole, plan.getFirst().part()));
     }
 
-    /** Bricks the pilot can line with now: the rack, if the pilot may use the pod's stores, and the inventory. */
-    private static int available(PodEntity pod, ServerPlayer pilot, State state) {
+    /** Bricks {@code pilot} (or the fitter) can line with now: the rack, if they may use the pod's stores, and the pack. */
+    static int available(PodEntity pod, ServerPlayer pilot, State state) {
         return (mayUseStores(pod, pilot) ? state.bricks() : 0) + carried(pilot.getInventory());
     }
 
@@ -632,13 +648,18 @@ public final class PodLining {
             takeCarried(pilot.getInventory());
         }
         BlockPos cell = cells.getFirst().pos();
-        ServerLevel level = (ServerLevel) pod.level();
-        setBrick(level, cell);
-        level.playSound(null, cell, DeepSound.POD_LINING_PLACE.event(), SoundSource.BLOCKS);
+        place(pod, cell);
         State after = state.laying(cells.getFirst().part()).placed(fromRack);
         pod.setAttached(STATE, Versioned.of(after));
         pilot.sendOverlayMessage(
                 Component.translatable("deepcharter.pod.lining.progress", after.used(), available(pod, pilot, after)));
+    }
+
+    /** Puts a slag brick in a cell of a lining by hand, and is heard; the caller has taken the brick from its store. */
+    static void place(PodEntity pod, BlockPos cell) {
+        ServerLevel level = (ServerLevel) pod.level();
+        setBrick(level, cell);
+        level.playSound(null, cell, DeepSound.POD_LINING_PLACE.event(), SoundSource.BLOCKS);
     }
 
     /** Puts a slag brick in a cell of the plan; the caller has taken the brick from its store. */
@@ -652,7 +673,7 @@ public final class PodLining {
         pilot.sendOverlayMessage(Component.translatable(messageKey, state.used(), available(pod, pilot, state)));
     }
 
-    private static void outOfBrick(PodEntity pod, ServerPlayer pilot) {
+    static void outOfBrick(PodEntity pod, ServerPlayer pilot) {
         if (PodPress.haltAtRest(pod, pilot).isEmpty()) {
             // The fix is aboard (#2508): no trip to town.
             pilot.sendOverlayMessage(

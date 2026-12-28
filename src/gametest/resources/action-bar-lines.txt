@@ -122,13 +122,16 @@ deepcharter.pod.fuse_box.no_room
 deepcharter.pod.fuse_box.uncovered
 deepcharter.pod.lining.covered  2300 | 2300
 deepcharter.pod.lining.done  2300 | 2300
+deepcharter.pod.lining.fitter_works
 deepcharter.pod.lining.no_power
 deepcharter.pod.lining.nothing
 deepcharter.pod.lining.out
 deepcharter.pod.lining.out_press  @key.keyboard.right.control
 deepcharter.pod.lining.out_shut
+deepcharter.pod.lining.pilot_works
 deepcharter.pod.lining.progress  2300 | 2300
 deepcharter.pod.lining.stopped  2300 | 2300
+deepcharter.pod.lining.watch  @key.keyboard.right.control
 deepcharter.pod.press.done  8 | 48
 deepcharter.pod.press.done_full  8 | 8
 deepcharter.pod.press.done_pack  8 | 8 | 48
@@ -141,8 +144,11 @@ deepcharter.pod.no_brake  188 | 118
 deepcharter.pod.screen.refusal.gone
 deepcharter.pod.screen.refusal.hold_over  28 | 70 | 43
 deepcharter.pod.screen.refusal.not_yours
+deepcharter.pod.seat.at_fitter  @key.keyboard.right.control | @key.keyboard.right.control
 deepcharter.pod.seat.at_launcher  @key.keyboard.right.control
 deepcharter.pod.seat.back_at_controls
+deepcharter.pod.seat.fitter_taken
+deepcharter.pod.seat.front_taken
 deepcharter.pod.seat.full
 deepcharter.pod.seat.not_at_rest
 deepcharter.pod.seat.taken

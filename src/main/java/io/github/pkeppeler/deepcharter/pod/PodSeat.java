@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.netty.buffer.ByteBuf;
 import java.util.Optional;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -8,12 +11,18 @@ import net.minecraft.world.entity.Entity;
  * navigator, who sees the scanner and works the sonar ({@link PodSonar}). A Badger's third aboard is the operator
  * (#2164), who fires charges from the pod ({@code ChargeLauncher}, #923). A rider may also take the operator's seat
  * while it is free, and give it up again ({@link PodSeats#swap}). When the pilot gets off, the navigator is the first
- * aboard, and is the pilot, and the operator is the navigator.
+ * aboard, and is the pilot, and the operator is the navigator. The fourth aboard, on a chassis with that many seats, is
+ * the fitter (#713), who works the brick press and covers lava while the pod drives ({@link PodFitter}); their seat is
+ * taken and given up as the operator's is.
  */
 public enum PodSeat {
     PILOT,
     NAVIGATOR,
-    OPERATOR;
+    OPERATOR,
+    FITTER;
+
+    static final StreamCodec<ByteBuf, PodSeat> STREAM =
+            ByteBufCodecs.idMapper(index -> values()[index], PodSeat::ordinal);
 
     /**
      * The seat of {@code rider} in {@code pod}, or empty when the rider holds no seat. The seat comes from the server's assignment ({@link PodSeats}), so
@@ -33,6 +42,23 @@ public enum PodSeat {
     /** True when {@code rider} is the navigator, who works the sonar. */
     public static boolean isNavigator(PodEntity pod, Entity rider) {
         return find(pod, rider).filter(seat -> seat == NAVIGATOR).isPresent();
+    }
+
+    /** True when {@code rider} is the fitter, the fourth seat. */
+    public static boolean isFitter(PodEntity pod, Entity rider) {
+        return find(pod, rider).filter(seat -> seat == FITTER).isPresent();
+    }
+
+    /**
+     * True for a seat a rider can choose, whatever their place in the boarding order: the operator's and the fitter's.
+     */
+    boolean isStation() {
+        return this == OPERATOR || this == FITTER;
+    }
+
+    /** True when {@code chassis} has this seat: seats are taken in this order. */
+    boolean isOn(Chassis chassis) {
+        return chassis.seats() > ordinal();
     }
 
     /**

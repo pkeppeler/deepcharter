@@ -341,8 +341,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         button.active = offer.moves();
         button.setMessage(Component.translatable(
                 switch (offer) {
-                    case TO_LAUNCHER, NOT_AT_REST, TAKEN, NONE -> "screen.deepcharter.pod.seat_launcher";
-                    case TO_CONTROLS, FULL -> "screen.deepcharter.pod.seat_controls";
+                    case TO_LAUNCHER, TO_FITTER, NOT_AT_REST, TAKEN, FITTER_TAKEN, NONE ->
+                        "screen.deepcharter.pod.seat_launcher";
+                    case TO_CONTROLS, FULL, FRONT_TAKEN -> "screen.deepcharter.pod.seat_controls";
                     case TO_NAVIGATOR -> "screen.deepcharter.pod.seat_navigator";
                 }));
         if (offer != tipped) {
