@@ -36,6 +36,8 @@
   "mendeleviumOreMarkColor": "#C4FF3A",
   "nobeliumOreMarkColor": "#AC6CFF",
   "lawrenciumOreMarkColor": "#FF7444",
+  "emeraldOreMarkColor": "#12B850",
+  "rubyOreMarkColor": "#FF2A4A",
   "findGlintTintColor": "#A09B30FF",
   "findGlintColor": "#FFFFFFFF",
   "claim_tools_findMarkColor": "#FF5FBF8F",

@@ -37,7 +37,6 @@ or `...-as-played` show what a player sees; the other layer stills use night vis
 | Particles | 4 (`deepcharter:dust_mote`, `spore_gas` and its `spore_mote`, `spore_puff`; the tow line is a rendered chain since #508) |
 | Sound events | The drones, the Lamp Hymn and the pod, drill, terminal and UI sounds are ours (#249), so are most cues (#1700), the rest are vanilla placeholders; plus the music events |
 | Fonts | 1 (`deepcharter:terminal`, Unscii, for the terminal screens since #246; everything else is the vanilla font) |
-| Tour stills | 144 |
 
 
 ---
@@ -621,8 +620,8 @@ Only names and uses are given here. No audio is copied, played into a recording,
   slots are silent. No event plays a vanilla Minecraft sound since #2448 (`tools/tests/test_vanilla_standins.py` keeps it so). A private audio pack (built by `tools/build-audio-pack.sh` from files that stay out of the repo) replaces
   them at play time through `tools/audio-pack-map.txt`; the drone beds, the Lamp Hymn and the online chord have no original and are not in it. Vanilla: **partly**.
 - The surface wind (`ambient.surface_loop`) plays at about -37 LUFS with a gust range of 3 LU, under the pod, the terminals and speech: typing clicks peak over it, and the groan stands at most 6 LU over it (#2252, `SurfaceWindTest` in `tools/tests/test_soundgen.py`).
-- Each layer's drone plays at about -31 LUFS, its loudest 0.4 s at least 6 LU under the pod loops and over the surface wind; its creak and knock stand at most 6 LU over it. While Hal's radio, a transmission or a terminal's hum plays it ducks to at least 6 LU under them (#2304, `LayerDroneTest`, ADR 0109).
-- The drone beds (#249) are `ambient_sounds` in each biome: `ambient.surface_loop` with `ambient.surface_groan`, `ambient.layer_1_loop` with its creak and knock, `ambient.layer_2_loop` with its creak and knock. The Lamp Hymn
+- Each layer's drone plays at about -31 LUFS, its loudest 0.4 s at least 6 LU under the pod loops and over the surface wind; its creak and knock, or its chime, stand at most 6 LU over it. While Hal's radio, a transmission or a terminal's hum plays it ducks to at least 6 LU under them (#2304, `LayerDroneTest`, ADR 0109).
+- The drone beds (#249) are `ambient_sounds` in each biome: `ambient.surface_loop` with `ambient.surface_groan`, `ambient.layer_1_loop` with its creak and knock, `ambient.layer_2_loop` with its creak and knock (layers 3 and 4 borrow it), `ambient.layer_5_loop` with a far chime of crystal (`ambient.layer_5_chime`), most often in the Singing Halls. The Lamp Hymn
   (`hymn.colony`, `hymn.layer_1`, `hymn.layer_2`) plays from `main/sound/HymnMoments.java` on founding or joining a charter, going down a breach and coming up into the colony; its first three
   notes (`hymn.chapter`, about four seconds) play to each online member when a handbook chapter's last directive is done (`handbook/HandbookEvents.CHAPTER_COMPLETED`, fired by
   `HandbookProgress.sweep`, never for progress already held on joining). The phrase is queued: it plays on the next tick at the earliest, not
@@ -716,149 +715,7 @@ Every look that is fixed in Java and cannot be replaced by swapping a resource-p
 
 Two runs of one commit give the same stills, apart from one that can differ a little (`colony-aerial-northwest`): see [evidence.md](../../.claude/skills/deepcharter-conventions/evidence.md).
 
-`design-tour` shoots these stills (name = file name on `pr-media`, under `227/`). The tour was reshot in full at `5a844375` for #1813; the list below is out of date (#1823).
-
-1. `handbook-opened-from-the-item`
-2. `handbook-page-cover`
-3. `handbook-page-slip`
-4. `handbook-page-letter`
-5. `handbook-page-contents`
-6. `handbook-page-chaptertext`
-7. `handbook-page-chapter`
-8. `handbook-page-chapter-classified`
-9. `handbook-page-appendix`
-10. `handbook-page-contract`
-11. `handbook-notes-tab`
-12. `items-gallery-1`
-13. `items-gallery-2`
-14. `surface-south-noon`
-15. `surface-east-noon`
-16. `surface-west-noon`
-17. `surface-north-noon`
-18. `sky-up-noon`
-19. `surface-south-dusk`
-20. `sky-up-dusk`
-21. `surface-north-night`
-22. `sky-up-night`
-23. `colony-aerial-south`
-24. `colony-aerial-northwest`
-25. `colony-aerial-northeast`
-26. `colony-from-straight-above`
-27. `colony-from-the-south-edge`
-28. `terminal-fuel-pump`
-29. `terminal-ore-processor`
-30. `terminal-upgrade-terminal`
-31. `terminal-repair-station`
-32. `terminal-contract-terminal`
-33. `terminal-row`
-34. `statue-from-the-square`
-35. `statue-close`
-36. `statue-hands-from-above`
-37. `continuity-office-from-the-square`
-38. `continuity-office-inside`
-39. `hangar-from-the-square`
-40. `chapel-from-the-square`
-41. `chapel-altar-and-candle`
-42. `bunkhouse-from-the-square`
-43. `pay-office-from-the-square`
-44. `personnel-office-from-the-square`
-45. `lamp-and-pick-from-the-square`
-46. `conduit-from-the-square`
-47. `conduit-from-the-west`
-48. `conduit-from-the-north`
-49. `hangar-derelict-mole`
-50. `hangar-derelict-mole-from-the-door`
-51. `hangar-derelict-mole-from-the-back`
-52. `terminal-fuel-pump-dead`
-53. `terminal-ore-processor-dead`
-54. `terminal-upgrade-terminal-dead`
-55. `terminal-repair-station-dead`
-56. `terminal-hangar-console-dead`
-57. `screen-fuel-pump-online`
-58. `screen-ore-processor-online`
-59. `screen-upgrade-terminal-online`
-60. `screen-repair-station-online`
-61. `screen-contract-terminal`
-62. `screen-hangar-console-online`
-63. `hangar-founding-mole-repaired`
-64. `mole-unlit-day-front`
-65. `mole-unlit-day-side`
-66. `mole-unlit-day-back`
-67. `mole-unlit-day-top`
-68. `prospector-unlit-day-front`
-69. `prospector-unlit-day-side`
-70. `prospector-unlit-day-back`
-71. `prospector-unlit-day-top`
-72. `wrecks-mole-and-prospector-day`
-73. `wreck-mole-front-day`
-74. `wreck-prospector-front-day`
-75. `block-gallery-1`
-76. `block-gallery-2`
-77. `block-gallery-3`
-78. `mole-unlit-dark-front`
-79. `prospector-unlit-dark-front`
-80. `mole-lit-dark-front`
-81. `mole-lit-dark-side`
-82. `mole-lit-dark-back`
-83. `prospector-lit-dark-front`
-84. `prospector-lit-dark-side`
-85. `prospector-lit-dark-back`
-86. `lampless-figure-dark-no-night-vision`
-87. `lampless-figure-front`
-88. `lampless-figure-side`
-89. `lampless-figure-back`
-90. `lampless-figure-close`
-91. `lampless-figure-by-a-lit-pod`
-92. `screen-pod-cargo`
-93. `hud-pod-status-and-altimeter-surface`
-94. `hud-pod-in-third-person-surface`
-95. `hud-scanner-tier-1-surface`
-96. `layer-1-cave-as-played-no-light`
-97. `layer-1-cave-south`
-98. `layer-1-cave-west`
-99. `layer-1-cave-north`
-100. `layer-1-cave-east`
-101. `layer-1-cave-up`
-102. `layer-1-cave-down`
-103. `structure-topsoil-shaft-looking-down`
-104. `structure-topsoil-shaft-note-niche`
-105. `structure-topsoil-shaft-looking-up`
-106. `structure-benches-shaft-looking-down`
-107. `structure-benches-shaft-note-niche`
-108. `structure-benches-shaft-looking-up`
-109. `structure-deep-shaft-looking-down`
-110. `structure-deep-shaft-note-niche`
-111. `structure-deep-shaft-looking-up`
-112. `layer-1-breach-crust-floor`
-113. `layer-1-breach-crust-floor-low`
-114. `layer-1-breach-crust-broken`
-115. `hud-altimeter-layer-1-floor`
-116. `hud-breach-fade`
-117. `hud-transmission-t05`
-118. `hud-transmission-t06`
-119. `layer-2-cave-as-played-no-light`
-120. `layer-2-cave-south`
-121. `layer-2-cave-west`
-122. `layer-2-cave-north`
-123. `layer-2-cave-east`
-124. `layer-2-cave-up`
-125. `layer-2-cave-down`
-126. `hud-scanner-tier-4-layer-2`
-127. `structure-gallery-toward-the-rubble`
-128. `structure-gallery-quota-board`
-129. `structure-gallery-note-n08`
-130. `structure-punch-clock-overview`
-131. `structure-punch-clock-shelves`
-132. `structure-punch-clock-lit-clock`
-133. `structure-rails-long-drift`
-134. `structure-rails-timbering`
-135. `structure-wreck-prospector-0002`
-136. `structure-wreck-prospector-0002-side`
-137. `structure-wreck-prospector-0002-back`
-138. `structure-wreck-the-lamp`
-139. `structure-wreck-note-n10-on-the-table`
-140. `structure-wreck-from-above`
-141. `structure-wreck-prospector-0002-no-night-vision`
-142. `structure-wreck-empty-bay`
-143. `hud-transmission-t02`
-144. `hud-transmission-surface_arrival`
+The stills and their names are the `still("...")` calls of
+[DesignTourScenario.java](../../src/gametest/java/io/github/pkeppeler/deepcharter/test/evidence/DesignTourScenario.java), some with
+names built from a list, so this page keeps no copy of them. A recording writes them to `build/evidence/design-tour/screenshots`. The
+pictures linked above are older runs on `pr-media`, and some show screens and places that have changed since.

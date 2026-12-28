@@ -108,7 +108,7 @@ if [[ $got == "gradle${tab}checkAlphaGate;gradle${tab}extra;" ]]; then pass "ski
 # The real tree.
 real=$("$sweep" --map --root "$repo" gradle/gametest.gradle.kts | tr '\n' ';')
 # checkGametestFixtures is gate_batch.py's fixture harness, not a gate of the tree: it refuses without its -P arguments (#2079).
-if [[ $real == "gradle${tab}scanGametestSources;gradle${tab}generateGametestModJson;" ]]; then pass "gametest.gradle.kts runs its scan and generateGametestModJson, not the fixture harness"; else fail "gametest.gradle.kts mapping (got: $real)"; fi
+if [[ $real == "gradle${tab}checkReadsLightGate;gradle${tab}scanGametestSources;gradle${tab}generateGametestModJson;" ]]; then pass "gametest.gradle.kts runs its check, its scan and generateGametestModJson, not the fixture harness"; else fail "gametest.gradle.kts mapping (got: $real)"; fi
 real=$("$sweep" --map --root "$repo" tools/tests/test_docs.py tools/tests/no-pipe-grep-q.test.sh tools/check-homage.py | tr '\n' ';')
 if [[ $real == "unittest${tab}tools/tests/test_docs.py;shell${tab}tools/tests/no-pipe-grep-q.test.sh;py${tab}tools/check-homage.py;" ]]; then pass "repo-wide lints and tests map to what runs them"; else fail "repo-wide lints (got: $real)"; fi
 real=$("$sweep" --map --root "$repo" .github/workflows/ci.yml | cut -f1,2 | tr '\n' ';')

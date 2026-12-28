@@ -1,0 +1,15 @@
+{
+  "type": "deepcharter:strata",
+  "contacts": [
+    {
+      "y": -1037,
+      "upper": "deepcharter:siltstone",
+      "style": "interbedded",
+      "length": 25
+    }
+  ],
+  "bottom": "deepcharter:hornfels",
+  "noise": "deepcharter:claim_contact",
+  "amplitude": 0,
+  "surface_depth_multiplier": 0
+}

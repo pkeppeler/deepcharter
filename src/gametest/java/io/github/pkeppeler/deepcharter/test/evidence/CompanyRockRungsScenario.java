@@ -169,7 +169,7 @@ public class CompanyRockRungsScenario extends EvidenceScenario {
                     "the shaped charge should stop at the stone under the column, and leave the Company rock beside it"
                             + " and under the stone");
         }
-        // Back over the hole: the pod sinks down the whole cleared column.
+        // Back over the hole, which the pod's treads span, and down the whole cleared column on sprint (#2694).
         context.getInput().holdKey(options -> options.keyDown);
         ticks = 0;
         while (podZ(singleplayer) > Z + 0.45 && ticks < MAX_TICKS) {
@@ -178,6 +178,7 @@ public class CompanyRockRungsScenario extends EvidenceScenario {
             frame(context);
         }
         context.getInput().releaseKey(options -> options.keyDown);
+        context.getInput().holdKey(options -> options.keySprint);
         ticks = 0;
         double bottom = FLOOR_Y - ROWS;
         while (podY(singleplayer) > bottom + 0.1 && ticks < MAX_TICKS) {
@@ -185,15 +186,18 @@ public class CompanyRockRungsScenario extends EvidenceScenario {
             ticks += TICKS_PER_FRAME;
             frame(context);
         }
+        context.getInput().releaseKey(options -> options.keySprint);
         if (podY(singleplayer) > bottom + 0.1) {
             throw new AssertionError("the pod should sink the whole " + ROWS
                     + " rows of the cleared column, it is at y " + podY(singleplayer));
         }
+        // At once: the pod's particles soon rise into the camera, which the shaft holds close.
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        screenshot(context, "rungs-shaped-shaft");
         for (int i = 0; i < 6; i++) {
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
         }
-        screenshot(context, "rungs-shaped-shaft");
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         floatAbovePod(singleplayer, X, FLOOR_Y + 4.0, Z);
         for (int i = 0; i < 10; i++) {

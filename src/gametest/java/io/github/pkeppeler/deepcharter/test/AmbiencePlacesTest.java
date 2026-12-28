@@ -204,6 +204,8 @@ public class AmbiencePlacesTest {
                 "a horn was found in an unloaded chunk");
         expect(
                 helper,
+                // light-wait-ok: the chunks there are not loaded, as asserted
+                // above, so no light is read and none is queued
                 SpotPicker.pick(level, Vec3.atCenterOf(nowhere), AmbienceTuning.DEFAULT, new SplittableRandom(1))
                         .isEmpty(),
                 "a place was picked in unloaded chunks");
@@ -218,6 +220,8 @@ public class AmbiencePlacesTest {
             AmbienceTuning tuning = AmbienceTuning.DEFAULT;
             SplittableRandom random = new SplittableRandom(5);
             for (int i = 0; i < 300; i++) {
+                // light-wait-ok: asserts only how far the place is from the eyes; light changes which place
+                // wins, never whether one does or its range
                 Vec3 at = SpotPicker.pick(level, eyes, tuning, random).orElseThrow();
                 double flat = Math.hypot(at.x - eyes.x, at.z - eyes.z);
                 expect(

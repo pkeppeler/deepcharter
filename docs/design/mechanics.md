@@ -100,8 +100,8 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 | 3 | the Quiet | Mendelevium | 5,000 | 5 | built |
 | 4 | Black Water | Nobelium | 8,000 | 5 | built |
 | 4 | the Basin | Lawrencium | 12,500 | 6 | built |
-| 5 | Singing Halls | Emerald | 20,000 | 6 | with layer 5 |
-| 5 | the Switchboard | Ruby | 32,000 | 7 | with layer 5 |
+| 5 | Singing Halls | Emerald | 20,000 | 6 | built |
+| 5 | the Switchboard | Ruby | 32,000 | 7 | built |
 | 6 | the Arteries | Rutherfordium | 50,000 | 8 | with layer 6 |
 | 6 | Checkpoint | Dubnium | 80,000 | 9 | with layer 6 |
 | 7 | the Watching Wall | Seaborgium | 125,000 | 10 | with layer 7 |
@@ -3074,7 +3074,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 
 **No Company recovery (#1430).** #963 shipped a Company winch crew: a minute after a pod stranded with its pilot aboard, the crew hauled pod and pilot to the colony for $30 a layer, with the hull paying what the account could not ([ADR 0073](../adr/0073-the-company-winches-a-stranded-pod-home-for-a-fee-that-the-hull-pays-when-the-account-cannot.md)). The user took it out after the friends-server playtest: a paid rescue makes stranding too easy ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). There is no rescue, free or paid, and no guaranteed way out in its place. A stranded pod stays dark where it stopped until it is refuelled (a fuel item or a reserve tank) or a crewmate tows it home; the pilot can also leave it and come back with fuel, where the shaft allows. #963's case, a solo pilot dry at the bottom of a shaft with nothing, can now cost the pod and its ore. Not getting stuck is the player's job, and that is the mechanic.
 
-**Amended for #1434: a parked pod burns nothing.** The user's call (2026-11-25, from a playtest): the idle burn runs only while a player is aboard, pilot or passenger. A pod with nobody aboard burns no fuel, so a pod left at the pad, in a shaft or under tow keeps its tank; on a tow the tower burns its own fuel, as before. A pilot who logs out takes a solo pod with them, so it burns nothing; with others aboard, the pod burns for them. Only the burn stops: the pod stays powered, and these side effects are accepted: a parked pod with a lights part keeps lighting its area indefinitely, which suppresses vanilla mob spawns nearby and lifts the dark for `Tally.draws(Player)` near it; the tether winch stays free while the pilot is out on foot, which is what the tether is for (park at a shaft top and winch back up at no cost); creatures are unaffected, because `LamplessFigure.draws` and `Tally.draws(pod)` need a player rider. Fuel is still the clock of a trip, because a trip has someone aboard. Pin: `PodCargoFuelTest`.
+**Amended for #1434: a parked pod burns nothing.** The user's call (2026-11-25, from a playtest): the idle burn runs only while a player is aboard, pilot or passenger. A pod with nobody aboard burns no fuel, so a pod left at the pad, in a shaft or under tow keeps its tank; on a tow the tower burns its own fuel, as before. A pilot who logs out takes a solo pod with them, so it burns nothing; with others aboard, the pod burns for them. Only the burn stops: the pod stays powered, and these side effects are accepted: a parked pod with a lights part keeps lighting its area indefinitely, which suppresses vanilla mob spawns nearby and lifts the dark for `Tally.drawsOnFoot(Player)` near it; the tether winch stays free while the pilot is out on foot, which is what the tether is for (park at a shaft top and winch back up at no cost); creatures are unaffected, because `LamplessFigure.draws` and `Tally.draws(pod)` need a player rider. Fuel is still the clock of a trip, because a trip has someone aboard. Pin: `PodCargoFuelTest`.
 
 **Trade-offs.** The fuel clock now has teeth: the beep is an order, and the retune above is what makes it fair, since a first tank carries a real trip and the tone leaves four times the climb home. The reserve tank's 25 L is 2.5 tanks, and 14.7 minutes of the first trip's mix: a reserve is a whole second trip, which is what it is for, and its $100 price is under a stock layer 1 run. Co-op pays: a crewmate with a tow cable or a fuel item is the only rescue there is.
 
@@ -3549,7 +3549,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Decisions (A).**
 - Ratings start at layer 3; layers 1 and 2 ask nothing.
-- Slag brick is level 2: the one rated block below layer 1 that a player can make, and the reason the hopper and the processor matter from layer 3. Its pressure is 3 since layer 4 (#2162), as the Company's blocks' is, so it stays the fix in every built layer.
+- Slag brick is level 2: the one rated block below layer 1 that a player can make, and the reason the hopper and the processor matter from layer 3. Its pressure went to 3 with layer 4 (#2162) and to 4 with layer 5 (#2563), its quake to 3 with layer 5, as the Company's blocks' did, so it stays the fix in every built layer.
 - Glass and grating are rated unevenly on purpose, so the four axes mean different things and a window is a weakness in a shell.
 - A vanilla block is unrated: a pack may rate one by adding it to a tag.
 
@@ -3643,6 +3643,77 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 **Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and two creatures: the [limpets](#limpets-and-the-operators-arm-921-a), which key on the `deepcharter:drowned_deep` biome tag that holds the four zones, and [the Undertow](#the-undertow-922-a) in the Basin. Convoy Nine came with the Hauler ([#2550](#the-hauler-and-convoy-nine-2550-a)); Hal's Mole is a later issue.
 
 **Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
+
+## The Lattice (#2563, A)
+
+**Problem.** SPEC section 3 makes layer 5 crystal and geode, and LORE section 11 names its zones: the Geode Fields, the Singing Halls and the Switchboard. After four layers of dark rock and water it has to feel like another place, and each zone stranger than the one above. The band only builds the place: its creatures ([#928](https://github.com/pkeppeler/deepcharter/issues/928)), its boss ([#929](https://github.com/pkeppeler/deepcharter/issues/929)) and its notes come later.
+
+**The band.** Y -1280 to -1025 (256 blocks), under the Basin, in three zones. The rock is hornfels (`deepcharter:hornfels`), baked stone, tinted per zone (`RockTint`). Its top rows interbed with layer 4's siltstone. Unbuilt depth is Y -2032 to -1281. Its last three rows are the last crust, which no drill opens.
+
+**The breach under water (A).** The Basin's water stays over the hole ([ADR 0286](../adr/0286-no-fluid-crosses-the-top-of-layer-4s-floor-crust.md)). A pod drills out of the bottom of a flooded hall and drops into dry rock with the water hanging over it. The way back is the same hole, and nothing has to be sealed.
+
+**The shape (A), zone by zone** ([ADR 0287](../adr/0287-the-lattices-crystal-is-placed-by-features-in-a-decoration-step-of-its-own.md)):
+
+- **The Geode Fields:** solid rock that hides closed geodes, 12 to 21 blocks from the middle to the outside of the shell. A pale shell of chalcedony, a lining of lit crystal, and open space inside. Faults, narrow cracks open from under the roof down into the halls, run through the zone and break some geodes open, so a crew that finds one sees the light in the wall. The rest show nothing from outside: the scanner's caves or luck finds one.
+- **The Singing Halls:** halls about 70 blocks high with few pillars, crystal spires up to 30 long hanging from the roof and standing on the floor. One clearing of 32 by 32 blocks to every 96 by 96 has no spires, for #929's arena.
+- **The Switchboard:** wells that open in the halls' floor and run down to the last crust, joined by two galleries, at Y -1223 and Y -1251. Threads of crystal hang the length of each well, and pulses of light run down them. The threads that start in the hall above show a crew where the way down is.
+
+**No trap.** From every place a Prospector fits in the sample (66,828 of them) there is a way to the halls that never needs to break Densestone and climbs only through open space (`LatticeTest`). The Geode Fields are the one zone of the deep that is mostly rock, so they hold a third of the hazards the ladder would give: 6% Densestone, 3% lava and 3.5% gas, where 18%, 8.5% and 9.5% would come next. At those, nearly every slab a Badger bores would need its rock bite, and at this depth a tier 4 drill's bite takes 17 s and about 25 hull (before a radiator), over 84 rows, and three slabs in four would open lava. The faults are the other way down.
+
+**Ore and hazards.** The original's rows carried down (ADR 0015) and ADR 0143's neighbour rule. Emerald ($20,000, mass 6) starts in the Singing Halls and Ruby ($32,000, mass 7) in the Switchboard, where the window drops Cicatrium.
+
+| Zone | Sale ores | Company Rock | Lava | Gas |
+|---|---|---|---|---|
+| the Geode Fields | Einsteinium to Lawrencium, Cicatrium | 6% | 3% | 3.5% |
+| the Singing Halls | Einsteinium to Emerald (0.026%), Cicatrium | 19% | 9% | 10% |
+| the Switchboard | Einsteinium to Ruby (0.012%) | 20% | 9.5% | 10.5% |
+
+Lava, gas and Company Rock are kept one block off open space, so the faces of a hall are crystal, rock and ore.
+
+**Hard rock ([ADR 0289](../adr/0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)).** A drill under tier 5 cuts hornfels seven times as slowly: about 12 s a slab for a tier 4 Badger, against 1.7 s. Open space, crystal and ore are as quick as anywhere. The ladder: look round in the pod you have; carry charges, each of which opens one slab whatever its size; fit drill 5 ($50,000) and it is ordinary rock. Only a Hauler takes that drill, and most crews arrive in a Badger, so the lines a crew meets at the rock name the Hauler. The action bar says it half a second into each slab, which leaves the bar free for a warning the rest of the time; each of the crew reads it once in full in chat, on the first slab, which then leaves the bar out; the block readout says it on foot, since from a seat the crosshair rests on the pod; the drill's page says it to a Hauler and a Badger, without the Hauler's name: the Badger's tier 5 row above it reads "NEEDS A HAULER".
+
+| | Badger, tier 4 | Hauler, tier 4 | with drill 5 | Ready for layer 5 |
+|---|---|---|---|---|
+| hornfels as other rock, before the geodes' walls were mended | $8,750 a minute | $10,130 | $10,920 | 337 min |
+| x7, as built | $4,970 | $4,580 | $10,880 | about 350 min, 90 after layer 4 |
+
+These are the balance model's, with the Hauler in it (#2550). Layer 4 pays the same Badger $4,660. A Badger that blasts through every dive earns about $6,800: an estimate, held by no `Assumption`, and the model's pilot does not blast. **Knobs:** `HardRockTuning`.
+
+**Ratings.** Heat 1, pressure 4, flooding 2, quake 3: the layer is dry and cold, so only pressure and quake step up. A stock suit lasts 60 s on foot, the floor `SuitPacingTest` holds every built row to. The Company's blocks and slag brick go up to pressure 4 and quake 3, so the kit and its fix still hold every built layer.
+
+**Light, fog and sound.** The crystal lights the layer: a block of it gives light 9, a cluster 7, and one block in eight of a thread 8 (`LayerTuning`), all of it tinted cold by the biome's block light. The Halls are the one place in the deep where a crew sees farther than its lamp, so their fog stands back.
+
+| Zone | Fog, distances | Ambient light | Far chime of crystal, a tick |
+|---|---|---|---|
+| the Geode Fields | `#08070f`, 4 to 48 | `#0b0c14` | 0.0003 |
+| the Singing Halls | `#0a0c18`, 8 to 112 | `#1d2638` | 0.0016 |
+| the Switchboard | `#050c12`, 6 to 80 | `#141d26` | 0.0008 |
+
+The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/recipes.py`): a low fifth with five notes of glass over it that swell and fade out of step.
+
+**The look.** The user's pick of 2026-12-26: "Frost for the singing halls, glass for the switchboard, nerve for the third." Of the veins in the Geode Fields' rock, on 2026-12-27: "small forks". Each zone has rock and crystal of its own, so a crew sees where it is before it reads the depth.
+
+| Zone | Rock | Crystal | Light it throws |
+|---|---|---|---|
+| the Geode Fields | dark and fine-grained, a pale vein that slants and forks through one block in five | grey-violet | `#eef0ff` |
+| the Singing Halls | plain | pale ice-blue | `#d6e8ff` |
+| the Switchboard | dark and chipped | threads only | `#8fc6ff` |
+
+The client picks the look from a block's place (`LatticeLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
+
+The light of a zone is its block light, so a lamp or a torch placed there takes the colour too. The ores beside a torch and a floodlight in the Switchboard still tell apart (evidence scenario `lattice-crew`).
+
+**Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). No creature lives in the layer yet, so nothing tells a player this today: the line that explains it comes with the first creature it matters to (#928).
+
+**The way home.** A climb from the layer's floor (1,343 m) takes a stock Badger 7.4 of its 10 L, with as much as it can lift, and the return gauge has that mark from the moment it lands. A wreck is brought up by a stock tug with a full fuel can.
+
+**What the light costs.** Nothing that shows: 25 new chunks take 2.3 to 2.4 s with the crystal lit and 2.3 s with it dark, and a bore of 145 rows through a hall has its light settled within 10 ms of the last block (one container, 2026-12-26).
+
+**An older world.** Chunks that exist keep plain shale in these rows. The Lattice is about 80 blocks past the ground a crew ever had loaded (measured, [ADR 0285](../adr/0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).
+
+**Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is what the Listeners (#928) and the Great Listener (#929) spawn by. Crystal, clusters and threads are blocks of their own, so a sonar burst or a damped head can ask what it hit.
+
+**Tuning knobs.** The layer 5 subtree of `campaign.json` and the `lattice_*` noises; `geodes.json`, `crystal_spires.json`, `crystal_threads.json`; `fill_<zone>.json`; `line_lattice.json`; each zone biome's fog, light and tint of block light; `LayerTuning`'s crystal, cluster and thread light; `RockTint`'s layer 5 colours; `RatingTuning`'s layer 5 row.
 
 ## Suit timer and habitable outposts (#993, A)
 
@@ -3814,7 +3885,7 @@ It plays to the pilot only, as the rumble did, from `BreachEffects.begin`: a cro
 
 **Knobs.** The recipes' constants and seeds (2520, 2521, 2522); each sound's `volume` in `sounds.json`; the call's volume and pitch in `BreachEffects.begin` and `CaveIns.fall`. A skin replaces the OGGs.
 
-**Tests.** `test_soundgen.py` (`BreachSoundTest`: length, no bright transient at the give, the strain rising, the tail ending in near silence; the PCM hash and decode checks cover both recipes; `ChannelTest`: the cave-in OGG is mono and the breach OGG is stereo), `BoltDriverTest` (a collapse plays `cave_in.collapse` near it and no explosion), `BreachFadeHoldClientTest` (a crossing starts `breach.rumble` and not the explosion), `SoundEventsTest`.
+**Tests.** `test_soundgen.py` and its two sisters (`BreachSoundTest`: length, no bright transient at the give, the strain rising, the tail ending in near silence; the PCM hash and decode checks cover both recipes; `ChannelTest`: the cave-in OGG is mono and the breach OGG is stereo), `BoltDriverTest` (a collapse plays `cave_in.collapse` near it and no explosion), `BreachFadeHoldClientTest` (a crossing starts `breach.rumble` and not the explosion), `SoundEventsTest`.
 
 ## The Claim: caves, strata and abandoned shafts (#1277, A)
 
@@ -3916,6 +3987,33 @@ Neighbouring zones are at least 40 apart in tint (of 441); on the scanner the te
 **Open questions.**
 - Whether the pod should accelerate to its speed. It does not yet: the speed is a stat the client smoothing and the fuel numbers assume.
 - A heavy pod or a chassis might turn slower; the turn speed is one number, ready to become a stat.
+
+## A pod over its own shaft (#2694, A)
+
+**Problem.** A pod is a hair narrower than its bore: a Mole is 1.9 wide and its shaft 2. Driven over the shaft it hung in the clear only within 0.05 of the middle, and it moves 0.2 a tick, so it fell in on some crossings and rolled over on others.
+
+**Rule.** A pod that rolls onto a hole no wider than its own bore stays level on it, moving or at rest, while level ground with room for the pod goes on at two opposite sides, until its pilot holds sprint alone, which takes it down.
+
+| The pod | What happens |
+|---|---|
+| drives over its own shaft, forward, sprinting, on a slant or in reverse | rolls over |
+| stops on it, or its pilot gets out, or it runs dry, is wrecked or is pushed onto it | stays |
+| its pilot holds sprint with no direction key | centres and goes down, the tug too, which has no drill but takes an open bore |
+| drives over a hole a block or more wider than its bore (a Mole over a Prospector's 3-wide shaft, a tug over a Mole's) | falls in every time |
+| is bigger than the shaft (a Prospector over a Mole's) | rolls over, as it always did |
+| comes along a tunnel as wide as the shaft that ends at it | falls in every time, as before: there is no ground on the far side |
+| comes along a tunnel that goes on past the shaft | rolls over |
+| bores the ground from under itself, or has it dug or blasted away | falls, as before |
+| is in the air: in a fall, a hover, or a climb out of the shaft | meets no new floor |
+| is on a tow cable | goes where the cable and its weight take it, as before |
+
+A trench as wide as the bore counts by its narrow side, so a pod rolls across it and along it. A limp pod, the tug too, stays put on sprint at a colony whose repair station works: the drill refuses it there and says why ([Solid fuel](#solid-fuel-1280-a)).
+
+**Why it rolls over and does not fall.** A fall the pilot did not ask for costs hull and a climb; a crossing that surprises them costs one key. Everything is the server's (`PodSpan`), so the client draws a pod that drives on level ground.
+
+**Knobs.** The hole's limit is the chassis's bore. `PodSpan`: `FIRST_LINE_TICKS` (10), `LINE_TICKS` (40), `LINES` (3), `SHAFT_ROWS` (2).
+
+**The cue.** When a pod comes to rest over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar: "Over a shaft: hold Left Control to drop, Space brakes". The keys are the pilot's own. A pod past its brake limit reads "Over a shaft: too heavy to brake. Lighten the pod first". The line comes three times a stop, two seconds apart, and again after the pilot has held a key or the pod has moved. The later starts send a lone pilot to exactly such a shaft with no key named. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, at a ledge or on the lip of a wider hole, over a dip one block deep, or where lava or water stands in the first two rows down; deeper liquid it does not see.
 
 ## Pod sprint (#1276, #1594, A)
 
@@ -4060,6 +4158,7 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 | Middle of layer 2 | $4,000 | $400 |
 | Middle of layer 3 | $11,900 | $1,190 |
 | Middle of layer 4 | $48,200 | $4,820 |
+| Middle of layer 5 | $173,200 | $17,320 |
 
 **Trade-offs.** Giving up is 9 to 18 minutes of digging and all the parts, a tow half a minute to 3 and nothing lost. So a wreck is worth fetching at every depth, and one out of reach never ends a crew's game.
 
@@ -4100,14 +4199,14 @@ SCRAP ends a pod for good, so it asks, as the write-off does: a screen with the 
 
 A part that a scrap, a tug or a swap leaves on the ground does not despawn. Lava and the void still take it. A stock part is no item: a scrap drops one part at most for each track that had one fitted.
 
-**The economy.** Per wreck lost in the middle of layers 1 to 4 ([what losing a pod costs](#what-losing-a-pod-costs-2419-user-decision)):
+**The economy.** Per wreck lost in the middle of layers 1 to 5 ([what losing a pod costs](#what-losing-a-pod-costs-2419-user-decision)):
 
-| Way | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Parts |
-|---|---|---|---|---|---|
-| Give up | $2,600 | $4,000 | $11,900 | $48,200 | lost |
-| Tow and restore | $260 | $400 | $1,190 | $4,820 | stay on the pod |
-| Tow, scrap, buy the next Mole | $260 | $400 | $1,190 | $4,820 | refitted by hand |
-| Tow, scrap, hand the parts to a second pod | $100 | $100 | $100 | $100 | on that pod |
+| Way | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Layer 5 | Parts |
+|---|---|---|---|---|---|---|
+| Give up | $2,600 | $4,000 | $11,900 | $48,200 | $173,200 | lost |
+| Tow and restore | $260 | $400 | $1,190 | $4,820 | $17,320 | stay on the pod |
+| Tow, scrap, buy the next Mole | $260 | $400 | $1,190 | $4,820 | $17,320 | refitted by hand |
+| Tow, scrap, hand the parts to a second pod | $100 | $100 | $100 | $100 | $100 | on that pod |
 
 The last row is the one new gain. The player who lost the Mole has none, and the rest of the bill is due only when they buy one again; it goes with them to another charter, and the parts stay the old charter's. Nothing sells a part, so no money comes in by this door, and no price moves.
 
@@ -4131,9 +4230,9 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows any pod a Mole can tow, wreck or working, at one fixed load whatever that pod holds (#2276), under the same rules on whose pod it is. A member may buy any number of tugs (#2271), but a tug never keeps a due Mole out: four Mole places are kept from sales, and a Mole with no place moves a parked tug off one or takes it back for its price. A working pod loaded past its own climb limit is refused, so a tug is no freight lift. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place. A tow falls behind only where it does not fit: while a loaded tow in the tug's own level is out of the cable's reach, the tug does not dock. It waits in the bay, and once it is on the ground it says how far back the tow is, with a chime and then again every ten seconds, until the pilot flies back for it or gets out and takes the cable off it (#2578). So a wide wreck never comes home through a bore only the tug fits.
 
-**Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $1,100), 17.5 (tier 3, $3,800, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank every built layer's (layer 3: 831 m, about 11.5 L). **A full fuel can does the same for $10:** 7 L and the can's 10 cover the round trip to every built layer's floor, and the can (8) with the tow (30) stays under the climb limit (50). So the console's write-off screen says to take one below layer 1, and the tow is the tenth it promises (`RescueTugTest`).
+**Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.75 of a Mole's at each tier: 7.5 L stock, 9.8 (tier 1, crafted), 12.8 (tier 2, $1,100), 18.8 (tier 3, $3,800, its cap). It was 0.7 until layer 5 (#2563), whose floor takes 17.1 L. Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank every built layer's (layer 3: 831 m, about 11.5 L; layer 5: 1,343 m, 17.1 L). **A full fuel can does the same for $10:** 7.5 L and the can's 10 cover the round trip to every built layer's floor, and the can (8) with the tow (30) stays under the climb limit (50). So the console's write-off screen says to take one below layer 1, and the tow is the tenth it promises (`RescueTugTest`).
 
-**The way home (#2276, A).** A tug has the tier 2 return gauge built in: its FUEL gauge marks the climb to the pad plus the drive straight across to the hangar bay, chimes as the tank nears it, and the pilot is told once in words. In the playtest a tug dropped most of the shaft with a wreck in tow. A towing tug falls only when its rotor stops, which is a dry tank or a released key: the 30 load is under the climb limit (50) and the brake limit (59). A stock tank covers the trip when flown directly: 319 m down, 100 blocks across and back and the climb with the tow leave 2.4 of 7 L (`TugTripTest`), so the tank and thrust are unchanged.
+**The way home (#2276, A).** A tug has the tier 2 return gauge built in: its FUEL gauge marks the climb to the pad plus the drive straight across to the hangar bay, chimes as the tank nears it, and the pilot is told once in words. In the playtest a tug dropped most of the shaft with a wreck in tow. A towing tug falls only when its rotor stops, which is a dry tank or a released key: the 30 load is under the climb limit (50) and the brake limit (59). A stock tank covers the trip when flown directly: 319 m down, 100 blocks across and back and the climb with the tow leave 2.9 of 7.5 L (`TugTripTest`), so the tank and thrust are unchanged.
 
 **The ladder.** By hand: a crewmate and a tow cable (#425). Bought: the tug, for a solo player or a crew whose pods are down, its range bought tier by tier. Mastery: none; a wreck is still the player's to fetch.
 
@@ -4143,7 +4242,7 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **A tow left behind (#2578, #2590, A).** A tug whose tow is out of the cable's reach waits in the bay and says how far back it is, whether the tow's ground is loaded or not ([ADR 0293](../adr/0293-a-tow-cable-is-on-record-from-the-towers-end-too.md)); the objective line points to it on the way and on foot, also while the tug is not loaded. The pilot flies to it or takes the cable off it on foot, then boards the tug to dock it. A pod whose tug went while its ground was not loaded comes off the cable once that ground ticks, and if it is dry in a layer its crew are told where it is (`PodRescueHint`).
 
-**Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
+**Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.75); the tug's part cap (3) in `Chassis.TUG`.
 
 **Open questions.**
 - Should a tug tow another charter's pod? Today the cable's access rule decides, as for any tow.
@@ -4410,6 +4509,8 @@ In water a pod cruises at 2.4 blocks a second and sprints at 4.8, so hands off i
 
 **Two rules answer all of it.** Rock between a pod and its mouth keeps the water off: a pillar, or the pod's own bore. And a drill that bites rock holds the pod fast. A pod whose middle is out of the water, as in a dry hole of the floor, feels nothing at all. The gauges say HELD FAST: THE WATER GOES BY behind rock and at the drill, and the silt goes by too, so that a pilot who did as told still sees where it lies. A hollow that the pod can see out of, such as a charge's own crater, is no shelter: the water lifts it over the lip. A pod down its bore is no shelter for another in the open beside it: though the Undertow swims round the first, under the floor there, it lies down over the floor and draws the second. While rock hides every pod it only circles, and says so: "Rock hides you, so it circles. Open water brings it in."
 
+**It gives up a pod it hunts in vain.** After 13 seconds of circling and drawing in which its water has carried no pod (`vainTicks`), it turns to another that its water can reach: from a pod behind rock, one held by its drill, even in the open, or one that slips behind rock at each draw. A pod in its reach keeps its turn until it has lain down to draw it once, or has looked from all round it (about 38 seconds): it may see that pod from one side only. The crew it turns to is told "It turns from another pod to you. Get behind rock.", and it circles them for the usual 8 seconds before it draws. Then it takes a pod it has not passed over yet, else the one it passed over the longest ago, and never one out of its reach. A pull starts the count anew but does not change whom it hunts, so among three pods or more one that is pulled now and then can keep it by one that hides. A pod whose crew leaves it gives up its turn; no line is said. With no other pod in reach it turns to none: a lone pilot in a bore stays safe. In a flooded hall, a pod in the open beside one hunted in vain was first pulled 12 to 35 seconds after it came, by the way the creature happened to face.
+
 **Blows.** What drives it down is a blow, and there are two:
 - **A charge that bursts within 5 blocks of its body while it lies still,** of any kind and from anyone. One that bursts by it as it swims does nothing, and the crew is told to wait. One that bursts within 26 blocks of any part of its body, but not within 5, is said to be too far from it. It then throws the water, so each hit asks the pilot to brace. Thrown more than 4 blocks into rock, a pod loses up to 8% of its hull; after a shorter run nothing.
 - **A pod that cuts itself out.** Three coils, 1.5 seconds of the drill key and 0.2 L each.
@@ -4447,7 +4548,7 @@ It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8
 
 **Decoys.** It hunts by noise: while it circles, a decoy that sounds draws it off the pods, and it lies round the decoy, still, for 8 seconds, then smothers it.
 
-**Measured** (`UndertowTest`): a tick of its draw costs the server 10 to 50 microseconds with one pod and 18 to 72 with four, over several runs, of the tick's 50,000. A pod whose pilot only starts to cut as the crush begins keeps over 85% of its hull. Three whole fights in a flooded hall:
+**Measured** (`UndertowTest`): a tick of its draw costs the server 10 to 55 microseconds with one pod and 18 to 72 with four, over several runs, of the tick's 50,000. A pod whose pilot only starts to cut as the crush begins keeps over 85% of its hull. Three whole fights in a flooded hall:
 
 | Who | How | Took | Coiled | Hull left |
 |---|---|---|---|---|
@@ -4600,7 +4701,7 @@ Silent: sneaking, standing, falling, placing blocks, a flare, an idling pod.
 
 Each block across the floor from the tip takes 0.4 off. It goes to the loudest that is left, faster the louder it is: at a decoy's loudness 5.6 blocks a second across and 3.4 down, at a step's about 40% of that. Rock over a noise stops it: it comes down onto the rock.
 
-**What it does.** Its tip holds what it reaches. A person is slowed to a crawl, and after a second and a half loses 1.5 health a second (a step out of its reach and back within two seconds buys no new wait); a pod is pinned, and loses 3% of its hull a second. It lets go when it has heard nothing for 2.5 seconds: stand still, or take your hands off the controls. It says so, and hears nothing for three seconds more, so that the freed can get away. A pod it let go of, or was driven off, in the air is set down slowly until it lands or climbs, so hands off never costs a fall, nor does logging off in its hold. Nothing is lost before it has said "It is over you", with its sound, and closed.
+**What it does.** Its tip holds what it reaches. A person is slowed to a crawl, and after a second and a half loses 1.5 health a second (a step out of its reach and back within two seconds buys no new wait); a pod is pinned, and loses 3% of its hull a second. It lets go when it has heard nothing for 2.5 seconds: stand still, or take your hands off the controls. It says so, and hears nothing for three seconds more, so that the freed can get away. The line that says how to get free comes when the grip starts and again with each crush, once a second, with the hold's creak (#2701). In a breached suit it is one line with the breach. A crush's line waits 2 s, until the other line starts to fade, for the suit's 30 s or 10 s warning and for the decoy's line, if they came after the grip. A strand's line is not shown to who is held. A pod it let go of, or was driven off, in the air is set down slowly until it lands or climbs, so hands off never costs a fall, nor does logging off in its hold. Nothing is lost before it has said "It is over you", with its sound, and closed.
 
 **The ladder.**
 1. By hand: silence. Sneak, stand still, let go of the keys.
@@ -4910,7 +5011,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Beside the processor.** Its button stays free and presses a whole bay at once, in town. The press needs no Brickworks: it is the pod's own.
 
-**What it is worth.** With 24 bricks in the pack and a heat shield it lets the hull take 29% more harm in layer 2, 17% in layer 3 and 66% in layer 4, against a pod as heavy. Beside a liner alone it adds nothing for a pilot who carries that many. `BalanceModelTest` holds it to 5%.
+**What it is worth.** With 24 bricks in the pack and a heat shield it lets the hull take 29% more harm in layer 2, 17% in layer 3, 66% in layer 4 and 116% in layer 5, against a pod as heavy. Beside a liner alone it adds next to nothing for a pilot who carries that many. `BalanceModelTest` holds it to 5%.
 
 **Knobs.** `PodPressTuning` (the batch and the ticks a brick takes) and the price in `UpgradeTuning`.
 

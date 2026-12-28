@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.test.support.LightEngineGate;
 import io.github.pkeppeler.deepcharter.test.support.LightSyncSends;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ServerDistances;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.Arrays;
@@ -276,10 +277,8 @@ public class LightSyncSafetyNetTest {
     private static void neighbourSentLater(GameTestHelper helper, String name, int homeOffset, int sendDelayTicks) {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
-        int simulationBefore = server.getPlayerList().getSimulationDistance();
-        int viewBefore = server.getPlayerList().getViewDistance();
-        server.getPlayerList().setSimulationDistance(1);
-        server.getPlayerList().setViewDistance(3);
+        ServerDistances.holdSimulation(helper, 1);
+        ServerDistances.holdView(helper, 3);
         MockPlayer mock = MockPlayers.join(helper, name);
         UUID id = mock.player().getUUID();
         ClientInformation info = mock.player().clientInformation();
@@ -310,8 +309,6 @@ public class LightSyncSafetyNetTest {
         boolean[] ended = {false};
         Runnable finish = () -> {
             ended[0] = true;
-            server.getPlayerList().setSimulationDistance(simulationBefore);
-            server.getPlayerList().setViewDistance(viewBefore);
             LightBroadcastSuppression.restore(beyond);
             LightBroadcastSuppression.restore(lampChunk);
             LightSyncSends.unwatch(id);

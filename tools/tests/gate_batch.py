@@ -46,10 +46,10 @@ def client_wait_source(class_line: str, statement: str) -> str:
 @dataclass(frozen=True)
 class Case:
     """One tree for the scan: `files` (relative to the test package) are written into a fresh tree, or a Path is scanned where it is.
-    `gate` names a gate to run over the tree instead of the gametest entrypoint scan (`entity_query`, `fixed_pos`, `record_holder`, `keep_clear`, `orphan_comment`, `keybind`, `vanilla_sound`, `null_marked`, `null_marked_roots`, `run_log`)."""
+    `gate` names a gate to run over the tree instead of the gametest entrypoint scan (`entity_query`, `reads_light`, `fixed_pos`, `record_holder`, `keep_clear`, `orphan_comment`, `keybind`, `vanilla_sound`, `null_marked`, `null_marked_roots`, `run_log`)."""
     files: Mapping[str, str | bytes] | Path
     client_tests: str | None
-    gate: Literal["entity_query", "fixed_pos", "record_holder", "keep_clear", "orphan_comment", "keybind", "vanilla_sound", "null_marked", "null_marked_roots", "run_log"] | None = None
+    gate: Literal["entity_query", "reads_light", "fixed_pos", "record_holder", "keep_clear", "orphan_comment", "keybind", "vanilla_sound", "null_marked", "null_marked_roots", "run_log"] | None = None
     client_shard: str | None = None
     client_weights: Mapping[str, int] | None = None
     server_filter: str | None = None

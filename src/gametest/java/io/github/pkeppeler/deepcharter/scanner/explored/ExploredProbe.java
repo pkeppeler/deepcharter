@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.io.IOException;
@@ -138,7 +139,8 @@ public final class ExploredProbe {
     }
 
     /** Looks round from {@code player}'s eyes for {@code ticks} ticks. */
-    public void look(ServerPlayer player, int ticks) {
+    @ReadsLight
+    public void lookRound(ServerPlayer player, int ticks) {
         ExploredSight sight = new ExploredSight();
         for (int tick = 0; tick < ticks; tick++) {
             sight.look(map, player, tick);

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.HashSet;
 import java.util.Optional;
@@ -19,7 +20,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
@@ -73,10 +73,13 @@ public final class Tallies {
                 return;
             }
             for (ServerPlayer player : level.players()) {
+                // light-stops: the level's creature tick is the only way here, and it hands nothing back to a caller
                 Entity mark = markOf(player);
                 if (mark != null) {
                     Optional<Integer> layer = layerAt(level, mark.getBlockY());
                     if (layer.isPresent() && nearCasing(mark, casing.get())) {
+                        // light-stops: the level's creature tick is the only way
+                        // here, and it hands nothing back to a caller
                         checkMark(level, mark, chance(layer.get()), level.getRandom());
                     }
                 }
@@ -93,11 +96,12 @@ public final class Tallies {
     }
 
     /** What a person draws a Tally as: their pod when they ride one that draws, else themselves when they carry ore, else nothing. */
+    @ReadsLight
     private static @Nullable Entity markOf(Player person) {
         if (person.getVehicle() instanceof PodEntity pod) {
             return Tally.draws(pod) ? pod : null;
         }
-        return Tally.draws(person) ? person : null;
+        return Tally.drawsOnFoot(person) ? person : null;
     }
 
     /** Whether {@code mark} is within the casing's zone: square, round the axis of the casing at {@code casing}. */
@@ -108,6 +112,7 @@ public final class Tallies {
     }
 
     /** One check of a mark: rolls {@code chance}, and sends a Tally if it passes and the mark has none near it. */
+    @ReadsLight
     public static void checkMark(ServerLevel level, Entity mark, double chance, RandomSource random) {
         if (random.nextDouble() >= chance || talliesNear(level, mark) >= TallyTuning.DEFAULT.maxNear()) {
             return;
@@ -128,6 +133,7 @@ public final class Tallies {
      * Puts a Tally in dark open air round {@code mark}, {@code spawnMinBlocks} to {@code spawnMaxBlocks} off and clear
      * of every player, when there is such a place.
      */
+    @ReadsLight
     private static void sendTo(ServerLevel level, Entity mark) {
         TallyTuning tuning = TallyTuning.DEFAULT;
         for (int attempt = 0; attempt < PLACE_TRIES; attempt++) {
@@ -155,9 +161,10 @@ public final class Tallies {
      * Whether a Tally may appear at {@code pos}: loaded and ticking, dark, out of a light tower's light, two cells of
      * free air, and clear of every player.
      */
+    @ReadsLight
     public static boolean canAppearAt(ServerLevel level, BlockPos pos) {
         if (!level.isPositionEntityTicking(pos)
-                || level.getBrightness(LightLayer.BLOCK, pos) >= CreatureTuning.DEFAULT.litBlockLight()
+                || Lit.at(level, pos)
                 || DrawSources.inTowerLight(level, Vec3.atCenterOf(pos))) {
             return false;
         }
@@ -179,6 +186,7 @@ public final class Tallies {
     }
 
     /** The nearest pod or person within {@code sense} of {@code tally} that draws a Tally, or null. */
+    @ReadsLight
     static @Nullable Entity nearestMark(ServerLevel level, Tally tally, double sense) {
         Entity best = null;
         double bestDistance = sense * sense;

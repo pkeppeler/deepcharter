@@ -224,15 +224,24 @@ sealed interface Buy {
     }
 
     /**
-     * (A) True for a part over the tier that the pod of the last built layer takes. The Hauler takes tier 5 and is
-     * built, but nobody needs it to go deeper until there is a layer 5, so a pilot who buys only what takes them deeper
-     * leaves its parts: with the main ones alone a tier 5 cargo bay adds 0.1% of haul to their dives in layer 4 and
-     * takes 22% of survival. One who buys everything wants them, and there each has to pay for itself (ADR 0279). It
-     * ends by itself when the last built layer's pod is the Hauler.
+     * (A) True for a part over the tier that the pod of the last built layer takes. The Hauler takes tier 5 and
+     * was built before layer 5: nobody needed its parts to go deeper, so a pilot who buys only what takes them deeper
+     * left them (ADR 0279). Layer 5's pod is the Hauler, so none of its parts is ahead now.
      */
     default boolean isAheadOfTheLayers() {
         return this instanceof Part part
                 && part.tier() > CaveSurvey.podOf(CampaignBands.lastLayer()).tierCap();
+    }
+
+    /**
+     * True while {@code pilot}, whose pod holds {@code tiers}, leaves this part for later: a cargo bay for the engine
+     * that lifts what it holds ({@link Assumption#BAY_WAITS_FROM}).
+     */
+    default boolean waitsForItsEngine(Assumption.Pilot pilot, Map<ComponentTrack, Integer> tiers) {
+        return this instanceof Part part
+                && part.track() == ComponentTrack.CARGO_BAY
+                && part.tier() >= pilot.get(Assumption.BAY_WAITS_FROM)
+                && tiers.getOrDefault(ComponentTrack.ENGINE, 0) < part.tier();
     }
 
     /** True when a pilot in any built layer can want it. */

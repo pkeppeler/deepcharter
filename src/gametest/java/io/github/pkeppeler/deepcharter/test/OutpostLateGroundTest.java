@@ -78,6 +78,8 @@ public class OutpostLateGroundTest {
     }
 
     private static Ledger settle(Room room) {
+        // light-wait-ok: one call asserts that no survey is kept, the other waits under that step's Deadline for a kept
+        // survey and settled windows; neither turns on light
         return OutpostSettling.settle(
                 room.level(), room.outpost(), room.ledger(), SettlingRooms.after(WINDOWS), SettlingRooms.SURE_RETAINED);
     }

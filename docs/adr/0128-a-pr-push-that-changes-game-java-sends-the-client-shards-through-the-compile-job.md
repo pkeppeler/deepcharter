@@ -53,3 +53,48 @@ Measured on #1821's full runs, from the end of the artifact's upload to each fir
 | 46563637027 | ABI change in `src/main` | 20 s | 64 s | 3 to 26 s (5) | 43 to 64 s (45) |
 
 Measured totals: the PR-tier game-Java runs 46516864487, 46515838200 and 46519165563 (before #1801) took 5:20, 5:56 and 6:44 from creation to the `client-gametest` aggregate; taking about 45 s off gives about 4:35 to 6:00. On #1821's three runs, the changes job's start to the last first-wave shard's end took 325, 353 and 356 s, against 438 and 415 s on the two full runs above. A finer shard split does not close the rest. The critical path is the changes job (about 18 s), then the compile up to its upload (about 137 s on an ABI change), then a shard's Gradle and Minecraft start (about 20 s). That leaves about 125 s for tests within 5 minutes, against 120 s of weight per shard that runs up to 1.35 times its weight. A split fine enough to fit would cut the per-shard budget to about 80 s and add shards, and a class heavier than that (17 weigh over 60 s, up to 104 s) cannot be split. The exception therefore stays as the user accepted it (6 to 7 minutes); a push that changes game Java now measures about 5 to 6.
+
+## Amended: client-compile leaves Error Prone to ci.yml, and the gametest scan reads each file once (#2681)
+
+`client-compile` took 258 s of its 300 in batch #2679. Its two Gradle calls were 218 s of that.
+
+- Both calls pass `-PskipErrorProne=true`, which compiles without Error Prone and NullAway. javac's own lints and `-Werror` stay on.
+- **The checks run in `ci.yml`.** Its `compile` job compiles the same three source sets with them for every PR that changes game Java, and the required check `build` fails unless that job succeeded. The merge gate accepts a head only when both workflows merged the same current main, so it is the same tree. `tools/tests/test_compile_checks.py` fails when `ci.yml` stops doing so, or when the flag reaches another compile.
+- **The class files are the same bytes.** The flag also passes `-XDcompilePolicy=simple`, the order Error Prone makes javac compile in; with javac's own order one class of 4,275 differed, in a line number.
+- **The flag is an input of the compile tasks**, set only when it is passed. Unchecked classes never come from the build cache in place of checked ones, and a compile without the flag keeps the keys `cache-seed.yml` fills. A shard that compiles for itself passes no flag.
+- `scanGametestSources` runs beside the gametest compile and took about 90 s, so the step would have stayed that long without Error Prone. It read a method's body again for every call path that reaches it, and a file's code again for every marker it asked about; it now reads each once, with the same verdicts.
+- The gate's 20 s delay is gone: the gametest step and the upload now take about as long as a shard's setup.
+
+Measured on one 4-core cloud container about as fast as #2679's runner, each with a cold daemon and no build cache, in seconds:
+
+| Task | Before | Now |
+|---|---|---|
+| `compileJava` | 43.5 | 10.9 |
+| `compileClientJava` | 19.4 | 3.3 |
+| `compileGametestJava` | 103.9 | 19.4 |
+| `scanGametestSources` | 93.5 | 18.3 |
+
+Garbage collection was 4 s of the 167 s of compiles, so a larger heap for the daemon gains nothing.
+
+Not taken: the gametest source set in a job of its own. It needs the main and client classes, so that job would compile them again or wait for them, and the longest compile would stay as long as it was.
+
+## Amended: the compile that the server shards wait for leaves the checks out too (#2698)
+
+The server shards wait for `ci.yml`'s `compile` job, which took 159 to 250 s of its 300 in full runs of 2026-12-27, about four fifths of a compile being Error Prone and NullAway. The amendment above had `client-compile` rely on that job for the checks. They now run beside the shards instead.
+
+- `compile` passes `-PskipErrorProne=true`, with the class files unchanged (compared file by file, PR of #2698).
+- `compile-checks-main` compiles main and client with the checks. `compile-checks-gametest` downloads the compile job's output, skips `compileJava` and `compileClientJava`, and compiles gametest with them: its classes in the download were made with the flag, which is an input of the task, so Gradle makes them again. Two jobs, because one that compiles all three with the checks does not keep a slow runner under the budget of `gradle/ci-budget.txt`.
+- Both run exactly when `compile` does, and `build` needs them. A run that skips `compile` compiles with the checks in `build-checks`, as before. `tools/tests/test_compile_checks.py` holds all of this.
+- **Cache.** Both read the entry that `compile` reads (the seed, or the PR's own) and save none: a save under the same key would race the compile job's, and one under a key of their own would be preferred to a newer seed (#2686) and would take room in the 10 GB that the seed shares. So a source set that the PR changed compiles again with the checks in each later push, which the compile job did too on the push that changed it.
+- **Cost.** The seed holds checked classes only, so `compile` no longer takes unchanged source sets from it on a PR's first push; without Error Prone they are cheap (the #2681 table). Its own save gives later pushes the unchecked ones.
+
+Measured on CI run 52204342638, a full compile (no compile task from the cache), against the one `compile` job that did everything on batch #2679's runner. "Start" is the seconds from the Gradle step to "Configure project", the runner's speed; the last column scales the whole job to #2679's 19.8 s.
+
+| Job | Job | Gradle step | Start | At 19.8 s |
+|---|---|---|---|---|
+| `compile`, before (#2679) | 250 | 210 | 19.8 | 250 |
+| `compile` | 83 | 49 | 10.5 | about 160 |
+| `compile-checks-main` | 99 | 82 | 16 | about 125 |
+| `compile-checks-gametest` | 138 | 106 | 14 | about 195 |
+
+The first server shard began 94 s after `compile` did.

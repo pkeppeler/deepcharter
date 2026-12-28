@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
@@ -879,12 +880,17 @@ public final class UpgradeScreen extends TerminalViewScreen {
 
     private static List<String> partNote(TrackOffer offer) {
         String key = "screen.deepcharter.upgrade.note." + offer.track().id();
+        // Of hard rock only a pod hears that takes the drill for it, or stops one tier short of it and gets that deep.
+        if (offer.track() == ComponentTrack.DRILL && offer.cap() < HardRockTuning.DEFAULT.drillTier() - 1) {
+            return List.of();
+        }
         if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();
         }
-        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666), what
-        // a full larger slag rack holds and weighs (#2311), or the key of the pod's screen, the spoil a brick
-        // takes and the seconds of a batch (#2508); the other notes take no argument.
+        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666), what a
+        // full larger slag rack holds and weighs (#2311), the drill hard rock asks for and how much faster it is
+        // (#2563), or the key of the pod's screen, the spoil a brick takes and the seconds of a batch (#2508); the
+        // other notes take no argument.
         String viewKey =
                 ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
         int bricks = PodLining.rackSize(ComponentTrack.BRICK_RACK.maxTier());
@@ -901,6 +907,8 @@ public final class UpgradeScreen extends TerminalViewScreen {
                         PodCoolantTuning.DEFAULT.quenchesPerCanister(),
                         bricks,
                         weight,
+                        HardRockTuning.DEFAULT.drillTier(),
+                        HardRockTuning.DEFAULT.slower(),
                         podKey,
                         PodLiningTuning.DEFAULT.spoilPerBrick(),
                         String.format(Locale.ROOT, "%.1f", PodPressTuning.DEFAULT.batchSeconds()))

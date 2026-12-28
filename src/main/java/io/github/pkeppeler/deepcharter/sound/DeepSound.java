@@ -88,6 +88,7 @@ public enum DeepSound {
     CREATURE_HUSH_RIPPLE("creature.hush_ripple"),
     CREATURE_HUSH_LOWER("creature.hush_lower"),
     CREATURE_HUSH_HOLD("creature.hush_hold"),
+    CREATURE_HUSH_TIGHTEN("creature.hush_tighten"),
     CREATURE_HUSH_LET_GO("creature.hush_let_go"),
     CREATURE_HUSH_RECOIL("creature.hush_recoil"),
     /** A cut at the growth that holds the Badger. */
@@ -169,6 +170,8 @@ public enum DeepSound {
     AMBIENT_LAYER_2_LOOP("ambient.layer_2_loop"),
     AMBIENT_LAYER_2_CREAK("ambient.layer_2_creak"),
     AMBIENT_LAYER_2_KNOCK("ambient.layer_2_knock"),
+    AMBIENT_LAYER_5_LOOP("ambient.layer_5_loop"),
+    AMBIENT_LAYER_5_CHIME("ambient.layer_5_chime"),
     HYMN_COLONY("hymn.colony"),
     HYMN_LAYER_1("hymn.layer_1"),
     HYMN_LAYER_2("hymn.layer_2"),

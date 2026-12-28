@@ -13,6 +13,8 @@
     "deepcharter:spire",
     "deepcharter:spire_tip",
     "deepcharter:spire_base",
-    "minecraft:water"
+    "minecraft:water",
+    "deepcharter:crystal_cluster",
+    "deepcharter:crystal_thread"
   ]
 }

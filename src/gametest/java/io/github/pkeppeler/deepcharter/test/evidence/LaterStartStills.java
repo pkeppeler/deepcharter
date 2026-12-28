@@ -228,9 +228,17 @@ record LaterStartStills(EvidenceScenario scenario) {
         ClientWait.worldDrawn(context);
         frames(context, 10);
         scenario.screenshot(context, "layer_4-mouth-seat");
+        // The shaft is as wide as the Badger's bore: it stands on the mouth until its pilot holds sprint (#2694).
         server.runOnServer(running -> best(running).setPos(mouth.getX() + 1, mouth.getY() + 1, mouth.getZ() + 1));
+        frames(context, 5);
+        context.getInput().holdKey(options -> options.keySprint);
         scenario.tickFrames(context, 80);
+        context.getInput().releaseKey(options -> options.keySprint);
         server.runOnServer(running -> {
+            Vec3 at = best(running).position();
+            if (at.y > mouth.getY() - 6) {
+                throw new AssertionError("the Badger should be well down the shaft, and is at " + at);
+            }
             running.getPlayerList().getPlayers().getFirst().stopRiding();
         });
     }

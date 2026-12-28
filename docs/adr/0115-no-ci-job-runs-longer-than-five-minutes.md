@@ -10,6 +10,10 @@ Amended 2026-12-26 (#2524, [ADR 0176](0176-build-checks-runs-as-two-jobs-and-a-g
 
 Exception 2026-11-30, the user's (PR #1800): a PR push that changes the Java of `src/main`, `src/client` or `src/gametest` may take 6 to 7 minutes to green, because its client shards wait for the compile job's output ([ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md)). Since #1801 overlapped their setup with it, such a push measures about 5 to 6 minutes. The 5-minute job limit has no exception.
 
+Amended 2026-12-27 (#2686): the `compile` job took 159 to 250 s in five full runs of that day, 82 to 85 % of it in its one Gradle call. It restored a Gradle cache entry that a dispatched evidence run had saved on `main` two days before under the same job id, which setup-gradle prefers to the newer seed, so it compiled the build scripts again on every run. The three compile jobs now read the entry `cache-seed.yml` saves, and no evidence run saves one on `main`; in the first run after that (52183937995) the scripts were not compiled again. Gradle's daemon collects with ParallelGC, which took a cold compile in a 4-core container from 161 s to 142 and 145 s with the same class files. What both save the job on a runner is not known yet: that run took main and client from the build cache. Error Prone and NullAway run as before. The server suite has 30 shards, by weights measured on that day's batches.
+
+Amended 2026-12-28 (#2698): the `compile` job compiles without Error Prone and NullAway, which run in two jobs beside the server shards ([ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md)).
+
 Issue #1574, a hard rule from the user. The user's reading of it: a PR push's CI is green within 5 minutes of the push, end to end (runner start, compile and every required check), while the full suites at merge, in the batch, may take longer. Every job also stops at 5 minutes, which is what this ADR enforces and sizes; the time to green of a push is the other half, which ADR 0116 (the chained PR) takes up, with its measurements. This change alone makes the full suites the PR tier, so it does not meet the time-to-green rule; the two PRs merge together. Over four days of runs, a client shard took about 17.5 minutes (14 of tests, 3 of setup), a server shard about 10, `build-checks` 6.6 and `tool-tests` 7.8; before the shards, `build` took 29.5. A PR waited on the slowest of them, a flake re-ran the slowest again, and the merge queue drains one PR per run.
 
 ## Decision
@@ -29,6 +33,8 @@ Issue #1574, a hard rule from the user. The user's reading of it: a PR push's CI
 
 GitHub's table of usage limits for standard runners allows 20 concurrent jobs on the Free plan, 40 on Pro, 60 on Team and 500 on Enterprise, per account, with queueing beyond. The account's plan cannot be read from here, but the 6,936 job records of the last five days show the cap: on 2026-11-27 the count of running jobs sat at exactly 40 for 10,550 s, which a 20 or 60 cap would not do, so the plan is Pro with 40. A full run is two workflows: `CI` is a compile job, then 16 server shards in waves of 6 beside `build-checks`, with eight tool-test parts and three gate-check jobs at the start, and `Client tests` is a compile job, then 40 client shards in waves of 10: it holds at most 20 jobs. Until PRs stop running the full suites, every PR run is one, so two concurrent runs fill the 40 and a third queues; the matrix caps keep a run from taking more than half. Were the plan Free (20), one run fills it and the rest queue; nothing fails.
 
+Since 2026-12-27 (#2681) there are 15 tool-test parts, not eight, so a full run holds about 29 jobs while they run: with 9 parts the full run on edca0cb8 held 23 at most.
+
 ## Per-job time budget
 
 Seconds on the runners of this change's CI runs (2026-11-27, with other PRs' runs sharing the account), and at 1.3 times slower. The limit is 300; `worst-job-seconds` is 280. "Budget" is the seconds of tests by weight one job may hold (`gradle/ci-budget.txt`).
@@ -43,6 +49,8 @@ Seconds on the runners of this change's CI runs (2026-11-27, with other PRs' run
 | tool-tests-part | 7 | 100 | 76 to 125 | 163 |
 | tool-tests-gates | 3 | | 84, 162 and 177 | 230 |
 | client-compile | 1 | | 136 to 145 | 189 |
+| tool-tests-part, 2026-12-27 (#2681) | 9, then 15 | 100 | 99 to 316 on the weights of 2026-11-27, cancelled at the limit once; 85 to 89 s of tests each on the new ones | (55 + 100) * 1.3 = 202 by the budget |
+| client-compile, 2026-12-27 (#2681) | 1 | | 192 to 258 before Error Prone moved out of it ([ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md)) | |
 | client-gametest-shard | 34 | 115 | 128 to 269 with the first weights; the table of the final weights is in the PR | (80 + 115) * 1.3 = 254 by the budget |
 | aggregates, client-changes, plan, setup | 5 | | 7 to 30 | 40 |
 

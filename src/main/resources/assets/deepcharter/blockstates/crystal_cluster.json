@@ -1,0 +1,74 @@
+{
+  "variants": {
+    "facing=up": {
+      "fabric:type": "deepcharter:zone_look",
+      "home": {
+        "model": "deepcharter:block/crystal_cluster"
+      },
+      "geode_fields": {
+        "model": "deepcharter:block/crystal_cluster_geode_fields"
+      }
+    },
+    "facing=down": {
+      "fabric:type": "deepcharter:zone_look",
+      "home": {
+        "model": "deepcharter:block/crystal_cluster",
+        "x": 180
+      },
+      "geode_fields": {
+        "model": "deepcharter:block/crystal_cluster_geode_fields",
+        "x": 180
+      }
+    },
+    "facing=north": {
+      "fabric:type": "deepcharter:zone_look",
+      "home": {
+        "model": "deepcharter:block/crystal_cluster",
+        "x": 90
+      },
+      "geode_fields": {
+        "model": "deepcharter:block/crystal_cluster_geode_fields",
+        "x": 90
+      }
+    },
+    "facing=south": {
+      "fabric:type": "deepcharter:zone_look",
+      "home": {
+        "model": "deepcharter:block/crystal_cluster",
+        "x": 90,
+        "y": 180
+      },
+      "geode_fields": {
+        "model": "deepcharter:block/crystal_cluster_geode_fields",
+        "x": 90,
+        "y": 180
+      }
+    },
+    "facing=west": {
+      "fabric:type": "deepcharter:zone_look",
+      "home": {
+        "model": "deepcharter:block/crystal_cluster",
+        "x": 90,
+        "y": 270
+      },
+      "geode_fields": {
+        "model": "deepcharter:block/crystal_cluster_geode_fields",
+        "x": 90,
+        "y": 270
+      }
+    },
+    "facing=east": {
+      "fabric:type": "deepcharter:zone_look",
+      "home": {
+        "model": "deepcharter:block/crystal_cluster",
+        "x": 90,
+        "y": 90
+      },
+      "geode_fields": {
+        "model": "deepcharter:block/crystal_cluster_geode_fields",
+        "x": 90,
+        "y": 90
+      }
+    }
+  }
+}

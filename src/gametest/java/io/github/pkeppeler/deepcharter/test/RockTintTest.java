@@ -3,15 +3,22 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.RockTint;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
+import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Block;
@@ -450,5 +457,105 @@ public class RockTintTest {
             }
         }
         helper.succeed();
+    }
+
+    /**
+     * #2563: what each block of layer 5 looks like by its place. The rock, and an ore or a find in it, takes the look
+     * of its zone, and over a contact's rows the line between two looks winds without a jump and leaves no single block
+     * of one look in the other. Crystal changes at the zone's edge. A block with one look, and any block outside the
+     * layer, has the home look.
+     */
+    @GameTest
+    public void eachZoneOfTheLatticeHasItsLook(GameTestHelper helper) {
+        CampaignBands.Band band = CampaignBands.LAYER_5;
+        BlockState rock = LayerBlocks.HORNFELS.defaultBlockState();
+        List<BlockState> inRock = List.of(
+                rock,
+                ((OreBlock) OreBlocks.of(OreType.RUBY)).in(rock),
+                FindBlocks.of(FindKind.FOSSILS).in(rock));
+        List<BlockState> crystal = List.of(
+                LayerBlocks.LATTICE_CRYSTAL.defaultBlockState(), LayerBlocks.CRYSTAL_CLUSTER.defaultBlockState());
+        for (int zone = 0; zone < 3; zone++) {
+            LatticeLook look = LatticeLook.values()[zone];
+            BlockPos at = new BlockPos(40, middle(band, zone), -7);
+            for (BlockState state : inRock) {
+                expect(helper, LatticeLook.of(state, at) == look, "%s in the middle of %s", state, look);
+            }
+            for (BlockState state : crystal) {
+                for (int y : new int[] {
+                    TestLayers.zoneSpan(band, zone).low(),
+                    TestLayers.zoneSpan(band, zone).high()
+                }) {
+                    expect(helper, LatticeLook.of(state, at.atY(y)) == look, "%s at row %s of %s", state, y, look);
+                }
+            }
+            expect(
+                    helper,
+                    LatticeLook.of(LayerBlocks.CRYSTAL_THREAD.defaultBlockState(), at) == LatticeLook.HOME
+                            && LatticeLook.of(LayerBlocks.CHALCEDONY.defaultBlockState(), at) == LatticeLook.HOME
+                            && LatticeLook.of(LayerBlocks.SILTSTONE.defaultBlockState(), at) == LatticeLook.HOME,
+                    "a block with one look has another in %s",
+                    look);
+        }
+        for (int y : new int[] {band.maxY() + 1, band.minY() - 1, 0, 64, 100, 200}) {
+            for (BlockState state :
+                    Stream.concat(inRock.stream(), crystal.stream()).toList()) {
+                expect(
+                        helper,
+                        LatticeLook.of(state, new BlockPos(3, y, 3)) == LatticeLook.HOME,
+                        "%s at height %s, outside the layer, changes its look",
+                        state,
+                        y);
+            }
+        }
+        latticeContact(helper, 0, 16);
+        latticeContact(helper, 1, 48);
+        helper.succeed();
+    }
+
+    /** The line between the looks of zones {@code upper} and the next, over the rows their colours meet in. */
+    private static void latticeContact(GameTestHelper helper, int upper, int rows) {
+        BlockState rock = LayerBlocks.HORNFELS.defaultBlockState();
+        int edge = edge(CampaignBands.LAYER_5, upper);
+        int side = 96;
+        int[][] line = new int[side][side];
+        int least = Integer.MAX_VALUE;
+        int most = Integer.MIN_VALUE;
+        for (int x = 0; x < side; x++) {
+            for (int z = 0; z < side; z++) {
+                int y = edge + rows;
+                while (LatticeLook.of(rock, new BlockPos(x, y, z)).ordinal() == upper) {
+                    y--;
+                }
+                line[x][z] = y;
+                least = Math.min(least, y);
+                most = Math.max(most, y);
+                // Under the line it is the lower look all the way down: no block of the upper one lies in it.
+                for (int under = y; under > edge - rows; under--) {
+                    expect(
+                            helper,
+                            LatticeLook.of(rock, new BlockPos(x, under, z)).ordinal() == upper + 1,
+                            "the look turns back at %s, %s, %s",
+                            x,
+                            under,
+                            z);
+                }
+            }
+        }
+        expect(
+                helper,
+                most <= edge + rows / 2 && least >= edge - rows / 2 - 1 && most - least > rows / 2,
+                "the line under zone %s runs from row %s to %s, the colours meet over %s rows at %s",
+                upper,
+                least,
+                most,
+                rows,
+                edge);
+        for (int x = 1; x < side; x++) {
+            for (int z = 1; z < side; z++) {
+                int step = Math.max(Math.abs(line[x][z] - line[x - 1][z]), Math.abs(line[x][z] - line[x][z - 1]));
+                expect(helper, step <= rows / 4, "the line jumps %s rows at %s, %s", step, x, z);
+            }
+        }
     }
 }

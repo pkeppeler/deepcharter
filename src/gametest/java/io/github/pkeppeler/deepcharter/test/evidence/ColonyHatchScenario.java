@@ -262,15 +262,6 @@ public class ColonyHatchScenario extends EvidenceScenario {
         singleplayer.getServer().runOnServer(server -> pilot[0].leave());
     }
 
-    /** Keeps the HUD and the chat out of the hatch shots. */
-    private static void setHudHidden(ClientGameTestContext context, boolean hidden) {
-        context.runOnClient(client -> {
-            if (client.gui.hud.isHidden() != hidden) {
-                client.gui.hud.toggle(); // hud-toggle: hides it for the recording and puts it back after
-            }
-        });
-    }
-
     private static void time(MinecraftServer server, String when) {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set " + when);
     }

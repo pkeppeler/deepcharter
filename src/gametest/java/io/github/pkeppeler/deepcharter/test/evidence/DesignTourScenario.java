@@ -164,6 +164,8 @@ public class DesignTourScenario extends EvidenceScenario {
     /** Layer 3's views are searched in the chunks this far round the layer's start column, for a floor with this long a view. */
     private static final int HOLLOWS_CHUNKS = 3;
 
+    private static final int GLOWCAP_VIEW_DISTANCE = 5;
+
     private static final int HOLLOWS_RUN = 32;
     /** Rows of rock the tour cuts through over the flood in Black Water, and the height of its dry shaft (#2162). */
     private static final int CUT_ROWS = 6;
@@ -191,7 +193,7 @@ public class DesignTourScenario extends EvidenceScenario {
     /** A room carved by the tour, in its dimension. */
     private record LitRoom(ResourceKey<Level> dimension, Box box) {}
 
-    /** A view of a zone of a cavern layer (3 or 4): the zone's name, and where the camera stands and looks. */
+    /** A view of a zone of a cavern layer (3 to 5): the zone's name, and where the camera stands and looks. */
     private record HollowsView(String zone, Vec3 eye, Vec3 target) {}
 
     private final Arrival<CharterId> charter = new Arrival<>("charter", "setUpCamera() founds it");
@@ -211,7 +213,9 @@ public class DesignTourScenario extends EvidenceScenario {
         /** Only layer 3's caverns, after the world, the colony and the camera are set up as for the whole tour. */
         LAYER_THREE,
         /** Only layer 4's flooded caverns (#2162), set up the same way. */
-        LAYER_FOUR
+        LAYER_FOUR,
+        /** Only layer 5's crystal caverns (#2563), set up the same way. */
+        LAYER_FIVE
     }
 
     @Override
@@ -276,7 +280,7 @@ public class DesignTourScenario extends EvidenceScenario {
             if (stops != Stops.ALL) {
                 pinTheClient();
                 setUpCamera();
-                caverns(stops == Stops.LAYER_THREE ? 3 : 4);
+                caverns(stops == Stops.LAYER_THREE ? 3 : stops == Stops.LAYER_FOUR ? 4 : 5);
                 return;
             }
             // The handbook and item stills have the HUD under their screen; it is hidden from setUpCamera on.
@@ -299,6 +303,7 @@ public class DesignTourScenario extends EvidenceScenario {
             remainingTransmissions();
             caverns(3);
             caverns(4);
+            caverns(5);
         }
 
         /**
@@ -1359,10 +1364,11 @@ public class DesignTourScenario extends EvidenceScenario {
         // ------------------------------------------------------------------------------------------------ layer 3
 
         /**
-         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), or layer 4, the Drowned Deep
-         * (#2162), whose caverns are under water. From a floor in the zone, across the longest open run, as it is
-         * played and with night vision. In a run of one layer's stops each still is a frame too, since nothing else
-         * frames that run, and each zone has an air still as well.
+         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), layer 4, the Drowned Deep
+         * (#2162), whose caverns are under water, or layer 5, the Lattice (#2563), lit by its own crystal. From a
+         * floor in the zone, across the longest open run, as it is played and with night vision. In a run of one
+         * layer's stops each still is a frame too, since nothing else frames that run, and each zone has an air still
+         * as well.
          */
         private void caverns(int layer) {
             hud(false);
@@ -1383,6 +1389,9 @@ public class DesignTourScenario extends EvidenceScenario {
                 if (layer == 4 && stops != Stops.ALL) {
                     podInTheWater(spot, prefix, zone == 2);
                 }
+            }
+            if (layer == 3 && stops != Stops.ALL) {
+                glowcaps();
             }
             if (layer == 4) {
                 cut();
@@ -1439,6 +1448,66 @@ public class DesignTourScenario extends EvidenceScenario {
                 stock.discard();
             });
             hud(false);
+        }
+
+        /** The README's layer 3 picture: the thickest patch of glowcaps near the start that a camera can see. */
+        private void glowcaps() {
+            HollowsView spot = serverGet(server -> {
+                ServerLevel level = TestLayers.level(server, 3);
+                int reach = HOLLOWS_CHUNKS * 16 - GLOWCAP_VIEW_DISTANCE - 4;
+                LayerChain.Band band = TestLayers.band(level, 3);
+                List<BlockPos> caps = BlockPos.betweenClosedStream(
+                                LAYER_X - reach,
+                                band.minY(),
+                                LAYER_Z - reach,
+                                LAYER_X + reach,
+                                band.maxY(),
+                                LAYER_Z + reach)
+                        .filter(pos -> level.getBlockState(pos).is(LayerBlocks.GLOWCAP))
+                        .map(BlockPos::immutable)
+                        .toList();
+                HollowsView best = null;
+                long mostNear = 0;
+                for (BlockPos cap : caps) {
+                    long near = caps.stream()
+                            .filter(other -> other.closerThan(cap, 4))
+                            .count();
+                    if (near <= mostNear) {
+                        continue;
+                    }
+                    Vec3 target = Vec3.atCenterOf(cap);
+                    for (Direction side : Direction.Plane.HORIZONTAL) {
+                        Vec3 eye = Vec3.atCenterOf(
+                                cap.relative(side, GLOWCAP_VIEW_DISTANCE).above(2));
+                        if (seesThroughAir(level, eye, target)) {
+                            best = new HollowsView("glowcaps", eye, target);
+                            mostNear = near;
+                            break;
+                        }
+                    }
+                }
+                if (best == null) {
+                    throw new AssertionError("no glowcap of layer 3 in reach can be seen through open air");
+                }
+                return best;
+            });
+            nightVision();
+            view(3, spot.eye(), spot.target(), 40);
+            still("layer-3-glowcaps");
+            serverDo(server -> player(server).removeEffect(MobEffects.NIGHT_VISION));
+        }
+
+        /** Whether open air runs from {@code eye} to just short of {@code target}. */
+        private static boolean seesThroughAir(ServerLevel level, Vec3 eye, Vec3 target) {
+            Vec3 way = target.subtract(eye);
+            for (double along = 0; along < way.length() - 1; along += 0.5) {
+                BlockState state = level.getBlockState(
+                        BlockPos.containing(eye.add(way.normalize().scale(along))));
+                if (!state.isAir() && !state.is(LayerBlocks.GLOWCAP)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /**

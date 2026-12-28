@@ -10,6 +10,8 @@ import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HardRock;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodSeals;
@@ -19,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ZoneOre.Ware;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -170,6 +173,9 @@ public record Dive(
         double drilling = stats.drillingLitresPerSecond() + stats.idleLitresPerSecond();
         double leastClimb = pilot.get(Assumption.LEAST_CLIMB) * EarlyRunModel.climbSpeed(stats, 0f);
         double waste = 1 - zone.chanceInRock();
+        // A slab takes as long as its hardest block, and the pod's own drill says how hard the layer's rock is to it.
+        float rockSlab = rockHardness(layer, fit);
+        float oreSlab = Math.max(OreBlocks.of(OreType.IRONIUM).defaultDestroyTime(), rockSlab);
         double oreInSlab = 1 - Math.pow(waste, chassis.slabCells());
         Hazards hazards = new Hazards(pilot, fit, racked, ballast);
         double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft), (float) hazards.extraMass());
@@ -194,9 +200,8 @@ public record Dive(
                                         * (flooded(layer) ? PodWaterTuning.DEFAULT.driveShare() : 1)
                                         * TICKS_PER_SECOND);
                 // The slab with the ore in it, and those of plain rock on the way to it.
-                drill = (Math.min(1, zone.slabsPerOre()) * PodDrill.drillTicks(stats, oreHardness(), depth)
-                                + Math.max(0, zone.slabsPerOre() - 1)
-                                        * PodDrill.drillTicks(stats, rockHardness(), depth))
+                drill = (Math.min(1, zone.slabsPerOre()) * PodDrill.drillTicks(stats, oreSlab, depth)
+                                + Math.max(0, zone.slabsPerOre() - 1) * PodDrill.drillTicks(stats, rockSlab, depth))
                         / TICKS_PER_SECOND;
                 if (luck == null) {
                     more = new Aboard(1, picked.value(), picked.mass());
@@ -209,10 +214,9 @@ public record Dive(
                 break;
             } else {
                 fly = (1 - zone.rockShare()) / (EarlyRunModel.DRIVE_DOWN_SINK * TICKS_PER_SECOND);
-                // A slab takes as long as its hardest block.
                 drill = zone.rockShare()
-                        * (oreInSlab * PodDrill.drillTicks(stats, oreHardness(), depth)
-                                + (1 - oreInSlab) * PodDrill.drillTicks(stats, rockHardness(), depth))
+                        * (oreInSlab * PodDrill.drillTicks(stats, oreSlab, depth)
+                                + (1 - oreInSlab) * PodDrill.drillTicks(stats, rockSlab, depth))
                         / TICKS_PER_SECOND;
                 more = bored;
             }
@@ -423,12 +427,11 @@ public record Dive(
         return HangarPrices.writeOff(depth) * prices.times(Entries.of("hangar/write_off"));
     }
 
-    private static float oreHardness() {
-        return OreBlocks.of(OreType.IRONIUM).defaultDestroyTime();
-    }
-
-    /** The hardness of the layers' own rock, one for all of them: a rock that differs has to be told by layer. */
-    private static float rockHardness() {
+    /**
+     * How hard {@code layer}'s own rock is to the drill of {@code fit}. The rocks share one hardness, checked here, and
+     * a drill too weak for the layer's rock takes as many times as long as the game says ({@link HardRock}, ADR 0289).
+     */
+    private static float rockHardness(int layer, RealPods.Fit fit) {
         List<Float> hardness = new ArrayList<>();
         BuiltInRegistries.BLOCK
                 .getTagOrEmpty(LayerBlocks.GROUND)
@@ -437,7 +440,9 @@ public record Dive(
             throw new IllegalStateException("the layers' rocks no longer share one hardness " + hardness
                     + ": the progression model's bore has to ask for its layer's");
         }
-        return hardness.getFirst();
+        int drill = PodComponents.effectiveTier(fit.pod(), ComponentTrack.DRILL);
+        return hardness.getFirst()
+                * HardRock.slows(LayerBlocks.layerGround(layer).defaultBlockState(), drill);
     }
 
     /**

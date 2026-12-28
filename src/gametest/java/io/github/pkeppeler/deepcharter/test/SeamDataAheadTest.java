@@ -802,6 +802,7 @@ public class SeamDataAheadTest {
             LightSync.holdSendUntilLit(two, new ChunkPos(corner.x() - 1, corner.z()));
             SectionPos section = litSection(run.helper(), two, corner);
             byte[] carried = blockLight(two, section).clone();
+            // light-wait-ok: a write: it queues other light data for the section and reads nothing
             two.getLightEngine().queueSectionData(LightLayer.BLOCK, section, otherLight(carried));
             return new WatchedRound(corner, section, carried, sentAtDrop);
         }
@@ -942,6 +943,7 @@ public class SeamDataAheadTest {
                 SectionPos section = litSection(helper, two, corner);
                 carried = blockLight(two, section).clone();
                 changed = section;
+                // light-wait-ok: a write: it queues other light data for the section and reads nothing
                 two.getLightEngine().queueSectionData(LightLayer.BLOCK, section, otherLight(carried));
                 kept = corner;
                 return;
@@ -1016,9 +1018,12 @@ public class SeamDataAheadTest {
 
     /** The lowest light section of {@code chunk} that holds block light data: one whose change a client can miss. */
     private static SectionPos litSection(GameTestHelper helper, ServerLevel level, ChunkPos chunk) {
+        // light-wait-ok: takes the engine for its section range and listener; the read below has its own reason
         LevelLightEngine engine = level.getLightEngine();
         for (int y = engine.getMinLightSection(); y < engine.getMaxLightSection(); y++) {
             SectionPos section = SectionPos.of(chunk, y);
+            // light-wait-ok: picks a section to overwrite from what is published now; the case compares later light
+            // with what it queues, not with what is read here
             DataLayer data = engine.getLayerListener(LightLayer.BLOCK).getDataLayerData(section);
             if (data != null) {
                 return section;
@@ -1028,6 +1033,8 @@ public class SeamDataAheadTest {
     }
 
     private static byte[] blockLight(ServerLevel level, SectionPos section) {
+        // light-wait-ok: copies the section picked to be overwritten; no value
+        // here is awaited, only put back or changed
         DataLayer data = Objects.requireNonNull(
                 level.getLightEngine().getLayerListener(LightLayer.BLOCK).getDataLayerData(section),
                 "picked by litSection");

@@ -83,13 +83,19 @@ public class TownLightingScenario extends EvidenceScenario {
                             frame(context);
                         }
                         context.waitTicks(SETTLE_TICKS); // tick-wait: the light engine settles before the stills
-                        screenshot(context, "town-from-outside-the-gate-lit");
+                        readmeStill(context, "town-from-outside-the-gate-lit");
                         look(context, singleplayer, above, aboveAim);
-                        screenshot(context, "town-from-above-lit");
+                        readmeStill(context, "town-from-above-lit");
                         look(context, singleplayer, atBreaker, breakerAim);
                         screenshot(context, "breaker-and-fuse-box-lit");
                     }));
         }
+    }
+
+    /** A README still: cleared of particles first, as a dust mote by the camera draws as a large flat square. */
+    private void readmeStill(ClientGameTestContext context, String name) {
+        context.runOnClient(client -> client.particleEngine.clearParticles());
+        screenshot(context, name);
     }
 
     private static void look(

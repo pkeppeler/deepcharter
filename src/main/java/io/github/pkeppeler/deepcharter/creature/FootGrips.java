@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import java.util.HashMap;
 import java.util.Map;
@@ -12,7 +13,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.LightLayer;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -48,6 +48,7 @@ public final class FootGrips {
      * protects at once, though it frees no one already held), nor in a light tower's light. The suit lamp, when it
      * exists, replaces the hand check.
      */
+    @ReadsLight
     public static boolean draws(ServerPlayer person) {
         return person.level().getDifficulty() != Difficulty.PEACEFUL
                 && !person.isPassenger()
@@ -55,8 +56,7 @@ public final class FootGrips {
                 && !person.isCreative()
                 && !person.isSpectator()
                 && holder(person) == null
-                && person.level().getBrightness(LightLayer.BLOCK, person.blockPosition())
-                        < CreatureTuning.DEFAULT.litBlockLight()
+                && !Lit.at(person.level(), person.blockPosition())
                 && !HandLights.held(person)
                 && !DrawSources.litByFlare(person.level(), person.position())
                 && !DrawSources.inTowerLight(person.level(), person.position());

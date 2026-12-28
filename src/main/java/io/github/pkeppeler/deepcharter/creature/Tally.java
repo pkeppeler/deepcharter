@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
@@ -33,7 +34,6 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -145,15 +145,15 @@ public final class Tally extends PathfinderMob {
      * Whether a person on foot draws a Tally: carrying ore, in the dark (block light under the level at which a place
      * counts as lit), out of a light tower's light, with no light in hand ({@link HandLights#held}).
      */
-    public static boolean draws(Player person) {
+    @ReadsLight
+    public static boolean drawsOnFoot(Player person) {
         return !person.isSpectator()
                 && !(person.level() instanceof ServerLevel level && DrawSources.inTowerLight(level, person.position()))
                 && !person.isCreative()
                 && person.getVehicle() == null
                 && firstOre(person) >= 0
                 && !HandLights.held(person)
-                && person.level().getBrightness(LightLayer.BLOCK, person.blockPosition())
-                        < CreatureTuning.DEFAULT.litBlockLight();
+                && !Lit.at(person.level(), person.blockPosition());
     }
 
     private static int firstOre(Player person) {
@@ -165,8 +165,11 @@ public final class Tally extends PathfinderMob {
         return -1;
     }
 
-    private static boolean draws(Entity candidate) {
-        return candidate instanceof PodEntity pod ? draws(pod) : candidate instanceof Player person && draws(person);
+    @ReadsLight
+    private static boolean drawsAny(Entity candidate) {
+        return candidate instanceof PodEntity pod
+                ? draws(pod)
+                : candidate instanceof Player person && drawsOnFoot(person);
     }
 
     @Override
@@ -187,6 +190,8 @@ public final class Tally extends PathfinderMob {
     private void drift(ServerLevel level) {
         TallyTuning tuning = TallyTuning.DEFAULT;
         if (tickCount % CreatureTuning.DEFAULT.senseCheckTicks() == 0) {
+            // light-stops: the Tally's own AI step is the only way here, so a test meets it by
+            // watching the Tally across ticks
             Entity found = Tallies.nearestMark(level, this, tuning.senseBlocks());
             if (found != null) {
                 begin(found);
@@ -228,7 +233,9 @@ public final class Tally extends PathfinderMob {
     private void trail() {
         TallyTuning tuning = TallyTuning.DEFAULT;
         Entity followed = mark;
-        if (followed == null || followed.isRemoved() || !draws(followed)) {
+        // light-stops: the Tally's own AI step is the only way here, so a test meets it by
+        // watching the Tally across ticks
+        if (followed == null || followed.isRemoved() || !drawsAny(followed)) {
             forget();
             return;
         }

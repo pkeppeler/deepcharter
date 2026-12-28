@@ -122,6 +122,9 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        # Reads the seed's entry, as ci.yml's compile job does (#2686).
+        env:
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
         with:
           cache-read-only: false
           # No cleanup (#1724): Gradle serves a cached module from its metadata without reading the module's .pom, so setup-gradle's
@@ -130,19 +133,23 @@ jobs:
           cache-cleanup: never
       # Two calls, so client-compile-gate can release the shards when the first ends: they set up while the gametest source set
       # compiles (#1801). The step names are the gate's: tools/tests/test_client_shards.py ties them.
+      # RELAXED: without Error Prone and NullAway, four fifths of the compile (#2681). ci.yml compiles the same tree
+      # with them in a job that `build` needs, so a finding is still red there; tools/tests/test_compile_checks.py
+      # fails if it stops.
       - name: Compile main and client
-        run: tools/ci-gradle-resolve.sh classes clientClasses resolveClientGameTestRuntime
+        run: tools/ci-gradle-resolve.sh classes clientClasses resolveClientGameTestRuntime -PskipErrorProne=true
       - name: Compile gametest
-        run: ./gradlew gametestClasses
+        run: ./gradlew gametestClasses -PskipErrorProne=true
       # The shards skip their compile tasks only if their merged tree has these compile inputs (tools/ci-reuse-compiled.sh).
       - run: tools/ci-reuse-compiled.sh record
       - uses: ./.github/actions/upload-compiled
         with:
           name: compiled-client
 
-  # Holds the shards back until client-compile has compiled main and client, about 50 s before its output is uploaded (#1801): a shard
-  # spends that time on its checkout, caches and dependency resolution, then waits for the artifact (tools/ci_await.py). Started with
-  # the compile job instead, a shard would idle for the whole compile inside its own five minutes (ADR 0115).
+  # Holds the shards back until client-compile has compiled main and client, about 40 s before its output is uploaded
+  # (#1801): a shard spends that time on its checkout, caches and dependency resolution, then waits for the artifact
+  # (tools/ci_await.py). Started with the compile job instead, a shard would idle for the whole compile inside its own
+  # five minutes (ADR 0115).
   compile-gate:
     name: client-compile-gate
     needs: changes
@@ -167,11 +174,11 @@ jobs:
       - uses: ./.github/actions/setup-python-uv
       - env:
           GITHUB_TOKEN: ${{ github.token }}
-        # The delay: a shard sets up in about 45 s, and the gametest step and upload took 32 to 74 s (#1821's runs). Released at
-        # the step's end, the shards idled up to 28 s in their own five minutes on the long one; 20 s more trims that to about 9.
-        # Budget: about 20 s of setup (checkout, merge, Python) + 210 s of wait + 20 s of delay + about 5 s of teardown = 255 s of
-        # the 300 s limit, so a stalled compile ends here with ci_await.py's message, not a silent kill.
-        run: tools/py tools/ci_await.py step client-compile "Compile main and client" --timeout 210 --delay 20
+        # No delay: a shard sets up in about 45 s, and the gametest step and the upload take about 40 (#2681), so a
+        # shard released at the step's end hardly idles in its own five minutes. Budget: about 20 s of setup (checkout,
+        # merge, Python) + 210 s of wait + about 5 s of teardown = 235 s of the 300 s limit, so a stalled compile ends
+        # here with ci_await.py's message, not a silent kill.
+        run: tools/py tools/ci_await.py step client-compile "Compile main and client" --timeout 210 --delay 0
 
   # The suite runs as CLIENT_SHARDS parallel jobs, each its own runner and Minecraft client. Each takes the
   # shard `i/n` of the client classes that gradle/gametest.gradle.kts picks by weight (-PclientShard), so every class
@@ -238,7 +245,7 @@ jobs:
       contents: read
       actions: read
     outputs:
-      again: ${{ steps.stalled.outputs.again }}
+      again: ${{ steps.stalled.outputs.client-gametest-shard }}
       stalled: ${{ steps.stalled.outputs.stalled }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -255,7 +262,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           COUNT: ${{ needs.changes.outputs.client-count }}
-        run: tools/py tools/ci_stalled.py "$COUNT"
+        run: tools/py tools/ci_stalled.py client "$COUNT"
 
   # The second and last try of each stalled shard: the same steps, so the same classes and the same compiled output.
   # The name is the first try's too, and the merge gate judges a name by its newest run (tools/lib/ci-gate.sh), so a
@@ -321,7 +328,7 @@ jobs:
               echo "::error::the client shards finished as '$SHARDS' ($COUNT selected; stalled: ${STALLED:-none}, their second try: $AGAIN): read the failed shard's log, and client-gametest-stalls for why it did or did not count as stalled"
               exit 1
             fi
-            echo "::notice title=stalled client shards::GitHub held up the set-up of client shard $STALLED; each ran once more and passed"
+            echo "::notice title=stalled client shards::GitHub held up the set-up of $STALLED; each ran once more and passed"
           fi
       # With no class selected no shard ran, so the changes job's main is the one tested: the gate reads it here.
       - env:
