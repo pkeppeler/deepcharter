@@ -316,7 +316,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
   - The floor: lava in the footprint's cells in the slab below and the one under it. The drill bores no liquid, and the pod touches lava the moment it sinks onto it.
   - Never replaced: rock, ore, Densestone, and a cell next to an unloaded chunk.
 - **Bricks used.** The rack first (if `PodComponents.mayAccess` lets the pilot use the pod's stores), then the pilot's pack. No brick is made by lining.
-- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  3 BRICKS", #1673), the stock line ("Spoil 20/64") and the rack's slot by the hotbar, and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
+- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  BRICKS: 3", #1673), the stock line ("Spoil 20/64") and the rack's slot by the hotbar, and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
 - **Persists.** Bricks are blocks in the world, saved with the chunk. Hazards do not delete them (SPEC section 10; the gas blast clears only `natural_rock`).
 
 **Trade-offs.**
@@ -334,7 +334,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 **Problem.** Playtesters wanted a press to brick over the lava round the pod and stop, not go on to build the whole ring: bricks are scarce early, and stopping by hand meant watching for the moment the lava was covered. The lid over the pod (#1663) was laid first with nothing on screen to say so, once the lava warning line went (#1810).
 
 **The mechanic.** Two modes, one key, no new key:
-- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered: 2 bricks, 18 left. Press again for ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
+- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered. Bricks laid: 2, left: 18. Press again: ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
 - Lava in reach that no brick can go over (a stranger in the cell, an unloaded edge) starts nothing, not the ring: the press says there is nothing to line, and the pilot waits or moves.
 - A press with no lava in reach lines the whole ring, as before. So a second press after a cover builds the rest of the ring, and a press on a dry slab still builds it all.
 - A press while lining still stops it.
@@ -1484,7 +1484,7 @@ The tier 1 part equals its bound to the bore and the tier 2 part beats it by 3, 
 - **The part.** A track of its own, `heat_shield`. Tier 1 is crafted and fits any chassis; tiers 2 and 3 are purchases ([below](#heat-shield-tiers-2-and-3-712-a)).
 - **While lava touches the pod,** each tick's lava damage (10 hull a second, times the radiator ratio) is soaked by burning slag brick, 4 hull a brick (`hullPerBrick`). The brick comes from the rack first, then from the seated pilot's pack if `PodLining.mayUseStores` lets that pilot use the pod's stores. The rack is the pod's own part, so it burns for any pilot or none (as the liner draws on it; `PodHeatShieldTest` pins a stranger's pod); only the pack, which is the pilot's, is gated (A). With no brick left the lava takes the hull at the full rate. A full rack of 24 bricks soaks 96 hull, so it doubles a stock Mole's 10 seconds.
 - **It soaks lava only.** A fall, gas and the crust are not its business. A radiator still counts: a cooler pod burns fewer bricks.
-- **Feedback.** While the glaze has bricks the HUD swaps "HULL BURNING" for "GLAZE HOLDING  14 BRICKS LEFT" (the same alert colour, so the cockpit lamp stays lit: the pod is still in lava). When the bricks are spent it shows "GLAZE SPENT" over "HULL BURNING". Each brick burned plays a crackle (`pod.glaze_burn`, glaze crazing). The hull hiss plays only when lava reaches the hull. The count is a synced pod field (`glazeBricks`), kept by the server each tick, so the HUD reads one number.
+- **Feedback.** While the glaze has bricks the HUD swaps "HULL BURNING" for "GLAZE HOLDING  BRICKS LEFT: 14" (the same alert colour, so the cockpit lamp stays lit: the pod is still in lava). When the bricks are spent it shows "GLAZE SPENT" over "HULL BURNING". Each brick burned plays a crackle (`pod.glaze_burn`, glaze crazing). The hull hiss plays only when lava reaches the hull. The count is a synced pod field (`glazeBricks`), kept by the server each tick, so the HUD reads one number.
 
 **Trade-offs.** The bricks are the liner's: a pod that glazes has fewer bricks to line with, and a rack of 24 holds one usual bore of lining (12 to 14 bricks). So the shield is a reason to carry a pack, and to keep the spoil hopper. It adds no weight and slows nothing.
 
@@ -5087,6 +5087,25 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 **What it is worth.** With 24 bricks in the pack and a heat shield it lets the hull take 29% more harm in layer 2, 17% in layer 3, 66% in layer 4 and 116% in layer 5, against a pod as heavy. Beside a liner alone it adds next to nothing for a pilot who carries that many. `BalanceModelTest` holds it to 5%.
 
 **Knobs.** `PodPressTuning` (the batch and the ticks a brick takes) and the price in `UpgradeTuning`.
+
+## Lining cracks (#715, A)
+
+**Problem.** The user's idea (#232): deep down, a lined shaft should need a second look. Until now a brick held lava back for good. [ADR 0316](../adr/0316-strain-on-a-lining-counts-on-the-crewed-pod-beside-it.md) has the decision, what was measured for it and what was rejected.
+
+**What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks (layer 6's is a first figure, set by measurement in #2732). Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. With nobody aboard, or no power, it waits. The brick is never deleted. Away from every such wall the strain runs off twice as fast as it grew, so moving off works before the crack too, and an open crack that no pod works on closes to a hairline again.
+
+**What tells it.** The hairline glows a dull red and ticks. The open crack glows bright and the wall creaks, and the readout says `LINING CRACKS: RE-LINE (R)`, or `NO BRICK: MOVE OFF` with none aboard. A rider who is not the pilot reads `LINING CRACKS: TELL THE PILOT`, and with no pilot aboard `MEND IT ON FOOT`: the key is the pilot's. With a fitter aboard (#713) the key is theirs too: they read it, and whoever minds a pod whose pilot has no brick, or that has no pilot, reads `TELL THE FITTER`. A fitter on lava watch lays the brick at its hairline, before anybody is warned; a watch that starts later shows `FITTER LAYS IT` until it has. Each pilot reads once why it cracks and both ways out. When the key has laid the brick, the bar says `Crack mended. Bricks left: 11`. The handbook's page on staying safe and the liner's page at the upgrade terminal say it before the first crack. A rider with no gauges and a person on foot within 8 blocks read it on the action bar. A spit is drops of lava from the crack and a hiss of its own, with HULL BURNING as in lava. It is no block of lava, so it lights nothing and what lies there is safe.
+
+**The ladder.**
+1. **By hand.** The lining key takes the cracked brick first: one brick, 0.4 s. On foot, use a slag brick on it. Drilling on is an answer too.
+2. **The liner** lays cracked bricks again with its next ring, so a pod that keeps sinking need not stop. Liner 2 fuses what it lays, and fused brick strains at half the rate for everyone who uses the shaft.
+3. **Mastery.** Coolant puts a spit out for one quench, and the radiator and the heat shield cut it as they cut lava.
+
+**Staying put.** A place that was re-lined holds twice as long each time, so five minutes parked by one wall ask for two bricks in layer 5 and not four, and in layer 6, by its first figure, for three and not eleven.
+
+**Trade-offs.** A crack costs a brick or the place. Pressing brick, waiting on a fuse and boring Densestone beside lava are what the strain asks a crew to think about.
+
+**Knobs.** `LiningStrainTuning`.
 
 ## Night vision, fog and water under the surface (#1201, #1213, A)
 

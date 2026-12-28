@@ -13,8 +13,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
  * Slag brick (#313), the lining of a bore. The ore processor fuses a pod's spoil into it, and a seated pilot places it round the
- * pod's slab. It is a plain full block, so lava neither flows into it nor replaces it. The rock a drill keeps as spoil is the
- * blocks in {@link #WASTE_ROCK}, which is data.
+ * pod's slab. It is a full block, so lava neither flows into it nor replaces it, cracked or not ({@link
+ * SlagBrickBlock}). The rock a drill keeps as spoil is the blocks in {@link #WASTE_ROCK}, which is data.
  */
 public final class SlagBrick {
     /** The blocks a drill keeps as spoil when it bores them: stone and dirt. Ore is cargo, and a gas pocket vents. */
@@ -23,7 +23,7 @@ public final class SlagBrick {
 
     public static final Block BLOCK = HazardBlocks.registerBlock(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "slag_brick"),
-            key -> new Block(BlockBehaviour.Properties.of()
+            key -> new SlagBrickBlock(BlockBehaviour.Properties.of()
                     .setId(key)
                     .strength(2.0F, 12.0F)
                     .sound(SoundType.DEEPSLATE_BRICKS)));

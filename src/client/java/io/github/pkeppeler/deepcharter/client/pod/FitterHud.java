@@ -5,7 +5,9 @@ import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFitter;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
@@ -65,6 +67,8 @@ public final class FitterHud {
         ABOVE,
         COVERING,
         WATCHING,
+        /** Nothing, while a brick of the lining cracks beside the pod (#715). */
+        CRACKS,
         /** Nothing, and no brick to cover lava with. */
         DRY,
         IDLE
@@ -78,7 +82,18 @@ public final class FitterHud {
         if (watch.by().isPresent()) {
             return watch.above() ? Work.ABOVE : watch.shown() ? Work.COVERING : Work.WATCHING;
         }
-        return PodLining.of(pod).bricks() + packed == 0 ? Work.DRY : Work.IDLE;
+        if (PodLining.of(pod).bricks() + packed == 0) {
+            return Work.DRY;
+        }
+        return cracks(pod) ? Work.CRACKS : Work.IDLE;
+    }
+
+    /** Whether a cracked brick is past its hairline, which is only seen and heard, beside a running pod. */
+    private static boolean cracks(PodEntity pod) {
+        return PodEvents.isPowered(pod)
+                && LiningStrain.sign(pod)
+                        .filter(sign -> sign.phase() != LiningStrain.Phase.HAIRLINE)
+                        .isPresent();
     }
 
     /** The panel's five lines: the brick, the spoil, what the fitter is at and the keys for the lava and the press. */
@@ -93,12 +108,16 @@ public final class FitterHud {
                     case ABOVE -> line("above");
                     case COVERING -> line("covering");
                     case WATCHING -> line("watching");
+                    case CRACKS -> line("cracks");
                     case DRY -> line("dry");
                     case IDLE -> line("idle");
                 },
-                work == Work.DRY
-                        ? brickFix(pod, player)
-                        : line(PodFitter.of(pod).by().isPresent() ? "stop" : "cover", LINE),
+                switch (work) {
+                    case DRY -> brickFix(pod, player);
+                    case CRACKS -> line("mend", LINE);
+                    case PRESSING, ABOVE, COVERING, WATCHING, IDLE ->
+                        line(PodFitter.of(pod).by().isPresent() ? "stop" : "cover", LINE);
+                },
                 line("press", INVENTORY));
     }
 
@@ -136,9 +155,19 @@ public final class FitterHud {
                 pressing(batch, batch),
                 line("stop", LINE),
                 line("cover", LINE),
+                line("mend", LINE),
                 line("press", INVENTORY)));
         for (String key : List.of(
-                "no_hopper", "above", "covering", "watching", "dry", "idle", "dry_press", "dry_carry", "dry_dig")) {
+                "no_hopper",
+                "above",
+                "covering",
+                "watching",
+                "cracks",
+                "dry",
+                "idle",
+                "dry_press",
+                "dry_carry",
+                "dry_dig")) {
             lines.add(line(key));
         }
         return lines;
@@ -198,7 +227,7 @@ public final class FitterHud {
         int packed = player.getInventory().countItem(SlagBrick.item());
         Work work = work(pod, packed);
         int status = switch (work) {
-            case ABOVE, DRY -> CrtTuning.current().refusalColor();
+            case ABOVE, CRACKS, DRY -> CrtTuning.current().refusalColor();
             case COVERING -> look.chargeColor();
             case PRESSING, WATCHING -> look.titleColor();
             case IDLE -> look.hintColor();

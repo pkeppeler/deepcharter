@@ -93,6 +93,14 @@ public final class PodFitter {
         return Versioned.readable(pod, STATE).orElse(State.NONE);
     }
 
+    /** Whether a fitter is aboard who has a brick to lay, of the rack or of their pack. Server side. */
+    static boolean stocked(PodEntity pod) {
+        return pod.getPassengers().stream()
+                .anyMatch(rider -> rider instanceof ServerPlayer fitter
+                        && PodSeat.isFitter(pod, fitter)
+                        && PodLining.hasBrick(pod, fitter));
+    }
+
     /** The fitter pressed the lining key: their watch starts or ends, or they are told why it does not start. */
     static void toggle(PodEntity pod, ServerPlayer fitter) {
         State state = of(pod);
