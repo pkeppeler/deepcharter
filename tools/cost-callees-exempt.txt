@@ -9,16 +9,18 @@ src/main/java/io/github/pkeppeler/deepcharter/colony/Colony.java  LayerStructure
 src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyAnchor.java  an enum of the colony's anchors, read as a key
 src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyBlocks.java  a block holder: StructurePlan compares a state with the Conduit block
 src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyEvents.java  LayerStructures registers a listener on it at init, not per chunk
+src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyKit.java  a block holder: Checkpoint's hall sets the Company's blocks
 src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyTuning.java  StructureSite reads the Conduit radius, one int per site
 src/main/java/io/github/pkeppeler/deepcharter/handbook/NoteBlock.java  a block type: stateOf returns a note's state, and the plan sets it skipping onPlace
-src/main/java/io/github/pkeppeler/deepcharter/layer/DrownedPodBlock.java  a block type: cell returns a state, and ConvoyNineFeature sets it into a chunk that is not lit yet
-src/main/java/io/github/pkeppeler/deepcharter/layer/LymphiumNodeBlock.java  a block type: underWater returns its state, and LymphiumNodeFeature sets it once in a world
+src/main/java/io/github/pkeppeler/deepcharter/layer/ArteryBlock.java  a block type: at() sets one property on its state
 src/main/java/io/github/pkeppeler/deepcharter/layer/CaveCrateBlock.java  a block type: the crate cave codec reads its deepest layer once at load, and in() sets two properties
 src/main/java/io/github/pkeppeler/deepcharter/layer/CrystalThreadBlock.java  a block type: at() sets one property from the height; its hooks run at play time
-src/main/java/io/github/pkeppeler/deepcharter/layer/LatticeCrystalBlock.java  a block type: isGrown compares two states
+src/main/java/io/github/pkeppeler/deepcharter/layer/DrownedPodBlock.java  a block type: cell returns a state, and ConvoyNineFeature sets it into a chunk that is not lit yet
 src/main/java/io/github/pkeppeler/deepcharter/layer/HandBreakTuning.java  hand-break values nested in LayerTuning; generation reads none of them
+src/main/java/io/github/pkeppeler/deepcharter/layer/LatticeCrystalBlock.java  a block type: isGrown compares two states
 src/main/java/io/github/pkeppeler/deepcharter/layer/LayerBlocks.java  the layer's block holder; its lookups (groundOf, stratum, layerGround) are a switch or a compare per call
 src/main/java/io/github/pkeppeler/deepcharter/layer/LightSync.java  LayerStructures.java:197 calls holdSendUntilLit, which only holds the drawn chunk's send until its light is done: when it reaches players, not what it costs to make
+src/main/java/io/github/pkeppeler/deepcharter/layer/LymphiumNodeBlock.java  a block type: underWater returns its state, and LymphiumNodeFeature sets it once in a world
 src/main/java/io/github/pkeppeler/deepcharter/layer/PendingStructures.java  saved data of the chunks held for the Conduit: a set add or remove per chunk
 src/main/java/io/github/pkeppeler/deepcharter/ore/CompanyRockBlock.java  a block type: in() sets one property on its state; its hooks run at play time
 src/main/java/io/github/pkeppeler/deepcharter/ore/FindRegistry.java  a block holder: the features read its finds tag and states
@@ -29,8 +31,8 @@ src/main/java/io/github/pkeppeler/deepcharter/ore/OreType.java  an enum of the o
 src/main/java/io/github/pkeppeler/deepcharter/ore/SlagBrick.java  holds the slag brick block, read for its default state
 src/main/java/io/github/pkeppeler/deepcharter/pod/PodComponents.java  ProspectorWrecks marks the famous wreck's lore, once a world; the rest is play time
 src/main/java/io/github/pkeppeler/deepcharter/pod/PodEntity.java  the pod a wreck site spawns, one a site; its code runs at play time
-src/main/java/io/github/pkeppeler/deepcharter/pod/PodRegistry.java  an entity holder: ProspectorWrecks reads the Prospector's type
 src/main/java/io/github/pkeppeler/deepcharter/pod/PodReason.java  an enum of why a pod was made, read as a key
+src/main/java/io/github/pkeppeler/deepcharter/pod/PodRegistry.java  an entity holder: ProspectorWrecks reads the Prospector's type
 src/main/java/io/github/pkeppeler/deepcharter/pod/Pods.java  the pod door: the same create and add for a wreck site, plus one log line
 src/main/java/io/github/pkeppeler/deepcharter/pod/Serials.java  ProspectorWrecks reads the famous wreck's serial, a string constant
 src/main/java/io/github/pkeppeler/deepcharter/sound/ambience/AmbienceRegistry.java  a block holder: the plan sets the horn and clock blocks

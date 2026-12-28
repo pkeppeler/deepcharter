@@ -5,9 +5,9 @@ import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 
 /**
- * Where Checkpoint's hall stands (#2717, LORE layer 6): one in each world, in the bottom zone of layer 6, drawn from the
- * world seed alone as the Badger's shrine is ({@link BadgerShrine}). The hall is wider than a chunk, so every chunk it
- * touches draws its own part ({@code CheckpointFeature}).
+ * Where Checkpoint's hall stands (#2717, LORE layer 6): one in each world, in the bottom zone of layer 6, drawn from
+ * the world seed alone as the Badger's shrine is ({@link BadgerShrine}). The hall is wider than a chunk, so every
+ * chunk it touches draws its own part ({@code CheckpointFeature}).
  */
 public final class Checkpoint {
     /** The layer the hall is in. */

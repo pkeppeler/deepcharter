@@ -19,8 +19,8 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
 /**
- * Sealed pockets of lava in the rock of a zone of layer 6 (#2717): bodies of lava a scanner shows from afar, in place of
- * lone blocks all through the rock. A pocket keeps inside its chunk and is left out where anything within
+ * Sealed pockets of lava in the rock of a zone of layer 6 (#2717): bodies of lava a scanner shows from afar, in place
+ * of lone blocks all through the rock. A pocket keeps inside its chunk and is left out where anything within
  * {@value #SHELL} blocks of it is open, so none of it can flow until somebody bores into it.
  *
  * @param layer the layer, counted from 1
