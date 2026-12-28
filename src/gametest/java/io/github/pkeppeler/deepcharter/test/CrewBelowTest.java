@@ -165,7 +165,7 @@ public class CrewBelowTest {
         });
     }
 
-    /** A shaft from the floor down to a pod {@code down} rows below, over the columns {@code atX - 1} and {@code atX}. */
+    /** A shaft from the floor down to a pod {@code down} rows below, over columns {@code atX - 1} and {@code atX}. */
     private static PodEntity crewBelow(GameTestHelper helper, Site site, int atX, int down) {
         site.open(atX - 1, atX, FLOOR - down, FLOOR - 1);
         PodEntity below = site.pod(atX, FLOOR - down);

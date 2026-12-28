@@ -276,8 +276,8 @@ public final class PodCoolant {
     /**
      * Turns the lava among {@code cells} into {@code into}, {@code cost} quenches a cell, while {@code budget} lasts,
      * and returns the quenches spent. A cell that must stay open for a crew below ({@link PodLining#overACrew}) boils
-     * off to air, once while the pod stands still: lava that comes back there is left. A cell whose chunk or neighbours are not loaded is left alone (a change there
-     * would load a chunk).
+     * off to air, once while the pod stands still: lava that comes back there is left. A cell whose chunk or neighbours
+     * are not loaded is left alone (a change there would load a chunk).
      */
     private static int quench(PodEntity pod, List<BlockPos> cells, Block into, int cost, int budget) {
         Level level = pod.level();
