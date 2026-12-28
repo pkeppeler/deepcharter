@@ -69,11 +69,13 @@ class Flickers(unittest.TestCase):
         self.assertEqual([("top", 90)], [(kind, mount) for _, _, kind, (_, mount, _, _) in ps.flickers(model)])
 
     def test_looking_leaves_the_model_at_rest(self):
-        model = pc.mole()
-        rest = [bone.rotation for bone in model.bones]
-        ps.flickers(model)
-        ps.covers(model)
-        self.assertEqual(rest, [bone.rotation for bone in model.bones])
+        model = plain()
+        rest = [(10, 0, 0), (0, 0, 20), (0, 30, 0)]
+        model.bone("drill_mount", "body", rotation=rest[0])
+        model.bone("drill_head", "drill_mount", rotation=rest[1])
+        model.bone("blade_l", "body", (1, 0, 0), rest[2])
+        ps.posed(model, None, mount=90, spin=13)
+        self.assertEqual(rest, [bone.rotation for bone in model.bones[1:]])
 
 
 class Sight(unittest.TestCase):

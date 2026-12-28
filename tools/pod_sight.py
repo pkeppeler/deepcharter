@@ -4,9 +4,10 @@
 Usage: tools/py tools/pod_sight.py [pod...]     print both for every pod of tools/pod_concepts.py, or for the ones named
 
 `flickers` lists each two faces that lie in one plane, overlap and can both be seen there: they look the same way, or one is a clear
-pane's and the other shows through it. The game cannot tell which is in front, so they shimmer in stripes as the camera moves. `cover` casts rays from the pilot's eye through the middle of the
-picture and counts those that end on the pod, at the angle of the cutter that hides the most. Both read the model of the generator, whatever pod it is; tools/tests/test_pod_sight.py
-holds every pod of pod_concepts.PODS to them.
+pane's and the other shows through it. The game cannot tell which is in front, so they shimmer in stripes as the camera moves. `cover`
+casts rays from the pilot's eye through the middle of the picture and counts those that end on the pod, at the angle of the cutter that
+hides the most. Both read the model of the generator, whatever pod it is; tools/tests/test_pod_sight.py holds every pod of
+pod_concepts.PODS to them.
 """
 import argparse
 import itertools
@@ -179,25 +180,36 @@ def _shows(points, others, normal, levels, opaque):
     return False
 
 
-def eye(model, seat="seat_pilot"):
-    """The eye of the rider in seat, in the model's pixels."""
-    x, y, z = next(bone.pivot for bone in model.bones if bone.name == seat)
+def eye(model):
+    """The pilot's eye, in the model's pixels."""
+    x, y, z = next(bone.pivot for bone in model.bones if bone.name == "seat_pilot")
     return x, y + EYE, z
 
 
-def _hit(solid, start, ray):
-    """How far along ray the solid is first met, or None."""
+def _slabs(solid, start):
+    """The three pairs of planes that bound the solid, as (axis, how far from start along it the near plane and the far one are)."""
     away = [c - s for c, s in zip(solid.centre, start)]
+    for axis, half in zip(solid.axes, solid.half):
+        to = sum(a * d for a, d in zip(axis, away))
+        yield axis, to - half, to + half
+
+
+def _hit(slabs, ray):
+    """How far along ray the solid between slabs is first met, or None."""
     near, far = 0.0, math.inf
-    for (ax, ay, az), half in zip(solid.axes, solid.half):
+    for (ax, ay, az), low, high in slabs:
         along = ax * ray[0] + ay * ray[1] + az * ray[2]
-        to = ax * away[0] + ay * away[1] + az * away[2]
-        if abs(along) < 1e-9:
-            if abs(to) > half:
+        if -1e-9 < along < 1e-9:
+            if low > 0 or high < 0:
                 return None
             continue
-        low, high = (to - half) / along, (to + half) / along
-        near, far = max(near, min(low, high)), min(far, max(low, high))
+        low, high = low / along, high / along
+        if low > high:
+            low, high = high, low
+        if low > near:
+            near = low
+        if high < far:
+            far = high
         if near > far:
             return None
     return near
@@ -230,11 +242,12 @@ def picture(model, variant=None, spin=0):
         if min(depth for depth, _, _ in ahead) > 0.01:
             columns = _span([x / depth for depth, x, _ in ahead], wide, RAYS[0])
             lines = _span([y / depth for depth, _, y in ahead], tall, RAYS[1])
+        slabs = list(_slabs(solid, start))
         for j in lines:
             low = tall * (2 * (j + 0.5) / RAYS[1] - 1)
             for i in columns:
                 right = wide * (2 * (i + 0.5) / RAYS[0] - 1)
-                at = _hit(solid, start, (-right, -low, -1))
+                at = _hit(slabs, (-right, -low, -1))
                 if at is not None and at < nearest[j][i][0]:
                     nearest[j][i] = (at, solid)
     return [[solid for _, solid in row] for row in nearest]
