@@ -27,7 +27,8 @@ public class ShippedChassisTest {
     /**
      * The sizes are literals, so a change to one is a change to this test and to the table in mechanics.md. The ladder (ADR 0043): each
      * chassis of {@link Chassis#all()} is wider than the one before it, and so has more cells in a slab and in the
-     * bore a sideways step cuts; at the width of the colony's doors it is taller instead (#2550).
+     * bore a sideways step cuts; at the width of the colony's doors it is taller instead (#2550). The Crawler is as
+     * wide as the Hauler before it, and a row lower: it is bigger by what it bears and not by its box (#713).
      */
     @GameTest
     public void eachChassisHasItsSizeOnTheLadder(GameTestHelper helper) {
@@ -68,9 +69,13 @@ public class ShippedChassisTest {
                     Chassis.PROSPECTOR.boreWidth(),
                     Chassis.PROSPECTOR.boreHeight());
         }
+        if (Chassis.CRAWLER.width() != Chassis.HAULER.width() || Chassis.CRAWLER.height() != Chassis.BADGER.height()) {
+            throw failure(
+                    helper, "the Crawler is %s x %s, not 3.9 x 2.9", Chassis.CRAWLER.width(), Chassis.CRAWLER.height());
+        }
         Chassis smaller = null;
         for (Chassis chassis : Chassis.all()) {
-            if (smaller != null) {
+            if (smaller != null && !chassis.equals(Chassis.CRAWLER)) {
                 // Wider, until the colony's 4 x 4 doors: from there it grows a row taller (#2550).
                 boolean atTheDoors = smaller.boreWidth() == COLONY_DOOR;
                 if ((atTheDoors

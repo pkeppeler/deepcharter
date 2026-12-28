@@ -36,6 +36,13 @@ public record Chassis(
     public static final Chassis HAULER = new Chassis("hauler", 3, 5, 3.9f, 3.9f);
 
     /**
+     * Roz's Crawler (#713), layer 6's pod: a Badger's box, for a hull that lies low under a lava hall's roof. The
+     * pilot's seat, the navigator's, the operator's, then the fitter's. It takes parts as a Hauler does, but a drill
+     * only up to tier 4 (ADR 0314).
+     */
+    public static final Chassis CRAWLER = new Chassis("crawler", 4, 5, 3.9f, 2.9f).holding(ComponentTrack.DRILL, 4);
+
+    /**
      * The rescue tug (#1627, ADR 0129): one seat and no drill, sold at the hangar console to tow a wreck home. Of all
      * the parts it takes only a fuel tank, up to tier 3 ({@link #takes}). Its model is one block wide and two long; its
      * hitbox is square, as every entity's is (an entity's box does not turn with it), 0.95 a side so it fits every
@@ -44,9 +51,9 @@ public record Chassis(
     public static final Chassis TUG = new Chassis("tug", 1, 3, 0.95f, 1.9f);
 
     /** The ladder, lowest first: a chassis' place in it is its {@link #rank}. */
-    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR, BADGER, HAULER);
+    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR, BADGER, HAULER, CRAWLER);
 
-    private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, BADGER, HAULER, TUG);
+    private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, BADGER, HAULER, CRAWLER, TUG);
 
     /** A chassis that takes the same best tier on every track. */
     public Chassis(String id, int seats, int tierCap, float width, float height) {
@@ -54,7 +61,7 @@ public record Chassis(
     }
 
     /** This chassis, but taking parts of {@code track} only up to {@code tier}, under its {@link #tierCap}. */
-    // test-seam: a test chassis has a cap of its own on one track; the Crawler (#713) is the first shipped one with it
+    // const-param: only the Crawler is held yet; a test chassis is held on another track and tier
     public Chassis holding(ComponentTrack track, int tier) {
         Map<ComponentTrack, Integer> held = new EnumMap<>(ComponentTrack.class);
         held.putAll(heldTo);

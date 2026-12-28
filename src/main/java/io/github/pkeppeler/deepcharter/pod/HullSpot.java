@@ -45,7 +45,8 @@ public enum HullSpot {
             Chassis.MOLE, new Plates(10.5, 25, -9, 16, 14, 33, 3),
             Chassis.PROSPECTOR, new Plates(18.5, 25, -14, 22, 31, 35, -1),
             Chassis.BADGER, new Plates(27.5, 25, -18, 32, 18, 35, -9),
-            Chassis.HAULER, new Plates(28, 30, -24, 31.5, 22, 49, -5));
+            Chassis.HAULER, new Plates(28, 30, -24, 31.5, 22, 49, -5),
+            Chassis.CRAWLER, new Plates(31, 20, -17, 31.5, 28, 40, 6));
 
     private static final double PIXEL = 1 / 16.0;
 

@@ -142,6 +142,9 @@ sealed interface Buy {
                 : 0;
     }
 
+    /** The layer Roz's Crawler lies in, at Checkpoint (#713). */
+    int CRAWLER_LAYER = 6;
+
     record Restore(Chassis chassis) implements Buy {
         @Override
         public String id() {
@@ -153,9 +156,15 @@ sealed interface Buy {
             return Entries.of("restore/" + chassis.id());
         }
 
-        /** Where its wreck lies (SPEC section 7): in the last layer the chassis before it is built for. */
+        /**
+         * Where its wreck lies (SPEC section 7): in the last layer the chassis before it is built for, and the
+         * Crawler's in layer 6, whether that is built yet or not (#713).
+         */
         @Override
         public int fromLayer() {
+            if (chassis.equals(Chassis.CRAWLER)) {
+                return CRAWLER_LAYER;
+            }
             return IntStream.rangeClosed(1, CampaignBands.lastLayer())
                     .filter(layer -> CaveSurvey.podOf(layer).rank() == chassis.rank() - 1)
                     .max()
@@ -224,6 +233,7 @@ sealed interface Buy {
         Chassis pod = CaveSurvey.podOf(CampaignBands.lastLayer());
         return Chassis.all().stream()
                 .filter(chassis -> chassis.rank() == pod.rank() + 1)
+                .filter(chassis -> new Restore(chassis).fromLayer() <= CampaignBands.lastLayer())
                 .findFirst()
                 .orElse(pod);
     }

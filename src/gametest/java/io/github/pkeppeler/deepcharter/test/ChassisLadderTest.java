@@ -35,24 +35,28 @@ public class ChassisLadderTest {
     public void theLadderIsTheSpecsOrderAndTheTugIsNotOnIt(GameTestHelper helper) {
         expect(
                 helper,
-                List.of(1, 2, 3, 4),
-                Stream.of(Chassis.MOLE, Chassis.PROSPECTOR, Chassis.BADGER, Chassis.HAULER)
+                List.of(1, 2, 3, 4, 5),
+                Stream.of(Chassis.MOLE, Chassis.PROSPECTOR, Chassis.BADGER, Chassis.HAULER, Chassis.CRAWLER)
                         .map(Chassis::rank)
                         .toList(),
-                "the places of the four chassis");
+                "the places of the chassis");
         expect(helper, 0, Chassis.TUG.rank(), "the rescue tug's place");
         expect(helper, 0, OddPods.HELD.rank(), "a test chassis' place");
         helper.succeed();
     }
 
-    /** No shipped chassis is held to less on any track, so each track's cap is the chassis' own or the track's best. */
+    /**
+     * Each track's cap is the chassis' own or the track's best; only the Crawler is held to less, on its drill (#713).
+     */
     @GameTest
     public void everyShippedChassisTakesItsCapOnEveryTrack(GameTestHelper helper) {
         for (Chassis chassis : Chassis.drawn()) {
             for (ComponentTrack track : ComponentTrack.values()) {
                 expect(
                         helper,
-                        Math.min(chassis.tierCap(), track.maxTier()),
+                        chassis.equals(Chassis.CRAWLER) && track == ComponentTrack.DRILL
+                                ? 4
+                                : Math.min(chassis.tierCap(), track.maxTier()),
                         chassis.cap(track),
                         chassis.id() + "'s cap on " + track.id());
             }

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -58,6 +59,16 @@ public final class PodRegistry {
     /** Three abreast, as in a Badger, six pixels further forward: the hold takes the room behind them (#2550). */
     private static final List<Vec3> HAULER_SEATS = List.of(seat(16, 8), seat(-16, 8), seat(0, 8));
 
+    /**
+     * Two rows of two (#713): the pilot on the left and the navigator on the right, the operator behind the pilot and
+     * the fitter behind the navigator. Its cab stands 5 pixels higher than another pod's, so the pilot sees over the
+     * drill.
+     */
+    private static final List<Vec3> CRAWLER_SEATS = Stream.of(
+                    seat(8.5, 5), seat(-8.5, 5), seat(8.5, 20), seat(-8.5, 20))
+            .map(seat -> seat.add(0, 5 / 16.0, 0))
+            .toList();
+
     /** The tug's one pilot sits on its middle line, six pixels back, in an open tub (#1627). */
     private static final List<Vec3> TUG_SEATS = List.of(seat(0, 6));
 
@@ -70,6 +81,8 @@ public final class PodRegistry {
     public static final EntityType<PodEntity> BADGER = register(id("badger"), Chassis.BADGER, BADGER_SEATS);
     // The Badger's three seats, and a longer hold behind them (#2550).
     public static final EntityType<PodEntity> HAULER = register(id("hauler"), Chassis.HAULER, HAULER_SEATS);
+    // Four seats in two rows (#713).
+    public static final EntityType<PodEntity> CRAWLER = register(id("crawler"), Chassis.CRAWLER, CRAWLER_SEATS);
     // One pilot, no drill: bought at the hangar console to tow a wreck home (#1627).
     public static final EntityType<PodEntity> TUG = register(id("rescue_tug"), Chassis.TUG, TUG_SEATS);
 

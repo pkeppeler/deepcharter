@@ -114,7 +114,10 @@ public record HangarTuning(
                     "badger",
                     new RestoreCost(8_000, Optional.of(new Catalyst(OreType.FERMIUM, 1, 4_500)), Optional.empty()),
                     "hauler",
-                    new RestoreCost(25_000, Optional.of(new Lymphium(1)), Optional.empty())),
+                    new RestoreCost(25_000, Optional.of(new Lymphium(1)), Optional.empty()),
+                    // And 1 Nervium, once the Great Listener's lair holds it (#929).
+                    "crawler",
+                    new RestoreCost(200_000, Optional.empty(), Optional.empty())),
             24,
             6,
             1,

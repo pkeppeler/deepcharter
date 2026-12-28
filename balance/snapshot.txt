@@ -220,6 +220,7 @@ upgrade fuel_can: $50, an extra, bought once nothing else is left
 upgrade prospector restore: $2,500, solo 155 min (125 to 190), straight down 56, crew of 4 first 140, all 165, straight down 48
 upgrade badger restore: $8,000, solo 270 min (220 to 320), straight down 105, crew of 4 first 250, all 280, straight down 95
 upgrade hauler restore: $25,000, solo 340 min (280 to 410), straight down 165, crew of 4 first 320, all 340, straight down 155
+upgrade crawler restore: $200,000, no built pod takes it
 pace solo: they leave layer 1 after 16 dives with 16 upgrades, at most 1 in a row with nothing bought
 pace crew of 4: their Moles are finished at 46, 56, 60, 70 min
 answer pace layer 2: one player is ready after 60 min, 60 since they began on the layer above, a crew of 4 after 46 to 70

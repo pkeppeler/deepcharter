@@ -20,9 +20,11 @@ import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.CrawlerTuning;
 import io.github.pkeppeler.deepcharter.pod.HaulerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -130,7 +132,8 @@ public final class HangarScreen extends TerminalViewScreen {
                         capitals(badger),
                         Money.format(HangarPrices.restoring(Chassis.HAULER)),
                         hauler.count(),
-                        capitals(hauler))
+                        capitals(hauler),
+                        Money.format(HangarPrices.restoring(Chassis.CRAWLER)))
                 .getString();
         List<String> status = wrap(moleLine(hangar));
         // A wreck's own line says what bringing it home costs, so the price list gives way to it. The first tow's line
@@ -429,7 +432,7 @@ public final class HangarScreen extends TerminalViewScreen {
 
     /**
      * The restore button's tooltip: what it does, which wreck it would take when that is the crew's own, and when it
-     * is a Badger or a Hauler, what that is (#2164, #2550), since no other screen says.
+     * is a Badger, a Hauler or a Crawler, what that is (#2164, #2550, #713), since no other screen says.
      */
     private static Component restoreAbout(Optional<HangarView.Restore> wreck) {
         Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.RESTORE_WRECK));
@@ -457,6 +460,18 @@ public final class HangarScreen extends TerminalViewScreen {
                             hauler.boreHeight(),
                             Math.round((HaulerTuning.DEFAULT.hullTimes() - 1f) * 100),
                             Math.round((1f - HaulerTuning.DEFAULT.oreWeightShare()) * 100)));
+        }
+        if (near.chassis().equals(Chassis.CRAWLER)) {
+            Chassis crawler = Chassis.CRAWLER;
+            return and(
+                    about,
+                    Component.translatable(
+                            "screen.deepcharter.hangar.about.restore_crawler",
+                            crawler.seats(),
+                            crawler.tierCap(),
+                            crawler.cap(ComponentTrack.DRILL),
+                            Math.round((CrawlerTuning.DEFAULT.hullTimes() - 1f) * 100),
+                            Math.round((1f - CrawlerTuning.DEFAULT.heatShare()) * 100)));
         }
         if (!near.chassis().equals(Chassis.BADGER)) {
             return about;
