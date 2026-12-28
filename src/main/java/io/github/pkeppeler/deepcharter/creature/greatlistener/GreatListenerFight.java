@@ -362,9 +362,15 @@ final class GreatListenerFight {
                 }
             }
             if (!places.isEmpty()) {
-                // Before the strike: whom it hits is told of that last, and reads it.
-                loosen(crew);
+                // Whom it hits is told of that last, and reads it, but that the nodes open is worth more to them.
+                boolean opens = tight == 1;
+                if (!opens) {
+                    loosen(crew);
+                }
                 strike(level, crew, places);
+                if (opens) {
+                    loosen(crew);
+                }
                 rest = tuning.restTicks();
             }
             return;
@@ -447,7 +453,9 @@ final class GreatListenerFight {
                 Vec3 by = aside(at, player.position()).scale(tuning.shove());
                 player.setDeltaMovement(by.x, by.equals(Vec3.ZERO) ? 0 : 0.2, by.z);
                 player.connection.send(new ClientboundSetEntityMotionPacket(player));
-                tell(player, line("strikes_foot"));
+                if (player.isAlive()) {
+                    tell(player, line("strikes_foot"));
+                }
             });
         }
     }

@@ -92,7 +92,7 @@ public class GreatListenerLairTest {
     private static final int CHOSEN_CELL = 126;
     private static final int BORED_CELL = 234;
     private static final int WAITED_CELL = 270;
-    private static final int LEFT_CELL = 246;
+    private static final int LEFT_CELL = 150;
 
     /** Four feet and the Nervium stand on one piece of ground a person walks, over no well; and no rock is cut. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
@@ -641,18 +641,34 @@ public class GreatListenerLairTest {
         });
     }
 
-    /** Whoever leaves while the lair is being chosen is asked too: what they explored is in their file by then. */
+    /**
+     * Whoever comes and goes while the lair is being chosen is asked too: what they explored is in their file by then.
+     */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void whoLeavesMeanwhileIsStillAsked(GameTestHelper helper) {
+        leavesMeanwhile(helper, "LairLeaver", LEFT_CELL, LEFT_CELL, false);
+    }
+
+    /**
+     * And so is whoever had a map before and plays as the choice begins, though no event tells it that they have left:
+     * nobody's map is ever crossed off unread.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void whoPlaysAsTheChoiceBeginsIsAskedOnceTheyLeave(GameTestHelper helper) {
+        leavesMeanwhile(helper, "LairReturner", SEEN_CELL, BUILT_CELL, true);
+    }
+
+    private static void leavesMeanwhile(GameTestHelper helper, String name, int x, int z, boolean untold) {
         ServerLevel level = helper.getLevel();
-        ChunkPos corner = corner(level, LEFT_CELL);
+        ChunkPos corner = corner(level, x, z);
         BlockPos middle = new BlockPos(corner.getMinBlockX() + 16, halls(level).low() + 20, corner.getMinBlockZ() + 16);
-        MockPlayer crew = MockPlayers.join(helper, "LairKeeps");
-        MockPlayer leaver = MockPlayers.join(helper, "LairLeaver");
+        MockPlayer crew = MockPlayers.join(helper, name + "Mate");
+        MockPlayer[] leaver = {MockPlayers.join(helper, name)};
         List<ServerPlayer> all = List.of(crew.player());
         LogCapture log = LogCapture.start("chunk " + corner + ":");
-        boolean[] is = new boolean[2];
-        whenAllIsThere(helper, LEFT_CELL, any -> {
+        AtomicReference<Lairs.Choice> choice = new AtomicReference<>();
+        boolean[] is = new boolean[3];
+        whenAllIsThere(helper, corner, any -> {
             crew.player().setGameMode(GameType.SURVIVAL);
             crew.player().setPermanentlyInvulnerable(true);
             // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
@@ -661,20 +677,40 @@ public class GreatListenerLairTest {
         });
         TestTicks.each(helper, () -> {
             boolean kept = ExploredMaps.readable(
-                            level.getServer(), leaver.player().getUUID())
+                            level.getServer(), leaver[0].player().getUUID())
                     .isPresent();
             if (!is[0] || (!is[1] && !kept)) {
                 return;
             }
-            Optional<ChunkPos> chosen = Lairs.choice(level).look(all);
+            if (choice.get() == null) {
+                if (untold) {
+                    // They have a file, and are back. The choice is one that no event reaches.
+                    ExploredProbe.dug(leaver[0].player(), List.of(helper.absolutePos(BlockPos.ZERO)));
+                    leaver[0].leave();
+                    leaver[0] =
+                            MockPlayers.join(helper, name, leaver[0].player().getUUID());
+                }
+                choice.set(untold ? new Lairs.Choice(level) : Lairs.choice(level));
+                return;
+            }
+            Optional<ChunkPos> chosen = choice.get().look(all);
+            if (!untold && !is[2]) {
+                // They come only now that the choice has read all there is.
+                if (chosen.equals(Optional.of(corner))) {
+                    leaver[0].leave();
+                    leaver[0] = MockPlayers.join(helper, name);
+                    is[2] = true;
+                }
+                return;
+            }
             if (is[1]) {
                 expect(helper, chosen.isEmpty(), "it is taken though one who left has been there");
                 if (!log.infos().isEmpty()) {
                     helper.succeed();
                 }
             } else if (chosen.equals(Optional.of(corner))) {
-                ExploredProbe.dug(leaver.player(), List.of(middle));
-                leaver.leave();
+                ExploredProbe.dug(leaver[0].player(), List.of(middle));
+                leaver[0].leave();
                 is[1] = true;
             }
         });
@@ -714,6 +750,20 @@ public class GreatListenerLairTest {
                         && level.noBlockCollision(back.player(), back.player().getBoundingBox()),
                 "they stand beside the ledge: %s",
                 back.player().position());
+        // Nor is there any in lava, which lies all round but for one block.
+        BlockPos dry = middle.offset(1, 0, 1);
+        BlockPos.betweenClosed(middle.offset(-2, 0, -2), middle.offset(2, 0, 2)).forEach(at -> {
+            if (!at.equals(dry)) {
+                level.setBlock(at, Blocks.LAVA.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
+            }
+        });
+        // arrived-ok: as above
+        back.teleportTo(level, Vec3.atBottomCenterOf(middle.below()), 0f, 0f);
+        Lairs.standUp(back.player(), lair);
+        BlockPos to = back.player().blockPosition();
+        BlockPos.betweenClosed(middle.offset(-2, 0, -2), middle.offset(2, 0, 2))
+                .forEach(at -> level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE));
+        expect(helper, to.equals(dry), "they stand where no lava is: %s, not %s", to, dry);
         // arrived-ok: as above
         back.teleportTo(level, Vec3.atBottomCenterOf(middle.below()), 0f, 0f);
         back.player().setGameMode(GameType.SPECTATOR);

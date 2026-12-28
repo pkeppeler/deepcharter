@@ -4820,7 +4820,7 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 
 **Trade-offs.**
 - *Air.* A stock suit holds 60 s there, less than the fight, so one alone goes back to a pod between two blows. A pod parked in the lair is never struck while nobody is aboard. The suit's warning is read and heard over the fight: its lines go to the chat, and its sounds drop to half for that player.
-- *The burst* holds it for 5 s with its nodes open, and rings. While a blow has it shut the burst does nothing, and is not spent.
+- *The burst* holds it for 5 s with its nodes open, and rings. While a blow has it shut the burst does nothing to it: the navigator is told so, and none goes out unless another creature is near enough to be held.
 - *The floor.* On it no charge is set but on a node, and no blast opens it: under it are wells. Near its edge a strike throws towards the middle.
 
 **Solo.** A decoy on the far side, a charge on the nearest open node, back from the leg, air, again: 4 decoys and 4 charges.

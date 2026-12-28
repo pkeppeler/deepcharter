@@ -20,7 +20,7 @@ public abstract class AirDuckMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/sounds/SoundInstance;getVolume()F"))
     private float deepcharter$duck(SoundInstance sound, Operation<Float> volume) {
         // The engine takes a volume over 1 for 1, once it has worked out how far that is heard.
-        float share = AirDuck.share(sound.getIdentifier());
+        float share = AirDuck.share(sound.getIdentifier(), sound.getSource());
         return share < 1 ? share * Math.min(1f, volume.call(sound)) : volume.call(sound);
     }
 }

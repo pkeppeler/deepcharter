@@ -236,11 +236,13 @@ final class TestSiteTable {
         claim("GreatListenerLairTest", 5, 3344, 3471, 3344, 3471);
         claim("GreatListenerLairTest", 5, 2000, 2127, 2000, 2127);
         claim("GreatListenerLairTest", 5, 3728, 3855, 3728, 3855);
-        claim("GreatListenerLairTest", 5, 3920, 4047, 3920, 4047);
+        claim("GreatListenerLairTest", 5, 2384, 2511, 2384, 2511);
+        claim("GreatListenerLairTest", 5, 1616, 1743, 2768, 2895);
         // Two cells side by side.
         claim("GreatListenerLairTest", 5, 4304, 4527, 4304, 4431);
         // A hall each, with the chunks round it that it waits for.
-        row("GreatListenerFightTest", 5, 26416, 26511, 160, 26, 31232, 31327);
+        row("GreatListenerFightTest", 5, 26416, 26511, 160, 6, 31232, 31327);
+        row("GreatListenerCrewTest", 5, 27376, 27471, 160, 4, 31232, 31327);
         // One room each, with the chunks round it that it waits for: far enough apart that none counts for the next.
         row("GreatListenerCallTest", 5, 27984, 28063, 400, 3, 31712, 31871);
         row("ListenerTest", 5, 26416, 26463, 128, 19, 30416, 30463);

@@ -25,6 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -105,9 +106,10 @@ public final class Lairs {
             CHOICES.clear();
             BACK.clear();
         });
-        // Even one who came and went between two looks.
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> CHOICES.values()
-                .forEach(choice -> choice.unread.add(handler.getPlayer().getUUID())));
+        // Even one who came and went between two looks. As they are taken off the server's list, on its thread: the
+        // event of a connection that breaks comes on the network's, while they are still on the list.
+        ServerPlayerEvents.LEAVE.register(
+                player -> CHOICES.values().forEach(choice -> choice.unread.add(player.getUUID())));
         // At the end of the tick: the pod that they left in is only there by then.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> BACK.add(handler.getPlayer()));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -189,8 +191,11 @@ public final class Lairs {
                                     .map(Vec3::atBottomCenterOf)
                                     .filter(at -> at.closerThan(Vec3.atBottomCenterOf(middle), radius))
                                     .sorted(Comparator.comparingDouble(over::distanceToSqr)))
-                    .filter(at -> player.level()
-                            .noBlockCollision(body, body.getBoundingBox().move(at.subtract(body.position()))))
+                    .filter(at -> {
+                        AABB box = body.getBoundingBox().move(at.subtract(body.position()));
+                        return player.level().noBlockCollision(body, box)
+                                && !player.level().containsAnyLiquid(box);
+                    })
                     .findFirst()
                     .ifPresent(at -> body.teleportTo(at.x, at.y, at.z));
         }
@@ -313,12 +318,13 @@ public final class Lairs {
                 visited.addAll(reading.join().at());
                 reading = null;
             }
-            // Whoever is in play is asked for what they know now.
-            unread.removeAll(now);
-            if (unread.isEmpty()) {
+            // Whoever is in play is asked for what they know now, and stays to be read once they have left.
+            Optional<UUID> offline =
+                    unread.stream().filter(id -> !now.contains(id)).findFirst();
+            if (offline.isEmpty()) {
                 return true;
             }
-            UUID next = unread.iterator().next();
+            UUID next = offline.get();
             unread.remove(next);
             Zones.Span halls = halls(level);
             reading = ExploredMaps.trail(

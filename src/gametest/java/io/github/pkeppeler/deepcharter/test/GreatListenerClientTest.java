@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
-import io.github.pkeppeler.deepcharter.client.sound.AirDuck;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
@@ -30,6 +29,8 @@ import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
@@ -42,13 +43,20 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.client.sounds.SoundEventListener;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -290,6 +298,22 @@ public class GreatListenerClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
     }
 
+    /** What the engine plays {@code sound} at, sent as loud as the fight's are, with every slider up. */
+    private static float volume(Minecraft client, DeepSound sound, SoundSource source) {
+        SoundInstance played = new SimpleSoundInstance(sound.event(), source, 3f, 1f, RandomSource.create(), 0, 0, 0);
+        played.getOrResolve(client.getSoundManager());
+        try {
+            Field engine = SoundManager.class.getDeclaredField("soundEngine");
+            engine.setAccessible(true);
+            Method volume = SoundEngine.class.getDeclaredMethod("calculateVolume", SoundInstance.class);
+            volume.setAccessible(true);
+            return (float) volume.invoke(engine.get(client.getSoundManager()), played)
+                    / client.options.getFinalSoundSourceVolume(source);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("the engine's volume could not be read", e);
+        }
+    }
+
     /** With little air left the fight's sounds start lower, and as loud as ever once there is more. */
     private static void airRunsOut(ClientGameTestContext context, TestServerContext server) {
         for (boolean low : List.of(true, false)) {
@@ -298,11 +322,11 @@ public class GreatListenerClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     low ? "the fight is quieter for a suit that runs out" : "and as loud as ever for a full one",
-                    client -> (AirDuck.share(DeepSound.CREATURE_GREAT_LISTENER_STRIKE
-                                            .event()
-                                            .location())
-                                    < 1)
-                            == low);
+                    client -> volume(client, DeepSound.CREATURE_GREAT_LISTENER_STRIKE, SoundSource.HOSTILE)
+                            == (low ? 0.5f : 1f));
+            context.runOnClient(client -> ClientChecks.require(
+                    volume(client, DeepSound.DRILL_PLASTIC, SoundSource.PLAYERS) == 1,
+                    "a charge that is none of the fight's sounds as loud as ever"));
         }
     }
 

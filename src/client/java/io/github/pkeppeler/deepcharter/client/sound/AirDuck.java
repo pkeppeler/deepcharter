@@ -8,6 +8,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
 
 /**
  * The Great Listener's fight (#929) is the loudest place that a person stands in on foot, and lasts longer than a
@@ -33,10 +34,11 @@ public final class AirDuck {
 
     private AirDuck() {}
 
-    /** The share of its volume at which {@code sound} starts now. */
-    public static float share(Identifier sound) {
+    /** The share of its volume at which {@code sound} starts now, as {@code source}: no other charge is one of them. */
+    public static float share(Identifier sound, SoundSource source) {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null
+                        && source == SoundSource.HOSTILE
                         && LOUD.contains(sound)
                         && Versioned.readable(player, SuitRegistry.SUIT)
                                 .filter(SuitState::isLow)
