@@ -70,6 +70,9 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     /** Each first stands before its second. */
     private static final String[][] RANKED = {
         {"burning", "drowning"},
+        {"burning", "lining_weeps"},
+        {"lining_weeps", "drowning"},
+        {"lining_cracks", "limpets_press"},
         {"undertow_crushes", "undertow_dry"},
         {"undertow_dry", "undertow_coils"},
         {"undertow_coils", "drowning"},

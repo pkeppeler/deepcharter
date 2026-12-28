@@ -7,6 +7,8 @@ import io.github.pkeppeler.deepcharter.layer.BlockReadouts.Readout;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
@@ -128,6 +130,27 @@ public class BlockReadoutsTest {
                     Optional.of("hint.deepcharter.right_click_use"),
                     "a terminal");
         }
+        helper.succeed();
+    }
+
+    /** The readout tells fused brick from plain, though the item has one name, and what mends a cracked one. */
+    @GameTest
+    public void slagBrickSaysItsState(GameTestHelper helper) {
+        BlockState plain = SlagBrick.BLOCK.defaultBlockState();
+        String key = "block.deepcharter.slag_brick";
+        expectWords(helper, readout(helper, plain, helper.getLevel()), key, Optional.empty(), "plain slag brick");
+        expectWords(
+                helper,
+                readout(helper, plain.setValue(SlagBrickBlock.FUSED, true), helper.getLevel()),
+                key + ".fused",
+                Optional.empty(),
+                "fused slag brick");
+        expectWords(
+                helper,
+                readout(helper, plain.setValue(SlagBrickBlock.CRACK, SlagBrickBlock.HAIRLINE), helper.getLevel()),
+                key,
+                Optional.of("hint.deepcharter.mend_brick"),
+                "cracked slag brick");
         helper.succeed();
     }
 
