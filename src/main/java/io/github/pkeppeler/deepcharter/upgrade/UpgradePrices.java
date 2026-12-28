@@ -50,10 +50,10 @@ public final class UpgradePrices {
         return UpgradeTuning.DEFAULT.tradeInCredit(track, tier);
     }
 
-    /** What it costs to go from a part of {@code held}, 0 for none, to one of {@code tier}, a tier at a time. */
-    public static long upTo(ComponentTrack track, int held, int tier) {
+    /** What it costs to go from a drill of tier {@code held}, 0 for none, to one of {@code tier}, a tier at a time. */
+    public static long drillUpTo(int held, int tier) {
         return IntStream.rangeClosed(held + 1, tier)
-                .mapToLong(each -> part(track, each).dollars())
+                .mapToLong(each -> part(ComponentTrack.DRILL, each).dollars())
                 .sum();
     }
 

@@ -82,7 +82,7 @@ final class ArrivalLines {
         if (pod.chassis().tierCap() < asked) {
             return Optional.of(words("rock.never_fits", ground.getName(), layer, slows, asked));
         }
-        long price = UpgradePrices.upTo(ComponentTrack.DRILL, drill, asked);
+        long price = UpgradePrices.drillUpTo(drill, asked);
         return Optional.of(Component.translatable(
                 "deepcharter.start.rock.fits", ground.getName(), layer, slows, asked, Money.format(price)));
     }
