@@ -200,6 +200,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     }
 
     /** The bar beside the rows of parts, while they scroll and their view shows. */
+    // test-seam: the layout test checks what lies on the bar, and a client test clicks its arrow, as with CrtScreen
     public Optional<ScrollList.Bar> scrollBar() {
         return partRows.bar();
     }
