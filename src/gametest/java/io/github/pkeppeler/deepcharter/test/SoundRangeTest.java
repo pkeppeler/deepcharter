@@ -183,6 +183,7 @@ public class SoundRangeTest {
                 DeepSound.LIGHT_FLARE,
                 DeepSound.POD_HULL_BURNING,
                 DeepSound.POD_LINING_PLACE,
+                DeepSound.POD_BRICK_PRESS,
                 DeepSound.POD_GLAZE_BURN,
                 DeepSound.POD_SEEP_HISS,
                 DeepSound.CREATURE_HURT,

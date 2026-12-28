@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
+import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
@@ -73,6 +74,8 @@ public enum UpgradeStat {
             tier -> UpgradeTuning.DEFAULT.ratio(ComponentTrack.CONSOLE, tier)),
     /** The slag bricks the rack holds (#2311). */
     RACK_BRICKS(ComponentTrack.BRICK_RACK, Shown.CHANGE, Unit.BRICKS, tier -> (float) PodLining.rackSize(tier)),
+    /** The slag bricks one press of the button makes (#2508). */
+    PRESS_BATCH(ComponentTrack.BRICK_PRESS, Shown.CHANGE, Unit.BRICKS, tier -> (float) PodPressTuning.DEFAULT.batch()),
     LINER_RING(ComponentTrack.LINER, Shown.CHANGE, Unit.SLABS, tier ->
             (float) PodLinerTuning.DEFAULT.tier(tier).ringEverySlabs()),
     SOUNDER_DEPTH(ComponentTrack.SOUNDER, Shown.CHANGE, Unit.SLABS, tier ->

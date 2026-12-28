@@ -183,7 +183,7 @@ public final class PodBrace {
     }
 
     /** Whether the pilot gives no drill, drive or rotor input. A pod with no pilot has none. Server only. */
-    private static boolean pilotIdle(PodEntity pod) {
+    static boolean pilotIdle(PodEntity pod) {
         if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
             return true;
         }

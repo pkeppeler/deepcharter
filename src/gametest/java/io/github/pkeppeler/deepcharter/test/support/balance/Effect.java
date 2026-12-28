@@ -110,6 +110,7 @@ record Effect(double haul, double reach, double survive) {
                             RADIATOR,
                             CARGO_BAY,
                             BRICK_RACK,
+                            BRICK_PRESS,
                             LINER,
                             SOUNDER,
                             HEAT_SHIELD,

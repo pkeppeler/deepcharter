@@ -4991,9 +4991,29 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **No brick is lost.** A smaller rack comes after a larger one only when Move Parts takes the larger to a bigger pod. The rack then follows the cargo bay's rule (#2267): it keeps every brick, shows them, gives them out and takes none until they fit. The console says so in chat, and a brick put in is refused with how many have to go. A buy keeps the bricks that were there. A salvage, a scrap and a delivered wreck hand on every brick, over the size or not. The part has no crafted unit. One that a scrapped wreck dropped is fitted by hand (#2482), only over a smaller rack, so it shrinks none.
 
-**Knobs.** `UpgradeTuning` (the sizes and the price) and `PodLiningTuning.bricksPerSlot`. The pod screen has room for five rack slots (`PodMenu.RACK_ROOM`).
+**Knobs.** `UpgradeTuning` (the sizes and the price) and `PodLiningTuning.bricksPerSlot`. The pod screen has room for two rack slots (`PodMenu.RACK_ROOM`): [the brick press's](#the-brick-press-2508-a) button has the rest of the row.
 
 **What it does not sell.** 24 bricks in the pack do for the liner what the part does. The part sells pack slots, bricks that stay with the pod, and a press at the processor that puts all 32 bricks of a full hopper in the pod.
+
+## The brick press (#2508, A)
+
+**Problem.** The larger rack does nothing for a pilot who carries bricks: 24 in the pack do the same for free. The hopper fills up again on the way down, and its spoil is of no use until the pod is back in town. The user decided (2026-12-27): "build the brick press".
+
+**The part.** The upgrade terminal sells the brick press (`brick_press`) for $1,000 to any pod with a spoil hopper, a Mole included. A rescue tug takes none. Its button stands beside the rack on the pod screen. It says how many bricks a press makes now: a batch of 8 out of 16 spoil in 3.2 seconds, or fewer when the spoil or the room is short, at the processor's price of 2 spoil a brick. Bricks go to the rack, then to the pack of whoever works the press.
+
+**Worked by hand.** Nothing but the button starts a batch, and one press is one batch. The pod has to stand still, with somebody aboard who may use it. Driving, drilling, lining, a fall or a shove, leaving the pod or its charter, death in the seat, an empty tank and a wreck each end the batch, and so does a full rack with a full pack. The line says why, and what was not pressed stays spoil. A pod on a tow cable presses nothing. So a pilot still thinks about bricks, as the fuel slot makes them think about fuel (#2254).
+
+**A batch of 8 (A).** Three fill a stock rack and four empty a full hopper. A single brick a press would be clicking, and a whole hopper is 13 seconds with no way to stop but to drive.
+
+**What tells that it works.** The button counts the batch, the readout says PRESSING BRICK 3/8 with the screen closed, the line over the item bar counts for a rider who has no readout, and the press is heard for each brick. A pilot at lava with no brick is told of the pod screen, not of town, while the press would work for them once the pod stands still.
+
+**The ladder.** By hand: bricks from town, in the rack and the pack. The part: bricks made where they are burned, for a pause. Mastery: coolant and the top heat shield need fewer.
+
+**Beside the processor.** Its button stays free and presses a whole bay at once, in town. The press needs no Brickworks: it is the pod's own.
+
+**What it is worth.** With 24 bricks in the pack and a heat shield it lets the hull take 29% more harm in layer 2, 17% in layer 3, 66% in layer 4 and 116% in layer 5, against a pod as heavy. Beside a liner alone it adds next to nothing for a pilot who carries that many. `BalanceModelTest` holds it to 5%.
+
+**Knobs.** `PodPressTuning` (the batch and the ticks a brick takes) and the price in `UpgradeTuning`.
 
 ## Night vision, fog and water under the surface (#1201, #1213, A)
 
