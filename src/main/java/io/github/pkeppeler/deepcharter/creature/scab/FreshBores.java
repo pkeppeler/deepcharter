@@ -93,7 +93,7 @@ public final class FreshBores {
                 .computeIfAbsent(pod.getUUID(), key -> new ArrayDeque<>());
         rows.addFirst(row);
         while (rows.size() > ScabTuning.DEFAULT.place().mostRows()
-                || !rows.isEmpty() && !isFresh(level, rows.getLast())) {
+                || (!rows.isEmpty() && !isFresh(level, rows.getLast()))) {
             rows.removeLast();
         }
     }

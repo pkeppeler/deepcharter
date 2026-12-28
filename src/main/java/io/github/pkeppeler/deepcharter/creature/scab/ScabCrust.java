@@ -180,7 +180,7 @@ public final class ScabCrust {
             AABB hull = pod.getBoundingBox();
             boolean inBore = true;
             for (Direction.Axis axis : Direction.Axis.values()) {
-                inBore &= axis == row.axis() || hull.min(axis) < box.max(axis) && hull.max(axis) > box.min(axis);
+                inBore &= axis == row.axis() || (hull.min(axis) < box.max(axis) && hull.max(axis) > box.min(axis));
             }
             if (inBore) {
                 double under = box.min(row.axis()) - hull.max(row.axis());
