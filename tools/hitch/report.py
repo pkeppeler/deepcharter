@@ -6,6 +6,9 @@ Usage: tools/py tools/hitch/report.py <out dir>... [--causes N] [--world <dir>] 
 A stretch is the time between two server ticks that both moved a pilot's pod. The pilot's client ticks every 50 ms, so a
 stretch of T ms holds T/50 of its ticks, one of which draws the move: T/50 - 1 are moveless. Where the client's tick falls
 against the server's is chance, so a stretch that lies between two whole numbers counts to each by its share.
+
+--world is the world the runs started from; with it, a table of what the collector did in each. --skip cannot go with it: the
+pauses, the processor time and the columns are the whole run's.
 """
 from __future__ import annotations
 
@@ -21,6 +24,20 @@ LINES = (3, 6, 7, 10, 20, 40)
 def share_at_least(gap_ms: float, moveless: int) -> float:
     """How likely a stretch of gap_ms leaves the client at least that many ticks without a move."""
     return min(1.0, max(0.0, gap_ms / TICK_MS - moveless))
+
+
+def shortfall(folder: Path, ticks: list[list[str]]) -> str:
+    """What to say of a run that ended before the time it was asked for, or nothing."""
+    asked_file, log = folder / "minutes.txt", folder / "server.log"
+    if not asked_file.exists():
+        return "; its length was not recorded"
+    begun = re.search(r"\[hitch\] begun .* at tick (\d+)", log.read_text())
+    if not begun:
+        return "; ENDED BEFORE THE PILOTS BEGAN"
+    asked = float(asked_file.read_text())
+    start = next(int(row[2]) for row in ticks if int(row[0]) >= int(begun[1]))
+    played = (int(ticks[-1][2]) - start) / 60e9
+    return f"; SHORT: {played:.1f} of {asked:g} minutes" if played < asked - 0.1 else ""
 
 
 class Run:
@@ -79,7 +96,7 @@ def lengths(run: Run) -> None:
 
     print(f"{run.folder.name}: {len(rows)} ticks in {span:.0f} s; a tick p50 {at(inside, .5)}, p95 {at(inside, .95)}, p99 {at(inside, .99)}, "
           f"longest {inside[-1]:.0f} ms; server thread's processor time a tick p50 {at(cpu, .5)}, p99 {at(cpu, .99)}, most {cpu[-1]:.0f} ms; "
-          f"it waited {waited:.0f} ms for a core; the process used {cores:.2f} cores")
+          f"it waited {waited:.0f} ms for a core; the process used {cores:.2f} cores{shortfall(run.folder, rows)}")
 
 
 def causes(run: Run, least: int) -> None:
@@ -124,21 +141,22 @@ def pauses(log: str) -> list[tuple[int, int, float]]:
 
 def collector(runs: list[Run], world: Path) -> None:
     """What the collector did in each run, against the columns it built over the world it started from."""
-    print("| run | new columns | allocated GB | pauses > 150 ms | > 300 ms | longest ms | total s | full | gaps > 300 ms "
+    print("| run | new columns | allocated GB | pauses > 150 ms | > 300 ms | > 300 ms per 1,000 columns | longest ms | total s | full | gaps > 300 ms "
           "| processor s per 1,000 columns | memory GiB, median / most |")
-    print("|---" * 11 + "|")
+    print("|---" * 12 + "|")
     start = columns(world)
     for run in runs:
         log = (run.folder / "gc.log").read_text()
         stops = pauses(log)
         lengths_ms = [ms for _, _, ms in stops]
+        long_ones = sum(ms > 300 for ms in lengths_ms)
         built = columns(run.folder / "run" / "world") - start
         allocated = stops[0][0] + sum(max(0, now[0] - last[1]) for last, now in zip(stops, stops[1:]))
         gaps = {after[0] for _, gap, _, _, after in run.stretches() if gap > 300}
         processor = (int(run.ticks[-1][6]) - int(run.ticks[0][6])) / 1e9
         memory = sorted(int(line) / 2**20 for line in (run.folder / "rss.txt").read_text().split())
         print(f"| {run.folder.name} | {built} | {allocated / 1024:.0f} | {sum(ms > 150 for ms in lengths_ms)} "
-              f"| {sum(ms > 300 for ms in lengths_ms)} | {max(lengths_ms):.0f} | {sum(lengths_ms) / 1000:.1f} "
+              f"| {long_ones} | {long_ones / built * 1000:.2f} | {max(lengths_ms):.0f} | {sum(lengths_ms) / 1000:.1f} "
               f"| {log.count('Pause Full')} | {len(gaps)} | {processor / built * 1000:.0f} "
               f"| {memory[len(memory) // 2]:.1f} / {memory[-1]:.1f} |")
     print()
@@ -157,6 +175,8 @@ def main() -> None:
         name, _, span = skip.partition(":")
         start, _, end = span.partition("-")
         skips[name].append((float(start), float(end)))
+    if skips and args.world:
+        parser.error("--skip leaves out ticks, not collections: it cannot go with --world")
     unknown = set(skips) - {folder.name for folder in args.runs}
     if unknown:
         parser.error(f"--skip names no run given: {', '.join(sorted(unknown))}")

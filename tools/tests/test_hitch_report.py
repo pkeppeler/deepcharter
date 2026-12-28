@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "hitch"))
@@ -45,7 +46,26 @@ class HitchReportTest(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 report.collector([report.Run(run, [])], start)
         self.assertEqual(out.getvalue().splitlines()[2],
-                         "| run-1 | 1000 | 3 | 1 | 1 | 400 | 0.4 | 1 | 1 | 100 | 2.0 / 3.0 |")
+                         "| run-1 | 1000 | 3 | 1 | 1 | 1.00 | 400 | 0.4 | 1 | 1 | 100 | 2.0 / 3.0 |")
+
+    def shortfall(self, asked, log):
+        with tempfile.TemporaryDirectory() as temp:
+            Path(temp, "minutes.txt").write_text(asked)
+            Path(temp, "server.log").write_text(log)
+            return report.shortfall(Path(temp), [[str(n), "0", str(n * 60_000_000_000)] for n in range(15)])
+
+    def test_a_run_that_ended_early_says_so(self):
+        begun = "[hitch] begun fresh with 4 at tick 1\n"
+        self.assertEqual(self.shortfall("20\n", begun), "; SHORT: 13.0 of 20 minutes")
+        self.assertEqual(self.shortfall("13\n", begun), "")
+        self.assertEqual(self.shortfall("13\n", "no pilots"), "; ENDED BEFORE THE PILOTS BEGAN")
+
+    def test_a_skip_is_refused_beside_the_collectors_table(self):
+        arguments = ["report.py", "run-1", "--world", "start", "--skip", "run-1:1-2"]
+        with mock.patch.object(sys, "argv", arguments), contextlib.redirect_stderr(io.StringIO()) as said:
+            with self.assertRaises(SystemExit):
+                report.main()
+        self.assertIn("cannot go with --world", said.getvalue())
 
 
 if __name__ == "__main__":

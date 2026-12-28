@@ -482,7 +482,7 @@ public final class HitchProbe implements ModInitializer {
                 }
                 case "to_wreck" -> toWreck(stage);
                 case "drill_down" -> {
-                    if (pod.getY() <= target || pod.getY() < CampaignBands.LAYER_4.minY() + 12) {
+                    if (pod.getY() <= target || pod.getY() < CampaignBands.layer(CampaignBands.lastLayer()).minY() + 12) {
                         hold("");
                         if (!tunnelled) {
                             // Once a trip: back here from a step aside, the charges already spent still count.
@@ -611,6 +611,7 @@ public final class HitchProbe implements ModInitializer {
                 case LAYER_2, WRECK_FOUND -> CampaignBands.LAYER_1.minY();
                 case LAYER_3 -> CampaignBands.LAYER_2.minY();
                 case LAYER_4 -> CampaignBands.LAYER_3.minY();
+                case LAYER_5 -> CampaignBands.LAYER_4.minY();
                 case LAYER_4_BOTTOM -> CampaignBands.LAYER_4.minY() + 60;
             } + 4;
         }

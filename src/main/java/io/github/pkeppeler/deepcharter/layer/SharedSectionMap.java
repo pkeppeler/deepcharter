@@ -1,10 +1,14 @@
 package io.github.pkeppeler.deepcharter.layer;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectFunction;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongObjectBiConsumer;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.objects.ObjectCollection;
 import java.util.Arrays;
+import java.util.function.BiFunction;
+import java.util.function.LongFunction;
 import net.minecraft.core.SectionPos;
 import org.jspecify.annotations.Nullable;
 
@@ -17,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  * small map that two copies share is never written to. Like the map it replaces, one thread writes and copies.
  *
  * <p>It extends vanilla's class only because the field has that type. The methods the light engine does not call throw,
- * since the ones inherited would read an empty table.
+ * since the ones inherited would use an empty table without a word. SharedSectionMapTest fails for one left out.
  */
 @SuppressWarnings("serial") // vanilla never writes the map out
 public final class SharedSectionMap<V> extends Long2ObjectOpenHashMap<V> {
@@ -135,6 +139,76 @@ public final class SharedSectionMap<V> extends Long2ObjectOpenHashMap<V> {
 
     @Override
     public ObjectCollection<V> values() {
+        throw unused();
+    }
+
+    @Override
+    public V getOrDefault(long section, V otherwise) {
+        throw unused();
+    }
+
+    @Override
+    public boolean containsValue(Object value) {
+        throw unused();
+    }
+
+    @Override
+    public V putIfAbsent(long section, V value) {
+        throw unused();
+    }
+
+    @Override
+    public boolean remove(long section, Object value) {
+        throw unused();
+    }
+
+    @Override
+    public boolean replace(long section, V old, V value) {
+        throw unused();
+    }
+
+    @Override
+    public V replace(long section, V value) {
+        throw unused();
+    }
+
+    @Override
+    public V computeIfAbsent(long section, LongFunction<? extends V> function) {
+        throw unused();
+    }
+
+    @Override
+    public V computeIfAbsent(long section, Long2ObjectFunction<? extends V> function) {
+        throw unused();
+    }
+
+    @Override
+    public V computeIfPresent(long section, BiFunction<? super Long, ? super V, ? extends V> function) {
+        throw unused();
+    }
+
+    @Override
+    public V compute(long section, BiFunction<? super Long, ? super V, ? extends V> function) {
+        throw unused();
+    }
+
+    @Override
+    public V merge(long section, V value, BiFunction<? super V, ? super V, ? extends V> function) {
+        throw unused();
+    }
+
+    @Override
+    public void forEach(LongObjectBiConsumer<? super V> action) {
+        throw unused();
+    }
+
+    @Override
+    public void defaultReturnValue(V value) {
+        throw unused();
+    }
+
+    @Override
+    public int hashCode() {
         throw unused();
     }
 

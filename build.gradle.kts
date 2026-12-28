@@ -313,7 +313,7 @@ tasks.withType<Checkstyle>().configureEach {
 // Python, not files, so no target here touches them.
 spotless {
 	java {
-		target("src/**/*.java", "gradle/OomProbe.java", "tools/TestOnlyGate.java", "tools/ConstantParamGate.java", "tools/EnumSwitchGate.java")
+		target("src/**/*.java", "gradle/OomProbe.java", "tools/TestOnlyGate.java", "tools/ConstantParamGate.java", "tools/EnumSwitchGate.java", "tools/hitch/HitchProbe.java")
 		palantirJavaFormat(libs.versions.palantirJavaFormat.get())
 		removeUnusedImports()
 	}
@@ -407,3 +407,13 @@ dependencyAnalysis {
 // RELAXED: no dependsOn names runGameTest: Loom's fabricApi.configureTests (enableGameTests) makes check depend on it.
 // check also runs the checkstyle tasks and the gates above; buildHealth is not part of check by default.
 tasks.check { dependsOn(tasks.named("buildHealth")) }
+
+// tools/hitch/run.sh compiles its probe against the shipped jars, and nothing of it is in ours. Compiled here only so that a change to
+// the code it drives fails the build instead of the next measurement (#1175).
+val compileHitchProbe = tasks.register<JavaCompile>("compileHitchProbe") {
+	source("tools/hitch/HitchProbe.java")
+	classpath = sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+	destinationDirectory = layout.buildDirectory.dir("hitch-probe")
+	options.errorprone.enabled = false
+}
+tasks.check { dependsOn(compileHitchProbe) }

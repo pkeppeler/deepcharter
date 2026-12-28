@@ -250,7 +250,7 @@ public class SharedSectionMapLightTest {
         private static byte @Nullable [] light(LevelLightEngine engine, LightLayer layer, SectionPos at) {
             // light-wait-ok: this test runs its two engines itself, on this thread, until they have no work left
             DataLayer light = engine.getLayerListener(layer).getDataLayerData(at);
-            return light == null ? null : light.copy().getData().clone();
+            return light == null ? null : light.copy().getData();
         }
 
         /** Every section of the patch and of the chunks round it, which light reaches too. */

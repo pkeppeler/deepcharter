@@ -4,10 +4,12 @@ import com.sun.management.ThreadMXBean;
 import io.github.pkeppeler.deepcharter.layer.SharedSectionMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.lang.management.ManagementFactory;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.SectionPos;
@@ -42,6 +44,7 @@ public final class SharedSectionMapTest {
     public void aCopyOfTheGamesMapAllocatesLittle(GameTestHelper helper) {
         Storage storage = new Storage(new Long2ObjectOpenHashMap<>());
         DataLayer light = new DataLayer(7);
+        DataLayer dark = new DataLayer(1);
         for (int x = 0; x < COLUMNS_A_SIDE; x++) {
             for (int z = 0; z < COLUMNS_A_SIDE; z++) {
                 for (int y = 0; y < SECTIONS; y++) {
@@ -52,13 +55,44 @@ public final class SharedSectionMapTest {
         ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         long before = threads.getCurrentThreadAllocatedBytes();
         Storage copy = storage.copy();
-        storage.setLayer(SectionPos.asLong(3, 3, 3), new DataLayer(1)); // the write after a copy pays for its part
+        // The first write after a copy pays for its part, and the rest of the column for nothing more.
+        for (int y = 0; y < SECTIONS; y++) {
+            storage.setLayer(SectionPos.asLong(3, y, 3), dark);
+        }
         long spent = threads.getCurrentThreadAllocatedBytes() - before;
         helper.assertTrue(
-                spent < COPY_BYTES, Component.literal("a copy and the next write allocated " + spent + " bytes"));
+                spent < COPY_BYTES, Component.literal("a copy and a column written after it allocated " + spent + " bytes"));
         helper.assertTrue(
                 copy.getLayer(SectionPos.asLong(3, 3, 3)) == light,
                 Component.literal("the copy changed with the map it was made from"));
+        helper.succeed();
+    }
+
+    /** Inherited, and right as they are: putAll puts one by one, the others only size the table this map leaves empty. */
+    private static final Set<String> INHERITED = Set.of("putAll", "trim", "ensureCapacity");
+
+    /** An inherited method would read or write the empty table of the class above and say nothing. */
+    @GameTest
+    public void noMethodUsesTheEmptyTableInSilence(GameTestHelper helper) {
+        List<String> missing = new ArrayList<>();
+        for (Method method : Long2ObjectOpenHashMap.class.getMethods()) {
+            boolean ofTheMap = method.getDeclaringClass() == Long2ObjectOpenHashMap.class
+                    || method.getName().equals("defaultReturnValue") && method.getParameterCount() == 1;
+            if (!ofTheMap || method.isBridge() || INHERITED.contains(method.getName())) {
+                continue;
+            }
+            try {
+                SharedSectionMap.class.getDeclaredMethod(method.getName(), method.getParameterTypes());
+            } catch (NoSuchMethodException e) {
+                missing.add(method.toString());
+            }
+        }
+        helper.assertTrue(missing.isEmpty(), Component.literal("SharedSectionMap inherits " + missing));
+        SharedSectionMap<String> map = new SharedSectionMap<>();
+        map.putAll(new Long2ObjectOpenHashMap<>(new long[] {9}, new String[] {"nine"}));
+        map.ensureCapacity(64);
+        map.trim();
+        helper.assertValueEqual(map.get(9), "nine", Component.literal("what putAll put"));
         helper.succeed();
     }
 
