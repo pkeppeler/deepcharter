@@ -307,6 +307,7 @@ public final class ColumnCost {
             wallBefore = System.nanoTime();
             gcMsBefore = gcMillis();
             gcCountBefore = gcCollections();
+            StageClock.factory = found.palettedContainerFactory();
             StageClock.reset();
             forEachChunk(chunk -> FarChunks.force(helper, found, chunk[0], chunk[1]));
         }

@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +26,9 @@ public final class StageClock {
 
     /** Whether the unbuilt depth's rock is written a section at a time. */
     public static final boolean WHOLE_ROCK = System.getenv("DEEPCHARTER_WHOLE_ROCK") != null;
+
+    /** The measured world's, for whole sections of rock. */
+    public static volatile @Nullable PalettedContainerFactory factory;
 
     private record Sum(LongAdder nanos, LongAdder count) {}
 

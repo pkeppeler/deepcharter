@@ -4,13 +4,13 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.test.support.StageClock;
-import net.minecraft.world.level.block.Block;
+import java.util.Objects;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
-import net.minecraft.world.level.chunk.Strategy;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
@@ -37,9 +37,10 @@ public abstract class StageWholeRockMixin {
                 .generatorSettings()
                 .value()
                 .defaultBlock();
+        PalettedContainerFactory factory = Objects.requireNonNull(StageClock.factory, "set as a run begins");
         LevelChunkSection[] sections = chunk.getSections();
         for (int i = 0; i < CampaignBands.UNBUILT.height() / 16; i++) {
-            var states = new PalettedContainer<>(rock, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY));
+            var states = new PalettedContainer<>(rock, factory.blockStatesStrategy());
             sections[i] = new LevelChunkSection(states, sections[i].getBiomes());
         }
     }
