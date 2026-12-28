@@ -21,7 +21,10 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 public final class HazardBlocks {
     /** What a gas blast may clear: ordinary rock, ore and gas, and nothing a player built. */
     public static final TagKey<Block> NATURAL_ROCK = tag("natural_rock");
-    /** What every blast clears: natural rock, and the Scabs' crust (#931), which is not rock: a hand opens it at any depth. */
+    /**
+     * What every blast clears: natural rock, and the Scabs' crust (#931), which is not rock, since a hand opens it at
+     * any depth.
+     */
     public static final TagKey<Block> BLASTABLE = tag("blastable");
     /**
      * What a pod drill refuses to bore, whatever its hardness. It is pod-only for a hand tool too ({@code HandBreak}).

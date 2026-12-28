@@ -295,7 +295,7 @@ public class ScabCrustTest {
         });
     }
 
-    /** A person needs no tool, at any depth, and a blast clears it. It is not rock, so no rule of the rock's holds it. */
+    /** A person needs no tool, and a blast clears it. It is not rock, which no hand digs at that depth. */
     @GameTest
     public void aBareHandOpensIt(GameTestHelper helper) {
         MockPlayer person = MockPlayers.join(helper, "scab-hand");
