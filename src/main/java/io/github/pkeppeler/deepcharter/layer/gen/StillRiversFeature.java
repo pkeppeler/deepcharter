@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.layer.ArteryBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.QuartPos;
@@ -27,7 +28,7 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.synth.Noise;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
 
@@ -51,7 +52,7 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
  */
 public record StillRiversFeature(
         int layer, int depth, double width, double hall, int arteries, int siphons, List<River> rivers)
-        implements Feature {
+        implements DrawsAfterLining {
     /**
      * One river: the noise its hall follows, the row of its surface, and the row an artery that stands in it ends at,
      * in the rock over the hall.
@@ -64,11 +65,7 @@ public record StillRiversFeature(
                 .apply(instance, River::new));
     }
 
-    /**
-     * Rows of plain rock under a river's lava, down past the lowest open cell of a hall. A neighbour that has its river
-     * and one that has not yet look different to the lining (its air is lava or rock then), so no block that the lining
-     * may change by that is left in these rows.
-     */
+    /** Rows of plain rock under a river's lava, down past the lowest open cell of a hall. */
     private static final int BED = 4;
 
     private static final TagKey<Biome> LAYER_BIOMES =
@@ -123,11 +120,10 @@ public record StillRiversFeature(
             boolean tapped = random.nextInt(siphons) == 0;
             int tapX = INSET + random.nextInt(16 - 2 * INSET);
             int tapZ = INSET + random.nextInt(16 - 2 * INSET);
-            int low = river.surface() - depth - BED + 1;
-            // A level cut to part of the band (the cost test's floors, ADR 0086) may hold none of its rows.
-            if (low < chunk.getMinY() || river.arteryTop() >= chunk.getMinY() + chunk.getHeight()) {
+            if (!isHeldBy(level, river)) {
                 continue;
             }
+            int low = low(river);
             Noise noise = level.getLevel().getChunkSource().randomState().getOrCreateNoise(river.noise());
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
@@ -164,6 +160,60 @@ public record StillRiversFeature(
             }
         }
         return placed;
+    }
+
+    /** The lowest row that {@code river} draws: its bed's. */
+    private int low(River river) {
+        return river.surface() - depth - BED + 1;
+    }
+
+    /** A level cut to part of the band (the cost test's floors, ADR 0086) may hold none of the river's rows. */
+    private boolean isHeldBy(WorldGenLevel level, River river) {
+        return low(river) >= level.getMinY() && river.arteryTop() < level.getMinY() + level.getHeight();
+    }
+
+    /**
+     * Each cell of a river's rows under its hall ends as lava, rock or ore, and so closed. An artery and a siphon stand
+     * further from their chunk's sides than a lining reads.
+     */
+    @Override
+    public Optional<Drawn> around(WorldGenLevel level, ChunkPos home) {
+        RandomState noises = level.getLevel().getChunkSource().randomState();
+        List<River> held =
+                rivers.stream().filter(river -> isHeldBy(level, river)).toList();
+        List<Noise> noise = held.stream()
+                .map(river -> noises.getOrCreateNoise(river.noise()))
+                .toList();
+        // By chunk, from the one to the north west of home: whether it is ground that no river runs in.
+        Boolean[] old = new Boolean[9];
+        return Optional.of(new Drawn() {
+            @Override
+            public boolean hasRow(int y) {
+                return riverOf(y) >= 0;
+            }
+
+            private int riverOf(int y) {
+                for (int i = 0; i < held.size(); i++) {
+                    if (y >= low(held.get(i)) && y <= held.get(i).surface()) {
+                        return i;
+                    }
+                }
+                return -1;
+            }
+
+            @Override
+            public Cell at(int x, int y, int z) {
+                int chunkX = x >> 4;
+                int chunkZ = z >> 4;
+                int index = (chunkX - home.x() + 1) * 3 + chunkZ - home.z() + 1;
+                Boolean known = old[index];
+                if (known == null) {
+                    known = Dams.isOld(level, chunkX, chunkZ, rivers.getFirst().surface());
+                    old[index] = known;
+                }
+                return !known && Math.abs(noise.get(riverOf(y)).get(x, 0, z)) <= hall ? Cell.CLOSED : Cell.LEFT;
+            }
+        });
     }
 
     /**

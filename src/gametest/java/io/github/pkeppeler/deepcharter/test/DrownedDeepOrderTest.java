@@ -2,12 +2,14 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
+import io.github.pkeppeler.deepcharter.layer.gen.DrawsAfterLining;
 import io.github.pkeppeler.deepcharter.layer.gen.OpenCells;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
@@ -25,7 +27,10 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -37,6 +42,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -194,8 +200,11 @@ public class DrownedDeepOrderTest {
             GameTestHelper helper, WorldGenLevel level, ChunkAccess chunk, CampaignBands.Band band) {
         int low = band.minY();
         int high = low + band.height() - 1;
-        OpenCells each = OpenCells.each(level, chunk);
-        OpenCells map = OpenCells.map(level, chunk, low, high, REACH);
+        // Of layer 6's rivers and hall too, in any band: a row of theirs is in none but their own.
+        List<DrawsAfterLining.Drawn> later =
+                DrawsAfterLining.all(List.of(feature("still_rivers"), feature("checkpoint")), level, chunk.getPos());
+        OpenCells each = OpenCells.each(level, chunk, later);
+        OpenCells map = OpenCells.map(level, chunk, low, high, REACH, later);
         int near = 0;
         int cells = 0;
         for (int y = low; y <= high; y++) {
@@ -220,6 +229,10 @@ public class DrownedDeepOrderTest {
             }
         }
         expect(helper, near > 0 && near < cells, "%s: %s of %s cells are near an open one", band, near, cells);
+    }
+
+    private static ResourceKey<Feature> feature(String path) {
+        return ResourceKey.create(Registries.FEATURE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
     }
 
     /**

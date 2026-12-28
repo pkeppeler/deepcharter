@@ -8,5 +8,9 @@
     "minecraft:lava",
     "deepcharter:gas_pocket",
     "deepcharter:company_rock"
+  ],
+  "before": [
+    "deepcharter:still_rivers",
+    "deepcharter:checkpoint"
   ]
 }

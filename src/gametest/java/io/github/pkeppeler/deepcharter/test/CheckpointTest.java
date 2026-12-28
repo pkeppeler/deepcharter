@@ -12,12 +12,15 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 
@@ -81,11 +84,54 @@ public class CheckpointTest {
         helper.succeed();
     }
 
+    /** Ground at a settled site is the hall's own from then on: the next start settles on the same place. */
+    @GameTest(maxTicks = 200)
+    public void aSettledSiteStaysOnceItsGroundIsMade(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerLevel level = TestLevels.deepcharter(server, "campaign_full");
+        LayerChain.Band band = TestLayers.band(level, Checkpoint.LAYER);
+        WorldData.swap(server).with(CheckpointSites.TYPE, new CheckpointSites()).run(() -> {
+            BlockPos first = CheckpointSites.settled(server, level, band).orElseThrow();
+            CompoundTag made = new CompoundTag();
+            made.putString("Status", "minecraft:biomes");
+            level.getChunkSource()
+                    .chunkMap
+                    .write(Checkpoint.chunks(first).getFirst(), () -> made)
+                    .join();
+            expect(
+                    helper,
+                    CheckpointSites.firstFree(level, band).filter(first::equals).isEmpty(),
+                    "the ground at %s counts as new",
+                    first);
+            Optional<BlockPos> again = CheckpointSites.settled(server, level, band);
+            expect(helper, again.equals(Optional.of(first)), "the hall moved from %s to %s", first, again);
+        });
+        helper.succeed();
+    }
+
+    /** A record of a later build is not guessed past: the level has no hall this run. */
+    @GameTest
+    public void anUnreadableRecordSettlesNoHall(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerLevel level = TestLevels.deepcharter(server, "campaign_full");
+        CheckpointSites later = CheckpointSites.CODEC
+                .parse(NbtOps.INSTANCE, UnreadableChecks.futureData())
+                .getOrThrow();
+        WorldData.swap(server)
+                .with(CheckpointSites.TYPE, later)
+                .run(() -> expect(
+                        helper,
+                        CheckpointSites.settled(server, level, TestLayers.band(level, Checkpoint.LAYER))
+                                .isEmpty(),
+                        "a hall was settled over a record that cannot be read"));
+        helper.succeed();
+    }
+
     /** The settled place is read back as it was, and a record of a later build is kept and not guessed at. */
     @GameTest
     public void theSettledSitesAreSavedAsTheyAre(GameTestHelper helper) {
         var saved = com.google.gson.JsonParser.parseString(
-                "{\"version\":1,\"sites\":[{\"level\":\"minecraft:overworld\",\"x\":-120,\"z\":431}]}");
+                "{\"version\":1,\"sites\":[{\"level\":\"minecraft:overworld\",\"hall\":{\"x\":-120,\"z\":431}},{\"level\":\"minecraft:the_end\"}]}");
         CheckpointSites read =
                 CheckpointSites.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
         var written = CheckpointSites.CODEC.encodeStart(JsonOps.INSTANCE, read).getOrThrow();

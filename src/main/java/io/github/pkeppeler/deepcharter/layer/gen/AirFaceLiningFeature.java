@@ -14,6 +14,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
@@ -36,7 +37,7 @@ import net.minecraft.world.level.levelgen.feature.Feature;
  *
  * <p>Open is air, growth or flood water ({@link #OPEN}), never a block the zone fill or the noise placed, so a chunk
  * decides the same whatever its neighbours have already grown or flooded: a stalk a neighbour grew into a cave still
- * leaves the cave open. A chunk changes only its own blocks and reads its neighbours' across its sides.
+ * leaves the cave open. What a later feature closes or cuts there it is told ({@code before}). A chunk changes only its own blocks and reads its neighbours' across its sides.
  *
  * <p>A lining that is the rock itself only seals: layer 4 (#2162) keeps its siltstone plain and uses the lining to turn
  * lava near its flooded caverns to rock, so no lava lights the water.
@@ -52,8 +53,11 @@ import net.minecraft.world.level.levelgen.feature.Feature;
  * @param depth  how many blocks deep the lining goes from an open face, from 1
  * @param seals  blocks besides the rock that the lining replaces where they face a cavern, and that become rock up to
  *               {@link #SEAL_MARGIN} blocks further in
+ * @param before features that run after it and draw where it reads: it takes each cell of theirs as they will leave it
+ *               ({@link DrawsAfterLining})
  */
-public record AirFaceLiningFeature(int layer, Block rock, Block lining, int depth, List<Block> seals)
+public record AirFaceLiningFeature(
+        int layer, Block rock, Block lining, int depth, List<Block> seals, List<ResourceKey<Feature>> before)
         implements Feature {
     /**
      * Growth in a cave that leaves it open to the lining: what the layers' features grow into air, and the water layer
@@ -81,11 +85,16 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
                             .byNameCodec()
                             .listOf()
                             .fieldOf("seals")
-                            .forGetter(AirFaceLiningFeature::seals))
+                            .forGetter(AirFaceLiningFeature::seals),
+                    ResourceKey.codec(Registries.FEATURE)
+                            .listOf()
+                            .optionalFieldOf("before", List.of())
+                            .forGetter(AirFaceLiningFeature::before))
             .apply(instance, AirFaceLiningFeature::new));
 
     public AirFaceLiningFeature {
         seals = List.copyOf(seals);
+        before = List.copyOf(before);
     }
 
     public static void register() {
@@ -130,7 +139,8 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
         }
         BlockState lined = lining.defaultBlockState();
         ChunkWrites writes = new ChunkWrites(chunk);
-        OpenCells open = OpenCells.map(level, chunk, low, high, sealReach);
+        OpenCells open =
+                OpenCells.map(level, chunk, low, high, sealReach, DrawsAfterLining.all(before, level, chunk.getPos()));
         boolean placed = false;
         for (int index = chunk.getSectionIndex(low); index <= chunk.getSectionIndex(high); index++) {
             LevelChunkSection section = chunk.getSection(index);
@@ -188,7 +198,8 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
         }
         BlockState sealed = rock.defaultBlockState();
         ChunkWrites writes = new ChunkWrites(chunk);
-        OpenCells open = OpenCells.forSeals(found.size(), level, chunk, low, high, reach);
+        OpenCells open = OpenCells.forSeals(
+                found.size(), level, chunk, low, high, reach, DrawsAfterLining.all(before, level, chunk.getPos()));
         boolean placed = false;
         for (int i = 0; i < found.size(); i++) {
             int cell = found.getInt(i);

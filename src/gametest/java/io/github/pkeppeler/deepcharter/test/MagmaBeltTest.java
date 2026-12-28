@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.layer.Checkpoint;
+import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -14,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import org.slf4j.Logger;
@@ -29,6 +32,53 @@ public class MagmaBeltTest {
     private static final int CHUNKS = 6;
 
     private static final int CORNER = 2200;
+
+    /** The lava of the hall's floor channel lies as still as the rivers. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
+    public void checkpointsLavaHasNowhereToFlow(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<ChunkPos> hall = Checkpoint.chunks(CheckpointSites.middle(level).orElseThrow());
+        ChunkPos low = hall.getFirst();
+        ChunkPos high = hall.getLast();
+        List<FarChunks.At> chunks = FarChunks.rect(level, low.x() - 1, low.z() - 1, high.x() + 1, high.z() + 1);
+        FarChunks.whenBlocksLoaded(helper, chunks, () -> {
+            LayerChain.Band band = TestLayers.band(level, LAYER);
+            int channel = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    low.getMinBlockX(),
+                    band.minY(),
+                    low.getMinBlockZ(),
+                    high.getMaxBlockX(),
+                    band.maxY(),
+                    high.getMaxBlockZ())) {
+                if (level.getFluidState(pos).is(Fluids.LAVA)) {
+                    channel += Zones.index(band, pos.getY()) == Checkpoint.ZONE ? 1 : 0;
+                    expect(helper, looseFaces(level, pos) == 0, "the lava at %s could flow", pos);
+                    expect(
+                            helper,
+                            !level.getFluidTicks().hasScheduledTick(pos, Fluids.LAVA),
+                            "the lava at %s waits to flow",
+                            pos);
+                }
+            }
+            expect(helper, channel > 300, "the hall's channel has %s blocks of lava", channel);
+            helper.succeed();
+        });
+    }
+
+    /** Sides and the underside of the lava at {@code pos} that it could run into. */
+    private static int looseFaces(ServerLevel level, BlockPos pos) {
+        int loose = 0;
+        for (Direction way : Direction.values()) {
+            BlockPos beside = pos.relative(way);
+            if (way != Direction.UP
+                    && level.getBlockState(beside).canBeReplaced(Fluids.LAVA)
+                    && level.getFluidState(beside).isEmpty()) {
+                loose++;
+            }
+        }
+        return loose;
+    }
 
     /**
      * No source of the layer has a side or an underside that lava could run into, so nothing can wake one but a cut,
@@ -68,13 +118,9 @@ public class MagmaBeltTest {
                 // Only the lava of this ground: other tests have water of their own in the level.
                 waiting += level.getFluidTicks().hasScheduledTick(pos, Fluids.LAVA) ? 1 : 0;
                 surface[zone] += level.getBlockState(pos.above()).isAir() ? 1 : 0;
-                for (Direction way : Direction.values()) {
-                    if (way != Direction.UP
-                            && level.getBlockState(pos.relative(way)).canBeReplaced(Fluids.LAVA)
-                            && level.getFluidState(pos.relative(way)).isEmpty()) {
-                        first = loose++ == 0 ? pos.immutable() : first;
-                    }
-                }
+                int faces = looseFaces(level, pos);
+                first = loose == 0 && faces > 0 ? pos.immutable() : first;
+                loose += faces;
             }
             for (int zone = 0; zone < 3; zone++) {
                 LOGGER.info(
@@ -86,6 +132,8 @@ public class MagmaBeltTest {
                         artery[zone] / (CHUNKS * CHUNKS));
             }
             expect(helper, loose == 0, "%s faces of still lava could flow, the first at %s", loose, first);
+            // The Crust's rock alone holds under 0.5% lava, some 100 a chunk: the rest is blisters.
+            expect(helper, lava[0] / (CHUNKS * CHUNKS) > 150, "the Cinder Crust holds no blister: %s lava", lava[0]);
             expect(helper, surface[1] > 0, "the Arteries hold no river in the sample");
             expect(helper, waiting == 0, "%s cells of still lava wait to flow", waiting);
             helper.succeed();
