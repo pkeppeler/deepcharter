@@ -74,20 +74,20 @@ CLIENT = Kind(
 )
 # A job of ci.yml has no deadline of its own: GitHub cancels it at its limit, and the log says no more than that. A failed server test is
 # one line of its own, minutes before Gradle's.
-SERVER = Kind(
+# The silence it allows, and the gate checks' below, is over a third longer than the longest of a green job in 36 full attempts of 12-27
+# and 12-28. Here that is 55.5 s (build-shard 10, run 52125236475, whose tests made chunks); build-style had 49.
+GRADLE = Kind(
     began=re.compile(r"Z ##\[group\]Run (?:tools/ci-gradle-resolve\.sh |args=\(|case \$PART in)"),
     ran=re.compile(r"Z > Task :(?!help\b)\S"),
     alive=re.compile(rf"{GAME_LINE}|Z > Task :|Z gate_checks: "),
-    quiet=60,
+    quiet=90,
     out_of_time=re.compile(r"Z ##\[error\]The operation was canceled\."),
     at_job_limit=True,
     failed=re.compile(rf"/ERROR\] \(Minecraft\) \S+ failed at -?\d+, |Z (?:FAIL|ERROR): |{CRASHED}"),
 )
-# Each is over a third longer than the longest silence of these jobs, when green, in 36 full attempts of 12-27 and 12-28. One task of the checks jobs
-# can take 49 s (build-style, run 52130250621). gate_checks.py is one Gradle run whose output it keeps to itself: 133 s without a line
-# (tool-tests-gates 18, run 52183937995), and never under 79 in that part.
-CHECKS = SERVER._replace(quiet=90)
-GATES = SERVER._replace(quiet=180)
+# gate_checks.py is one Gradle run whose output it keeps to itself: 133 s without a line in a green run (tool-tests-gates 18, run
+# 52183937995), and never under 79 in that part.
+GATES = GRADLE._replace(quiet=180)
 
 
 class Suite(NamedTuple):
@@ -99,7 +99,7 @@ class Suite(NamedTuple):
 SUITES = {
     "client": Suite({"client-gametest-shard": CLIENT}, (), "client-again-shards"),
     "ci": Suite(
-        {"build-shard": SERVER, "build-checks": CHECKS, "build-style": CHECKS, "build-health": CHECKS, "tool-tests-gates": GATES},
+        {"build-shard": GRADLE, "build-checks": GRADLE, "build-style": GRADLE, "build-health": GRADLE, "tool-tests-gates": GATES},
         ("build-checks", "build-style", "build-health", "tool-tests-gates 16", "tool-tests-gates 17", "tool-tests-gates 18"),
         "ci-again-jobs",
     ),

@@ -164,7 +164,7 @@ def with_line(line):
 class JudgeCiJobTest(unittest.TestCase):
     """The jobs of ci.yml, which GitHub cancels at their limit: the real log, and what one change of it makes of the verdict."""
 
-    def judged(self, want, why, text=SERVER_LOG, kind=ci_stalled.SERVER, **kwargs):
+    def judged(self, want, why, text=SERVER_LOG, kind=ci_stalled.GRADLE, **kwargs):
         verdict, reason = ci_stalled.judge(kind, server_job(**kwargs), text, LIMIT)
         self.assertEqual(want, verdict, reason)
         self.assertIn(why, reason)
@@ -191,13 +191,12 @@ class JudgeCiJobTest(unittest.TestCase):
 
     def test_a_hang_is_red_and_the_silent_gate_checks_get_longer(self):
         silent = without(r"T23:3(4|5):\d\d\.\d+Z \[")
-        self.judged(False, "wrote nothing for 81 s before the time ran out: a hang", silent)
-        self.judged(True, "ran out of time", silent, kind=ci_stalled.CHECKS)
-        # 141 s: more than any green checks job is silent for, and not much more than tool-tests-gates 18 is (133 s).
-        longer = silent.replace("T23:35:19", "T23:36:19")
-        self.judged(False, "a hang", longer, kind=ci_stalled.CHECKS)
+        # 81, 141 and 201 s. A green shard was silent for 55.5 s, and tool-tests-gates 18 for 133.
+        self.judged(True, "ran out of time", silent)
+        longer, longest = (silent.replace("T23:35:19", f"T23:{minute}:19") for minute in (36, 37))
+        self.judged(False, "wrote nothing for 141 s before the time ran out: a hang", longer)
         self.judged(True, "ran out of time", longer, kind=ci_stalled.GATES)
-        self.judged(False, "a hang", silent.replace("T23:35:19", "T23:37:19"), kind=ci_stalled.GATES)
+        self.judged(False, "a hang", longest, kind=ci_stalled.GATES)
 
     def test_a_job_cancelled_before_its_limit_is_red(self):
         self.judged(False, "cancelled after 253 s, before its time limit", started="23:31:06")
@@ -224,7 +223,7 @@ class JudgeCiJobTest(unittest.TestCase):
                 # Everything up to setup-gradle is set-up; the next step is the work, and its log group starts with its script's first line.
                 step = re.split(r"^      - ", block.split("uses: gradle/actions/setup-gradle@", 1)[1], flags=re.M)[1]
                 script = re.search(r"^(?: {8})?run: (?:\|\n\s+)?(.*)$", step, re.M)[1]
-                self.assertRegex(f"2026-12-27T23:33:27.5Z ##[group]Run {script}", ci_stalled.SERVER.began)
+                self.assertRegex(f"2026-12-27T23:33:27.5Z ##[group]Run {script}", ci_stalled.GRADLE.began)
                 before = block.split("uses: gradle/actions/setup-gradle@", 1)[0]
                 self.assertNotRegex(before, r"run: tools/ci-gradle-resolve")
         parts = re.search(r"^        part: \[([\d, ]+)\]$", blocks["tool-gates"], re.M)[1].split(", ")
