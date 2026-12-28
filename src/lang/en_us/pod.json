@@ -40,7 +40,7 @@
   "deepcharter.pod.fuse_box.no_room": "Pack full: the fuse stays in its locker",
   "deepcharter.pod.fuse_box.uncovered": "FUSE LOCKER in the wall: keep drilling",
   "deepcharter.pod.hopper.no_slot": "Every hopper slot is taken, so the %s was lost. Empty a slot in the pod screen.",
-  "deepcharter.pod.lining.covered": "Lava covered. Bricks laid: %s, left: %s. Press again for ring",
+  "deepcharter.pod.lining.covered": "Lava covered. Bricks laid: %s, left: %s. Press again: ring",
   "deepcharter.pod.lining.crack_aboard": "A lining brick cracks: re-line it or move off",
   "deepcharter.pod.lining.crack_foot": "A lining brick cracks: step back from the glow",
   "deepcharter.pod.lining.done": "Slab lined: %s slag brick placed, %s left",
