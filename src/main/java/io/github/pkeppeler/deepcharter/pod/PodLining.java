@@ -7,6 +7,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
+import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
@@ -25,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -43,6 +46,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
@@ -55,6 +59,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -426,10 +431,17 @@ public final class PodLining {
 
     private static final int CRACK_URGENCY = -2;
 
-    /**
-     * How far under a pod a crewed one is looked for before a lining that nobody asked for shuts its way up.
-     */
+    /** The rows over the top of a crewed pod in which nothing that works by itself shuts its way up. */
     private static final int CREW_BELOW = 12;
+
+    /** The blocks across to a crewed pod that may have dug its way sideways from under the pod above. */
+    private static final int CREW_ASIDE = 12;
+
+    /** Ticks between two lines that tell whoever flies of lava left open over a crew. */
+    private static final int CREW_LINE_EVERY = 600;
+
+    /** The tick of a pod's last such line, server side. */
+    private static final Map<PodEntity, Integer> CREW_TOLD = new WeakHashMap<>();
 
     private PodLining() {}
 
@@ -723,42 +735,106 @@ public final class PodLining {
     /** The cells the liner lines, {@code reach} slabs down: lava and the ring cells it can reach ({@link #planned}). */
     static List<BlockPos> linerCells(PodEntity pod, int reach) {
         Predicate<BlockPos> overACrew = overACrew(pod);
-        return planned(pod, reach, true).cells().stream()
-                .map(Cell::pos)
-                .filter(overACrew.negate())
-                .toList();
+        List<BlockPos> cells = new ArrayList<>();
+        boolean lavaLeft = false;
+        for (Cell cell : planned(pod, reach, true).cells()) {
+            if (!overACrew.test(cell.pos())) {
+                cells.add(cell.pos());
+            } else {
+                lavaLeft |= pod.level().getFluidState(cell.pos()).is(FluidTags.LAVA);
+            }
+        }
+        if (lavaLeft) {
+            tellCrewBelow(pod);
+        }
+        return cells;
     }
 
     /**
-     * Whether a cell is lower than {@code pod}'s feet and over a crewed pod that may have to climb past it: in the
-     * floor, or beside it where the lower pod's shaft lies a block or more aside.
+     * Whether a cell must stay open for a crew below: a pod with a player aboard, which never drills up. Everything
+     * that puts a block down by itself asks this; the lining key is the pilot's own choice. A cell stays open when it
+     * lies over that pod, up to {@link #CREW_BELOW} rows from its top. It also stays open in the floor of {@code pod},
+     * within as many rows and {@link #CREW_ASIDE} blocks across of that pod, where a shaft was dug beneath it: the
+     * crew may have gone down and then sideways. A lake of lava has a source beneath, and is lined as ever.
+     *
+     * <p>The answer is for the crews as they are now: ask anew for each job.
      */
-    private static Predicate<BlockPos> overACrew(PodEntity pod) {
+    static Predicate<BlockPos> overACrew(PodEntity pod) {
         PodFootprint foot = PodFootprint.of(pod);
-        AABB shaft = new AABB(
-                foot.lowX() - 1,
-                foot.feetY() - CREW_BELOW,
-                foot.lowZ() - 1,
-                foot.lowX() + foot.width() + 1,
-                foot.feetY(),
-                foot.lowZ() + foot.width() + 1);
+        LoadedBlocks blocks = new LoadedBlocks(pod.level());
+        AABB near = new AABB(
+                foot.lowX() - CREW_ASIDE,
+                foot.feetY() - 2 * CREW_BELOW,
+                foot.lowZ() - CREW_ASIDE,
+                foot.lowX() + foot.width() + CREW_ASIDE,
+                foot.feetY() + foot.height() + 1,
+                foot.lowZ() + foot.width() + CREW_ASIDE);
         // entity-query: a pod that is not loaded climbs nowhere
         List<AABB> crews = pod
                 .level()
                 .getEntitiesOfClass(
                         PodEntity.class,
-                        shaft,
+                        near,
                         other -> other != pod && other.getPassengers().stream().anyMatch(Player.class::isInstance))
                 .stream()
                 .map(Entity::getBoundingBox)
                 .toList();
-        return cell -> cell.getY() < foot.feetY()
-                && crews.stream()
-                        .anyMatch(box -> box.minY < cell.getY()
-                                && box.minX < cell.getX() + 1
-                                && box.maxX > cell.getX()
-                                && box.minZ < cell.getZ() + 1
-                                && box.maxZ > cell.getZ());
+        return cell -> crews.stream().anyMatch(crew -> {
+            int top = Mth.ceil(crew.maxY - PodFootprint.EPSILON);
+            if (cell.getY() <= crew.minY || cell.getY() >= top + CREW_BELOW) {
+                return false;
+            }
+            return within(crew, cell, 0)
+                    || (cell.getY() >= top
+                            && cell.getY() < foot.feetY()
+                            && inside(foot, cell)
+                            && within(crew, cell, CREW_ASIDE)
+                            && isDug(blocks, cell.below()));
+        });
+    }
+
+    /** Whether the column of {@code cell} is within {@code across} blocks of {@code box}; 0 is over it. */
+    private static boolean within(AABB box, BlockPos cell, int across) {
+        return box.minX < cell.getX() + 1 + across
+                && box.maxX > cell.getX() - across
+                && box.minZ < cell.getZ() + 1 + across
+                && box.maxZ > cell.getZ() - across;
+    }
+
+    private static boolean inside(PodFootprint foot, BlockPos cell) {
+        return cell.getX() >= foot.lowX()
+                && cell.getX() < foot.lowX() + foot.width()
+                && cell.getZ() >= foot.lowZ()
+                && cell.getZ() < foot.lowZ() + foot.width();
+    }
+
+    /** Whether {@code cell} is as a dug shaft leaves it: open, a lamp's light included, and no source of lava. */
+    private static boolean isDug(LoadedBlocks blocks, BlockPos cell) {
+        BlockState state = blocks.getBlockState(cell);
+        FluidState fluid = state.getFluidState();
+        return (open(state) || state.is(Blocks.LIGHT)) && !(fluid.isSource() && fluid.is(FluidTags.LAVA));
+    }
+
+    /**
+     * Tells whoever flies {@code pod} that lava was left open over a crew, so that they do not line it by hand. Not
+     * over a creature's line of how to get free, which goes to chat past it.
+     */
+    static void tellCrewBelow(PodEntity pod) {
+        if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
+            return;
+        }
+        Integer told = CREW_TOLD.get(pod);
+        if (told != null && pod.tickCount - told < CREW_LINE_EVERY) {
+            return;
+        }
+        CREW_TOLD.put(pod, pod.tickCount);
+        Component line = Component.translatable("deepcharter.pod.lining.crew_below");
+        if (Hush.isHeld(pilot) || LamplessFigure.holds(pilot.level(), pilot)) {
+            pilot.sendSystemMessage(line);
+            return;
+        }
+        // action-bar: deepcharter.pod.lining.crew_below
+        pilot.sendOverlayMessage(line);
     }
 
     /**

@@ -14,9 +14,12 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -97,6 +100,9 @@ public final class PodCoolant {
 
     /** Ticks lava has touched each pod in a row, server side. A pod with no entry is not touching. */
     private static final Map<PodEntity, Integer> CONTACT = new WeakHashMap<>();
+
+    /** The cells over a crew that each pod has boiled off since it came to rest, server side. */
+    private static final Map<PodEntity, Set<BlockPos>> BOILED = new WeakHashMap<>();
 
     private PodCoolant() {}
 
@@ -195,6 +201,9 @@ public final class PodCoolant {
 
     /** While a pod with a reach ahead drills, sets the lava of the slabs ahead and the ring around them to rock. */
     private static void quenchAhead(PodEntity pod) {
+        if (!standsStill(pod)) {
+            BOILED.remove(pod);
+        }
         if (pod.level().isClientSide() || pod.tickCount % PodCoolantTuning.DEFAULT.aheadEveryTicks() != 0) {
             return;
         }
@@ -266,27 +275,52 @@ public final class PodCoolant {
 
     /**
      * Turns the lava among {@code cells} into {@code into}, {@code cost} quenches a cell, while {@code budget} lasts,
-     * and returns the quenches spent. A cell whose chunk or neighbours are not loaded is left alone (a change there
+     * and returns the quenches spent. A cell that must stay open for a crew below ({@link PodLining#overACrew}) boils
+     * off to air, once while the pod stands still: lava that comes back there is left. A cell whose chunk or neighbours are not loaded is left alone (a change there
      * would load a chunk).
      */
     private static int quench(PodEntity pod, List<BlockPos> cells, Block into, int cost, int budget) {
         Level level = pod.level();
         LoadedBlocks loaded = new LoadedBlocks(level);
         int spent = 0;
+        Predicate<BlockPos> overACrew = null;
+        boolean lavaLeft = false;
         for (BlockPos pos : cells) {
             if (spent + cost > budget) {
                 break;
             }
             // The cheap read first: canChange looks up five chunks, and most cells hold no lava.
             if (loaded.getBlockState(pos).is(Blocks.LAVA) && loaded.canChange(pos)) {
-                level.setBlockAndUpdate(pos, into.defaultBlockState());
+                // Rock over a crew would plug their way up (#2743).
+                if (overACrew == null) {
+                    overACrew = PodLining.overACrew(pod);
+                }
+                Block left = into;
+                if (overACrew.test(pos)) {
+                    // Lava that is back in a cell while the pod has not moved would drink the rack.
+                    if (standsStill(pod)
+                            && !BOILED.computeIfAbsent(pod, key -> new HashSet<>())
+                                    .add(pos)) {
+                        lavaLeft = true;
+                        continue;
+                    }
+                    left = Blocks.AIR;
+                }
+                level.setBlockAndUpdate(pos, left.defaultBlockState());
                 spent += cost;
             }
         }
         if (spent > 0) {
             playQuench(pod);
         }
+        if (lavaLeft) {
+            PodLining.tellCrewBelow(pod);
+        }
         return spent;
+    }
+
+    private static boolean standsStill(PodEntity pod) {
+        return !pod.drilling() && pod.getDeltaMovement().length() <= LiningStrainTuning.DEFAULT.stillSpeed();
     }
 
     private static void playQuench(PodEntity pod) {

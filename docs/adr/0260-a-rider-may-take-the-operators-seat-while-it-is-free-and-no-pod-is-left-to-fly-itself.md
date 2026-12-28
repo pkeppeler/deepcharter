@@ -29,7 +29,3 @@ The operator's seat was the third aboard's, so its launcher needed three players
 ## Consequences
 
 - Code that means "a person is aboard" asks for the first passenger, and code that means "someone flies it" asks for the controlling one, and code that tells someone about the pod asks `onWatch`. After this they differ.
-
-## Amended by #2743: the liner closes no crew's way out
-
-Lava in the floor over a crewed pod up to 12 blocks below stays, and no brick goes into that pod's own shaft where it lies half beside, for the automatic liner. A pilot who lines by hand decides for themselves. Pods never drill up, so those bricks would shut the crew below in. A pod with nobody aboard is covered as before: nobody is shut in, lava would reach the parked pod, and an owner on foot can break a brick.
