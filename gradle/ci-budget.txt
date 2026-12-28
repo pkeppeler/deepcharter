@@ -52,10 +52,17 @@ client-deadline-margin-seconds 15
 # the two shards that GitHub stalled and that ran out of time took 103 and 143. The first wave also waits for the
 # compile job's output: its 40 shards took 41 to 102 s, p50 66, and 9 of the 10 in one run took 90 or more. A set-up
 # just under the line leaves 180 s, about what a full shard needs on a slow runner: (33 of start-up + 107) * 1.3 = 182.
-client-stalled-setup-seconds 90
+#
+# The jobs of ci.yml have the same line (#2697), though their usual set-up is shorter, as none waits for the compile job inside its own
+# minutes. In 20 full runs of 12-27 and 12-28 the 536 server shards took p50 24 s, p90 32 and p99 70, and the 118 other jobs p50
+# 24 to 29 and at most 81. Four shards took 90 s or more: three, at 100 to 110, ended in time, and the fourth, at 201, is #2697's. A full shard that
+# ends 175 s after its set-up (30 of start-up + 104 + 71 of excess, see server-shard-seconds) needs more than 120 s of it to run out of time.
+stalled-setup-seconds 90
 # The most shards one run tries again: one wave (client-wave-shards). More than that is a bad hour at GitHub. The
 # run's jobs must also stay on the one page of 100 that tools/ci_await.py reads (tools/tests/test_ci_stalled.py).
 client-again-shards 10
+# The same for ci.yml, whose wave is server-wave-shards.
+ci-again-jobs 6
 # Seconds of client tests (gradle/client-test-weights.txt) one client shard holds. The margin would allow (270 - 15) / 1.3 - 82 = 114.
 # 107 is the figure before #2281 raised it for classes #2283 has since split: (82 + 107) * 1.3 = 246 s. A shard's tests ran up to
 # 1.35 times their weight on a slow runner (#1730's budget run), and (82 + 107) * 1.35 = 255 s leaves 15 s of the deadline at that
