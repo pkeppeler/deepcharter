@@ -545,7 +545,7 @@ public class HushTest {
         Vec3[] mark = {null};
         HushArena.start(
                 helper,
-                HushArena.LAUNCHER_HALL,
+                HushArena.EXTRA_HALL,
                 arena -> {
                     pod[0] = arena.pod(PodRegistry.BADGER, GUNNER_DX, LANE_DZ);
                     gunner[0] = arena.person("HushGunner", GUNNER_DX, LANE_DZ);
@@ -574,7 +574,7 @@ public class HushTest {
         PodEntity[] pod = {null};
         HushArena.start(
                 helper,
-                HushArena.LAUNCHER_HALL,
+                HushArena.EXTRA_HALL,
                 arena -> {
                     pod[0] = arena.pod(PodRegistry.BADGER, GUNNER_DX, LANE_DZ);
                     gunner[0] = arena.person("HushShot", GUNNER_DX, LANE_DZ);
@@ -792,7 +792,7 @@ public class HushTest {
         Vec3[] velocity = {Vec3.ZERO};
         Vec3[] place = {Vec3.ZERO};
         boolean[] free = {false};
-        whenHeld(helper, 18, "HushStander", (arena, walker, since) -> {
+        whenHeld(helper, HushArena.EXTRA_HALL, "HushStander", (arena, walker, since) -> {
             ServerPlayer person = walker.player();
             List<Object> sent = walker.sequence();
             if (since == 1) {
