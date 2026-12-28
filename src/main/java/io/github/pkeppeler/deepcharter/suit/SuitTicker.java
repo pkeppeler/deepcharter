@@ -147,6 +147,14 @@ public final class SuitTicker {
         }
     }
 
+    /** Whether a breached suit is hurting {@code player}, its line on the action bar again at every hit. */
+    public static boolean isBreached(ServerPlayer player) {
+        return OnFoot.is(player)
+                && Versioned.readable(player, SuitRegistry.SUIT)
+                        .filter(state -> state.mode() == Mode.BREACHED)
+                        .isPresent();
+    }
+
     /** What the suit would do this second for {@code player}, without doing it: the mode {@link #second} would write. */
     static Mode modeNow(ServerPlayer player, SuitTracks tracks) {
         return plan(player, tracks.ratings(), OutpostHabitability::requiredAt).mode();

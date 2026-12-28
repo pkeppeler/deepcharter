@@ -490,10 +490,12 @@ class OwnCuesTest(unittest.TestCase):
                 "fuel.refuel", "repair.nanobots", "scanner.ping", "ui.confirm", "terminal.teleport", "cave_in.bolt", "cargo.jettison", "cave_in.creak",
                 "cave_in.shatter", "grain.tighten", "grain.squeeze", "grain.soak", "drill.skate", "tool.winch", "tool.bolt_shot", "tool.throw", "tool.decoy",
                 "light.flare", "pod.hull_burning", "pod.lining_place", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low", "creature.alarm_drone",
-                "creature.drifter_burst", "creature.hush_hold", "creature.hush_let_go",
+                "creature.drifter_burst", "creature.hush_let_go",
             )
         },
         "cargo.collect": called("cargo.collect", 1.0),
+        # The grip's. The same creak at each crush is softer and pitched up, below.
+        "creature.hush_hold": called("creature.hush_hold", 1.0),
         "cargo.full": called("cargo.full", 1.0),
         "pod.crash": called("pod.crash", tuned("pod/PodCuesTuning.java", "PodCuesTuning", "crashHeavyPitch")),
         # A great stalk plays at 0.5 to 0.7 and is loudest about here; a small one, at volume 0.8 and pitch 0.8 to 1, is 2 LU quieter.
@@ -650,6 +652,13 @@ class OwnCuesTest(unittest.TestCase):
         hold = self.as_called("creature.hush_hold")
         self.assertLess(hold, self.as_called(self.HULL_ALARM) - 1)
         self.assertGreater(hold, max(self.loudest(loop) for loop in self.DRILLS))
+        fight = (MAIN / "creature/hush/HushFight.java").read_text()
+        volume, pitch = (float(re.search(rf"float CRUSH_{name} = ([\d.]+)f;", fight)[1]) for name in ("VOLUME", "PITCH"))
+        crushing = self.loudest("creature.hush_hold", volume, pitch)  # The creak again at each crush.
+        self.assertLess(crushing, hold - 1)
+        self.assertGreater(crushing, max(self.loudest(loop) for loop in self.DRILLS) + 1)
+        between = int(re.search(r"new Hold\(\d+, (\d+),", (MAIN / "creature/hush/HushTuning.java").read_text())[1])
+        self.assertLessEqual(ticks_played("creature/hush_hold") / pitch, between)  # Over before the next: no pile-up.
         self.assertGreater(hold, self.loudest("creature.limpet_knock"))  # What may be on the same hull, and is less urgent.
 
     def test_a_sound_that_repeats_does_not_pile_up_on_itself(self):
