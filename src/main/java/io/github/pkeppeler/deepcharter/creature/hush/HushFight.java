@@ -54,7 +54,7 @@ final class HushFight {
     private static final int LINE_UP_TICKS = 60;
     /** The volume of the hold's creak at a crush: under the grip's own, and still over the drill. */
     private static final float CRUSH_VOLUME = 0.9f;
-    /** Its pitch there: short enough to be over before the next crush, so that one crush's creak ends before another. */
+    /** Its pitch there: short enough that one crush's creak is over before the next crush. */
     private static final float CRUSH_PITCH = 1.7f;
     /** Share of the way down it comes while its tip is still off to the side of the noise. */
     private static final double STALKING = 0.55;
