@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.pod.FitterHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
@@ -13,9 +14,12 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFitter;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodPress;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.test.mixin.ChatComponentTestAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -23,10 +27,13 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OddPods;
 import io.github.pkeppeler.deepcharter.test.support.PressButton;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,9 +41,11 @@ import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -82,6 +91,57 @@ public class FitterSeatClientTest implements FabricClientGameTest {
             context.waitTicks(2); // tick-wait: the GUI takes the new window size on the next frame
             theRackShowsNoKeyWhileAnotherIsOnWatch(context);
             theWatchAndThePress(context, singleplayer, id);
+            chatStandsBesideThePanel(context, singleplayer);
+        }
+    }
+
+    /**
+     * With a pilot aboard, chat is moved right of the fitter's panel as of the operator's (#2731), and stays readable.
+     * In a pod with no scanner and no wreck locator, as {@link OperatorSeatClientTest}'s: those hang at the right, and
+     * an opened chat's page reaches them from every seat.
+     */
+    // seats-pod: places a pod on the open ground beside the player, for a world where nothing is carved
+    private static void chatStandsBesideThePanel(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        MockPlayer[] pilot = {null};
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerLevel level = player.level();
+            player.stopRiding();
+            PodEntity pod = TestEntities.create(OddPods.CREWED_TYPE, level);
+            pod.setPos(player.position().add(8, 0, 0));
+            level.addFreshEntity(pod);
+            PodFuel.fillTank(pod);
+            PodLining.modify(pod, state -> LiningStocks.state(0, 12, 0, false, false));
+            pilot[0] = MockPlayers.join(server, "MockPilot", level, pod.position());
+            require(pilot[0].player().startRiding(pod, true, false), "the pilot should board");
+            require(player.startRiding(pod, true, false), "the player should board");
+            PodSeats.swap(pod, player, PodSeat.FITTER);
+        });
+        ClientWait.until(
+                context,
+                "the fitter with a pilot aboard",
+                client -> FitterHud.shown(client) && pod(client).getControllingPassenger() != null);
+        try {
+            List<String> problems = new ArrayList<>();
+            for (int[] window : WINDOWS) {
+                context.getInput().resizeWindow(window[0], window[1]);
+                for (boolean full : new boolean[] {false, true}) {
+                    problems.addAll(ChatClearsHudClientTest.check(
+                            context, "fitter panel", CameraType.FIRST_PERSON, window, full));
+                    context.runOnClient(client -> {
+                        require(panel(client).contains("R: cover lava"), "the key hint is up, not " + panel(client));
+                        int wraps = ((ChatComponentTestAccess) client.gui.hud.getChat()).deepcharter$width();
+                        require(
+                                ChatKeepsClear.shift() > 0 && wraps >= ChatClearsHudClientTest.needed(client),
+                                "at " + window[0] / 2 + " chat is moved by " + ChatKeepsClear.shift() + " and wraps to "
+                                        + wraps);
+                    });
+                }
+            }
+            require(problems.isEmpty(), "chat covers parts of the HUD:\n  " + String.join("\n  ", problems));
+        } finally {
+            context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
+            singleplayer.getServer().runOnServer(server -> pilot[0].leave());
         }
     }
 

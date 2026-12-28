@@ -51,7 +51,7 @@ public final class FitterHud {
     public static void init() {
         // hud-top-ok: the panel is centred on the height
         HudElementRegistry.addLast(ID, FitterHud::extract);
-        HudKeepClear.register(FitterHud::keepClear);
+        HudKeepClear.register(FitterHud::keepClear, FitterHud::besideChat);
     }
 
     /** Whether the local player sits in a pod's fitter seat, the only seat this panel is drawn for. */
@@ -240,7 +240,14 @@ public final class FitterHud {
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        if (client.gui.screen() == null && !client.gui.hud.isHidden() && shown(client)) {
+        if (client.gui.screen() == null) {
+            besideChat(client, guiWidth, guiHeight, into);
+        }
+    }
+
+    /** The box of the panel, which never changes size, behind a screen too; adds nothing while it is not drawn. */
+    private static void besideChat(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
+        if (!client.gui.hud.isHidden() && shown(client)) {
             into.add(Layout.of(client.font, SonarLook.current(), guiHeight).box(client.font));
         }
     }

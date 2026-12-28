@@ -63,6 +63,7 @@ test_gate_checks_python_guard.py 1
 test_git_env_scrub.py 1
 test_handbook_length.py 1
 test_helper_bounds_shape.py 1
+test_hitch_report.py 1
 test_hud_top_gate.py 1
 test_hull_cause.py 1
 test_hush.py 3
