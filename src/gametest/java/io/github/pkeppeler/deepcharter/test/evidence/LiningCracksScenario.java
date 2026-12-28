@@ -84,7 +84,7 @@ public class LiningCracksScenario extends EvidenceScenario {
                     context,
                     "the pilot seated in the pod",
                     client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
-            look(context, CameraType.FIRST_PERSON, 5f);
+            look(context, CameraType.FIRST_PERSON, FACING_EAST, 5f);
             // Past the first transmissions, which lie over the view.
             context.waitTicks(400);
             crack(context, singleplayer, "cab");
@@ -96,15 +96,16 @@ public class LiningCracksScenario extends EvidenceScenario {
                 pod.setYRot(FACING_SOUTH);
             });
             ClientWait.lightSettled(context, singleplayer.getServer(), LAYER, X, Z, RADIUS);
-            look(context, CameraType.THIRD_PERSON_BACK, 10f);
+            look(context, CameraType.THIRD_PERSON_BACK, FACING_SOUTH, 10f);
             context.waitTicks(20);
             crack(context, singleplayer, "outside");
         }
     }
 
-    private static void look(ClientGameTestContext context, CameraType camera, float down) {
+    private static void look(ClientGameTestContext context, CameraType camera, float turn, float down) {
         context.runOnClient(client -> {
             client.options.setCameraType(camera);
+            ClientSession.player(client).setYRot(turn);
             ClientSession.player(client).setXRot(down);
         });
     }
