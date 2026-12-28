@@ -242,8 +242,7 @@ public class PodOverShaftTest {
             }
             boolean in = falls ? stage.pod().getY() < FLOOR - 0.5 : !stage.level();
             if (!in && stage.pod().position().subtract(start).dot(drive.way) < 2 * run) {
-                stage.check(
-                        ++ticks < CROSSING_TICKS, "the crossing %s, phase %s, never ended".formatted(drive, phase));
+                stage.check(++ticks < CROSSING_TICKS, "the crossing %s, phase %s, never ended".formatted(drive, phase));
                 return false;
             }
             fell += in ? 1 : 0;
@@ -306,10 +305,14 @@ public class PodOverShaftTest {
                 }
             }
         }
-        FarChunks.awaitAllEntityTicking(helper, level, spots, () -> stages.forEach(stage -> {
-            stage.build();
-            stage.board();
-        }));
+        FarChunks.awaitAllEntityTicking(
+                helper,
+                level,
+                spots,
+                () -> stages.forEach(stage -> {
+                    stage.build();
+                    stage.board();
+                }));
         TestTicks.each(helper, () -> {
             for (Stage stage : stages) {
                 if (stage.pod == null || stage.done) {

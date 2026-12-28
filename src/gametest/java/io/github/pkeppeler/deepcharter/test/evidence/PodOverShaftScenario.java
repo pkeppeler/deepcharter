@@ -155,8 +155,9 @@ public class PodOverShaftScenario extends EvidenceScenario {
             }
         }
         singleplayer.getServer().runOnServer(server -> pilot.releaseInput());
-        double y = singleplayer.getServer().computeOnServer(server -> podOnServer(server, podId)
-                .getY());
+        double y = singleplayer
+                .getServer()
+                .computeOnServer(server -> podOnServer(server, podId).getY());
         if (y > FLOOR_Y - DEPTH + 1e-3) {
             throw new AssertionError("sprint should take the pod down the shaft, it is at y " + y);
         }
