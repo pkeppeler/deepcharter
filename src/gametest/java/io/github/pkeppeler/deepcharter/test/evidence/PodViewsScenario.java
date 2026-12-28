@@ -31,12 +31,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "pod-views" for #2726: every pod the game draws, from its pilot's seat and from outside. In a bore
- * of its own size in layer 1, lit by its own lamps, it drives forward ({@code <id>-seat-driving}, and
- * {@code -driving-hud} with the HUD) and, if it has a drill, cuts the end wall ({@code -seat-drilling}). On a pad in the
- * open, the chase camera follows it as it drives, and the one before it shows it bore down ({@code -chase-driving}, {@code -front-drilling}),
- * then it stands in front of the camera, whole and, but for the tug, as a wreck ({@code -front}, {@code -side}, {@code -wreck}), and all
- * of them stand in a row ({@code row}, {@code row-wrecks}). A new chassis is in it by itself.
+ * Evidence scenario "pod-views" for #2726: every pod the game draws, from its pilot's seat and from outside. In a
+ * bore of its own size in layer 1, lit by its own lamps, it drives forward ({@code <id>-seat-driving}, and {@code
+ * -driving-hud} with the HUD) and, if it has a drill, cuts the end wall ({@code -seat-drilling}). On a pad in the
+ * open, the chase camera follows it as it drives, and the one before it shows it bore down ({@code -chase-driving},
+ * {@code -front-drilling}), then it stands in front of the camera, whole and, but for the tug, as a wreck ({@code
+ * -front}, {@code -side}, {@code -wreck}), and all of them stand in a row ({@code row}, {@code row-wrecks}). A new
+ * chassis is in it by itself.
  */
 public class PodViewsScenario extends EvidenceScenario {
     private static final int X = 4200;
@@ -58,7 +59,9 @@ public class PodViewsScenario extends EvidenceScenario {
     private static final int DRILL_TIER = 1;
 
     private static final float CHASE_PITCH = 15f;
-    /** Where on the pad, south of its start, the pods stand for their portraits, and the camera's distance from them. */
+    /**
+     * Where on the pad, south of its start, the pods stand for their portraits, and the camera's distance from them.
+     */
     private static final int STAGE_SOUTH = 40;
 
     private static final double PER_WIDTH = 0.9;
@@ -108,7 +111,9 @@ public class PodViewsScenario extends EvidenceScenario {
         return players.getFirst();
     }
 
-    /** Drives {@code chassis} down a bore of its own size whose middle is at {@code x}, and into the rock at its end. */
+    /**
+     * Drives {@code chassis} down a bore of its own size whose middle is at {@code x}, and into the rock at its end.
+     */
     private void bore(ClientGameTestContext context, TestSingleplayerContext singleplayer, Chassis chassis, int x) {
         int width = chassis.boreWidth();
         double middle = x - width / 2 + width / 2.0;
@@ -234,7 +239,10 @@ public class PodViewsScenario extends EvidenceScenario {
         screenshot(context, name);
     }
 
-    /** Puts the camera {@code distance} blocks north of {@code at} and a little above it, looking {@code middle} blocks up. */
+    /**
+     * Puts the camera {@code distance} blocks north of {@code at} and a little above it, looking {@code middle}
+     * blocks up.
+     */
     private static void look(
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
