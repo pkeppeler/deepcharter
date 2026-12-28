@@ -1,12 +1,15 @@
 package io.github.pkeppeler.deepcharter.creature.scab;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.pad.PadBlock;
+import io.github.pkeppeler.deepcharter.pod.PodCrustPush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -19,12 +22,15 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -46,13 +52,14 @@ public final class ScabCrust {
                     .lightLevel(state -> state.getValue(ScabCrustBlock.FRESH)
                             ? ScabTuning.DEFAULT.crust().light()
                             : 0)
+                    .pushReaction(PushReaction.POPPED)
                     .noLootTable()));
 
     /** Why a row stays open. */
     public enum Refusal {
         /** Bored too long ago. */
         OLD,
-        /** On ground that is not loaded. */
+        /** On ground that is not loaded, or whose entities are not there yet. */
         NOT_LOADED,
         /** Something stands in one of its cells: a ladder, a torch, lava, rock. */
         FILLED,
@@ -69,7 +76,11 @@ public final class ScabCrust {
         /** A pod is too near, or it lies between two pods. */
         POD,
         /** A tow cable runs through it. */
-        TOW_LINE
+        TOW_LINE,
+        /** As many rows as may be lie over a pod already. */
+        ENOUGH,
+        /** The tank of a pod would not last through what lies over it and the climb out of the layer. */
+        TANK
     }
 
     private ScabCrust() {}
@@ -101,7 +112,8 @@ public final class ScabCrust {
         }
         LoadedBlocks blocks = new LoadedBlocks(level);
         for (BlockPos cell : row.cells()) {
-            if (!blocks.canChange(cell)) {
+            // After a load the blocks are there before what lies among them.
+            if (!blocks.canChange(cell) || !level.areEntitiesLoaded(ChunkPos.pack(cell))) {
                 return Optional.of(Refusal.NOT_LOADED);
             }
             BlockState state = blocks.getBlockState(cell);
@@ -167,6 +179,7 @@ public final class ScabCrust {
         // entity-query: a pod whose chunk is not loaded has nobody at its controls, and crust crumbles
         List<PodEntity> near = level.getEntities(
                 EntityTypeTest.forClass(PodEntity.class), box.inflate(tuning.sameBore()), one -> true);
+        List<PodEntity> inBores = new ArrayList<>();
         for (PodEntity pod : near) {
             Optional<PodEntity> tower = PodTowing.tower(pod);
             if (tower.isPresent()
@@ -183,6 +196,7 @@ public final class ScabCrust {
                 inBore &= axis == row.axis() || (hull.min(axis) < box.max(axis) && hull.max(axis) > box.min(axis));
             }
             if (inBore) {
+                inBores.add(pod);
                 double under = box.min(row.axis()) - hull.max(row.axis());
                 if (under > 0) {
                     nearestUnder = Math.min(nearestUnder, under);
@@ -193,7 +207,48 @@ public final class ScabCrust {
         }
         boolean between = nearestUnder < Double.MAX_VALUE && nearestOver < Double.MAX_VALUE;
         int least = between ? tuning.betweenPods() : tuning.overPod();
-        return Math.min(nearestUnder, nearestOver) < least ? Optional.of(Refusal.POD) : Optional.empty();
+        if (Math.min(nearestUnder, nearestOver) < least) {
+            return Optional.of(Refusal.POD);
+        }
+        for (PodEntity pod : inBores) {
+            int closed = closedRows(level, row, pod.getBoundingBox());
+            if (closed > tuning.mostClosed()) {
+                return Optional.of(Refusal.ENOUGH);
+            }
+            if (!lastsHome(level, pod, closed)) {
+                return Optional.of(Refusal.TANK);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The rows between {@code hull} and the end of its bore on {@code row}'s side that hold any crust, whoever laid it,
+     * with {@code row} itself among them.
+     */
+    private static int closedRows(ServerLevel level, FreshBores.Row row, AABB hull) {
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        Direction.Axis axis = row.axis();
+        int step = row.at() + 0.5 > hull.getCenter().get(axis) ? 1 : -1;
+        int start = Mth.floor(hull.getCenter().get(axis));
+        int closed = 0;
+        for (int n = 0; n <= ScabTuning.DEFAULT.place().boreBlocks(); n++) {
+            int by = start + n * step - row.at();
+            if (by == 0
+                    || row.cells().stream()
+                            .anyMatch(cell -> blocks.getBlockState(cell.relative(axis, by))
+                                    .is(BLOCK))) {
+                closed++;
+            }
+        }
+        return closed;
+    }
+
+    /** Whether {@code pod} still gets out of the layer, up to where an outpost can stand, with {@code rows} over it. */
+    private static boolean lastsHome(ServerLevel level, PodEntity pod, int rows) {
+        return LayerChain.layerAt(level, pod.getBlockY())
+                .map(band -> PodCrustPush.tankLasts(pod, rows, band.maxY() + 1 - pod.getY()))
+                .orElse(false);
     }
 
     /** Who logged out in a bore that has closed since comes back to air. */

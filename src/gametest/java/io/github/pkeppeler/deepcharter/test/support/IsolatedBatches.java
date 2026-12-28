@@ -26,9 +26,6 @@ public final class IsolatedBatches {
     /** The same for the test that digs by hand (#921). */
     public static final String LIMPET_DIGGING = "deepcharter-test:isolated_limpet_digging";
 
-    /** The Scabs' tests (#931), with {@code spawn_mobs} on for the whole batch. */
-    public static final String SCABS = "deepcharter-test:isolated_scabs";
-
     /** The same for the test that also turns the whole server Peaceful (#921). */
     public static final String LIMPET_PEACEFUL = "deepcharter-test:isolated_limpet_peaceful";
 

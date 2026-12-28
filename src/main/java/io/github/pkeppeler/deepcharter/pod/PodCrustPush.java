@@ -4,11 +4,14 @@ import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
+import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.LavaHazard;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -29,7 +32,7 @@ public final class PodCrustPush {
     /** Cracks that a block shows on its way, as vanilla counts them. */
     private static final int CRACKS = 10;
 
-    private record Lean(BlockPos corner, Direction way, float done, int lastTick) {}
+    private record Lean(List<BlockPos> cells, Direction way, float done, int lastTick) {}
 
     private static final Map<PodEntity, Lean> LEANS = new MapMaker().weakKeys().makeMap();
 
@@ -47,6 +50,21 @@ public final class PodCrustPush {
         return (fresh ? tuning.freshTicks() : tuning.cooledTicks()) * (1f + (tuning.ladenTimes() - 1f) * share);
     }
 
+    /**
+     * Whether {@code pod}'s tank lasts through {@code rows} cold rows and the climb of {@code blocks} after them, as it
+     * is laden now. A pod that cannot climb gets nowhere on any tank.
+     */
+    public static boolean tankLasts(PodEntity pod, int rows, double blocks) {
+        PodStats stats = PodStats.of(pod);
+        float burn = EngineSoot.burnMultiplier(pod);
+        double pushed =
+                rows * ticksPerRow(pod, false) * PodFuel.drainPercentPerTick(stats, PodFuel.Activity.MOVING) * burn;
+        double gravity = pod.gravityPull(PodTuning.DEFAULT.movement().gravity());
+        OptionalDouble climb =
+                ReturnGauge.percentToClimb(stats, PodLoad.of(pod, stats).lift(), gravity, burn, blocks);
+        return climb.isPresent() && pushed + climb.getAsDouble() <= pod.fuel();
+    }
+
     private static void afterTick(PodEntity pod) {
         if (!(pod.level() instanceof ServerLevel level)) {
             return;
@@ -59,13 +77,13 @@ public final class PodCrustPush {
                     && pod.tickCount - lean.lastTick()
                             > ScabTuning.DEFAULT.push().restTicks()) {
                 LEANS.remove(pod);
+                crack(level, pod, lean.cells(), -1);
             }
             return;
         }
-        BlockPos corner = crust.getFirst();
         float before = lean != null
                         && lean.way() == way
-                        && lean.corner().equals(corner)
+                        && lean.cells().equals(crust)
                         && pod.tickCount - lean.lastTick()
                                 <= ScabTuning.DEFAULT.push().restTicks()
                 ? lean.done()
@@ -74,7 +92,7 @@ public final class PodCrustPush {
                 crust.stream().anyMatch(cell -> level.getBlockState(cell).getValue(ScabCrustBlock.FRESH));
         float done = before + 1f / ticksPerRow(pod, fresh);
         if (done < 1f) {
-            LEANS.put(pod, new Lean(corner, way, done, pod.tickCount));
+            LEANS.put(pod, new Lean(crust, way, done, pod.tickCount));
             crack(level, pod, crust, (int) (done * CRACKS));
             return;
         }
@@ -148,11 +166,12 @@ public final class PodCrustPush {
 
     private static void burn(PodEntity pod) {
         ScabTuning.Push tuning = ScabTuning.DEFAULT.push();
-        float due = tuning.freshHull() * pod.maxHull() * PodComponents.radiatorRatio(pod);
-        float past = PodHeatShield.absorb(pod, due, LavaHazard.times(pod));
         float spare = pod.hull() - tuning.leastHull() * pod.maxHull();
-        if (past > 0f && spare > 0f) {
-            HullLosses.take(pod, HullCause.SCAB_CRUST, Math.min(past, spare));
+        float due = Math.min(spare, tuning.freshHull() * pod.maxHull() * PodComponents.radiatorRatio(pod));
+        // Asked last: a shield burns its bricks for what it is shown.
+        float past = due > 0f ? PodHeatShield.absorb(pod, due, LavaHazard.times(pod)) : 0f;
+        if (past > 0f) {
+            HullLosses.take(pod, HullCause.SCAB_CRUST, past);
         }
     }
 }

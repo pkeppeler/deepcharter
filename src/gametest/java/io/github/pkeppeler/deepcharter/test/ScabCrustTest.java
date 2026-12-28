@@ -9,39 +9,57 @@ import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust.Refusal;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
+import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.TestOutposts;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
+import io.github.pkeppeler.deepcharter.pod.ChargeSite;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -71,7 +89,21 @@ public class ScabCrustTest {
     private static void shaft(GameTestHelper helper, int column, Body body) {
         ServerLevel level = helper.getLevel();
         BlockPos shaft = new BlockPos(X + STEP * column - 2, FLOOR, Z - 2);
-        FarChunks.awaitEntityTicking(helper, level, shaft, () -> {
+        ChunkPos chunk = ChunkPos.containing(shaft);
+        FarChunks.force(helper, level, chunk.x(), chunk.z());
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        boolean[] ran = {false};
+        TestTicks.each(helper, () -> {
+            if (ran[0]) {
+                return;
+            }
+            // What lies in a chunk comes later than its blocks, and no row closes before it is there.
+            boolean there = level.isPositionEntityTicking(shaft) && level.areEntitiesLoaded(chunk.pack());
+            deadline.await(helper, level, there, () -> "the shaft's chunk and its entities did not load");
+            if (!there) {
+                return;
+            }
+            ran[0] = true;
             RoomCarver.carve(
                     level, shaft.offset(-3, -3, -3), shaft.offset(6, DEEP, 6), LayerBlocks.SCORIA.defaultBlockState());
             RoomCarver.carve(level, shaft, shaft.offset(3, DEEP - 1, 3), Blocks.AIR.defaultBlockState());
@@ -268,6 +300,189 @@ public class ScabCrustTest {
         });
     }
 
+    /** Crust laid where crust was broken waits its own time, and not what was left of the first's. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1200)
+    public void crustLaidAgainStartsItsOwnTime(GameTestHelper helper) {
+        int cool = ScabTuning.DEFAULT.crust().coolTicks();
+        BlockPos[] cell = {null, null};
+        long[] again = {0};
+        shaft(helper, 8, (level, shaft) -> {
+            cell[0] = row(level, shaft, ROW).cells().get(0);
+            cell[1] = cell[0].above(3);
+            level.setBlockAndUpdate(cell[0], ScabCrust.BLOCK.defaultBlockState());
+            // Cold crust waits longest: what is laid after it must not wait as long.
+            level.setBlockAndUpdate(cell[1], ScabCrust.BLOCK.defaultBlockState().setValue(ScabCrustBlock.FRESH, false));
+            again[0] = level.getGameTime() + cool - 100;
+        });
+        TestTicks.each(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            if (cell[0] == null || level.getGameTime() < again[0]) {
+                return;
+            }
+            long age = level.getGameTime() - again[0];
+            for (int n = 0; n < 2; n++) {
+                BlockPos at = cell[n];
+                if (age == 0) {
+                    level.destroyBlock(at, false);
+                    level.setBlockAndUpdate(at, ScabCrust.BLOCK.defaultBlockState());
+                } else {
+                    boolean fresh = level.getBlockState(at).getValue(ScabCrustBlock.FRESH);
+                    expect(helper, fresh == age < cool, "crust %s laid again is fresh %s after %s", n, fresh, age);
+                }
+            }
+            if (age > cool) {
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Never more than five rows over a pod, whoever laid them. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void noMoreThanFiveRowsLieOverAPod(GameTestHelper helper) {
+        shaft(
+                helper,
+                9,
+                (level, shaft) -> with(level, pod(level, PodRegistry.HAULER, shaft, 0), () -> {
+                    for (int n = 0; n < 5; n++) {
+                        Row row = row(level, shaft, 9 + 2 * n);
+                        expectOpen(helper, level, row, "row " + n);
+                        close(level, row);
+                    }
+                    expectRefused(helper, level, row(level, shaft, 25), Refusal.ENOUGH, "a sixth row over them");
+                    expectRefused(helper, level, row(level, shaft, 10), Refusal.ENOUGH, "a sixth row among them");
+                    helper.succeed();
+                }));
+    }
+
+    /**
+     * The weakest pod there is, a stock Mole with all it can climb with: a row closes over it while its tank lasts
+     * through it and the climb out of the layer, and not on what the climb alone takes.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void noRowClosesOverATankThatWouldNotLast(GameTestHelper helper) {
+        shaft(helper, 10, (level, shaft) -> {
+            PodEntity mole = pod(level, PodRegistry.POD, shaft, 0);
+            mole.setNoGravity(false);
+            with(level, mole, () -> {
+                float room = PodLoad.of(mole).climbLimit() - PodLoad.of(mole).load();
+                mole.cargo().tryAdd(mole, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM), 0.95f * room);
+                Row row = row(level, shaft, ROW);
+                expectOpen(helper, level, row, "a full tank");
+                double up = CampaignBands.LAYER_6.maxY() + 1 - mole.getY();
+                double climb = ReturnGauge.litresToClimb(mole, up).orElseThrow()
+                        / PodStats.of(mole).tankLitres()
+                        * 100;
+                mole.setFuel((float) climb + 0.01f);
+                expectRefused(helper, level, row, Refusal.TANK, "the climb and nothing for the row");
+                mole.setFuel((float) climb + 5f);
+                expectOpen(helper, level, row, "the climb and enough for the row");
+            });
+            helper.succeed();
+        });
+    }
+
+    private static void close(ServerLevel level, Row row) {
+        row.cells().forEach(cell -> level.setBlock(cell, ScabCrust.BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS));
+    }
+
+    /** Ground that is not loaded is left alone, and not loaded for the asking. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE)
+    public void nothingClosesOnGroundThatIsNotLoaded(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos far = new BlockPos(X, FLOOR, Z + 4096);
+        expectRefused(helper, level, row(level, far, ROW), Refusal.NOT_LOADED, "far ground");
+        expect(helper, !LoadedBlocks.isLoaded(level, far), "asking loaded the ground");
+        helper.succeed();
+    }
+
+    /** Who comes back to the world inside crust is let out of it. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void whoJoinsInsideCrustIsFreed(GameTestHelper helper) {
+        shaft(helper, 11, (level, shaft) -> {
+            Row row = row(level, shaft, ROW);
+            BlockPos feet = row.cells().get(5);
+            MockPlayer person = MockPlayers.join(helper, "scab-joiner");
+            person.teleportTo(level, Vec3.atBottomCenterOf(feet), 0f, 0f);
+            close(level, row);
+            close(level, row(level, shaft, ROW + 1));
+            ServerPlayerEvents.JOIN.invoker().onJoin(person.player());
+            expect(
+                    helper,
+                    level.getBlockState(feet).isAir()
+                            && level.getBlockState(feet.above()).isAir(),
+                    "a player joined inside crust");
+            person.leave();
+            helper.succeed();
+        });
+    }
+
+    /** A charge, a gas pocket and a stick each clear it. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void blastsClearIt(GameTestHelper helper) {
+        shaft(helper, 12, (level, shaft) -> {
+            Row row = row(level, shaft, ROW);
+            BlockPos over = row.cells().get(5).above();
+            close(level, row);
+            PodCharge.burn(
+                    level,
+                    PodCharge.fuse(
+                            PodCharge.Kind.CUBE, ChargeSite.cube(over, 1), 0, RepairTuning.DEFAULT, Optional.empty()),
+                    (pod, damage) -> 0f);
+            expect(helper, level.getBlockState(over.below()).isAir(), "a charge left crust");
+            close(level, row);
+            GasHazard.vent(level, over);
+            expect(helper, level.getBlockState(over.below()).isAir(), "a gas blast left crust");
+            close(level, row);
+            PodEntity pod = pod(level, PodRegistry.HAULER, shaft, ROW + 1);
+            MockPlayer pilot = MockPlayers.join(helper, "scab-blaster");
+            with(level, pod, () -> {
+                // Only its charter's crew may use a pod's sticks.
+                ScannerPods.fit(level.getServer(), pilot.player(), pod, ComponentTrack.DRILL, 1);
+                pilot.teleportTo(level, pod.position(), 0f, 0f);
+                expect(helper, pilot.player().startRiding(pod), "the pilot could not board");
+                // In the air it would drop the stick.
+                pod.setOnGround(true);
+                pilot.player()
+                        .setItemInHand(
+                                InteractionHand.MAIN_HAND, new ItemStack(RepairRegistry.item(Consumable.DYNAMITE)));
+                pilot.player().getMainHandItem().use(level, pilot.player(), InteractionHand.MAIN_HAND);
+                expect(helper, level.getBlockState(over.below()).isAir(), "a stick of dynamite left crust");
+            });
+            pilot.leave();
+            helper.succeed();
+        });
+    }
+
+    /** In any other layer a bore is no wound of theirs, however fresh. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 900)
+    public void aBoreInTheLayerAboveIsNotTheirs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = new BlockPos(X - 2, CampaignBands.LAYER_5.maxY() - 100, Z - 2);
+        PodEntity[] pod = {null};
+        int[] bored = {0};
+        MockPlayer pilot = MockPlayers.join(helper, "scab-lattice");
+        FarChunks.awaitEntityTicking(helper, level, at, () -> {
+            RoomCarver.carve(level, at.offset(-3, -10, -3), at.offset(6, 8, 6), LayerBlocks.SCORIA.defaultBlockState());
+            RoomCarver.carve(level, at, at.offset(3, 5, 3), Blocks.AIR.defaultBlockState());
+            pod[0] = pod(level, PodRegistry.HAULER, at, 0);
+            pod[0].setNoGravity(false);
+            level.addFreshEntity(pod[0]);
+            pilot.teleportTo(level, pod[0].position(), 0f, 0f);
+            expect(helper, pilot.player().startRiding(pod[0]), "the pilot could not board");
+            pilot.setInput(Inputs.SPRINT);
+        });
+        TestTicks.each(helper, () -> {
+            if (pod[0] == null || pod[0].getY() > at.getY() - 2) {
+                return;
+            }
+            bored[0] = FreshBores.of(level, pod[0].getUUID()).size();
+            pilot.leave();
+            pod[0].discard();
+            expect(helper, bored[0] == 0, "%s rows of layer 5 count as theirs", bored[0]);
+            helper.succeed();
+        });
+    }
+
     /** Fresh, then cold, then gone, with nobody there to see to it. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 5000)
     public void crustCoolsAndCrumbles(GameTestHelper helper) {
@@ -314,6 +529,7 @@ public class ScabCrustTest {
         PodEntity pod = TestEntities.create(type, level);
         pod.setPos(shaft.getX() + 2, shaft.getY() + up, shaft.getZ() + 2);
         pod.setNoGravity(true);
+        pod.setFuel(100f);
         return pod;
     }
 

@@ -42,8 +42,18 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      * @param betweenPods blocks from each of two pods in one bore to a row between them
      * @param sameBore    blocks along a bore within which two pods are in the same one
      * @param holdReach   a row with lining this near any of its cells, in each direction (a cube), stays open
+     * @param mostClosed  rows that may lie closed over one pod at a time, whoever laid them
+     * @param boreBlocks  blocks along a bore in which they are counted: more than a drill bores while crust lasts
      */
-    public record Place(int boreTicks, int mostRows, int overPod, int betweenPods, int sameBore, int holdReach) {}
+    public record Place(
+            int boreTicks,
+            int mostRows,
+            int overPod,
+            int betweenPods,
+            int sameBore,
+            int holdReach,
+            int mostClosed,
+            int boreBlocks) {}
 
     /**
      * What brings a pair, and how it works.
@@ -90,7 +100,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
     public static final ScabTuning DEFAULT = new ScabTuning(
             new Crust(400, 3600, 1.5f, 7, 1f),
             new Push(30, 40, 2f, 5, 0.03f, 0.05f),
-            new Place(6000, 600, 4, 12, 64, 2),
+            new Place(6000, 600, 4, 12, 64, 2, 5, 128),
             new Draw(400, 0.5f, 0.5f, 100, 200, 400, 2, 6, 8, 32, 4000, 0.05, 20, 5, 8f, 1f));
 
     public ScabTuning {
@@ -100,11 +110,17 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
         if (push.freshTicks() < 1 || push.cooledTicks() < 1 || !(push.ladenTimes() >= 1f) || push.restTicks() < 1) {
             throw new IllegalArgumentException("a pod pushes for a tick or more, and no shorter with a load");
         }
-        if (!(push.leastHull() > 0f)) {
-            throw new IllegalArgumentException("crust must leave a pod some hull");
+        if (!(push.leastHull() > 0f && push.leastHull() <= 1f && push.freshHull() >= 0f && push.freshHull() <= 1f)) {
+            throw new IllegalArgumentException("crust takes a share of a hull, and must leave a pod some");
         }
         if (draw.checkTicks() < 1 || draw.layTicks() < 1 || draw.pair() < 1 || !(draw.speed() > 0)) {
             throw new IllegalArgumentException("a pair is one or more, and it looks, walks and lays");
+        }
+        if (place.boreTicks() < 1
+                || place.betweenPods() < place.overPod()
+                || place.sameBore() < place.betweenPods()
+                || place.mostClosed() < draw.rows()) {
+            throw new IllegalArgumentException("a row between two pods keeps farther off than one behind a pod");
         }
         if (place.mostRows() < 1 || place.overPod() < 1 || place.holdReach() < 0) {
             throw new IllegalArgumentException("crust keeps off pods and lining, and remembers a row at least");

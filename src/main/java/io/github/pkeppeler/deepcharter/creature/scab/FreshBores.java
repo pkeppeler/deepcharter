@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.creature.scab;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
-import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -42,7 +42,8 @@ public final class FreshBores {
      */
     public record Row(Direction.Axis axis, List<BlockPos> cells, long boredAt) {
         public Row {
-            cells = List.copyOf(cells);
+            // Lowest corner first, however the drill lists them.
+            cells = cells.stream().sorted().toList();
             if (cells.isEmpty()) {
                 throw new IllegalArgumentException("a bored row has cells");
             }
@@ -82,7 +83,7 @@ public final class FreshBores {
         if (!(pod.level() instanceof ServerLevel level) || !(pod.getControllingPassenger() instanceof ServerPlayer)) {
             return;
         }
-        Row row = row(pod, level.getGameTime());
+        Row row = new Row(pod.drillDirection().getAxis(), PodDrill.slab(pod), level.getGameTime());
         BlockPos first = row.cells().getFirst();
         // The stored biome: the blended one would let a bore of the layer above count.
         if (!level.getNoiseBiome(first.getX() >> 2, first.getY() >> 2, first.getZ() >> 2)
@@ -96,26 +97,5 @@ public final class FreshBores {
                 || (!rows.isEmpty() && !isFresh(level, rows.getLast()))) {
             rows.removeLast();
         }
-    }
-
-    /** The row that {@code pod}, which has not moved since, has just bored. */
-    private static Row row(PodEntity pod, long now) {
-        PodFootprint foot = PodFootprint.of(pod);
-        Direction way = pod.drillDirection();
-        List<BlockPos> cells = new ArrayList<>();
-        BlockPos low;
-        BlockPos high;
-        if (way == Direction.DOWN) {
-            low = new BlockPos(foot.lowX(), foot.feetY() - 1, foot.lowZ());
-            high = low.offset(foot.width() - 1, 0, foot.width() - 1);
-        } else {
-            BlockPos[] face = foot.faceAhead(way);
-            low = face[0];
-            high = face[1];
-        }
-        for (BlockPos cell : BlockPos.betweenClosed(low, high)) {
-            cells.add(cell.immutable());
-        }
-        return new Row(way.getAxis(), cells, now);
     }
 }

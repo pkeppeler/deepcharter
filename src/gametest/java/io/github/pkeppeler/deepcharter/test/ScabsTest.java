@@ -14,7 +14,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
-import io.github.pkeppeler.deepcharter.test.support.IsolatedBatches;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -43,6 +42,9 @@ import org.slf4j.LoggerFactory;
  */
 public class ScabsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ScabsTest.class);
+    /** The batch of these tests, with {@code spawn_mobs} on in it. */
+    private static final String SPAWNS = "deepcharter-test:scabs_spawn";
+
     private static final int X = 36194;
     private static final int Z = 36270;
     private static final int STEP = 48;
@@ -99,7 +101,10 @@ public class ScabsTest {
         MockPlayer pilot = MockPlayers.join(helper, "scab-pilot-" + column);
         Stage[] stage = {null};
         int[] ticks = {0};
-        FarChunks.awaitAllEntityTicking(helper, level, List.of(shaft, shaft.offset(POOL, 0, 0)), () -> {
+        // The hall lies across four chunks, and a pair comes only out of one that ticks.
+        List<BlockPos> corners = List.of(
+                shaft.offset(-2, 0, -3), shaft.offset(-2, 0, 6), shaft.offset(24, 0, -3), shaft.offset(24, 0, 6));
+        FarChunks.awaitAllEntityTicking(helper, level, corners, () -> {
             RoomCarver.carve(
                     level, shaft.offset(-2, -DEEP, -3), shaft.offset(24, 7, 6), LayerBlocks.SCORIA.defaultBlockState());
             RoomCarver.carve(level, shaft.offset(-1, 0, -2), shaft.offset(23, 5, 5), Blocks.AIR.defaultBlockState());
@@ -136,7 +141,7 @@ public class ScabsTest {
     }
 
     /** Drilling flat out brings a pair, which closes the shaft over the pod. */
-    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
     public void aHotDrillBringsAPairThatClosesTheShaft(GameTestHelper helper) {
         int[] at = {0, 0, 0};
         drill(helper, 0, true, (stage, ticks) -> {
@@ -180,7 +185,7 @@ public class ScabsTest {
     }
 
     /** Ten seconds of quiet send them home, and they are gone. */
-    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
     public void quietSendsThemHome(GameTestHelper helper) {
         int[] came = {0};
         drill(helper, 1, true, (stage, ticks) -> {
@@ -209,7 +214,7 @@ public class ScabsTest {
     }
 
     /** A crew that drills for a while, and does something else for as long, draws none. */
-    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
     public void drillingInTurnsDrawsNone(GameTestHelper helper) {
         int turn = 160;
         drill(helper, 2, true, (stage, ticks) -> {
@@ -220,7 +225,7 @@ public class ScabsTest {
     }
 
     /** Slag brick at the mouth keeps them off, */
-    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
     public void brickAtTheMouthKeepsThemOff(GameTestHelper helper) {
         drill(helper, 3, true, (stage, ticks) -> {
             if (ticks == 0) {
@@ -232,7 +237,7 @@ public class ScabsTest {
     }
 
     /** and with no open lava to come out of there are none. */
-    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
     public void noOpenLavaNoScabs(GameTestHelper helper) {
         drill(helper, 4, false, (stage, ticks) -> {
             expect(helper, stage.scabs().isEmpty(), "a pair came with no lava after %s ticks", ticks);

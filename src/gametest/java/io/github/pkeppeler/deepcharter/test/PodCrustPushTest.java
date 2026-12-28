@@ -11,13 +11,18 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCrustPush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,6 +43,9 @@ import org.slf4j.LoggerFactory;
  * which has no drill, down. Each has a bore of the pod's own width in a block of stone.
  */
 public class PodCrustPushTest {
+    /** Two pilots of one name could not both found a charter. */
+    private static final AtomicInteger PILOTS = new AtomicInteger();
+
     private static final Logger LOGGER = LoggerFactory.getLogger(PodCrustPushTest.class);
     private static final String BORE = "deepcharter-test:scab_bore";
     private static final int MOST_ROWS = 5;
@@ -89,7 +97,14 @@ public class PodCrustPushTest {
         for (int n = 0; n < MOST_ROWS; n++) {
             rig.crust(first + n, fresh);
         }
-        float perRow = PodCrustPush.ticksPerRow(pod, fresh);
+        // 1.5 s fresh and 2 s cold, and nearly twice that with nearly all it can climb with.
+        float perRow = (fresh ? 30 : 40) * (laden ? 1.95f : 1f);
+        expect(
+                helper,
+                Math.abs(PodCrustPush.ticksPerRow(pod, fresh) - perRow) < 0.1f,
+                "%s ticks a row, not %s",
+                PodCrustPush.ticksPerRow(pod, fresh),
+                perRow);
         float before = pod.hull();
         int[] pushed = {-1, 0};
         rig.pilot.setInput(Inputs.JUMP);
@@ -228,6 +243,61 @@ public class PodCrustPushTest {
         });
     }
 
+    /** A tug that climbs off crust does not sink through it. */
+    @GameTest(structure = BORE, maxTicks = 100)
+    public void aRescueTugThatClimbsLeavesTheCrustUnderIt(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, PodRegistry.TUG, Direction.UP);
+        rig.crust(LOW + 1, false);
+        rig.pod.setPos(rig.pod.position().add(0, 2, 0));
+        rig.pilot.setInput(Inputs.JUMP);
+        helper.runAfterDelay(60, () -> {
+            expect(helper, rig.crustLeft() == 1, "a tug that climbs broke the crust under it");
+            rig.finish();
+            helper.succeed();
+        });
+    }
+
+    /** A radiator takes its share off what a fresh row costs: tier 2 leaves three quarters of it. */
+    @GameTest(structure = BORE, maxTicks = 200)
+    public void aRadiatorCutsWhatAFreshRowCosts(GameTestHelper helper) {
+        oneFreshRow(helper, ComponentTrack.RADIATOR, 2, 0, 1f, 0.75f * 0.03f, 0);
+    }
+
+    /** A heat shield burns brick for it: 3 hull of 100 is one brick. */
+    @GameTest(structure = BORE, maxTicks = 200)
+    public void aHeatShieldBurnsBrickForAFreshRow(GameTestHelper helper) {
+        oneFreshRow(helper, ComponentTrack.HEAT_SHIELD, 1, 10, 1f, 0f, 1);
+    }
+
+    /** On its last twentieth of hull a pod pays nothing, and so its shield burns nothing. */
+    @GameTest(structure = BORE, maxTicks = 200)
+    public void atTheFloorAShieldKeepsItsBrick(GameTestHelper helper) {
+        oneFreshRow(helper, ComponentTrack.HEAT_SHIELD, 1, 10, 0.05f, 0f, 0);
+    }
+
+    private static void oneFreshRow(
+            GameTestHelper helper, ComponentTrack part, int tier, int rack, float hull, float share, int bricks) {
+        Rig rig = Rig.build(helper, PodRegistry.POD, Direction.UP);
+        PodEntity pod = rig.pod;
+        ScannerPods.fit(helper.getLevel().getServer(), rig.pilot.player(), pod, part, tier);
+        PodLining.modify(pod, state -> LiningStocks.state(0, rack, 0, false, false));
+        pod.setHull(hull * pod.maxHull());
+        float before = pod.hull();
+        rig.crust(LOW + pod.chassis().boreHeight(), true);
+        rig.pilot.setInput(Inputs.JUMP);
+        TestTicks.each(helper, () -> {
+            if (rig.crustLeft() > 0) {
+                return;
+            }
+            float lost = before - pod.hull();
+            expect(helper, Math.abs(lost - share * pod.maxHull()) < 0.01f, "a fresh row took %s hull", lost);
+            int burned = rack - PodLining.of(pod).bricks();
+            expect(helper, burned == bricks, "a fresh row burned %s bricks, not %s", burned, bricks);
+            rig.finish();
+            helper.succeed();
+        });
+    }
+
     /** A pod with nobody at its controls breaks nothing. */
     @GameTest(structure = BORE, maxTicks = 100)
     public void anEmptyPodLeavesTheCrust(GameTestHelper helper) {
@@ -262,7 +332,7 @@ public class PodCrustPushTest {
             pod.setPos(helper.absoluteVec(at));
             pod.setYRot(0f);
             helper.getLevel().addFreshEntity(pod);
-            MockPlayer pilot = MockPlayers.join(helper, "scab-push");
+            MockPlayer pilot = MockPlayers.join(helper, "scab-push-" + PILOTS.incrementAndGet());
             pilot.teleportTo(helper.getLevel(), pod.position(), 0f, 0f);
             expect(helper, pilot.player().startRiding(pod), "the pilot could not board");
             return new Rig(helper, pod, pilot, width, way);

@@ -194,6 +194,7 @@ public final class Scabs {
                 return true;
             }
         }
-        return true;
+        // Every row is closed or must stay open: there is nothing left to do here.
+        return false;
     }
 }

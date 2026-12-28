@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * The crust that Scabs close a bore with (#931). Fresh it glows and burns who stands on it; it cools, and then it
@@ -32,6 +33,10 @@ public final class ScabCrustBlock extends Block {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState before, boolean moved) {
         ScabTuning.Crust tuning = ScabTuning.DEFAULT.crust();
+        // A tick asked for while another waits for the cell is dropped, and broken crust leaves its own behind.
+        if (level instanceof ServerLevel server) {
+            server.getBlockTicks().clearArea(new BoundingBox(pos));
+        }
         level.scheduleTick(pos, this, state.getValue(FRESH) ? tuning.coolTicks() : tuning.crumbleTicks());
     }
 

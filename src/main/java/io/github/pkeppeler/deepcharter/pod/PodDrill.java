@@ -64,6 +64,14 @@ public final class PodDrill {
 
     public static void init() {}
 
+    /**
+     * The cells of the slab that {@code pod} drills, the way it drills now: inside {@link PodEvents#BORED}, those it
+     * has just bored. Server only.
+     */
+    public static List<BlockPos> slab(PodEntity pod) {
+        return Slab.of(pod, pod.drillDirection()).cells();
+    }
+
     /** {@code depth} is in metres. Above sea level the depth is negative; the drill is no faster for it. */
     public static int drillTicks(PodStats stats, float hardness, int depth) {
         double ticks = hardness
