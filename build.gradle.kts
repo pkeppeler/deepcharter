@@ -408,8 +408,8 @@ dependencyAnalysis {
 // check also runs the checkstyle tasks and the gates above; buildHealth is not part of check by default.
 tasks.check { dependsOn(tasks.named("buildHealth")) }
 
-// tools/hitch/run.sh compiles its probe against the shipped jars, and nothing of it is in ours. Compiled here only so that a change to
-// the code it drives fails the build instead of the next measurement (#1175).
+// tools/hitch/run.sh compiles its probe against the shipped jars, and nothing of it is in ours. Compiled here only so
+// that a change to the code it drives fails the build instead of the next measurement (#1175).
 val compileHitchProbe = tasks.register<JavaCompile>("compileHitchProbe") {
 	source("tools/hitch/HitchProbe.java")
 	classpath = sourceSets.main.get().output + sourceSets.main.get().compileClasspath

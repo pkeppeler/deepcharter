@@ -70,7 +70,7 @@ public final class SharedSectionMapTest {
         helper.succeed();
     }
 
-    /** Inherited, and right as they are: putAll puts one by one, the others only size the table this map leaves empty. */
+    /** Inherited, and right as they are: putAll puts one by one, the others only size the empty table. */
     private static final Set<String> INHERITED = Set.of("putAll", "trim", "ensureCapacity");
 
     /** An inherited method would read or write the empty table of the class above and say nothing. */
