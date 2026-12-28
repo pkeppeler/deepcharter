@@ -86,6 +86,9 @@ public final class PodMovement {
             // A move with no fall in it meets no ground, so Entity.move took the pod for one in the air.
             pod.setOnGround(true);
         }
+        if (pilot != null) {
+            PodSpan.cue(pod, pilot, load);
+        }
         // Entity.move leaves the speed it ran into. Clear it only if it still points into the surface, so a
         // bounce survives.
         double after = pod.getDeltaMovement().y;

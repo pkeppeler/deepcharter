@@ -80,6 +80,15 @@ public final class PodDrill {
             stop(pod);
             return;
         }
+        if (EngineSoot.launchRefused(pod)) {
+            // A pod in limp mode does not leave a colony whose repair station works: it is serviced there
+            // first (#1280).
+            if (pod.getControllingPassenger() instanceof ServerPlayer pilot && pod.tickCount % 40 == 0) {
+                pilot.sendOverlayMessage(Component.translatable("deepcharter.fuel.launch_refused"));
+            }
+            stop(pod);
+            return;
+        }
         if (pod.chassis().isTug()) {
             // The tug has no drill (#1627): it only goes where bores already are, and down those the same keys take it.
             Slab under = Slab.of(pod, wanted);
@@ -87,15 +96,6 @@ public final class PodDrill {
                 centre(pod, under, stats);
             } else {
                 PodTug.refuseDrill(pod);
-            }
-            stop(pod);
-            return;
-        }
-        if (EngineSoot.launchRefused(pod)) {
-            // A pod in limp mode does not leave a colony whose repair station works: it is serviced there
-            // first (#1280).
-            if (pod.getControllingPassenger() instanceof ServerPlayer pilot && pod.tickCount % 40 == 0) {
-                pilot.sendOverlayMessage(Component.translatable("deepcharter.fuel.launch_refused"));
             }
             stop(pod);
             return;
@@ -199,7 +199,12 @@ public final class PodDrill {
      * keys that drill down.
      */
     static boolean asksDown(PodEntity pod, Input input) {
-        return input.sprint() && !steers(input) && !PodLining.working(pod) && !EngineSoot.launchRefused(pod);
+        return input.sprint() && !steers(input) && !refusesKeys(pod);
+    }
+
+    /** Whether the drill takes no key at all now: the pilot lines a slab, or a limp pod may not launch. */
+    static boolean refusesKeys(PodEntity pod) {
+        return PodLining.working(pod) || EngineSoot.launchRefused(pod);
     }
 
     private static boolean steers(Input input) {

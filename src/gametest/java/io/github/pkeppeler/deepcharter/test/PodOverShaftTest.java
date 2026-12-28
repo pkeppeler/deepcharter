@@ -28,6 +28,8 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.player.Input;
@@ -57,15 +59,27 @@ public class PodOverShaftTest {
     private static final int DEEP = 9;
     private static final float SOUTH = 0f;
     private static final float SOUTH_EAST = -45f;
-    /** Starts of a crossing, spread over one tick of its travel. */
-    private static final int PHASES = 4;
-    /** To the side of the hole's middle: square on, and near the edge of what a pod in its own bore can be off by. */
-    private static final double[] ASIDE = {0, 0.04};
+    /**
+     * Where a crossing aims to land a tick, as shares of the room a pod has in its own bore: the hole's middle and
+     * either side of it. Both this and {@link #ASIDE} stay under 0.7, so a slant's two offsets together do too.
+     */
+    private static final double[] LANDS = {0, 0.6, -0.6};
+    /** To the side of the hole's middle, as shares of the same room. */
+    private static final double[] ASIDE = {0, 0.6};
+    /** Ticks at the keys before a crossing is set on its line: a sprint takes its speed a tick late. */
+    private static final int SPEED_UP_TICKS = 4;
 
     private static final int STAYS_TICKS = 40;
     private static final int FALL_TICKS = 80;
     /** More than the slowest crossing: the widest chassis in reverse. */
     private static final int CROSSING_TICKS = 300;
+
+    /** The cue's lang keys: the heavy pod's starts with the other's. */
+    private static final String CUE = "deepcharter.pod.over_shaft";
+
+    private static final String CUE_HEAVY = "deepcharter.pod.over_shaft_heavy";
+    /** Long enough at rest for two lines of the cue, wherever in their rhythm it begins. */
+    private static final int CUE_TICKS = 90;
 
     private static final double SPEED = PodTuning.DEFAULT.movement().horizontalSpeed();
 
@@ -203,14 +217,18 @@ public class PodOverShaftTest {
         }
     }
 
-    /** Drives {@code drives} over the hole from every phase and offset, and counts the crossings the pod fell in on. */
+    /**
+     * Drives {@code drives} over the hole on every line of {@link #LANDS} and {@link #ASIDE}, and counts the crossings
+     * the pod fell in on. Each line is worked out from the pod's speed and its room in its own bore, so that a tick
+     * finds the pod in the clear over a hole of its size, and a crossing on which none did fails the test.
+     */
     private static final class Crossings implements Script {
         private final boolean falls;
         private final List<Drive> drives;
         private int trial;
         private int fell;
         private int ticks;
-        private @Nullable Vec3 start;
+        private boolean inTheClear;
         private final List<String> odd = new ArrayList<>();
 
         Crossings(boolean falls, Drive... drives) {
@@ -220,7 +238,7 @@ public class PodOverShaftTest {
 
         @Override
         public boolean tick(Stage stage) {
-            int each = PHASES * ASIDE.length;
+            int each = LANDS.length * ASIDE.length;
             if (trial == drives.size() * each) {
                 stage.check(
                         fell == (falls ? trial : 0),
@@ -229,28 +247,38 @@ public class PodOverShaftTest {
                 return true;
             }
             Drive drive = drives.get(trial / each);
-            int phase = trial % PHASES;
-            double aside = ASIDE[trial % each / PHASES];
-            // Clear of the hole by more than a tick's travel, on a slant too.
-            double run = (stage.test.hole + stage.test.chassis.width()) / 2.0 * Math.sqrt(2) + 0.6;
-            if (start == null) {
-                start = stage.middle
-                        .subtract(drive.way.scale(run + phase * drive.speed / PHASES))
-                        .add(drive.way.z * aside, 0, -drive.way.x * aside);
-                stage.place(start, drive.yaw, drive.keys);
+            Chassis chassis = stage.test.chassis;
+            double room = (chassis.boreWidth() - chassis.width()) / 2.0;
+            double lands = LANDS[trial % LANDS.length] * room;
+            double aside = ASIDE[trial % each / LANDS.length] * room;
+            // Clear of the hole on a slant too, and a whole number of ticks from where the crossing lands.
+            double run = (stage.test.hole + chassis.width()) / 2.0 * Math.sqrt(2) + 0.6;
+            double back = Math.ceil(run / drive.speed) * drive.speed;
+            if (ticks == 0 || ticks == SPEED_UP_TICKS) {
+                stage.place(
+                        stage.middle
+                                .subtract(drive.way.scale(back - lands))
+                                .add(drive.way.z * aside, 0, -drive.way.x * aside),
+                        drive.yaw,
+                        drive.keys);
+            }
+            Vec3 off = stage.pod().position().subtract(stage.middle);
+            inTheClear |= Math.abs(off.x) < room && Math.abs(off.z) < room;
+            boolean in = falls ? off.y < -0.5 : !stage.level();
+            ticks++;
+            if (!in && off.dot(drive.way) < run) {
+                stage.check(ticks < CROSSING_TICKS, "the crossing %s never ended".formatted(drive));
                 return false;
             }
-            boolean in = falls ? stage.pod().getY() < FLOOR - 0.5 : !stage.level();
-            if (!in && stage.pod().position().subtract(start).dot(drive.way) < 2 * run) {
-                stage.check(++ticks < CROSSING_TICKS, "the crossing %s, phase %s, never ended".formatted(drive, phase));
-                return false;
-            }
+            String line = "%s landing %s, %s aside".formatted(drive, lands, aside);
+            stage.check(
+                    falls || in || inTheClear, "no tick found the pod over the hole, so this proves nothing: " + line);
             fell += in ? 1 : 0;
             if (in != falls) {
-                odd.add(drive + " from phase " + phase + ", " + aside + " aside");
+                odd.add(line);
             }
-            start = null;
             ticks = 0;
+            inTheClear = false;
             trial++;
             return false;
         }
@@ -416,22 +444,32 @@ public class PodOverShaftTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodNobodyDrivesStaysOverItsShaft(GameTestHelper helper) {
         List<Case> cases = new ArrayList<>();
-        cases.add(stays("its pilot gets out", stage -> stage.pilot.player().stopRiding()));
-        cases.add(stays("it runs dry with W held", stage -> {
+        for (Chassis chassis : Chassis.drawn()) {
+            cases.add(stays(chassis, "its pilot gets out of a " + chassis.id(), stage -> {
+                stage.pilot.player().stopRiding();
+                BlockPos under = stage.pilot.player().blockPosition().below();
+                stage.check(
+                        stage.pilot.player().getY() == FLOOR
+                                && !stage.level.getBlockState(under).isAir(),
+                        "the pilot should step out onto the floor, not into the shaft, and stands at "
+                                + stage.pilot.player().position());
+            }));
+        }
+        cases.add(stays(Chassis.MOLE, "it runs dry with W held", stage -> {
             stage.pod().setFuel(0f);
             stage.pod().setStranded(true);
             stage.pilot.setInput(FORWARD);
         }));
-        cases.add(stays("it runs dry with sprint held", stage -> {
+        cases.add(stays(Chassis.MOLE, "it runs dry with sprint held", stage -> {
             stage.pod().setFuel(0f);
             stage.pod().setStranded(true);
             stage.pilot.setInput(SPRINT);
         }));
-        cases.add(stays("it is wrecked", stage -> {
+        cases.add(stays(Chassis.MOLE, "it is wrecked", stage -> {
             stage.pod().setHull(0f);
             stage.check(Wrecks.isWreck(stage.pod()), "a pod with no hull should be a wreck");
         }));
-        cases.add(stays("it is saved and loaded", stage -> {
+        cases.add(stays(Chassis.MOLE, "it is saved and loaded", stage -> {
             stage.pilot.player().stopRiding();
             TagValueOutput saved =
                     TagValueOutput.createWithContext(ProblemReporter.DISCARDING, stage.level.registryAccess());
@@ -456,12 +494,17 @@ public class PodOverShaftTest {
             stage.pod().setPos(stage.pod().position().add(0, 0, 0.03));
             return stage.pod().getZ() > stage.middle.z + 3;
         }));
-        run(helper, 50, cases);
+        run(helper, 47, cases);
     }
 
-    private static Case stays(String what, Consumer<Stage> happens) {
+    private static Case stays(Chassis chassis, String what, Consumer<Stage> happens) {
         return new Case(
-                "a pod over the hole as " + what, Chassis.MOLE, 2, DEPTH, Walls.NONE, new Resting(0, (stage, ticks) -> {
+                "a pod over the hole as " + what,
+                chassis,
+                chassis.boreWidth(),
+                DEPTH,
+                Walls.NONE,
+                new Resting(0, (stage, ticks) -> {
                     if (ticks == 5) {
                         happens.accept(stage);
                     }
@@ -535,5 +578,67 @@ public class PodOverShaftTest {
                     return down;
                 })));
         run(helper, 60, cases);
+    }
+
+    /** The cue: at rest over a shaft, in the clear or on its lip, the pilot is told the keys until they use them. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPilotAtRestOverTheirShaftIsToldHowToGoDown(GameTestHelper helper) {
+        List<Case> cases = new ArrayList<>();
+        cases.add(told("in the clear", 0, DEPTH, 0f, CUE));
+        cases.add(told("on the lip", 0.3, DEPTH, 0f, CUE));
+        cases.add(told("in a pod too heavy to brake", 0, DEPTH, 95f, CUE_HEAVY));
+        cases.add(told("over a dip one block deep", 0, 1, 0f, null));
+        cases.add(told("on firm ground", 0, 0, 0f, null));
+        Crossings across = new Crossings(false, Drive.CRUISE, Drive.REVERSE);
+        cases.add(new Case("told nothing on the way across", Chassis.MOLE, 2, DEPTH, Walls.NONE, stage -> {
+            boolean done = across.tick(stage);
+            // The mock hears a tick late; the last crossing ends well past the hole.
+            stage.check(heard(stage).isEmpty(), "a pilot who drives across should be told nothing: " + heard(stage));
+            return done;
+        }));
+        run(helper, 40, cases);
+    }
+
+    private static Case told(String where, double shortOf, int depth, float mass, @Nullable String key) {
+        int[] before = {0};
+        return new Case(
+                "a pilot at rest " + where, Chassis.MOLE, 2, depth, Walls.NONE, new Resting(shortOf, (stage, ticks) -> {
+                    if (ticks == 1) {
+                        stage.check(heard(stage).isEmpty(), "told while the pod backed up: " + heard(stage));
+                        stage.pod().setCargoMass(mass);
+                    }
+                    if (ticks < CUE_TICKS) {
+                        return false;
+                    }
+                    if (ticks == CUE_TICKS) {
+                        List<String> lines = heard(stage);
+                        stage.check(
+                                key == null
+                                        ? lines.isEmpty()
+                                        : lines.size() >= 2 && lines.stream().allMatch(key::equals),
+                                "the pilot should have been told " + key + " again and again, heard " + lines);
+                        stage.pilot.setInput(SPRINT);
+                        before[0] = lines.size();
+                        return false;
+                    }
+                    // The mock hears a tick late, so a line of the last tick at rest may still come.
+                    if (ticks == CUE_TICKS + 2) {
+                        before[0] = heard(stage).size();
+                    }
+                    stage.check(
+                            ticks <= CUE_TICKS + 2 || heard(stage).size() == before[0],
+                            "nothing more should be said once sprint is held: " + heard(stage));
+                    return ticks > 2 * CUE_TICKS;
+                }));
+    }
+
+    /** The cue's lines the pilot has been sent so far, by their keys. */
+    private static List<String> heard(Stage stage) {
+        return stage.pilot.actionBarMessages().stream()
+                .map(Component::getContents)
+                .filter(TranslatableContents.class::isInstance)
+                .map(line -> ((TranslatableContents) line).getKey())
+                .filter(key -> key.startsWith(CUE))
+                .toList();
     }
 }

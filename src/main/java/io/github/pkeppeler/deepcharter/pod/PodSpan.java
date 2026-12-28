@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -20,6 +22,12 @@ final class PodSpan {
 
     private static final double HAIR = 1e-5;
 
+    /** Ticks between two lines of the cue, as the drill's own refusals have. */
+    private static final int LINE_TICKS = 40;
+
+    /** Rows a hole has to be open for the cue to call it a shaft. */
+    private static final int SHAFT_ROWS = 2;
+
     private PodSpan() {}
 
     /**
@@ -33,6 +41,42 @@ final class PodSpan {
                 && rolledOn(pod)
                 && spans(pod)
                 && !PodDrill.asksDown(pod, input);
+    }
+
+    /**
+     * Tells the pilot of a powered pod at rest over a shaft of its own size, now and then while it stands there, that
+     * sprint takes it down, and that the rotor brakes the fall if it can. The pod may stand in the clear or on the
+     * shaft's lip: sprint takes it down from either. Quiet while the pilot asks the pod for anything, and where the
+     * keys would not take it down.
+     */
+    static void cue(PodEntity pod, ServerPlayer pilot, PodLoad load) {
+        if (pod.tickCount % LINE_TICKS != 0
+                || !pod.onGround()
+                || pod.noPhysics
+                || !PodBrace.idle(pilot.getLastClientInput())
+                || !overShaft(pod)
+                || PodDrill.refusesKeys(pod)) {
+            return;
+        }
+        Component down = Component.keybind("key.sprint");
+        pilot.sendOverlayMessage(
+                load.cannotBrake()
+                        ? Component.translatable("deepcharter.pod.over_shaft_heavy", down)
+                        : Component.translatable("deepcharter.pod.over_shaft", down, Component.keybind("key.jump")));
+    }
+
+    /** Whether the pod's whole footprint is open for {@link #SHAFT_ROWS} rows down, in a hole of its own size. */
+    private static boolean overShaft(PodEntity pod) {
+        PodFootprint foot = PodFootprint.of(pod);
+        double feet = pod.getBoundingBox().minY;
+        AABB rows = new AABB(
+                foot.lowX(),
+                feet - SHAFT_ROWS,
+                foot.lowZ(),
+                foot.lowX() + foot.width(),
+                feet,
+                foot.lowZ() + foot.width());
+        return open(pod, rows.deflate(HAIR)) && spans(pod);
     }
 
     /**

@@ -149,6 +149,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A tool test that reads `docs/` or a `.md` file holds that path as a literal in its own code, or the pre-push hook can leave it out of a push of prose ([ADR 0257](../../../docs/adr/0257-the-pre-push-hook-leaves-out-a-tool-test-only-when-a-change-of-prose-cannot-reach-it.md)).
 - A generator's test states its expected numbers itself; it does not import the constant it checks.
 - `ScannerFrameTimeClientTest` (#537) is a measurement, not a regression guard and not a pass line (it asserts only that the panel is drawn): it logs `[scanner-frame]` lines, the CPU milliseconds of one frame's render-state extraction (the HUD with its scanner panel) at the top scanner tier on a full-rock area, with no scanner, with one, and with the HUD hidden as a control. It unpaces the client (no vsync, no frame limit) and restores both. Do not time a client tick (it waits for the 20 ticks a second) or `renderFrame` (it returns at once in a test, drawing nothing).
+- A test that sweeps phases or offsets to hit a window derives them from the window and asserts that each sweep hit it.
 - A visual-legibility test measures at the on-screen cell size of the smallest shipped window, not at the unscaled tile.
 - A test that restates a registry (a hand-copied list of names) is not a test; read the registry.
 - A render-path feature with its own update loop (`FloodlightBeams`) needs a client GameTest driving it, not only an evidence scenario.

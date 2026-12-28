@@ -3936,13 +3936,13 @@ Neighbouring zones are at least 40 apart in tint (of 441); on the scanner the te
 | is in the air: in a fall, a hover, or a climb out of the shaft | meets no new floor |
 | is on a tow cable | goes where the cable and its weight take it, as before |
 
-A trench as wide as the bore counts by its narrow side, so a pod rolls across it and along it. A limp pod at a colony whose repair station works stays put on sprint, because the drill refuses it there first ([Solid fuel](#solid-fuel-1280-a)).
+A trench as wide as the bore counts by its narrow side, so a pod rolls across it and along it. A limp pod, the tug too, stays put on sprint at a colony whose repair station works: the drill refuses it there and says why ([Solid fuel](#solid-fuel-1280-a)).
 
 **Why it rolls over and does not fall.** A fall the pilot did not ask for costs hull and a climb; a crossing that surprises them costs one key. Everything is the server's (`PodSpan`), so the client draws a pod that drives on level ground.
 
-**Knobs.** None: the hole's limit is the chassis's bore.
+**Knobs.** The hole's limit is the chassis's bore. `PodSpan`: `LINE_TICKS` (40), `SHAFT_ROWS` (2).
 
-**Open question.** Nothing in the cockpit tells a pilot on the shaft that sprint takes them down; the controls line "drills down" is the nearest. The smallest cue is one chat line, the first time a pilot stops on their own shaft.
+**The cue.** While a pod rests over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar, every two seconds: "Over a shaft: hold Left Control to go down, Space brakes". The keys are the pilot's own. An overloaded pod reads "Too heavy to brake" in place of the brake. The later starts send a lone pilot to exactly such a shaft with no key named. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, or over a dip one block deep.
 
 ## Pod sprint (#1276, #1594, A)
 
