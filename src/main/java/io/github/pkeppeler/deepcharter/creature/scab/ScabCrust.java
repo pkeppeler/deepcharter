@@ -59,7 +59,8 @@ public final class ScabCrust {
                     .lightLevel(state -> state.getValue(ScabCrustBlock.FRESH)
                             ? ScabTuning.DEFAULT.crust().light()
                             : 0)
-                    .pushReaction(PushReaction.POPPED)
+                    // A piston that pops a block tells it nothing, and a plug's lava would be gone.
+                    .pushReaction(PushReaction.IMMOVEABLE)
                     .noLootTable()));
 
     /** Why a row stays open. */
@@ -125,13 +126,23 @@ public final class ScabCrust {
     }
 
     /**
-     * Why {@code row} may not close for the sake of {@code pod}, whose bore it is: it would be a row too many on its
-     * way home, or its tank would not last. Wherever the pod is by now, in a tunnel off the shaft too, so every shut
-     * row in line with it or with anything it has just bored counts. After a restart only those over it do ({@link
-     * #refusal}), and nothing closes until it bores again.
+     * Why {@code row} may not close for the sake of {@code pod}: it would be a row too many on its way home, or its
+     * tank would not last. The one question for every pod that may have to come up through the row, whoever's it is and
+     * with anybody in it or not: {@link #pods} asks it of each near the row, and the Scabs of the pod they came for,
+     * wherever that is. Shut rows are counted from what the Scabs remember and from the blocks, and the larger number
+     * holds: after a restart they remember nothing.
      */
     public static Optional<Refusal> wayHome(ServerLevel level, PodEntity pod, FreshBores.Row row) {
         ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
+        int rows = Math.max(remembered(level, pod, row), standing(level, pod, row)) + 1;
+        if (rows > tuning.mostClosed()) {
+            return Optional.of(Refusal.ENOUGH);
+        }
+        return lastsHome(level, pod, row, rows) ? Optional.empty() : Optional.of(Refusal.TANK);
+    }
+
+    /** The shut rows but {@code row} that the Scabs laid near {@code pod} or near anything it has just bored. */
+    private static int remembered(ServerLevel level, PodEntity pod, FreshBores.Row row) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         Map<List<BlockPos>, FreshBores.Row> closed = CLOSED.getOrDefault(level.dimension(), new HashMap<>());
         // Ground that is not loaded keeps its crust.
@@ -142,22 +153,55 @@ public final class ScabCrust {
         List<BlockPos> been = new ArrayList<>(List.of(pod.blockPosition()));
         FreshBores.of(level, pod.getUUID())
                 .forEach(bored -> been.add(bored.cells().getFirst()));
-        long rows = closed.keySet().stream()
+        return (int) closed.keySet().stream()
                 .filter(cells -> !cells.equals(row.cells()))
-                .filter(cells -> been.stream().anyMatch(at -> isInLine(at, cells.getFirst())))
+                .filter(cells -> been.stream().anyMatch(at -> isNear(at, cells.getFirst())))
                 .count();
-        if (rows + 1 > tuning.mostClosed()) {
-            return Optional.of(Refusal.ENOUGH);
-        }
-        return lastsHome(level, pod, (int) rows + 1) ? Optional.empty() : Optional.of(Refusal.TANK);
     }
 
-    /** Whether {@code shut} lies in a shaft that goes by {@code at}, or in a tunnel from its side. */
-    private static boolean isInLine(BlockPos at, BlockPos shut) {
+    /** The rows but {@code row} with crust in them, by the blocks: along {@code row}'s bore, and in the pod's own. */
+    private static int standing(ServerLevel level, PodEntity pod, FreshBores.Row row) {
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        Direction.Axis axis = row.axis();
+        int far = ScabTuning.DEFAULT.place().boreBlocks();
+        int at = Mth.floor(pod.getBoundingBox().getCenter().get(axis));
+        int step = row.at() >= at ? 1 : -1;
+        int rows = 0;
+        for (int n = 0; n <= far; n++) {
+            int by = at + n * step - row.at();
+            if (by != 0
+                    && row.cells().stream()
+                            .anyMatch(cell -> blocks.getBlockState(cell.relative(axis, by))
+                                    .is(BLOCK))) {
+                rows++;
+            }
+        }
+        boolean inBore = aside(pod.getBoundingBox(), row) == 0;
+        return rows + (inBore ? 0 : ScabLid.over(pod).map(ScabLid::rows).orElse(0));
+    }
+
+    private static boolean isNear(BlockPos at, BlockPos shut) {
         ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
-        return Math.abs(at.getX() - shut.getX()) <= tuning.inLine()
-                && Math.abs(at.getZ() - shut.getZ()) <= tuning.inLine()
+        return Math.abs(at.getX() - shut.getX()) <= tuning.sameBore()
+                && Math.abs(at.getZ() - shut.getZ()) <= tuning.sameBore()
                 && Math.abs(at.getY() - shut.getY()) <= tuning.boreBlocks();
+    }
+
+    /** Blocks from {@code hull} to the bore that {@code row} is in, across it: 0 for a pod in that bore. */
+    private static double aside(AABB hull, FreshBores.Row row) {
+        AABB box = boxOf(row);
+        double sum = 0;
+        for (Direction.Axis axis : Direction.Axis.values()) {
+            if (axis != row.axis()) {
+                double off = Math.max(0, Math.max(box.min(axis) - hull.max(axis), hull.min(axis) - box.max(axis)));
+                sum += off * off;
+            }
+        }
+        return Math.sqrt(sum);
+    }
+
+    private static AABB boxOf(FreshBores.Row row) {
+        return AABB.encapsulatingFullBlocks(row.cells().getFirst(), row.cells().getLast());
     }
 
     /** Whether there is a cell of {@code row} left to lay, and nothing against it. */
@@ -266,10 +310,11 @@ public final class ScabCrust {
     }
 
     private static List<PodEntity> podsNear(ServerLevel level, AABB box) {
+        ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
         // entity-query: a pod whose chunk is not loaded has nobody at its controls, and crust crumbles
         return level.getEntities(
                 EntityTypeTest.forClass(PodEntity.class),
-                box.inflate(ScabTuning.DEFAULT.place().sameBore()),
+                box.inflate(tuning.sameBore(), tuning.boreBlocks(), tuning.sameBore()),
                 one -> true);
     }
 
@@ -311,76 +356,54 @@ public final class ScabCrust {
     }
 
     /**
-     * The pods of the row's own bore, and the cables of any near. Behind a pod it keeps {@code overPod} off. Between
-     * two it keeps {@code betweenPods} off each.
+     * What the pods near {@code row} have against it, crewed or parked. Every one that is not over a shaft's row may
+     * have to come up through it, by a tunnel off the shaft too, and is asked {@link #wayHome}. Of one side a row keeps
+     * {@code overPod} off the nearest; with pods on both sides it keeps {@code betweenPods} off each. A tug goes down
+     * to a wreck and has to come back with it, so while one is near nothing closes.
      */
     private static Optional<Refusal> pods(ServerLevel level, FreshBores.Row row, AABB box) {
         ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
-        double nearestUnder = Double.MAX_VALUE;
-        double nearestOver = Double.MAX_VALUE;
-        List<PodEntity> inBores = new ArrayList<>();
+        double under = Double.MAX_VALUE;
+        double over = Double.MAX_VALUE;
+        List<PodEntity> below = new ArrayList<>();
         for (PodEntity pod : podsNear(level, box)) {
             if (isTowedThrough(pod, box)) {
                 return Optional.of(Refusal.TOW_LINE);
             }
-            AABB hull = pod.getBoundingBox();
-            boolean inBore = true;
-            for (Direction.Axis axis : Direction.Axis.values()) {
-                inBore &= axis == row.axis() || (hull.min(axis) < box.max(axis) && hull.max(axis) > box.min(axis));
+            if (pod.chassis().isTug()) {
+                return Optional.of(Refusal.POD);
             }
-            if (inBore) {
-                inBores.add(pod);
-                double under = box.min(row.axis()) - hull.max(row.axis());
-                if (under > 0) {
-                    nearestUnder = Math.min(nearestUnder, under);
-                } else {
-                    nearestOver = Math.min(nearestOver, hull.min(row.axis()) - box.max(row.axis()));
-                }
+            AABB hull = pod.getBoundingBox();
+            double along = Math.max(
+                    0,
+                    Math.max(box.min(row.axis()) - hull.max(row.axis()), hull.min(row.axis()) - box.max(row.axis())));
+            double off = Math.hypot(along, aside(hull, row));
+            boolean isOver = hull.getCenter().get(row.axis()) > box.getCenter().get(row.axis());
+            if (isOver) {
+                over = Math.min(over, off);
+            } else {
+                under = Math.min(under, off);
+            }
+            // Nobody goes home down a shaft. In a tunnel either way may be the way home.
+            if (!isOver || row.axis() != Direction.Axis.Y) {
+                below.add(pod);
             }
         }
-        boolean between = nearestUnder < Double.MAX_VALUE && nearestOver < Double.MAX_VALUE;
-        int least = between ? tuning.betweenPods() : tuning.overPod();
-        if (Math.min(nearestUnder, nearestOver) < least) {
+        boolean between = under < Double.MAX_VALUE && over < Double.MAX_VALUE;
+        if (Math.min(under, over) < (between ? tuning.betweenPods() : tuning.overPod())) {
             return Optional.of(Refusal.POD);
         }
-        for (PodEntity pod : inBores) {
-            int closed = closedRows(level, row, pod.getBoundingBox());
-            if (closed > tuning.mostClosed()) {
-                return Optional.of(Refusal.ENOUGH);
-            }
-            if (!lastsHome(level, pod, closed)) {
-                return Optional.of(Refusal.TANK);
-            }
-        }
-        return Optional.empty();
+        return below.stream().flatMap(pod -> wayHome(level, pod, row).stream()).findFirst();
     }
 
     /**
-     * The rows between {@code hull} and the end of its bore on {@code row}'s side that hold any crust, whoever laid it,
-     * with {@code row} itself among them.
+     * Whether {@code pod} still gets out of the layer, up to where an outpost can stand, with {@code rows} on its way:
+     * the drive to the bore that {@code row} is in, the push through each, and the climb.
      */
-    private static int closedRows(ServerLevel level, FreshBores.Row row, AABB hull) {
-        LoadedBlocks blocks = new LoadedBlocks(level);
-        Direction.Axis axis = row.axis();
-        int step = row.at() + 0.5 > hull.getCenter().get(axis) ? 1 : -1;
-        int start = Mth.floor(hull.getCenter().get(axis));
-        int closed = 0;
-        for (int n = 0; n <= ScabTuning.DEFAULT.place().boreBlocks(); n++) {
-            int by = start + n * step - row.at();
-            if (by == 0
-                    || row.cells().stream()
-                            .anyMatch(cell -> blocks.getBlockState(cell.relative(axis, by))
-                                    .is(BLOCK))) {
-                closed++;
-            }
-        }
-        return closed;
-    }
-
-    /** Whether {@code pod} still gets out of the layer, up to where an outpost can stand, with {@code rows} over it. */
-    private static boolean lastsHome(ServerLevel level, PodEntity pod, int rows) {
+    private static boolean lastsHome(ServerLevel level, PodEntity pod, FreshBores.Row row, int rows) {
+        double drive = aside(pod.getBoundingBox(), row);
         return LayerChain.layerAt(level, pod.getBlockY())
-                .map(band -> PodCrustPush.tankLasts(pod, rows, band.maxY() + 1 - pod.getY()))
+                .map(band -> PodCrustPush.tankLasts(pod, rows, drive, band.maxY() + 1 - pod.getY()))
                 .orElse(false);
     }
 

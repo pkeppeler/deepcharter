@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pod.ChargeSite;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodCrustPush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -67,6 +68,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -77,7 +79,9 @@ public class ScabCrustTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final int X = 36200;
     private static final int Z = 36200;
-    private static final int STEP = 48;
+    /** Farther than a pod counts for a row. */
+    private static final int STEP = 96;
+
     private static final int WIDTH = 4;
     private static final int DEEP = 30;
     /** The row most checks ask about, over the floor of the shaft. */
@@ -562,6 +566,104 @@ public class ScabCrustTest {
                         }));
     }
 
+    /** Whoever may have to come up through a row is asked, crewed or parked, in the shaft or off it. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void everyPodBelowKeepsItsWayUp(GameTestHelper helper) {
+        shaft(helper, 19, (level, shaft) -> {
+            RoomCarver.carve(level, shaft.offset(4, 0, 0), shaft.offset(6, 2, 3), Blocks.AIR.defaultBlockState());
+            RoomCarver.carve(level, shaft.offset(-3, 0, 0), shaft.offset(-1, 2, 3), Blocks.AIR.defaultBlockState());
+            Row row = row(level, shaft, ROW);
+            PodEntity drawn = pod(level, PodRegistry.HAULER, shaft, ROW + 13);
+            with(level, drawn, () -> {
+                expectOpen(helper, level, row, "the pod they came for over it, alone");
+                // Two pods in one shaft, and one parked and empty.
+                expectKept(helper, level, row, shaft, new Vec3(2, 0, 2), Refusal.TANK, "a pod under it");
+                // A branch to each side.
+                expectKept(helper, level, row, shaft, new Vec3(6, 0, 2), Refusal.TANK, "a pod in the east branch");
+                expectKept(helper, level, row, shaft, new Vec3(-2, 0, 2), Refusal.TANK, "a pod in the west branch");
+                // Another shaft: they cannot tell it from a branch.
+                expectKept(helper, level, row, shaft, new Vec3(30, 0, 2), Refusal.TANK, "a pod in a shaft beside it");
+                // A tug on its way down to a wreck, far over the row.
+                drawn.setPos(shaft.getX() + 2, shaft.getY() + 100, shaft.getZ() + 2);
+                PodEntity tug = pod(level, PodRegistry.TUG, shaft, 60);
+                with(level, tug, () -> expectRefused(helper, level, row, Refusal.POD, "a tug over it"));
+            });
+            helper.succeed();
+        });
+    }
+
+    /** On a full tank the Mole at {@code at} has nothing against {@code row}; on next to none, and on none, it has. */
+    private static void expectKept(
+            GameTestHelper helper, ServerLevel level, Row row, BlockPos shaft, Vec3 at, Refusal why, String what) {
+        PodEntity mole = pod(level, PodRegistry.POD, shaft, 0);
+        mole.setPos(Vec3.atLowerCornerOf(shaft).add(at));
+        with(level, mole, () -> {
+            expectOpen(helper, level, row, what + " on a full tank");
+            for (float fuel : new float[] {0.5f, 0f}) {
+                mole.setFuel(fuel);
+                expectRefused(helper, level, row, why, what + " on " + fuel + "%");
+            }
+        });
+    }
+
+    /** A pod in a branch is one of the two that a row keeps farther off, too. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aPodInABranchCountsForBetweenTwo(GameTestHelper helper) {
+        shaft(helper, 20, (level, shaft) -> {
+            RoomCarver.carve(level, shaft.offset(4, 0, 0), shaft.offset(6, 2, 3), Blocks.AIR.defaultBlockState());
+            Row row = row(level, shaft, 10);
+            PodEntity mole = pod(level, PodRegistry.POD, shaft, 0);
+            mole.setPos(shaft.getX() + 6, shaft.getY(), shaft.getZ() + 2);
+            with(level, mole, () -> {
+                expectOpen(helper, level, row, "one pod in a branch");
+                with(level, pod(level, PodRegistry.HAULER, shaft, 29), () -> {
+                    expectRefused(helper, level, row, Refusal.POD, "7 over one and 18 under the other");
+                    expectOpen(helper, level, row(level, shaft, 16), "12 or more off both");
+                });
+            });
+            helper.succeed();
+        });
+    }
+
+    /** Rows that nobody remembers, as after a restart, are counted from the blocks: in the shaft and in the branch. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void oldRowsCountAfterARestart(GameTestHelper helper) {
+        shaft(helper, 21, (level, shaft) -> {
+            RoomCarver.carve(level, shaft.offset(4, 0, 0), shaft.offset(8, 3, 3), Blocks.AIR.defaultBlockState());
+            PodEntity pod = pod(level, PodRegistry.HAULER, shaft, 0);
+            pod.setPos(shaft.getX() + 7, shaft.getY(), shaft.getZ() + 2);
+            Row next = row(level, shaft, ROW);
+            for (int n = 0; n < 3; n++) {
+                close(level, row(level, shaft, ROW + 1 + n));
+            }
+            close(level, tunnel(level, shaft, 4));
+            expectWayHome(helper, level, pod, next, Optional.empty(), "four old rows");
+            close(level, row(level, shaft, ROW + 4));
+            expectWayHome(helper, level, pod, next, Optional.of(Refusal.ENOUGH), "five old rows");
+            helper.succeed();
+        });
+    }
+
+    /** The drive back to the shaft is part of the way home. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void theDriveToTheShaftCounts(GameTestHelper helper) {
+        shaft(helper, 22, (level, shaft) -> {
+            PodEntity mole = pod(level, PodRegistry.POD, shaft, 0);
+            double climb = CampaignBands.LAYER_6.maxY() + 1 - mole.getY();
+            float fuel = 0;
+            mole.setFuel(fuel);
+            while (!PodCrustPush.tankLasts(mole, 1, 0, climb)) {
+                fuel += 0.05f;
+                mole.setFuel(fuel);
+            }
+            Row row = row(level, shaft, ROW);
+            expectWayHome(helper, level, mole, row, Optional.empty(), "just enough at the foot of the shaft");
+            mole.setPos(shaft.getX() + 40, shaft.getY(), shaft.getZ() + 2);
+            expectWayHome(helper, level, mole, row, Optional.of(Refusal.TANK), "the same 38 blocks off");
+            helper.succeed();
+        });
+    }
+
     /** A pod that is off in a tunnel by now still has to come home this way, on what is in its tank. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aPodInASideTunnelCountsToo(GameTestHelper helper) {
@@ -573,7 +675,7 @@ public class ScabCrustTest {
                 Row row = row(level, shaft, ROW);
                 expectWayHome(helper, level, mole, row, Optional.empty(), "a full tank");
                 mole.setFuel(0.5f);
-                expect(helper, ScabCrust.refusal(level, row).isEmpty(), "the pod is not off the shaft");
+                expectRefused(helper, level, row, Refusal.TANK, "the pod in the tunnel");
                 expectWayHome(helper, level, mole, row, Optional.of(Refusal.TANK), "0.5% in the tank");
             });
             helper.succeed();
@@ -763,6 +865,10 @@ public class ScabCrustTest {
         float each = crust.getDestroyProgress(person.player(), helper.getLevel(), helper.absolutePos(BlockPos.ZERO));
         expect(helper, each > 0f && 1f / each <= 80, "a bare hand takes %s ticks", 1f / each);
         expect(helper, !crust.requiresCorrectToolForDrops(), "crust asks for a tool");
+        expect(
+                helper,
+                crust.getPistonPushReaction() == PushReaction.IMMOVEABLE,
+                "a piston moves crust, and what a plug holds back with it");
         expect(helper, crust.is(HazardBlocks.BLASTABLE), "a blast leaves crust");
         expect(helper, !crust.is(HazardBlocks.NATURAL_ROCK), "crust counts as rock, which no hand digs down there");
         helper.succeed();

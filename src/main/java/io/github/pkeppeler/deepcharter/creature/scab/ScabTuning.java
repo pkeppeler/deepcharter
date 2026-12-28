@@ -40,11 +40,10 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      * @param mostRows    bored rows remembered for one pod
      * @param overPod     blocks from a pod to the nearest row that may close behind it
      * @param betweenPods blocks from each of two pods in one bore to a row between them
-     * @param sameBore    blocks along a bore within which two pods are in the same one
+     * @param sameBore    blocks to the side of a row within which a pod may have to come home through it
      * @param holdReach   a row with lining this near any of its cells, in each direction (a cube), stays open
      * @param mostClosed  rows that may lie closed over one pod at a time, whoever laid them
      * @param boreBlocks  blocks along a bore in which they are counted: more than a drill bores while crust lasts
-     * @param inLine      blocks to the side of a bore within which a shut row is on the way home from it
      */
     public record Place(
             int boreTicks,
@@ -54,8 +53,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
             int sameBore,
             int holdReach,
             int mostClosed,
-            int boreBlocks,
-            int inLine) {}
+            int boreBlocks) {}
 
     /**
      * What brings a pair, and how it works.
@@ -109,7 +107,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
     public static final ScabTuning DEFAULT = new ScabTuning(
             new Crust(400, 3600, 1.5f, 7, 1f),
             new Push(30, 40, 2f, 5, 0.03f, 0.05f),
-            new Place(6000, 600, 4, 12, 64, 2, 5, 128, 8),
+            new Place(6000, 600, 4, 12, 64, 2, 5, 128),
             new Draw(240, 0.5f, 0.75f, 100, 100, 400, 2, 6, 22, 4, 96, 3000, 0.1, 10, 900, 5, 8f, 1f));
 
     public ScabTuning {

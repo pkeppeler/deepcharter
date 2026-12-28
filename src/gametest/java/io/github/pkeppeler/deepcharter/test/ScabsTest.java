@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.scab.FreshBores;
 import io.github.pkeppeler.deepcharter.creature.scab.Scab;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabWords;
 import io.github.pkeppeler.deepcharter.creature.scab.Scabs;
@@ -44,6 +45,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -63,11 +65,14 @@ public class ScabsTest {
 
     private static final String CROWD = "deepcharter-test:scabs_crowd";
 
+    private static final String HOME = "deepcharter-test:scabs_home";
+    private static final String HOMEWARD = "deepcharter-test:scabs_homeward";
+
     private static final String LEAKS = "deepcharter-test:scabs_leak";
 
     private static final int X = 36194;
     private static final int Z = 36270;
-    private static final int STEP = 48;
+    private static final int STEP = 96;
     /** The hall's floor: a pod stands on it. */
     private static final int FLOOR = CampaignBands.LAYER_6.maxY() - 100;
 
@@ -551,6 +556,79 @@ public class ScabsTest {
             expect(helper, since < most + 60, "it is still there: %s", stage.state());
             return since >= DRAW.stayTicks() && !Scabs.outFor(stage.pod());
         });
+    }
+
+    /** What a pair tends does not cool, however long it stands there, and does once it is gone. */
+    @GameTest(environment = HOME, maxTicks = MAX_TICKS)
+    public void crustStaysHotWhileTheyTendIt(GameTestHelper helper) {
+        int cool = ScabTuning.DEFAULT.crust().coolTicks();
+        int[] at = {0, 0};
+        drill(helper, 20, true, (stage, ticks) -> {
+            BlockPos first = stage.shaft().below(DRAW.rows());
+            if (at[0] == 0) {
+                expect(helper, ticks < 1500, "no crust: %s", stage.state());
+                if (stage.level().getBlockState(first).is(ScabCrust.BLOCK)) {
+                    at[0] = ticks;
+                    // The row at the mouth has to wait, and the pair with it.
+                    Vec3 in = Vec3.atCenterOf(stage.shaft().offset(1, -1, 1));
+                    ItemEntity item = new ItemEntity(
+                            stage.level(), in.x, in.y, in.z, new ItemStack(Items.NETHERITE_INGOT), 0, 0, 0);
+                    item.setNoGravity(true);
+                    stage.level().addFreshEntity(item);
+                }
+                return false;
+            }
+            BlockState crust = stage.level().getBlockState(first);
+            expect(helper, crust.is(ScabCrust.BLOCK), "the crust is gone");
+            if (Scabs.outFor(stage.pod())) {
+                expect(helper, crust.getValue(ScabCrustBlock.FRESH), "it is cold after %s ticks", ticks - at[0]);
+                at[1] = ticks;
+                return false;
+            }
+            expect(helper, at[1] - at[0] > cool + 100, "they left after %s ticks", at[1] - at[0]);
+            expect(helper, ticks - at[1] <= cool + 5, "it is still hot %s ticks after they left", ticks - at[1]);
+            return !crust.getValue(ScabCrustBlock.FRESH);
+        });
+    }
+
+    /** Those on their way home hold their place in the level until they are gone. */
+    @GameTest(environment = HOMEWARD, maxTicks = MAX_TICKS)
+    public void thoseGoingHomeStillCount(GameTestHelper helper) {
+        List<Stage> stages = new ArrayList<>();
+        boolean[] sent = {false};
+        for (int n = 0; n < 4; n++) {
+            int number = n;
+            drill(helper, 21 + n, true, (stage, ticks) -> {
+                if (ticks == 0) {
+                    stages.add(stage);
+                }
+                if (number < 3 || stages.size() < 4) {
+                    return false;
+                }
+                long about = stages.stream()
+                        .distinct()
+                        .mapToLong(one -> one.scabs().size())
+                        .sum();
+                expect(helper, about <= DRAW.most(), "%s Scabs are about", about);
+                List<Stage> waiting =
+                        stages.stream().filter(one -> !Scabs.outFor(one.pod())).toList();
+                if (!sent[0] && ticks > 420) {
+                    expect(helper, waiting.size() == 1, "%s pods wait", waiting.size());
+                    stages.stream()
+                            .filter(one -> !waiting.contains(one))
+                            .forEach(one -> one.pilot().setInput(Input.EMPTY));
+                    stages.addFirst(waiting.getFirst());
+                    sent[0] = true;
+                    return false;
+                }
+                expect(helper, ticks < 1500, "the fourth pod drew none");
+                if (sent[0] && Scabs.outFor(stages.getFirst().pod())) {
+                    stages.stream().distinct().filter(one -> one != stage).forEach(ScabsTest::gone);
+                    return true;
+                }
+                return false;
+            });
+        }
     }
 
     /** Takes a pod, its pilot and its pair away in one tick. */

@@ -52,14 +52,14 @@ public final class PodCrustPush {
     }
 
     /**
-     * Whether {@code pod}'s tank lasts through {@code rows} cold rows and the climb of {@code blocks} after them, as it
-     * is laden now. A pod that cannot climb gets nowhere on any tank.
+     * Whether {@code pod}'s tank lasts through a level drive of {@code drive} blocks, {@code rows} cold rows and the
+     * climb of {@code blocks}, as it is laden now. A pod that cannot climb gets nowhere on any tank.
      */
-    public static boolean tankLasts(PodEntity pod, int rows, double blocks) {
+    public static boolean tankLasts(PodEntity pod, int rows, double drive, double blocks) {
         PodStats stats = PodStats.of(pod);
         float burn = EngineSoot.burnMultiplier(pod);
-        double pushed =
-                rows * ticksPerRow(pod, false) * PodFuel.drainPercentPerTick(stats, PodFuel.Activity.MOVING) * burn;
+        double ticks = drive / stats.horizontalSpeed() + rows * ticksPerRow(pod, false);
+        double pushed = ticks * PodFuel.drainPercentPerTick(stats, PodFuel.Activity.MOVING) * burn;
         double gravity = pod.gravityPull(PodTuning.DEFAULT.movement().gravity());
         OptionalDouble climb =
                 ReturnGauge.percentToClimb(stats, PodLoad.of(pod, stats).lift(), gravity, burn, blocks);
