@@ -972,6 +972,7 @@ final class TestSiteTable {
                 "stages only in deepcharter:campaign_full, a dimension of its own that the guards do not check";
         exempt("CampaignTerrainTest", ownDimension);
         exempt("ClaimFeaturesTest", ownDimension);
+        exempt("SharedSectionMapLightTest", ownDimension);
         exempt("TheClaimTest", ownDimension);
         exempt("ZoneFillHostsTest", ownDimension);
         exempt("ContinuityEventTest", "stages only in the Nether, which the guards do not check");

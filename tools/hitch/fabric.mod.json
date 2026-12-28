@@ -1,0 +1,9 @@
+{
+	"schemaVersion": 1,
+	"id": "deepcharter-hitch-probe",
+	"version": "1",
+	"name": "Deep Charter hitch probe",
+	"environment": "server",
+	"entrypoints": { "main": ["hitch.HitchProbe"] },
+	"depends": { "deepcharter": "*" }
+}
