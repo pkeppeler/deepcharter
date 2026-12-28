@@ -130,25 +130,33 @@ public final class Wrecks {
     }
 
     /**
+     * The stacks of one pilot that {@link #returnPack} gave out.
+     *
+     * @param recipient who has them now: the pilot, or the holder for a pilot who is away
+     * @param stacks    how many
+     */
+    public record Returned(UUID recipient, UUID pilot, int stacks) {}
+
+    /**
      * Server only: gives the pack back, which the hangar restore and the scrap do. Each stack goes to the player who
      * carried it, if they are online and alive. A stack whose pilot is offline, dead or gone goes to {@code holder}
      * (the Mole's owner) if they are online and alive; with neither it stays in the wreck. The hold is not
      * touched. Unreadable saved pack is left alone. Returns how many stacks each player was given.
      */
-    public static Map<UUID, Integer> returnPack(MinecraftServer server, PodEntity pod, Optional<UUID> holder) {
+    public static List<Returned> returnPack(MinecraftServer server, PodEntity pod, Optional<UUID> holder) {
         Optional<ServerPlayer> fallback = holder.flatMap(id -> livePlayer(server, id));
-        Map<ServerPlayer, List<ItemStack>> given = new LinkedHashMap<>();
+        Map<UUID, List<ItemStack>> byPilot = new LinkedHashMap<>();
         for (WreckPack.Entry entry :
                 takePack(pod, pilot -> recipient(server, pilot, fallback).isPresent())) {
-            given.computeIfAbsent(recipient(server, entry.pilot(), fallback).orElseThrow(), player -> new ArrayList<>())
-                    .add(entry.stack());
+            byPilot.computeIfAbsent(entry.pilot(), pilot -> new ArrayList<>()).add(entry.stack());
         }
-        Map<UUID, Integer> counts = new LinkedHashMap<>();
-        given.forEach((player, stacks) -> {
+        List<Returned> returned = new ArrayList<>();
+        byPilot.forEach((pilot, stacks) -> {
+            ServerPlayer player = recipient(server, pilot, fallback).orElseThrow();
             give(player, stacks);
-            counts.put(player.getUUID(), stacks.size());
+            returned.add(new Returned(player.getUUID(), pilot, stacks.size()));
         });
-        return counts;
+        return returned;
     }
 
     /** The players whose stacks the wreck's pack holds. Never throws. */

@@ -32,6 +32,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -86,6 +87,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -1128,13 +1130,15 @@ public class WriteOffTest {
     /**
      * Two pilots' packs in a wreck whose ground stays loaded, one pilot dead and one away as it is given up. Every look
      * is past the pass that tries a loaded wreck every second: the crew reads once that the pack waits, and each pilot
-     * gets their own, once (#2707).
+     * gets their own, once (#2707). Whoever paid to give it up is told of each as it goes home, by name, and at the
+     * next login when away (#2736).
      */
     @GameTest(maxTicks = 5 * FarChunks.AWAIT_BUDGET_TICKS)
     public void aLoadedWreckKeepsEachPilotsPackForThemAndSaysSoOnce(GameTestHelper helper) {
         FarWreck far = new FarWreck(helper, 171976, 171016);
         MockPlayer[] dead = {null};
         MockPlayer[] away = {null};
+        MockPlayer[] director = {null};
         long[] since = {0};
         far.kept(
                 pod -> {
@@ -1180,6 +1184,12 @@ public class WriteOffTest {
                                 () -> dead[0].player().getInventory().countItem(Items.EMERALD) == 5,
                                 () -> {
                                     expect(helper, far.isLoaded(), "the other pack still waits");
+                                    expect(
+                                            helper,
+                                            wentHome(far.director).equals(List.of("Dead Pilot")),
+                                            "who paid should be told of the dead pilot's pack once, heard %s",
+                                            wentHome(far.director));
+                                    far.director.leave();
                                     away[0] = MockPlayers.join(
                                             helper,
                                             "Gone Pilot",
@@ -1196,7 +1206,77 @@ public class WriteOffTest {
                                             && dead[0].player().getInventory().countItem(Items.GOLD_INGOT) == 0,
                                     "each pilot has their own pack once");
                             expect(helper, told(dead[0], "pack_waits") == 1, "the line is not said again");
-                        })));
+                            director[0] = MockPlayers.join(
+                                    helper, "Payer Again", far.director.player().getUUID());
+                        }),
+                        new Step(
+                                "the line for who paid, at the next login",
+                                () -> !wentHome(director[0]).isEmpty(),
+                                () -> expect(
+                                        helper,
+                                        wentHome(director[0]).equals(List.of("Gone Pilot")),
+                                        "who paid was away, and should read of that pilot once, heard %s",
+                                        wentHome(director[0])))));
+    }
+
+    /** The pilots {@code mock} was told had their pack go home, in order. */
+    private static List<Object> wentHome(MockPlayer mock) {
+        return mock.chatMessages().stream()
+                .map(Component::getContents)
+                .filter(TranslatableContents.class::isInstance)
+                .map(TranslatableContents.class::cast)
+                .filter(line -> line.getKey().equals("deepcharter.hangar.pack_went_home"))
+                .map(line -> line.getArgs()[0])
+                .toList();
+    }
+
+    /** What is owed of a pack survives a save and a load, and data of version 8 owes nothing (#2736). */
+    @GameTest
+    public void whoPaidAndWhatTheyAreOwedSurviveASave(GameTestHelper helper) {
+        CompoundTag saved = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, new HangarData())
+                        .getOrThrow())
+                .copy();
+        saved.putInt("version", 8);
+        saved.remove("payers");
+        saved.remove("owed_pack_notices");
+        HangarData older = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        expect(
+                helper,
+                older.isReadable()
+                        && older.state().payers().isEmpty()
+                        && older.state().owedPackNotices().isEmpty(),
+                "version 8 reads, with nobody owed a pack's line");
+        HangarData.State state = older.state();
+        CompoundTag owed = ((CompoundTag)
+                        HangarData.CODEC.encodeStart(NbtOps.INSTANCE, older).getOrThrow())
+                .copy();
+        expect(helper, owed.getIntOr("version", 0) == HangarData.VERSION, "it is written as the new version");
+        UUID id = UUID.randomUUID();
+        ListTag payers = new ListTag();
+        CompoundTag payer = new CompoundTag();
+        payer.putIntArray("pod", UUIDUtil.uuidToIntArray(UUID.randomUUID()));
+        payer.putIntArray("player", UUIDUtil.uuidToIntArray(id));
+        payers.add(payer);
+        owed.put("payers", payers);
+        ListTag notices = new ListTag();
+        CompoundTag notice = new CompoundTag();
+        notice.putIntArray("player", UUIDUtil.uuidToIntArray(id));
+        notice.putString("pilot", "Gone Pilot");
+        notice.putString("serial", "PROSPECTOR-0003");
+        notices.add(notice);
+        owed.put("owed_pack_notices", notices);
+        HangarData loaded = HangarData.CODEC.parse(NbtOps.INSTANCE, owed).getOrThrow();
+        CompoundTag again = (CompoundTag)
+                HangarData.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
+        expect(
+                helper,
+                again.getListOrEmpty("payers").equals(payers)
+                        && again.getListOrEmpty("owed_pack_notices").equals(notices),
+                "who paid and what they are owed should survive a save and a load, it reads %s, from %s",
+                again,
+                state);
+        helper.succeed();
     }
 
     /** On the floor of a test with a console, clear of every block: a mock joins with its head in the console. */

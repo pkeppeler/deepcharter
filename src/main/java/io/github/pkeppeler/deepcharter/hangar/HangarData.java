@@ -32,7 +32,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * every use of it throws, as for {@code ColonySite}. Callbacks go through {@link #readable}, which never throws.
  */
 public final class HangarData extends SavedData {
-    public static final int VERSION = 8;
+    public static final int VERSION = 9;
     private static final int FIRST_VERSION = 1;
     /** The version before the rescue tugs were recorded (#1627): it reads as no tug out. */
     private static final int SECOND_VERSION = 2;
@@ -46,6 +46,8 @@ public final class HangarData extends SavedData {
     private static final int SIXTH_VERSION = 6;
     /** The version before a tow home of an owner who was away was kept (#2276): it reads as none owed. */
     private static final int SEVENTH_VERSION = 7;
+    /** The version before whoever paid for a wreck was kept until its packs went home (#2736): it reads as none. */
+    private static final int EIGHTH_VERSION = 8;
 
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar");
 
@@ -120,6 +122,21 @@ public final class HangarData extends SavedData {
     }
 
     /**
+     * A pack that went home while the player who paid for its wreck was away, to be told at their next login.
+     *
+     * @param player who paid
+     * @param pilot  the name of the pilot whose pack it is
+     * @param serial the wreck's, empty if it has none on record
+     */
+    public record PackNotice(UUID player, String pilot, Optional<String> serial) {
+        private static final Codec<PackNotice> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.CODEC.fieldOf("player").forGetter(PackNotice::player),
+                        Codec.STRING.fieldOf("pilot").forGetter(PackNotice::pilot),
+                        Codec.STRING.optionalFieldOf("serial").forGetter(PackNotice::serial))
+                .apply(instance, PackNotice::new));
+    }
+
+    /**
      * A rescue tug a member bought that has not docked or been lost yet (#1627). A member may have any number (#2271).
      *
      * @param player the member who bought it
@@ -162,6 +179,10 @@ public final class HangarData extends SavedData {
      * @param tugs     the rescue tugs out, in the order they were bought. Absent before version 3 (none).
      * @param owedTowNotices the players whose Mole a tug brought to the bay while they were away, to be told at their
      *                 next login. Absent before version 8 (none).
+     * @param payers   who paid to give up each condemned wreck, told when a pilot's pack goes home from it. Absent
+     *                 before version 9 (none).
+     * @param owedPackNotices what the players who paid are still to be told of those packs. Absent before version 9
+     *                 (none).
      */
     public record State(
             Optional<UUID> derelict,
@@ -176,7 +197,9 @@ public final class HangarData extends SavedData {
             List<Writer> writers,
             List<UUID> reissued,
             List<UUID> owedMoveNotices,
-            List<UUID> owedTowNotices) {
+            List<UUID> owedTowNotices,
+            List<Writer> payers,
+            List<PackNotice> owedPackNotices) {
         private static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         UUIDUtil.CODEC.optionalFieldOf("derelict").forGetter(State::derelict),
                         CharterId.CODEC.optionalFieldOf("founder").forGetter(State::founder),
@@ -212,7 +235,15 @@ public final class HangarData extends SavedData {
                         UUIDUtil.CODEC
                                 .listOf()
                                 .optionalFieldOf("owed_tow_notices", List.of())
-                                .forGetter(State::owedTowNotices))
+                                .forGetter(State::owedTowNotices),
+                        Writer.CODEC
+                                .listOf()
+                                .optionalFieldOf("payers", List.of())
+                                .forGetter(State::payers),
+                        PackNotice.CODEC
+                                .listOf()
+                                .optionalFieldOf("owed_pack_notices", List.of())
+                                .forGetter(State::owedPackNotices))
                 .apply(instance, State::new));
         static final State EMPTY = new State(
                 Optional.empty(),
@@ -222,6 +253,8 @@ public final class HangarData extends SavedData {
                 List.of(),
                 List.of(),
                 false,
+                List.of(),
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -239,6 +272,8 @@ public final class HangarData extends SavedData {
             reissued = List.copyOf(reissued);
             owedMoveNotices = List.copyOf(owedMoveNotices);
             owedTowNotices = List.copyOf(owedTowNotices);
+            payers = List.copyOf(payers);
+            owedPackNotices = List.copyOf(owedPackNotices);
         }
 
         private State withOwedMoveNotices(List<UUID> now) {
@@ -255,7 +290,9 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     now,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
         private State withDerelict(UUID pod) {
@@ -272,7 +309,9 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
         private State withFounder(CharterId charter) {
@@ -289,7 +328,9 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
         private State withFounded() {
@@ -306,7 +347,9 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
         private State withHeld(List<Held> now) {
@@ -323,7 +366,9 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
         private State withMoles(List<Slot> now) {
@@ -340,7 +385,9 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
         private State withFoundingPlaceSettled() {
@@ -357,10 +404,12 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
-        private State withCondemned(List<UUID> now, List<Writer> by) {
+        private State withCondemned(List<UUID> now, List<Writer> by, List<Writer> paid) {
             return new State(
                     derelict,
                     founder,
@@ -374,7 +423,28 @@ public final class HangarData extends SavedData {
                     by,
                     reissued,
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    paid,
+                    owedPackNotices);
+        }
+
+        private State withOwedPackNotices(List<PackNotice> now) {
+            return new State(
+                    derelict,
+                    founder,
+                    founded,
+                    held,
+                    moles,
+                    condemned,
+                    legacyFoundingPlace,
+                    tugs,
+                    issued,
+                    writers,
+                    reissued,
+                    owedMoveNotices,
+                    owedTowNotices,
+                    payers,
+                    now);
         }
 
         private State withOwedTowNotices(List<UUID> now) {
@@ -391,7 +461,9 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     owedMoveNotices,
-                    now);
+                    now,
+                    payers,
+                    owedPackNotices);
         }
 
         private State withTugs(List<Tug> now) {
@@ -408,7 +480,9 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
         private State withIssued(List<UUID> now) {
@@ -425,7 +499,9 @@ public final class HangarData extends SavedData {
                     writers,
                     reissued,
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
         /** With {@code player} recorded as issued. */
@@ -435,13 +511,15 @@ public final class HangarData extends SavedData {
             return withIssued(List.copyOf(all));
         }
 
-        /** With the wreck {@code pod} condemned, written off by {@code writer}. */
-        private State condemning(UUID pod, Optional<UUID> writer) {
+        /** With the wreck {@code pod} condemned, written off by {@code writer} and paid for by {@code payer}. */
+        private State condemning(UUID pod, Optional<UUID> writer, Optional<UUID> payer) {
             List<UUID> wrecks = new ArrayList<>(condemned);
             wrecks.add(pod);
             List<Writer> by = new ArrayList<>(writers);
             writer.ifPresent(player -> by.add(new Writer(pod, player)));
-            return withCondemned(wrecks, by);
+            List<Writer> paid = new ArrayList<>(payers);
+            payer.ifPresent(player -> paid.add(new Writer(pod, player)));
+            return withCondemned(wrecks, by, paid);
         }
 
         /** With the place that {@code pod} holds free. */
@@ -467,7 +545,9 @@ public final class HangarData extends SavedData {
                     writers,
                     List.copyOf(all),
                     owedMoveNotices,
-                    owedTowNotices);
+                    owedTowNotices,
+                    payers,
+                    owedPackNotices);
         }
 
         /**
@@ -481,7 +561,7 @@ public final class HangarData extends SavedData {
                 if (slot.filed().isEmpty() || !slot.wrecked()) {
                     continue;
                 }
-                state = state.condemning(slot.pod(), Optional.of(slot.player()))
+                state = state.condemning(slot.pod(), Optional.of(slot.player()), Optional.empty())
                         .withoutPlaceOf(slot.pod())
                         .notIssuedTo(slot.player());
             }
@@ -517,6 +597,8 @@ public final class HangarData extends SavedData {
                     SIXTH_VERSION,
                     State.BODY,
                     SEVENTH_VERSION,
+                    State.BODY,
+                    EIGHTH_VERSION,
                     State.BODY));
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<HangarData> CODEC = VERSIONED_CODEC.xmap(HangarData::new, HangarData::versioned);
@@ -728,11 +810,11 @@ public final class HangarData extends SavedData {
     }
 
     /** Marks a written-off pod that was not loaded: it is destroyed when it loads. */
-    void condemn(UUID pod, Optional<UUID> writer) {
+    void condemn(UUID pod, Optional<UUID> writer, Optional<UUID> payer) {
         if (isCondemned(pod)) {
             return;
         }
-        change(old -> old.condemning(pod, writer));
+        change(old -> old.condemning(pod, writer, payer));
     }
 
     boolean isCondemned(UUID pod) {
@@ -747,6 +829,36 @@ public final class HangarData extends SavedData {
                 .findFirst();
     }
 
+    /** Who paid to give up the condemned wreck {@code pod}; empty for one condemned by an older build. */
+    Optional<UUID> payerOf(UUID pod) {
+        return state().payers().stream()
+                .filter(payer -> payer.pod().equals(pod))
+                .map(Writer::player)
+                .findFirst();
+    }
+
+    /** Records that a player is still to be told of a pack that went home. */
+    void owePackNotice(PackNotice notice) {
+        change(old -> {
+            List<PackNotice> owed = new ArrayList<>(old.owedPackNotices());
+            owed.add(notice);
+            return old.withOwedPackNotices(owed);
+        });
+    }
+
+    /** What {@code player} is owed of packs that went home; they are not owed it after this. */
+    List<PackNotice> takePackNotices(UUID player) {
+        List<PackNotice> owed = state().owedPackNotices().stream()
+                .filter(notice -> notice.player().equals(player))
+                .toList();
+        if (!owed.isEmpty()) {
+            change(old -> old.withOwedPackNotices(old.owedPackNotices().stream()
+                    .filter(notice -> !notice.player().equals(player))
+                    .toList()));
+        }
+        return owed;
+    }
+
     /** Forgets a condemned pod once it is destroyed. */
     void forgetCondemned(UUID pod) {
         if (isCondemned(pod)) {
@@ -754,6 +866,9 @@ public final class HangarData extends SavedData {
                     old.condemned().stream().filter(id -> !id.equals(pod)).toList(),
                     old.writers().stream()
                             .filter(writer -> !writer.pod().equals(pod))
+                            .toList(),
+                    old.payers().stream()
+                            .filter(payer -> !payer.pod().equals(pod))
                             .toList()));
         }
     }

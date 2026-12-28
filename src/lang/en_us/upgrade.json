@@ -215,7 +215,7 @@
   "screen.deepcharter.upgrade.unit.seconds": "%s S",
   "screen.deepcharter.upgrade.unit.hp": "%s HP",
   "screen.deepcharter.upgrade.unit.litres": "%s L",
-  "screen.deepcharter.upgrade.unit.metres": "%s M",
+  "screen.deepcharter.upgrade.unit.metres": "%s\u00a0M",
   "screen.deepcharter.upgrade.unit.plain": "%s",
   "screen.deepcharter.upgrade.unit.share": "%s%%",
   "screen.deepcharter.upgrade.unit.slabs": "%s SLABS",
