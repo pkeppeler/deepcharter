@@ -13,7 +13,8 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Sets when the light of a swap's carve is published, against the packets that carry it, for the chunk of a lamp the
  * carve takes away (#2700). The light engine is held from the carve, so it publishes nowhere but where {@link Order}
- * says, all in one server tick. Fed by {@code SwapLightOrderMixin}. Server thread only.
+ * says, all in one server tick. Fed by {@code SwapLightCarveMixin}, {@code SwapLightResendMixin} and {@code
+ * SwapLightPacketMixin}. Server thread only.
  */
 public final class SwapLightOrder {
     /** Where the carve's light is published. */
@@ -58,8 +59,7 @@ public final class SwapLightOrder {
         ChunkPos chunk = ChunkPos.containing(lamp);
         SCRIPTS.put(chunk, new Script(level, lamp, order));
         TestCleanups.onFinish(helper, () -> {
-            release(level, chunk);
-            SCRIPTS.remove(chunk);
+            abandon(SCRIPTS.remove(chunk));
         });
     }
 
@@ -91,6 +91,21 @@ public final class SwapLightOrder {
         Script script = script(level, chunk);
         if (script != null && script.held && script.order == Order.BETWEEN_PACKET_AND_RECORD) {
             publish(script, 0);
+        }
+    }
+
+    /**
+     * The crossing is over, however it ended: an engine still held, because no resend released it, runs again. A held
+     * engine must not outlast the tick: every test in the level waits on it.
+     */
+    public static void crossed() {
+        SCRIPTS.values().forEach(SwapLightOrder::abandon);
+    }
+
+    private static void abandon(@org.jspecify.annotations.Nullable Script script) {
+        if (script != null && script.held) {
+            script.held = false;
+            LightThreadHold.of(script.level.getChunkSource().getLightEngine()).deepcharter$release();
         }
     }
 

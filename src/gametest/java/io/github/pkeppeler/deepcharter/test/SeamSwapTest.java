@@ -1120,6 +1120,7 @@ public class SeamSwapTest {
                     ChunkPos arrival = crossed.run().site().centre();
                     List<Object> sequence = crossed.riders().get(0).sequence();
                     int swapAt = firstAfter(sequence, -1, packet -> packet instanceof SeamSwapPayload);
+                    expect(helper, swapAt >= 0, "the crossing was not a swap, so no chunk was sent ahead");
                     Integer ahead = null;
                     for (Object packet : sequence.subList(0, swapAt)) {
                         if (packet instanceof SeamChunkPayload chunk

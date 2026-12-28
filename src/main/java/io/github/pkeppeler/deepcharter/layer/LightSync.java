@@ -412,10 +412,11 @@ public final class LightSync {
     }
 
     /**
-     * A packet that carries a chunk's light, with the print of that light taken before the packet was built. Only
-     * {@link #printed} makes one, so what a player is recorded to hold cannot be read after the packet: the light
+     * A packet that carries a chunk's light, with the print of that light taken before the packet was built: the light
      * thread publishes at any moment, and a print newer than the packet would leave the player its old light for good
-     * (#2700). A print older than the packet only costs one more light packet.
+     * (#2700). A print older than the packet only costs one more light packet. Code outside {@link LightSync} can make
+     * one only with {@link #printed}, so it cannot record a print read after the packet. Inside this class nothing
+     * stops it: {@link #seamSent} and {@code sendLight} must take the print from here, and the tests guard them.
      */
     public static final class Printed<T> {
         private final T packet;
