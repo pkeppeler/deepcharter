@@ -29,10 +29,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 
 /**
- * What a player reads as their pod is ready (#2345): three lines of chat, for somebody who skipped the hours that
- * would have told them. Which pod is theirs, what comes next and where, and how to drop down the shaft and brake, with
- * what waits in the comms log unless they have something to get. Then a fourth says what that is, and where a layer's
- * rock is hard, a fourth says what it asks.
+ * What a player reads as their pod is ready (#2345): lines of chat, for somebody who skipped the hours that would have
+ * told them. Which pod is theirs, what comes next and where, and how to drop down the shaft and brake, with what waits
+ * in the comms log. Somebody with something to get reads of that on a line of its own, in place of the log's count.
+ * Where the stage's rock is hard, a last line says what it asks.
  */
 final class ArrivalLines {
     private static final String KEY = "deepcharter.start.";
@@ -55,7 +55,6 @@ final class ArrivalLines {
         player.sendSystemMessage(next(started, lacksProspector(started, pod)));
         Optional<Component> toGet = toGet(started, pod);
         if (toGet.isPresent()) {
-            // The log's count gives way to what they have to get.
             brake(server, started, pod).ifPresent(player::sendSystemMessage);
             player.sendSystemMessage(toGet.get());
         } else {

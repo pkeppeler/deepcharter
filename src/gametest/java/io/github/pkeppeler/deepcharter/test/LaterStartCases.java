@@ -376,6 +376,13 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 "the open handbook steps are " + open);
     }
 
+    private PodEntity theFirstPlayersPod(MinecraftServer server) {
+        return podOf(
+                server,
+                started(server).players().getFirst(),
+                StageKits.rig(stage, crew, 1).chassis());
+    }
+
     /** The pod that carries {@code player}'s kit: their Mole, or the bigger pod registered with it. */
     private static PodEntity podOf(MinecraftServer server, UUID player, Chassis chassis) {
         PodEntity mole = Hangar.moleOf(server, player).orElseThrow();
@@ -629,10 +636,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             require(
                     ring.equals(Map.of(ColonyKit.HAZARD_BAND, 16, ColonyKit.LUME_BAND, 4)),
                     "the edge of the mouth is " + ring);
-            PodEntity wide = podOf(
-                    running,
-                    started(running).players().getFirst(),
-                    StageKits.rig(stage, crew, 1).chassis());
+            PodEntity wide = theFirstPlayersPod(running);
             wide.setPos(mouth.getX() - 4.5, mouth.getY() + 1, mouth.getZ() + 1);
             require(level.noCollision(wide), "there is no room beside the mouth");
             // arrived-ok: they are in town already, over the same chunks
@@ -807,8 +811,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
     }
 
     /**
-     * Three lines for each player, and at layer 5 one on its rock: true for their own pod, and two rows of chat at
-     * most. No old message plays.
+     * Three lines for each player, or four with something to get or rock to read of: true for their own pod, and two
+     * rows of chat at most. No old message plays.
      */
     private void readTheirLines(ClientGameTestContext context, TestServerContext server, MockPlayer mock) {
         List<Component> ours = server.computeOnServer(running -> {
@@ -842,8 +846,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     "a spare Mole is told of wrongly: " + own);
             require(said.get(1).getString().startsWith("Later start, "), "no line on the stage: " + said);
             require(
-                    said.get(1).getString().contains("find a Prospector")
-                            == (stage.layer() > 2 && chassis.equals(Chassis.MOLE)),
+                    said.get(1).getString().contains("find a Prospector") == lacksProspector,
                     "the next step is not this player's: " + said);
             // As the pod's own landing counts it, over the shaft that is there.
             int fall = Math.round(HardLanding.freeFallDamage(
@@ -859,7 +862,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     "nobody is told to brake as \"" + brake + "\": " + said);
             String more = said.getLast().getString();
             require(
-                    more.contains("restore it") == (stage.layer() > 2 && chassis.equals(Chassis.MOLE))
+                    more.contains("restore it") == lacksProspector
                             && more.contains("the passage's end") == (stage == Stage.WRECK_FOUND),
                     "the last line is not this player's: " + more);
             require(
@@ -888,10 +891,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
     /** The first player has the pod that takes the drill, and is no mock: their line as it is made, and its rows. */
     private void theFirstPlayerIsToldOfTheDrill(ClientGameTestContext context, TestServerContext server) {
         Component line = server.computeOnServer(running -> {
-            PodEntity pod = podOf(
-                    running,
-                    started(running).players().getFirst(),
-                    StageKits.rig(stage, crew, 1).chassis());
+            PodEntity pod = theFirstPlayersPod(running);
             Component said =
                     TestArrivalLines.rock(started(running), pod).orElseThrow(() -> new AssertionError("no line"));
             require(pod.chassis().equals(Chassis.HAULER), "the first player has no Hauler");

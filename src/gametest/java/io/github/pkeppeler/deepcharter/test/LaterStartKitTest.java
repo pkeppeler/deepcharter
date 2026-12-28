@@ -281,11 +281,7 @@ public class LaterStartKitTest {
     public void theStagesKeepTheirNames(GameTestHelper helper) {
         List<String> ids =
                 Arrays.stream(Stage.values()).map(Stage::getSerializedName).toList();
-        expect(
-                helper,
-                ids.equals(List.of("layer_2", "wreck_found", "layer_3", "layer_4", "layer_4_bottom", "layer_5")),
-                "the stages are %s",
-                ids);
+        expect(helper, ids.equals(SAVED_IDS), "the stages are %s", ids);
         for (Stage stage : Stage.values()) {
             expect(
                     helper,

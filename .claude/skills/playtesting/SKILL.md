@@ -63,7 +63,7 @@ The server writes `~/deepcharter-server/world/deepcharter-playlog.jsonl`, and a 
 
 ## Starting later in the game
 
-To playtest layers 2 to 5, make a new world, have everybody join, and before anybody walks to the motor pool run `server-cmd deepcharter start <stage>` (`layer_2`, `wreck_found`, `layer_3`, `layer_4`, `layer_4_bottom`, `layer_5`; for layer 5 take `layer_5`, and `layer_4_bottom` is layer 4's Basin, with no Hauler yet; [ADR 0232](../../../docs/adr/0232-a-new-world-can-start-at-a-later-stage-with-the-kit-the-balance-model-gives.md)). A refusal says why, and a new world is the only way round it. The play log then begins with the stage, and `tools/playlog.py` sets each dive beside the model's for its zone and counts minutes from the model's minute there.
+To playtest layers 2 to 5, make a new world, have everybody join, and before anybody walks to the motor pool run `server-cmd deepcharter start <stage>` (`layer_2`, `wreck_found`, `layer_3`, `layer_4`, `layer_4_bottom`, `layer_5`; `layer_4_bottom` is layer 4's Basin, with no Hauler yet; [ADR 0232](../../../docs/adr/0232-a-new-world-can-start-at-a-later-stage-with-the-kit-the-balance-model-gives.md)). A refusal says why, and a new world is the only way round it. The play log then begins with the stage, and `tools/playlog.py` sets each dive beside the model's for its zone and counts minutes from the model's minute there.
 
 ## On request
 
