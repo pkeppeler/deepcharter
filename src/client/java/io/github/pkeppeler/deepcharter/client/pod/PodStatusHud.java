@@ -12,7 +12,6 @@ import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.fuel.CarriedFuel;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
-import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
@@ -499,27 +498,35 @@ public final class PodStatusHud {
     }
 
     /**
-     * The warning line shown, in the burning colour, while a brick of the lining cracks beside the pod (#715), from the
-     * open crack on: that it cracks or already spits, and the key that lays it again, or with no brick to lay, to
-     * leave. The hairline before it is only seen and heard.
+     * The warning line shown, in the burning colour, while a brick of the lining cracks beside a running pod (#715).
+     * The hairline is only seen and heard. A pod without power neither strains a wall nor lays a brick.
      */
     public static Optional<Component> crackLine(LocalPlayer player, PodEntity pod) {
-        Optional<LiningStrain.Phase> phase =
-                LiningStrain.phase(pod).filter(come -> come != LiningStrain.Phase.HAIRLINE);
-        if (phase.isEmpty()) {
+        return LiningStrain.sign(pod)
+                .filter(sign -> PodEvents.isPowered(pod))
+                .flatMap(sign -> crackLine(sign, pod.getControllingPassenger() == player));
+    }
+
+    /**
+     * That the brick cracks, or already spits. The {@code pilot}, whose press lays it again, reads the key too, or with
+     * no brick to lay, to leave.
+     */
+    public static Optional<Component> crackLine(LiningStrain.Sign sign, boolean pilot) {
+        String line = switch (sign.phase()) {
+            case HAIRLINE -> "";
+            case WARNING -> "hud.deepcharter.pod.lining_cracks";
+            case WEEPING -> "hud.deepcharter.pod.lining_weeps";
+        };
+        if (line.isEmpty()) {
             return Optional.empty();
         }
-        boolean spits = phase.get() == LiningStrain.Phase.WEEPING;
-        boolean brick = PodLining.of(pod).bricks() > 0 || player.getInventory().countItem(SlagBrick.item()) > 0;
+        if (!pilot) {
+            return Optional.of(Component.translatable(line + "_seen"));
+        }
         return Optional.of(
-                brick
-                        ? Component.translatable(
-                                spits ? "hud.deepcharter.pod.lining_weeps" : "hud.deepcharter.pod.lining_cracks",
-                                Component.keybind("key.deepcharter.line_slab"))
-                        : Component.translatable(
-                                spits
-                                        ? "hud.deepcharter.pod.lining_weeps_dry"
-                                        : "hud.deepcharter.pod.lining_cracks_dry"));
+                sign.stocked()
+                        ? Component.translatable(line, Component.keybind("key.deepcharter.line_slab"))
+                        : Component.translatable(line + "_dry"));
     }
 
     /** The line shown, in the lining's colour, while somebody aboard works the brick press (#2508): how far it is. */
@@ -607,6 +614,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.coolant_dry",
             "hud.deepcharter.pod.lining_weeps",
             "hud.deepcharter.pod.lining_weeps_dry",
+            "hud.deepcharter.pod.lining_weeps_seen",
             "hud.deepcharter.pod.undertow_crushes",
             "hud.deepcharter.pod.undertow_dry",
             "hud.deepcharter.pod.undertow_coils",
@@ -624,6 +632,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.coolant_priming",
             "hud.deepcharter.pod.lining_cracks",
             "hud.deepcharter.pod.lining_cracks_dry",
+            "hud.deepcharter.pod.lining_cracks_seen",
             "hud.deepcharter.pod.limpets_press",
             "hud.deepcharter.pod.limpets_eaten",
             "hud.deepcharter.pod.leak_hull",

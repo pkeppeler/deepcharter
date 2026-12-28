@@ -143,7 +143,7 @@ public class LiningCracksScenario extends EvidenceScenario {
         screenshot(context, "lining-cracks-" + view + "-relined");
         boolean sound = singleplayer.getServer().computeOnServer(server -> {
             PodEntity pod = pod(server.getPlayerList().getPlayers().getFirst());
-            return LiningStrain.phase(pod).isEmpty()
+            return LiningStrain.sign(pod).map(LiningStrain.Sign::phase).isEmpty()
                     && BlockPos.betweenClosedStream(
                                     new BlockPos(X + 1, FLOOR_Y, Z - 1), new BlockPos(X + 1, FLOOR_Y + ROWS, Z))
                             .noneMatch(
@@ -160,8 +160,9 @@ public class LiningCracksScenario extends EvidenceScenario {
         int frames = 0;
         while (!singleplayer
                 .getServer()
-                .computeOnServer(server -> LiningStrain.phase(
+                .computeOnServer(server -> LiningStrain.sign(
                                 pod(server.getPlayerList().getPlayers().getFirst()))
+                        .map(LiningStrain.Sign::phase)
                         .equals(Optional.of(phase)))) {
             if (frames++ > MAX_FRAMES) {
                 throw new AssertionError("the crack never came to " + phase);

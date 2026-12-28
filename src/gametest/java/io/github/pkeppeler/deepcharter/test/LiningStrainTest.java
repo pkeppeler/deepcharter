@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.LiningStrainTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -114,7 +115,7 @@ public class LiningStrainTest {
                         helper,
                         tick[0] < WORK,
                         "nothing came of it: phase %s, crack %s, %s, hull %s, crewed %s at %s",
-                        LiningStrain.phase(bore[0].pod()),
+                        LiningStrain.sign(bore[0].pod()).map(LiningStrain.Sign::phase),
                         bore[0].crack(),
                         bore[0].state(),
                         bore[0].pod().hull(),
@@ -192,7 +193,8 @@ public class LiningStrainTest {
                 brick(crack, false),
                 bore -> bore.strain(LIMIT - TUNING.lookTicks()),
                 (bore, tick) -> {
-                    Optional<LiningStrain.Phase> phase = LiningStrain.phase(bore.pod());
+                    Optional<LiningStrain.Phase> phase =
+                            LiningStrain.sign(bore.pod()).map(LiningStrain.Sign::phase);
                     if (warnedAt[0] == 0 && phase.equals(Optional.of(LiningStrain.Phase.WARNING))) {
                         warnedAt[0] = tick;
                         expect(
@@ -259,13 +261,21 @@ public class LiningStrainTest {
         int[] pressedAt = {0};
         stage(helper, 3, LAYER, brick(0, false), bore -> bore.strain(LIMIT - TUNING.lookTicks()), (bore, tick) -> {
             expect(helper, !bore.pod().hullBurning(), "the hull burns at tick %s", tick);
-            if (pressedAt[0] == 0 && LiningStrain.phase(bore.pod()).equals(Optional.of(LiningStrain.Phase.WARNING))) {
+            if (pressedAt[0] == 0
+                    && LiningStrain.sign(bore.pod())
+                            .map(LiningStrain.Sign::phase)
+                            .equals(Optional.of(LiningStrain.Phase.WARNING))) {
                 PodLining.toggle(bore.pilot().player());
                 pressedAt[0] = tick;
             }
             if (pressedAt[0] > 0 && tick == pressedAt[0] + TUNING.weepTicks()) {
                 expect(helper, bore.crack() == 0, "the brick shows crack %s", bore.crack());
-                expect(helper, LiningStrain.phase(bore.pod()).isEmpty(), "a crack is still at work");
+                expect(
+                        helper,
+                        LiningStrain.sign(bore.pod())
+                                .map(LiningStrain.Sign::phase)
+                                .isEmpty(),
+                        "a crack is still at work");
                 PodLining.State lining = PodLining.of(bore.pod());
                 expect(helper, lining.bricks() == 7 && !lining.working(), "the lining is %s", lining);
                 int relined =
@@ -295,6 +305,44 @@ public class LiningStrainTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void nothingStrainsInLayerFour(GameTestHelper helper) {
         quiet(helper, 6, 4, bore -> {});
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodWithNoPowerStrainsNothing(GameTestHelper helper) {
+        quiet(helper, 26, LAYER, bore -> bore.pod().setFuel(0f));
+    }
+
+    /**
+     * A crack at work stands still while the tank is dry, and goes on once there is fuel. What the pilot's press could
+     * lay it with is shown with it.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCrackWaitsForPower(GameTestHelper helper) {
+        int dry = 200;
+        int[] at = {0};
+        stage(helper, 27, LAYER, brick(0, false), bore -> bore.strain(LIMIT - TUNING.lookTicks()), (bore, tick) -> {
+            Optional<LiningStrain.Phase> phase = LiningStrain.sign(bore.pod()).map(LiningStrain.Sign::phase);
+            if (at[0] == 0) {
+                if (phase.equals(Optional.of(LiningStrain.Phase.WARNING))) {
+                    expect(helper, LiningStrain.sign(bore.pod()).orElseThrow().stocked(), "8 bricks do not show");
+                    PodLining.modify(bore.pod(), state -> LiningStocks.state(0, 0, 0, false, false));
+                    bore.pod().setFuel(0f);
+                    at[0] = tick;
+                }
+                return;
+            }
+            if (tick <= at[0] + dry) {
+                expect(helper, phase.equals(Optional.of(LiningStrain.Phase.WARNING)), "the crack is %s", phase);
+                expect(helper, !bore.pod().hullBurning(), "it spits at a pod without power");
+            }
+            if (tick == at[0] + dry) {
+                expect(helper, !LiningStrain.sign(bore.pod()).orElseThrow().stocked(), "an empty rack shows brick");
+                PodFuel.fillTank(bore.pod());
+            }
+            if (bore.pod().hullBurning()) {
+                finish(helper, bore);
+            }
+        });
     }
 
     private static void quiet(GameTestHelper helper, int room, int layer, Consumer<Bore> ready) {
@@ -525,7 +573,7 @@ public class LiningStrainTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodLoadedFromItsSaveKeepsTheStrainAndNoCrack(GameTestHelper helper) {
         stage(helper, 12, LAYER, brick(0, false), bore -> bore.strain(LIMIT - TUNING.lookTicks()), (bore, tick) -> {
-            if (LiningStrain.phase(bore.pod()).isEmpty()) {
+            if (LiningStrain.sign(bore.pod()).map(LiningStrain.Sign::phase).isEmpty()) {
                 return;
             }
             LiningStrain.State kept =
@@ -539,7 +587,10 @@ public class LiningStrainTest {
                     ProblemReporter.DISCARDING, bore.level().registryAccess(), output.buildResult()));
             Optional<LiningStrain.State> read = Versioned.readable(loaded, LiningStrain.STATE);
             expect(helper, read.equals(Optional.of(kept)), "%s came back as %s", kept, read);
-            expect(helper, LiningStrain.phase(loaded).isEmpty(), "a crack was saved with the pod");
+            expect(
+                    helper,
+                    LiningStrain.sign(loaded).map(LiningStrain.Sign::phase).isEmpty(),
+                    "a crack was saved with the pod");
             finish(helper, bore);
         });
     }
@@ -566,7 +617,7 @@ public class LiningStrainTest {
         int away = 150;
         int[] at = {0, 0};
         stage(helper, 14, LAYER, brick(0, false), bore -> bore.strain(LIMIT - TUNING.lookTicks()), (bore, tick) -> {
-            Optional<LiningStrain.Phase> phase = LiningStrain.phase(bore.pod());
+            Optional<LiningStrain.Phase> phase = LiningStrain.sign(bore.pod()).map(LiningStrain.Sign::phase);
             if (at[0] == 0) {
                 if (bore.pod().hullBurning()) {
                     bore.pilot().player().stopRiding();
@@ -596,7 +647,9 @@ public class LiningStrainTest {
         int looks = 4;
         stage(helper, 15, LAYER, brick(0, false), bore -> bore.strain(LIMIT - TUNING.lookTicks()), (bore, tick) -> {
             if (at[0] == 0) {
-                if (LiningStrain.phase(bore.pod()).equals(Optional.of(LiningStrain.Phase.WARNING))) {
+                if (LiningStrain.sign(bore.pod())
+                        .map(LiningStrain.Sign::phase)
+                        .equals(Optional.of(LiningStrain.Phase.WARNING))) {
                     bore.pilot().player().stopRiding();
                     at[0] = tick;
                 }
@@ -673,7 +726,9 @@ public class LiningStrainTest {
                                         Optional.of(new LiningStrain.Place(
                                                 bore.brick().above(6), 1))))),
                 (bore, tick) -> {
-                    if (LiningStrain.phase(bore.pod()).isPresent()) {
+                    if (LiningStrain.sign(bore.pod())
+                            .map(LiningStrain.Sign::phase)
+                            .isPresent()) {
                         bore.level().setBlock(bore.brick(), brick(0, false), Block.UPDATE_CLIENTS);
                     }
                     Optional<LiningStrain.Place> place = bore.state().place();
@@ -762,7 +817,8 @@ public class LiningStrainTest {
                     bore.strain(LIMIT - TUNING.lookTicks());
                 },
                 (bore, tick) -> {
-                    Optional<LiningStrain.Phase> phase = LiningStrain.phase(bore.pod());
+                    Optional<LiningStrain.Phase> phase =
+                            LiningStrain.sign(bore.pod()).map(LiningStrain.Sign::phase);
                     if (at[0] == 0 && phase.isPresent()) {
                         at[0] = tick;
                         BlockPos foot = bore.brick().west().below();
@@ -793,12 +849,20 @@ public class LiningStrainTest {
     private static void ended(GameTestHelper helper, int room, int crack, Consumer<Bore> how) {
         int[] at = {0};
         stage(helper, room, LAYER, brick(0, false), bore -> bore.strain(LIMIT - TUNING.lookTicks()), (bore, tick) -> {
-            if (at[0] == 0 && LiningStrain.phase(bore.pod()).equals(Optional.of(LiningStrain.Phase.WARNING))) {
+            if (at[0] == 0
+                    && LiningStrain.sign(bore.pod())
+                            .map(LiningStrain.Sign::phase)
+                            .equals(Optional.of(LiningStrain.Phase.WARNING))) {
                 how.accept(bore);
                 at[0] = tick;
             }
             if (at[0] > 0 && tick == at[0] + 5) {
-                expect(helper, LiningStrain.phase(bore.pod()).isEmpty(), "the crack is still at work");
+                expect(
+                        helper,
+                        LiningStrain.sign(bore.pod())
+                                .map(LiningStrain.Sign::phase)
+                                .isEmpty(),
+                        "the crack is still at work");
                 expect(helper, bore.crack() == crack, "the brick shows crack %s", bore.crack());
                 expect(helper, bore.gathered() == 0, "the strain is %s", bore.state());
                 finish(helper, bore);

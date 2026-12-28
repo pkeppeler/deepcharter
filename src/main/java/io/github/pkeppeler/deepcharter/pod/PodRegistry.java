@@ -17,11 +17,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 
 public final class PodRegistry {
-    /** A drop of the lava that a cracked brick spits (#715). Only the client makes them. */
+    /**
+     * A drop of the lava that a cracked brick spits (#715). It is a warning, so it shows at every setting of the
+     * particles, Minimal too. Only the client makes them.
+     */
     public static final SimpleParticleType LAVA_SPIT = Registry.register(
             BuiltInRegistries.PARTICLE_TYPE,
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lava_spit"),
-            FabricParticleTypes.simple());
+            FabricParticleTypes.simple(true));
 
     /** Declared first: each registration below adds its chassis. */
     private static final Map<EntityType<?>, Chassis> CHASSIS = new HashMap<>();

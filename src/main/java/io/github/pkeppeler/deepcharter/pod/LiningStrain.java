@@ -91,12 +91,12 @@ public final class LiningStrain {
     }
 
     /**
-     * The crack at work beside a pod. It stands still while nobody is aboard.
+     * The crack at work beside a pod. It stands still while nobody is aboard or the pod has no power.
      *
      * @param brick the brick
-     * @param ticks ticks since the hairline, with somebody aboard
+     * @param ticks ticks since the hairline, with somebody aboard a running pod
      * @param quiet no spit that would begin before this many ticks comes
-     * @param away  ticks that nobody has been aboard, 0 with somebody
+     * @param away  ticks that it has stood still, 0 while it does not
      */
     private record Crack(BlockPos brick, int ticks, int quiet, int away) {
         private Phase phase() {
@@ -127,8 +127,15 @@ public final class LiningStrain {
         WEEPING
     }
 
-    /** What everybody near is shown of the crack at work: its brick, how far it has come, and whether it spits now. */
-    public record Sign(BlockPos brick, Phase phase, boolean spits) {
+    /**
+     * What everybody near is shown of the crack at work.
+     *
+     * @param brick  the cracking brick
+     * @param phase  how far it has come
+     * @param spits  whether it spits now
+     * @param stocked whether the pilot's lining key has a brick to lay it with, of the rack or of their pack
+     */
+    public record Sign(BlockPos brick, Phase phase, boolean spits, boolean stocked) {
         static final StreamCodec<ByteBuf, Sign> STREAM = StreamCodec.composite(
                 BlockPos.STREAM_CODEC,
                 Sign::brick,
@@ -136,6 +143,8 @@ public final class LiningStrain {
                 Sign::phase,
                 ByteBufCodecs.BOOL,
                 Sign::spits,
+                ByteBufCodecs.BOOL,
+                Sign::stocked,
                 Sign::new);
     }
 
@@ -153,7 +162,7 @@ public final class LiningStrain {
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_sign"),
             builder -> builder.syncWith(Versioned.streamCodec(VERSION, Sign.STREAM), AttachmentSyncPredicate.all()));
 
-    /** The read mark of the line on the first crack that a rider is warned of. */
+    /** The read mark of the line on the first crack that a pilot is warned of. */
     public static final Identifier FIRST_CRACK_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/lining_cracks");
 
@@ -176,15 +185,11 @@ public final class LiningStrain {
         return pod.hasAttached(SIGN) ? Versioned.readable(pod, SIGN) : Optional.empty();
     }
 
-    /** How far the crack beside {@code pod} has come, or empty with none at work. Both sides. */
-    public static Optional<Phase> phase(PodEntity pod) {
-        return sign(pod).map(Sign::phase);
-    }
-
     /** Puts {@code crack} at work beside {@code pod}, and shows it as it is now, if that is news. */
     private static void set(PodEntity pod, Crack crack) {
         pod.setAttached(CRACK, crack);
-        Sign now = new Sign(crack.brick(), crack.phase(), crack.spitTick() >= 0);
+        boolean stocked = pod.getControllingPassenger() instanceof ServerPlayer pilot && PodLining.hasBrick(pod, pilot);
+        Sign now = new Sign(crack.brick(), crack.phase(), crack.spitTick() >= 0, stocked);
         if (!sign(pod).equals(Optional.of(now))) {
             pod.setAttached(SIGN, Versioned.of(now));
         }
@@ -311,12 +316,14 @@ public final class LiningStrain {
 
     /**
      * Tells who has no readout to say it: a rider in a seat without the gauges, and a person on foot near the brick.
-     * Each rider reads once ever why it cracks and what to do.
+     * Each pilot reads once ever why it cracks and what to do: the key is theirs alone.
      */
     private static void warn(ServerLevel level, PodEntity pod, BlockPos brick) {
         for (ServerPlayer person : List.copyOf(level.players())) {
             if (person.getVehicle() == pod) {
-                if (ReadMarks.isReadable(person) && !ReadMarks.isRead(person, FIRST_CRACK_MARK)) {
+                if (pod.getControllingPassenger() == person
+                        && ReadMarks.isReadable(person)
+                        && !ReadMarks.isRead(person, FIRST_CRACK_MARK)) {
                     ReadMarks.mark(person, FIRST_CRACK_MARK);
                     person.sendSystemMessage(Component.translatable(
                             "deepcharter.pod.lining.first_crack", Component.keybind("key.deepcharter.line_slab")));
@@ -352,8 +359,9 @@ public final class LiningStrain {
         }
     }
 
+    /** Somebody is aboard a running pod. The running shakes the wall: a pod without power is as an empty one. */
     private static boolean isAboard(PodEntity pod) {
-        return PodSeats.onWatch(pod) != null;
+        return PodSeats.onWatch(pod) != null && PodEvents.isPowered(pod);
     }
 
     /** A wreck, and a pod on a cable, strain nothing. */
