@@ -15,7 +15,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Scoria, the Magma Belt's rock, is hot (#2717, ADR 0311): each slab of it that a drill bores costs hull, and a
- * radiator cuts that, the fifth tier most of it. Nothing else in the layer heats a pod that stands still or flies.
+ * radiator cuts that, the fifth tier most of it. It takes the last of a hull, as the breach crust does, and each slab
+ * says so before that. Nothing else in the layer heats a pod that stands still or flies.
  */
 public final class HotRock {
     public static final Identifier FIRST_CUT_MARK =
@@ -50,10 +51,17 @@ public final class HotRock {
                         "deepcharter.pod.drill.hot_rock_first", state.getBlock().getName()));
             }
         }
+        if (pod.hull() <= 0f || !(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
+            return;
+        }
+        if (pod.hull() <= HotRockTuning.DEFAULT.lowSlabs() * cost) {
+            pilot.sendOverlayMessage(
+                    Component.translatable("deepcharter.pod.drill.hot_rock_low", Mth.ceil(cost), Mth.ceil(pod.hull())));
+            return;
+        }
         int now = pod.tickCount;
         Integer told = TOLD.get(pod);
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot
-                && (told == null || now - told >= HotRockTuning.DEFAULT.tellTicks() || now < told)) {
+        if (told == null || now - told >= HotRockTuning.DEFAULT.tellTicks() || now < told) {
             TOLD.put(pod, now);
             pilot.sendOverlayMessage(Component.translatable("deepcharter.pod.drill.hot_rock", Mth.ceil(cost)));
         }

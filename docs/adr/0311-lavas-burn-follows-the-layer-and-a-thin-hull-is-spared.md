@@ -11,8 +11,9 @@ status: accepted
 - **A table, one entry for each layer** (`LayerTuning.lavaTimes`): 1 for layers 1 to 5, 14 for layer 6. So lava there takes 140 hull a second before a radiator.
 - **No hull goes from full to nothing in under 5 seconds** (`lavaLeastSeconds`), before a radiator. The rescue tug has 100 hull, and at the full rate it would be gone in 0.7 s, before its pilot could turn.
 - **A heat shield's brick buys the same seconds at any depth.** It soaks as many times the hull as the lava burns.
-- **Scoria is hard, as hornfels is** ([ADR 0289](0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)): a drill under tier 5 cuts it seven times as slowly, and never refuses it. A blast opens one slab.
-- **Scoria is hot to bore** (`HotRock`). Each slab of it costs the pod hull, by the tier of its radiator: 110 with none, then 106, 102, 96, 80 and 20. So the first four help a little, and the fifth is the part for this rock. No slab costs over a tenth of a whole hull before a radiator. A pod that flies, stands or is parked pays nothing.
+- **Scoria is hard, as hornfels is** ([ADR 0289](0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)): a drill under tier 4 cuts it seven times as slowly, and never refuses it. Hornfels asks for tier 5. Scoria asks for one less, because the Crawler, the pod found at Checkpoint (#713), takes no drill over tier 4. A blast opens one slab.
+- **Scoria is hot to bore** (`HotRock`). Each slab of it costs the pod hull, by the tier of its radiator: 110 with none, then 106, 102, 96, 80 and 20. So the first four help a little, and the fifth is the part for this rock. No slab costs over a tenth of a whole hull before a radiator. A pod that flies, stands or is parked pays nothing, nor does the rescue tug, which has no drill. It takes the last of a hull, as the breach crust does. With four slabs left or fewer, each slab tells the pilot how much hull is left and what to do.
+- **Radiator 5 lists at $145,000,** from $90,000. It is the part this layer asks for.
 - **What the crew is told.** Once, in the Switchboard, over the last crust, in two lines: the rock below is hot to bore, lava burns so many times as fast, and a better radiator cuts both; and how much heat the ground asks of a suit, which the Company Store sells tracks for. The first hot slab says it again, once to each of the crew, and the bar names the cost and the fix every ten seconds while a pilot bores. The radiator's page at the upgrade terminal says it to any pod that can get there.
 - **The ground asks heat 3.** Slag brick and the Company's kit hold it, so an outpost can stand there.
 - **On foot, the 60 seconds that every layer leaves a person in a dry pocket are read for a suit with heat tier 2 from layer 6 down.** Layers 1 to 5 keep the stock suit's.
@@ -34,9 +35,13 @@ Lava alone kept nobody in layer 5. In the balance model a pod that was ready for
 | Layer 6 | Ready after | Giving up a wreck there |
 |---|---|---|
 | scoria as any other rock | 350 min | 13.7 min |
-| hard, as hornfels | 380 | 13.7 |
+| hard, for a drill under tier 5 | 380 | 13.7 |
 | and hot, by the radiator's usual share, 160 a slab | 410 | 17.0 |
-| **and hot, by its own table** | **410** | **14.6** |
+| and hot, by its own table | 410 | 14.6 |
+| the same, hard only for a drill under tier 4 | 410 | 14.6 |
+| **and radiator 5 at $145,000** | **420, 65 after layer 5** | **14.6** |
+
+So the drill no longer decides when a pod is ready: hull 5 and radiator 5 do. A price moves that a dive at a time: at $130,000 it is still 410. A hotter table did not move it, and made the last cargo bay worth less than the 5% each upgrade has to be.
 
 The usual share (0.4 of the cost with radiator 4, 0.2 with radiator 5) had to start at 160 a slab to be felt behind radiator 4, and that is more than a pod with none can earn a living at.
 
@@ -44,9 +49,13 @@ The usual share (0.4 of the cost with radiator 4, 0.2 with radiator 5) had to st
 
 - **A crust that refuses a drill under tier 5.** SPEC section 3 says that any drill gets through a crust, slowly and painfully.
 - **Heat on a pod that stands in the layer.** A parked pod would be a wreck by the time its crew came back for it.
+- **Dearer heat tiers for the suit.** A pilot buys them after the pod is ready, so their price moves nothing.
 - **More lava in the rock.** Ten times as much changes nothing for a pod with coolant and a liner.
 
 ## Consequences
+
+- **What lava costs on its own,** as the share of the best haul a tier 5 Hauler brings home: with radiator 4 and no liner, coolant or shield, 37%, and 43% where there is no lava; with radiator 5, 80% and 92%. A pod with all of that gear notices none. Hot rock is the larger part.
+- **A way home with little hull left:** fly up the bore or out by a tube, which costs none; nanobots, a teleporter or a transmitter, each used from the seat. A cave-in falls on a person on foot, not on a pod in its bore.
 
 - A parked pod burns as a crewed one does. A wreck has no hull to lose, and stays.
 - Coolant, the liner and brick work as they did: they keep lava off, whatever it burns.

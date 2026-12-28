@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -43,18 +44,25 @@ public final class HardRock {
     static void init() {
         BlockReadouts.SHARED.addHint((state, level, pos, viewer) ->
                 is(state) && !(viewer.getVehicle() instanceof PodEntity pod && slows(state, drillTier(pod)) == 1)
-                        ? Optional.of(hint())
+                        ? Optional.of(hint(state))
                         : Optional.empty());
     }
 
     public static boolean is(BlockState state) {
-        return state.is(LayerBlocks.HORNFELS) || state.is(LayerBlocks.SCORIA);
+        return asks(state) > 0;
+    }
+
+    /** The drill tier from which {@code state} is cut as any other rock; 0 for rock that is not hard. */
+    public static int asks(BlockState state) {
+        if (state.is(LayerBlocks.HORNFELS)) {
+            return HardRockTuning.DEFAULT.drillTier();
+        }
+        return state.is(LayerBlocks.SCORIA) ? HardRockTuning.DEFAULT.scoriaTier() : 0;
     }
 
     /** How many times as long a drill of {@code drillTier} takes to cut {@code state} as its hardness says. */
     public static int slows(BlockState state, int drillTier) {
-        HardRockTuning tuning = HardRockTuning.DEFAULT;
-        return is(state) && drillTier < tuning.drillTier() ? tuning.slower() : 1;
+        return drillTier < asks(state) ? HardRockTuning.DEFAULT.slower() : 1;
     }
 
     static int drillTier(PodEntity pod) {
@@ -65,9 +73,19 @@ public final class HardRock {
      * What the readout says of the rock to a person on foot, and to a crew whose drill is too weak for it. From a seat
      * the crosshair rests on the pod itself, so there the lines of {@link #grind} say it.
      */
-    private static Component hint() {
-        HardRockTuning tuning = HardRockTuning.DEFAULT;
-        return Component.translatable("hint.deepcharter.hard_rock", tuning.drillTier(), tuning.slower());
+    private static Component hint(BlockState rock) {
+        return line("hint.deepcharter.hard_rock", rock);
+    }
+
+    /** A line on {@code rock}: the drill tier it asks for, how much faster that is, its name and the pod to take it. */
+    private static Component line(String key, BlockState rock) {
+        int tier = asks(rock);
+        Component pod = Chassis.smallestTaking(tier)
+                .map(TierRefusal::chassisName)
+                .orElseThrow(() -> new IllegalStateException(
+                        "no pod takes the tier " + tier + " drill that " + rock + " asks for"));
+        return Component.translatable(
+                key, tier, HardRockTuning.DEFAULT.slower(), rock.getBlock().getName(), pod);
     }
 
     /**
@@ -90,23 +108,15 @@ public final class HardRock {
         if (ticks != TOLD_AT) {
             return;
         }
-        HardRockTuning tuning = HardRockTuning.DEFAULT;
         // The two lines would lie over each other, so a pilot who reads the long one has the short one next slab.
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot && !isToBeTaught(pilot)) {
-            pilot.sendOverlayMessage(Component.translatable(
-                    "deepcharter.pod.drill.hard_rock",
-                    tuning.drillTier(),
-                    tuning.slower(),
-                    rock.getBlock().getName()));
+            // action-bar: deepcharter.pod.drill.hard_rock
+            pilot.sendOverlayMessage(line("deepcharter.pod.drill.hard_rock", rock));
         }
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer player && isToBeTaught(player)) {
                 ReadMarks.mark(player, FIRST_CUT_MARK);
-                player.sendSystemMessage(Component.translatable(
-                        "deepcharter.pod.drill.hard_rock_first",
-                        tuning.drillTier(),
-                        tuning.slower(),
-                        rock.getBlock().getName()));
+                player.sendSystemMessage(line("deepcharter.pod.drill.hard_rock_first", rock));
             }
         }
     }

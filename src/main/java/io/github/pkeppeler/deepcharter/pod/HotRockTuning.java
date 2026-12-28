@@ -8,13 +8,14 @@ import java.util.List;
  * @param hullPerSlab hull that a slab of it costs the pod that bores it, by the tier of its radiator, 0 for none first
  * @param mostShare   the most of a whole hull that a slab costs a pod with no radiator, so a thin one is not gone at
  *                    the first cuts; a radiator cuts that by as much as it cuts the rest
+ * @param lowSlabs    slabs the hull has left at which every slab warns the pilot, and says how much is left
  * @param tellTicks   ticks between two lines on the bar that say so while a pilot goes on boring
  */
-public record HotRockTuning(List<Float> hullPerSlab, float mostShare, int tellTicks) {
+public record HotRockTuning(List<Float> hullPerSlab, float mostShare, int lowSlabs, int tellTicks) {
     /** Hull a slab, by the radiator's tier. Up to tier 4 it helps a little: the part for this rock is the fifth. */
     private static final List<Float> BY_RADIATOR = List.of(110f, 106f, 102f, 96f, 80f, 20f);
 
-    public static final HotRockTuning DEFAULT = new HotRockTuning(BY_RADIATOR, 0.1f, 200);
+    public static final HotRockTuning DEFAULT = new HotRockTuning(BY_RADIATOR, 0.1f, 4, 200);
 
     public HotRockTuning {
         hullPerSlab = List.copyOf(hullPerSlab);
@@ -23,7 +24,7 @@ public record HotRockTuning(List<Float> hullPerSlab, float mostShare, int tellTi
                 throw new IllegalArgumentException("a better radiator pays no more for hot rock, got " + hullPerSlab);
             }
         }
-        if (hullPerSlab.isEmpty() || !(mostShare > 0f && mostShare < 1f) || tellTicks < 1) {
+        if (hullPerSlab.isEmpty() || !(mostShare > 0f && mostShare < 1f) || lowSlabs < 1 || tellTicks < 1) {
             throw new IllegalArgumentException(
                     "hot rock costs a share of the hull at most, and is told of now and then");
         }

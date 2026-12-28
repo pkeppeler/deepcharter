@@ -3737,13 +3737,13 @@ Layer 6, Y -1536 to -1281. Its lava is the light, the way and the danger. [ADR 0
 
 **The burn.** Lava takes 140 hull a second here, 14 times what it takes higher up. A tier 5 Hauler has 24 s in it with no radiator, 61 with radiator 4 and 122 with radiator 5. A thin hull is spared: none goes from full to nothing in under 5 s. A heat shield's brick buys the seconds it always bought. **Knobs:** `LayerTuning.lavaTimes`, `lavaLeastSeconds`.
 
-**The rock (A).** Scoria is hard: a drill under tier 5 cuts it seven times as slowly, as it does hornfels. It is hot too: each slab a pod bores costs hull, by its radiator's tier.
+**The rock (A).** Scoria is hard: a drill under tier 4 cuts it seven times as slowly. Hornfels asks for tier 5; the Crawler (#713), found down here, takes no more than tier 4. It is hot too: each slab a pod bores costs hull, by its radiator's tier.
 
 | Radiator | none | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
 | Hull a slab | 110 | 106 | 102 | 96 | 80 | 20 |
 
-It costs no more than a tenth of a whole hull before a radiator. Flying, standing and parking cost nothing. So a crew does not walk out of layer 5 the day it arrives: layer 6 is ready for one player after about 410 minutes, 60 after layer 5, once their Hauler has hull 5, drill 5 and radiator 5. An earlier pod can go down, look round by the open halls and tubes, and pay for each slab. **Knobs:** `HotRockTuning`, `HardRockTuning`.
+It costs no more than a tenth of a whole hull before a radiator, and it can take the last of one: from four slabs left the bar says how much hull there is. Flying, standing and parking cost nothing. So a crew does not walk out of layer 5 the day it arrives: layer 6 is ready for one player after about 420 minutes, 65 after layer 5, once their Hauler has hull 5 and radiator 5 ($145,000). An earlier pod can go down, look round by the open halls and tubes, and pay for each slab. **Knobs:** `HotRockTuning`, `HardRockTuning`.
 
 **How a crew knows.** Over the last crust, in the Switchboard, each player reads two lines once: that the rock below is hot to bore and lava burns so much faster, with the radiator as the fix, and what the ground asks of a suit. The first hot slab says why the hull drops, and the bar names the cost every ten seconds while a pilot bores. The radiator's page at the upgrade terminal says it too. Lava lies in the open and lights the hall round it, or in the rock, where the thermal line of a tier 2 scanner marks it.
 
