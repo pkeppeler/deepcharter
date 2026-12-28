@@ -47,7 +47,7 @@ import org.slf4j.LoggerFactory;
  * straight down, flat out, for the rows of one dive or until it breaks into the next cave. In a cave a pilot flies from
  * ore to ore, which draws none. It prints a {@code [scab-draw]} line for each bore.
  *
- * <p>The default run is one bore in each lane and proves the harness. {@value #BORES_ENV}{@code =<n>} asks for n in
+ * <p>The default run is one bore in one lane and proves the harness. {@value #BORES_ENV}{@code =<n>} asks for n in
  * each, and {@value #RADIATOR_ENV}{@code =<tier>} for a radiator. Three lanes, for a level has room for three pairs.
  */
 public class ScabDrawTest {
@@ -62,6 +62,9 @@ public class ScabDrawTest {
 
     private static final int X = 36864;
     private static final int LANE = 96;
+    /** The first shaft of this one starts in a cave, and those of the other two do not. */
+    private static final int SMOKE_LANE = 1;
+
     private static final int Z = 36864;
     private static final int STEP = 64;
     /** Chunks a side round each bore, its own in the middle. */
@@ -98,6 +101,10 @@ public class ScabDrawTest {
     }
 
     private static void lane(GameTestHelper helper, int lane) {
+        if (System.getenv(BORES_ENV) == null && lane != SMOKE_LANE) {
+            helper.succeed();
+            return;
+        }
         ServerLevel level = TestLayers.level(helper, 6);
         MockPlayer pilot = MockPlayers.join(helper, "scab-draw-" + lane);
         @Nullable Bore[] bore = {null};
