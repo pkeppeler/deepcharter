@@ -60,6 +60,7 @@
   "creature.deepcharter.hush_lets_go_pod": "It lets the pod down. Drive clear.",
   "creature.deepcharter.hush_get_out": "Get out to cut the growth: strike the wreck.",
   "creature.deepcharter.hush_holds": "It holds you. Go still: it lets go when it hears nothing.",
+  "creature.deepcharter.hush_holds_breached": "SUIT BREACHED. It holds you: go still.",
   "creature.deepcharter.hush_holds_pod": "It crushes the pod. Hands off the controls: silence frees it.",
   "creature.deepcharter.hush_flinches": "It flinches and lets go. Charges to drive it off: %s",
   "creature.deepcharter.hush_recoils": "It recoils, deaf for %s seconds. Move now.",

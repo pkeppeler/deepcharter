@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.suit;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
@@ -47,6 +48,11 @@ public final class SuitTicker {
 
     private static final int RED = 2;
     private static final int SPENT = 3;
+    /**
+     * Seconds until a line on the action bar starts to fade, for which the Hush's crush leaves a newer line alone. The
+     * next crush comes before the faded line is gone.
+     */
+    public static final int SOLID_SECONDS = 2;
     /** An amber beep every this many seconds, a red one every second. */
     private static final int AMBER_BEEP_SECONDS = 5;
     /** How many drips a second shows in a leaking hall, and how far across the hall's ceiling they fall. */
@@ -147,6 +153,47 @@ public final class SuitTicker {
         }
     }
 
+    /** Whether a breached suit is hurting {@code player}, its line on the action bar again at every hit. */
+    public static boolean isBreached(ServerPlayer player) {
+        return OnFoot.is(player)
+                && ticked(player).filter(state -> state.mode() == Mode.BREACHED).isPresent();
+    }
+
+    /** The line of a breached suit, which says how to get free too for one the Hush holds (#2701). */
+    public static Component breachedLine(boolean held) {
+        return Component.translatable(
+                        held ? "creature.deepcharter.hush_holds_breached" : "message.deepcharter.suit.breached")
+                .withStyle(ChatFormatting.RED);
+    }
+
+    /** The seconds of reserve {@code player}'s suit has left at its drain, endless while it does not run down. */
+    public static float secondsLeft(ServerPlayer player) {
+        return ticked(player)
+                .filter(state -> state.mode().drains() && state.rate() > 0f)
+                .map(state -> state.reserve() / state.rate())
+                .orElse(Float.POSITIVE_INFINITY);
+    }
+
+    /**
+     * Whether the amber or the red line, said once as the reserve runs down, has not begun to fade, and went up
+     * since the suit had {@code earlier} seconds left.
+     */
+    public static boolean isWarningUp(ServerPlayer player, float earlier) {
+        SuitTuning tuning = SuitTuning.DEFAULT;
+        float left = secondsLeft(player);
+        return isJustPast(left, earlier, tuning.warnSeconds()) || isJustPast(left, earlier, tuning.urgentSeconds());
+    }
+
+    private static boolean isJustPast(float left, float earlier, float mark) {
+        return earlier > mark && left <= mark && left > mark - SOLID_SECONDS;
+    }
+
+    /** The state of a suit that the ticker runs: none while the state or the tracks cannot be read. */
+    private static Optional<SuitState> ticked(ServerPlayer player) {
+        Optional<SuitState> state = Versioned.readable(player, SuitRegistry.SUIT);
+        return Versioned.readable(player, SuitRegistry.TRACKS).isPresent() ? state : Optional.empty();
+    }
+
     /** What the suit would do this second for {@code player}, without doing it: the mode {@link #second} would write. */
     static Mode modeNow(ServerPlayer player, SuitTracks tracks) {
         return plan(player, tracks.ratings(), OutpostHabitability::requiredAt).mode();
@@ -212,9 +259,8 @@ public final class SuitTicker {
                     player.sendOverlayMessage(
                             Component.translatable("message.deepcharter.suit.critical", (int) tuning.urgentSeconds())
                                     .withStyle(ChatFormatting.RED));
-                default ->
-                    player.sendOverlayMessage(Component.translatable("message.deepcharter.suit.breached")
-                            .withStyle(ChatFormatting.RED));
+                // action-bar: message.deepcharter.suit.breached creature.deepcharter.hush_holds_breached
+                default -> player.sendOverlayMessage(breachedLine(Hush.isHeld(player)));
             }
         }
         if (tierNow == RED || (tierNow == AMBER && (int) Math.ceil(leftNow) % AMBER_BEEP_SECONDS == 0)) {
@@ -261,8 +307,8 @@ public final class SuitTicker {
 
     /** Every tick: the air of a person in a suit with reserve, and the harm of a breached one. */
     private static void perTick(ServerPlayer player) {
-        Optional<SuitState> read = Versioned.readable(player, SuitRegistry.SUIT);
-        if (read.isEmpty() || Versioned.readable(player, SuitRegistry.TRACKS).isEmpty()) {
+        Optional<SuitState> read = ticked(player);
+        if (read.isEmpty()) {
             return;
         }
         SuitState state = read.get();
@@ -272,13 +318,13 @@ public final class SuitTicker {
                 && player.isUnderWater()) {
             player.setAirSupply(player.getMaxAirSupply());
         }
-        if (state.mode() == Mode.BREACHED && OnFoot.is(player) && player.tickCount % tuning.breachTicks() == 0) {
+        if (player.tickCount % tuning.breachTicks() == 0 && isBreached(player)) {
             ServerLevel level = player.level();
             DamageSource source = new DamageSource(
                     level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(SuitRegistry.EXPOSURE));
             player.hurtServer(level, source, tuning.breachDamage());
-            player.sendOverlayMessage(
-                    Component.translatable("message.deepcharter.suit.breached").withStyle(ChatFormatting.RED));
+            // action-bar: message.deepcharter.suit.breached creature.deepcharter.hush_holds_breached
+            player.sendOverlayMessage(breachedLine(Hush.isHeld(player)));
         }
     }
 
