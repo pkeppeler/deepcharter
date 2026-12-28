@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.Find;
@@ -133,9 +134,13 @@ public class PadTest {
     }
 
     static Stage stage(GameTestHelper helper, int x) {
-        ServerLevel level = TestLayers.level(helper, 1);
+        return stage(helper, 1, x);
+    }
+
+    private static Stage stage(GameTestHelper helper, int layer, int x) {
+        ServerLevel level = TestLayers.level(helper, layer);
         BlockPos floor =
-                new BlockPos(x, TestLayers.band(level, 1).minY() + LayerTuning.DEFAULT.crustThickness() - 1, Z);
+                new BlockPos(x, TestLayers.band(level, layer).minY() + LayerTuning.DEFAULT.crustThickness() - 1, Z);
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = MockPlayers.join(helper, "padder-" + x);
         mock.player().setGameMode(GameType.SURVIVAL);
@@ -1112,7 +1117,16 @@ public class PadTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void aTripWithinTheCampaignLevelArrivesAndSaysSoToThePilot(GameTestHelper helper) {
-        Stage stage = stage(helper, 13600);
+        aTripArrives(helper, stage(helper, 13600));
+    }
+
+    /** The last layer's hot rock and lava stop no pad (#2717). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPadStandsAndTakesAPilotToTheLastLayer(GameTestHelper helper) {
+        aTripArrives(helper, stage(helper, CampaignBands.lastLayer(), 13680));
+    }
+
+    private static void aTripArrives(GameTestHelper helper, Stage stage) {
         whenReadyThen(
                 helper,
                 stage,

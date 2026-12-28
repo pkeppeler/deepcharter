@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
 import io.github.pkeppeler.deepcharter.pod.HotRock;
@@ -15,8 +16,10 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -25,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Map;
@@ -36,7 +40,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -74,7 +80,7 @@ public class DeepLavaTest {
         expect(helper, tuning.lavaTimes(DEEP, 1e6f) > 1f, "lava burns no hotter in layer %s", DEEP);
         for (Chassis chassis : Chassis.drawn()) {
             PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), helper.getLevel());
-            boolean works = chassis.tierCap() >= HardRockTuning.DEFAULT.drillTier();
+            boolean works = chassis.tierCap() >= HardRockTuning.DEFAULT.scoriaTier();
             if (works) {
                 MockPlayer owner = MockPlayers.join(helper, "deep-lava-hull");
                 ScannerPods.fit(
@@ -147,6 +153,59 @@ public class DeepLavaTest {
                             pod.hull(),
                             pod.maxHull());
                 });
+    }
+
+    /**
+     * A wreck in the middle of a river, which is a block deep, can still be fetched: from brick laid out to it a person
+     * hooks it to a rescue tug that waits on the bank, and the tug lifts it out and never touches the lava.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
+    public void aTugOnTheBankLiftsAWreckOutOfARiver(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos bed = new BlockPos(X + 128, CampaignBands.LAYER_6.maxY() - 60, Z);
+        MockPlayer person = MockPlayers.join(helper, "river-tow");
+        person.player().setPermanentlyInvulnerable(true);
+        PodEntity[] pods = {null, null};
+        FarChunks.awaitEntityTicking(helper, level, bed, () -> {
+            RoomCarver.carve(
+                    level, bed.offset(-9, -2, -4), bed.offset(9, 0, 4), LayerBlocks.SCORIA.defaultBlockState());
+            RoomCarver.carve(level, bed.offset(-9, 1, -4), bed.offset(9, 20, 4), Blocks.AIR.defaultBlockState());
+            BlockPos.betweenClosed(bed.offset(-5, 0, -4), bed.offset(5, 0, 4))
+                    .forEach(pos -> level.setBlockAndUpdate(pos, Blocks.LAVA.defaultBlockState()));
+            BlockPos.betweenClosed(bed.offset(3, 0, 0), bed.offset(5, 0, 0))
+                    .forEach(pos -> level.setBlockAndUpdate(pos, SlagBrick.BLOCK.defaultBlockState()));
+            pods[0] = TestEntities.create(PodRegistry.TUG, level);
+            pods[0].setPos(Vec3.atBottomCenterOf(bed.offset(7, 1, 0)));
+            pods[1] = TestEntities.create(PodRegistry.POD, level);
+            pods[1].setPos(Vec3.atBottomCenterOf(bed));
+            pods[1].setHull(0f);
+            for (PodEntity pod : pods) {
+                level.addFreshEntity(pod);
+            }
+            person.teleportTo(level, Vec3.atBottomCenterOf(bed.offset(4, 1, 0)), 180f, 0f);
+            person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            for (PodEntity pod : pods) {
+                expect(helper, person.player().isWithinEntityInteractionRange(pod, 0), "%s is out of reach", pod);
+                UseEntity.on(person.player(), level, InteractionHand.MAIN_HAND, pod);
+            }
+            expect(helper, PodTowing.isTowed(pods[1]), "the wreck took no cable: %s", person.actionBarMessages());
+            expect(helper, person.player().startRiding(pods[0], true, false), "the pilot could not board");
+            person.setInput(Inputs.JUMP);
+        });
+        TestTicks.each(helper, () -> {
+            if (pods[0] == null || !pods[0].isAlive() || pods[1].getY() < bed.getY() + 3) {
+                return;
+            }
+            expect(
+                    helper,
+                    pods[0].hull() == pods[0].maxHull() && PodTowing.isTowed(pods[1]) && Wrecks.isWreck(pods[1]),
+                    "the tug has %s of %s hull",
+                    pods[0].hull(),
+                    pods[0].maxHull());
+            pods[0].discard();
+            pods[1].discard();
+            helper.succeed();
+        });
     }
 
     /** What is left of a pod down there stays: a wreck has no hull for the lava to take. */

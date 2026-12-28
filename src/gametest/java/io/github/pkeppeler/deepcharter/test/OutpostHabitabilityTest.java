@@ -172,6 +172,24 @@ public class OutpostHabitabilityTest {
         });
     }
 
+    /** Layer 6 asks more of a hall than any layer above it, and a patched kit holds that: a crew can live there (#2717). */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aPatchedKitHallHoldsInLayerSix(GameTestHelper helper) {
+        Hall hall = SuitScenes.stageHall(helper, 6, 6580, "habitable-layer-six");
+        SuitScenes.whenHallReady(helper, hall, () -> {
+            Outpost outpost = hall.build();
+            Optional<Ratings> asked = OutpostHabitability.requiredAt(hall.level(), outpost);
+            expect(helper, asked.orElseThrow().of(RatingAxis.HEAT) == 3, "layer 6 asks %s", asked);
+            expect(
+                    helper,
+                    !OutpostHabitability.of(hall.level(), outpost, asked).habitable(),
+                    "the kit's open pit and hatch hold layer 6 as built");
+            patch(hall, openCells(hall), SlagBrick.BLOCK);
+            Status patched = OutpostHabitability.of(hall.level(), outpost, asked);
+            expect(helper, patched.habitable(), "a patched hall in layer 6 does not hold: %s", patched);
+        });
+    }
+
     /** The unbuilt depth has no rated material, so no hall there holds, whatever it is made of: all its blocks are unrated. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aHallInTheUnbuiltDepthIsNeverHabitable(GameTestHelper helper) {

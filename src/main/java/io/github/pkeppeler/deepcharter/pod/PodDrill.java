@@ -172,6 +172,7 @@ public final class PodDrill {
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
         slab.hardFor(drillTier).ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock));
+        slab.hot().ifPresent(rock -> HotRock.cutting(pod, rock, ticks));
         float damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
         if (ticks
                 < damped * slab.drillTicks(stats, drillTier)
@@ -356,6 +357,11 @@ public final class PodDrill {
                     .findFirst();
         }
 
+        /** The hot rock of the slab, if it has any. */
+        Optional<BlockState> hot() {
+            return cells.stream().map(this::state).filter(HotRock::is).findFirst();
+        }
+
         int drillTicks(PodStats stats, int drillTier) {
             int depth = Depth.of(
                     level, cells.stream().mapToInt(BlockPos::getY).min().orElseThrow());
@@ -384,8 +390,7 @@ public final class PodDrill {
         void bore(PodEntity pod, PodStats stats) {
             boolean band = hasBand();
             boolean crust = false;
-            Optional<BlockState> hot =
-                    cells.stream().map(this::state).filter(HotRock::is).findFirst();
+            Optional<BlockState> hot = hot();
             for (BlockPos pos : cells) {
                 BlockState state = state(pos);
                 if (!breakable(state)) {

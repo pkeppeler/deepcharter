@@ -75,11 +75,22 @@ public final class ProgressionModel {
             return buy instanceof Buy.Part part && leads.contains(part.track()) && !buy.isAheadOfTheLayers();
         }
 
+        private boolean buysAll(Buy buy) {
+            return this == EVERYTHING || (this == NO_SUITS && !(buy instanceof Buy.Suit));
+        }
+
+        /**
+         * (A) The layer from which this pilot buys it. One who wants only what takes them deeper sees no use in a
+         * radiator until the last layer before hot rock ({@link Buy#HOT_FROM}).
+         */
+        private int fromLayer(Buy buy) {
+            return buysAll(buy) || !(buy instanceof Buy.Part part && part.track() == ComponentTrack.RADIATOR)
+                    ? buy.fromLayer()
+                    : Buy.HOT_FROM - 1;
+        }
+
         private boolean wants(Buy buy) {
-            return this == EVERYTHING
-                    || (this == NO_SUITS && !(buy instanceof Buy.Suit))
-                    || (buy.takesDeeper() && !buy.isAheadOfTheLayers())
-                    || leads(buy);
+            return buysAll(buy) || (buy.takesDeeper() && !buy.isAheadOfTheLayers()) || leads(buy);
         }
     }
 
@@ -356,9 +367,7 @@ public final class ProgressionModel {
 
     /**
      * The climb of a charter of {@code crew} pilots, a pod each. (A) A crew fits out one pod first: the others buy only
-     * what the first pilot has already. Two things come before that (#2717). A pod that is ready for the next layer
-     * gets no more while a crewmate is short of something for it. And a crewmate who is short does not wait for the
-     * first pilot to land when the account holds enough for both.
+     * what the first pilot has already, but for a pod that is short of the next layer ({@link Assumption#READY_SHARES}).
      */
     public static Climb climb(int crew, Pilot pilot, Shopper shopper) {
         return climb(crew, pilot, shopper, WhatIf.AS_IT_IS);
@@ -594,8 +603,9 @@ public final class ProgressionModel {
     private Optional<Buy> buysNow(Pod pod, List<Pod> pods, List<Buy> wares, double account) {
         Pod lead = pods.getFirst();
         Optional<Buy> next = next(pod, lead, wares);
-        if (next.isPresent() || pod == lead) {
-            boolean served = pod.readyFor > pod.layer() || pod.layer() == whatIf.layers();
+        boolean shares = pilot.get(Assumption.READY_SHARES) > 0;
+        if (next.isPresent() || pod == lead || !shares) {
+            boolean served = shares && (pod.readyFor > pod.layer() || pod.layer() == whatIf.layers());
             double kept = served
                     ? pods.stream()
                             .flatMap(mate -> shortOf(mate, wares).map(buy -> paid(mate, buy)).stream())
@@ -674,7 +684,7 @@ public final class ProgressionModel {
                 && whatIf.unsold() == ComponentTrack.SPOIL_HOPPER) {
             return false;
         }
-        if (pod.owned.contains(buy.id()) || (buy.fromLayer() > pod.layer() && !shopper.leads(buy))) {
+        if (pod.owned.contains(buy.id()) || (shopper.fromLayer(buy) > pod.layer() && !shopper.leads(buy))) {
             return false;
         }
         if (buy.waitsForItsEngine(pilot, pod.tiers)) {

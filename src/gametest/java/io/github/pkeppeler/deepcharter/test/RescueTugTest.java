@@ -477,6 +477,7 @@ public class RescueTugTest {
                             layer,
                             true);
                 }
+                expectReach(helper, "a stock tug with one full can", stock + can.litres(), perMetre, search, 6, false);
                 float load = TugTuning.DEFAULT.towLoad() + 2 * can.fullMass();
                 float limit = PodLoad.of(tug, stats).climbLimit();
                 expect(helper, load < limit, "a tow and two full cans weigh %s, the tug climbs with %s", load, limit);

@@ -17,8 +17,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The rock of layers 5 and 6, hornfels and scoria, asks for a better drill (#2563, #2717, ADR 0289): one under {@link
@@ -44,7 +46,7 @@ public final class HardRock {
     static void init() {
         BlockReadouts.SHARED.addHint((state, level, pos, viewer) ->
                 is(state) && !(viewer.getVehicle() instanceof PodEntity pod && slows(state, drillTier(pod)) == 1)
-                        ? Optional.of(hint(state))
+                        ? Optional.of(hint(state, viewer))
                         : Optional.empty());
     }
 
@@ -73,14 +75,20 @@ public final class HardRock {
      * What the readout says of the rock to a person on foot, and to a crew whose drill is too weak for it. From a seat
      * the crosshair rests on the pod itself, so there the lines of {@link #grind} say it.
      */
-    private static Component hint(BlockState rock) {
-        return line("hint.deepcharter.hard_rock", rock);
+    private static Component hint(BlockState rock, Player viewer) {
+        return line("hint.deepcharter.hard_rock", rock, viewer.getVehicle() instanceof PodEntity pod ? pod : null);
     }
 
-    /** A line on {@code rock}: the drill tier it asks for, how much faster that is, its name and the pod to take it. */
-    private static Component line(String key, BlockState rock) {
+    /**
+     * A line on {@code rock}: the drill tier it asks for, how much faster that is, its name and the pod to take it,
+     * which is {@code own}, the reader's, when that does.
+     */
+    private static Component line(String key, BlockState rock, @Nullable PodEntity own) {
         int tier = asks(rock);
-        Component pod = Chassis.smallestTaking(tier)
+        Component pod = Optional.ofNullable(own)
+                .map(PodEntity::chassis)
+                .filter(chassis -> chassis.tierCap() >= tier)
+                .or(() -> Chassis.smallestTaking(tier))
                 .map(TierRefusal::chassisName)
                 .orElseThrow(() -> new IllegalStateException(
                         "no pod takes the tier " + tier + " drill that " + rock + " asks for"));
@@ -111,12 +119,12 @@ public final class HardRock {
         // The two lines would lie over each other, so a pilot who reads the long one has the short one next slab.
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot && !isToBeTaught(pilot)) {
             // action-bar: deepcharter.pod.drill.hard_rock
-            pilot.sendOverlayMessage(line("deepcharter.pod.drill.hard_rock", rock));
+            pilot.sendOverlayMessage(line("deepcharter.pod.drill.hard_rock", rock, pod));
         }
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer player && isToBeTaught(player)) {
                 ReadMarks.mark(player, FIRST_CUT_MARK);
-                player.sendSystemMessage(line("deepcharter.pod.drill.hard_rock_first", rock));
+                player.sendSystemMessage(line("deepcharter.pod.drill.hard_rock_first", rock, pod));
             }
         }
     }

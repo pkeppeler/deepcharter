@@ -46,6 +46,7 @@ public class MagmaBeltTest {
             int[] surface = new int[3];
             int[] artery = new int[3];
             int loose = 0;
+            int waiting = 0;
             BlockPos first = BlockPos.ZERO;
             int side = CHUNKS * 16;
             for (BlockPos pos : BlockPos.betweenClosed(
@@ -64,6 +65,8 @@ public class MagmaBeltTest {
                     continue;
                 }
                 lava[zone]++;
+                // Only the lava of this ground: other tests have water of their own in the level.
+                waiting += level.getFluidTicks().hasScheduledTick(pos, Fluids.LAVA) ? 1 : 0;
                 surface[zone] += level.getBlockState(pos.above()).isAir() ? 1 : 0;
                 for (Direction way : Direction.values()) {
                     if (way != Direction.UP
@@ -84,11 +87,7 @@ public class MagmaBeltTest {
             }
             expect(helper, loose == 0, "%s faces of still lava could flow, the first at %s", loose, first);
             expect(helper, surface[1] > 0, "the Arteries hold no river in the sample");
-            expect(
-                    helper,
-                    level.getFluidTicks().count() == 0,
-                    "%s fluid ticks wait",
-                    level.getFluidTicks().count());
+            expect(helper, waiting == 0, "%s cells of still lava wait to flow", waiting);
             helper.succeed();
         });
     }

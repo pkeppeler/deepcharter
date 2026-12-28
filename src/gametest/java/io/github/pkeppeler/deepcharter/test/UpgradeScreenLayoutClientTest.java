@@ -136,7 +136,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     context.runOnClient(client -> checkLayout(held, track));
                     if (track == ComponentTrack.DRILL) {
                         require(
-                                !context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                                !context.computeOnClient(client -> says(client, "HORNFELS")),
                                 "a Prospector, two tiers short of the drill for it, is told of hornfels");
                     }
                 }
@@ -188,16 +188,26 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             ClientWait.until(context, "the drill track", client -> UpgradeShown.isChosen(screen, ComponentTrack.DRILL));
             context.runOnClient(client -> checkLayout(screen, ComponentTrack.DRILL));
             require(
-                    context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                    context.computeOnClient(client -> says(client, "HORNFELS")),
                     "the drill page of a pod with cap " + cap + " does not say what the tier 5 drill is for, " + width
+                            + " wide");
+            // #2717: and of what a radiator is for in layer 6.
+            context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.RADIATOR));
+            context.clickScreenButton("RADIATOR");
+            ClientWait.until(
+                    context, "the radiator track", client -> UpgradeShown.isChosen(screen, ComponentTrack.RADIATOR));
+            context.runOnClient(client -> checkLayout(screen, ComponentTrack.RADIATOR));
+            require(
+                    context.computeOnClient(client -> says(client, "HOT TO BORE")),
+                    "the radiator page of a pod with cap " + cap + " does not say that layer 6 is hot, " + width
                             + " wide");
         }
         return id;
     }
 
-    private static boolean namesHornfels(Minecraft client) {
+    private static boolean says(Minecraft client, String word) {
         return DrawnText.of(ClientSession.screen(client, UpgradeScreen.class)).stream()
-                .anyMatch(line -> line.text().contains("HORNFELS"));
+                .anyMatch(line -> line.text().contains(word));
     }
 
     /** The list scrolls to its ends with the wheel: the first track leaves the screen when the last one comes in, and the hint says which tracks are shown. */

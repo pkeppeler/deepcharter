@@ -130,6 +130,8 @@ deepcharter.pod.hard_landing  180 | Left Control
 deepcharter.fuel.launch_refused
 deepcharter.pod.drill.hard_rock  5 | 7 | @block.deepcharter.hornfels | @deepcharter.chassis.hauler
 deepcharter.pod.drill.hot_rock  110
+deepcharter.pod.drill.hot_rock.best  110
+deepcharter.pod.drill.hot_rock.never_fits  110 | @deepcharter.chassis.hauler
 deepcharter.pod.drill.hot_rock_low  110 | 440
 deepcharter.pod.drill.last_crust
 deepcharter.pod.fuse_box.empty

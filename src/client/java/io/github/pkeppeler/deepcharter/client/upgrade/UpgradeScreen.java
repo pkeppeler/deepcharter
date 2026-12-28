@@ -882,10 +882,12 @@ public final class UpgradeScreen extends TerminalViewScreen {
 
     private static List<String> partNote(TrackOffer offer) {
         String key = "screen.deepcharter.upgrade.note." + offer.track().id();
-        // Of hard rock and hot lava only a pod hears that takes the drill for the rock, or stops one tier short of it
-        // and gets that deep.
-        boolean ofTheDeep = offer.track() == ComponentTrack.DRILL || offer.track() == ComponentTrack.RADIATOR;
-        if (ofTheDeep && offer.cap() < HardRockTuning.DEFAULT.drillTier() - 1) {
+        // Of layer 5's hard rock and layer 6's hot rock only a pod hears that takes the drill for that rock, or stops
+        // one tier short of it and gets that deep.
+        int drill = offer.track() == ComponentTrack.DRILL
+                ? HardRockTuning.DEFAULT.drillTier()
+                : offer.track() == ComponentTrack.RADIATOR ? HardRockTuning.DEFAULT.scoriaTier() : 0;
+        if (offer.cap() < drill - 1) {
             return List.of();
         }
         if (!offer.takes() || !Language.getInstance().has(key)) {
