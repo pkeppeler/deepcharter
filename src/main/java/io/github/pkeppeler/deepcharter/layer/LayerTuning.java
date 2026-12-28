@@ -85,6 +85,9 @@ public record LayerTuning(
         int seamSwapRadius,
         int seamArrivalHoldTicks,
         HandBreakTuning handBreak) {
+    /** Layers 1 to 5 as the original has it, and layer 6 so that a thick hull has seconds to get out of its rivers. */
+    private static final List<Float> LAVA_TIMES = List.of(1f, 1f, 1f, 1f, 1f, 14f);
+
     public static final LayerTuning DEFAULT = new LayerTuning(
             63,
             3,
@@ -94,7 +97,7 @@ public record LayerTuning(
             24,
             56,
             10f,
-            List.of(1f, 1f, 1f, 1f, 1f, 14f),
+            LAVA_TIMES,
             5f,
             15,
             100,

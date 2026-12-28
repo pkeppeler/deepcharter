@@ -110,7 +110,7 @@ src/main/resources/data/deepcharter/worldgen/feature/checkpoint.json	layer_6
 src/main/resources/data/deepcharter/worldgen/feature/claim_cave_ore.json	layer_1
 src/main/resources/data/deepcharter/worldgen/feature/claim_shaft.json	layer_1
 src/main/resources/data/deepcharter/worldgen/feature/convoy_nine.json	layer_4
-src/main/resources/data/deepcharter/worldgen/feature/crate_caves.json	layer_1 layer_2 layer_3 layer_4 layer_5 layer_6
+src/main/resources/data/deepcharter/worldgen/feature/crate_caves.json	layer_1 layer_2 layer_3 layer_4 layer_5
 src/main/resources/data/deepcharter/worldgen/feature/crystal_spires.json	layer_5
 src/main/resources/data/deepcharter/worldgen/feature/crystal_threads.json	layer_5
 src/main/resources/data/deepcharter/worldgen/feature/fill_arteries.json	layer_6
@@ -148,6 +148,7 @@ src/main/resources/data/deepcharter/worldgen/feature/line_hollows.json	layer_3
 src/main/resources/data/deepcharter/worldgen/feature/line_lattice.json	layer_5
 src/main/resources/data/deepcharter/worldgen/feature/line_magma.json	layer_6
 src/main/resources/data/deepcharter/worldgen/feature/lymphium_node.json	layer_4
+src/main/resources/data/deepcharter/worldgen/feature/magma_crate_caves.json	layer_6
 src/main/resources/data/deepcharter/worldgen/feature/salvage_cache_crate.json	layer_1
 src/main/resources/data/deepcharter/worldgen/feature/salvage_crate.json	surface layer_1
 src/main/resources/data/deepcharter/worldgen/feature/still_rivers.json	layer_6
@@ -193,7 +194,7 @@ src/main/resources/data/deepcharter/worldgen/placed_feature/claim_cave_ores.json
 src/main/resources/data/deepcharter/worldgen/placed_feature/claim_salvage_caches.json	layer_1
 src/main/resources/data/deepcharter/worldgen/placed_feature/claim_shafts.json	layer_1
 src/main/resources/data/deepcharter/worldgen/placed_feature/convoy_nine.json	layer_4
-src/main/resources/data/deepcharter/worldgen/placed_feature/crate_caves.json	layer_1 layer_2 layer_3 layer_4 layer_5 layer_6
+src/main/resources/data/deepcharter/worldgen/placed_feature/crate_caves.json	layer_1 layer_2 layer_3 layer_4 layer_5
 src/main/resources/data/deepcharter/worldgen/placed_feature/crystal_spires.json	layer_5
 src/main/resources/data/deepcharter/worldgen/placed_feature/crystal_threads.json	layer_5
 src/main/resources/data/deepcharter/worldgen/placed_feature/deep_claim_cave_ores.json	layer_1
@@ -235,6 +236,7 @@ src/main/resources/data/deepcharter/worldgen/placed_feature/line_hollows.json	la
 src/main/resources/data/deepcharter/worldgen/placed_feature/line_lattice.json	layer_5
 src/main/resources/data/deepcharter/worldgen/placed_feature/line_magma.json	layer_6
 src/main/resources/data/deepcharter/worldgen/placed_feature/lymphium_node.json	layer_4
+src/main/resources/data/deepcharter/worldgen/placed_feature/magma_crate_caves.json	layer_6
 src/main/resources/data/deepcharter/worldgen/placed_feature/salvage_litter.json	surface
 src/main/resources/data/deepcharter/worldgen/placed_feature/still_rivers.json	layer_6
 src/main/resources/data/minecraft/dimension/overworld.json	every
