@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
@@ -82,6 +83,7 @@ public final class Undertow {
         PodListening.VOICES.register(level ->
                 awake(level).stream().flatMap(fight -> fight.voice().stream()).toList());
         PodCharge.BLASTED.register((level, volume, gas) -> blasted(level, volume));
+        PodHolds.register(pod -> coils(pod) > 0);
         SonarEvents.COLLECT.register(Undertow::echo);
         SonarEvents.PINGED.register(Undertow::picture);
     }

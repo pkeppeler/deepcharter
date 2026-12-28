@@ -14,9 +14,11 @@ import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -24,7 +26,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -32,6 +33,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
@@ -52,6 +54,8 @@ public final class RecoveryUnits {
     public enum Refusal {
         /** Nobody aboard who can be robbed: an empty pod, or one that a creative player or a spectator minds. */
         NOBODY,
+        /** Something else has hold of it ({@link PodHolds}): one trouble at a time. */
+        HELD,
         /** On no charter, so there is nobody to bill. */
         NO_CHARTER,
         /** No power: a dry tank is trouble enough. */
@@ -78,23 +82,52 @@ public final class RecoveryUnits {
     private static final Map<PodEntity, RecoveryUnit> COMING =
             new MapMaker().weakKeys().weakValues().makeMap();
 
+    private static final PodHolds.Hold HOLD = PodHolds.register(RecoveryUnits::holds);
+
+    /** Farther than any part of a hull is from the unit on it, for the search round a blast. */
+    private static final double HULL_BLOCKS = 6;
+
     private RecoveryUnits() {}
 
     public static void init() {
         RecoveryGrip.init();
         PodEvents.AFTER_TICK.register(RecoveryUnits::keepInPlace);
         PodCharge.BLASTED.register((level, volume, gas) -> blasted(level, volume));
-        ServerPlayerEvents.LEAVE.register(RecoveryUnits::onLeave);
     }
 
     /** Why no unit comes to {@code pod} now; empty for one that it may come to. */
     public static Optional<Refusal> refusal(ServerLevel level, PodEntity pod) {
-        Player minding = PodSeats.onWatch(pod);
-        if (minding == null || minding.isCreative() || minding.isSpectator()) {
+        // A wreck has thrown its crew out, so it is asked for first.
+        if (!isMinded(pod) && !Wrecks.isWreck(pod)) {
             return Optional.of(Refusal.NOBODY);
         }
+        return barred(level, pod)
+                .or(() -> unitOn(pod).isPresent() || isComing(pod) ? Optional.of(Refusal.TAKEN) : Optional.empty());
+    }
+
+    /** Whether a unit is on its way to {@code pod}. */
+    private static boolean isComing(PodEntity pod) {
+        return Optional.ofNullable(COMING.get(pod))
+                .filter(unit -> unit.comesFor(pod))
+                .isPresent();
+    }
+
+    /** Whether {@code pod} has somebody aboard who can be robbed. */
+    static boolean isMinded(PodEntity pod) {
+        Player minding = PodSeats.onWatch(pod);
+        return minding != null && !minding.isCreative() && !minding.isSpectator();
+    }
+
+    /**
+     * Why a unit has no business with {@code pod}, whoever is aboard: asked before one is sent, as it clamps, and for as
+     * long as it holds.
+     */
+    static Optional<Refusal> barred(ServerLevel level, PodEntity pod) {
         if (Wrecks.isWreck(pod)) {
             return Optional.of(Refusal.WRECK);
+        }
+        if (isHeldByOther(pod)) {
+            return Optional.of(Refusal.HELD);
         }
         if (PodComponents.ownerCharter(pod).isEmpty()) {
             return Optional.of(Refusal.NO_CHARTER);
@@ -111,16 +144,14 @@ public final class RecoveryUnits {
         if (PodTowing.isTowed(pod) || PodTowing.isTowing(pod)) {
             return Optional.of(Refusal.TOW);
         }
-        if (unitOn(pod).isPresent()
-                || Optional.ofNullable(COMING.get(pod))
-                        .filter(unit -> unit.comesFor(pod))
-                        .isPresent()) {
-            return Optional.of(Refusal.TAKEN);
-        }
         if (DrawSources.inTowerLight(level, pod.position())) {
             return Optional.of(Refusal.LIGHT);
         }
         return isOverACrew(level, pod) ? Optional.of(Refusal.OVER_A_CREW) : Optional.empty();
+    }
+
+    static boolean isHeldByOther(PodEntity pod) {
+        return PodHolds.anyBut(HOLD, pod);
     }
 
     private static boolean isOverACrew(ServerLevel level, PodEntity pod) {
@@ -224,31 +255,35 @@ public final class RecoveryUnits {
         }
     }
 
-    /** After the pod's own tick: whatever its pilot pressed, it is where the clamp has it, and does nothing. */
+    /** After the pod's own tick: it is where the clamp has it, unless the unit has to let go of it there. */
     private static void keepInPlace(PodEntity pod) {
-        unitOn(pod).ifPresent(unit -> {
-            pod.setDeltaMovement(Vec3.ZERO);
-            pod.setPos(unit.heldAt());
-            pod.setFlying(false);
-            pod.setStraining(false);
-        });
+        Optional<RecoveryUnit> unit = unitOn(pod).filter(on -> !on.letsGo());
+        if (unit.isEmpty()) {
+            // A unit whose chunk unloads is gone without a word, so the pod takes the grip off itself.
+            RecoveryGrip.write(pod, Optional.empty());
+            return;
+        }
+        pod.setDeltaMovement(Vec3.ZERO);
+        pod.setPos(unit.get().heldAt());
+        pod.setFlying(false);
+        pod.setStraining(false);
     }
 
+    /** A blast breaks what it reaches, and what holds a pod that it reaches. */
     private static void blasted(ServerLevel level, AABB volume) {
+        double reach = RepairTuning.DEFAULT.chargeReach();
         // entity-query: round a blast that has just gone off, so in ticking chunks
-        for (RecoveryUnit unit :
-                level.getEntities(CreatureRegistry.RECOVERY_UNIT, volume.inflate(1), RecoveryUnit::isAlive)) {
-            unit.breakApart(level, Optional.empty());
+        for (RecoveryUnit unit : level.getEntities(
+                CreatureRegistry.RECOVERY_UNIT, volume.inflate(reach + HULL_BLOCKS), RecoveryUnit::isAlive)) {
+            PodEntity held = unit.holds();
+            if (isReached(volume, unit) || (held != null && isReached(volume, held))) {
+                unit.breakApart(level, Optional.empty());
+            }
         }
     }
 
-    /** The last of a held pod's crew has left the game: nobody could answer it, so it takes nothing. */
-    private static void onLeave(ServerPlayer player) {
-        if (player.getVehicle() instanceof PodEntity pod
-                && pod.level() instanceof ServerLevel level
-                && riders(pod).stream().allMatch(player::equals)) {
-            unitOn(pod).ifPresent(unit -> unit.drop(level));
-        }
+    private static boolean isReached(AABB volume, Entity body) {
+        return PodCharge.reachShare(volume, body.getBoundingBox(), RepairTuning.DEFAULT.chargeReach()) > 0;
     }
 
     static boolean hasCrew(PodEntity pod) {

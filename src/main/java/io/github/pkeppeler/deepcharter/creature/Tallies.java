@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -45,6 +46,15 @@ public final class Tallies {
 
     public static void init() {
         ServerTickEvents.END_LEVEL_TICK.register(Tallies::tick);
+        PodHolds.register(Tallies::holds);
+    }
+
+    /** Whether a Tally is on the hatch of {@code pod}. */
+    private static boolean holds(PodEntity pod) {
+        // entity-query: a clamped Tally sits on the hull, so in the chunks of the ticking pod
+        return !pod.level()
+                .getEntitiesOfClass(Tally.class, pod.getBoundingBox().inflate(2), tally -> tally.holds(pod))
+                .isEmpty();
     }
 
     /** The layer (1 or 2) a Tally may come in at {@code y} in {@code level}, or empty: the surface, unbuilt depth and every other level have none. */

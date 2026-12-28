@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
@@ -12,6 +13,7 @@ import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.Tallies;
 import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.creature.TallyTuning;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -299,6 +301,10 @@ public class TallyTest {
             if (clampedAt[0] < 0) {
                 if (arena.tally.isClamped()) {
                     clampedAt[0] = arena.age(helper);
+                    expect(
+                            helper,
+                            RecoveryUnits.refusal(level, arena.pod).equals(Optional.of(RecoveryUnits.Refusal.HELD)),
+                            "no Recovery unit comes to a pod with a Tally on its hatch");
                     LOGGER.info(
                             "[tally] pod: trail then clamp took {} ticks ({} s)", clampedAt[0], clampedAt[0] / 20.0);
                     if (clampedAt[0] < TUNING.trailTicks() || clampedAt[0] > TUNING.trailTicks() + APPROACH_TICKS_MAX) {

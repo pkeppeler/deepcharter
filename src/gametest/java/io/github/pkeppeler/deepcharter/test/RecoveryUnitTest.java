@@ -1,8 +1,10 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.LEFT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
@@ -25,11 +27,15 @@ import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
@@ -39,16 +45,26 @@ import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
@@ -57,6 +73,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -88,6 +106,13 @@ public class RecoveryUnitTest {
     /** Ticks a thing may come later than its tuning says: one for each side that ticks after the other. */
     private static final int SLACK = 5;
 
+    /** The pods that a grip of these tests' own has hold of. */
+    private static final Set<PodEntity> GRABBED = Collections.newSetFromMap(new WeakHashMap<>());
+
+    static {
+        PodHolds.register(GRABBED::contains);
+    }
+
     /** One test's shaft, its pod and who is there. */
     private static final class Shaft {
         private final GameTestHelper helper;
@@ -95,6 +120,8 @@ public class RecoveryUnitTest {
         private final BlockPos low;
         private final int width;
         private final long builtAt;
+        private final List<PodEntity> others = new ArrayList<>();
+        private final List<BlockPos> lamps = new ArrayList<>();
         private PodEntity pod;
         private MockPlayer pilot;
         private CharterId charter;
@@ -102,6 +129,7 @@ public class RecoveryUnitTest {
         private float fuel;
         private float hull;
         private Vec3 stood = Vec3.ZERO;
+        private float faced;
         /** The tick of the shaft's life at which the unit was sent, clamped, and let go; -1 before. */
         private int sentAt = -1;
 
@@ -200,6 +228,72 @@ public class RecoveryUnitTest {
                     .map(key -> key.replace("creature.deepcharter.recovery_", ""));
         }
 
+        /** The pilot joins again with the pod that was saved with them. */
+        void comeBack() {
+            var profile = pilot.player().getGameProfile();
+            CompoundTag saved = level.getServer()
+                    .getPlayerList()
+                    .loadPlayerData(new NameAndId(profile))
+                    .orElseThrow()
+                    .getCompoundOrEmpty("RootVehicle")
+                    .getCompoundOrEmpty("Entity");
+            pod = (PodEntity) EntityType.create(
+                            PodRegistry.POD,
+                            TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved),
+                            level,
+                            EntitySpawnReason.LOAD)
+                    .orElseThrow();
+            level.addFreshEntity(pod);
+            pilot = MockPlayers.join(helper, profile.name(), profile.id());
+            expect(helper, pilot.player().startRiding(pod), "the pilot is back in the seat");
+        }
+
+        /** A pod of another crew, its feet {@code up} rows over this one's floor, in a hollow of its own there. */
+        PodEntity otherCrew(int up) {
+            for (BlockPos cell : BlockPos.betweenClosed(low.above(up), low.offset(width - 1, up + 2, width - 1))) {
+                // room-carver: a hollow in this test's own block of stone
+                level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            PodEntity other = TestEntities.create(PodRegistry.POD, level);
+            other.setNoGravity(true);
+            other.setPos(middle(up));
+            level.addFreshEntity(other);
+            MockPlayer second = person("RecoveryOther", low.above(ROWS + 4));
+            expect(helper, second.player().startRiding(other), "the other pilot boards");
+            others.add(other);
+            return other;
+        }
+
+        /** A pod with nobody aboard, for the end of a cable. */
+        PodEntity spare() {
+            PodEntity spare = TestEntities.create(PodRegistry.POD, level);
+            PodComponents.register(spare, charter);
+            spare.setNoGravity(true);
+            spare.setPos(middle(5));
+            level.addFreshEntity(spare);
+            others.add(spare);
+            return spare;
+        }
+
+        /** A light tower's light round the place {@code up} rows over the floor. */
+        void light(int up, double radius) {
+            BlockPos at = low.above(up);
+            lamps.add(at);
+            DrawSources.lightTower(level, at, level.getBlockState(at).getBlock(), Vec3.atCenterOf(at), radius);
+        }
+
+        void dark() {
+            lamps.forEach(at -> DrawSources.darkTower(level, at));
+            lamps.clear();
+        }
+
+        void lid(int up) {
+            for (BlockPos cell : BlockPos.betweenClosed(low.above(up), low.offset(width - 1, up, width - 1))) {
+                // room-carver: a lid in this test's own shaft
+                level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+
         List<ItemEntity> fallen() {
             return level.getEntitiesOfClass(ItemEntity.class, new AABB(low).inflate(6, ROWS + 8, 6));
         }
@@ -224,6 +318,7 @@ public class RecoveryUnitTest {
                 clampedAt = age();
                 fuel = pod.fuel();
                 stood = pod.position();
+                faced = pod.getYRot();
             } else if (!holds && clampedAt >= 0 && freeAt < 0) {
                 freeAt = age();
             }
@@ -236,14 +331,20 @@ public class RecoveryUnitTest {
                         fuel,
                         pod.position(),
                         pod.fuel());
+                expect(helper, pod.getYRot() == faced, "a held pod faces %s, not %s", faced, pod.getYRot());
                 expect(helper, RecoveryGrip.of(pod).isPresent(), "the clients are told of the clamp");
-            } else {
+            } else if (pod.tickCount > 0) {
+                // A pod sent to another level is a new one, which clears the grip in its first tick there.
                 expect(helper, RecoveryGrip.of(pod).isEmpty(), "the clients are told that the pod is free");
             }
         }
 
         private void clear() {
             unit.ifPresent(RecoveryUnit::discard);
+            dark();
+            others.forEach(PodTowing::detach);
+            others.forEach(Entity::ejectPassengers);
+            others.forEach(Entity::discard);
             fallen().forEach(ItemEntity::discard);
             if (pilot.isOnline()) {
                 pilot.player().stopRiding();
@@ -590,7 +691,7 @@ public class RecoveryUnitTest {
         });
     }
 
-    /** When the last of the crew leaves the game it lets go, and takes nothing of what is in its hose. */
+    /** The last of the crew takes the pod out of the game with them: when they come back nothing holds it, and the ore is whole. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void aLogoutCostsNothing(GameTestHelper helper) {
         run(helper, 11, shaft -> shaft.load(OreType.IRONIUM, 3), shaft -> {
@@ -598,9 +699,13 @@ public class RecoveryUnitTest {
                 expect(helper, RecoveryGrip.of(shaft.pod).orElseThrow().hose() == 1, "one ore is in the hose");
                 shaft.pilot.leave();
             }
-            if (shaft.freeAt < 0) {
+            if (shaft.freeAt < 0 || shaft.age() < shaft.freeAt + 5) {
                 return false;
             }
+            expect(helper, shaft.pod.isRemoved(), "the pod left with its pilot");
+            shaft.comeBack();
+            expect(helper, !RecoveryUnits.holds(shaft.pod), "nothing holds it");
+            expect(helper, RecoveryGrip.of(shaft.pod).isEmpty(), "and no gauge says that something does");
             expect(helper, shaft.ore(OreType.IRONIUM) == 3, "all the ore is in the hold");
             return true;
         });
@@ -886,10 +991,7 @@ public class RecoveryUnitTest {
     public void aLidLaidMeanwhileStopsIt(GameTestHelper helper) {
         run(helper, 26, shaft -> shaft.load(OreType.IRONIUM, 1), shaft -> {
             if (shaft.sentAt >= 0 && shaft.age() == shaft.sentAt + 60) {
-                for (BlockPos cell : BlockPos.betweenClosed(shaft.low.above(8), shaft.low.offset(1, 8, 1))) {
-                    // room-carver: a lid in this test's own shaft
-                    shaft.level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-                }
+                shaft.lid(8);
             }
             expect(helper, shaft.clampedAt < 0, "it came through the lid");
             if (shaft.sentAt >= 0) {
@@ -920,6 +1022,445 @@ public class RecoveryUnitTest {
                 return true;
             }
             return false;
+        });
+    }
+
+    /** The keys that steer and drive a pod do nothing to one that is held: it faces and stands as it was clamped. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aHeldPodDoesNotSteer(GameTestHelper helper) {
+        run(helper, 27, 6, PodRegistry.POD, Blocks.STONE, shaft -> shaft.load(OreType.IRONIUM, 1), shaft -> {
+            int held = shaft.held();
+            shaft.pilot.setInput(held < 0 ? Input.EMPTY : held < 40 ? LEFT : BACK);
+            if (held >= 0) {
+                Vec3 speed = shaft.pod.getDeltaMovement();
+                expect(helper, speed.horizontalDistance() < 1e-6, "a held pod drives at %s", speed);
+            }
+            return held == 80;
+        });
+    }
+
+    /** Each reason that keeps one away, read off a pod to which one may come but for that. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void eachRefusalKeepsOneAway(GameTestHelper helper) {
+        run(helper, 28, shaft -> shaft.load(OreType.IRONIUM, 1), shaft -> {
+            if (shaft.age() < SETTLED) {
+                return false;
+            }
+            PodEntity pod = shaft.pod;
+            refused(shaft, RecoveryUnits.Refusal.TAKEN);
+            shaft.sent().discard();
+            mayCome(shaft);
+
+            shaft.pilot.player().setGameMode(GameType.CREATIVE);
+            refused(shaft, RecoveryUnits.Refusal.NOBODY);
+            shaft.pilot.player().setGameMode(GameType.SURVIVAL);
+            shaft.pilot.player().stopRiding();
+            refused(shaft, RecoveryUnits.Refusal.NOBODY);
+            shaft.pilot.player().startRiding(pod, true, false);
+            mayCome(shaft);
+
+            pod.setStranded(true);
+            refused(shaft, RecoveryUnits.Refusal.NO_POWER);
+            pod.setStranded(false);
+            mayCome(shaft);
+
+            shaft.light(1, 4);
+            refused(shaft, RecoveryUnits.Refusal.LIGHT);
+            shaft.dark();
+            mayCome(shaft);
+
+            GRABBED.add(pod);
+            refused(shaft, RecoveryUnits.Refusal.HELD);
+            GRABBED.remove(pod);
+            mayCome(shaft);
+
+            pod.cargo().take(pod, HoldReason.DUMPED, OreType.IRONIUM, 1);
+            refused(shaft, RecoveryUnits.Refusal.NO_ORE);
+            shaft.load(OreType.IRONIUM, 1);
+            mayCome(shaft);
+
+            pod.setHull(0);
+            refused(shaft, RecoveryUnits.Refusal.WRECK);
+            return true;
+        });
+    }
+
+    private static void refused(Shaft shaft, RecoveryUnits.Refusal why) {
+        Optional<RecoveryUnits.Refusal> found = RecoveryUnits.refusal(shaft.level, shaft.pod);
+        expect(shaft.helper, found.equals(Optional.of(why)), "it should be %s, it is %s", why, found);
+        expect(shaft.helper, RecoveryUnits.send(shaft.level, shaft.pod).isEmpty(), "none is sent: %s", why);
+    }
+
+    private static void mayCome(Shaft shaft) {
+        Optional<RecoveryUnits.Refusal> found = RecoveryUnits.refusal(shaft.level, shaft.pod);
+        expect(shaft.helper, found.isEmpty(), "one may come, but %s", found);
+    }
+
+    /** What changes while one is on its way counts as it arrives: it never clamps, takes nothing and goes. */
+    private static void neverClamps(GameTestHelper helper, int slot, Consumer<Shaft> change) {
+        boolean[] near = {false};
+        run(helper, slot, shaft -> shaft.load(OreType.IRONIUM, 3), shaft -> {
+            if (shaft.sentAt < 0) {
+                return false;
+            }
+            if (shaft.age() == shaft.sentAt + 60) {
+                change.accept(shaft);
+            }
+            expect(helper, shaft.clampedAt < 0, "it clamps a pod that it may not hold");
+            near[0] |= shaft.sent().distanceTo(shaft.pod) < 4;
+            if (!shaft.sent().isRemoved()) {
+                return false;
+            }
+            expect(helper, near[0], "it came as far as the pod");
+            expect(helper, shaft.fallen().isEmpty(), "it carried nothing");
+            return true;
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void anEmptiedPodIsNotClamped(GameTestHelper helper) {
+        neverClamps(helper, 29, shaft -> shaft.pilot.player().stopRiding());
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void anEmptiedHoldIsNotClamped(GameTestHelper helper) {
+        neverClamps(helper, 30, shaft -> shaft.pod.cargo().take(shaft.pod, HoldReason.DUMPED, OreType.IRONIUM, 3));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aCreativePilotIsNotClamped(GameTestHelper helper) {
+        neverClamps(helper, 31, shaft -> shaft.pilot.player().setGameMode(GameType.CREATIVE));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aPodOnACableIsNotClamped(GameTestHelper helper) {
+        neverClamps(helper, 32, shaft -> PodTowing.attach(shaft.pod, shaft.spare()));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aPodOverACrewIsNotClamped(GameTestHelper helper) {
+        neverClamps(helper, 33, shaft -> shaft.otherCrew(-4));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aPodInAnotherGripIsNotClamped(GameTestHelper helper) {
+        neverClamps(helper, 34, shaft -> GRABBED.add(shaft.pod));
+    }
+
+    /**
+     * What changes while one holds a pod, with an ore in its hose: it lets go within a second, and {@code takes} of the
+     * three are gone.
+     */
+    private static void letsGo(
+            GameTestHelper helper, int slot, int takes, Consumer<Shaft> change, Consumer<Shaft> after) {
+        int at = CLAMP.firstOreTicks() + 20;
+        run(helper, slot, shaft -> shaft.load(OreType.IRONIUM, 3), shaft -> {
+            if (shaft.held() == at) {
+                expect(helper, RecoveryGrip.of(shaft.pod).orElseThrow().hose() == 1, "one ore is in the hose");
+                change.accept(shaft);
+            }
+            if (shaft.freeAt < 0) {
+                expect(helper, shaft.held() <= at + 20 + SLACK, "it holds on");
+                return false;
+            }
+            if (shaft.pod.tickCount == 0) {
+                return false;
+            }
+            expect(helper, shaft.held() >= at, "it let go before anything changed, after %s ticks", shaft.held());
+            expect(helper, RecoveryGrip.of(shaft.pod).isEmpty(), "the clients are told that the pod is free");
+            expect(
+                    helper,
+                    shaft.ore(OreType.IRONIUM) == 3 - takes,
+                    "it should leave with %s, the hold has %s",
+                    takes,
+                    shaft.ore(OreType.IRONIUM));
+            after.accept(shaft);
+            return true;
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aCrewThatComesUnderAHeldPodFreesIt(GameTestHelper helper) {
+        letsGo(helper, 35, 0, shaft -> shaft.otherCrew(-4), shaft -> {});
+    }
+
+    /** Also with nobody aboard the pod it holds. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aCrewUnderAnEmptyHeldPodFreesIt(GameTestHelper helper) {
+        letsGo(
+                helper,
+                36,
+                0,
+                shaft -> {
+                    shaft.pilot.player().stopRiding();
+                    shaft.otherCrew(-4);
+                },
+                shaft -> {});
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aTowersLightFreesAHeldPod(GameTestHelper helper) {
+        letsGo(helper, 37, 0, shaft -> shaft.light(1, 4), shaft -> {});
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aBiggerGripTakesItsPod(GameTestHelper helper) {
+        letsGo(helper, 38, 0, shaft -> GRABBED.add(shaft.pod), shaft -> {});
+    }
+
+    /** A pod that is moved is not pulled back: a teleporter is a way out. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aTeleportFreesAHeldPod(GameTestHelper helper) {
+        letsGo(
+                helper,
+                39,
+                0,
+                shaft -> {
+                    shaft.pod.setNoGravity(true);
+                    shaft.pod.setPos(shaft.middle(20));
+                },
+                shaft -> expect(
+                        shaft.helper,
+                        shaft.pod.position().distanceTo(shaft.middle(20)) < 1,
+                        "it stays where it was sent, not at %s",
+                        shaft.pod.position()));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void anotherLayerFreesAHeldPod(GameTestHelper helper) {
+        BlockPos there = new BlockPos(SLOT_X + 40 * SLOT_STEP + 6, TestLayers.worldY(1, 40), SLOT_X + 6);
+        FarChunks.awaitEntityTicking(helper, TestLayers.level(helper, 1), there, () -> {});
+        letsGo(
+                helper,
+                40,
+                0,
+                shaft -> {
+                    ServerLevel deep = TestLayers.level(helper, 1);
+                    Vec3 to = TestLayers.vec(1, shaft.pod.getX(), 40, shaft.pod.getZ());
+                    shaft.pod.setNoGravity(true);
+                    Entity moved = shaft.pod.teleport(
+                            new TeleportTransition(deep, to, Vec3.ZERO, 0f, 0f, TeleportTransition.DO_NOTHING));
+                    if (!(moved instanceof PodEntity arrived)) {
+                        throw new IllegalStateException("the pod should be moved, got " + moved);
+                    }
+                    shaft.pod = arrived;
+                },
+                shaft -> expect(shaft.helper, TestLayers.isIn(shaft.pod, 1), "the pod is in the layer it was sent to"));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aWreckIsLetGo(GameTestHelper helper) {
+        run(helper, 41, shaft -> shaft.load(OreType.IRONIUM, 3), shaft -> {
+            if (shaft.held() == CLAMP.firstOreTicks() + 20) {
+                shaft.pod.setHull(0);
+            }
+            if (shaft.freeAt < 0) {
+                return false;
+            }
+            int left = shaft.ore(OreType.IRONIUM)
+                    + shaft.fallen().stream()
+                            .mapToInt(fallen -> fallen.getItem().getCount())
+                            .sum();
+            expect(helper, left == 3, "it took from a wreck, %s are left", left);
+            return true;
+        });
+    }
+
+    /** A friend's cable frees it as the arm does, at either end: what is in the hose is gone. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aCableFreesAHeldPod(GameTestHelper helper) {
+        letsGo(helper, 42, 1, shaft -> PodTowing.attach(shaft.spare(), shaft.pod), shaft -> {});
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aCableFromAHeldPodFreesIt(GameTestHelper helper) {
+        letsGo(helper, 43, 1, shaft -> PodTowing.attach(shaft.pod, shaft.spare()), shaft -> {});
+    }
+
+    /** A unit whose chunk unloads goes without a word; the pod takes the grip off itself. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aUnitThatUnloadsLeavesNoGrip(GameTestHelper helper) {
+        run(helper, 44, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
+            if (shaft.clampedAt < 0) {
+                return false;
+            }
+            if (shaft.sent().isRemoved()) {
+                return RecoveryGrip.of(shaft.pod).isEmpty() && shaft.ore(OreType.IRONIUM) == 2;
+            }
+            if (shaft.held() == 30) {
+                shaft.sent().setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            }
+            return false;
+        });
+    }
+
+    /** Three blows break one that is on no hull: on its way it carries nothing. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void blowsBreakOneOnItsWay(GameTestHelper helper) {
+        MockPlayer[] hand = {null};
+        run(helper, 45, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
+            if (shaft.sentAt < 0) {
+                return false;
+            }
+            int since = shaft.age() - shaft.sentAt;
+            if (since == 60) {
+                hand[0] = shaft.person("RecoveryHand", shaft.low.above(ROWS + 4));
+            }
+            if (since > 60 && !shaft.sent().isRemoved()) {
+                hand[0].teleportTo(shaft.level, shaft.sent().position().add(0, 1, 0), 0f, 0f);
+                if (since % 5 == 0) {
+                    hand[0].player().attack(shaft.sent());
+                }
+                return false;
+            }
+            if (since <= 60) {
+                return false;
+            }
+            expect(helper, since <= 60 + 5 * (CLAMP.blows() + 1), "three blows break it, not %s ticks of them", since);
+            expect(helper, shaft.clampedAt < 0 && shaft.ore(OreType.IRONIUM) == 2, "the pod was never held");
+            expect(helper, shaft.fallen().isEmpty(), "it drops nothing");
+            return shaft.told(hand[0], "broken");
+        });
+    }
+
+    /** A pocket that is shut but long enough is room for one: it comes from the far end, not through the lid. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void oneComesInALongPocket(GameTestHelper helper) {
+        int lid = WAY.minSteps() + 8;
+        run(
+                helper,
+                46,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    shaft.lid(lid);
+                },
+                shaft -> {
+                    if (shaft.sentAt < 0) {
+                        return false;
+                    }
+                    expect(helper, shaft.unit.isPresent(), "one comes");
+                    expect(helper, shaft.sent().getY() < shaft.low.getY() + lid, "it is under the lid");
+                    return shaft.clampedAt >= 0;
+                });
+    }
+
+    /** A tower lit across its way stops it short of the light; once that is out it comes on. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aTowerLitMeanwhileStopsItUntilItIsOut(GameTestHelper helper) {
+        run(helper, 47, shaft -> shaft.load(OreType.IRONIUM, 1), shaft -> {
+            int since = shaft.sentAt < 0 ? -1 : shaft.age() - shaft.sentAt;
+            if (since == 60) {
+                shaft.light(12, 4);
+            } else if (since > 60 && since < 400) {
+                expect(
+                        helper,
+                        !DrawSources.inTowerLight(shaft.level, shaft.sent().position()) && shaft.clampedAt < 0,
+                        "it goes through the light at %s",
+                        shaft.sent().position());
+            } else if (since == 400) {
+                shaft.dark();
+            }
+            return shaft.clampedAt >= 0;
+        });
+    }
+
+    /** One that has waited by its pod goes after it when it moves far off, and does not give up on the way. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void itFollowsAPodThatMovesFar(GameTestHelper helper) {
+        int up = ROWS - 10;
+        int moved = WAY.noticeTicks() + WAY.patience() * 3 / 4;
+        run(
+                helper,
+                48,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    shaft.pod.setNoGravity(true);
+                    shaft.pod.setPos(shaft.middle(1));
+                },
+                shaft -> {
+                    int since = shaft.sentAt < 0 ? -1 : shaft.age() - shaft.sentAt;
+                    if (since == moved) {
+                        expect(helper, shaft.sent().distanceTo(shaft.pod) < 4, "it waits by the pod");
+                        shaft.lid(up + 4);
+                        shaft.pod.setPos(shaft.middle(up));
+                    }
+                    expect(helper, !shaft.told(shaft.pilot, "gives_up"), "it gives up on its way");
+                    return since > moved && shaft.sent().distanceTo(shaft.pod) < 4;
+                });
+    }
+
+    /** A blast that reaches the hull reaches what is on it, however far up the hull that is. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aBlastUnderTheHullBreaksIt(GameTestHelper helper) {
+        run(helper, 49, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
+            if (shaft.held() < 20) {
+                return false;
+            }
+            double reach = RepairTuning.DEFAULT.chargeReach();
+            AABB far = AABB.ofSize(shaft.pod.position().subtract(0, reach + 1, 0), 1, 1, 1);
+            PodCharge.BLASTED.invoker().onBlasted(shaft.level, far, false);
+            expect(helper, RecoveryUnits.holds(shaft.pod), "a blast short of the hull does nothing");
+            AABB near = far.move(0, 1, 0);
+            expect(
+                    helper,
+                    PodCharge.reachShare(near, shaft.sent().getBoundingBox(), reach) <= 0,
+                    "this one does not reach the unit itself");
+            PodCharge.BLASTED.invoker().onBlasted(shaft.level, near, false);
+            expect(helper, !RecoveryUnits.holds(shaft.pod) && shaft.sent().isRemoved(), "the blast breaks it");
+            return shaft.ore(OreType.IRONIUM) == 2;
+        });
+    }
+
+    /** The blasting charge that a held pod's pilot sets from the seat, on the Company rock under it. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aChargeFromTheSeatBreaksIt(GameTestHelper helper) {
+        int fuse = RepairTuning.DEFAULT.chargeFuseTicks();
+        run(
+                helper,
+                50,
+                2,
+                PodRegistry.POD,
+                HazardBlocks.COMPANY_ROCK,
+                shaft -> shaft.load(OreType.IRONIUM, 2),
+                shaft -> {
+                    if (shaft.held() == 10) {
+                        expect(
+                                helper,
+                                ChargeUse.use(shaft.pilot.player(), Consumable.BLASTING_CHARGE)
+                                        .consumesAction(),
+                                "the pilot sets it, the bar says %s",
+                                shaft.pilot.actionBarMessages());
+                    }
+                    if (shaft.freeAt < 0) {
+                        return false;
+                    }
+                    int took = shaft.held() - 10;
+                    expect(helper, Math.abs(took - fuse) <= SLACK, "it breaks at the blast, not after %s", took);
+                    expect(helper, shaft.sent().isRemoved(), "the blast breaks it");
+                    return shaft.ore(OreType.IRONIUM) == 2;
+                });
+    }
+
+    /** A stick of dynamite that somebody on the roof sets on the wall of the shaft. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void dynamiteFromSomebodyOnFootBreaksIt(GameTestHelper helper) {
+        run(helper, 51, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
+            if (shaft.held() == 10) {
+                MockPlayer hand = shaft.onTheRoof("RecoveryDynamite");
+                BlockPos wall = shaft.low.offset(-1, 3, 0);
+                expect(
+                        helper,
+                        ChargeUse.useOn(hand.player(), Consumable.DYNAMITE, wall, Direction.EAST)
+                                .consumesAction(),
+                        "it is set, the bar says %s",
+                        hand.actionBarMessages());
+            }
+            if (shaft.freeAt < 0) {
+                return false;
+            }
+            expect(helper, shaft.held() < CLAMP.holdTicks() - SLACK, "the blast frees the pod, not the time");
+            expect(helper, shaft.sent().isRemoved(), "the blast breaks it");
+            return shaft.ore(OreType.IRONIUM) == 2;
         });
     }
 }

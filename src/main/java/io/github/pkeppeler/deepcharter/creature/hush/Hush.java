@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
+import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -142,6 +143,7 @@ public final class Hush {
                 .flatMap(fight -> fight.voice(level).stream())
                 .toList());
         PodCharge.BLASTED.register((level, volume, gas) -> blasted(level, volume));
+        PodHolds.register(Hush::isHeld);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> strike(player, entity));
         OreEncumbrance.EXTRA_MASS.register(
                 person -> isHeld(person) ? HushTuning.DEFAULT.hold().loadMass() : 0f);

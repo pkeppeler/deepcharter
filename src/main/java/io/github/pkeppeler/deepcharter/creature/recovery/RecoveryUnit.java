@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -53,8 +54,12 @@ public final class RecoveryUnit extends PathfinderMob {
     }
 
     private static final int SECOND_TICKS = 20;
-    /** Ticks between two looks for the way to a pod that has moved. */
+    /** Ticks between two searches for the way to a pod that has moved; each that finds none doubles them. */
     private static final int LOOK_TICKS = 20;
+
+    private static final int MOST_LOOK_TICKS = 160;
+    /** Blocks a held pod may be from where it was clamped: one farther off was taken there, by a teleporter say. */
+    private static final double SLACK_BLOCKS = 2;
     /** Blocks from the hull at which it takes hold. */
     private static final double REACH = 1.2;
     /** Ticks between two puffs of the dust that shows it until it has a body. */
@@ -82,6 +87,10 @@ public final class RecoveryUnit extends PathfinderMob {
     private int nearest = Integer.MAX_VALUE;
     /** Where its pod was as it last looked for the way. */
     private BlockPos seenAt = BlockPos.ZERO;
+    /** Ticks it waits after its last search, and the tick of this phase from which it may search again. */
+    private int pause = LOOK_TICKS;
+
+    private int searchFrom;
 
     private Vec3 heldAt = Vec3.ZERO;
     private HullSpot spot = HullSpot.TOP;
@@ -164,10 +173,8 @@ public final class RecoveryUnit extends PathfinderMob {
         if (since <= waits) {
             return;
         }
-        if (since % LOOK_TICKS == 0 && (isShut(level) || !target.blockPosition().equals(seenAt))) {
-            seenAt = target.blockPosition();
-            way = RecoveryWay.between(level, target, blockPosition()).orElse(List.of());
-            step = 0;
+        if (since >= searchFrom && (isShut(level) || !target.blockPosition().equals(seenAt))) {
+            search(level, target);
         }
         walk(way);
         int left = way.size() - step;
@@ -175,7 +182,7 @@ public final class RecoveryUnit extends PathfinderMob {
         boolean gains = !way.isEmpty() && left < nearest;
         nearest = gains ? left : nearest;
         lost = gains ? 0 : lost + 1;
-        if (isBeside(target) && since >= tuning.noticeTicks() && mayClamp(target)) {
+        if (isBeside(target) && since >= tuning.noticeTicks() && mayClamp(level, target)) {
             clamp(level, target);
         } else if (lost > tuning.patience()) {
             RecoveryUnits.tellCrew(target, Component.translatable("creature.deepcharter.recovery_gives_up"));
@@ -183,9 +190,18 @@ public final class RecoveryUnit extends PathfinderMob {
         }
     }
 
-    /** Whether something has come to lie in the next cell of its way. */
+    private void search(ServerLevel level, PodEntity target) {
+        seenAt = target.blockPosition();
+        way = RecoveryWay.between(level, target, blockPosition()).orElse(List.of());
+        step = 0;
+        nearest = way.isEmpty() ? Integer.MAX_VALUE : way.size();
+        pause = way.isEmpty() ? Math.min(2 * pause, MOST_LOOK_TICKS) : LOOK_TICKS;
+        searchFrom = since + pause;
+    }
+
+    /** Whether it has no way, or something has come to lie in the next cell of it. */
     private boolean isShut(ServerLevel level) {
-        return step < way.size() && !RecoveryWay.isOpen(level, way.get(step));
+        return way.isEmpty() || (step < way.size() && !RecoveryWay.isOpen(level, way.get(step)));
     }
 
     private boolean isBeside(PodEntity target) {
@@ -195,10 +211,43 @@ public final class RecoveryUnit extends PathfinderMob {
     }
 
     /** It takes hold of a pod that stands on something, and trails one in the air: a held pod is never hung there. */
-    private static boolean mayClamp(PodEntity target) {
+    private static boolean mayClamp(ServerLevel level, PodEntity target) {
         return target.onGround()
                 && !target.flying()
-                && RecoveryUnits.unitOn(target).isEmpty();
+                && RecoveryUnits.unitOn(target).isEmpty()
+                && RecoveryUnits.isMinded(target)
+                && RecoveryUnits.barred(level, target).isEmpty();
+    }
+
+    /**
+     * Lets go of a pod that is not its to hold any more, and says whether it did. Asked by its own tick and by the
+     * pod's, each before it puts anything in its place, so it makes no difference which comes first.
+     */
+    boolean letsGo() {
+        PodEntity target = pod;
+        if (!(level() instanceof ServerLevel level) || target == null) {
+            return false;
+        }
+        if (target.isRemoved() || target.level() != level) {
+            drop(level);
+            return true;
+        }
+        if (PodTowing.isTowed(target) || PodTowing.isTowing(target)) {
+            letGo(level);
+            return true;
+        }
+        if (target.position().distanceToSqr(heldAt) > SLACK_BLOCKS * SLACK_BLOCKS
+                || RecoveryUnits.isHeldByOther(target)) {
+            drop(level);
+            return true;
+        }
+        return false;
+    }
+
+    /** Whether it has no more business with the pod it holds. One left empty is still its business: to get out is no way out. */
+    private static boolean isBarred(ServerLevel level, PodEntity target) {
+        return (RecoveryUnits.hasCrew(target) && !RecoveryUnits.isMinded(target))
+                || RecoveryUnits.barred(level, target).isPresent();
     }
 
     /** Goes on along {@code cells} from {@link #step}. */
@@ -240,13 +289,13 @@ public final class RecoveryUnit extends PathfinderMob {
     private void hold(ServerLevel level) {
         RecoveryTuning.Clamp tuning = RecoveryTuning.DEFAULT.clamp();
         PodEntity target = pod;
-        if (target == null
-                || target.isRemoved()
-                || target.level() != level
-                || Wrecks.isWreck(target)
-                || !target.cargo().isReadable()) {
-            hose = 0;
-            letGo(level);
+        if (target == null || letsGo()) {
+            return;
+        }
+        if (Wrecks.isWreck(target)
+                || !target.cargo().isReadable()
+                || (since % SECOND_TICKS == 0 && isBarred(level, target))) {
+            drop(level);
             return;
         }
         setPos(spot.hold(target));
@@ -303,7 +352,7 @@ public final class RecoveryUnit extends PathfinderMob {
     }
 
     /** Lets go and takes nothing, whatever is in the hose. */
-    void drop(ServerLevel level) {
+    private void drop(ServerLevel level) {
         hose = 0;
         letGo(level);
     }

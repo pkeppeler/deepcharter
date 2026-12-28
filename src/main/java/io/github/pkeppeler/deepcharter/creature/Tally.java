@@ -561,6 +561,11 @@ public final class Tally extends PathfinderMob {
         return Math.min(1f, deathTime / (float) DISSOLVE_TICKS);
     }
 
+    /** Whether it is on the hatch of {@code pod}. Server only. */
+    boolean holds(PodEntity pod) {
+        return isAlive() && isClamped() && mark == pod;
+    }
+
     /** Whether the Tally holds a hatch or a pack. */
     public boolean isClamped() {
         return entityData.get(CLAMPED);

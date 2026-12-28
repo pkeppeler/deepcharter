@@ -18,8 +18,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The way a Recovery unit goes (#930): cell by cell through open space, never through rock, a placed block, a fluid or
- * a light tower's light. The search runs out from the hull, each cell once and to a bound, so a pod that is shut in has
+ * The way a Recovery unit goes (#930): cell by cell, never through a fluid, a light tower's light or a block with a
+ * collision shape. A block without one, such as a sign, a rail or a plant, does not stop it. The search runs out from the hull, each cell once and to a bound, so a pod that is shut in has
  * no way to it. Reads loaded ground only.
  */
 final class RecoveryWay {
