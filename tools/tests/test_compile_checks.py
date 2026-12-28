@@ -33,7 +33,8 @@ FLAG_BLOCK = """	if (skipErrorProne) {
 """
 
 
-NEEDS = "    needs: [plan, compile, check-main, check-gametest, build, checks, style, health]\n"
+NEEDS = ("    needs: [plan, compile, check-main, check-gametest, build, checks, style, health, ci-stalls, build-again, checks-again, "
+         "check-gametest-again, style-again, health-again]\n")
 
 
 def job(workflow: str, key: str) -> str:

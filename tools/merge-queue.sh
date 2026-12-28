@@ -40,7 +40,7 @@ lock=${MERGE_QUEUE_LOCK:-$HOME/.cache/deepcharter/merge-queue.lock}
 ci_poll=${MERGE_QUEUE_CI_POLL:-20}
 # Must stay above the longest CI chain: the compile job (5 minutes), a build shard or build-checks (5) and the build aggregate (5), or
 # the changes job (5), the client compile job (5), the client shards in waves of max-parallel and the
-# client aggregate (5), with room for queueing.
+# client aggregate (5), and in either the second try of a stalled job (5, and 5 to decide it, ADR 0303), with room for queueing.
 ci_max=${MERGE_QUEUE_CI_MAX:-4200}
 stale_sleep=${MERGE_QUEUE_STALE_SLEEP:-90}
 unknown_sleep=${MERGE_QUEUE_UNKNOWN_SLEEP:-30}

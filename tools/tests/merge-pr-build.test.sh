@@ -57,6 +57,32 @@ refusal "build shards: shards passed but the aggregate never ran" "lacks require
   "STUB_RUNS=$(runs tool-tests:3:success "build-shard 1:11:success" build-checks:13:success)"
 refusal "build shards: shards passed but the aggregate failed" "build (newest non-skipped run: failure)" \
   "STUB_RUNS=$(runs "${bs_specs[@]}" build:14:failure)"
+# A stalled job's second try runs under the first one's name in the same run (#2697, ADR 0303): the gate judges it, and reads its notice.
+# Beside it every other second try is listed as skipped, a matrix one under its template name.
+# again_runs <build state> <stalled job> <second try's state>: the runs of a head whose stalled job GitHub cancelled at its limit.
+again_runs() {
+  # shellcheck disable=SC2016 # a literal template, not an expansion
+  runs "build-shard 1:11:success" "build-shard 2:12:success" "build-checks:13:success" "tool-tests-gates 17:14:success" "$2:20:cancelled" \
+    ci-stalls:21:success 'build-shard ${{ matrix.shard }}:22:skipped' build-checks:23:skipped 'tool-tests-gates ${{ matrix.part }}:24:skipped' \
+    "$2:25:$3" "build:26:$1" tool-tests:27:success
+}
+for stalled in "build-shard 2" build-checks "tool-tests-gates 17"; do
+  run_script "STUB_RUNS=$(again_runs success "$stalled" success)"
+  exited "second try: a stalled $stalled whose second try passed merges" 0
+  refusal "second try: a stalled $stalled whose second try failed" "not passing: build" \
+    "STUB_RUNS=$(again_runs failure "$stalled" failure)"
+  refusal "second try: a stalled $stalled whose second try stalled too" "$stalled (newest non-skipped run: cancelled)" \
+    "STUB_RUNS=$(again_runs success "$stalled" cancelled)"
+done
+run_script "STUB_RUNS=$(again_runs success "build-shard 2" success)"
+logged "second try: its own merged main is read" "$(annotations_of 25)"
+not_logged "second try: the stalled run's merged main is not" "$(annotations_of 20)"
+refusal "second try: it merged an older main" "$stale_hint" \
+  "STUB_RUNS=$(again_runs success "build-shard 2" success)" "STUB_MERGED_MAIN_25=$OLD_MAIN" "STUB_DIFF=src/A.java"
+# A red ci-stalls job of the first attempt does not outlive a green re-run of the whole run, which skips it.
+run_script "STUB_RUNS=$(runs "build-shard 1:4:cancelled" ci-stalls:5:failure build:6:failure tool-tests:7:success "build-shard 1:11:success" \
+  build-checks:13:success ci-stalls:14:skipped build:15:success tool-tests:16:success)"
+exited "second try: a green re-run after a red ci-stalls job merges" 0
 # buildHealth runs in its own `build-health` job (#2020): once the head has a run of it, it must pass like build-checks, and its notice is read.
 bh_specs=("${bs_specs[@]}" "build-health:15:success")
 run_script "STUB_RUNS=$(runs "${bh_specs[@]}")"

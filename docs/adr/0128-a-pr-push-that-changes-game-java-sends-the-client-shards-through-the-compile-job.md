@@ -87,3 +87,14 @@ The server shards wait for `ci.yml`'s `compile` job, which took 159 to 250 s of 
 - Both run exactly when `compile` does, and `build` needs them. A run that skips `compile` compiles with the checks in `build-checks`, as before. `tools/tests/test_compile_checks.py` holds all of this.
 - **Cache.** Both read the entry that `compile` reads (the seed, or the PR's own) and save none: a save under the same key would race the compile job's, and one under a key of their own would be preferred to a newer seed (#2686) and would take room in the 10 GB that the seed shares. So a source set that the PR changed compiles again with the checks in each later push, which the compile job did too on the push that changed it.
 - **Cost.** The seed holds checked classes only, so `compile` no longer takes unchanged source sets from it on a PR's first push; without Error Prone they are cheap (the #2681 table). Its own save gives later pushes the unchecked ones.
+
+Measured on CI run 52204342638, a full compile (no compile task from the cache), against the one `compile` job that did everything on batch #2679's runner. "Start" is the seconds from the Gradle step to "Configure project", the runner's speed; the last column scales the whole job to #2679's 19.8 s.
+
+| Job | Job | Gradle step | Start | At 19.8 s |
+|---|---|---|---|---|
+| `compile`, before (#2679) | 250 | 210 | 19.8 | 250 |
+| `compile` | 83 | 49 | 10.5 | about 160 |
+| `compile-checks-main` | 99 | 82 | 16 | about 125 |
+| `compile-checks-gametest` | 138 | 106 | 14 | about 195 |
+
+The first server shard began 94 s after `compile` did.
