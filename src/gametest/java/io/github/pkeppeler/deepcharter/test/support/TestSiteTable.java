@@ -232,6 +232,7 @@ final class TestSiteTable {
         // A cell of the clearings each, and the chunk round it that the lair's floor reaches into.
         claim("GreatListenerLairTest", 5, 1232, 1359, 1232, 1359);
         claim("GreatListenerLairTest", 5, 1424, 1551, 1424, 1551);
+        claim("GreatListenerLairTest", 5, 1616, 1743, 1616, 1743);
         // One room each, with the chunks round it that it waits for: far enough apart that none counts for the next.
         row("ListenerTest", 5, 26416, 26463, 128, 18, 30416, 30463);
         // The gallery that is as long as a ring under the alarm is heard, and the pocket over the last room.

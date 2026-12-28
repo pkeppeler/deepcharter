@@ -7,8 +7,15 @@ import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.Lairs;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -17,15 +24,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /** The Great Listener's lair in the Singing Halls as they generate (#929): the floor laid over the wells. */
 public class GreatListenerLairTest {
@@ -35,6 +46,10 @@ public class GreatListenerLairTest {
     private static final int RADIUS = 20;
     /** The low corner chunks of the cells whose clearings are read, clear of LatticeTest's. */
     private static final int LAID_CELL = 78;
+
+    private static final int SEEN_CELL = 102;
+    /** A row in the open middle of the Halls. */
+    private static final int HALL_ROW = -1160;
 
     /** Ground under this row of the Halls is their floor, and over it ledges under the roof. */
     private static final int FLOORS_UNDER = -1165;
@@ -106,6 +121,83 @@ public class GreatListenerLairTest {
         });
     }
 
+    /**
+     * Its floor does not come while somebody sees the place or a pod stands there; somebody behind rock is no bar, and
+     * neither is a spectator.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void itComesOnlyWhereNobodySees(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos corner = corner(level, SEEN_CELL);
+        List<BlockPos> columns = ChunkPos.rangeClosed(
+                        new ChunkPos(corner.x() - 1, corner.z() - 1), new ChunkPos(corner.x() + 2, corner.z() + 2))
+                .map(chunk -> chunk.getMiddleBlockPosition(0))
+                .toList();
+        FarChunks.awaitAllEntityTicking(helper, level, columns, () -> {
+            BlockPos middle = new BlockPos(corner.getMinBlockX() + 16, HALL_ROW, corner.getMinBlockZ() + 16);
+            expect(helper, Lairs.mayComeNow(level, corner), "with nobody there it may come");
+            MockPlayer watcher = MockPlayers.join(helper, "LairWatcher");
+            // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
+            watcher.teleportTo(level, Vec3.atCenterOf(middle), 0f, 0f);
+            watcher.player().setGameMode(GameType.SURVIVAL);
+            expect(helper, !Lairs.mayComeNow(level, corner), "not before the eyes of somebody in the hall");
+            watcher.player().setGameMode(GameType.SPECTATOR);
+            expect(helper, Lairs.mayComeNow(level, corner), "a spectator is no bar");
+            watcher.player().setGameMode(GameType.SURVIVAL);
+            watcher.teleportTo(level, Vec3.atCenterOf(rockOver(helper, level, middle)), 0f, 0f);
+            expect(helper, Lairs.mayComeNow(level, corner), "nor is somebody shut in the rock over the hall");
+            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+            pod.setPos(Vec3.atCenterOf(middle));
+            level.addFreshEntity(pod);
+            expect(helper, !Lairs.mayComeNow(level, corner), "not where a pod is");
+            pod.discard();
+            expect(helper, Lairs.mayComeNow(level, corner), "once it is gone it may");
+            helper.succeed();
+        });
+    }
+
+    /** A place that somebody has seen is known by their map, in play and, by its file, once they have left. */
+    @GameTest(maxTicks = 400)
+    public void whatAnyoneHasExploredIsKnownWhenTheyAreOffline(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos seen = helper.absolutePos(new BlockPos(2, 2, 2));
+        AABB there = new AABB(seen).inflate(4);
+        // Far from the structure, so that no test's player has been near.
+        AABB elsewhere = there.move(0, 0, -4_000_000);
+        MockPlayer explorer = MockPlayers.join(helper, "LairExplorer");
+        CompletableFuture<?>[] asked = new CompletableFuture<?>[2];
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        ExploredMaps.readable(
+                                        level.getServer(), explorer.player().getUUID())
+                                .isPresent(),
+                        "the map is read"))
+                .thenExecute(() -> {
+                    ExploredProbe.dug(explorer.player(), List.of(seen));
+                    expect(helper, ExploredMaps.anyoneKnows(level, there).join(), "known while they play");
+                    explorer.leave();
+                    asked[0] = ExploredMaps.anyoneKnows(level, there);
+                    asked[1] = ExploredMaps.anyoneKnows(level, elsewhere);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(asked[0].isDone() && asked[1].isDone(), "the files are read"))
+                .thenExecute(() -> {
+                    expect(helper, asked[0].join().equals(true), "known from the file of one who has left");
+                    expect(helper, asked[1].join().equals(false), "nobody has been elsewhere");
+                })
+                .thenSucceed();
+    }
+
+    /** A cell in the Geode Fields over {@code middle} with rock on every side. */
+    private static BlockPos rockOver(GameTestHelper helper, ServerLevel level, BlockPos middle) {
+        return BlockPos.betweenClosedStream(
+                        middle.atY(-1085).offset(-12, 0, -12), middle.atY(-1040).offset(12, 0, 12))
+                .filter(at -> BlockPos.betweenClosedStream(at.offset(-1, -1, -1), at.offset(1, 3, 1))
+                        .allMatch(near -> level.getBlockState(near).canOcclude()))
+                .map(BlockPos::immutable)
+                .findFirst()
+                .orElseThrow(() -> failure(helper, "no solid rock over %s", middle));
+    }
+
     @FunctionalInterface
     private interface There {
         void at(ChunkPos corner);
@@ -113,14 +205,19 @@ public class GreatListenerLairTest {
 
     private static void whenThere(GameTestHelper helper, int cell, There then) {
         ServerLevel level = helper.getLevel();
-        ChunkPos corner = ChunkPos.rangeClosed(new ChunkPos(cell, cell), new ChunkPos(cell + 5, cell + 5))
-                .filter(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk))
-                .min(Comparator.comparingInt(chunk -> chunk.x() + chunk.z()))
-                .orElseThrow();
+        ChunkPos corner = corner(level, cell);
         FarChunks.whenBlocksLoaded(
                 helper,
                 FarChunks.rect(level, corner.x() - 1, corner.z() - 1, corner.x() + 2, corner.z() + 2),
                 () -> then.at(corner));
+    }
+
+    /** The low corner chunk of the clearing in the cell whose low corner chunk is {@code cell}, {@code cell}. */
+    private static ChunkPos corner(ServerLevel level, int cell) {
+        return ChunkPos.rangeClosed(new ChunkPos(cell, cell), new ChunkPos(cell + 5, cell + 5))
+                .filter(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk))
+                .min(Comparator.comparingInt(chunk -> chunk.x() + chunk.z()))
+                .orElseThrow();
     }
 
     /** Every block of the clearing and round it, over the rows of the Halls. */

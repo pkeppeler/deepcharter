@@ -140,7 +140,8 @@ public final class Lairs {
      * Whether the clearing's ground is all there to read, with no pod on it and nobody who would see its floor
      * come.
      */
-    private static boolean mayComeNow(ServerLevel level, ChunkPos corner) {
+    // test-seam: a test asks it of one clearing, with somebody put where they see it or do not
+    public static boolean mayComeNow(ServerLevel level, ChunkPos corner) {
         BlockPos middle = middle(corner);
         int radius = GreatListenerTuning.DEFAULT.lair().radius();
         List<ChunkPos> chunks = ChunkPos.rangeClosed(
