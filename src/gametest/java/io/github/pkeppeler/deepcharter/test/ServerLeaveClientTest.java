@@ -113,6 +113,7 @@ public class ServerLeaveClientTest implements FabricClientGameTest {
 
             join(context, server);
             server.runOnServer(minecraft -> {
+                HandBreakAccess.deepcharter$told().add(gone + "/a line");
                 HandBreakAccess.deepcharter$lastSlowed().put(gone, "2");
                 layersSeen().put(gone, seenInTheEnd());
             });
@@ -121,6 +122,9 @@ public class ServerLeaveClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the client out of the stopped server", client -> client.level == null);
         context.waitTicks(20);
         check("a server stop", serverThread.get(), log.get(), lines, wrong);
+        if (HandBreakAccess.deepcharter$told().contains(gone + "/a line")) {
+            wrong.add("a server stop left HandBreak's told lines for the next world");
+        }
         if (HandBreakAccess.deepcharter$lastSlowed().containsKey(gone)) {
             wrong.add("a server stop left HandBreak's slowdowns for the next world");
         }
