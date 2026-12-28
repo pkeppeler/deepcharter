@@ -4,6 +4,7 @@ import com.google.common.base.Suppliers;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.Lit;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
@@ -15,6 +16,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Report;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Survey;
 import io.github.pkeppeler.deepcharter.outpost.VisitBreaks.Broken;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -24,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -39,6 +42,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -78,6 +82,7 @@ public final class OutpostSettling {
 
     private static void sweep(MinecraftServer server) {
         if (server.getTickCount() % SettlingTuning.DEFAULT.sweepIntervalTicks() == 0) {
+            // light-stops: the server's own sweep tick is the only way here, and it hands nothing back to a caller
             settleAll(server);
         }
     }
@@ -87,6 +92,7 @@ public final class OutpostSettling {
      * throws: an outpost that fails is logged once, its pending visits are dropped and its windows marked settled, and the rest settle.
      * What the failed attempt already took or broke stays done and is not in the report.
      */
+    @ReadsLight
     public static void settleAll(MinecraftServer server) {
         SettlingTuning tuning = SettlingTuning.DEFAULT;
         OutpostData outposts = OutpostData.get(server);
@@ -123,19 +129,26 @@ public final class OutpostSettling {
      * Brings one outpost's ledger up to game time {@code now}: surveys the zone if it is loaded, rolls the windows since the ledger was
      * settled (none while a player is near), and meets the pending visits if the zone is loaded. Returns the new ledger; the caller keeps it.
      */
+    @ReadsLight
     public static Ledger settle(ServerLevel level, Outpost outpost, Ledger ledger, long now, SettlingTuning tuning) {
         long nowWindow = now / tuning.windowTicks();
         BoundingBox zone = zone(outpost, tuning);
         boolean loaded = isLoaded(level, zone);
         // The survey and the visits share one shell, built only if something asks. The survey after the visits floods
         // afresh: a spilled heap can stand in a cell that was open air, which the shell is not told of.
-        Supplier<Shell> shell = Suppliers.memoize(() -> shell(level, outpost, zone));
-        Ledger surveyed = loaded ? ledger.withSurvey(survey(level, outpost, zone, tuning, shell)) : ledger;
+        AtomicBoolean cutShort = new AtomicBoolean();
+        Supplier<Shell> shell = Suppliers.memoize(() -> shell(outpost, zone, terrain(level, cutShort)));
+        Ledger fresh = loaded ? ledger.withSurvey(survey(level, outpost, zone, tuning, shell)) : ledger;
+        // A pocket that runs into ground on its way reads as open to the outside, so a visit would break and take from
+        // a sealed room: the survey before it stands, and the visits wait for the next sweep.
+        Ledger surveyed = cutShort.get() ? ledger : fresh;
         Ledger settled = surveyed;
         int rolled = 0;
         if (playerNear(level, outpost, tuning)) {
             settled = surveyed.withSettledTo(Math.max(surveyed.settledTo(), nowWindow));
-        } else if (surveyed.settledTo() < nowWindow) {
+        } else if (surveyed.settledTo() < nowWindow
+                // A first survey that was cut short has nothing to roll from: its windows wait for the next sweep.
+                && (surveyed.survey().isPresent() || !cutShort.get())) {
             long to = Math.min(nowWindow, surveyed.settledTo() + tuning.maxWindowsPerSweep());
             Pending visits = surveyed.survey()
                     .map(draws -> VisitRoll.roll(
@@ -150,7 +163,10 @@ public final class OutpostSettling {
             settled = surveyed.withSettledTo(to).withPending(surveyed.pending().plus(visits, tuning.pendingCap()));
         }
         if (loaded && !settled.pending().isEmpty()) {
-            settled = meet(level, outpost, zone, settled, now, tuning, shell.get());
+            Shell met = shell.get();
+            if (!cutShort.get()) {
+                settled = meet(level, outpost, zone, settled, now, tuning, met);
+            }
         }
         if (rolled > 0) {
             VisitAlerts.tell(level.getServer(), outpost);
@@ -175,7 +191,7 @@ public final class OutpostSettling {
     public static boolean isLoaded(ServerLevel level, BoundingBox zone) {
         for (int chunkX = zone.minX() >> 4; chunkX <= zone.maxX() >> 4; chunkX++) {
             for (int chunkZ = zone.minZ() >> 4; chunkZ <= zone.maxZ() >> 4; chunkZ++) {
-                if (level.getChunkSource().getChunkNow(chunkX, chunkZ) == null) {
+                if (!LoadedBlocks.isLoaded(level, chunkX, chunkZ)) {
                     return false;
                 }
             }
@@ -206,6 +222,7 @@ public final class OutpostSettling {
      * stored and no Sleeper's visits, no family has anything to roll for. The noise is surveyed only where the layer
      * has a Sleeper's rate, the one family it draws, and is stored uncapped: the roll applies the cap.
      */
+    @ReadsLight
     private static Survey survey(
             ServerLevel level, Outpost outpost, BoundingBox zone, SettlingTuning tuning, Supplier<Shell> shells) {
         boolean dark = isDark(level, outpost);
@@ -240,8 +257,27 @@ public final class OutpostSettling {
      * may break.
      */
     public static Shell shell(ServerLevel level, Outpost outpost, BoundingBox zone) {
+        return shell(outpost, zone, Terrain.of(level));
+    }
+
+    private static Shell shell(Outpost outpost, BoundingBox zone, Terrain terrain) {
         return OutpostShell.survey(
-                Terrain.of(level), zone, ShellTuning.DEFAULT, breakable(DepthRatings.forLayer(outpost.layer())));
+                terrain, zone, ShellTuning.DEFAULT, breakable(DepthRatings.forLayer(outpost.layer())));
+    }
+
+    /** The blocks of {@code level}, setting {@code cutShort} when a chunk that is on its way is asked for. */
+    private static Terrain terrain(ServerLevel level, AtomicBoolean cutShort) {
+        return new Terrain(level, chunk -> {
+            int chunkX = ChunkPos.getX(chunk);
+            int chunkZ = ChunkPos.getZ(chunk);
+            if (LoadedBlocks.isLoaded(level, chunkX, chunkZ)) {
+                return true;
+            }
+            if (LoadedBlocks.isOnItsWay(level, chunkX, chunkZ)) {
+                cutShort.set(true);
+            }
+            return false;
+        });
     }
 
     /**
@@ -265,6 +301,7 @@ public final class OutpostSettling {
     }
 
     /** True when the hall is dark: block light below the lit level at its middle or at any of four spots round it. */
+    @ReadsLight
     public static boolean isDark(ServerLevel level, Outpost outpost) {
         BlockPos spot = outpost.centre().above();
         boolean dark = isDark(level, spot);
@@ -276,6 +313,7 @@ public final class OutpostSettling {
         return dark;
     }
 
+    @ReadsLight
     private static boolean isDark(ServerLevel level, BlockPos pos) {
         return !Lit.at(level, pos);
     }
@@ -313,6 +351,7 @@ public final class OutpostSettling {
     }
 
     /** Meets every pending visit in the world, adds what they did to the unread report, and takes a fresh survey. */
+    @ReadsLight
     private static Ledger meet(
             ServerLevel level,
             Outpost outpost,

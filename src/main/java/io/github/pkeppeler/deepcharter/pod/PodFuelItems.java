@@ -125,6 +125,7 @@ public final class PodFuelItems {
             // One resource for each path: the top pack's, so a later pack replaces an earlier one.
             FILES.listMatchingResources(manager).forEach((file, resource) -> {
                 Identifier id = FILES.fileToId(file);
+                // registry-lookup: a fuel file's name is the item
                 Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
                 if (item.isEmpty()) {
                     DeepCharter.LOGGER.error("Pod fuel file {} names no item {}: skipped", file, id);

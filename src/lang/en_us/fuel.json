@@ -15,7 +15,7 @@
   "hud.deepcharter.pod.burns_pump": "Fuel %s%% (PUMP)",
   "hud.deepcharter.pod.burns_solid": "Fuel %s%% (%s %s L)",
   "hud.deepcharter.pod.soot": "ENGINE SOOTED %s L: %s%% SLOWER, %s%% MORE FUEL",
-  "hud.deepcharter.pod.soot_limp": "ENGINE CLOGGED: LIMP MODE",
+  "hud.deepcharter.pod.soot_limp": "ENGINE CLOGGED: LIMPING",
   "item.deepcharter.biofuel": "Biofuel",
   "item.deepcharter.fuel_can": "Fuel Can",
   "item.deepcharter.reserve_tank": "Reserve Tank",

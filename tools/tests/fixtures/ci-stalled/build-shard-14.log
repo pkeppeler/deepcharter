@@ -1,0 +1,48 @@
+﻿2026-12-27T23:30:07.2694441Z Current runner version: '2.338.2'
+2026-12-27T23:30:11.0013921Z Download action repository 'gradle/actions@8da46b539cd8fe6ab27ca75128919a18d757604c' (SHA:8da46b539cd8fe6ab27ca75128919a18d757604c)
+2026-12-27T23:30:12.3910588Z Complete job name: build-shard 14
+2026-12-27T23:30:12.4711321Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-27T23:30:12.4717993Z ##[endgroup]
+2026-12-27T23:30:17.4687775Z ##[group]Run pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396
+2026-12-27T23:30:17.8288430Z ##[group]Run ./.github/actions/upload-merged-main
+2026-12-27T23:30:19.5247151Z ##[group]Run ./.github/actions/download-compiled
+2026-12-27T23:30:19.5257823Z ##[start-action display=Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333;id=compiled.__actions_download-artifact]
+2026-12-27T23:30:19.5292204Z ##[group]Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+2026-12-27T23:30:19.5294618Z ##[endgroup]
+2026-12-27T23:33:04.1279589Z ##[end-action id=compiled.__actions_download-artifact;outcome=success;conclusion=success;duration_ms=164602]
+2026-12-27T23:33:04.3571045Z ##[start-action display=Run tools/ci-reuse-compiled.sh check;id=compiled.reuse]
+2026-12-27T23:33:04.3833869Z ##[end-action id=compiled.reuse;outcome=success;conclusion=success;duration_ms=26]
+2026-12-27T23:33:04.3908739Z ##[group]Run actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+2026-12-27T23:33:04.4956008Z ##[group]Run gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+2026-12-27T23:33:06.3225915Z ##[group]Restore Gradle state from cache
+2026-12-27T23:33:27.4364969Z ##[endgroup]
+2026-12-27T23:33:27.5807996Z ##[group]Run args=("-PgametestShard=$SHARD")
+2026-12-27T23:33:27.5808543Z [36;1margs=("-PgametestShard=$SHARD")[0m
+2026-12-27T23:33:27.5809028Z [36;1mif [ -n "$CLASSES" ]; then args+=("-PgametestClasses=$CLASSES"); fi[0m
+2026-12-27T23:33:27.5809631Z [36;1mtools/ci-gradle-resolve.sh runGameTest "${args[@]}" $SKIP_COMPILE[0m
+2026-12-27T23:33:27.5838432Z   SHARD: 14/28
+2026-12-27T23:33:27.5838804Z ##[endgroup]
+2026-12-27T23:33:29.6142773Z Starting a Gradle Daemon, 1 incompatible and 1 stopped Daemons could not be reused, use --status for details
+2026-12-27T23:33:35.5132252Z Calculating task graph as no cached configuration is available for tasks: runGameTest
+2026-12-27T23:33:40.5137094Z > Configure project :
+2026-12-27T23:33:40.5137658Z Fabric Loom: 1.19.4
+2026-12-27T23:33:42.7241998Z > Task :clearRunGameTestLog UP-TO-DATE
+2026-12-27T23:33:42.7361065Z > Task :acceptGameTestEula
+2026-12-27T23:33:45.6171588Z > Task :runGameTest
+2026-12-27T23:33:45.6174584Z [23:33:44] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.3 with Fabric Loader 0.19.5
+2026-12-27T23:33:52.2129440Z [23:33:52] [main/ERROR] (Minecraft) Failed to load properties from file: server.properties
+2026-12-27T23:33:58.7137215Z [23:33:58] [Server thread/INFO] (Minecraft) Running test environment 'deepcharter-test:wreck_phonograph_reload' batch 0 (1 tests)...
+2026-12-27T23:34:00.0162096Z [23:33:59] [Server thread/INFO] (Minecraft) Running test environment 'deepcharter-test:wreck_phonograph_switch' batch 0 (1 tests)...
+2026-12-27T23:34:47.3198206Z [23:34:47] [Server thread/WARN] (Minecraft) Failed to deliver packet, sending fallback clientbound/minecraft:system_chat
+2026-12-27T23:34:51.9130008Z [23:34:51] [Server thread/INFO] (Minecraft) [++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++                       ]
+2026-12-27T23:35:18.9143396Z [23:35:18] [Server thread/INFO] (Minecraft) suit-tracks-drain[embedded] logged in with entity id 526 at (0.0, 0.0, 0.0)
+2026-12-27T23:35:18.9144844Z [23:35:18] [Server thread/INFO] (Minecraft) System chat: suit-tracks-drain joined the game
+2026-12-27T23:35:18.9146317Z [23:35:18] [Server thread/WARN] (SlowTests) [slow-test] deepcharter-test:suit_tracks_test_the_drain_reads_the_tiers held the server thread 2222 ms in its tick 0
+2026-12-27T23:35:18.9147957Z [23:35:18] [Server thread/INFO] (Minecraft) suit-tracks-login lost connection: mock player left
+2026-12-27T23:35:18.9149036Z [23:35:18] [Server thread/INFO] (Minecraft) System chat: suit-tracks-login left the game
+2026-12-27T23:35:19.2800053Z ##[error]The operation was canceled.
+2026-12-27T23:35:19.2954686Z Post job cleanup.
+2026-12-27T23:35:19.4262269Z Post job cleanup.
+2026-12-27T23:35:19.7709454Z Cleaning up orphan processes
+2026-12-27T23:35:19.7892406Z Terminate orphan process: pid (2483) (bash)
+2026-12-27T23:35:19.7916079Z Terminate orphan process: pid (2491) (java)

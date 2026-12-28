@@ -7,8 +7,6 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.charte
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.clearFloor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposit;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
@@ -19,6 +17,8 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -43,6 +43,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.pod.TowCablesProbe;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.CueLines;
@@ -61,6 +62,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -349,6 +351,19 @@ public class RescueTugHangarTest {
                             act(other.player(), theirs, HangarTerminal.BUY_TUG),
                             "another charter's tug in a bay full of the first's");
                     expect(helper, !oldest.isRemoved(), "the hangar took back a tug with a tow stuck out of reach");
+                    // Nor one whose tow is not loaded (#2590).
+                    stuck.discard();
+                    GlobalPos parkedAt = GlobalPos.of(level.dimension(), oldest.blockPosition());
+                    TowCablesProbe.put(
+                            server,
+                            UUID.randomUUID(),
+                            oldest.getUUID(),
+                            GlobalPos.of(
+                                    level.dimension(), oldest.blockPosition().east(5000)),
+                            parkedAt);
+                    deposit(helper, other, price);
+                    expectDone(helper, act(other.player(), theirs, HangarTerminal.BUY_TUG), "one more tug");
+                    expect(helper, !oldest.isRemoved(), "the hangar took back a tug whose tow is not loaded");
 
                     madeSince(helper, before).forEach(Entity::discard);
                     fill(level, anchor, Chassis.MOLE, PodRegistry.POD);
@@ -364,6 +379,38 @@ public class RescueTugHangarTest {
                                 CueLines.told(other.actionBarMessages(), "deepcharter.hangar.refusal.bay_full_tug") > 0,
                                 "the refusal says the bay is full, heard %s",
                                 other.actionBarMessages());
+                        clearFloor(helper);
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    /** A full bay's refusal says so when a tug holds a place, which a crew looking for a pod would miss (#2630). */
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = MAX_TICKS)
+    public void aBayFullWithATugInItSaysSo(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    ServerLevel level = server(helper).overworld();
+                    BlockPos anchor = hangarAnchor(helper);
+                    MockPlayer buyer = member(helper, "TugSeeker");
+                    deposit(helper, buyer, HangarTuning.DEFAULT.tugPrice());
+                    BlockPos console = console(helper, buyer);
+                    String key = "deepcharter.hangar.refusal.bay_full_tug";
+                    expect(
+                            helper,
+                            Hangar.bayFullKey(key, level, anchor, Chassis.MOLE).equals(key),
+                            "with no tug on a place the line names none");
+                    List<PodEntity> tugs = fill(level, anchor, Chassis.MOLE, PodRegistry.TUG);
+                    expectRefused(helper, act(buyer.player(), console, HangarTerminal.BUY_TUG), "a tug, the bay full");
+                    tugs.forEach(Entity::discard);
+                    helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                        expect(
+                                helper,
+                                CueLines.told(buyer.actionBarMessages(), key + "_held_by_tug") > 0,
+                                "the refusal names the tug, heard %s",
+                                buyer.actionBarMessages());
                         clearFloor(helper);
                         helper.succeed();
                     });

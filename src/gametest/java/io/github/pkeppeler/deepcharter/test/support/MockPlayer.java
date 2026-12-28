@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.impl.networking.RegistrationPayload;
 import net.minecraft.core.particles.ParticleType;
+import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -68,6 +69,10 @@ public final class MockPlayer {
     private final Connection connection;
     private final EmbeddedChannel channel;
     private final BooleanSupplier ownerDone;
+    private final @Nullable GameTestInfo test;
+    /** The test whose tick joined the mock, if one did; it may have no owner all the same. */
+    private final @Nullable GameTestInfo joinedBy = LeftoverGuard.ticking();
+
     private final List<Component> actionBar = new ArrayList<>();
     private final List<Component> chat = new ArrayList<>();
     private final List<Identifier> sounds = new ArrayList<>();
@@ -104,12 +109,14 @@ public final class MockPlayer {
             ServerPlayer player,
             Connection connection,
             EmbeddedChannel channel,
-            BooleanSupplier ownerDone) {
+            BooleanSupplier ownerDone,
+            @Nullable GameTestInfo test) {
         this.server = server;
         this.player = player;
         this.connection = connection;
         this.channel = channel;
         this.ownerDone = ownerDone;
+        this.test = test;
         this.clientLevel = player.level().dimension();
     }
 
@@ -415,6 +422,23 @@ public final class MockPlayer {
         ticketedLevel = null;
     }
 
+    /** Leaves once its owner is done, or once the test that joined it with no owner has ended, which it fails. */
+    void leaveIfFinished() {
+        if (ownerDone.getAsBoolean()) {
+            leave();
+        } else if (joinedBy != null && joinedBy.isDone()) {
+            if (server.getPlayerList().getPlayer(player().getUUID()) != null) {
+                LeftoverGuard.leftOnline(joinedBy, player().getGameProfile().name());
+            }
+            leave();
+        }
+    }
+
+    /** True when nothing would take this player away: joined with no owner, and outside every test's tick. */
+    boolean belongsToNobody() {
+        return ownerDone == MockPlayers.NO_OWNER && joinedBy == null;
+    }
+
     /** Disconnect and remove the player, also one that respawned (#698). Safe to call when it has already left. */
     public void leave() {
         releaseTicket();
@@ -423,6 +447,12 @@ public final class MockPlayer {
             connection.handleDisconnection();
         }
         MockPlayers.forget(this);
+    }
+
+    /** The test this player was joined for, or null when it was joined without one. */
+    @Nullable
+    GameTestInfo test() {
+        return test;
     }
 
     MinecraftServer server() {
@@ -443,10 +473,6 @@ public final class MockPlayer {
      * each keep-alive as a real client would.
      */
     void tick() {
-        if (ownerDone.getAsBoolean()) {
-            leave();
-            return;
-        }
         if (loaded) {
             confirmDimensionChange();
         }

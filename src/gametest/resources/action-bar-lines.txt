@@ -69,6 +69,22 @@ creature.deepcharter.swell_burst
 creature.deepcharter.swell_foot
 creature.deepcharter.swell_outpost
 creature.deepcharter.swell_pod
+creature.deepcharter.undertow_arm  Left Button
+creature.deepcharter.undertow_circles
+creature.deepcharter.undertow_coils
+creature.deepcharter.undertow_cut  Left Control
+creature.deepcharter.undertow_cut_free  27
+creature.deepcharter.undertow_fire
+creature.deepcharter.undertow_gathers
+creature.deepcharter.undertow_ping
+creature.deepcharter.undertow_pulls
+creature.deepcharter.undertow_pulls_pod
+creature.deepcharter.undertow_short
+creature.deepcharter.undertow_stirs
+creature.deepcharter.undertow_struck  27
+creature.deepcharter.undertow_swims
+creature.deepcharter.undertow_turns
+creature.deepcharter.undertow_wall
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten
 creature.deepcharter.tally_broken
@@ -221,9 +237,9 @@ message.deepcharter.repair.hull_full
 message.deepcharter.repair.launch_fired  2
 message.deepcharter.repair.launch_in_the_way
 message.deepcharter.repair.launch_no_target  48
-message.deepcharter.repair.launch_no_target_water  30
+message.deepcharter.repair.launch_no_target_water
 message.deepcharter.repair.launch_no_floor  48
-message.deepcharter.repair.launch_no_floor_water  30
+message.deepcharter.repair.launch_no_floor_water
 message.deepcharter.repair.launch_no_footing
 message.deepcharter.repair.launch_unready
 message.deepcharter.repair.launch_flare_away
@@ -320,11 +336,14 @@ deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
 deepcharter.hangar.refusal.catalyst_with_crewmate  WWWWWWWWWWWWWWWW | @item.deepcharter.einsteinium
+deepcharter.hangar.refusal.badger_had
 deepcharter.hangar.refusal.hauler_had
 deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_catalyst.badger_shrine  1 | @item.deepcharter.fermium
 deepcharter.hangar.refusal.missing_catalyst.hauler  1 | @item.deepcharter.lymphium
 deepcharter.hangar.refusal.missing_catalyst.prospector  1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.missing_money_and_catalyst.badger  8,000 | 1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_money_and_catalyst.badger_shrine  8,000 | 1 | @item.deepcharter.fermium
 deepcharter.hangar.refusal.missing_money_and_catalyst.hauler  25,000 | 1 | @item.deepcharter.lymphium
 deepcharter.hangar.refusal.missing_money_and_catalyst.prospector  2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 2 | 2
@@ -340,7 +359,7 @@ deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.tug_docked_free
 deepcharter.hangar.tug_free  TUG-0042
 deepcharter.hangar.tug_over_bay  2
-deepcharter.hangar.tug_tow_stuck  9999
+deepcharter.hangar.tug_tow_stuck  9999 | @key.keyboard.right.control
 deepcharter.hangar.tug_short  15.40 | 15.40 | Left Control
 deepcharter.hangar.tug_way_home  15.40 | 15.40 | Left Control
 deepcharter.hangar.refusal.write_off_sunk  1,131 | 12,500
@@ -446,6 +465,9 @@ message.deepcharter.convoy.complement  192 | NW
 message.deepcharter.convoy.drill
 message.deepcharter.convoy.sealed
 message.deepcharter.lymphium.*
+
+# The Badger's shrine (#2551)
+message.deepcharter.shrine.built_on
 
 # Pads (#2208)
 message.deepcharter.pad.*

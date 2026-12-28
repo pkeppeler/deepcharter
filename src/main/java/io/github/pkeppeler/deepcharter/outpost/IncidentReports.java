@@ -78,6 +78,7 @@ final class IncidentReports {
 
     /** Fuel when the item refuels a pod, else ore: the ledger keeps one map of what was taken. */
     private static Kind kindOfTaken(Identifier item) {
+        // registry-lookup: a saved report names the item
         boolean fuel = BuiltInRegistries.ITEM
                 .getOptional(item)
                 .map(found -> new ItemStack(found).is(PodFuelItems.TAG))

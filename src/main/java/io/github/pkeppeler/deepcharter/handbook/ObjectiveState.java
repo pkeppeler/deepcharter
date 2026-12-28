@@ -38,6 +38,12 @@ public enum ObjectiveState {
     DRIVING_LOW_CARRYING,
     /** Below, with the low-fuel tone sounding. */
     DRIVING_LOW,
+    /**
+     * A pod on the cable of the pod they drive, or of their own tug while they are on foot, has fallen out of the
+     * cable's reach: before any line that takes it for towed or sends them for another, after the low-fuel tone's
+     * (#2590).
+     */
+    TOW_STUCK,
     /** Below, with a full hold. */
     DRIVING_HOLD_FULL,
     /** Driving a pod with another on its cable, away from home. */
@@ -56,6 +62,13 @@ public enum ObjectiveState {
     /** Out of the tug at a pod to fetch: hook it up, then get back in (#2339). */
     FOOT_RESCUE,
     FOOT_DRY,
+    /** By their own tug in the bay, back from a trip with nothing on its cable: it docks once boarded (#2590). */
+    FOOT_TUG_HOME,
+    /**
+     * In PROSPECTOR-0002's bay with her gone, and no Prospector of their crew's: the way to another (#2648). Before the
+     * lines that send a sound player elsewhere, since it is told where they stand.
+     */
+    EMPTY_BAY,
     /** Their Mole is gone. */
     FOOT_NO_MOLE,
     FOOT_MOLE_AWAY,
@@ -64,6 +77,8 @@ public enum ObjectiveState {
     /** Their own Mole has no scanner though the crew has fitted one: earn, sell, buy (#2284). */
     BARE_MOLE,
     OPEN_STEP,
+    /** With no step open, and the crew's last Prospector scrapped: the way to another (#2648). */
+    NEXT_PROSPECTOR,
     /** With no step open, in a world started late: what its stage was started for (#2345). */
     LATE_START,
     NOTHING

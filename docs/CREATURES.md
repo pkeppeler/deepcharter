@@ -109,7 +109,7 @@ Act 2 opens. The navigator seat is new, and this is the first real on-foot explo
 
 #### Drifters
 
-The Sleeper's: glowing spore creatures that drift toward drill noise and footsteps. Each placement draws one of three forms ([#1203](https://github.com/pkeppeler/deepcharter/issues/1203)): a **jellyfish** (a translucent bell round a cyan core, with long tendrils), a **spore sac** (a veined, bone-white puffball with gills underneath) or a **chain** (a string of small blue-white bulbs on glowing filaments). Each form has the box and the gas of its drawn body: the sac's gas reaches farthest, the chain's least. All three read on sonar the same. Before it bursts it **swells** for three seconds, growing and flaring with a rising hiss, the same for everyone near; go quiet and it sinks back. Then its body tears, and the gas is out. The jellyfish swims in pulses and splits along the lobes of its bell; the sac breathes, once in four seconds, and puffs harmless pale spores from its gills as it breathes out; it pants when drawn, holds its breath as it swells, and tears from the top into petals that fall open and drop as an empty skin; the chain grows and fades plainly until [#1206](https://github.com/pkeppeler/deepcharter/issues/1206) gives it its own.
+The Sleeper's: glowing spore creatures that drift toward drill noise and footsteps. Each placement draws one of three forms ([#1203](https://github.com/pkeppeler/deepcharter/issues/1203)): a **jellyfish** (a translucent bell round a cyan core, with long tendrils), a **spore sac** (a veined, bone-white puffball with gills underneath) or a **chain** (a string of small blue-white bulbs on glowing filaments). Each form has the box and the gas of its drawn body: the sac's gas reaches farthest, the chain's least. All three read on sonar the same. Before it bursts it **swells** for three seconds, growing and flaring with a rising hiss, the same for everyone near; go quiet and it sinks back. Then its body tears, and the gas is out. The jellyfish swims in pulses and splits along the lobes of its bell; the sac breathes, once in four seconds, and puffs harmless pale spores from its gills as it breathes out; it pants when drawn, holds its breath as it swells, and tears from the top into petals that fall open and drop as an empty skin; the chain hangs in an S with a slow wave running from its head to its tail, turns its head to a noise and straightens as it comes, draws back into its S as it swells while a bulge of light runs down its bulbs from the head, and bursts by snapping its filaments: the bulbs scatter, and pop one by one in small puffs.
 
 The mechanics are built before the layer is ([#973](https://github.com/pkeppeler/deepcharter/issues/973), numbers and decisions in [mechanics.md](design/mechanics.md#drifters-and-the-alarm-973-a)); they key on the biome tag `deepcharter:fungal_hollows`, which #972 fills.
 
@@ -244,12 +244,12 @@ Layer 3, the Quiet. The Sleeper's. On foot, then a tow. **Guards:** the Badger w
 
 #### The Undertow
 
-Layer 4, the Basin. The Sleeper's. In pods. **Guards:** the Lymphium, whose node lies on the Basin's floor straight under the head of Convoy Nine (#2550).
+Layer 4, the Basin. The Sleeper's. In pods. **Guards:** the Lymphium, whose node lies on the Basin's floor straight under the head of Convoy Nine (#2550). Built ([#922](https://github.com/pkeppeler/deepcharter/issues/922), numbers and decisions in [mechanics.md](design/mechanics.md#the-undertow-922-a)).
 
-- A shape the size of the cavern, seen only on sonar. It drags pods with current into the walls and coils around them: a grip the drill cuts, the Retained's rule at boss scale.
-- The navigator marks it, the pilot flies blind by the marks, and the operator lands charges on the mark. The first true crew fight.
-- The breach lies in the Basin too. Drilling it is loud enough to wake the Undertow, but it never follows through, so a pod can always cross: it is never a gate.
-- **Ends:** driven down into the deep water. **Reward:** the Basin's Lymphium is safe for that charter.
+- A shape the size of the cavern, seen only on sonar. It breathes the water in and out: it circles, lies still and draws pods to its mouth, and coils round one that reaches it, a grip the drill cuts, the Retained's rule at boss scale. Hurt, it throws the water, and pods with it, into the walls. Rock between a pod and its mouth stops the current.
+- The navigator marks it while it lies still, the pilot flies by the marks and the silt, and the operator lands charges on the mark. The first true crew fight. A lone pilot follows the silt, lets it coil, and cuts out.
+- The breach lies in the Basin too. Drilling it wakes the Undertow, once for each charter, but it never follows through, so a pod can always cross: it is never a gate.
+- **Ends:** driven down into the deep water. **Reward:** the Basin's Lymphium is that charter's to take.
 
 #### The Great Listener
 

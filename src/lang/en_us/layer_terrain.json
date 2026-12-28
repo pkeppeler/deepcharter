@@ -1,11 +1,18 @@
 {
+  "biome.deepcharter.basin": "The Basin",
+  "biome.deepcharter.black_water": "Black Water",
   "biome.deepcharter.deep_claim": "Deep Claim",
+  "biome.deepcharter.drowned_road": "The Drowned Road",
   "biome.deepcharter.garden": "The Garden",
+  "biome.deepcharter.geode_fields": "Geode Fields",
   "biome.deepcharter.prospectors_run": "Prospector's Run",
   "biome.deepcharter.quiet": "The Quiet",
+  "biome.deepcharter.seep": "The Seep",
   "biome.deepcharter.shift_change": "Shift Change",
+  "biome.deepcharter.singing_halls": "The Singing Halls",
   "biome.deepcharter.spore_fields": "The Spore Fields",
   "biome.deepcharter.stone_benches": "Stone Benches",
+  "biome.deepcharter.switchboard": "The Switchboard",
   "biome.deepcharter.topsoil_claims": "Topsoil Claims",
   "biome.deepcharter.upper_levels": "Upper Levels"
 }

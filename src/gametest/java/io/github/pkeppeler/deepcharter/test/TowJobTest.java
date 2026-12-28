@@ -8,8 +8,6 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.clearF
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.count;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposit;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
@@ -19,6 +17,8 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -70,6 +70,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownBayEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -645,7 +646,7 @@ public class TowJobTest {
         WorldData.swap(server(helper)).with(BuildingPower.TYPE, power).run(body);
     }
 
-    @GameTest(environment = "deepcharter-test:tow_job", maxTicks = JOB_TICKS)
+    @GameTest(environment = TownBayEnvironments.TOW_JOB, maxTicks = JOB_TICKS)
     public void aCharterTowsItsWreckHomeByTugAndIsPaidOnceAndNoOtherActionTakesTheWreck(GameTestHelper helper) {
         inHangarAndYard(
                 helper,
@@ -787,7 +788,7 @@ public class TowJobTest {
     }
 
     // Another charter's tug docking is no reason to hold this charter's pay back (#2484).
-    @GameTest(environment = "deepcharter-test:tow_job_g", maxTicks = JOB_TICKS)
+    @GameTest(environment = TownBayEnvironments.TOW_JOB_DOCKING, maxTicks = JOB_TICKS)
     public void anotherChartersDockingTugDoesNotHoldBackTheJobsPay(GameTestHelper helper) {
         inHangarAndYard(
                 helper,
@@ -861,7 +862,7 @@ public class TowJobTest {
         }
     }
 
-    @GameTest(environment = "deepcharter-test:tow_job_b", maxTicks = JOB_TICKS)
+    @GameTest(environment = TownBayEnvironments.TOW_JOB_REOPENED, maxTicks = JOB_TICKS)
     public void aLostWreckReopensTheJobAndALaterCharterIsPaidWithoutTheFuse(GameTestHelper helper) {
         inHangarAndYard(
                 helper,
@@ -1188,7 +1189,7 @@ public class TowJobTest {
     }
 
     // With every shaft taken, only one nobody can miss is let go; and the job's rules for its tug.
-    @GameTest(environment = "deepcharter-test:tow_job_d", maxTicks = JOB_TICKS)
+    @GameTest(environment = TownBayEnvironments.TOW_JOB_GIVEN_BACK, maxTicks = JOB_TICKS)
     public void aShaftIsLetGoOnlyWhenUntouchedAndTheJobsTugIsGivenBackUnused(GameTestHelper helper) {
         inHangarAndYard(
                 helper,
@@ -1527,10 +1528,13 @@ public class TowJobTest {
                     whenLaid(
                             helper,
                             steps,
-                            () -> withFreshWorld(helper, () -> {
-                                foundTheHangar(helper);
-                                walkTheLines(helper, hauler, friend, before);
-                            }),
+                            () -> {
+                                withFreshWorld(helper, () -> {
+                                    foundTheHangar(helper);
+                                    walkTheLines(helper, hauler, friend, before);
+                                });
+                                helper.succeed();
+                            },
                             hauler);
                 }));
     }
@@ -1544,7 +1548,10 @@ public class TowJobTest {
         PodEntity tug = tugOf(helper, before, hauler);
         line(helper, hauler, "board", "the tug is in the bay");
         hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
-        line(helper, hauler, "board", "in the bay with the cable");
+        line(helper, hauler, "board", "in the bay with the cable in the pack");
+        hauler.player().getInventory().clearContent();
+        hauler.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+        line(helper, hauler, "board_cable", "in the bay with the cable in hand");
         hauler.player().getInventory().clearContent();
         expect(helper, hauler.player().startRiding(tug, true, false), "boarding");
         line(helper, hauler, "dive", "at the controls, above ground");
@@ -1621,6 +1628,15 @@ public class TowJobTest {
         line(helper, hauler, "board", "hooked, on foot");
         expect(helper, hauler.player().startRiding(next, true, false), "boarding to climb");
         line(helper, hauler, "climb_hatch", "hooked, at the controls");
+        Vec3 hooked = back.position();
+        back.setPos(hooked.add(0, 40, 0));
+        expect(
+                helper,
+                ObjectiveLine.decide(server(helper), hauler.player())
+                        .filter(verdict -> verdict.state() == ObjectiveState.TOW_STUCK)
+                        .isPresent(),
+                "a job's wreck that lags is not told as hooked");
+        back.setPos(hooked);
         hauler.player().stopRiding();
         PodTowing.detach(back);
 
@@ -1661,7 +1677,6 @@ public class TowJobTest {
         hauler.leave();
         friend.leave();
         clearFloor(helper);
-        helper.succeed();
     }
 
     // The wreck unhooked in the yard: the line points at it, not down the shaft. Then the job's tug as somebody else's.

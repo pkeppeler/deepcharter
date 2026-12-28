@@ -24,7 +24,6 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.RoadArrival;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
-import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -56,6 +55,7 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -260,7 +260,11 @@ public final class LaterStart {
             guard(server, "pod", () -> fitOut(server, data, id));
         }
         if (started.get().badger()) {
-            guard(server, "badger", () -> BadgerWreck.takeAway(server.overworld()));
+            guard(server, "badger", () -> {
+                // Here too, not only as it is handed out: a world may have been started late by an older build.
+                started.get().charter().ifPresent(charter -> ShrineWreck.serve(server, charter));
+                ShrineWreck.takeBack(server.overworld());
+            });
         }
     }
 
@@ -368,6 +372,14 @@ public final class LaterStart {
                                         ? "in_a_mole"
                                         : started.stage().getSerializedName(),
                                 mouth)));
+    }
+
+    /** Whether {@code player}'s goal is a Prospector of their own, which others of their crew came with. */
+    public static boolean lacksProspector(MinecraftServer server, UUID player) {
+        return StartData.get(server)
+                .started()
+                .filter(started -> hasGoal(started, player) && lacksProspector(started, player))
+                .isPresent();
     }
 
     private static boolean hasGoal(Started started, UUID player) {
@@ -545,7 +557,7 @@ public final class LaterStart {
         if (slot.isEmpty()) {
             if (NO_ROOM.add(id)) {
                 player.sendSystemMessage(Component.translatable(
-                        "deepcharter.start.bay_full",
+                        Hangar.bayFullKey("deepcharter.start.bay_full", level, bay.get(), rig.chassis()),
                         Component.translatable(
                                 "deepcharter.chassis." + rig.chassis().id())));
             }
@@ -566,7 +578,7 @@ public final class LaterStart {
                         "the world refused a " + rig.chassis().id()));
         ObjectiveMemory.practised(player, Optional.of(mole.get().getUUID()));
         data.fitted(id);
-        // A crew in a Hauler came down in the Badger before it (#2550), so its shrine is empty too.
+        // A crew in a Hauler came down in the Badger before it (#2550), so it has had one too.
         if (rig.chassis().equals(Chassis.BADGER) || rig.chassis().equals(Chassis.HAULER)) {
             data.setBadger();
         }

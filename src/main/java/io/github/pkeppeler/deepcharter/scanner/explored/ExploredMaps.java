@@ -97,6 +97,7 @@ public final class ExploredMaps {
 
     private ExploredMaps(MinecraftServer server) {
         this.folder = server.getWorldPath(LevelResource.ROOT).resolve("deepcharter/explored");
+        // registry-lookup: a saved map names its blocks; one that is not found is shown as stone
         this.blocks = server.registryAccess().lookupOrThrow(Registries.BLOCK);
     }
 

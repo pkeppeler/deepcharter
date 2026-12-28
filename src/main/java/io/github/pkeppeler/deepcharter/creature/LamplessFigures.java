@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import java.util.ArrayList;
@@ -132,6 +133,8 @@ public final class LamplessFigures {
                                         site.origin().getZ() + 0.5)
                                 <= range * range
                         && visited.add(site)) {
+                    // light-stops: the level's spawn tick is the only way here, and it places nothing a
+                    // caller reads back
                     spawnAt(level, site);
                 }
             }
@@ -151,6 +154,7 @@ public final class LamplessFigures {
      * it and the last figure was killed long enough ago. It goes where the rail is loaded and ticking, unlit, and clear
      * of every player, when there is such a place.
      */
+    @ReadsLight
     public static void spawnAt(ServerLevel level, StructureSite site) {
         CreatureTuning tuning = CreatureTuning.DEFAULT;
         BoundingBox bounds = site.bounds();
@@ -205,6 +209,7 @@ public final class LamplessFigures {
      * in the band and room in it. The spawner picks its Y at random in the column under a player, so the band of {@code pos} must hold a
      * player: a player on the surface draws no figure into the layers below.
      */
+    @ReadsLight
     static boolean mayAppearNaturally(ServerLevel level, BlockPos pos, RandomSource random) {
         Optional<Band> band = LayerChain.bandAt(level, pos.getY()).filter(Band::isLayer);
         return band.isPresent()
@@ -239,6 +244,7 @@ public final class LamplessFigures {
      * place counts as lit, by block light only: the server keeps sky light 15 in an open shaft), and on a solid floor with room to stand. Never
      * the surface band, never a lit space, and never in a light tower's light.
      */
+    @ReadsLight
     public static boolean canAppearAt(ServerLevel level, BlockPos pos) {
         CreatureTuning tuning = CreatureTuning.DEFAULT;
         if (LayerChain.bandAt(level, pos.getY())
@@ -265,6 +271,7 @@ public final class LamplessFigures {
     }
 
     /** The rails of the site where a figure may appear. Checks the position is ticking before it reads a block, so that no chunk loads. */
+    @ReadsLight
     private static List<BlockPos> places(ServerLevel level, StructureSite site, CreatureTuning tuning) {
         BoundingBox bounds = site.bounds();
         int from = site.alongZ() ? bounds.minZ() : bounds.minX();

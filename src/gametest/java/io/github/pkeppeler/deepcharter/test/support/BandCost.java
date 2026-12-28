@@ -102,7 +102,8 @@ public final class BandCost {
 
     /**
      * A band that was over the bar when the gate was written, held to its own {@code measured} ratio plus the bar's 15% until
-     * {@code issue} brings it under and deletes this. A band without one, every new band, is held to {@link #BAR}.
+     * {@code issue} brings it under and deletes this. A band without one is held to {@link #BAR}: every new
+     * band except layer 5 (ADR 0124).
      */
     public record Ratchet(CampaignBands.Band band, double measured, int issue) {
         public double ceiling() {

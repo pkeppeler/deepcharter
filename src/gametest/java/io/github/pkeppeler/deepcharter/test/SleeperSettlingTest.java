@@ -69,6 +69,8 @@ public class SleeperSettlingTest {
     }
 
     private static Ledger settleDays(Room room, int days) {
+        // light-wait-ok: every caller settles inside OutpostNoiseTest.whenLoaded, which waited under a Deadline for the
+        // carves' light; the machines, felt, planks and pod placed after it give no light
         return OutpostSettling.settle(
                 room.level(),
                 room.outpost(),
@@ -211,6 +213,8 @@ public class SleeperSettlingTest {
 
     /** {@code room}'s ledger as a sweep that finds its zone loaded leaves it, with no window rolled. */
     private static Ledger surveyed(Room room, Ledger ledger) {
+        // light-wait-ok: every caller settles inside OutpostNoiseTest.whenLoaded, which waited under a Deadline for the
+        // carves' light; the machines, felt, planks and pod placed after it give no light
         return OutpostSettling.settle(
                 room.level(), room.outpost(), ledger, SettlingRooms.after(0), SettlingRooms.SURE_SLEEPERS);
     }

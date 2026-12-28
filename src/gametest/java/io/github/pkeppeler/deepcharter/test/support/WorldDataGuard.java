@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.WorldFormat;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetData;
 import io.github.pkeppeler.deepcharter.creature.hush.HushData;
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerLandings;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipesData;
 import io.github.pkeppeler.deepcharter.handbook.NotesData;
@@ -27,6 +28,7 @@ import io.github.pkeppeler.deepcharter.pad.PadData;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogData;
 import io.github.pkeppeler.deepcharter.pod.PodLightLedger;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.pod.TowCables;
 import io.github.pkeppeler.deepcharter.rampup.RampUpData;
 import io.github.pkeppeler.deepcharter.records.RecordsData;
 import io.github.pkeppeler.deepcharter.start.StartData;
@@ -35,6 +37,8 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.waypoint.SharedWaypoints;
 import io.github.pkeppeler.deepcharter.wreck.ConvoyData;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrailData;
+import io.github.pkeppeler.deepcharter.wreck.ShrineData;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import java.util.HashMap;
 import java.util.List;
@@ -75,6 +79,7 @@ public final class WorldDataGuard implements ModInitializer {
             WorkOrderData.TYPE,
             PodLightLedger.TYPE,
             Serials.TYPE,
+            TowCables.TYPE,
             StartData.TYPE,
             TownPower.TYPE,
             BuildingPower.TYPE,
@@ -88,6 +93,8 @@ public final class WorldDataGuard implements ModInitializer {
             SharedWaypoints.TYPE,
             WreckSightings.TYPE,
             ConvoyData.TYPE,
+            ShrineData.TYPE,
+            ProspectorTrailData.TYPE,
             FindSetData.TYPE,
             SalvageLotsData.TYPE,
             RampUpData.TYPE,
@@ -95,7 +102,8 @@ public final class WorldDataGuard implements ModInitializer {
             HaulRoadData.TYPE,
             CrashSiteData.TYPE,
             RecordsData.TYPE,
-            FuseFinds.TYPE);
+            FuseFinds.TYPE,
+            UndertowData.TYPE);
     private static final Map<SavedDataType<?>, SavedData> SEEN = new HashMap<>();
 
     @Override

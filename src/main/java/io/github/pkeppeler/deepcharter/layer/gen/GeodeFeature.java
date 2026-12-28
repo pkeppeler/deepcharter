@@ -202,6 +202,7 @@ public record GeodeFeature(
         BlockState crystal = LayerBlocks.LATTICE_CRYSTAL.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        ChunkWrites writes = new ChunkWrites(chunk);
         boolean placed = false;
         for (int y = fromY; y <= toY; y++) {
             for (int x = fromX; x <= toX; x++) {
@@ -225,7 +226,7 @@ public record GeodeFeature(
                     } else {
                         state = shell;
                     }
-                    chunk.setBlockState(pos, state, Block.UPDATE_CLIENTS);
+                    writes.set(x & 15, y, z & 15, state);
                     placed = true;
                 }
             }

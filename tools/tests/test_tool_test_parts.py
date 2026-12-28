@@ -2,6 +2,7 @@
 exactly once, no part may outweigh gradle/ci-budget.txt's tool-part-seconds, and the `tool-tests` aggregate must wait for as many
 parts as the matrix has. The selection itself is tools/ci_tool_parts.py."""
 import importlib
+import itertools
 import re
 import sys
 import unittest
@@ -12,7 +13,12 @@ sys.path.insert(0, str(REPO / "tools"))
 import ci_shards as shards  # noqa: E402
 import ci_tool_parts as parts  # noqa: E402
 
+from test_build_shards import aggregate_script, passes  # noqa: E402
+
 WORKFLOW = (REPO / ".github/workflows/ci.yml").read_text()
+# The gate-check jobs' numbers, and each one's checks in their step's `case`.
+GATE_PARTS = re.compile(r"^        part: \[([\d, ]+)\]$", re.M)
+GATE_CHECKS = re.compile(r"^ +(\d+)\) checks=\(([a-z_ -]+)\) ;;$", re.M)
 ENTRY = re.compile(r"^\s+- \{ part: (\d+), kind: (\w+), slice: (\d+)/(\d+) \}\s*$", re.M)
 
 
@@ -32,22 +38,24 @@ class ToolTestPartsTest(unittest.TestCase):
                 self.assertEqual(1, len(counts), f"the {kind} parts disagree on their count: {entries}")
                 self.assertEqual(list(range(1, counts.pop() + 1)), sorted(i for i, _ in entries))
 
-    def test_the_gate_checks_are_the_last_two_parts_in_a_job_of_their_own_with_the_compiled_build(self):
+    def test_the_gate_checks_are_the_last_parts_in_a_job_of_their_own_with_the_compiled_build(self):
         gates = re.search(r"^  tool-gates:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)
         self.assertIsNotNone(gates, "ci.yml has no tool-gates job")
         self.assertIn("needs: [setup, plan, compile]\n", gates[1])
         self.assertIn("name: compiled-ci", gates[1])
         self.assertIn("artifact: tool-main-${{ matrix.part }}", gates[1])
-        self.assertIn("tools/tests/gate_checks.py $CHECKS", gates[1])
+        self.assertIn('tools/tests/gate_checks.py "${checks[@]}"', gates[1])
         self.assertEqual(WORKFLOW.count("tools/tests/gate_checks.py"), 1)
-        parts_of_gates = [int(n) for n in re.findall(r"- \{ part: (\d+), checks:", gates[1])]
+        parts_of_gates = [int(n) for n in GATE_PARTS.search(gates[1])[1].split(", ")]
+        self.assertEqual(parts_of_gates, [int(n) for n, _ in GATE_CHECKS.findall(gates[1])], "a gate-check job has no checks of its own")
         self.assertEqual(list(range(len(matrix()) + 1, len(matrix()) + 1 + len(parts_of_gates))), parts_of_gates)
 
     def test_the_gate_check_jobs_together_run_every_check_once(self):
         # Some jobs name the checks they run, the last runs every check but those: the union is the whole list.
         gates = re.search(r"^  tool-gates:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
-        named = [c.split() for c in re.findall(r'checks: "([a-z_ ]+)" \}', gates)]
-        left_out = re.findall(r'checks: "--except ([a-z_ ]+)" \}', gates)
+        specs = [checks for _, checks in GATE_CHECKS.findall(gates)]
+        named = [spec.split() for spec in specs if not spec.startswith("--except ")]
+        left_out = [spec.removeprefix("--except ") for spec in specs if spec.startswith("--except ")]
         self.assertEqual(1, len(left_out), "one job runs the rest")
         every = re.findall(r'"(\w+)"', re.search(r"CHECKS = \(([^)]*)\)", (REPO / "tools/tests/gate_checks.py").read_text())[1])
         flat = [name for names in named for name in names]
@@ -62,12 +70,21 @@ class ToolTestPartsTest(unittest.TestCase):
         self.assertNotIn("merged-main-tool", WORKFLOW)
 
     def test_the_aggregate_waits_for_every_part_and_the_gate_checks(self):
-        gate_jobs = len(re.findall(r"- \{ part: \d+, checks:", WORKFLOW))
+        gate_jobs = len(GATE_CHECKS.findall(WORKFLOW))
         self.assertIn('ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$PARTS"', WORKFLOW)
-        # Nine parts always, and the gate-check jobs when the plan ran them (nothing Gradle reads changed: they are skipped).
+        # The matrix's parts always, and the gate-check jobs when the plan ran them (nothing Gradle reads changed: they are skipped).
         self.assertIn(f"build-needed == 'true' && '{len(matrix()) + gate_jobs}' || '{len(matrix())}'", WORKFLOW)
-        self.assertIn("needs: [plan, tool-part, tool-gates]", WORKFLOW)
+        self.assertIn("needs: [plan, tool-part, tool-gates, ci-stalls, tool-gates-again]", WORKFLOW)
         self.assertIn("needs.tool-gates.result", WORKFLOW)
+
+    def test_the_aggregate_takes_a_stalled_gate_check_jobs_second_try_and_nothing_else(self):
+        script = aggregate_script("tool-tests")
+        results = ("success", "failure", "cancelled", "skipped")
+        for tool_parts, gates, needed, stalled, again in itertools.product(results, results, ("true", "false"), ("", "tool-tests-gates 17"), results):
+            env = {"PARTS": tool_parts, "GATES": gates, "NEEDED": needed, "STALLED": stalled, "GATES_AGAIN": again}
+            gates_ok = gates == "success" or gates == "skipped" and needed == "false" or stalled != "" and again == "success"
+            with self.subTest(**env):
+                self.assertEqual(tool_parts == "success" and gates_ok, passes(script, env))
 
     def test_every_test_file_is_in_exactly_one_part_and_no_part_is_empty(self):
         for kind, pattern in parts.KINDS.items():
@@ -106,7 +123,7 @@ class GateCheckJobsFitTheBudgetTest(unittest.TestCase):
 
     def jobs(self) -> dict[int, list[str]]:
         found: dict[int, list[str]] = {}
-        for part, spec in re.findall(r'- \{ part: (\d+), checks: "([^"]+)" \}', self.GATES):
+        for part, spec in GATE_CHECKS.findall(self.GATES):
             names = spec.split()
             if names[0] == "--except":
                 names = [check for check in self.EVERY if check not in names[1:]]

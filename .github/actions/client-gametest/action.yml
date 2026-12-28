@@ -264,7 +264,7 @@ runs:
         # bound, except the apt install and its wait (#1866). job_deadline leaves 30 s of the 300 for the post steps and
         # the runner's own teardown (tools/tests/test_ci_budget.py ties it to gradle/ci-budget.txt). Within it the step
         # runs Gradle (about 5 s), Minecraft (about 17 s) and the shard's tests, at most the budget's seconds by weight.
-        # The whole-suite branch (no client-shard) is record-evidence.yml's one scenario: the same limit.
+        # record-evidence.yml's one scenario (no client-shard) runs under the same deadline.
         job_deadline=270
         setup_seconds=$(( $(date +%s) - JOB_START ))
         max_seconds=$((job_deadline - setup_seconds))
@@ -311,11 +311,13 @@ runs:
           echo "No $gclog: the client JVM never started."
           exit 0
         fi
-        peak=$(grep -oE '[0-9]+[MG]->[0-9]+[MG]\([0-9]+[MG]\)' "$gclog" | awk -F'[>(]' '
+        # No matching line is a result (grep exits 1); a log that cannot be read is not (grep exits 2).
+        matches() { grep "$@" || [ $? -eq 1 ]; }
+        peak=$(matches -oE '[0-9]+[MG]->[0-9]+[MG]\([0-9]+[MG]\)' "$gclog" | awk -F'[>(]' '
           function mb(v) { n = v + 0; return v ~ /G$/ ? n * 1024 : n }
           { sub(/-$/, "", $1); before = mb($1); if (before > peak) peak = before }
           END { printf "%d", peak }')
-        live=$(grep 'Pause Full' "$gclog" | grep -oE '[0-9]+[MG]->[0-9]+[MG]\([0-9]+[MG]\)' | awk -F'[>(]' '
+        live=$(matches 'Pause Full' "$gclog" | matches -oE '[0-9]+[MG]->[0-9]+[MG]\([0-9]+[MG]\)' | awk -F'[>(]' '
           function mb(v) { n = v + 0; return v ~ /G$/ ? n * 1024 : n }
           { after = mb($2); if (after > live) live = after; fulls++ }
           END { if (fulls) printf "largest live set after a full collection %d MB, %d full collections", live, fulls; else printf "no full collection logged" }')

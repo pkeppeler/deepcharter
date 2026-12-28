@@ -34,7 +34,6 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import org.jspecify.annotations.Nullable;
 
 /**
  * A first-generation miner's shaft in layer 1 (#1277, LORE section 11): a hand-dug 3 x 3 hollow, {@code minDepth} to
@@ -107,9 +106,6 @@ public record ClaimShaftFeature(int layer, int minDepth, int maxDepth) implement
 
     private static final double RUNG_GONE = 0.12;
     private static final double[] PRAYER_CARD = {0.2, 0.35, 0.55};
-
-    /** The colony's fungal-wood planks, which name no constant: resolved once, and loud if the id is gone. */
-    private static @Nullable BlockState timber;
 
     /** The chance the drift also holds a salvage crate. */
     private static final double CRATE = 0.3;
@@ -219,19 +215,6 @@ public record ClaimShaftFeature(int layer, int minDepth, int maxDepth) implement
         return true;
     }
 
-    private static BlockState timber() {
-        BlockState planks = timber;
-        if (planks == null) {
-            Identifier id = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "stalk_planks");
-            planks = BuiltInRegistries.BLOCK
-                    .getOptional(id)
-                    .orElseThrow(() -> new IllegalStateException("no block " + id + " to timber a claim shaft"))
-                    .defaultBlockState();
-            timber = planks;
-        }
-        return planks;
-    }
-
     /**
      * Natural rock (the layer's, an ore, a gas pocket, rubble): what a shaft is dug through. Air, lava, growth and
      * placed blocks are not.
@@ -335,7 +318,7 @@ public record ClaimShaftFeature(int layer, int minDepth, int maxDepth) implement
             int z = plan.top().getZ();
             int top = plan.top().getY() - (mouth ? 0 : PLUG);
             int bottom = plan.bottom();
-            BlockState timber = timber();
+            BlockState timber = SurfaceBlocks.STALK_PLANKS.defaultBlockState();
             // Sets of timber in the walls, the top one at a mouth's rim.
             for (int y = mouth ? top : top - 1; y > bottom + 1; y -= SET_SPACING) {
                 for (int u = -WALL; u <= WALL; u++) {

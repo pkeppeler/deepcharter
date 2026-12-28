@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.surface;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -81,7 +82,11 @@ public final class SurfaceBlocks {
                     .sound(SoundType.WOOD)
                     .noOcclusion()));
 
-    /** The Company's own dark wood in boards (#472): a broken crate's, and the planks of the mine's timbering. */
+    /**
+     * The Company's own dark wood in boards (#472): a broken crate's, and the planks of the mine's timbering. It burns
+     * from fire as planks do, but lava does not light it: the Kells' shaft stands timber over its lava, in worlds
+     * already drawn too, and would burn by itself (#2630).
+     */
     public static final Block SALVAGE_TIMBER = registerWoodBlock(
             id("salvage_timber"),
             key -> new Block(BlockBehaviour.Properties.of()
@@ -115,37 +120,57 @@ public final class SurfaceBlocks {
                     .forceSolidOn()
                     .sound(SoundType.WOOD)));
 
-    // The rest of the bootstrap's blocks (art direction section 11). Worldgen features and loot tables name them by id,
-    // so nothing in code holds one.
+    // The rest of the bootstrap's blocks (art direction section 11).
+
+    /** A pale fungal stalk, grown in craters and caves: the stand-in for a log. */
+    public static final Block FUNGAL_STALK;
+
+    /** The thick trunk of a great stalk: a full cube of the stalk's own bark and end looks, that drops a stalk. */
+    public static final Block GREAT_STALK;
+
+    /** The cap of a great stalk: a full cube of the stalk's own shelf look, that drops a stalk. */
+    public static final Block GREAT_STALK_CAP;
+
+    /** Planks pressed from stalk: any recipe that takes planks takes them. */
+    public static final Block STALK_PLANKS;
+
+    // Assigned here, not at their declarations, to keep the registration order.
     static {
-        // A pale fungal stalk, grown in craters and caves: the stand-in for a log.
-        registerWoodBlock(
+        FUNGAL_STALK = registerWoodBlock(
                 id("fungal_stalk"),
                 key -> new FungalStalkBlock(BlockBehaviour.Properties.of()
                         .setId(key)
                         .strength(1.0F)
                         .sound(SoundType.STEM)
                         .noOcclusion()));
-        // The thick trunk and the cap of a great stalk: full cubes of the stalk's own bark, end and shelf looks, each a
-        // stalk's drop.
-        registerWoodBlock(
+        GREAT_STALK = registerWoodBlock(
                 id("great_stalk"),
                 key -> new GreatStalkBlock(
                         BlockBehaviour.Properties.of().setId(key).strength(1.5F).sound(SoundType.STEM), false));
-        registerWoodBlock(
+        GREAT_STALK_CAP = registerWoodBlock(
                 id("great_stalk_cap"),
                 key -> new GreatStalkBlock(
                         BlockBehaviour.Properties.of().setId(key).strength(1.0F).sound(SoundType.FUNGUS), true));
-        // Planks pressed from stalk: any recipe that takes planks takes them.
-        StalkPieces.register(registerWoodBlock(
+        STALK_PLANKS = registerWoodBlock(
                 id("stalk_planks"),
                 key -> new Block(BlockBehaviour.Properties.of()
                         .setId(key)
+                        .mapColor(MapColor.WOOD)
+                        .instrument(NoteBlockInstrument.BASS)
                         .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
-                        .sound(SoundType.WOOD))));
+                        .sound(SoundType.WOOD)
+                        .ignitedByLava()));
+        StalkPieces.register(STALK_PLANKS);
+        catchesAsPlanks(STALK_PLANKS);
+        catchesAsPlanks(SALVAGE_TIMBER);
     }
 
     private SurfaceBlocks() {}
+
+    /** Fire takes {@code block} as it takes vanilla's planks, stairs, slabs, fences and gates (#2630). */
+    static void catchesAsPlanks(Block block) {
+        FlammableBlockRegistry.getDefaultInstance().add(block, 5, 20);
+    }
 
     /** Loads the class, which registers the blocks. */
     public static void register() {}

@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
+import io.github.pkeppeler.deepcharter.layer.gen.ChunkWrites;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -102,7 +103,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
         int firstX = origin.getX() >> 4 << 4;
         int firstZ = origin.getZ() >> 4 << 4;
         // The chunk itself, not the region: a block lookup through the region costs several times as much, and this
-        // reads every block of a zone of the layer. The chunk's own writes keep its heightmaps and light sources.
+        // reads every block of a zone of the layer. ChunkWrites keeps its heightmaps.
         ChunkAccess chunk = level.getChunk(origin);
         boolean placed = false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -125,6 +126,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
         // block by block: its blocks are only rolled for, and the few that place something are read.
         double[] oreFloors = floors(ores);
         double[] hazardFloors = floors(hazards);
+        ChunkWrites writes = new ChunkWrites(chunk);
         ZoneFillHosts hosts = new ZoneFillHosts(ores.size(), hazards.size());
         for (int index = chunk.getSectionIndex(low); index <= chunk.getSectionIndex(high); index++) {
             LevelChunkSection section = chunk.getSection(index);
@@ -175,7 +177,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                         if (ore < 0 && wouldFlow(level, chunk, state, pos, x, z)) {
                             continue;
                         }
-                        chunk.setBlockState(pos, state, Block.UPDATE_CLIENTS);
+                        writes.set(section, x, y, z, state);
                         placed = true;
                     }
                 }

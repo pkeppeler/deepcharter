@@ -10,12 +10,14 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,6 +25,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.config.PrepareSpawnTask;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Joins real {@link ServerPlayer}s to a server with no network client behind them. This mirrors
@@ -46,8 +49,9 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>A mock joined for a GameTest never outlives it: the end-of-tick sweep removes it once the
  * test is done, whether it passed, failed or timed out. A mock joined without an owner stays until
- * the server stops or {@link MockPlayer#leave} is called, so the test that joins one leaves it; one that stands in an
- * unloaded chunk for {@link FarChunks#AWAIT_BUDGET_TICKS} ticks leaves by itself, with an error in the log.
+ * the server stops or {@link MockPlayer#leave} is called, so the test that joins one leaves it: {@link LeftoverGuard}
+ * fails a server GameTest that ends with one still online, and takes it away. One that stands in an unloaded chunk for
+ * {@link FarChunks#AWAIT_BUDGET_TICKS} ticks leaves by itself, with an error in the log.
  *
  * Drive a mock with {@link MockPlayer#setInput}. Call everything on the server thread.
  */
@@ -55,11 +59,27 @@ public final class MockPlayers {
     /** Where a helper-joined mock stands, relative to the test structure. */
     public static final Vec3 STRUCTURE_SPAWN = new Vec3(1.5, 1, 1.5);
 
+    private static final Identifier FINISHED_LEAVE =
+            Identifier.fromNamespaceAndPath("deepcharter-test", "finished_tests_players_leave");
+
+    /** The owner of a mock joined without one. */
+    static final BooleanSupplier NO_OWNER = () -> false;
+
     private static final List<MockPlayer> ACTIVE = new ArrayList<>();
     /** Set when a mock left since the last end of tick (#723). Server thread only, like {@code ACTIVE}: {@code join} and {@code leave} run there. */
     private static boolean tickListsStale;
 
     static {
+        // Before the mod's own end-of-tick listeners: a finished test's hire who still stands in town would be issued a
+        // Mole there, which nobody takes away (#2611).
+        ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(FINISHED_LEAVE, Event.DEFAULT_PHASE);
+        ServerTickEvents.END_SERVER_TICK.register(FINISHED_LEAVE, server -> {
+            for (MockPlayer mock : List.copyOf(ACTIVE)) {
+                if (mock.server() == server) {
+                    mock.leaveIfFinished();
+                }
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (MockPlayer mock : List.copyOf(ACTIVE)) {
                 if (mock.server() == server) {
@@ -94,7 +114,7 @@ public final class MockPlayers {
 
     /** Join a mock player at {@code spawn} in {@code level}, facing {@code yaw} (a vanilla yaw), as the 4-argument join does otherwise. */
     public static MockPlayer join(MinecraftServer server, String name, ServerLevel level, Vec3 spawn, float yaw) {
-        MockPlayer mock = join(server, name, () -> false, true);
+        MockPlayer mock = join(server, name, NO_OWNER, true);
         mock.teleportTo(level, spawn, yaw, 0f);
         return mock;
     }
@@ -117,23 +137,28 @@ public final class MockPlayers {
 
     private static MockPlayer joinInStructure(GameTestHelper helper, String name, UUID id, boolean loaded) {
         GameTestInfo info = testInfo(helper);
-        MockPlayer mock = join(helper.getLevel().getServer(), name, id, info::isDone, loaded);
+        MockPlayer mock = join(helper.getLevel().getServer(), name, id, info::isDone, info, loaded);
         mock.teleportTo(helper.getLevel(), helper.absoluteVec(STRUCTURE_SPAWN), 0f, 0f);
         return mock;
     }
 
     private static MockPlayer join(MinecraftServer server, String name, BooleanSupplier ownerDone, boolean loaded) {
-        return join(server, name, UUID.randomUUID(), ownerDone, loaded);
+        return join(server, name, UUID.randomUUID(), ownerDone, null, loaded);
     }
 
     // An unloaded player is still loading to the server, so it takes no damage, kill included.
     private static MockPlayer join(
-            MinecraftServer server, String name, UUID id, BooleanSupplier ownerDone, boolean loaded) {
+            MinecraftServer server,
+            String name,
+            UUID id,
+            BooleanSupplier ownerDone,
+            @Nullable GameTestInfo test,
+            boolean loaded) {
         if (!server.isSameThread()) {
             throw new IllegalStateException("MockPlayers.join must run on the server thread");
         }
         GameProfile profile = new GameProfile(id, name);
-        return connect(server, profile, ownerDone, loaded, (connection, cookie) -> {
+        return connect(server, profile, ownerDone, test, loaded, (connection, cookie) -> {
             ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, cookie.clientInformation());
             server.getPlayerList().placeNewPlayer(connection, player, cookie);
             return player;
@@ -145,13 +170,14 @@ public final class MockPlayers {
             MinecraftServer server,
             GameProfile profile,
             BooleanSupplier ownerDone,
+            @Nullable GameTestInfo test,
             boolean loaded,
             BiFunction<Connection, CommonListenerCookie, ServerPlayer> place) {
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
         ServerPlayer player = place.apply(connection, cookie);
-        MockPlayer mock = new MockPlayer(server, player, connection, channel, ownerDone);
+        MockPlayer mock = new MockPlayer(server, player, connection, channel, ownerDone, test);
         if (loaded) {
             mock.markLoaded();
         }
@@ -183,7 +209,7 @@ public final class MockPlayers {
             if (!task.tick()) {
                 return Optional.empty();
             }
-            return Optional.of(connect(server, profile, info::isDone, true, task::spawnPlayer));
+            return Optional.of(connect(server, profile, info::isDone, info, true, task::spawnPlayer));
         };
     }
 
@@ -196,6 +222,40 @@ public final class MockPlayers {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(
                     "Cannot read GameTestHelper.testInfo, likely a mapping change in Minecraft or Fabric", e);
+        }
+    }
+
+    /** The test the player with this id, who is online, was joined for; null when there is none. */
+    static @Nullable GameTestInfo testOf(UUID player) {
+        MockPlayer mock = find(player);
+        return mock == null ? null : mock.test();
+    }
+
+    /** The mock with this id, joined here and not taken away yet; null when there is none. */
+    static @Nullable MockPlayer find(UUID player) {
+        for (MockPlayer mock : ACTIVE) {
+            if (mock.player().getUUID().equals(player)) {
+                return mock;
+            }
+        }
+        return null;
+    }
+
+    /** The players who are online now and were joined for {@code test}. */
+    static List<MockPlayer> of(GameTestInfo test) {
+        return ACTIVE.stream().filter(mock -> mock.test() == test).toList();
+    }
+
+    /**
+     * Sends every player of this test back to its structure. A hire who stands in town at the end of a tick is issued a
+     * Mole into the shared bay (#2611): a test that is done with the town calls this in the tick that brought them.
+     */
+    public static void backToStructure(GameTestHelper helper) {
+        GameTestInfo info = testInfo(helper);
+        for (MockPlayer mock : List.copyOf(ACTIVE)) {
+            if (mock.test() == info) {
+                mock.teleportTo(helper.getLevel(), helper.absoluteVec(STRUCTURE_SPAWN), 0f, 0f);
+            }
         }
     }
 

@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -69,6 +70,11 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     /** Each first stands before its second. */
     private static final String[][] RANKED = {
         {"burning", "drowning"},
+        {"undertow_crushes", "undertow_dry"},
+        {"undertow_dry", "undertow_coils"},
+        {"undertow_coils", "drowning"},
+        {"hard_landing", "undertow_gathers"},
+        {"undertow_pulls", "void_below"},
         {"drowning", "limpets_fix_hot"},
         {"limpets_fix_hot", "air_left"},
         {"limpets_fix_hand", "limpets_crack"},
@@ -87,6 +93,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     private static final int VANILLA_TEXT_ABOVE = 72;
 
     private static final int SMALLEST_WIDTH = 320;
+    /** The least room between a row of the line and the readout's panel. */
+    private static final int PANEL_ROOM = 4;
     /** The loose ore in the pilot's pack. */
     private static final int PACK_ORE = 16;
     /** Ticks left of vanilla's line at which it is half faded. */
@@ -451,8 +459,14 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         rects.addAll(VanillaToasts.stepPopups(client));
         rects.add(new HudKeepClear.Rect(
                 "crosshair", width / 2 - CROSSHAIR, height / 2 - CROSSHAIR, 2 * CROSSHAIR, 2 * CROSSHAIR));
+        Optional<HudKeepClear.Rect> readoutBox =
+                rects.stream().filter(rect -> rect.what().equals(plate)).findFirst();
         for (DrawnText.Drawn row : bar) {
             HudKeepClear.Rect box = rect(row);
+            // A line that only misses the panel reads as lying on its edge (#2630).
+            readoutBox
+                    .filter(box.grow(PANEL_ROOM)::overlaps)
+                    .ifPresent(readout -> problems.add(where + "the line's " + box + " is on the edge of " + readout));
             if (box.x() < 0 || box.right() > width || box.y() < 0 || box.bottom() > height) {
                 problems.add(where + "the line's " + box + " leaves the screen");
             }
@@ -552,11 +566,24 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         if (over.isEmpty() && width == SMALLEST_WIDTH) {
             return List.of(where + "the line found a place clear of " + chat + ", so its backing is not tried");
         }
-        List<HudKeepClear.Rect> rects = HudKeepClear.rects(client, width, height);
+        // The backing is one box behind every row, so it starts past any part level with any of them. The crosshair is
+        // left of the line once the plain readout has given way to chat (#2588) and the line holds its place.
+        List<HudKeepClear.Rect> rects = PlaceMarker.gauges(client, width, height, (c, w, h, into) -> {});
+        int top = bar.stream().mapToInt(row -> rect(row).y()).min().orElseThrow();
+        int bottom = bar.stream().mapToInt(row -> rect(row).bottom()).max().orElseThrow();
         return over.stream()
                 .filter(row -> frame.fills().stream()
                         .noneMatch(fill -> fill.color() >>> 24 == 0xFF
-                                && fill.box().x() <= beside(rects, rect(row), 0)
+                                && fill.box().x()
+                                        <= beside(
+                                                rects,
+                                                new HudKeepClear.Rect(
+                                                        "rows",
+                                                        rect(row).x(),
+                                                        top,
+                                                        rect(row).width(),
+                                                        bottom - top),
+                                                0)
                                 && fill.box().right() >= Math.min(chat.right(), before(rects, rect(row), width))
                                 && fill.box().y() <= row.box().y()
                                 && fill.box().bottom() >= row.box().bottom()))

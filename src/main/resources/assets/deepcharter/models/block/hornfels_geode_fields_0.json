@@ -43,9 +43,9 @@
         },
         "east": {
           "uv": [
-            0,
-            0,
             16,
+            0,
+            0,
             16
           ],
           "texture": "#side",
@@ -54,9 +54,9 @@
         },
         "west": {
           "uv": [
-            0,
-            0,
             16,
+            0,
+            0,
             16
           ],
           "texture": "#side",
@@ -98,7 +98,7 @@
         16,
         16
       ],
-      "light_emission": 5,
+      "light_emission": 4,
       "shade": false,
       "faces": {
         "north": {
@@ -123,9 +123,9 @@
         },
         "east": {
           "uv": [
-            0,
-            0,
             16,
+            0,
+            0,
             16
           ],
           "texture": "#nerve",
@@ -133,9 +133,9 @@
         },
         "west": {
           "uv": [
-            0,
-            0,
             16,
+            0,
+            0,
             16
           ],
           "texture": "#nerve",

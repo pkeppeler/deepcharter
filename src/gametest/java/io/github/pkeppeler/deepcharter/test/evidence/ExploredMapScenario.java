@@ -401,8 +401,10 @@ public class ExploredMapScenario extends EvidenceScenario {
         // Larger than an evidence frame: the user judges the map at the size it is played at.
         int[] window = context.computeOnClient(client ->
                 new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
-        context.takeScreenshot(
-                TestScreenshotOptions.of(name).withSize(window[0], window[1]).withDestinationDir(screenshotsDir()));
+        context.takeScreenshot(TestScreenshotOptions.of(name)
+                .disableCounterPrefix() // tools/readme-tour.sh finds a still by its name
+                .withSize(window[0], window[1])
+                .withDestinationDir(screenshotsDir()));
     }
 
     private static ExploredViewScreen screen(@Nullable Screen screen) {

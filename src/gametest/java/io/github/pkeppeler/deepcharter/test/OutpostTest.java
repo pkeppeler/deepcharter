@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -301,9 +302,7 @@ public class OutpostTest {
                 long tank = Math.round(PodStats.of(pod).tankLitres());
                 var filled =
                         Terminals.act(stage.player(), stage.floor().offset(PUMP), FuelPump.FILL, new CompoundTag());
-                if (filled.isPresent()) {
-                    throw failure(helper, "the outpost pump should fill the pod, it refused with %s", filled.get());
-                }
+                expectDone(helper, filled, "filling the pod at the outpost pump");
                 float full = PodTuning.DEFAULT.shell().fullFuel();
                 if (pod.fuel() < full - 0.01f) {
                     throw failure(helper, "the pod should leave with a full tank, it has %s of %s", pod.fuel(), full);

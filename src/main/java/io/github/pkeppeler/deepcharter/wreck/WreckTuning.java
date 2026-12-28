@@ -10,7 +10,8 @@ import java.util.List;
  * @param locatorOwnAndUnownedTiers the locator tiers that find only the wrecks of the pod's own charter and nobody's;
  *     the tiers above find any, and read its hold
  * @param locatorScanTicks ticks between two readings of a locator
- * @param convoyTicks ticks between two looks at the head of Convoy Nine (#2550)
+ * @param convoyTicks ticks between two looks at the head of Convoy Nine (#2550), and at the Badger's shrine (#2551),
+ *     which goes by this and the next three as well
  * @param convoyNear a player this near the head, in blocks, has the Hauler set there: past the locator's first tier
  * @param convoyUnseen a later Hauler is set only with nobody this near the head, past where the road's water hides it
  * @param convoyHeld ticks for which a find that was towed from the head, and is not restored yet, keeps the next from

@@ -15,8 +15,10 @@ PINNED = [
     ("ci.yml", "checks", "setup"),
     ("ci.yml", "tool-part", "setup"),
     ("ci.yml", "tool-gates", "setup"),
+    ("ci.yml", "ci-stalls", "setup"),
     ("client-tests.yml", "compile", "changes"),
     ("client-tests.yml", "client-shard", "changes"),
+    ("client-tests.yml", "client-stalls", "changes"),
 ]
 
 

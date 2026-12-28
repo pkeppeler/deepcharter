@@ -1,14 +1,18 @@
 package io.github.pkeppeler.deepcharter.test.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.BlockingLoads;
 import io.github.pkeppeler.deepcharter.test.support.ColumnCost;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.ItemSpawns;
+import io.github.pkeppeler.deepcharter.test.support.LeftoverGuard;
 import io.github.pkeppeler.deepcharter.test.support.PendingSequences;
 import io.github.pkeppeler.deepcharter.test.support.PendingWork;
 import io.github.pkeppeler.deepcharter.test.support.SlowTests;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.test.support.TownBayGuard;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.Collection;
 import net.minecraft.gametest.framework.GameTestInfo;
@@ -46,6 +50,9 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     @Unique
     private boolean deepcharter$ticking;
 
+    @Unique
+    private boolean deepcharter$heard;
+
     @Override
     public int deepcharter$afterTicks() {
         return deepcharter$afterTicks;
@@ -61,12 +68,30 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
         deepcharter$tickStartNanos = System.nanoTime();
         deepcharter$ticking = true;
         AbsoluteWrites.enter((GameTestInfo) (Object) this);
+        TownBayGuard.enter((GameTestInfo) (Object) this);
+        LeftoverGuard.enter((GameTestInfo) (Object) this);
+    }
+
+    /**
+     * Vanilla's {@code GameTestInfo.tick} calls {@code finish} for a failed test on its next tick and then still calls
+     * {@code tickInternal}: a body that runs every tick ran again on what its own cleanup had discarded, and that
+     * second failure was the one reported (#2610).
+     */
+    @WrapOperation(
+            method = "tick",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/gametest/framework/GameTestInfo;tickInternal()V"))
+    private void deepcharter$leaveFailedTestAlone(GameTestInfo info, Operation<Void> tickInternal) {
+        if (!info.isDone()) {
+            tickInternal.call(info);
+        }
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void deepcharter$reportSlowTick(GameTestRunner runner, CallbackInfo ci) {
         deepcharter$ticking = false;
         AbsoluteWrites.exit();
+        TownBayGuard.exit();
+        LeftoverGuard.exit((GameTestInfo) (Object) this);
         SlowTests.tick((GameTestInfo) (Object) this, System.nanoTime() - deepcharter$tickStartNanos);
     }
 
@@ -86,6 +111,7 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     private void deepcharter$judgeSuccess(GameTestRunner runner, CallbackInfo ci) {
         AbsoluteWrites.afterTick((GameTestInfo) (Object) this);
         PendingSequences.judge((GameTestInfo) (Object) this);
+        deepcharter$heard = ((GameTestInfo) (Object) this).isDone();
     }
 
     @Inject(method = "finish", at = @At("TAIL"))
@@ -134,5 +160,21 @@ public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.H
     public void deepcharter$dropPendingWork() {
         sequences.clear();
         runAtTickTimeMap.clear();
+    }
+
+    @Override
+    public void deepcharter$reportUnheard(GameTestRunner runner) {
+        GameTestInfo info = (GameTestInfo) (Object) this;
+        if (deepcharter$heard || !info.isDone()) {
+            return;
+        }
+        deepcharter$heard = true;
+        info.getListeners().forEach(listener -> {
+            if (info.hasFailed()) {
+                listener.testFailed(info, runner);
+            } else {
+                listener.testPassed(info, runner);
+            }
+        });
     }
 }

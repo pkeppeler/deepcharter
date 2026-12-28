@@ -46,7 +46,7 @@ final class TestSiteTable {
 
         claim("BadgerChassisTest", 1, 20993, 21039, 2993, 3007);
         // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.
-        claim("BadgerChassisTest", 3, -208, 207, -208, 207);
+        claim("BadgerShrineTest", 3, -208, 207, -208, 207);
         // Convoy Nine and the node under its head: a line of layer 4 up to about 200 blocks long from a head up
         // to 192 out.
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
@@ -102,6 +102,8 @@ final class TestSiteTable {
         claim("BoltDriverTest", 1, 4509, 4530, 7396, 7404);
         claim("BoltDriverTest", 1, 3261, 3314, 7396, 7404);
         claim("BoltDriverTest", 1, 4605, 4632, 7396, 7404);
+        claim("BoltDriverTest", 1, 4797, 4818, 7396, 7404);
+        claim("BoltDriverTest", 1, 4861, 4882, 7396, 7404);
         row("BoltDriverTest", 1, 4349, 4370, 32, 4, 7396, 7404);
 
         claim("BreachCrossingTest", 1, 1199, 1201, 1199, 1201);
@@ -121,10 +123,14 @@ final class TestSiteTable {
         claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31206, 31210);
 
         row("BreachWaterTest", 4, 32987, 33013, 40, 6, 32987, 33013);
+        claim("BreachWaterTest", 4, 33987, 34013, 32987, 33013);
         claim("BreachWaterTest", 4, 33232, 33279, 33000, 33047);
         row("BreachWaterTest", 5, 32987, 33013, 40, 6, 32987, 33013);
+        claim("BreachWaterTest", 5, 33987, 34013, 32987, 33013);
         claim("BreachWaterTest", 5, 33232, 33279, 33000, 33047);
 
+        claim("CampaignCrossingTest", 1, 21200, 21215, 21200, 21215);
+        claim("CampaignCrossingTest", 2, 21200, 21215, 21200, 21215);
         claim("CampaignCrossingTest", 1, 21395, 21404, 21395, 21404);
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
 
@@ -206,9 +212,19 @@ final class TestSiteTable {
         claim("DrifterTest", 0, 9216, 9232, 9728, 9744);
         claim("DrifterTest", 0, 9216, 9232, 9792, 9808);
         claim("DrifterTest", 0, 9216, 9232, 9856, 9872);
+        claim("DrifterTest", 0, 9216, 9232, 9920, 9936);
+        claim("DrifterTest", 0, 9216, 9232, 9984, 10000);
         claim("DrifterTest", 1, 25992, 26015, 25992, 26015);
         claim("DrifterTest", 4, 25992, 26015, 25992, 26015);
 
+        // The Undertow's flooded halls, which its tests take turns in, 192 apart.
+        claim("UndertowTest", 4, 18011, 18069, 18011, 18069);
+        claim("UndertowTest", 4, 18011, 18069, 18203, 18261);
+        claim("UndertowTest", 4, 18011, 18069, 18395, 18453);
+        claim("UndertowTest", 4, 18011, 18069, 18587, 18645);
+        claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
+        claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
+        claim("UndertowTest", 4, 18011, 18069, 19163, 19221);
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
@@ -228,7 +244,7 @@ final class TestSiteTable {
         claim("LimpetTest", 3, 27706, 27718, 30426, 30438);
 
         row("ChargeLauncherTest", 1, 41015, 41065, 64, 21, 5375, 5425);
-        row("LauncherRoundsTest", 1, 42975, 43025, 64, 12, 5375, 5425);
+        row("LauncherRoundsTest", 1, 42975, 43025, 64, 13, 5375, 5425);
 
         row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
 
@@ -464,6 +480,7 @@ final class TestSiteTable {
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
         row("HardRockTest", 1, 33593, 33607, 32, 8, 33593, 33607);
+        claim("HardRockTest", 5, 33600, 33600, 33600, 33600);
         claim("OldChunkFloorTest", 4, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33427, 33437, 33395, 33405);
@@ -498,6 +515,8 @@ final class TestSiteTable {
         claim("OutpostNoiseSweepTest", 1, 12976, 13023, 9472, 9519);
 
         claim("OutpostRiskLineTest", UNBUILT, 6823, 6833, 7395, 7405);
+
+        claim("OutpostLateGroundTest", 1, 15344, 15391, 9584, 9615);
 
         claim("OutpostSettlingReloadTest", 1, 10353, 10383, 9585, 9615);
 
@@ -787,8 +806,7 @@ final class TestSiteTable {
 
         claim("TeleportArrivalTest", 0, 13984, 14031, -16, 31);
 
-        row("TetherTest", 1, 16999, 17051, 64, 14, 16999, 17027);
-        claim("TetherTest", 1, 17840, 17968, 16960, 17072);
+        row("TetherTest", 1, 16999, 17051, 64, 3, 16999, 17027);
 
         claim("ThrownKitPacingTest", 1, 7751, 7801, 5375, 5425);
         claim("ThrownKitPacingTest", 1, 7815, 7865, 5375, 5425);
@@ -839,6 +857,8 @@ final class TestSiteTable {
         // One area for all the sites: each site's wrecks lie up to 262 blocks off it, and no other test's wreck may
         // be in a locator's reach (256).
         claim("WreckLocatorTest", 1, -1520, 5120, -5520, -4880);
+        // The nine spacing cells round cell (130, -130) of layer 2, one of whose wreck sites it loads.
+        claim("ProspectorTrailTest", 2, 49536, 50687, -50304, -49153);
         // The wreck site nobody visits, and the chunk that is saved to disk.
         claim("WreckLocatorTest", 2, 46080, 46463, -46080, -45697);
         claim("WreckLocatorTest", 1, -30000, -29985, -30000, -29985);
@@ -900,6 +920,8 @@ final class TestSiteTable {
         exempt("HangarPodReachTest", spawn);
         claim("HangarHatchTest", 0, 170000, 170031, 170000, 170015);
         claim("CrashedLanderTest", 0, 172019, 172133, 171000, 171128);
+        claim("LateStalkTest", 0, 401600, 401631, 401600, 401615);
+        claim("LoadedBlocksTest", 1, 400000, 400015, 400000, 400015);
         exempt("HaulRoadLampReachTest", spawn);
         exempt("HaulRoadSalvageTest", "sets a pad in campaign_sample's yard and restores it within the one tick");
         exempt("HaulRoadToolboxTest", spawn);
@@ -923,6 +945,10 @@ final class TestSiteTable {
                 "stands on the Haul Road the colony built, west of the pad, in batches of its own, and discards what it"
                         + " makes");
         exempt("TugDockingTest", spawn);
+        exempt("TownBayGuardTest", spawn);
+        exempt("TowOutOfSightTest", spawn);
+        claim("TowOutOfSightTest", 0, 172000, 172015, 172000, 172015);
+        claim("TowOutOfSightTest", 0, 172000, 172015, 172320, 172335);
         exempt("ServiceApronTest", spawn);
         String structure =
                 "stages at its own GameTest structure, which the runner places at a different spot of the world per run";

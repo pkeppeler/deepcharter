@@ -39,6 +39,8 @@ import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.ConvoyWreck;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
+import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -283,7 +285,15 @@ public final class HangarTerminal {
         int lastMole = lastMole(server, player);
         Optional<String> refused = MoleIssue.place(server, data.get(), charter, player);
         if (refused.isPresent()) {
-            return refuse(refused.get());
+            String reason = refused.get();
+            return refuse(
+                    reason.equals("bay_full")
+                            ? Hangar.bayFullKey(
+                                    reason,
+                                    server.overworld(),
+                                    Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow(),
+                                    Chassis.MOLE)
+                            : reason);
         }
         // Only a Mole that cost money sounds bought (#2217).
         if (free) {
@@ -337,7 +347,7 @@ public final class HangarTerminal {
         ServerLevel level = server.overworld();
         Optional<Hangar.TugPlace> place = Hangar.tugPlace(server, data.get(), anchor.get());
         if (place.isEmpty()) {
-            return refuse("bay_full_tug");
+            return refuse(Hangar.bayFullKey("bay_full_tug", level, anchor.get(), Chassis.TUG));
         }
         if (!Serials.get(server).isReadable()) {
             return refuse("serials_unreadable");
@@ -677,9 +687,12 @@ public final class HangarTerminal {
         if (unowned && lore.filter(Serials.get(server)::isHeld).isPresent()) {
             return refuse("serial_held", lore.get());
         }
-        // The next crew's: the head gives each charter one (ADR 0279).
+        // The next crew's: the head and the shrine give each charter one (ADR 0279).
         if (unowned && wreck.chassis().equals(Chassis.HAULER) && ConvoyWreck.hasHadItsHauler(server, charter.id())) {
             return refuse("hauler_had");
+        }
+        if (unowned && wreck.chassis().equals(Chassis.BADGER) && ShrineWreck.hasHadItsBadger(server, charter.id())) {
+            return refuse("badger_had");
         }
         // Only a chassis that takes something rare can be short of it: a Mole restore takes money alone (#1609).
         // Short of both, the refusal names both, so a player does not learn the second only after fixing the first.
@@ -689,17 +702,20 @@ public final class HangarTerminal {
         boolean moneyShort = !onDebt && charter.account() < price.dollars();
         boolean rareShort = rare.isPresent()
                 && count(player.getInventory(), rare.get().item()) < rare.get().count();
-        // Each chassis says where its own free one lies: the Prospector's bay's locker, the Badger's shrine
-        // (#2164), the Basin's node (#2550).
+        // Each chassis says where its own comes from: the Prospector's bay's locker, the Basin's node (#2550), and for
+        // the Badger its shrine until a charter has had one, layer 3's rock after that (#2551).
         boolean hauler = wreck.chassis().equals(Chassis.HAULER);
         boolean badger = wreck.chassis().equals(Chassis.BADGER);
+        boolean shrine = badger && ShrineWreck.isOfferingLeft(server);
         if (moneyShort && rareShort) {
             return Optional.of(Component.translatable(
                     hauler
                             ? "deepcharter.hangar.refusal.missing_money_and_catalyst.hauler"
-                            : badger
-                                    ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
-                                    : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
+                            : shrine
+                                    ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger_shrine"
+                                    : badger
+                                            ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
+                                            : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
                     Money.format(price.dollars()),
                     rare.get().count(),
                     rare.get().title()));
@@ -718,7 +734,9 @@ public final class HangarTerminal {
             return refuse(
                     hauler
                             ? "missing_catalyst.hauler"
-                            : badger ? "missing_catalyst.badger" : "missing_catalyst.prospector",
+                            : shrine
+                                    ? "missing_catalyst.badger_shrine"
+                                    : badger ? "missing_catalyst.badger" : "missing_catalyst.prospector",
                     rare.get().count(),
                     rare.get().title());
         }
@@ -744,6 +762,7 @@ public final class HangarTerminal {
         } else if (!own && holder.isEmpty()) {
             // Its charter is gone: from now on it is this one's.
             PodComponents.transfer(wreck, charter.id());
+            ProspectorTrail.own(server, charter.id(), wreck);
             data.get().moveHeld(charter.id(), wreck.getUUID());
         }
         handBackPack(server, wreck, holder);

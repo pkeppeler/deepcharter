@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -47,6 +48,7 @@ public class OldChunkFloorTest {
     private static final int Z = 33400;
     private static final int REACH = 4;
     private static final String CRUST_LINE = "deepcharter.pod.drill.last_crust";
+    private static final String DRY_LINE = "deepcharter.layer.dry_breach";
     private static final int FLOOR = CampaignBands.LAYER_5.minY() + CampaignBands.crustRows();
     private static final int BREACH = CampaignBands.LAYER_4.minY() + CampaignBands.crustRows();
 
@@ -195,6 +197,33 @@ public class OldChunkFloorTest {
                 });
     }
 
+    /** The first way down out of the Basin tells a player that the water stays there, and no other crossing does. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = 100)
+    public void theDryBreachIsExplainedOnce(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int layer = CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_5) + 1;
+        MockPlayer person = MockPlayers.join(helper, "dry-breach-told");
+        BiConsumer<Integer, Integer> cross =
+                (from, to) -> BreachEvents.CROSSED.invoker().onCrossed(person.player(), level, level, from, to);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    cross.accept(layer - 2, layer - 1);
+                    cross.accept(layer, layer - 1);
+                })
+                // A mock reads its chat a tick late.
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    expect(helper, times(person, DRY_LINE) == 0, "another crossing speaks of the Basin");
+                    cross.accept(layer - 1, layer);
+                    cross.accept(layer, layer - 1);
+                    cross.accept(layer - 1, layer);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> expect(
+                        helper, times(person, DRY_LINE) == 1, "told %s times, not once", times(person, DRY_LINE)))
+                .thenSucceed();
+    }
+
     /** Gives the column's cell at {@code at} the biome a chunk from before the layer has there. */
     private static void makeOld(ServerLevel level, BlockPos at) {
         level.getServer()
@@ -209,9 +238,14 @@ public class OldChunkFloorTest {
     }
 
     private static boolean told(MockPlayer person) {
+        return times(person, "deepcharter.layer.old_ground") > 0;
+    }
+
+    private static long times(MockPlayer person, String key) {
         return person.chatMessages().stream()
-                .anyMatch(line -> line.getContents() instanceof TranslatableContents text
-                        && text.getKey().equals("deepcharter.layer.old_ground"));
+                .filter(line -> line.getContents() instanceof TranslatableContents text
+                        && text.getKey().equals(key))
+                .count();
     }
 
     /** Drops a Prospector on rock whose top row is under {@code top}, holds the drill on, and expects it to get to

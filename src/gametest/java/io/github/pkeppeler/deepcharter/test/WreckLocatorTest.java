@@ -27,8 +27,6 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.start.StartData;
-import io.github.pkeppeler.deepcharter.start.TestLaterStart;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkHolderAccess;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -44,6 +42,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.ShrineData;
+import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.WreckHold;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
@@ -374,13 +374,14 @@ public class WreckLocatorTest {
                     if (reading.metresAcross() != 50) {
                         throw failure(helper, "the wreck is 50 m away across, the locator reads %s", reading);
                     }
-                    if (reading.bearingDegrees() != 37
-                            || !reading.compassPoint().equals("NE")) {
+                    if (bearing(reading) != 37
+                            || !WreckLocator.Reading.compassPoint(reading.dx(), reading.dz())
+                                    .equals("NE")) {
                         throw failure(
                                 helper,
                                 "the wreck bears 37 degrees, NE, the locator reads %s degrees, %s",
-                                reading.bearingDegrees(),
-                                reading.compassPoint());
+                                bearing(reading),
+                                WreckLocator.Reading.compassPoint(reading.dx(), reading.dz()));
                     }
                     if (reading.metresDown() != 12) {
                         throw failure(helper, "the wreck is 12 m down, the locator reads %s", reading.metresDown());
@@ -407,8 +408,9 @@ public class WreckLocatorTest {
         for (Case c : cases) {
             WreckLocator.Reading reading = new WreckLocator.Reading(
                     true, c.dx(), 3, c.dz(), false, WreckLocator.Whose.NOBODY, Optional.empty(), Optional.empty());
-            if (reading.bearingDegrees() != c.degrees()
-                    || !reading.compassPoint().equals(c.point())) {
+            if (bearing(reading) != c.degrees()
+                    || !WreckLocator.Reading.compassPoint(reading.dx(), reading.dz())
+                            .equals(c.point())) {
                 throw failure(
                         helper,
                         "a wreck %s east and %s south bears %s (%s), the reading says %s (%s)",
@@ -416,8 +418,8 @@ public class WreckLocatorTest {
                         c.dz(),
                         c.degrees(),
                         c.point(),
-                        reading.bearingDegrees(),
-                        reading.compassPoint());
+                        bearing(reading),
+                        WreckLocator.Reading.compassPoint(reading.dx(), reading.dz()));
             }
             if (reading.metresUp() != 3 || reading.metresDown() != 0) {
                 throw failure(helper, "a wreck 3 blocks up reads 3 m up and 0 down: %s", reading);
@@ -549,8 +551,7 @@ public class WreckLocatorTest {
             DeepCharter.LOGGER.info("A locator reading takes {} us", (System.nanoTime() - start) / 1_000_000.0);
             StructureSite famous = LayerStructures.prospector(level)
                     .orElseThrow(() -> failure(helper, "there is a PROSPECTOR-0002 site"));
-            if (UnvisitedWrecks.within(level, famous.origin(), 256).stream()
-                    .anyMatch(site -> site.at().equals(famous.origin()))) {
+            if (UnvisitedWrecks.prospectors(level, famous.origin(), 256).contains(famous.origin())) {
                 throw failure(helper, "PROSPECTOR-0002 is left to the Notes");
             }
             FarChunks.force(helper, level, chunk.x(), chunk.z());
@@ -623,10 +624,11 @@ public class WreckLocatorTest {
                 if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
                     throw failure(helper, "the shrine's chunk is left ungenerated");
                 }
-                WorldData.with(level.getServer(), StartData.TYPE, TestLaterStart.badgerHandedOut(), () -> {
-                    WreckLocator.Reading handedOut = WreckLocator.locate(level, pod);
-                    if (handedOut.found()) {
-                        throw failure(helper, "a Badger a late start handed out is found: %s", handedOut);
+                WorldData.with(level.getServer(), ShrineData.TYPE, new ShrineData(), () -> {
+                    ShrineWreck.serve(level.getServer(), charterOf(helper, owner));
+                    WreckLocator.Reading had = WreckLocator.locate(level, pod);
+                    if (had.found()) {
+                        throw failure(helper, "a charter that has had its Badger is led to another: %s", had);
                     }
                 });
                 estimate[0] = from.getY() + reading.dy();
@@ -1070,8 +1072,7 @@ public class WreckLocatorTest {
             if (finished.get()) {
                 throw failure(helper, "no test goes to PROSPECTOR-0002's site in campaign_full");
             }
-            if (UnvisitedWrecks.within(level, famous, 256).stream()
-                    .anyMatch(site -> site.at().equals(famous))) {
+            if (UnvisitedWrecks.prospectors(level, famous, 256).contains(famous)) {
                 throw failure(helper, "PROSPECTOR-0002 is left to the Notes");
             }
             helper.succeed();
@@ -1170,5 +1171,10 @@ public class WreckLocatorTest {
             made.add(wreck(level, x, west, charterOf(helper, owner)));
             expectFound(helper, WreckLocator.locate(level, pod), west);
         });
+    }
+
+    /** The compass bearing the needle shows a pod that faces north, in whole degrees from 0 to 359. */
+    private static int bearing(WreckLocator.Reading reading) {
+        return Math.floorMod((int) Math.round(reading.relativeDegrees(180f)), 360);
     }
 }

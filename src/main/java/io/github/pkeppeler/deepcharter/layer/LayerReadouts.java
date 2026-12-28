@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
 
@@ -10,7 +9,8 @@ import net.minecraft.network.chat.Component;
  * breaks slowly ({@link HandBreak}, ADR 0131). A crust reads "Pod drill only"; rock below layer 1 says a hand drill or
  * a pod cuts it, or that it lies below the held drill's reach; layer 1 rock below its first zone says how much slower
  * a pick is there, so the cause shows for as long as it holds. Company rock reads its own hint ("Charges, or the best
- * drill", from the ore feature, which registers after this one), since that says what does break it. A creative
+ * drill", from the ore feature, which registers after this one), since that says what does break it, and so does
+ * hornfels, from the pod feature: a swing at it still says why the hand fails. A creative
  * player is exempt from the rule, so they read no hint. The Lymphium node says how to take from it, and a drowned pod
  * of Convoy Nine that it is sealed (#2550).
  */
@@ -21,8 +21,7 @@ final class LayerReadouts {
         BlockReadouts.SHARED.addHint((state, level, pos, viewer) -> {
             Optional<HandRefusal> refusal = HandBreak.refusal(viewer, level, pos, state);
             if (refusal.isPresent()) {
-                return state.is(HazardBlocks.COMPANY_ROCK)
-                                || (state.is(LayerBlocks.HORNFELS) && viewer.getVehicle() instanceof PodEntity)
+                return state.is(HazardBlocks.COMPANY_ROCK) || state.is(LayerBlocks.HORNFELS)
                         ? Optional.empty()
                         : Optional.of(Component.translatable(refusal.get().hint()));
             }

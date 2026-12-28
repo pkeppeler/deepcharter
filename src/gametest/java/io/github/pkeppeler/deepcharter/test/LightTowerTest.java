@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.google.common.util.concurrent.Uninterruptibles;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.CreatureTuning;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
@@ -24,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorTime;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -32,6 +34,7 @@ import io.github.pkeppeler.deepcharter.test.support.TowerRoom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -561,9 +564,13 @@ public class LightTowerTest {
                     ServerLevel level = room.level();
                     BlockPos far = room.cell(0, 0, 22);
                     expect(
+                            // light-wait-ok: TowerRoom.start ran this step after the carve's light tasks,
+                            // and nothing has lit a block of the room yet
                             helper,
                             LamplessFigures.canAppearAt(level, far),
                             "a figure may not appear in the dark room, so the test shows nothing");
+                    // light-wait-ok: TowerRoom.start ran this step after the carve's light tasks,
+                    // and nothing has lit a block of the room yet
                     expect(helper, Tallies.canAppearAt(level, far.above()), "a Tally may not appear in the dark room");
                     pod[0] = TestEntities.create(PodRegistry.POD, level);
                     pod[0].setPos(Vec3.atBottomCenterOf(room.cell(-6, 0, 0)));
@@ -582,13 +589,18 @@ public class LightTowerTest {
                             !Tally.draws(pod[0]),
                             "a dark pod holding ore in the tower's light still draws a Tally");
                     expect(
+                            // light-wait-ok: asserts the tower's light has not reached 22
+                            // blocks out; a lagging engine only reads less
                             helper,
                             blockLight(level, far) < LIT,
                             "the light reached 22 blocks out at once, so this does not show the radius rule");
                     expect(
+                            // light-wait-ok: the radius rule refuses the place with or without light, and the
+                            // line above asserts the light has not arrived
                             helper,
                             !LamplessFigures.canAppearAt(level, far),
                             "a figure may appear in the tower's light");
+                    // light-wait-ok: the radius rule refuses the place whether or not the tower's light has arrived
                     expect(helper, !Tallies.canAppearAt(level, far.above()), "a Tally may appear in the tower's light");
                     Vec3 lamp = Vec3.atCenterOf(room.lamp());
                     double radius = TUNING.radius();
@@ -814,8 +826,7 @@ public class LightTowerTest {
 
     /**
      * What a tower costs the server: one full pass over its lattice, run in one call, and a pass where every glow is
-     * already set, each timed on the wall clock and divided into the shipped points a tick. The shipped tick must cost
-     * well under a millisecond (a tick has 50).
+     * already set.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aTowerCostsTheTickLittle(GameTestHelper helper) {
@@ -843,32 +854,71 @@ public class LightTowerTest {
                     if (ticker == null) {
                         throw failure(helper, "the tower has no ticker");
                     }
-                    long start = System.nanoTime();
-                    ticker.tick(room.level(), pos, state, tower);
-                    long setting = System.nanoTime() - start;
-                    int glows = tower.glows().size();
-                    start = System.nanoTime();
-                    ticker.tick(room.level(), pos, room.level().getBlockState(pos), tower);
-                    long holding = System.nanoTime() - start;
-                    double perTickMicros =
-                            (double) Math.max(setting, holding) / size * TUNING.surveyPointsPerTick() / 1_000;
+                    PassCost cost = PassCost.of(
+                            () -> ticker.tick(room.level(), pos, state, tower),
+                            () -> ticker.tick(room.level(), pos, room.level().getBlockState(pos), tower));
                     LOGGER.info(
-                            "[light-tower] a pass over {} lattice points set {} glows in {} us; a pass holding them took {} us;"
-                                    + " the shipped {} points a tick cost about {} us",
+                            "[light-tower] a pass over {} lattice points set {} glows in {} us of processor time; a pass"
+                                    + " holding them took {} us; the shipped {} points a tick cost about {} us",
                             size,
-                            glows,
-                            setting / 1_000,
-                            holding / 1_000,
+                            tower.glows().size(),
+                            cost.setting() / 1_000,
+                            cost.holding() / 1_000,
                             TUNING.surveyPointsPerTick(),
-                            String.format(Locale.ROOT, "%.1f", perTickMicros));
-                    expect(helper, glows > 0, "the pass set no glow");
+                            String.format(Locale.ROOT, "%.1f", cost.perTickMicros()));
+                    expect(helper, !tower.glows().isEmpty(), "the pass set no glow");
                     expect(
                             helper,
-                            perTickMicros < 1_000,
+                            cost.cheap(),
                             "a shipped tick of the tower costs %.1f us, a fiftieth of a tick or more",
-                            perTickMicros);
+                            cost.perTickMicros());
                 },
                 room -> helper.succeed());
+    }
+
+    /** The limit above goes red for a pass that computes too long, and not for one that only waits as long. */
+    @GameTest
+    public void theCostLimitCountsWhatAPassComputes(GameTestHelper helper) {
+        // Twice what a full pass may compute before the shipped points cost a millisecond.
+        long tooLong = 2_000_000L * TowerLattice.of(TUNING).size() / TUNING.surveyPointsPerTick();
+        PassCost computed = PassCost.of(() -> {}, () -> {
+            long spent = 0;
+            while (spent < tooLong) {
+                spent += ProcessorTime.nanos(() -> {
+                    for (int i = 0; i < 1_000; i++) {
+                        Thread.onSpinWait();
+                    }
+                });
+            }
+        });
+        expect(helper, !computed.cheap(), "a slow holding pass was judged cheap: %s", computed);
+        // The same figure as the setting pass, with no second spin.
+        expect(helper, !new PassCost(computed.holding(), 0).cheap(), "a slow setting pass was judged cheap");
+        // A sleep keeps the thread off the processor, as a busy runner does.
+        PassCost waited =
+                PassCost.of(() -> Uninterruptibles.sleepUninterruptibly(tooLong, TimeUnit.NANOSECONDS), () -> {});
+        expect(helper, waited.cheap(), "a pass that only waits was judged costly: %s", waited);
+        helper.succeed();
+    }
+
+    /** The processor nanoseconds of the two passes, each over the whole lattice. */
+    private record PassCost(long setting, long holding) {
+        static PassCost of(Runnable settingPass, Runnable holdingPass) {
+            return new PassCost(ProcessorTime.nanos(settingPass), ProcessorTime.nanos(holdingPass));
+        }
+
+        /** The slower pass, divided into the shipped points a tick. */
+        double perTickMicros() {
+            return (double) Math.max(setting, holding)
+                    / TowerLattice.of(TUNING).size()
+                    * TUNING.surveyPointsPerTick()
+                    / 1_000;
+        }
+
+        /** A shipped tick of the tower must cost under a millisecond (a tick has 50). */
+        boolean cheap() {
+            return perTickMicros() < 1_000;
+        }
     }
 
     private static double horizontal(Vec3 a, Vec3 b) {

@@ -128,6 +128,11 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.CREATURE_HUSH_RIPPLE, 3f); // HushSync.OVERHEAD: the skin hangs 30 blocks up
         LOUDER.put(DeepSound.CREATURE_HUSH_LOWER, 3f); // HushSync.OVERHEAD
         LOUDER.put(DeepSound.CREATURE_HUSH_RECOIL, 3f); // HushSync.OVERHEAD
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_STIR, 5f); // UndertowSound.LAIR
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_SINK, 5f); // UndertowSound.LAIR
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_DRAW, 3f); // UndertowSound.SHAPE
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_HURT, 3f); // UndertowSound.SHAPE
+        LOUDER.put(DeepSound.CREATURE_UNDERTOW_THROW, 3f); // UndertowSound.SHAPE
         LOUDER.put(DeepSound.CREATURE_LIMPET_STIR, 1.5f); // Limpets.place: the first warning of one
         LOUDER.put(DeepSound.CREATURE_LISTENER_WAKE, 4f); // Listener.WAKE_VOLUME: it wakes to a ring 60 blocks off
         LOUDER.put(DeepSound.CREATURE_LISTENER_WALK, 3.5f); // Listener.WALK_VOLUME: heard the whole way
@@ -202,6 +207,13 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_LISTENER_WAKE, 64f);
         FADES.put(DeepSound.CREATURE_LISTENER_WALK, 56f);
         FADES.put(DeepSound.CREATURE_LISTENER_LEAVE, 56f);
+        // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it
+        // lies, some 20 blocks from the pod it draws, to the crewmate's pod beyond.
+        FADES.put(DeepSound.CREATURE_UNDERTOW_STIR, 80f);
+        FADES.put(DeepSound.CREATURE_UNDERTOW_SINK, 80f);
+        FADES.put(DeepSound.CREATURE_UNDERTOW_DRAW, 48f);
+        FADES.put(DeepSound.CREATURE_UNDERTOW_HURT, 48f);
+        FADES.put(DeepSound.CREATURE_UNDERTOW_THROW, 48f);
         // As the bell it was: a thrower 40 blocks off, as far as it draws a creature, hears it plainly.
         FADES.put(DeepSound.TOOL_DECOY, 576f);
     }

@@ -82,6 +82,8 @@ public class ColonyInteriorLightTest {
             int dark = 0;
             for (JsonElement element : rooms) {
                 JsonObject room = element.getAsJsonObject();
+                // light-wait-ok: the wait is the deadline.await below, which fails past
+                // its Deadline with every problem this finds
                 cells += check(level, colony.center(), TestColony.anchor(colony, ColonyAnchor.HANGAR), room, problems);
                 if (room.get("dark").getAsBoolean()) {
                     dark++;

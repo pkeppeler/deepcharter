@@ -102,6 +102,8 @@ public class OutpostNoiseTest {
                             loudness(open));
                     expect(
                             helper,
+                            // light-wait-ok: whenLoaded waited for the carve's light, and the furnace placed after it
+                            // gives no light; this reads only what is heard
                             OutpostRiskNotices.unattended(room.level(), room.outpost())
                                             .orElseThrow()
                                             .heard()
@@ -229,6 +231,8 @@ public class OutpostNoiseTest {
                     BlockPos higher = foot.above(ShellTuning.DEFAULT.openSpan() + 1);
                     RoomCarver.carve(room.level(), higher, higher, Blocks.AIR.defaultBlockState());
                     room.level().setBlock(foot, felt(), 3);
+                    // light-wait-ok: whenLoaded waited for the carve's light; the furnace and felt give none, and the
+                    // shaft cut after it opens into rock that holds none
                     Optional<Unattended> line = OutpostRiskNotices.unattended(room.level(), room.outpost());
                     expect(
                             helper,
@@ -299,11 +303,13 @@ public class OutpostNoiseTest {
                 new BlockPos(zone.maxX(), room.floor().getY(), zone.maxZ()));
         boolean[] ticking = new boolean[corners.size()];
         FarChunks.awaitEntityTicking(helper, room.level(), corners, index -> ticking[index] = true);
+        Runnable lit = SettlingRooms.requireLit(helper, room);
         return helper.startSequence().thenWaitUntil(() -> {
             for (boolean each : ticking) {
                 expect(helper, each, "waiting for the chunks of the room's zone to tick entities");
             }
             SettlingRooms.requireLoaded(helper, room);
+            lit.run();
         });
     }
 

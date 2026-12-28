@@ -6,6 +6,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
@@ -90,6 +91,21 @@ public final class PodEvents {
             });
 
     /**
+     * Whether the pod with this id is on anybody's record, loaded or not (#2590): a tow cable to one that is not leads
+     * to nothing. Yes is no proof that the pod still exists. A listener whose records cannot be read answers yes. An
+     * OR: one yes is enough.
+     */
+    public static final Event<OnRecord> ON_RECORD =
+            EventFactory.createArrayBacked(OnRecord.class, listeners -> (server, pod) -> {
+                for (OnRecord listener : listeners) {
+                    if (listener.isOnRecord(server, pod)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+
+    /**
      * Whether {@code player} holds the pod as their own issued Mole, whatever charter it is recorded to. An OR: one yes
      * is enough; no listener answers no.
      */
@@ -158,6 +174,14 @@ public final class PodEvents {
             EventFactory.createArrayBacked(Registered.class, listeners -> (pod, owner) -> {
                 for (Registered listener : listeners) {
                     listener.onRegistered(pod, owner);
+                }
+            });
+
+    /** {@code towed} has just been put on a cable from {@code tower}. Server only. */
+    public static final Event<HookedUp> HOOKED_UP =
+            EventFactory.createArrayBacked(HookedUp.class, listeners -> (tower, towed) -> {
+                for (HookedUp listener : listeners) {
+                    listener.onHookedUp(tower, towed);
                 }
             });
 
@@ -258,6 +282,11 @@ public final class PodEvents {
     }
 
     @FunctionalInterface
+    public interface HookedUp {
+        void onHookedUp(PodEntity tower, PodEntity towed);
+    }
+
+    @FunctionalInterface
     public interface Registered {
         void onRegistered(PodEntity pod, CharterId owner);
     }
@@ -270,6 +299,11 @@ public final class PodEvents {
     @FunctionalInterface
     public interface Boarded {
         void onBoarded(PodEntity pod, ServerPlayer player);
+    }
+
+    @FunctionalInterface
+    public interface OnRecord {
+        boolean isOnRecord(MinecraftServer server, UUID pod);
     }
 
     @FunctionalInterface

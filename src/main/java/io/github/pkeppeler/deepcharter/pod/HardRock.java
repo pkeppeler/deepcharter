@@ -29,16 +29,20 @@ public final class HardRock {
     public static final Identifier FIRST_CUT_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_hard_rock");
 
-    /** Ticks between two tellings while the pilot holds on, and between two bursts of sparks. */
-    private static final int TOLD_TICKS = 40;
+    /**
+     * The tick of each slab on which its pilot is told: once a slab, every ten seconds or more, so the line leaves the
+     * bar free for a warning, and not at a tap of the key.
+     */
+    private static final int TOLD_AT = 10;
 
+    /** Ticks between two bursts of sparks. */
     private static final int SPARK_TICKS = 8;
 
     private HardRock() {}
 
     static void init() {
         BlockReadouts.SHARED.addHint((state, level, pos, viewer) ->
-                viewer.getVehicle() instanceof PodEntity pod && slows(state, drillTier(pod)) > 1
+                is(state) && !(viewer.getVehicle() instanceof PodEntity pod && slows(state, drillTier(pod)) == 1)
                         ? Optional.of(hint())
                         : Optional.empty());
     }
@@ -57,14 +61,20 @@ public final class HardRock {
         return PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
     }
 
-    /** What the readout says of the rock to a crew that looks at it from a pod whose drill is too weak for it. */
+    /**
+     * What the readout says of the rock to a person on foot, and to a crew whose drill is too weak for it. From a seat
+     * the crosshair rests on the pod itself, so there the lines of {@link #grind} say it.
+     */
     private static Component hint() {
         HardRockTuning tuning = HardRockTuning.DEFAULT;
         return Component.translatable("hint.deepcharter.hard_rock", tuning.drillTier(), tuning.slower());
     }
 
-    /** One tick of a drill that is too weak for the rock it cuts: sparks, and the cause and the ways on in words. */
-    static void grind(PodEntity pod, ServerLevel level, Direction direction) {
+    /**
+     * Tick {@code ticks} of a slab under a drill that is too weak for it: sparks, and the cause and the ways on in
+     * words.
+     */
+    static void grind(PodEntity pod, ServerLevel level, Direction direction, int ticks) {
         if (pod.tickCount % SPARK_TICKS == 0) {
             level.sendParticles(
                     ParticleTypes.ELECTRIC_SPARK,
@@ -77,23 +87,26 @@ public final class HardRock {
                     0.3,
                     0.1);
         }
-        if (pod.tickCount % TOLD_TICKS != 0) {
+        if (ticks != TOLD_AT) {
             return;
         }
         HardRockTuning tuning = HardRockTuning.DEFAULT;
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+        // The two lines would lie over each other, so a pilot who reads the long one has the short one next slab.
+        if (pod.getControllingPassenger() instanceof ServerPlayer pilot && !isToBeTaught(pilot)) {
             pilot.sendOverlayMessage(
                     Component.translatable("deepcharter.pod.drill.hard_rock", tuning.drillTier(), tuning.slower()));
         }
         for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player
-                    && ReadMarks.isReadable(player)
-                    && !ReadMarks.isRead(player, FIRST_CUT_MARK)) {
+            if (rider instanceof ServerPlayer player && isToBeTaught(player)) {
                 ReadMarks.mark(player, FIRST_CUT_MARK);
                 player.sendSystemMessage(Component.translatable(
                         "deepcharter.pod.drill.hard_rock_first", tuning.drillTier(), tuning.slower()));
             }
         }
+    }
+
+    private static boolean isToBeTaught(ServerPlayer player) {
+        return ReadMarks.isReadable(player) && !ReadMarks.isRead(player, FIRST_CUT_MARK);
     }
 
     /**

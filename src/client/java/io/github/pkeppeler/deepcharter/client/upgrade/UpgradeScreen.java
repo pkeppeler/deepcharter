@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
+import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
@@ -58,11 +59,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The online screen of the upgrade terminal. The left column lists the tracks, closing their rows up to fit the screen,
- * with the tier now installed. The right column says what the chosen track does, what the pod has fitted and what the
- * next tier gains in numbers (#1440, {@link TrackOffer}), then lists the tiers for sale with their prices. A find set's
+ * with the tier now installed. Each track's row, and each row of the chosen track, says what the track does in the
+ * {@link AboutTip} (#1693). The right column says what the pod has fitted and what the next tier gains in numbers
+ * (#1440, {@link TrackOffer}), then lists the tiers for sale with their prices. A find set's
  * track has no row, only a line naming its set, which opens the unit's catalogue page. Each tier row follows the
  * server's own rule ({@link TierRefusal#of}, through {@link TrackOffer}). The screen decides nothing: the server checks
  * every purchase, and answers with a new {@link UpgradeView}.
@@ -115,8 +118,14 @@ public final class UpgradeScreen extends TerminalViewScreen {
     private int hintX;
 
     private int hintY;
-    /** The chosen track's description, fitted part, next gain and note: set by the last layout. */
+    /** The chosen track's fitted part, next gain and note, or the fuses' lines: set by the last layout. */
     private List<Text> texts = List.of();
+
+    /** What a tip leaves uncovered besides the text: set by the last layout. */
+    private List<AboutTip.Rect> kept = List.of();
+
+    /** The chosen track's row, while the list shows it: set by the last layout. */
+    private @Nullable CrtButton chosenRow;
 
     private final ScrollList scroll = new ScrollList(
             "screen.deepcharter.upgrade.scroll",
@@ -169,6 +178,8 @@ public final class UpgradeScreen extends TerminalViewScreen {
         int visible = visibleTracks();
         scroll.beginLayout();
         texts = new ArrayList<>();
+        kept = new ArrayList<>();
+        chosenRow = null;
         int trackWidth = Math.max(TRACK_WIDTH, widestTrackLabel() + LABEL_ROOM);
         // A list that scrolls takes its bar between the tracks and the tiers (#1616), BAR_GAP from each, so the tiers
         // give up only what the bar needs past the column gap. The column's lines glow past their x, so the column
@@ -226,7 +237,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
         scroll.placeBar(barX, listTop(), listTop() + shownTracks * PITCH - rowGap);
         if (!shut.isEmpty()) {
             // Under the tracks, which give up a row for it, so it never crowds CLOSE and the scroll hint.
-            addRenderableWidget(new CrtButton(
+            CrtButton page = addRenderableWidget(new CrtButton(
                     left,
                     listTop() + shownTracks * PITCH,
                     trackWidth,
@@ -237,6 +248,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
                         fusesAsked = Optional.of(!showFuses);
                         turnPage();
                     }));
+            kept.add(AboutTip.Rect.of(page));
         }
         for (UpgradeView.Slot slot : pod.slots()) {
             ComponentTrack track = slot.track();
@@ -254,10 +266,14 @@ public final class UpgradeScreen extends TerminalViewScreen {
                             rowHeight,
                             label,
                             pressed -> select(track))
-                    .marked(track == selected && !showFuses)));
+                    .marked(track == selected && !showFuses)
+                    .about(about(track))));
             // On a tug it is dimmed too: it can never be chosen. Elsewhere a track the pod cannot take (the passive
             // listener on a Mole, #1028) can be chosen, so its column says why and offers nothing.
             trackButton.active = TrackOffer.of(pod, track).takes() || !pod.tug();
+            if (track == selected) {
+                chosenRow = trackButton;
+            }
         }
         if (showFuses) {
             return;
@@ -270,6 +286,9 @@ public final class UpgradeScreen extends TerminalViewScreen {
             y += lineStep();
         }
         int row = column.rowsTop();
+        // A tier row's vanilla tooltip opens beside the row, so no tip goes anywhere in the column from the first row
+        // down: it goes over the greeting.
+        kept.add(new AboutTip.Rect(tierX, row, tierWidth, contentBottom(MARGIN) - row));
         OptionalLong account = ClientCharter.view()
                 .map(charter -> OptionalLong.of(charter.balance()))
                 .orElse(OptionalLong.empty());
@@ -285,6 +304,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
             ComponentTrack track = selected;
             CrtButton button = addRenderableWidget(new CrtButton(
                     tierX, row, tierWidth, rowHeight, wording.label(), pressed -> buy(pressed, track, tier)));
+            button.about(about(track));
             wording.tip().ifPresent(tip -> button.setTooltip(Tooltip.create(tip)));
             // An unregistered pod (no serial) takes no parts: they would be void.
             button.active = shown.forSale() && balance >= price && !pod.serial().isEmpty();
@@ -297,6 +317,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
                     fitting(List.of(unlock.get(), offer.lockLineShort().orElseThrow()), tierWidth);
             CrtButton recipe = addRenderableWidget(
                     new CrtButton(tierX, row, tierWidth, rowHeight, label, pressed -> openRecipe(track)));
+            recipe.about(about(track));
             // The recipe console needs room of its own; a screen too small for it keeps the line as words.
             recipe.active = RecipeConsoleScreen.fits(width, height);
             row += PITCH;
@@ -355,7 +376,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
                             ? TerminalWares.about(TerminalTypes.UPGRADE_TERMINAL, FuseSale.ware(building))
                             : whereFuseTurnsUp(building)));
             button.active = row.forSale() && !carried(building) && balance() >= building.fusePrice();
-            addRenderableWidget(button);
+            kept.add(AboutTip.Rect.of(addRenderableWidget(button)));
             y += PITCH;
             for (String line : fuseWhere(row, tierWidth, showWhere)) {
                 texts.add(new Text(line, tierX, y));
@@ -422,7 +443,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
     }
 
     /**
-     * The right column of a track: the lines over its tiers (what it does, what is fitted, the next tier's gain),
+     * The right column of a track: the lines over its tiers (what is fitted, the next tier's gain),
      * wrapped to the column, then a row for each tier above the one held ({@link TrackOffer#rows}) and the unit's line,
      * then its note.
      */
@@ -430,14 +451,11 @@ public final class UpgradeScreen extends TerminalViewScreen {
 
     private Column column(TrackOffer offer, int tierWidth) {
         List<String> lines = new ArrayList<>();
-        lines.addAll(wrap(
-                Component.translatable(
-                        "screen.deepcharter.upgrade.about." + offer.track().id(),
-                        // Only the map's line names a key.
-                        Component.keybind(ScannerViewKeys.OPEN.getName())),
-                tierWidth));
         lines.addAll(wrap(offer.fittedLine(), tierWidth));
         offer.nextLine().ifPresent(next -> lines.addAll(wrap(next, tierWidth)));
+        // Over the rows: a tier row's tooltip opens under it, and would cover a line there.
+        lines.addAll(powerLines(offer, tierWidth));
+        lines.addAll(needLines(offer, tierWidth));
         int rows = offer.rows().size() + (offer.lockLine().isPresent() ? 1 : 0);
         int rowsTop = listTop() + lines.size() * lineStep() + TEXT_GAP;
         return new Column(
@@ -710,6 +728,10 @@ public final class UpgradeScreen extends TerminalViewScreen {
                 .orElse(0);
     }
 
+    private static Component about(ComponentTrack track) {
+        return TerminalWares.about(TerminalTypes.UPGRADE_TERMINAL, UpgradeTerminal.ware(track));
+    }
+
     private static String trackName(ComponentTrack track) {
         return Component.translatable("deepcharter.upgrade.track." + track.id()).getString();
     }
@@ -719,6 +741,10 @@ public final class UpgradeScreen extends TerminalViewScreen {
         confirming = false;
         fusesAsked = Optional.of(false);
         turnPage();
+        // The rebuild drops the focus. A player on the keys stays on the row, and so keeps its tip.
+        if (Minecraft.getInstance().getLastInputType().isKeyboard() && chosenRow != null) {
+            setFocused(chosenRow);
+        }
     }
 
     /** Opens the catalogue page of the track's unit over this screen, which comes back when the console closes. */
@@ -764,19 +790,8 @@ public final class UpgradeScreen extends TerminalViewScreen {
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
-        int below = drawTypewriter(
-                graphics,
-                typewriter,
-                contentLeft(MARGIN),
-                contentTop(MARGIN) + font.lineHeight + 10,
-                contentWidth(MARGIN));
-        CrtDraw.glowText(
-                graphics,
-                font,
-                status(),
-                contentLeft(MARGIN),
-                Math.max(below, refusalBottom() + 1),
-                tuning.phosphorColor());
+        int below = drawTypewriter(graphics, typewriter, contentLeft(MARGIN), introTop(), contentWidth(MARGIN));
+        CrtDraw.glowText(graphics, font, status(), contentLeft(MARGIN), statusTop(below), tuning.phosphorColor());
         scroll.hint()
                 .filter(_ -> upgrade().flatMap(UpgradeView::pod).isPresent())
                 .ifPresent(hint -> CrtDraw.glowText(graphics, font, hint, hintX, hintY, tuning.phosphorColor()));
@@ -784,6 +799,67 @@ public final class UpgradeScreen extends TerminalViewScreen {
             CrtDraw.glowText(graphics, font, text.text(), text.x(), text.y(), tuning.phosphorColor());
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        if (AboutTip.pointed(this, mouseX, mouseY).isPresent()) {
+            AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
+        }
+    }
+
+    private int introTop() {
+        return contentTop(MARGIN) + font.lineHeight + 10;
+    }
+
+    /** The y of the pod and account line, under a greeting that ends at {@code below}. */
+    private int statusTop(int below) {
+        return Math.max(below, refusalBottom() + 1);
+    }
+
+    /** The y under the greeting once it has typed out in full. */
+    private int introBottom() {
+        int lines = CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size();
+        return introTop() + Math.max(lines, 1) * lineStep();
+    }
+
+    /** The content area, which a row's tip stays inside. */
+    public AboutTip.Bounds tipBounds() {
+        return new AboutTip.Bounds(
+                contentLeft(MARGIN),
+                contentTop(MARGIN),
+                contentRight(MARGIN),
+                contentBottom(MARGIN),
+                introTop(),
+                introBottom());
+    }
+
+    /** What the tip must not cover: the pod and account line, the column, the page button and the scroll hint. */
+    public List<AboutTip.Rect> tipReadouts() {
+        List<AboutTip.Rect> readouts = new ArrayList<>(kept);
+        readouts.add(AboutTip.Rect.ofText(font, status(), contentLeft(MARGIN), statusTop(introBottom())));
+        for (Text text : texts) {
+            readouts.add(AboutTip.Rect.ofText(font, text.text(), text.x(), text.y()));
+        }
+        scroll.hint().ifPresent(hint -> readouts.add(AboutTip.Rect.ofText(font, hint, hintX, hintY)));
+        scrollBar().ifPresent(bar -> readouts.add(AboutTip.Rect.of(bar)));
+        return readouts;
+    }
+
+    /** What the building the track's part needs says while it is shut; empty otherwise. */
+    private List<String> powerLines(TrackOffer offer, int tierWidth) {
+        return upgrade()
+                .flatMap(shown -> shown.shutBuildingFor(offer.track()))
+                .map(building -> wrap(
+                        Component.translatable(
+                                "screen.deepcharter.upgrade.needs_power",
+                                building.title().getString().toUpperCase(Locale.ROOT)),
+                        tierWidth))
+                .orElse(List.of());
+    }
+
+    /** What else the part needs before it works; empty for a track that needs nothing or a pod that cannot take it. */
+    private List<String> needLines(TrackOffer offer, int tierWidth) {
+        String key = "screen.deepcharter.upgrade.need." + offer.track().id();
+        return offer.takes() && Language.getInstance().has(key)
+                ? wrap(Component.translatable(key), tierWidth)
+                : List.of();
     }
 
     /**
@@ -792,23 +868,15 @@ public final class UpgradeScreen extends TerminalViewScreen {
      * speaks of a part this pod cannot have (#1028).
      */
     private List<String> note(TrackOffer offer, int tierWidth) {
-        List<String> lines = new ArrayList<>();
-        upgrade()
-                .flatMap(shown -> shown.shutBuildingFor(offer.track()))
-                .ifPresent(building -> lines.add(Component.translatable(
-                                "screen.deepcharter.upgrade.needs_power",
-                                building.title().getString().toUpperCase(Locale.ROOT))
-                        .getString()));
-        lines.addAll(partNote(offer));
-        return lines.stream()
+        return partNote(offer).stream()
                 .flatMap(line -> wrap(Component.literal(line), tierWidth).stream())
                 .toList();
     }
 
     private static List<String> partNote(TrackOffer offer) {
         String key = "screen.deepcharter.upgrade.note." + offer.track().id();
-        // Of hard rock only a pod hears that can take the drill for it.
-        if (offer.track() == ComponentTrack.DRILL && offer.cap() < HardRockTuning.DEFAULT.drillTier()) {
+        // Of hard rock only a pod hears that takes the drill for it, or stops one tier short of it and gets that deep.
+        if (offer.track() == ComponentTrack.DRILL && offer.cap() < HardRockTuning.DEFAULT.drillTier() - 1) {
             return List.of();
         }
         if (!offer.takes() || !Language.getInstance().has(key)) {

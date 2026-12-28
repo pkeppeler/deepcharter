@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -43,6 +44,8 @@ public final class ActionBarStepsAside {
     private static final int TEXT_ABOVE = 72;
     /** What the text's backdrop reaches past it, on every side. */
     private static final int BACKDROP = 2;
+    /** The room a moved line leaves the readout and the scope: with none it lies on the panel's edge (#2630). */
+    private static final int GAP = 4;
     /** The least width the line is wrapped to: narrower and it is a column of single words. */
     private static final int LEAST_WIDTH = 80;
     /** Asks {@link PlaceMarker#gauges} for all of the HUD: the line registers no part of its own. */
@@ -151,22 +154,27 @@ public final class ActionBarStepsAside {
      */
     private static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight, Component line) {
         // These first: with neither, which is every line on foot, there is nothing more to work out.
-        List<HudKeepClear.Rect> covers = new ArrayList<>();
-        CockpitHud.plate(client, guiWidth, guiHeight)
-                .or(() -> PodStatusHud.box(client, guiWidth, guiHeight))
-                .ifPresent(covers::add);
-        SonarHud.box(client, guiHeight).ifPresent(covers::add);
+        Optional<HudKeepClear.Rect> plate = CockpitHud.plate(client, guiWidth, guiHeight);
+        Optional<HudKeepClear.Rect> readout = plate.or(() -> PodStatusHud.box(client, guiWidth, guiHeight));
+        Optional<HudKeepClear.Rect> scope = SonarHud.box(client, guiHeight);
+        List<HudKeepClear.Rect> covers =
+                Stream.concat(readout.stream(), scope.stream()).toList();
         if (covers.isEmpty()) {
             held = null;
             return Optional.empty();
         }
+        // Whether the line's place is taken goes by the whole readout: where it has given way, chat is there.
+        Optional<HudKeepClear.Rect> taken = readout.isEmpty()
+                ? readout
+                : plate.or(() -> PodStatusHud.wholeBox(client, guiWidth, guiHeight))
+                        .map(whole -> whole.grow(GAP));
         HudKeepClear.Rect own = new HudKeepClear.Rect(
                 "action bar",
                 (guiWidth - client.font.width(line)) / 2 - BACKDROP,
                 guiHeight - TEXT_ABOVE - BACKDROP,
                 client.font.width(line) + 2 * BACKDROP,
                 rowPitch(client.font));
-        boolean covered = covers.stream().anyMatch(own::overlaps);
+        boolean covered = Stream.concat(taken.stream(), scope.stream()).anyMatch(own::overlaps);
         Held kept = held;
         boolean same = kept != null
                 && kept.guiWidth() == guiWidth
@@ -217,17 +225,26 @@ public final class ActionBarStepsAside {
             int guiWidth,
             int guiHeight,
             int lowest) {
+        // Each panel with its gap, for placing alone: the backing fills up to the panel itself. A GUI with no clear
+        // place that leaves the gap still has the line flush against a panel rather than over another part.
+        List<HudKeepClear.Rect> apart = new ArrayList<>(avoid);
+        covers.forEach(cover -> apart.add(cover.grow(GAP)));
+        List<List<HudKeepClear.Rect>> gapFirst = List.of(apart, avoid);
         if (chat.isPresent()) {
-            List<HudKeepClear.Rect> andChat = new ArrayList<>(avoid);
-            andChat.add(chat.get().grow(BACKDROP));
-            Optional<Placed> clear = best(client.font, line, andChat, guiWidth, lowest);
-            if (clear.isPresent()) {
-                return clear;
+            for (List<HudKeepClear.Rect> parts : gapFirst) {
+                List<HudKeepClear.Rect> andChat = new ArrayList<>(parts);
+                andChat.add(chat.get().grow(BACKDROP));
+                Optional<Placed> clear = best(client.font, line, andChat, guiWidth, lowest);
+                if (clear.isPresent()) {
+                    return clear;
+                }
             }
         }
-        Optional<Placed> overChat = best(client.font, line, avoid, guiWidth, lowest);
-        if (overChat.isPresent()) {
-            return overChat;
+        for (List<HudKeepClear.Rect> parts : gapFirst) {
+            Optional<Placed> overChat = best(client.font, line, parts, guiWidth, lowest);
+            if (overChat.isPresent()) {
+                return overChat;
+            }
         }
         List<HudKeepClear.Rect> flownBy = new ArrayList<>(CockpitHud.covers(client, guiWidth, guiHeight));
         flownBy.addAll(covers);

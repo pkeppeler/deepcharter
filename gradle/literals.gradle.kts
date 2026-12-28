@@ -82,7 +82,8 @@ extra["codeLines"] = codeLines
 // in, or a comment line directly above that statement. A statement runs from after the previous line that ends in `;`, `{` or `}`
 // to the next one, judged on the code of each line: `//` and block comments (a URL in javadoc, a `;` in prose) are cut out first.
 // `lines` come from blankLiterals, so a `//` or `/*` inside a literal is already gone and cannot pass for a comment. The walk is
-// capped at 12 lines each way, so a marker never reaches far.
+// capped at 12 lines each way, so a marker never reaches far. MARKER_REACH in gametest.gradle.kts is at least that
+// cap: raise both.
 val markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean = { lines, line, isMarker ->
 	val codes = CodeLines.of(lines)
 	fun endsStatement(i: Int): Boolean = codes[i].let { it.endsWith(";") || it.endsWith("{") || it.endsWith("}") }

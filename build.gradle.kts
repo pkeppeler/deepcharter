@@ -34,8 +34,9 @@ java {
 dependencyLocking {
 	lockAllConfigurations()
 	lockMode = LockMode.STRICT
-	// Mojang's manifest rules make these OS-specific (macOS: Objective-C bridge, kqueue, Vulkan; Linux: epoll), so a lock
-	// written on one system fails on the other. Their checksums stay verified: the metadata holds both systems' artifacts.
+	// RELAXED: Mojang's manifest rules make these OS-specific (macOS: Objective-C bridge, kqueue, Vulkan; Linux:
+	// epoll), so a lock written on one system fails on the other. Their checksums stay verified: the metadata holds
+	// both systems' artifacts.
 	ignoredDependencies.addAll(
 		"ca.weblite:java-objc-bridge",
 		"io.netty:netty-transport-native-kqueue",
@@ -44,8 +45,9 @@ dependencyLocking {
 	)
 }
 
-// gradle/verification-metadata.xml trusts net.minecraft:minecraft-{merged,common,clientOnly}-*: Loom generates those jars per
-// machine with differing bytes, and checks the Mojang jars they come from against Mojang's manifest. All else is sha256-verified.
+// RELAXED: gradle/verification-metadata.xml trusts net.minecraft:minecraft-merged-*, -common-* and -clientOnly-*
+// unverified: Loom generates those jars per machine with differing bytes, and checks the Mojang jars they come from
+// against Mojang's manifest. All else is sha256-verified.
 
 group = providers.gradleProperty("maven_group").get()
 
@@ -125,7 +127,8 @@ apply(from = "gradle/repository-allow-list.gradle.kts")
 val fabricApiModules = mapOf(
 	"api" to listOf("fabric-api-base", "fabric-data-attachment-api-v1", "fabric-menu-api-v1"),
 	"implementation" to listOf(
-		"fabric-command-api-v2", "fabric-entity-events-v1", "fabric-events-interaction-v0", "fabric-item-api-v1",
+		"fabric-command-api-v2", "fabric-content-registries-v0", "fabric-entity-events-v1", "fabric-events-interaction-v0",
+		"fabric-item-api-v1",
 		"fabric-lifecycle-events-v1", "fabric-networking-api-v1", "fabric-object-builder-api-v1", "fabric-particles-v1",
 		"fabric-registry-sync-v0", "fabric-resource-loader-v1",
 	),
@@ -316,7 +319,8 @@ spotless {
 	}
 }
 
-// RELAXED: Error Prone's unused checks would flag every injector method and its Mixin-supplied parameters; any other unused code is still reported.
+// RELAXED: UnusedMethod and Error Prone's other unused checks would flag every injector method and its Mixin-supplied
+// parameters; any other unused code is still reported.
 val mixinHandlers = (listOf("Inject", "Redirect", "ModifyArg", "ModifyArgs", "ModifyVariable", "ModifyConstant")
 	.map { "org.spongepowered.asm.mixin.injection.$it" } + listOf("ModifyExpressionValue", "wrapoperation.WrapOperation").map { "com.llamalad7.mixinextras.injector.$it" })
 	.joinToString(",")
@@ -324,6 +328,14 @@ val mixinHandlers = (listOf("Inject", "Redirect", "ModifyArg", "ModifyArgs", "Mo
 // Error Prone runs on every source set; -Werror fails on any warning.
 // RELAXED -processing: javac warns about annotations no processor claims.
 // RELAXED -classfile: third-party class files warn per class (Gson's @InlineMe needs error_prone_annotations; JOML's type annotations predate the class-file version javac reads them from).
+// -PskipErrorProne=true compiles without Error Prone and NullAway, about a fifth of the time, into the same class
+// files. Only client-compile (client-tests.yml) passes it: ci.yml's compile job checks the same tree (ADR 0128,
+// tools/tests/test_compile_checks.py).
+val skipErrorProne = when (val value = providers.gradleProperty("skipErrorProne").orNull) {
+	null -> false
+	"true" -> true
+	else -> throw GradleException("-PskipErrorProne is '$value': pass true, or leave it out to compile with the checks")
+}
 tasks.withType<JavaCompile>().configureEach {
 	options.release = 25
 	options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-classfile", "-Werror"))
@@ -349,6 +361,13 @@ tasks.withType<JavaCompile>().configureEach {
 		option("NullAway:ExcludedFieldAnnotations", "org.spongepowered.asm.mixin.Shadow")
 		option("UnusedMethod:ExemptingMethodAnnotations", mixinHandlers)
 		option("Unused:methodAnnotationsExemptingParameters", mixinHandlers)
+	}
+	if (skipErrorProne) {
+		options.errorprone.enabled = false
+		// The order Error Prone makes javac compile in: with javac's own, one class file's line table differs.
+		options.compilerArgs.add("-XDcompilePolicy=simple")
+		// Classes nobody checked never stand in for checked ones, up to date or from the build cache.
+		inputs.property("skipErrorProne", true)
 	}
 }
 
@@ -385,5 +404,6 @@ dependencyAnalysis {
 		}
 	}
 }
-// check already runs runGameTest (Fabric API wires it in), the checkstyle tasks and the gates above; buildHealth is not part of check by default.
+// RELAXED: no dependsOn names runGameTest: Loom's fabricApi.configureTests (enableGameTests) makes check depend on it.
+// check also runs the checkstyle tasks and the gates above; buildHealth is not part of check by default.
 tasks.check { dependsOn(tasks.named("buildHealth")) }

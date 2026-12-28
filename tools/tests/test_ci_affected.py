@@ -865,7 +865,8 @@ class FallBackBudgetTest(unittest.TestCase):
         for suite, workflow in (("server", "ci.yml"), ("client", "client-tests.yml")):
             waves = [int(n) for n in re.findall(r"^\s*max-parallel: (\d+)", (REPO / ".github/workflows" / workflow).read_text(), re.M)]
             with self.subTest(suite):
-                self.assertEqual([budget[f"{suite}-wave-shards"]], waves)
+                # Both client shard jobs, the second try of stalled ones too (ADR 0303), hold to the wave.
+                self.assertEqual({budget[f"{suite}-wave-shards"]}, set(waves))
                 self.assertLessEqual(budget[f"fallback-{suite}-shards"], budget[f"{suite}-wave-shards"])
 
 

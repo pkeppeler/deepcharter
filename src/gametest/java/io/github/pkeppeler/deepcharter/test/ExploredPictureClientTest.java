@@ -5,7 +5,9 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe.Framed;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe.Space;
+import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.test.support.GridBlocks;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntFunction;
@@ -140,6 +142,27 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
         }
     }
 
+    /** The hornfels of each zone of layer 5 is drawn as that zone's, scanned now and remembered (#2563). */
+    private static void theLatticeIsDrawnByItsZones(ClientGameTestContext context, int view) {
+        ExploredPictureProbe probe = context.computeOnClient(client -> new ExploredPictureProbe(Level.END, view));
+        try {
+            for (LatticeLook look : LatticeLook.values()) {
+                BlockPos at = TestLayers.inLook(look);
+                for (boolean live : new boolean[] {true, false}) {
+                    for (LatticeLook drawn : LatticeLook.values()) {
+                        require(
+                                context.computeOnClient(client -> probe.drawsHornfels(at, drawn, live))
+                                        == (drawn == look),
+                                "view %d, the rock of %s, %s: is it drawn as %s's?"
+                                        .formatted(view, look, live ? "scanned" : "remembered", drawn));
+                    }
+                }
+            }
+        } finally {
+            context.runOnClient(client -> probe.close());
+        }
+    }
+
     private static Framed framed(
             ClientGameTestContext context,
             ExploredPictureProbe probe,
@@ -208,6 +231,8 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
             aShaftBesideTheScanShows(context, 1);
             aShaftBesideTheScanShows(context, 2);
             distancesAreFromTheScansPlane(context);
+            theLatticeIsDrawnByItsZones(context, 1);
+            theLatticeIsDrawnByItsZones(context, 2);
             ExploredPictureProbe side = context.computeOnClient(client -> new ExploredPictureProbe(Level.OVERWORLD, 1));
             try {
                 timed(context, "taking in the whole map", () -> {

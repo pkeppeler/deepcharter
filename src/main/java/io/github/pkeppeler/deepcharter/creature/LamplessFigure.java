@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
@@ -136,6 +137,7 @@ public class LamplessFigure extends PathfinderMob {
 
     /** The natural spawn's own rules: {@link LamplessFigures#mayAppearNaturally}. Every other way to make one is a caller's choice. */
     @Override
+    @ReadsLight
     public boolean checkSpawnRules(LevelAccessor level, EntitySpawnReason reason) {
         return reason != EntitySpawnReason.NATURAL
                 || (level instanceof ServerLevelAccessor accessor
@@ -207,6 +209,8 @@ public class LamplessFigure extends PathfinderMob {
         if (person.getBoundingBox().inflate(tuning.foot().reachBlocks()).intersects(getBoundingBox())) {
             // The person was picked up to a look ago: they may have lit a light, boarded a pod or been taken by
             // another figure.
+            // light-stops: the figure's own AI step is the only way here, so a test meets it by
+            // watching the figure across ticks
             if (!FootGrips.draws(person)) {
                 quarry = null;
                 return;
@@ -256,6 +260,8 @@ public class LamplessFigure extends PathfinderMob {
         // Players come from the level's own list (a player's chunk is always loaded), so this is no entity query. The
         // distance test runs first: the light and hand checks in draws() cost more.
         double sense = foot.senseBlocks();
+        // light-stops: the figure's own AI step is the only way here, so a test meets it by
+        // watching the figure across ticks
         return level.players().stream()
                 .filter(person -> person.distanceToSqr(this) <= sense * sense && FootGrips.draws(person))
                 .min(Comparator.comparingDouble(person -> person.distanceToSqr(this)))

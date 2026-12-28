@@ -37,7 +37,6 @@ or `...-as-played` show what a player sees; the other layer stills use night vis
 | Particles | 4 (`deepcharter:dust_mote`, `spore_gas` and its `spore_mote`, `spore_puff`; the tow line is a rendered chain since #508) |
 | Sound events | The drones, the Lamp Hymn and the pod, drill, terminal and UI sounds are ours (#249), so are most cues (#1700), the rest are vanilla placeholders; plus the music events |
 | Fonts | 1 (`deepcharter:terminal`, Unscii, for the terminal screens since #246; everything else is the vanilla font) |
-| Tour stills | 144 |
 
 
 ---
@@ -315,9 +314,9 @@ Built from the user's pick, C, the Reacher, of [figure-concepts.md](figure-conce
 | | |
 |---|---|
 | Source | `main/creature/Drifter.java` (the draw, the swell, the burst), `client/creature/DrifterRenderer.java` and `DrifterMotion.java` |
-| Models | `assets/deepcharter/geckolib/models/creature/drifter_<form>.geo.json`, one each for the jellyfish (51 bones, 158 cubes), the sac (43, 305: 65 of the cubes are the skin it tears into, drawn only as it bursts) and the chain (17, 64); written by `tools/drifter.py` |
+| Models | `assets/deepcharter/geckolib/models/creature/drifter_<form>.geo.json`, one each for the jellyfish (51 bones, 158 cubes), the sac (43, 305: 65 of the cubes are the skin it tears into, drawn only as it bursts) and the chain (41, 64); written by `tools/drifter.py` |
 | Texture and light | `assets/deepcharter/textures/entity/drifter_<form>.png` and `_glowmask.png`, 512 x 512; a swelling form's glowmask is drawn again on top, up to 2.5 times over, as its flare |
-| Animations | `assets/deepcharter/geckolib/animations/creature/drifter_<form>.animation.json`: `idle` and `drawn` loop; `swell`, `burst` and `flicker` are read at the moment the drifter's own state says. A form whose `swell` moves the bone `loops` stills its loop as it swells: the sac holds its breath. The sac's loops name the moments it puffs `spore_puff`s (`DrifterPuffs`). The chain swells and bursts with a plain stand-in until #1206 |
+| Animations | `assets/deepcharter/geckolib/animations/creature/drifter_<form>.animation.json`: `idle` and `drawn` loop; `swell`, `burst` and `flicker` are read at the moment the drifter's own state says. A form whose `swell` moves the bone `loops` stills its loop as it swells: the sac holds its breath, the chain stops waving. The sac's loops name the moments it puffs `spore_puff`s, and the chain's burst the moment each of its links does and the bone it leaves by (`DrifterPuffs`). The chain alone turns its head to the noise it is drawn to (`DrifterVariant.turnsToNoise`) |
 | Variants | 3 forms, each at rest, drawn, swollen and torn |
 | Vanilla | sounds: **yes**, the hiss and the burst |
 | Swap | **(a)** the texture, model and animation files, and the glowmask, each a pack file ([skins.md](skins.md)) |
@@ -540,7 +539,7 @@ The inventory screen is vanilla, unchanged (the item gallery stills show it). Sw
 ### Pod status HUD
 
 Since #247 a seated pilot gets the Ribbon cockpit instead (a band of gauges along the top edge, the scanner hung from its right end, the readout on a plate under it: [cockpit-concepts-2.md](cockpit-concepts-2.md)); what follows is the plain HUD, which shows on foot never, and while seated only when a pack turns the cockpit off or the GUI is under 320 x 240. Top left, while riding a pod: four white lines of plain text in the vanilla font ("Hull 70/100", "Fuel 61%", "Cargo 2", "Depth 14 m"), and
-"STRANDED" when stranded, and a red "HULL BURNING" line while lava burns the hull (`podBurningColor` in `theme/hud.json`). A pod with a heat shield (#482) swaps it, while the glaze has bricks, for "GLAZE HOLDING  12 BRICKS LEFT" in the same colour, and adds "GLAZE SPENT" to "HULL BURNING" when they run out. A pod with a seep sounder (#373) adds magenta lines (`podSounderColor`): "SEEPAGE 3" (slabs down to a gas pocket under the pod), "BLEEDING SEEPAGE" while the drill waits on a pocket, and "SEEPAGE BESIDE E S" for the sides a sidestep would meet one on (tier 2). Every pod gets an amber line (`podHardLandingColor`) when its hull would not outlast the breach crust (#378): "CRUST 7 DOWN  HULL 20, IT TAKES 24", or "IN THE CRUST ..." once in it. A pod with a breach brace adds "BRACE WAITS  STOP THE DRILL", "BRACING  BURNING ORE FOR HULL" or "BRACE HAS NO ORE TO BURN". No frame, no icons. Source `client/pod/PodStatusHud.java` (the source calls it "Plain text readout... the real HUD design comes later").
+"STRANDED" when stranded, and a red "HULL BURNING" line while lava burns the hull (`podBurningColor` in `theme/hud.json`). A pod with a heat shield (#482) swaps it, while the glaze has bricks, for "GLAZE HOLDING  12 BRICKS LEFT" in the same colour, and adds "GLAZE SPENT" to "HULL BURNING" when they run out. A pod with a seep sounder (#373) adds magenta lines (`podSounderColor`): "SEEPAGE 3" (slabs down to a gas pocket under the pod), "BLEEDING SEEPAGE" while the drill waits on a pocket, and "SEEPAGE BESIDE E S" for the sides a sidestep would meet one on (tier 2). Every pod gets an amber line (`podHardLandingColor`) when its hull would not outlast the breach crust (#378): "CRUST 7 DOWN  HULL 20, IT TAKES 24", or "IN THE CRUST ..." once in it. A pod with a breach brace adds "BRACE WAITS  STOP THE DRILL", "BRACING  BURNING ORE FOR HULL" or "BRACE HAS NO ORE TO BURN". No frame, no icons. Where these lines would lie over chat (#2588), the readout ends above chat's lines: notes drop, short lines share rows, and then the lowest in `PodStatusHud.URGENCY` go, counted as "+2 MORE". Source `client/pod/PodStatusHud.java` (the source calls it "Plain text readout... the real HUD design comes later").
 Vanilla: **no**. Swap **(c)** `PodStatusHud.java:23` (colour), `:54-56` (layout).
 
 ![hud-pod-status-and-altimeter-surface](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/hud-pod-status-and-altimeter-surface.png?raw=true) ![hud-pod-in-third-person-surface](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/hud-pod-in-third-person-surface.png?raw=true)
@@ -597,7 +596,7 @@ There are no advancement or recipe toasts and no beginner tutorial hints (see Ad
 
 ### Particles
 
-The mod defines `deepcharter:dust_mote`, and for a Drifter's gas `spore_gas`, which draws nothing and strews `spore_mote`s to its edge, and `spore_puff`, the breath of a spore sac. The tow line is not a particle since #508: `client/pod/TowChainRenderer` draws links along a hanging curve (`TowChain`) from `textures/item/tow_chain.png` and `theme/tow.json`. Vanilla: **no**. Swap: **(a)** that texture, or **(b)** the `tow` theme area.
+The mod defines `deepcharter:dust_mote`, and for a Drifter's gas `spore_gas`, which draws nothing and strews `spore_mote`s to its edge, and `spore_puff`, the breath of a spore sac and what a bulb of a chain leaves as it pops. The tow line is not a particle since #508: `client/pod/TowChainRenderer` draws links along a hanging curve (`TowChain`) from `textures/item/tow_chain.png` and `theme/tow.json`. Vanilla: **no**. Swap: **(a)** that texture, or **(b)** the `tow` theme area.
 Not shot: it needs two pods and a tow cable in motion (the `m2-towing` scenario shows it).
 
 ### Lighting
@@ -715,149 +714,7 @@ Every look that is fixed in Java and cannot be replaced by swapping a resource-p
 
 Two runs of one commit give the same stills, apart from one that can differ a little (`colony-aerial-northwest`): see [evidence.md](../../.claude/skills/deepcharter-conventions/evidence.md).
 
-`design-tour` shoots these stills (name = file name on `pr-media`, under `227/`). The tour was reshot in full at `5a844375` for #1813; the list below is out of date (#1823).
-
-1. `handbook-opened-from-the-item`
-2. `handbook-page-cover`
-3. `handbook-page-slip`
-4. `handbook-page-letter`
-5. `handbook-page-contents`
-6. `handbook-page-chaptertext`
-7. `handbook-page-chapter`
-8. `handbook-page-chapter-classified`
-9. `handbook-page-appendix`
-10. `handbook-page-contract`
-11. `handbook-notes-tab`
-12. `items-gallery-1`
-13. `items-gallery-2`
-14. `surface-south-noon`
-15. `surface-east-noon`
-16. `surface-west-noon`
-17. `surface-north-noon`
-18. `sky-up-noon`
-19. `surface-south-dusk`
-20. `sky-up-dusk`
-21. `surface-north-night`
-22. `sky-up-night`
-23. `colony-aerial-south`
-24. `colony-aerial-northwest`
-25. `colony-aerial-northeast`
-26. `colony-from-straight-above`
-27. `colony-from-the-south-edge`
-28. `terminal-fuel-pump`
-29. `terminal-ore-processor`
-30. `terminal-upgrade-terminal`
-31. `terminal-repair-station`
-32. `terminal-contract-terminal`
-33. `terminal-row`
-34. `statue-from-the-square`
-35. `statue-close`
-36. `statue-hands-from-above`
-37. `continuity-office-from-the-square`
-38. `continuity-office-inside`
-39. `hangar-from-the-square`
-40. `chapel-from-the-square`
-41. `chapel-altar-and-candle`
-42. `bunkhouse-from-the-square`
-43. `pay-office-from-the-square`
-44. `personnel-office-from-the-square`
-45. `lamp-and-pick-from-the-square`
-46. `conduit-from-the-square`
-47. `conduit-from-the-west`
-48. `conduit-from-the-north`
-49. `hangar-derelict-mole`
-50. `hangar-derelict-mole-from-the-door`
-51. `hangar-derelict-mole-from-the-back`
-52. `terminal-fuel-pump-dead`
-53. `terminal-ore-processor-dead`
-54. `terminal-upgrade-terminal-dead`
-55. `terminal-repair-station-dead`
-56. `terminal-hangar-console-dead`
-57. `screen-fuel-pump-online`
-58. `screen-ore-processor-online`
-59. `screen-upgrade-terminal-online`
-60. `screen-repair-station-online`
-61. `screen-contract-terminal`
-62. `screen-hangar-console-online`
-63. `hangar-founding-mole-repaired`
-64. `mole-unlit-day-front`
-65. `mole-unlit-day-side`
-66. `mole-unlit-day-back`
-67. `mole-unlit-day-top`
-68. `prospector-unlit-day-front`
-69. `prospector-unlit-day-side`
-70. `prospector-unlit-day-back`
-71. `prospector-unlit-day-top`
-72. `wrecks-mole-and-prospector-day`
-73. `wreck-mole-front-day`
-74. `wreck-prospector-front-day`
-75. `block-gallery-1`
-76. `block-gallery-2`
-77. `block-gallery-3`
-78. `mole-unlit-dark-front`
-79. `prospector-unlit-dark-front`
-80. `mole-lit-dark-front`
-81. `mole-lit-dark-side`
-82. `mole-lit-dark-back`
-83. `prospector-lit-dark-front`
-84. `prospector-lit-dark-side`
-85. `prospector-lit-dark-back`
-86. `lampless-figure-dark-no-night-vision`
-87. `lampless-figure-front`
-88. `lampless-figure-side`
-89. `lampless-figure-back`
-90. `lampless-figure-close`
-91. `lampless-figure-by-a-lit-pod`
-92. `screen-pod-cargo`
-93. `hud-pod-status-and-altimeter-surface`
-94. `hud-pod-in-third-person-surface`
-95. `hud-scanner-tier-1-surface`
-96. `layer-1-cave-as-played-no-light`
-97. `layer-1-cave-south`
-98. `layer-1-cave-west`
-99. `layer-1-cave-north`
-100. `layer-1-cave-east`
-101. `layer-1-cave-up`
-102. `layer-1-cave-down`
-103. `structure-topsoil-shaft-looking-down`
-104. `structure-topsoil-shaft-note-niche`
-105. `structure-topsoil-shaft-looking-up`
-106. `structure-benches-shaft-looking-down`
-107. `structure-benches-shaft-note-niche`
-108. `structure-benches-shaft-looking-up`
-109. `structure-deep-shaft-looking-down`
-110. `structure-deep-shaft-note-niche`
-111. `structure-deep-shaft-looking-up`
-112. `layer-1-breach-crust-floor`
-113. `layer-1-breach-crust-floor-low`
-114. `layer-1-breach-crust-broken`
-115. `hud-altimeter-layer-1-floor`
-116. `hud-breach-fade`
-117. `hud-transmission-t05`
-118. `hud-transmission-t06`
-119. `layer-2-cave-as-played-no-light`
-120. `layer-2-cave-south`
-121. `layer-2-cave-west`
-122. `layer-2-cave-north`
-123. `layer-2-cave-east`
-124. `layer-2-cave-up`
-125. `layer-2-cave-down`
-126. `hud-scanner-tier-4-layer-2`
-127. `structure-gallery-toward-the-rubble`
-128. `structure-gallery-quota-board`
-129. `structure-gallery-note-n08`
-130. `structure-punch-clock-overview`
-131. `structure-punch-clock-shelves`
-132. `structure-punch-clock-lit-clock`
-133. `structure-rails-long-drift`
-134. `structure-rails-timbering`
-135. `structure-wreck-prospector-0002`
-136. `structure-wreck-prospector-0002-side`
-137. `structure-wreck-prospector-0002-back`
-138. `structure-wreck-the-lamp`
-139. `structure-wreck-note-n10-on-the-table`
-140. `structure-wreck-from-above`
-141. `structure-wreck-prospector-0002-no-night-vision`
-142. `structure-wreck-empty-bay`
-143. `hud-transmission-t02`
-144. `hud-transmission-surface_arrival`
+The stills and their names are the `still("...")` calls of
+[DesignTourScenario.java](../../src/gametest/java/io/github/pkeppeler/deepcharter/test/evidence/DesignTourScenario.java), some with
+names built from a list, so this page keeps no copy of them. A recording writes them to `build/evidence/design-tour/screenshots`. The
+pictures linked above are older runs on `pr-media`, and some show screens and places that have changed since.

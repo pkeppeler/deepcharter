@@ -8,8 +8,6 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from test_build_shards import UPLOAD
-
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = (REPO / ".github/workflows/client-tests.yml").read_text()
 ACTION = (REPO / ".github/actions/client-gametest/action.yml").read_text()
@@ -44,6 +42,26 @@ class ClientShardWorkflowTest(unittest.TestCase):
     def test_the_job_hands_its_shard_and_the_count_to_the_action(self):
         self.assertIn("client-shard: ${{ matrix.shard }}/${{ needs.changes.outputs.client-count }}", self.shard_job())
 
+    def test_a_stalled_shards_second_try_runs_the_same_steps_under_the_same_name_once(self):
+        # ADR 0303: the merge gate judges a check name by its newest run, so the second try must carry the first one's name.
+        first, again, stalls = self.shard_job(), job("client-shard-again"), job("client-stalls")
+        name = "    name: client-gametest-shard ${{ matrix.shard }}\n"
+        self.assertIn(name, first)
+        self.assertIn(name, again)
+        self.assertIn("    steps: &shard-steps\n", first)
+        self.assertRegex(again, r"(?m)^    steps: \*shard-steps$")
+        self.assertIn("shard: ${{ fromJSON(needs.client-stalls.outputs.again) }}", again)
+        self.assertIn("again: ${{ steps.stalled.outputs.client-gametest-shard }}\n", stalls)
+        self.assertIn('tools/ci_stalled.py client "$COUNT"', stalls)
+        self.assertIn("    permissions:\n      contents: read\n      actions: read\n", again)
+        self.assertIn("    needs: [changes, client-stalls]\n", again)
+        self.assertIn("if: ${{ !cancelled() && needs.client-stalls.outputs.again != '' }}", again)
+        # Neither runs, so neither takes a runner, unless a shard failed; a cancelled run starts nothing.
+        self.assertIn("!cancelled() && (needs.client-shard.result == 'failure' || needs.client-shard.result == 'cancelled')", stalls)
+        self.assertIn("&& (needs.compile.result == 'success' || needs.compile.result == 'skipped') }}", stalls,
+                      "a failed compile is red: its shards ended for want of the artifact")
+        self.assertEqual(1, WORKFLOW.count("*shard-steps"), "one second try, never a third")
+
     def test_a_failed_shard_does_not_cancel_the_others(self):
         self.assertIn("fail-fast: false", self.shard_job())
 
@@ -51,7 +69,7 @@ class ClientShardWorkflowTest(unittest.TestCase):
         aggregate = re.search(r"^  client-gametest:\n(.*)", WORKFLOW, re.M | re.S)
         self.assertIsNotNone(aggregate, "no client-gametest aggregate job")
         self.assertIn("name: client-gametest\n", aggregate[1])
-        self.assertIn("needs: [changes, compile, compile-gate, client-shard]", aggregate[1])
+        self.assertIn("needs: [changes, compile, compile-gate, client-shard, client-stalls, client-shard-again]", aggregate[1])
         self.assertIn("needs.compile.result", aggregate[1])
         self.assertIn("always()", aggregate[1])
         self.assertIn("needs.client-shard.result", aggregate[1])
@@ -59,24 +77,19 @@ class ClientShardWorkflowTest(unittest.TestCase):
     def aggregate_job(self) -> str:
         return re.search(r"^  client-gametest:\n(.*)", WORKFLOW, re.M | re.S)[1]
 
-    def test_each_shard_uploads_the_main_sha_it_merged(self):
-        # The action itself is tested in test_build_shards.py.
-        self.assertIn(UPLOAD.format("${{ matrix.shard }}"), self.shard_job())
-
-    def test_the_aggregate_records_the_shards_agreed_main_sha_without_merging(self):
+    def test_the_aggregate_records_main_only_when_no_shard_ran(self):
+        # With shards, the merge gate reads each shard's own notice (tools/tests/merge-pr.test.sh).
         job = self.aggregate_job()
-        self.assertIn("pattern: merged-main-*", job)
-        self.assertIn("merge-multiple: true", job)
-        self.assertIn("tools/ci-shard-main.sh", job)
-        self.assertIn("needs.changes.outputs.client-count", job)
+        env_lines = "COUNT: ${{ needs.changes.outputs.client-count }}\n          MAIN_SHA: ${{ needs.changes.outputs.main-sha }}\n"
+        self.assertIn(env_lines, job)
+        step = job.split(env_lines, 1)[1]
+        script = step.split("run: |\n", 1)[1].splitlines()[0].strip()
+        for count, want in (("0", "::notice title=merged-main::abc\n"), ("3", "")):
+            env = {**os.environ, "COUNT": count, "MAIN_SHA": "abc"}
+            done = subprocess.run(["bash", "-ec", script], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual((0, want), (done.returncode, done.stdout))
         self.assertIn("::notice title=ci-tier::", job)
         self.assertNotIn("merge-main", job.replace("merged-main", ""), "the aggregate must not merge main itself")
-
-    def test_the_compile_job_pins_main_and_the_aggregate_compares_its_merged_main(self):
-        compile_job = re.search(r"^  compile:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
-        self.assertIn("main-sha: ${{ needs.changes.outputs.main-sha }}", compile_job)
-        self.assertIn("name: compile\n", compile_job.split("upload-merged-main")[1])
-        self.assertIn("main-sha-compile", self.aggregate_job())
 
     def test_a_cold_gradle_cache_sends_the_run_through_the_compile_job(self):
         changes = re.search(r"^  changes:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
@@ -102,18 +115,26 @@ class ClientShardWorkflowTest(unittest.TestCase):
     def test_the_aggregate_passes_exactly_the_runs_whose_compile_gate_and_shards_did_their_part(self):
         script = self.verdict_script()
         results = ("success", "skipped", "failure", "cancelled")
-        for count, needs, warm, compile_result, gate, shards in itertools.product(
-                ("0", "3"), ("true", "false"), ("true", "false"), results, results, results):
-            env = {"COUNT": count, "NEEDS_COMPILE": needs, "WARM": warm, "COMPILE": compile_result, "GATE": gate, "SHARDS": shards}
+        # The second try of stalled shards (#2670): nothing stalled and no try, or shard 2 stalled and its try's result.
+        tries = (("", "skipped"), ("client-gametest-shard 2", "success"),
+                 ("client-gametest-shard 2", "failure"), ("client-gametest-shard 2", "cancelled"),
+                 ("client-gametest-shard 2", "skipped"), ("", "success"))
+        for count, needs, warm, compile_result, gate, shards, (stalled, again) in itertools.product(
+                ("0", "3"), ("true", "false"), ("true", "false"), results, results, results, tries):
+            env = {"COUNT": count, "NEEDS_COMPILE": needs, "WARM": warm, "COMPILE": compile_result, "GATE": gate, "SHARDS": shards,
+                   "STALLED": stalled, "AGAIN": again}
             # A selected run needs its shards green, the gate green or skipped, and the compile job green or skipped by the plan: one the
             # plan needed (client-compile, or a cold cache) must have run.
             compile_ok = compile_result == "success" or compile_result == "skipped" and needs == "false" and warm == "true"
             gate_ok = gate in ("success", "skipped")
-            want_pass = count == "0" or compile_ok and gate_ok and shards == "success"
+            shards_ok = shards == "success" or stalled != "" and again == "success"
+            want_pass = count == "0" or compile_ok and gate_ok and shards_ok
             with self.subTest(**env):
                 done = subprocess.run(["bash", "-c", script], env={**os.environ, **env}, capture_output=True, text=True, check=False)
                 self.assertEqual(want_pass, done.returncode == 0, done.stdout + done.stderr)
                 if want_pass:
+                    named = count != "0" and shards != "success"
+                    self.assertEqual(named, "held up the set-up of client-gametest-shard 2;" in done.stdout, "a pass at the second try names the shard")
                     continue
                 # Each cause has its own message, the earliest job's first: a failed compile also fails the gate and skips the shards.
                 if compile_result == "skipped" and not compile_ok:
@@ -156,7 +177,7 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIsNotNone(waited, "the gate waits on a step of client-compile")
         self.assertIn(f"- name: {waited[1]}\n        run: tools/ci-gradle-resolve.sh classes clientClasses", job("compile"),
                       "the gate's step is the compile job's main-and-client step, its first Gradle call")
-        self.assertIn("- name: Compile gametest\n        run: ./gradlew gametestClasses\n", job("compile"))
+        self.assertIn("- name: Compile gametest\n        run: ./gradlew gametestClasses -PskipErrorProne=true\n", job("compile"))
         # About 20 s of setup and 5 s of teardown around the wait and the delay, with a margin of 30 s or more before the limit kills
         # the job without ci_await.py's message.
         self.assertLessEqual(20 + int(waited[2]) + int(waited[3]) + 5, 5 * 60 - 30, "the wait and the delay fit the gate's five minutes")
@@ -166,8 +187,10 @@ class ClientShardWorkflowTest(unittest.TestCase):
     def test_the_gate_runs_the_merged_tree_not_the_bare_head(self):
         # A branch cut before tools/ci_await.py existed has none at its head, and its gate failed every client run (#1826). The gate
         # runs the tree the compile job and the shards run: the PR head with the run's pinned main merged in, before any tool.
-        merge = "uses: pkeppeler/deepcharter/.github/actions/merge-main@main\n        with:\n          main-sha: ${{ needs.changes.outputs.main-sha }}\n"
         gate = job("compile-gate")
+        used = re.search(r"uses: pkeppeler/deepcharter/\.github/actions/merge-main@.*\n", gate)
+        self.assertIsNotNone(used)
+        merge = used[0] + "        with:\n          main-sha: ${{ needs.changes.outputs.main-sha }}\n"
         for other in ("compile", "client-shard"):
             self.assertIn(merge, job(other), f"{other} merges the same way")
         self.assertIn(merge, gate)
@@ -179,7 +202,7 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIn("tools/ci_await.py step", after)
 
     def test_the_jobs_that_watch_the_compile_job_may_read_actions_and_nothing_else_gains(self):
-        for name in ("compile-gate", "client-shard"):
+        for name in ("compile-gate", "client-shard", "client-stalls"):
             with self.subTest(job=name):
                 self.assertIn("    permissions:\n      contents: read\n      actions: read\n", job(name))
         self.assertIn("permissions:\n  contents: read\n", WORKFLOW)

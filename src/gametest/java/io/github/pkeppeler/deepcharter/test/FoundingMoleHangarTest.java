@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
+import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
@@ -38,6 +40,7 @@ import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.PlayLogLines;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -134,7 +137,6 @@ public class FoundingMoleHangarTest {
                 return;
             }
             done[0] = true;
-            discardStrayMoles(helper);
             Set<UUID> before = new HashSet<>();
             podsInTheHangar(helper).forEach(pod -> before.add(pod.getUUID()));
             try {
@@ -146,19 +148,6 @@ public class FoundingMoleHangarTest {
                         .forEach(PodEntity::discard);
             }
         });
-    }
-
-    /**
-     * Discards the Moles the Company issued into the bay for other tests' hires who stood in town (#2196): nothing else
-     * takes them away, and the bay holds only so many pods.
-     */
-    private static void discardStrayMoles(GameTestHelper helper) {
-        HangarData.readable(server(helper))
-                .ifPresent(data -> podsInTheHangar(helper).stream()
-                        .filter(pod -> data.slotHolding(pod.getUUID()).isPresent()
-                                && !data.state().derelict().equals(Optional.of(pod.getUUID())))
-                        .toList()
-                        .forEach(PodEntity::discard));
     }
 
     /**
@@ -213,6 +202,7 @@ public class FoundingMoleHangarTest {
 
     static MockPlayer member(GameTestHelper helper, String name) {
         MockPlayer mock = MockPlayers.join(helper, name);
+        TestCleanups.onFinish(helper, () -> endHire(server(helper), mock));
         mock.player().setGameMode(GameType.SURVIVAL);
         if (Charters.found(
                         server(helper),
@@ -222,6 +212,22 @@ public class FoundingMoleHangarTest {
             throw failure(helper, "founding a charter for %s should succeed", name);
         }
         return mock;
+    }
+
+    /**
+     * Discards the Mole the world's own records issued the hire: a founding issues one to a hire in town at the end of
+     * the tick, after the test's swapped-in records are gone, and such Moles filled the bay (#2610). The derelict
+     * stays, also when it was the one issued. A case that runs over several ticks succeeds outside its swap: this runs
+     * within {@code succeed}, and would read the swapped-in records.
+     */
+    private static void endHire(MinecraftServer server, MockPlayer mock) {
+        UUID hire = mock.player().getUUID();
+        mock.leave();
+        Optional<UUID> derelict =
+                HangarData.readable(server).flatMap(data -> data.state().derelict());
+        Hangar.moleOf(server, hire)
+                .filter(pod -> !derelict.equals(Optional.of(pod.getUUID())))
+                .ifPresent(PodEntity::discard);
     }
 
     static Charter charterOf(GameTestHelper helper, MockPlayer mock) {
@@ -336,19 +342,6 @@ public class FoundingMoleHangarTest {
 
     static Optional<TerminalRefusal> act(ServerPlayer player, BlockPos pos, Identifier action) {
         return Terminals.act(player, pos, action, new CompoundTag());
-    }
-
-    static void expectRefused(GameTestHelper helper, Optional<TerminalRefusal> actual, String what) {
-        expect(
-                helper,
-                actual.equals(Optional.of(TerminalRefusal.ACTION_REFUSED)),
-                "%s should be refused by the hangar, got %s",
-                what,
-                actual);
-    }
-
-    static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> actual, String what) {
-        expect(helper, actual.isEmpty(), "%s should work, was refused: %s", what, actual);
     }
 
     @GameTest(maxTicks = MAX_TICKS)

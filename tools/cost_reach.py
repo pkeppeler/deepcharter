@@ -4,12 +4,14 @@
 Usage: tools/py tools/cost_reach.py <base rev> <branch rev>
        tools/py tools/cost_reach.py --covers "<band> ..." <base rev> <branch rev>
        tools/py tools/cost_reach.py --dirty <branch rev>
+       tools/py tools/cost_reach.py --worlds <rev>
        tools/py tools/cost_reach.py --table
 
 The first prints `<window world>\\t<reached|not reached>\\t<why>` for each band, which tools/cost-pair.sh measures and
 tools/cost_pair.py judges by. --covers exits 0 when the bands named (`layer_1`, a window's world without `campaign_`)
 hold every band reached, else 1 naming the missing ones: the merge gate asks it of a body line. --dirty prints every
-band as reached, for a branch tree with uncommitted changes, which no commit shows. --table prints what this
+band as reached, for a branch tree with uncommitted changes, which no commit shows. --worlds prints each world that the
+commit's CampaignCostTest declares, one a line. --table prints what this
 checkout's files reach, one a line, which is committed as src/gametest/resources/cost-reach.tsv: CostReachTest holds what
 the running game resolves for each window against it, so the walk below is not its own judge.
 
@@ -94,6 +96,8 @@ WIDE = {
     "tools/cost-paths.txt": "it says which Java generation runs",
 }
 WINDOW = re.compile(r'^\s*(?:private static final .*)?new Window\([^,"]+,\s*"([a-z0-9_]+)",\s*"([a-z0-9_]+)"\)', re.M)
+# A world that is no window's: the reference and its floor.
+WORLD_CONSTANT = re.compile(r'static final String [A-Z_]+ = "([a-z0-9_]+)"')
 PREFIX = "campaign_"
 EVERY = "every"
 UNPLACED = "the walk finds it in no window's world"
@@ -174,6 +178,14 @@ def windows_of(tree):
     if COST_TEST not in tree.entries:
         return {}
     return dict(WINDOW.findall(tree.read(COST_TEST)))
+
+
+def declared_worlds(tree):
+    """Every world CampaignCostTest declares: each window's two, and each world-name constant."""
+    if COST_TEST not in tree.entries:
+        raise Unreadable(f"no {COST_TEST}")
+    windows = windows_of(tree)
+    return [*windows, *windows.values(), *WORLD_CONSTANT.findall(tree.read(COST_TEST))]
 
 
 class Walk:
@@ -451,12 +463,15 @@ def main(argv):
             for window in windows_of(GitTree(args[1])):
                 print(f"{window}\treached\tevery band: the branch tree has uncommitted changes, which no commit shows")
             return 0
+        if len(args) == 2 and args[0] == "--worlds":
+            print("\n".join(declared_worlds(GitTree(args[1]))))
+            return 0
         named = None
         if len(args) == 4 and args[0] == "--covers":
             named = set(args[1].split())
             args = args[2:]
         if len(args) != 2 or args[0].startswith("-"):
-            print("usage: tools/py tools/cost_reach.py [--covers \"<band> ...\"] <base rev> <branch rev> | --dirty <rev> | --table", file=sys.stderr)
+            print("usage: tools/py tools/cost_reach.py [--covers \"<band> ...\"] <base rev> <branch rev> | --dirty <rev> | --worlds <rev> | --table", file=sys.stderr)
             return 2
         found = reach(GitTree(args[0]), GitTree(args[1]))
     except (Unreadable, UnicodeDecodeError) as e:

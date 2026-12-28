@@ -166,7 +166,7 @@ public final class PodDrill {
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
         if (slab.isHardFor(drillTier)) {
-            HardRock.grind(pod, slab.level(), wanted);
+            HardRock.grind(pod, slab.level(), wanted, ticks);
         }
         float damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
         if (ticks

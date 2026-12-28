@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands.Band;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -29,7 +30,16 @@ public enum LatticeLook {
     public static final LatticeLook HOME = SINGING_HALLS;
 
     private static final Band BAND = CampaignBands.LAYER_5;
-    private static final int LAYER = CampaignBands.LAYERS.indexOf(BAND) + 1;
+    /**
+     * Every look by its zone, top first, and the rows of the contact under each but the last: held here, since a mesh
+     * asks for them once a block.
+     */
+    private static final LatticeLook[] ZONES = values();
+
+    private static final RockTint.Rows[] CONTACTS = IntStream.range(0, ZONES.length - 1)
+            .mapToObj(zone -> RockTint.contactRows(CampaignBands.LAYERS.indexOf(BAND) + 1, zone))
+            .toArray(RockTint.Rows[]::new);
+
     /** Blocks between two places where the height of a contact's line is drawn; between them it runs smooth. */
     private static final int WINDS = 9;
 
@@ -59,19 +69,19 @@ public enum LatticeLook {
     }
 
     /** The look of the layer's rock, and of the rock an ore sits in, in the layer's rows. */
-    static LatticeLook ofRock(int x, int y, int z) {
-        for (int zone = 0; zone < values().length - 1; zone++) {
-            RockTint.Rows rows = RockTint.contactRows(LAYER, zone);
+    private static LatticeLook ofRock(int x, int y, int z) {
+        for (int zone = 0; zone < CONTACTS.length; zone++) {
+            RockTint.Rows rows = CONTACTS[zone];
             // Quick for all but the contact's own rows.
             if (y >= rows.low() && (y > rows.high() || y >= rows.low() + line(x, z, zone, rows.size()))) {
-                return values()[zone];
+                return ZONES[zone];
             }
         }
         return SWITCHBOARD;
     }
 
     private static LatticeLook ofCrystal(int y) {
-        return values()[Zones.index(values().length, BAND.minY(), BAND.height(), y)];
+        return ZONES[Zones.index(ZONES.length, BAND.minY(), BAND.height(), y)];
     }
 
     /** How many rows over the contact's foot its line runs at a column, 0 to {@code rows}. */
