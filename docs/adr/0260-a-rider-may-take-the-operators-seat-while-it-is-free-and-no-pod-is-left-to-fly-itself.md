@@ -48,6 +48,7 @@ A chassis with four seats has a fitter's seat past the operator's. No pod in the
 | One boards in the tick another takes the seat they would get | The boarder gets the seat that is left |
 | A pilot in flight presses for a station | Only if a player not at a station takes the controls, as before |
 | The pilot gets off | The next not at a chosen station flies. Riders who hold a station only by boarding order move up, as before, but for a fitter at work: starting the press or the watch from that seat makes it their choice |
+| The pilot gets off a pod at rest and everyone left is at a station | Nobody flies. Each rider is told so, with a sound, and how to take over; the first who presses their seat's button has the controls |
 | Only stations are manned and the pod falls | The first in order is back at the controls, and the other keeps their station |
 | Whoever presses gets off, dies or logs out | The batch ends. Bricks made stay in the rack, the rest stays spoil |
 | Someone else gets off while the fitter presses | The batch goes on |

@@ -420,6 +420,21 @@ public final class PodSeats {
         if (!state.riders().isEmpty()) {
             tellNewPilot(pod, before, mover);
         }
+        // A pilot who left for a station by their own press wrote that at once, and is in no earlier list as one.
+        if (before.isPresent() && atTheControls(pod) == null && PodSeat.FITTER.isOn(pod.chassis())) {
+            tellNobodyFlies(pod);
+        }
+    }
+
+    /** The pilot got off, and everyone left sits at a station: each is told how to take the controls. */
+    private static void tellNobodyFlies(PodEntity pod) {
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer player) {
+                player.sendOverlayMessage(
+                        Component.translatable("deepcharter.pod.seat.nobody", Component.keybind("key.inventory")));
+                SoundPackets.playTo(player, DeepSound.UI_CONFIRM);
+            }
+        }
     }
 
     /**

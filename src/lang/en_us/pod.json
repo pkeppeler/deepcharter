@@ -88,6 +88,7 @@
   "deepcharter.pod.seat.fitter_taken": "The fitter's seat is taken",
   "deepcharter.pod.seat.front_taken": "The pilot's and navigator's seats are taken",
   "deepcharter.pod.seat.full": "Every other seat is taken",
+  "deepcharter.pod.seat.nobody": "Nobody flies the pod. To take over: %s, seat button",
   "deepcharter.pod.seat.not_at_rest": "Land first: nobody would be flying the pod",
   "deepcharter.pod.seat.taken": "The operator's seat is taken",
   "deepcharter.pod.tug.no_drill": "The tug has no drill: it uses the bores you dug",

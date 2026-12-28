@@ -150,6 +150,7 @@ deepcharter.pod.seat.back_at_controls
 deepcharter.pod.seat.fitter_taken
 deepcharter.pod.seat.front_taken
 deepcharter.pod.seat.full
+deepcharter.pod.seat.nobody  @key.keyboard.right.control
 deepcharter.pod.seat.not_at_rest
 deepcharter.pod.seat.taken
 deepcharter.pod.seat.theirs  WWWWWWWWWWWWWWWW

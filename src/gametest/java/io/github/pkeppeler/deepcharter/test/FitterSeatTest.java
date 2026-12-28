@@ -382,6 +382,45 @@ public class FitterSeatTest {
         });
     }
 
+    /** Both left aboard are at work: they are told nobody flies, stay at it, and either has the controls by a press. */
+    @GameTest
+    public void aPodWhosePilotGetsOffAndLeavesOnlyTheStationsSaysThatNobodyFlies(GameTestHelper helper) {
+        Rig rig = rig(helper, 3, FULL_HOPPER, 8);
+        Component nobody = line("seat.nobody", Component.keybind("key.inventory"));
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    rig.click(1, PodMenu.SWAP_FITTER);
+                    rig.click(2, PodMenu.SWAP_SEAT);
+                    rig.seats("a third back in front", PodSeat.PILOT, PodSeat.FITTER, PodSeat.NAVIGATOR);
+                    rig.click(2, PodMenu.SWAP_SEAT);
+                    rig.press(1);
+                    rig.player(0).stopRiding();
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    rig.seats("nobody flies", null, PodSeat.FITTER, PodSeat.OPERATOR);
+                    rig.said(1, nobody);
+                    rig.said(2, nobody);
+                    expect(helper, PodPress.of(rig.pod()).working(), "the fitter's batch goes on");
+                    rig.offers(1, Swap.TAKEN, Swap.TO_CONTROLS);
+                    rig.offers(2, Swap.TO_CONTROLS, Swap.FITTER_TAKEN);
+                    rig.click(2, PodMenu.SWAP_SEAT);
+                    rig.seats("one press takes the controls", null, PodSeat.FITTER, PodSeat.PILOT);
+                    rig.click(2, PodMenu.SWAP_SEAT);
+                    rig.click(1, PodMenu.SWAP_FITTER);
+                    rig.seats("and so does the fitter's", null, PodSeat.PILOT, PodSeat.OPERATOR);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    long told = rig.crew().get(2).actionBarMessages().stream()
+                            .filter(text -> text.getString().equals(nobody.getString()))
+                            .count();
+                    expect(helper, told == 1, "told once, as the pilot got off, not at each press: %s", told);
+                })
+                .thenSucceed();
+    }
+
     @GameTest
     public void aFitterOnWatchKeepsTheirSeatWhenThePilotGetsOff(GameTestHelper helper) {
         Rig rig = rig(helper, 4, 0, 8);
