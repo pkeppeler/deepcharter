@@ -130,7 +130,7 @@ run_flaky "$head" 99
 check "a fetch that never works exits 1" "$rc" 1
 check "it gave up after 4 fetches" "$(cat "$work/fetches")" 4
 check "it backed off 5, 10, 20 s" "$(tr '\n' ' ' <"$work/sleeps")" "5 10 20 "
-has "it fails loudly" "::error::git fetch origin main failed after 4 attempts"
+has "it fails loudly, as a network failure" "::error::Network failure: git fetch origin main failed after 4 attempts"
 has "it shows the last error" "error: 403 (try 4)"
 
 # A conflict is not retried: one fetch, no sleep.

@@ -251,8 +251,8 @@ class CheckoutRuleTest(unittest.TestCase):
 
 
 class StandingStill(BaseHTTPRequestHandler):
-    """git's smart HTTP server (git http-backend) that answers the second `fetch` with its headers and then nothing: the request a
-    blobless clone's `git checkout` makes, after the clone's own."""
+    """git's smart HTTP server (git http-backend) that answers the `fetch` requests numbered in `server.stall` with its headers and
+    then nothing."""
 
     def log_message(self, *_args):
         pass
@@ -265,7 +265,7 @@ class StandingStill(BaseHTTPRequestHandler):
         sent = gzip.decompress(body) if self.headers.get("Content-Encoding") == "gzip" else body
         if b"command=fetch" in sent:
             self.server.fetches += 1
-            if self.server.fetches == 2:
+            if self.server.fetches in self.server.stall:
                 self.send_response(200)
                 self.send_header("Content-Type", "application/x-git-upload-pack-result")
                 self.end_headers()
@@ -289,6 +289,18 @@ class StandingStill(BaseHTTPRequestHandler):
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(answer)
+
+
+def standing_still(test: unittest.TestCase, env: dict[str, str], root: str, stall: set[int]) -> ThreadingHTTPServer:
+    """A running StandingStill server over the repos in `root`, stopped when the test ends."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), StandingStill)
+    server.daemon_threads, server.env, server.root = True, env, root
+    server.fetches, server.stall, server.release = 0, stall, threading.Event()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    test.addCleanup(server.server_close)
+    test.addCleanup(server.shutdown)
+    test.addCleanup(server.release.set)
+    return server
 
 
 class GitGivesUpTest(unittest.TestCase):
@@ -315,13 +327,8 @@ class GitGivesUpTest(unittest.TestCase):
             need("config", "uploadpack.allowFilter", "true", cwd=top / "served.git")
             need("config", "uploadpack.allowAnySHA1InWant", "true", cwd=top / "served.git")
 
-            server = ThreadingHTTPServer(("127.0.0.1", 0), StandingStill)
-            server.daemon_threads, server.env, server.root = True, env, tmp
-            server.fetches, server.release = 0, threading.Event()
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            self.addCleanup(server.server_close)
-            self.addCleanup(server.shutdown)
-            self.addCleanup(server.release.set)
+            # The second fetch is the request a blobless clone's `git checkout` makes, after the clone's own.
+            server = standing_still(self, env, tmp, {2})
 
             steps = job_steps((REPO / ".github/workflows/ci.yml").read_text())["plan"]
             workflow = step_env(next(step for step in steps if CHECKOUT.search(step)))
