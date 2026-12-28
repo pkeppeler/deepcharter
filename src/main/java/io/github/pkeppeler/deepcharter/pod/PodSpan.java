@@ -112,8 +112,7 @@ final class PodSpan {
     private static boolean spans(PodEntity pod) {
         PodFootprint foot = PodFootprint.of(pod);
         // As if the pod stood in the middle of its bore: on a lip its own box reaches over the rim, which would count
-        // as
-        // ground on both sides of the other axis.
+        // as ground on both sides of the other axis.
         AABB box = box(pod).move(
                         foot.lowX() + foot.width() / 2.0 - pod.getX(),
                         0,
