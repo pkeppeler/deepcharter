@@ -48,8 +48,11 @@ public final class SuitTicker {
 
     private static final int RED = 2;
     private static final int SPENT = 3;
-    /** Seconds the action bar keeps a line up. */
-    public static final int LINE_UP_SECONDS = 3;
+    /**
+     * Seconds until a line on the action bar starts to fade, for which the Hush's crush leaves a newer line alone. The
+     * next crush comes before the faded line is gone.
+     */
+    public static final int SOLID_SECONDS = 2;
     /** An amber beep every this many seconds, a red one every second. */
     private static final int AMBER_BEEP_SECONDS = 5;
     /** How many drips a second shows in a leaking hall, and how far across the hall's ceiling they fall. */
@@ -172,7 +175,7 @@ public final class SuitTicker {
     }
 
     /**
-     * Whether the amber or the red line, said once as the reserve runs down, is still on the action bar, and went up
+     * Whether the amber or the red line, said once as the reserve runs down, has not begun to fade, and went up
      * since the suit had {@code earlier} seconds left.
      */
     public static boolean isWarningUp(ServerPlayer player, float earlier) {
@@ -182,7 +185,7 @@ public final class SuitTicker {
     }
 
     private static boolean isJustPast(float left, float earlier, float mark) {
-        return earlier > mark && left <= mark && left > mark - LINE_UP_SECONDS;
+        return earlier > mark && left <= mark && left > mark - SOLID_SECONDS;
     }
 
     /** The state of a suit that the ticker runs: none while the state or the tracks cannot be read. */
