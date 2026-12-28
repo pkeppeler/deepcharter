@@ -175,6 +175,11 @@ public class DrownedDeepOrderTest {
                 continue;
             }
             channel++;
+            expect(
+                    helper,
+                    !at(chunks, pos).getFluidTicks().hasScheduledTick(pos, Fluids.LAVA),
+                    "the lava at %s waits to flow",
+                    pos);
             for (Direction way : Direction.values()) {
                 BlockPos beside = pos.relative(way);
                 expect(

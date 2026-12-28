@@ -34,14 +34,15 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The lava rivers of layer 6's Arteries (#2717) and the arteries that join them. Each river winds along the middle of
- * its hall, where the hall's own noise is near 0, and stands at one row. The feature cuts the channel itself: a column
- * of the river is lava from its row down to its bed, every other column of the hall is rock up to that row, and the bed
- * and the banks hold no hazard. So each source has rock or lava on every side and air above it only, whatever the
- * noise did, and no update finds it a way to flow.
+ * The lava rivers of layer 6's Arteries (#2717) and the arteries that stand in them. Each river winds along the middle
+ * of its hall, where the hall's own noise is near 0, and stands at one row. The feature cuts the channel itself: a
+ * column of the river is lava from its row down to its bed, every other column of the hall is rock up to that row, and
+ * the bed and the banks hold no hazard. So each source has rock or lava on every side and air above it only, whatever
+ * the noise did, and no update finds it a way to flow.
  *
  * <p>An artery is a pillar of {@link ArteryBlock} with lava inside, from a river up through its hall's roof. It keeps
- * inside its chunk, and the feature reads and writes only its own chunk (ADR 0088).
+ * inside its chunk, and the feature reads and writes blocks only in its own chunk, and of a neighbour only its biome
+ * (ADR 0088).
  *
  * @param layer    the layer, counted from 1
  * @param depth    blocks of lava in a river, from its surface to its bed
@@ -195,8 +196,7 @@ public record StillRiversFeature(
                 .toList();
         // By chunk, from the one to the north west of home: whether it is ground that no river runs in.
         Boolean[] old = new Boolean[9];
-        // By river and column of those chunks: a river's course does not depend on the row, and asking the noise once
-        // for each of its rows took as long as all the rest of the lining.
+        // By river and column: a river's course does not depend on the row.
         @Nullable Cell[][] course = new Cell[held.size()][SPAN * SPAN];
         return Optional.of(new Drawn() {
             @Override
