@@ -781,6 +781,21 @@ public class BalanceModelTest {
     }
 
     /**
+     * A crew does not wait an hour for its last pod (#2717): a pod that is ready for layer 6 leaves the shared account
+     * to a crewmate who is still short of the radiator, so the last of four is ready within half an hour of the first.
+     */
+    @GameTest
+    public void aCrewIsReadyForLayerSixWithinHalfAnHour(GameTestHelper helper) {
+        List<Double> ready = ProgressionModel.climb(4, Pilot.TYPICAL, Shopper.EVERYTHING)
+                .ready()
+                .getOrDefault(6, List.of());
+        expect(helper, ready.size() == 4, "%s of 4 pods were ever ready for layer 6", ready.size());
+        double minutes = (Collections.max(ready) - Collections.min(ready)) / 60;
+        expect(helper, minutes <= 30, "the last of 4 is ready %s minutes after the first", Math.round(minutes));
+        helper.succeed();
+    }
+
+    /**
      * The aim of layer 6's ore (#2717, ADR 0310): with a pod that has every part, a dive into each of its zones nets
      * more a minute than one into the zone above it, from layer 5's floor on.
      */

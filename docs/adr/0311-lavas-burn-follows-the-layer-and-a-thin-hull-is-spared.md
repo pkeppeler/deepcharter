@@ -43,6 +43,8 @@ Lava alone kept nobody in layer 5. In the balance model a pod that was ready for
 
 So the drill no longer decides when a pod is ready: hull 5 and radiator 5 do. A price moves that a dive at a time: at $130,000 it is still 410. A hotter table did not move it, and made the last cargo bay worth less than the 5% each upgrade has to be.
 
+A crew of four is ready between 400 and 410 minutes, the last pod 16 minutes after the first. The model said 56 at first, and the fault was its buying order, not the price: three pods landed on $300,000 and left it there for the first pilot, and then ready pods bought drills and maps while the last flew without the radiator. Now a pod that is ready leaves the account to a crewmate who is not ([balance.md](../design/balance.md)). A cheaper radiator is not better for a crew: at $135,000 one player takes 56 minutes, under the hour each layer is meant to last.
+
 The usual share (0.4 of the cost with radiator 4, 0.2 with radiator 5) had to start at 160 a slab to be felt behind radiator 4, and that is more than a pod with none can earn a living at.
 
 ## Rejected
@@ -55,6 +57,7 @@ The usual share (0.4 of the cost with radiator 4, 0.2 with radiator 5) had to st
 ## Consequences
 
 - **What lava costs on its own,** as the share of the best haul a tier 5 Hauler brings home: with radiator 4 and no liner, coolant or shield, 37%, and 43% where there is no lava; with radiator 5, 80% and 92%. A pod with all of that gear notices none. Hot rock is the larger part.
+- **By the minute the liner and the heat shield do not pay in this layer yet.** The linings that crack beside lava (#715) and the Scabs (#931) both give the liner its work here, and they measure it there.
 - **A way home with little hull left:** fly up the bore or out by a tube, which costs none; nanobots, a teleporter or a transmitter, each used from the seat. A cave-in falls on a person on foot, not on a pod in its bore.
 
 - A parked pod burns as a crewed one does. A wreck has no hull to lose, and stays.

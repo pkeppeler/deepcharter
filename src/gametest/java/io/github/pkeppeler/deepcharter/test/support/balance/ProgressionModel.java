@@ -356,7 +356,9 @@ public final class ProgressionModel {
 
     /**
      * The climb of a charter of {@code crew} pilots, a pod each. (A) A crew fits out one pod first: the others buy only
-     * what the first pilot has already.
+     * what the first pilot has already. Two things come before that (#2717). A pod that is ready for the next layer
+     * gets no more while a crewmate is short of something for it. And a crewmate who is short does not wait for the first
+     * pilot to land when the account holds enough for both.
      */
     public static Climb climb(int crew, Pilot pilot, Shopper shopper) {
         return climb(crew, pilot, shopper, WhatIf.AS_IT_IS);
@@ -497,9 +499,9 @@ public final class ProgressionModel {
             double spentBefore = spent;
             List<String> basket = new ArrayList<>();
             boolean home = Dive.outpost(layer) == 0;
-            for (Optional<Buy> want = next(pod, lead, wares);
-                    want.isPresent() && whatIf.price(want.get()) + hopperFor(pod, want.get()) <= account;
-                    want = next(pod, lead, wares)) {
+            for (Optional<Buy> want = buysNow(pod, pods, wares, account);
+                    want.isPresent();
+                    want = buysNow(pod, pods, wares, account)) {
                 if (!home) {
                     pod.clock += tripHome(pod);
                     home = true;
@@ -581,6 +583,40 @@ public final class ProgressionModel {
         return mending(pod, wanted).stream()
                 .min(cheapest(buy -> whatIf.price(buy) + hopperFor(pod, buy)))
                 .or(() -> wanted.stream().min(cheapest(whatIf::price)));
+    }
+
+    /**
+     * What the pilot buys at this stop with {@code account} dollars there; empty when they save on or want nothing. A
+     * pod that is ready for the next layer, or in the last one, gets more only while the account also holds what each
+     * crewmate is short of. A pod that is short of something the first pilot has not got yet buys it with what the
+     * first pilot leaves.
+     */
+    private Optional<Buy> buysNow(Pod pod, List<Pod> pods, List<Buy> wares, double account) {
+        Pod lead = pods.getFirst();
+        Optional<Buy> next = next(pod, lead, wares);
+        if (next.isPresent() || pod == lead) {
+            boolean served = pod.readyFor > pod.layer() || pod.layer() == whatIf.layers();
+            double kept = served
+                    ? pods.stream()
+                            .flatMap(mate -> shortOf(mate, wares).map(buy -> paid(mate, buy)).stream())
+                            .mapToDouble(dollars -> dollars)
+                            .sum()
+                    : 0;
+            return next.filter(buy -> paid(pod, buy) + kept <= account);
+        }
+        double leads = next(lead, lead, wares).map(buy -> paid(lead, buy)).orElse(0.0);
+        return shortOf(pod, wares).filter(buy -> paid(pod, buy) + leads <= account);
+    }
+
+    /** The cheapest of what {@code pod} is short of for the next layer, whether the first pilot has it or not. */
+    private Optional<Buy> shortOf(Pod pod, List<Buy> wares) {
+        return mending(pod, wares.stream().filter(buy -> wants(pod, buy)).toList()).stream()
+                .min(cheapest(buy -> paid(pod, buy)));
+    }
+
+    /** What {@code buy} takes off the account, with the hopper it is of no use without. */
+    private double paid(Pod pod, Buy buy) {
+        return whatIf.price(buy) + hopperFor(pod, buy);
     }
 
     /** (A) Of two at one price the next chassis, which takes them deeper, before any part. */
