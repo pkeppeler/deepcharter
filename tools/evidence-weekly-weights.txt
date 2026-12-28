@@ -34,7 +34,7 @@ company-inventory-screens 32
 company-rations 30
 company-rock 53
 company-rock-blast 45
-company-rock-rungs 66
+company-rock-rungs 78
 company-smoker-blast 43
 company-workstations 50
 crashed-lander 116
@@ -68,12 +68,15 @@ grained-floor 41
 great-stalk 28
 hal-radio 96
 hand-depth 43
-hand-drill-ui 36
+hand-drill-ui 44
 handbook-cockpit-sheet 20
 handbook-page-flow 33
 handbook-task-cue 25
 hangar-own-bay 73
 hud-top-margin 21
+hush 80
+hush-cut-free 128
+hush-ripples 124
 issued-mole-debt 58
 later-starts 85
 later-starts-deep 106
@@ -248,6 +251,8 @@ tug-tows-a-dry-mole 43
 tug-wall-headroom 48
 ui-theme 12
 unbuilt-depth 51
+undertow-pilot 120
+undertow-seats 117
 underwater-fog 124
 upgrade-tier-rules 41
 upgrade-tracks 35

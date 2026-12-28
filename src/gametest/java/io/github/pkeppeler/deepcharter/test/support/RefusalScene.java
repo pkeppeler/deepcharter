@@ -85,6 +85,11 @@ public final class RefusalScene {
                 client -> button(client, label).orElseThrow().getMessage().getString()));
     }
 
+    /** What the hangar says to a second write-off press for {@code pod}, home again since the first. */
+    public static String goneBeforeWriteOff(PodEntity pod) {
+        return PodComponents.registration(pod).orElseThrow().serial() + " was written off or brought home already";
+    }
+
     /** The first live button whose label starts with {@code label}. */
     public static Optional<Button> button(Minecraft client, String label) {
         return ClientChecks.buttons(screen(client)).stream()
