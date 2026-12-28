@@ -838,8 +838,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
             // As the pod's own landing counts it, over the shaft that is there.
             int fall = Math.round(HardLanding.freeFallDamage(
                     pod, started(running).shaft().orElseThrow().getY() + 1 - foot(running.overworld())));
-            String brake = " to drop in, Space to brake: a free fall costs " + fall + " of your "
-                    + Math.round(pod.maxHull()) + " hull.";
+            String brake =
+                    " drops you in, Space brakes: a fall costs " + fall + " of " + Math.round(pod.maxHull()) + " hull.";
             require(
                     fall > 0
                             && said.stream()

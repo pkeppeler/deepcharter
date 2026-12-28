@@ -7,7 +7,7 @@
   "deepcharter.start.bay_full": "The hangar has no room for your %s. Fly a parked pod out, and it arrives.",
   "deepcharter.start.bay_full_held_by_tug": "The hangar has no room for your %s: a tug holds a place. It arrives once a crew moves its tug or pod out.",
   "deepcharter.start.begun": "This world is starting at a later stage: %s",
-  "deepcharter.start.brake": "Hold %1$s to drop in, %2$s to brake: a free fall costs %3$s of your %4$s hull.",
+  "deepcharter.start.brake": "%1$s drops you in, %2$s brakes: a fall costs %3$s of %4$s hull.",
   "deepcharter.start.comms": "Comms log (%2$s): %1$s messages.",
   "deepcharter.start.failed.badger": "Later start: the Badger's wreck could not be taken from its shrine. The server log says why.",
   "deepcharter.start.failed.blocked": "Later start: something built is in the way of the shafts at %s. Clear it yourself, or start in another world.",
