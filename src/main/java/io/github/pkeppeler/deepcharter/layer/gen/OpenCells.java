@@ -16,13 +16,17 @@ import org.jspecify.annotations.Nullable;
  */
 public abstract sealed class OpenCells {
     /**
-     * From how many seals per row of the band the map is the cheaper way. The map's cost is the rows it reads and hardly
-     * the seals, the other's is the seals alone. Measured on whole bands (#2563): layer 4, at about 3 seals a row, took
-     * 1.5 ms a chunk with the map and 0.9 ms without; layer 5, at about 14, took 1.5 ms with it and 2.5 ms without.
+     * From how many seals per row of the band the map is the cheaper way. The map's cost is the rows it reads and
+     * hardly the seals, the other's is the seals alone. Measured on whole bands (#2563): layer 4, at about 3 seals a
+     * row, took 1.5 ms a chunk with the map and 0.9 ms without; layer 5, at about 14, took 1.5 ms with it and 2.5 ms
+     * without.
      */
     private static final int MAP_FROM_SEALS_PER_ROW = 8;
 
-    /** Whether an open cell lies within {@code distance} blocks of chunk cell {@code x}, {@code y}, {@code z} along an axis. */
+    /**
+     * Whether an open cell lies within {@code distance} blocks of chunk cell {@code x}, {@code y}, {@code z} along an
+     * axis.
+     */
     public abstract boolean near(int x, int y, int z, int distance);
 
     /** The cheaper way to ask once for each of {@code seals} blocks of the rows {@code low} to {@code high}. */
@@ -79,11 +83,11 @@ public abstract sealed class OpenCells {
     }
 
     /**
-     * Which cells around a chunk's band are open, read once before the chunk is lined: the chunk's columns and {@code reach} columns of
-     * its neighbours, from {@code reach} rows below the band to {@code reach} rows above it. A cell outside the level is closed: only a
-     * level cut to a band's rows (the cost test's windows, ADR 0086) reads past its edge, and the campaign world it is cut from has
-     * rock there, never a cavern. Lining never opens or closes a cell (neither the lining nor the rock is open), so the cells read before
-     * it are the cells it would see.
+     * Which cells around a chunk's band are open, read once before the chunk is lined: the chunk's columns and
+     * {@code reach} columns of its neighbours, from {@code reach} rows below the band to {@code reach} rows above it.
+     * A cell outside the level is closed: only a level cut to a band's rows (the cost test's windows, ADR 0086) reads
+     * past its edge, and the campaign world it is cut from has rock there, never a cavern. Lining never opens or
+     * closes a cell (neither the lining nor the rock is open), so the cells read before it are the cells it would see.
      */
     private static final class Mapped extends OpenCells {
         private final int reach;
@@ -115,7 +119,10 @@ public abstract sealed class OpenCells {
             return cells;
         }
 
-        /** Reads the cells of {@code source}, whose first column is {@code offsetX}, {@code offsetZ} from the home chunk's. */
+        /**
+         * Reads the cells of {@code source}, whose first column is {@code offsetX}, {@code offsetZ} from the home
+         * chunk's.
+         */
         private void readFrom(ChunkAccess source, int offsetX, int offsetZ) {
             int fromX = Math.max(-reach, offsetX);
             int toX = Math.min(15 + reach, offsetX + 15);
@@ -158,7 +165,10 @@ public abstract sealed class OpenCells {
             }
         }
 
-        /** {@link AirFaceLiningFeature#isOpen}, remembering the last state that is not air: most cells read are air or the same rock. */
+        /**
+         * {@link AirFaceLiningFeature#isOpen}, remembering the last state that is not air: most cells read are air or
+         * the same rock.
+         */
         private boolean isOpenCached(BlockState state) {
             if (state.isAir()) {
                 return true;
