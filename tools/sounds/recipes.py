@@ -1919,7 +1919,7 @@ def lining_tick():
     _place(out, 0.0, _stone(rng, 620, 0.016), 0.9)
     _place(out, 0.0, _thump(rng, dsp.seconds(0.12), 210, 0.02), 0.5)
     _place(out, 0.17, _stone(rng, 880, 0.01), 0.35)
-    return _cue(out, 0.12, 0.1, level=0.42)
+    return _cue(out, 0.12, 0.1, level=0.5)
 
 
 def lining_creak():
@@ -1930,7 +1930,7 @@ def lining_creak():
     count = len(out)
     growl = dsp.fade(dsp.filt(dsp.noise(rng, count), "lp", 130, 1.0), 0.4, 0.4)
     _place(out, 0.0, growl, 1.6)
-    return _cue(out, 0.25, 0.12, level=0.62)
+    return _cue(out, 0.25, 0.12, level=0.58)
 
 
 def lining_spit():

@@ -5094,6 +5094,8 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks. Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. The brick is never deleted.
 
+**What tells it.** The hairline is pale and ticks. The crack glows by itself and the wall creaks, and the readout says `LINING CRACKS: RE-LINE (R)`, or `NO BRICK: MOVE OFF` with none aboard. Each rider reads once why it cracks and both ways out. A rider with no gauges and a person on foot within 8 blocks read it on the action bar. A spit is drops of lava from the crack and a hiss of its own, with HULL BURNING as in lava. It is no block of lava, so it lights nothing and what lies there is safe.
+
 **The ladder.**
 1. **By hand.** The lining key takes the cracked brick first: one brick, 0.4 s. On foot, use a slag brick on it. Drilling on is an answer too.
 2. **The liner** lays cracked bricks again with its next ring, so a pod that keeps sinking need not stop. Liner 2 fuses what it lays, and fused brick strains at half the rate for everyone who uses the shaft.

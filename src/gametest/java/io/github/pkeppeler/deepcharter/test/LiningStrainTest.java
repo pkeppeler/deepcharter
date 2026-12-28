@@ -31,6 +31,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
@@ -410,7 +412,7 @@ public class LiningStrainTest {
                 });
     }
 
-    /** A person on foot in a spit is burned once and not set alight, and can lay the brick again by hand. */
+    /** A person on foot is told, is burned once by a spit and not set alight, and can lay the brick again by hand. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aPersonOnFootIsBurnedOnceASpitAndCanRelineByHand(GameTestHelper helper) {
         MockPlayer mate = MockPlayers.join(helper, "strain-mate");
@@ -434,6 +436,17 @@ public class LiningStrainTest {
                         burnedAt[0] = tick;
                     }
                     if (burnedAt[0] > 0 && tick == burnedAt[0] + TUNING.spitTicks()) {
+                        expect(
+                                helper,
+                                said(mate.actionBarMessages(), "deepcharter.pod.lining.crack_foot"),
+                                "the person on foot was told %s",
+                                mate.actionBarMessages());
+                        expect(
+                                helper,
+                                said(bore.pilot().chatMessages(), "deepcharter.pod.lining.first_crack")
+                                        && !said(bore.pilot().chatMessages(), "deepcharter.layer.first_lava_burn"),
+                                "the pilot was told %s",
+                                bore.pilot().chatMessages());
                         expect(helper, lost <= TUNING.spitDamage(), "one spit took %s health", lost);
                         expect(helper, mate.player().getRemainingFireTicks() <= 0, "the person is alight");
                         ItemStack bricks = new ItemStack(SlagBrick.item(), 2);
@@ -444,6 +457,12 @@ public class LiningStrainTest {
                         finish(helper, bore);
                     }
                 });
+    }
+
+    private static boolean said(List<Component> lines, String key) {
+        return lines.stream()
+                .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals(key));
     }
 
     private static void useOn(MockPlayer person, BlockPos brick) {
