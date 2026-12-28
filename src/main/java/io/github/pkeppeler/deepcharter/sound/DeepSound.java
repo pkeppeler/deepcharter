@@ -66,6 +66,10 @@ public enum DeepSound {
     POD_LINING_PLACE("pod.lining_place"),
     /** The brick press closing on a brick (#2508). */
     POD_BRICK_PRESS("pod.brick_press"),
+    /** A lining that holds lava back (#715): a brick's hairline, the crack opening, and each spit of lava. */
+    POD_LINING_TICK("pod.lining_tick"),
+    POD_LINING_CREAK("pod.lining_creak"),
+    POD_LINING_SPIT("pod.lining_spit"),
     POD_GLAZE_BURN("pod.glaze_burn"),
     POD_COOLANT_QUENCH("pod.coolant_quench"),
     POD_SEEP_HISS("pod.seep_hiss"),

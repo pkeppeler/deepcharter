@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -55,11 +56,19 @@ public final class BlockReadouts {
     }
 
     private final List<HintProvider> hints = new CopyOnWriteArrayList<>();
+    private final Map<Block, Function<BlockState, Component>> names = new ConcurrentHashMap<>();
     private final Map<Block, Block> disguises = new ConcurrentHashMap<>();
 
     /** Adds a hint provider, behind every provider added before it. */
     public void addHint(HintProvider provider) {
         hints.add(provider);
+    }
+
+    /** Makes {@code block} read by the name that {@code name} gives its state, for states that differ to the eye. */
+    public void name(Block block, Function<BlockState, Component> name) {
+        if (names.putIfAbsent(block, name) != null) {
+            throw new IllegalStateException(block + " already has a name for each state");
+        }
     }
 
     /** Makes {@code real} read as {@code shownAs}: its name and its hint are those of the block it is drawn as. */
@@ -96,6 +105,10 @@ public final class BlockReadouts {
         Optional<Component> hint = hints.stream()
                 .flatMap(provider -> provider.hint(shownState, level, pos, viewer).stream())
                 .findFirst();
-        return Optional.of(new Readout(shownState.getBlock().getName(), hint));
+        return Optional.of(new Readout(
+                names.getOrDefault(
+                                shownState.getBlock(), named -> named.getBlock().getName())
+                        .apply(shownState),
+                hint));
     }
 }

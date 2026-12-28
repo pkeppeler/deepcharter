@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
@@ -37,6 +38,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -291,6 +293,8 @@ public class PodScreenClientTest implements FabricClientGameTest {
         require(
                 context.computeOnClient(client -> screen.getMenu().getCarried().is(part)),
                 "a thumb let go off the content should leave the cursor its part, it holds " + carried);
+        forgetsAPressAnotherScreenTook(context, screen, part);
+        endsADragOverAResize(context, screen, part);
         SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.AIR));
         upTheBar(context, screen);
 
@@ -328,6 +332,47 @@ public class PodScreenClientTest implements FabricClientGameTest {
         ClientCursor.moveTo(context, bar[0], bar[2]);
         ClientCursor.moveTo(context, 2, bar[2]);
         RealInput.release(context, InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    /** A press is over once another screen takes its release, so the bar's next press is judged on its own. */
+    private static void forgetsAPressAnotherScreenTook(ClientGameTestContext context, PodScreen screen, Item part) {
+        int left = ContainerScreenFields.intField(screen, "leftPos");
+        int top = ContainerScreenFields.intField(screen, "topPos");
+        ClientCursor.moveTo(context, left + 1, top + 1);
+        RealInput.press(context, InputConstants.MOUSE_BUTTON_LEFT);
+        context.setScreen(() -> new Screen(Component.empty()) {});
+        context.waitTicks(1);
+        RealInput.release(context, InputConstants.MOUSE_BUTTON_LEFT);
+        context.setScreen(() -> screen);
+        context.waitTicks(1);
+        dragsTheBarOffTheScreen(context, screen);
+        require(
+                context.computeOnClient(client -> screen.getMenu().getCarried().is(part)),
+                "a thumb let go off the content after a press another screen took should leave the cursor its part");
+    }
+
+    /** A resize lays the screen out again while a button is down, and its release still ends the drag. */
+    private static void endsADragOverAResize(ClientGameTestContext context, PodScreen screen, Item part) {
+        Slot slot = SlotClicks.inventorySlot(context, screen, Items.AIR);
+        int[] window = context.computeOnClient(client -> new int[] {
+            client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight()
+        });
+        SlotClicks.hover(context, screen, slot);
+        RealInput.press(context, InputConstants.MOUSE_BUTTON_LEFT);
+        context.getInput().resizeWindow(window[0] + 8, window[1] + 8);
+        ClientWait.until(
+                context, "the wider window", client -> client.getWindow().getScreenWidth() == window[0] + 8);
+        SlotClicks.hover(context, screen, slot);
+        RealInput.release(context, InputConstants.MOUSE_BUTTON_LEFT);
+        ClientWait.until(
+                context,
+                "the part put down by the release",
+                client -> screen.getMenu().getCarried().isEmpty()
+                        && slot.getItem().is(part));
+        context.getInput().resizeWindow(window[0], window[1]);
+        ClientWait.until(
+                context, "the window as it was", client -> client.getWindow().getScreenWidth() == window[0]);
+        SlotClicks.click(context, screen, slot);
     }
 
     private static void upTheBar(ClientGameTestContext context, PodScreen screen) {
