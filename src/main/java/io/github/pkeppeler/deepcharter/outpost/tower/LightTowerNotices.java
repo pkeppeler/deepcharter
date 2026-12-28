@@ -4,13 +4,10 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,8 +16,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * What the light towers tell (#2736). Towers lit together run low and go dark on one tick, so each only reports here,
- * and at the end of the tick a person gets one line for all the towers near them, with how many, and one sound, at the
- * nearest of them. A tower that went dark has the sound before one that runs low.
+ * and at the end of the tick a person gets one line for all the towers near them, with how many. One sound plays for
+ * them, at the nearest, and a tower that went dark has it before one that runs low.
  */
 public final class LightTowerNotices {
     /** A tower's warning of this tick: dark, or with {@code minutes} of fuel left. */
@@ -28,7 +25,17 @@ public final class LightTowerNotices {
         double distanceSqr(ServerPlayer player) {
             return player.position().distanceToSqr(Vec3.atCenterOf(lamp));
         }
+
+        /** Whether {@code player} hears this warning's sound: 16 blocks, times a volume over 1. */
+        boolean heardBy(ServerPlayer player) {
+            double carries = 16 * Math.max(1f, out ? OUT_VOLUME : LOW_VOLUME);
+            return level == player.level() && distanceSqr(player) <= carries * carries;
+        }
     }
+
+    private static final float OUT_VOLUME = 0.8f;
+    /** Over 1 it plays no louder: it is sent to 16 blocks times this and fades to nothing there, past the light's edge. */
+    private static final float LOW_VOLUME = 3f;
 
     private static final List<Notice> PENDING = new ArrayList<>();
 
@@ -51,6 +58,7 @@ public final class LightTowerNotices {
         if (PENDING.isEmpty()) {
             return;
         }
+        List<Notice> sounded = new ArrayList<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             List<Notice> near = PENDING.stream()
                     .filter(notice -> notice.level() == player.level()
@@ -60,11 +68,16 @@ public final class LightTowerNotices {
             if (near.isEmpty()) {
                 continue;
             }
-            Optional<Notice> dark = near.stream().filter(Notice::out).findFirst();
-            sound(player, dark.orElse(near.getFirst()));
+            Notice first = near.stream().filter(Notice::out).findFirst().orElse(near.getFirst());
+            // One that plays for somebody else and is heard here too, and says as much, is this person's sound.
+            if (first.heardBy(player)
+                    && sounded.stream().noneMatch(played -> played.heardBy(player) && (played.out() || !first.out()))) {
+                sounded.add(first);
+                sound(first);
+            }
             // action-bar: message.deepcharter.light_tower.out message.deepcharter.light_tower.low
-            // message.deepcharter.light_tower.out_many message.deepcharter.light_tower.low_many
-            // message.deepcharter.light_tower.out_and_low
+            // action-bar: message.deepcharter.light_tower.out_many message.deepcharter.light_tower.low_many
+            // action-bar: message.deepcharter.light_tower.out_and_low
             player.sendOverlayMessage(line(near));
         }
         PENDING.clear();
@@ -88,24 +101,13 @@ public final class LightTowerNotices {
                 : Component.translatable("message.deepcharter.light_tower.low_many", low, minutes);
     }
 
-    private static void sound(ServerPlayer player, Notice notice) {
-        DeepSound sound = notice.out() ? DeepSound.LIGHT_OUT : DeepSound.LIGHT_LOW;
-        Vec3 at = Vec3.atCenterOf(notice.lamp());
-        // Over 1 it plays no louder: the low warning is sent to 16 blocks times its volume, past the light's edge.
-        float volume = notice.out() ? 0.8f : 3f;
-        double carries = 16 * Math.max(1f, volume);
-        if (notice.distanceSqr(player) > carries * carries) {
-            return;
+    private static void sound(Notice notice) {
+        if (notice.out()) {
+            notice.level()
+                    .playSound(null, notice.lamp(), DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, OUT_VOLUME, 0.6f);
+        } else {
+            notice.level()
+                    .playSound(null, notice.lamp(), DeepSound.LIGHT_LOW.event(), SoundSource.BLOCKS, LOW_VOLUME, 1f);
         }
-        // sound-events: LIGHT_OUT LIGHT_LOW
-        player.connection.send(new ClientboundSoundPacket(
-                BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound.event()),
-                SoundSource.BLOCKS,
-                at.x,
-                at.y,
-                at.z,
-                volume,
-                notice.out() ? 0.6f : 1f,
-                player.getRandom().nextLong()));
     }
 }
