@@ -1,0 +1,188 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
+
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSteeringTuning;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Evidence scenario "pod-over-shaft" (#2694): seen from the side, a Mole drives forward over a shaft of its own size,
+ * backs over it, stops on it, and goes down it when its pilot holds sprint alone. The pod as the client draws it stays
+ * level through every crossing.
+ */
+public class PodOverShaftScenario extends EvidenceScenario {
+    private static final int X = 26000;
+    private static final int Z = 27000;
+    private static final int FLOOR_Y = LIVE_GAUGES_FLOOR_Y;
+    private static final int HALF = 10;
+    private static final int HEIGHT = 8;
+    private static final int DEPTH = 5;
+    private static final int TICKS_PER_FRAME = 2;
+    private static final float SOUTH = 0f;
+    /** Blocks from the shaft's middle to where a crossing begins and ends. */
+    private static final double RUN = 5;
+
+    private static final Vec3 START = new Vec3(X, FLOOR_Y, Z - RUN);
+
+    @Override
+    protected String name() {
+        return "pod-over-shaft";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            awaitWorld(context);
+            Vec3 feet = new Vec3(X + 7.5, FLOOR_Y + 3.5, Z - 1.5);
+            singleplayer.getServer().runOnServer(server -> {
+                ServerLevel one = TestLayers.level(server, 1);
+                carve(one);
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SPECTATOR);
+                player.teleportTo(one, feet.x, feet.y, feet.z, Set.of(), 90f, 35f, true);
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
+            ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, HALF);
+            for (int dz : new int[] {-HALF, 0, HALF}) {
+                ClientWait.entityTicking(
+                        context,
+                        singleplayer.getServer(),
+                        server -> TestLayers.level(server, 1),
+                        new BlockPos(X, FLOOR_Y, Z + dz));
+            }
+            int podId = singleplayer.getServer().computeOnServer(server -> {
+                ServerLevel one = TestLayers.level(server, 1);
+                PodEntity pod = TestEntities.create(PodRegistry.POD, one);
+                pod.setPos(START);
+                pod.setYRot(SOUTH);
+                one.addFreshEntity(pod);
+                return pod.getId();
+            });
+            MockPlayer pilot = singleplayer.getServer().computeOnServer(server -> {
+                ServerLevel one = TestLayers.level(server, 1);
+                MockPlayer rider = MockPlayers.join(server, "Pilot", one, START, SOUTH);
+                if (!rider.player().startRiding(podOnServer(server, podId))) {
+                    throw new AssertionError("the pilot could not board the pod");
+                }
+                return rider;
+            });
+            try {
+                setHudHidden(context, true);
+                context.waitTicks(40);
+                double reverse = PodLegs.CRUISE * PodSteeringTuning.DEFAULT.reverseShare();
+                cross(context, singleplayer, pilot, podId, FORWARD, PodLegs.ticks(2 * RUN), "forward");
+                cross(context, singleplayer, pilot, podId, BACK, PodLegs.ticks(2 * RUN, reverse), "reverse");
+                cross(context, singleplayer, pilot, podId, FORWARD, PodLegs.ticks(RUN), "stops");
+                down(context, singleplayer, pilot, podId);
+            } finally {
+                // Off the seat first: a player who leaves the game takes the vehicle they ride with them.
+                singleplayer.getServer().runOnServer(server -> {
+                    pilot.player().stopRiding();
+                    pilot.leave();
+                });
+                setHudHidden(context, false);
+            }
+        }
+    }
+
+    /** Drives the pod for {@code ticks} with {@code keys}; it must stay level all the way, on the client too. */
+    private void cross(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            MockPlayer pilot,
+            int podId,
+            Input keys,
+            int ticks,
+            String what) {
+        singleplayer.getServer().runOnServer(server -> pilot.setInput(keys));
+        for (int tick = 0; tick < ticks; tick += TICKS_PER_FRAME) {
+            context.waitTicks(TICKS_PER_FRAME);
+            frame(context);
+            if (tick >= ticks / 2 && tick < ticks / 2 + TICKS_PER_FRAME) {
+                screenshot(context, "pod-over-shaft-" + what);
+            }
+            requireLevel(context, podId, what);
+        }
+        singleplayer.getServer().runOnServer(server -> pilot.releaseInput());
+        for (int i = 0; i < 6; i++) {
+            context.waitTicks(TICKS_PER_FRAME);
+            frame(context);
+            requireLevel(context, podId, what);
+        }
+        if (what.equals("stops")) {
+            screenshot(context, "pod-over-shaft-at-rest");
+        }
+    }
+
+    private static void requireLevel(ClientGameTestContext context, int podId, String what) {
+        double y = clientEntity(context, podId, PodEntity.class).getY();
+        if (Math.abs(y - FLOOR_Y) > 1e-3) {
+            throw new AssertionError("the pod should roll over the shaft (" + what + "), the client draws it at y " + y
+                    + ", the floor is at " + FLOOR_Y);
+        }
+    }
+
+    private void down(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, MockPlayer pilot, int podId) {
+        singleplayer.getServer().runOnServer(server -> pilot.setInput(SPRINT));
+        for (int i = 0; i < 20; i++) {
+            context.waitTicks(1);
+            frame(context);
+            if (i == 8) {
+                screenshot(context, "pod-over-shaft-goes-down");
+            }
+        }
+        singleplayer.getServer().runOnServer(server -> pilot.releaseInput());
+        double y = singleplayer.getServer().computeOnServer(server -> podOnServer(server, podId)
+                .getY());
+        if (y > FLOOR_Y - DEPTH + 1e-3) {
+            throw new AssertionError("sprint should take the pod down the shaft, it is at y " + y);
+        }
+        for (int i = 0; i < 6; i++) {
+            context.waitTicks(TICKS_PER_FRAME);
+            frame(context);
+        }
+    }
+
+    /** A lit stone room with a 2 x 2 shaft in the middle of its floor, its rim in a paler stone. */
+    private static void carve(ServerLevel one) {
+        fill(one, X - HALF, X + HALF, FLOOR_Y - DEPTH - 2, FLOOR_Y - 1, Z - HALF, Z + HALF, Blocks.STONE);
+        fill(one, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + HEIGHT, Z - HALF, Z + HALF, Blocks.AIR);
+        fill(one, X - 2, X + 1, FLOOR_Y - 1, FLOOR_Y - 1, Z - 2, Z + 1, Blocks.POLISHED_DIORITE);
+        fill(one, X - 1, X, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - 1, Z, Blocks.AIR);
+        for (int dx = -HALF + 2; dx < HALF; dx += 4) {
+            for (int dz = -HALF + 2; dz < HALF; dz += 4) {
+                one.setBlock(
+                        new BlockPos(X + dx, FLOOR_Y + HEIGHT - 1, Z + dz),
+                        Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15),
+                        3);
+            }
+        }
+    }
+
+    private static void fill(ServerLevel one, int x1, int x2, int y1, int y2, int z1, int z2, Block block) {
+        RoomCarver.carve(one, new BlockPos(x1, y1, z1), new BlockPos(x2, y2, z2), block.defaultBlockState());
+    }
+}
