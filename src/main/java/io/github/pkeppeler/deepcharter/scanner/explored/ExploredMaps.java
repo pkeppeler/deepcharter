@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -155,7 +154,8 @@ public final class ExploredMaps {
      *
      * @param seen the cubes they have seen anything of
      * @param been those of them that they or their pod have been in, or dug in
-     * @param at   the very blocks, as {@link BlockPos#asLong}
+     * @param at   the very blocks, as {@link BlockPos#asLong}: a million of them in a large map, so a set of longs that
+     *             boxes none, handed over as it is
      */
     public record Trail(Set<Long> seen, Set<Long> been, Set<Long> at) {
         /** Of one who has no map, or one that cannot be read, which says nothing. */
@@ -164,8 +164,6 @@ public final class ExploredMaps {
         public Trail {
             seen = Set.copyOf(seen);
             been = Set.copyOf(been);
-            // Not copied: it may be a hall full of blocks.
-            at = Collections.unmodifiableSet(at);
         }
     }
 

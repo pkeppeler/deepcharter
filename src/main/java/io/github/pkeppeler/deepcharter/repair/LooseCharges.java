@@ -36,14 +36,6 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  */
 public final class LooseCharges {
-    /** What was thrown, fired or dropped has come down at {@code at}. Server thread. */
-    public static final Event<Landed> LANDED =
-            EventFactory.createArrayBacked(Landed.class, listeners -> (level, at) -> {
-                for (Landed listener : listeners) {
-                    listener.onLanded(level, at);
-                }
-            });
-
     /**
      * A person on foot uses an explosive: asked before it is set on a block. The first that does anything with it
      * decides.
@@ -57,11 +49,6 @@ public final class LooseCharges {
         }
         return InHand.Does.NOTHING;
     });
-
-    @FunctionalInterface
-    public interface Landed {
-        void onLanded(ServerLevel level, Vec3 at);
-    }
 
     /** What else a charge in the hand can be set on than a block. */
     @FunctionalInterface

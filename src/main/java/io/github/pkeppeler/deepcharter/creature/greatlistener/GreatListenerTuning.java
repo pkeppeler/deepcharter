@@ -59,6 +59,7 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
      * How noise brings its legs down, and what they do. Times are ticks.
      *
      * @param arenaBlocks how far from its middle a noise, a pod or a person is part of the fight: it never follows
+     * @param emptyTicks  with nobody there after which it warns whoever comes back before it does anything
      * @param wakeBlocks  how far off a drill in crystal or a charge wakes it, once for each charter
      * @param warnTicks   from waking to the first leg: the warning, in which it does nothing
      * @param downTicks   from the first noise until all four stand
@@ -74,6 +75,7 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
     public record Legs(
             double arenaBlocks,
             double wakeBlocks,
+            int emptyTicks,
             int warnTicks,
             int downTicks,
             int quietTicks,
@@ -84,7 +86,7 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
             int shutTicks,
             double shutBlocks,
             double engineSpeed) {
-        static final Legs DEFAULT = new Legs(24, 48, 200, 60, 200, 1500, 2.5, 2, 60, 80, 12, 0.03);
+        static final Legs DEFAULT = new Legs(24, 48, 200, 200, 60, 200, 1500, 2.5, 2, 60, 80, 12, 0.03);
     }
 
     /**
@@ -112,7 +114,7 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
             double rimBlocks,
             int most,
             int decoy) {
-        static final Strike DEFAULT = new Strike(60, 80, 4, 0.1f, 8, 0.5, 8, 7, 3, 3);
+        static final Strike DEFAULT = new Strike(60, 80, 4, 0.1f, 8, 0.5, 8, 7, 3, 4);
     }
 
     /**
@@ -123,6 +125,8 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
      * @param morePerson for each person on foot past the first
      * @param mostPeople who count at the most
      * @param mostBlows  however many there are
+     * @param rounds     of strikes in a whole fight: each blow but the last shuts every node for its share of them, so
+     *                   that a fight is as long for a large crew as for one
      * @param countTicks for which a pod or a person counts after they were last there
      * @param sleepTicks with nobody there after which it sleeps
      * @param stunTicks  that a sonar burst holds it
@@ -134,11 +138,17 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
             int morePerson,
             int mostPeople,
             int mostBlows,
+            int rounds,
             int countTicks,
             int sleepTicks,
             int stunTicks,
             int leaveTicks) {
-        static final Will DEFAULT = new Will(4, 2, 1, 8, 12, 1200, 1200, 100, 100);
+        static final Will DEFAULT = new Will(4, 2, 1, 8, 12, 12, 1200, 1200, 100, 100);
+
+        /** The rounds of strikes for which every node stays shut after one of {@code whole} blows. */
+        public int shutFor(int whole) {
+            return Math.ceilDiv(rounds, whole - 1);
+        }
 
         /** The blows that {@code pods} pods and {@code people} on foot need. */
         public int whole(int pods, int people) {

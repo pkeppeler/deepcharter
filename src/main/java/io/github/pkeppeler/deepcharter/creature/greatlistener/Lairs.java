@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.Registries;
@@ -32,6 +34,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -95,6 +98,11 @@ public final class Lairs {
 
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> CHOICES.clear());
+        // Even one who came and went between two looks.
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> CHOICES.values()
+                .forEach(choice -> choice.unread.add(handler.getPlayer().getUUID())));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                LairData.lair(server).ifPresent(lair -> standUp(handler.getPlayer(), lair)));
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
             if (level.getServer().getTickCount()
                             % GreatListenerTuning.DEFAULT.lair().lookTicks()
@@ -138,6 +146,24 @@ public final class Lairs {
         }
     }
 
+    /**
+     * Whoever left the game on low ground in the hall, before its floor was laid there, comes back standing on it: the
+     * game itself pushes nobody up out of a block, and they would choke. Their pod comes up with them.
+     */
+    // test-seam: a test has a lair of its own, which is no world's
+    public static void standUp(ServerPlayer player, LairData.Lair lair) {
+        Entity body = player.getRootVehicle();
+        BlockPos middle = lair.middle().pos();
+        if (player.level().dimension().equals(lair.middle().dimension())
+                && Math.hypot(body.getX() - middle.getX() - 0.5, body.getZ() - middle.getZ() - 0.5)
+                        <= GreatListenerTuning.DEFAULT.lair().radius() + 1
+                && body.getY() < middle.getY()
+                && body.getY() >= middle.getY() - 2
+                && !player.level().noBlockCollision(body, body.getBoundingBox())) {
+            body.teleportTo(body.getX(), middle.getY(), body.getZ());
+        }
+    }
+
     /** A clearing, by its low corner chunk, and the lair it makes. */
     private record Found(ChunkPos corner, LairGround.Plan plan) {}
 
@@ -157,7 +183,7 @@ public final class Lairs {
 
         private final Set<Long> been = new HashSet<>();
         /** The very blocks that those who are offline have been in, or dug. */
-        private final Set<Long> visited = new HashSet<>();
+        private final Set<Long> visited = new LongOpenHashSet();
 
         private Set<UUID> online = Set.of();
         private Asks asks = Asks.UNSEEN;
@@ -207,7 +233,8 @@ public final class Lairs {
         /**
          * Whether anybody has been right under a cell that would be laid, whatever is asked: by a shaft that they dug,
          * or a well that they fell or flew through. It may be their way home, and a pod climbs through open space
-         * alone. The floor's own row does not count, for whoever walks in the hall marks that.
+         * alone. Whoever has only walked in the hall on ground two rows under the floor or more bars it too, and for
+         * good: a hall that nobody has walked is worth going further for. The floor's own row does not count.
          */
         private boolean isPassed(LairGround.Plan plan) {
             Set<Long> under = new HashSet<>();

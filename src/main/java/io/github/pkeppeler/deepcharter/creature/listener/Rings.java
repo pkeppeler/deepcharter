@@ -204,11 +204,20 @@ public final class Rings {
                 || RINGING.stream().anyMatch(ringing -> !ringing.rings(level).isEmpty());
     }
 
+    /** Everything that rings in {@code level} now, but for the decoys, which are {@link DrawSources}'. */
+    public static List<Ring> live(ServerLevel level) {
+        List<Ring> rings = new ArrayList<>(LIVE.getOrDefault(level.dimension(), List.of()));
+        RINGING.forEach(ringing -> rings.addAll(ringing.rings(level)));
+        long now = level.getGameTime();
+        rings.removeIf(ring -> ring.until() <= now);
+        return rings;
+    }
+
     /**
      * What one that stands at {@code from} would go to, by distance alone: the nearest decoy whose pull reaches it
      * ({@link DrawSources#noiseTarget}), else the nearest ring, heard {@code times} as far as it says.
      */
-    public static Optional<Ring> heard(ServerLevel level, Vec3 from, double times) {
+    static Optional<Ring> heard(ServerLevel level, Vec3 from, double times) {
         long now = level.getGameTime();
         Vec3 decoy = DrawSources.noiseTarget(level, from, from);
         if (decoy != from) {
@@ -217,12 +226,10 @@ public final class Rings {
         double most = ListenerTuning.DEFAULT.ringing().most();
         Ring nearest = null;
         double best = Double.MAX_VALUE;
-        List<Ring> rings = new ArrayList<>(LIVE.getOrDefault(level.dimension(), List.of()));
-        RINGING.forEach(ringing -> rings.addAll(ringing.rings(level)));
-        for (Ring ring : rings) {
+        for (Ring ring : live(level)) {
             double away = ring.at().distanceToSqr(from);
             double reach = Math.min(most, ring.radius() * times);
-            if (ring.until() > now && away <= reach * reach && away < best) {
+            if (away <= reach * reach && away < best) {
                 best = away;
                 nearest = ring;
             }

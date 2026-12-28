@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerTuning;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.Lairs;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -90,6 +91,7 @@ public class GreatListenerLairTest {
     private static final int SHAFT_CELL = 210;
     private static final int CHOSEN_CELL = 126;
     private static final int BORED_CELL = 234;
+    private static final int WAITED_CELL = 270;
 
     /** Four feet and the Nervium stand on one piece of ground a person walks, over no well; and no rock is cut. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
@@ -198,7 +200,8 @@ public class GreatListenerLairTest {
 
     /**
      * A way that somebody has gone under its floor is never shut, whatever its shape, though they have long left: it is
-     * in their map's file. One who was only in the hall, or only saw it, keeps it for a while.
+     * in their map's file. One who walked on low ground in the hall bars it
+     * for good too. One who was only over the ground there, or only saw it, keeps it for a while.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aWayUnderItsFloorIsNeverShut(GameTestHelper helper) throws IOException {
@@ -220,11 +223,25 @@ public class GreatListenerLairTest {
                     .orElseThrow(() -> failure(helper, "the clearing at %s makes no lair", corner))
                     .middle()
                     .pos();
+            List<BlockPos> laid = BlockPos.betweenClosedStream(
+                            middle.offset(-RADIUS, -1, -RADIUS), middle.offset(RADIUS, -1, RADIUS))
+                    .map(BlockPos::immutable)
+                    .filter(at -> !Objects.equals(level.getBlockState(at), before.get(at)))
+                    .toList();
             putBack(level, before);
+            BlockPos low = laid.stream()
+                    .map(at -> at.below(2))
+                    .filter(at -> isOpen(level, level.getBlockState(at), at)
+                            && isOpen(level, level.getBlockState(at.above()), at.above())
+                            && !isOpen(level, level.getBlockState(at.below()), at.below()))
+                    .findFirst()
+                    .orElseThrow(() -> failure(helper, "no low ground under the floor at %s", middle));
             crew.player().setGameMode(GameType.SURVIVAL);
             // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
             crew.teleportTo(level, Vec3.atCenterOf(rockOver(helper, level, middle)), 0f, 0f);
             pasts.addAll(pasts(middle));
+            List<BlockPos> stood = List.of(low, low.above());
+            pasts.addFirst(new Past("a walk on low ground", List.of(), stood, List.of(), Past.NEVER));
         });
         TestTicks.each(helper, () -> {
             if (pasts.isEmpty()) {
@@ -335,9 +352,12 @@ public class GreatListenerLairTest {
         Lairs.Choice choice = new Lairs.Choice(level);
         AtomicReference<Vec3> there = new AtomicReference<>();
         boolean[] done = new boolean[1];
+        int[] ticks = new int[2];
         whenAllIsThere(helper, CHOSEN_CELL, any -> {
             Vec3 hidden = Vec3.atCenterOf(rockOver(helper, level, middle));
             crew.player().setGameMode(GameType.SURVIVAL);
+            // It waits in there for longer than a suit lasts.
+            crew.player().setPermanentlyInvulnerable(true);
             // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
             crew.teleportTo(level, hidden, 0f, 0f);
             there.set(hidden);
@@ -349,7 +369,15 @@ public class GreatListenerLairTest {
                     || done[0]
                     || ExploredMaps.readable(level.getServer(), crew.player().getUUID())
                             .isEmpty()
-                    || !choice.look(all).equals(Optional.of(corner))) {
+                    || (ticks[1] == 0 && ++ticks[0] > 0 && !choice.look(all).equals(Optional.of(corner)))) {
+                return;
+            }
+            // The world's own choice looks once in a while: long enough for it to have read as many maps, and to lay.
+            if (++ticks[1] < (ticks[0] + 5) * GreatListenerTuning.DEFAULT.lair().lookTicks()) {
+                return;
+            }
+            // Somebody who leaves in this very tick has their map read first, and no look answers meanwhile.
+            if (!choice.look(all).equals(Optional.of(corner))) {
                 return;
             }
             done[0] = true;
@@ -558,6 +586,86 @@ public class GreatListenerLairTest {
                 trail);
     }
 
+    /**
+     * A clearing that is only in somebody's sight is waited for, however long they look: less is not asked meanwhile,
+     * or the crew would get its lair in the hall next to it, which somebody has explored.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aClearingInSightIsWaitedFor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos explored = corner(level, WAITED_CELL, WAITED_CELL);
+        ChunkPos seen = corner(level, WAITED_CELL + 6, WAITED_CELL);
+        MockPlayer crew = MockPlayers.join(helper, "LairWaits");
+        MockPlayer watcher = MockPlayers.join(helper, "LairStares");
+        List<ServerPlayer> all = List.of(crew.player());
+        Lairs.Choice choice = new Lairs.Choice(level);
+        boolean[] there = new boolean[2];
+        whenAllIsThere(helper, explored, any -> there[0] = true);
+        whenAllIsThere(helper, seen, any -> there[1] = true);
+        boolean[] ready = new boolean[1];
+        TestTicks.each(helper, () -> {
+            if (!there[0]
+                    || !there[1]
+                    || ExploredMaps.readable(level.getServer(), crew.player().getUUID())
+                            .isEmpty()) {
+                return;
+            }
+            BlockPos middle =
+                    new BlockPos(explored.getMinBlockX() + 16, middleRow(level), explored.getMinBlockZ() + 16);
+            BlockPos other = new BlockPos(seen.getMinBlockX() + 16, middleRow(level), seen.getMinBlockZ() + 16);
+            if (!ready[0]) {
+                ready[0] = true;
+                crew.player().setGameMode(GameType.SURVIVAL);
+                watcher.player().setGameMode(GameType.SURVIVAL);
+                // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
+                crew.teleportTo(level, Vec3.atCenterOf(rockOver(helper, level, middle)), 0f, 0f);
+                // In the rows that the lair would fill.
+                ExploredProbe.dug(crew.player(), List.of(middle.atY(halls(level).low() + 20)));
+            }
+            // All in one tick, or the watcher's own map would know the hall.
+            Vec3 home = watcher.player().position();
+            ServerLevel from = watcher.player().level();
+            // arrived-ok: as above
+            watcher.teleportTo(level, Vec3.atCenterOf(other), 0f, 0f);
+            for (int look = 0; look < 200; look++) {
+                expect(helper, choice.look(all).isEmpty(), "it takes the explored one while the other is in sight");
+            }
+            watcher.teleportTo(from, home, 0f, 0f);
+            Optional<ChunkPos> chosen = choice.look(all);
+            // Until the maps of all who have played are read there is no answer.
+            if (chosen.isPresent()) {
+                expect(helper, chosen.equals(Optional.of(seen)), "then it takes that one, not %s", chosen);
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Whoever left the game on low ground in the hall comes back on the floor, and not in it. */
+    @GameTest
+    public void whoLeftOnLowGroundComesBackOnTheFloor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = helper.absolutePos(new BlockPos(2, 3, 2));
+        BlockPos.betweenClosed(middle.offset(-1, -1, -1), middle.offset(1, -1, 1))
+                .forEach(at -> level.setBlock(at, LayerBlocks.CHALCEDONY.defaultBlockState(), Block.UPDATE_ALL));
+        LairData.Lair lair = new LairData.Lair(GlobalPos.of(level.dimension(), middle), List.of(), middle);
+        MockPlayer back = MockPlayers.join(helper, "LairSleeper");
+        // arrived-ok: within the test's own structure
+        back.teleportTo(level, Vec3.atBottomCenterOf(middle.below()), 0f, 0f);
+        Lairs.standUp(back.player(), lair);
+        expect(
+                helper,
+                back.player().getY() == middle.getY(),
+                "they stand on it: %s",
+                back.player().position());
+        Lairs.standUp(back.player(), lair);
+        expect(
+                helper,
+                back.player().getY() == middle.getY(),
+                "and stay there: %s",
+                back.player().position());
+        helper.succeed();
+    }
+
     /** The lair as a world has it on disk. One this build cannot read is kept, and no second lair is wanted then. */
     @GameTest
     public void aSavedLairIsReadAsItWas(GameTestHelper helper) throws CommandSyntaxException {
@@ -668,8 +776,11 @@ public class GreatListenerLairTest {
 
     /** Runs {@code then} once the clearing's chunks tick and what stands in them is there too. */
     private static void whenAllIsThere(GameTestHelper helper, int cell, There then) {
+        whenAllIsThere(helper, corner(helper.getLevel(), cell), then);
+    }
+
+    private static void whenAllIsThere(GameTestHelper helper, ChunkPos corner, There then) {
         ServerLevel level = helper.getLevel();
-        ChunkPos corner = corner(level, cell);
         List<BlockPos> columns = ChunkPos.rangeClosed(
                         new ChunkPos(corner.x() - 1, corner.z() - 1), new ChunkPos(corner.x() + 2, corner.z() + 2))
                 .map(chunk -> chunk.getMiddleBlockPosition(0))
@@ -700,7 +811,11 @@ public class GreatListenerLairTest {
 
     /** The low corner chunk of the clearing in the cell whose low corner chunk is {@code cell}, {@code cell}. */
     private static ChunkPos corner(ServerLevel level, int cell) {
-        return ChunkPos.rangeClosed(new ChunkPos(cell, cell), new ChunkPos(cell + 5, cell + 5))
+        return corner(level, cell, cell);
+    }
+
+    private static ChunkPos corner(ServerLevel level, int x, int z) {
+        return ChunkPos.rangeClosed(new ChunkPos(x, z), new ChunkPos(x + 5, z + 5))
                 .filter(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk))
                 .min(Comparator.comparingInt(chunk -> chunk.x() + chunk.z()))
                 .orElseThrow();

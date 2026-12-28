@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.creature.listener;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
-import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -22,6 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -72,7 +72,15 @@ public final class Listeners {
 
     private static final Map<ResourceKey<Level>, Cells> LEVELS = new HashMap<>();
 
+    /** Where they stay as they are, whatever rings. Filled at init and never cleared. */
+    private static final List<BiPredicate<ServerLevel, Vec3>> KEPT = new ArrayList<>();
+
     private Listeners() {}
+
+    /** None wakes where {@code keeps} holds: a greater danger is awake there. */
+    public static void keepAsleep(BiPredicate<ServerLevel, Vec3> keeps) {
+        KEPT.add(keeps);
+    }
 
     public static void init() {
         Rings.init();
@@ -279,7 +287,9 @@ public final class Listeners {
         cells.wakings.removeIf(waking -> now - waking.when() >= tuning.wakeEvery());
         List<Woken> near = new ArrayList<>();
         for (Listener listener : cells.standing.values()) {
-            if (listener.sleeps() && !listener.isRemoved() && !GreatListener.isAwakeRound(level, listener.position())) {
+            if (listener.sleeps()
+                    && !listener.isRemoved()
+                    && KEPT.stream().noneMatch(keeps -> keeps.test(level, listener.position()))) {
                 Rings.heard(level, listener.position(), hearing(level, listener.getBlockY()))
                         .ifPresent(ring -> near.add(new Woken(listener, ring)));
             }

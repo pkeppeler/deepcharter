@@ -4,9 +4,11 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,11 +33,13 @@ public final class BossBlows {
     /** What a blow came to. */
     public static final class Struck {
         private final boolean over;
+        private final boolean overForCharters;
         private final Map<CharterId, Integer> left;
         private final int most;
 
-        private Struck(boolean over, Map<CharterId, Integer> left, int most) {
+        private Struck(boolean over, boolean overForCharters, Map<CharterId, Integer> left, int most) {
             this.over = over;
+            this.overForCharters = overForCharters;
             this.left = Map.copyOf(left);
             this.most = most;
         }
@@ -43,6 +47,11 @@ public final class BossBlows {
         /** Whether everyone there is done with it. */
         public boolean over() {
             return over;
+        }
+
+        /** Whether every charter there is done with it, and there is one: whoever has none may not be. */
+        public boolean overForCharters() {
+            return overForCharters;
         }
 
         /** The blows left as {@code player} is told them: a crew that is done with it fights on for the others. */
@@ -56,23 +65,33 @@ public final class BossBlows {
 
     /** One blow of {@code whole} for every charter of {@code crew}, which is never empty. */
     public Struck strike(MinecraftServer server, List<ServerPlayer> crew, int whole) {
+        return strike(server, crew, Optional.empty(), whole);
+    }
+
+    /**
+     * One blow of {@code whole} for every charter of {@code crew}, and for {@code setter}, whose blow it is, wherever
+     * its people are by now. There is one of the two at the least.
+     */
+    public Struck strike(MinecraftServer server, List<ServerPlayer> crew, Optional<CharterId> setter, int whole) {
         float share = 1f / whole;
         boolean over = true;
         boolean strangersHere = false;
-        Map<CharterId, Integer> left = new HashMap<>();
+        Set<CharterId> charters = new LinkedHashSet<>();
+        setter.ifPresent(charters::add);
         for (ServerPlayer player : crew) {
             Optional<CharterId> charter = charterOf(server, player);
-            if (charter.isEmpty()) {
-                strangersHere = true;
-            } else if (!left.containsKey(charter.get())) {
-                CharterId id = charter.get();
-                BossData records = data.apply(server);
-                records.change(id, record -> new BossData.Record(add(record.driven(), share), record.heard()));
-                float driven = records.recordOf(id).driven();
-                left.put(id, left(driven, whole));
-                over &= driven >= 1;
-            }
+            strangersHere |= charter.isEmpty();
+            charter.ifPresent(charters::add);
         }
+        Map<CharterId, Integer> left = new HashMap<>();
+        BossData records = data.apply(server);
+        for (CharterId id : charters) {
+            records.change(id, record -> new BossData.Record(add(record.driven(), share), record.heard()));
+            float driven = records.recordOf(id).driven();
+            left.put(id, left(driven, whole));
+            over &= driven >= 1;
+        }
+        boolean overForCharters = over && !charters.isEmpty();
         if (strangersHere) {
             strangers = add(strangers, share);
             over &= strangers >= 1;
@@ -80,7 +99,7 @@ public final class BossBlows {
         int most = Math.max(
                 left.values().stream().mapToInt(Integer::intValue).max().orElse(0),
                 strangersHere ? left(strangers, whole) : 0);
-        return new Struck(over, left, most);
+        return new Struck(over, overForCharters, left, most);
     }
 
     /** How far {@code player}'s charter has driven it off, or those of no charter have in this fight. */

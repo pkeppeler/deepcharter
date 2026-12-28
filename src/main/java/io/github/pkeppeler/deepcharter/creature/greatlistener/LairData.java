@@ -55,6 +55,14 @@ public final class LairData extends SavedData {
         this.state = SavedState.fresh(ID, VERSION, Optional.empty());
     }
 
+    /** A world whose lair is {@code lair}. */
+    // test-seam: a test has the world's lair in a hall of its own
+    public static LairData of(Lair lair) {
+        LairData data = new LairData();
+        data.state.set(Optional.of(lair));
+        return data;
+    }
+
     private LairData(Versioned<Optional<Lair>> loaded) {
         this.state = SavedState.load(ID, VERSION, loaded, lair -> lair);
     }

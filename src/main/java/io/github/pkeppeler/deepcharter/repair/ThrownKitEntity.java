@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -129,6 +131,24 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
      * The creature a fired charge has struck, or null: it is then spent, even when it lands on nothing it can clear.
      */
     private @Nullable Component struck;
+
+    /** One that was thrown, fired or dropped has come down. Server thread. */
+    public static final Event<Landed> LANDED =
+            EventFactory.createArrayBacked(Landed.class, listeners -> (level, at, by, explosive) -> {
+                for (Landed listener : listeners) {
+                    listener.onLanded(level, at, by, explosive);
+                }
+            });
+
+    @FunctionalInterface
+    public interface Landed {
+        /** {@code by} is who sent it, while they are in the game; {@code explosive} is false for a flare or a decoy. */
+        void onLanded(ServerLevel level, Vec3 at, @Nullable ServerPlayer by, boolean explosive);
+    }
+
+    private boolean isExplosive() {
+        return kind == Consumable.THROWN_CHARGE || LooseCharges.isLoose(kind);
+    }
 
     public ThrownKitEntity(EntityType<? extends ThrownKitEntity> type, Level level) {
         super(type, level);
@@ -360,7 +380,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
 
     private void land(ServerLevel level, BlockHitResult hit) {
         stick(hit);
-        LooseCharges.LANDED.invoker().onLanded(level, position());
+        LANDED.invoker().onLanded(level, position(), getOwner() instanceof ServerPlayer by ? by : null, isExplosive());
         switch (kind) {
             case THROWN_FLARE -> lightFlare(level);
             case THROWN_DECOY ->

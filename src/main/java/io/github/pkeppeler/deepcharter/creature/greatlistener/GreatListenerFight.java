@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.creature.greatlistener;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.boss.BossBlows;
 import io.github.pkeppeler.deepcharter.creature.boss.BossCrew;
@@ -28,6 +31,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -85,8 +89,12 @@ final class GreatListenerFight {
         int folded;
         /** Ticks that its node stays shut. */
         int shut;
+        /** Whether it is a working pod that shuts it, for as long as it works there. */
+        boolean pod;
         /** Ticks until the charge on its node goes off; 0 for none. */
         int fuse;
+        /** Whose charge that is. */
+        Optional<CharterId> setter = Optional.empty();
 
         Leg(BlockPos foot) {
             this.foot = Vec3.atBottomCenterOf(foot);
@@ -122,8 +130,10 @@ final class GreatListenerFight {
     private int stunned;
     /** Ticks with nobody there. */
     private int empty;
-    /** Strikes since it woke, so that of several noises none is left out. */
-    private int strikes;
+    /** Rounds of strikes since it woke, so that of several noises none is left out. */
+    private int rounds;
+    /** Rounds until its nodes open again: a blow shuts them all. */
+    private int tight;
 
     /** What rang once, for a little longer than it did. */
     private final List<Noise> rang = new ArrayList<>();
@@ -173,14 +183,25 @@ final class GreatListenerFight {
             return ++since < tuning.will().leaveTicks();
         }
         List<ServerPlayer> crew = crew(level);
-        if (crew.isEmpty()) {
-            return ++empty < tuning.will().sleepTicks();
+        if (!burn(level)) {
+            return true;
         }
-        if (empty > 0) {
+        if (crew.isEmpty()) {
+            if (++empty >= tuning.will().sleepTicks()) {
+                return false;
+            }
+            // Whoever is out for a moment finds it as it was. What rings meanwhile it still strikes.
+            if (phase == Phase.LISTENS && empty < tuning.legs().emptyTicks()) {
+                listen(level, crew);
+                since++;
+            }
+            return true;
+        }
+        if (empty >= tuning.legs().emptyTicks()) {
             // They have come back, or the server has: it warns again before it does anything.
-            empty = 0;
             begin(Phase.WARNS);
         }
+        empty = 0;
         count(level, crew);
         teach(level, crew);
         if (phase == Phase.WARNS) {
@@ -215,8 +236,8 @@ final class GreatListenerFight {
         for (Leg leg : legs) {
             leg.over = null;
             leg.lifts = 0;
-            leg.fuse = 0;
             leg.shut = 0;
+            leg.pod = false;
         }
     }
 
@@ -228,17 +249,13 @@ final class GreatListenerFight {
         BossCrew.aboard(crew).forEach(pod -> before.put(pod.getUUID(), pod.position()));
         List<Vec3> noises = noises(level, working);
         quiet = noises.isEmpty() ? quiet + 1 : 0;
-        for (PodEntity pod : working) {
-            shut(pod.position());
-        }
         for (Leg leg : legs) {
             leg.folded = Math.max(0, leg.folded - 1);
             leg.shut = Math.max(0, leg.shut - 1);
-            if (leg.fuse > 0 && --leg.fuse == 0) {
-                blown(level, leg);
-                if (phase != Phase.LISTENS) {
-                    return;
-                }
+            leg.pod &= leg.shut > 0;
+            if (working.stream().anyMatch(pod -> leg.foot.closerThan(pod.position(), tuning.shutBlocks()))) {
+                leg.shut = tuning.shutTicks();
+                leg.pod = true;
             }
         }
         carry(level);
@@ -257,6 +274,26 @@ final class GreatListenerFight {
         }
     }
 
+    /** Burns the charges on its nodes, whoever is there: they were told to walk away. False once it is driven off. */
+    private boolean burn(ServerLevel level) {
+        for (Leg leg : legs) {
+            if (leg.fuse > 0 && --leg.fuse == 0) {
+                blown(level, leg);
+            }
+        }
+        return phase != Phase.LEAVES;
+    }
+
+    /** The server stops: what burns on its nodes counts now, or a blow that was paid for would be lost. */
+    void settle(MinecraftServer server) {
+        for (Leg leg : legs) {
+            if (leg.fuse > 0) {
+                leg.fuse = 0;
+                blows.strike(server, List.of(), leg.setter, whole());
+            }
+        }
+    }
+
     private boolean isDown() {
         return down == GreatListenerTuning.DEFAULT.legs().downTicks();
     }
@@ -271,18 +308,20 @@ final class GreatListenerFight {
     }
 
     /**
-     * What rings in the lair. While a decoy sounds within reach it hears nothing else, as the small ones; one that lies
-     * outside its lair it does not go to either.
+     * What rings in the lair. While a decoy sounds there it hears nothing else, as the small ones; one that lies
+     * outside, or down a well, is none to it.
      */
     private List<Vec3> noises(ServerLevel level, List<PodEntity> working) {
-        long now = level.getGameTime();
-        Vec3 decoy = DrawSources.noiseTarget(level, middle, middle);
-        if (decoy != middle) {
-            return covers(decoy) ? List.of(decoy) : List.of();
+        Optional<Vec3> decoy = DrawSources.sounding(level).stream()
+                .filter(this::covers)
+                .min(Comparator.comparingDouble(middle::distanceToSqr));
+        if (decoy.isPresent()) {
+            return List.of(decoy.get());
         }
+        long now = level.getGameTime();
         List<Vec3> noises = new ArrayList<>();
         working.forEach(pod -> noises.add(pod.position()));
-        Rings.heard(level, middle, 1).map(Rings.Ring::at).filter(this::covers).ifPresent(at -> remember(at, now));
+        Rings.live(level).stream().map(Rings.Ring::at).filter(this::covers).forEach(at -> remember(at, now));
         rang.removeIf(noise -> noise.until() <= now);
         for (Noise noise : rang) {
             double apart = GreatListenerTuning.DEFAULT.strike().radius();
@@ -298,30 +337,42 @@ final class GreatListenerFight {
         rang.add(new Noise(at, now + REMEMBERED_TICKS));
     }
 
-    /** The legs that hang over a place come down on it, and when none does the next lift. */
+    /** The legs that hang over a place come down on it, all in one round, and when none does the next lift. */
     private void strikes(ServerLevel level, List<ServerPlayer> crew, List<Vec3> noises) {
         GreatListenerTuning.Strike tuning = GreatListenerTuning.DEFAULT.strike();
-        boolean lifted = false;
-        for (Leg leg : legs) {
-            if (leg.over != null) {
-                lifted = true;
-                if (--leg.lifts <= 0) {
-                    strike(level, crew, leg.over);
+        List<Leg> lifted = legs.stream().filter(leg -> leg.over != null).toList();
+        if (!lifted.isEmpty()) {
+            List<Vec3> places = new ArrayList<>();
+            for (Leg leg : lifted) {
+                if (--leg.lifts <= 0 && leg.over != null) {
+                    places.add(leg.over);
                     leg.over = null;
-                    rest = tuning.restTicks();
                 }
             }
+            if (!places.isEmpty()) {
+                strike(level, crew, places);
+                rest = tuning.restTicks();
+                loosen(crew);
+            }
+            return;
         }
-        if (lifted || rest > 0) {
-            rest = Math.max(0, rest - 1);
+        if (rest > 0) {
+            rest--;
             return;
         }
         if (!isDown() || noises.isEmpty()) {
             return;
         }
         int most = Math.clamp(BossCrew.aboard(crew).count(), 1, tuning.most());
-        for (int i = 0; i < Math.min(most, noises.size()); i++) {
-            Vec3 at = noises.get(Math.floorMod(strikes + i, noises.size()));
+        List<Vec3> places = new ArrayList<>();
+        for (int i = 0; i < noises.size() && places.size() < most; i++) {
+            Vec3 at = noises.get(Math.floorMod(rounds + i, noises.size()));
+            // Two pods side by side ring at one place: neither is struck twice in a round.
+            if (places.stream().noneMatch(other -> other.closerThan(at, 2 * tuning.radius()))) {
+                places.add(at);
+            }
+        }
+        for (Vec3 at : places) {
             // One with a charge on it stays: a crew's work is not carried off.
             legs.stream()
                     .filter(leg -> leg.stands() && leg.fuse == 0)
@@ -335,38 +386,63 @@ final class GreatListenerFight {
                                 .forEach(player -> tell(player, line("lifts")));
                     });
         }
-        strikes++;
+        rounds++;
     }
 
-    private void strike(ServerLevel level, List<ServerPlayer> crew, Vec3 at) {
+    /** A round of strikes has fallen: after enough of them its nodes open again. */
+    private void loosen(List<ServerPlayer> crew) {
+        if (tight > 0) {
+            tight--;
+            crew.forEach(player -> tell(player, tight > 0 ? tightLine() : line("opens")));
+        }
+    }
+
+    private Component tightLine() {
+        return Component.translatable("creature.deepcharter.great_listener_tight", tight);
+    }
+
+    private void strike(ServerLevel level, List<ServerPlayer> crew, List<Vec3> places) {
         GreatListenerTuning.Strike tuning = GreatListenerTuning.DEFAULT.strike();
-        GreatListenerSound.strike(level, at);
-        level.sendParticles(crystal(), at.x, at.y + 0.5, at.z, 80, tuning.radius() / 2, 0.5, tuning.radius() / 2, 0.2);
-        rang.removeIf(noise -> noise.at().closerThan(at, tuning.radius()));
-        if (DrawSources.isSounding(level, at) && decoys.merge(at, 1, Integer::sum) >= tuning.decoy()) {
-            DrawSources.removeDecoy(level, at);
-            decoys.remove(at);
+        for (Vec3 at : places) {
+            GreatListenerSound.strike(level, at);
+            double wide = tuning.radius() / 2;
+            level.sendParticles(crystal(), at.x, at.y + 0.5, at.z, 80, wide, 0.5, wide, 0.2);
+            rang.removeIf(noise -> noise.at().closerThan(at, tuning.radius()));
+            if (DrawSources.isSounding(level, at) && decoys.merge(at, 1, Integer::sum) >= tuning.decoy()) {
+                DrawSources.removeDecoy(level, at);
+                decoys.remove(at);
+            }
         }
         List<Shoved> thrown = new ArrayList<>(shoved);
         for (PodEntity pod : BossCrew.aboard(crew).toList()) {
-            if (isUnder(at, pod.getBoundingBox())) {
-                HullLosses.take(pod, HullCause.GREAT_LISTENER, pod.maxHull() * tuning.hullShare());
+            under(places, pod.getBoundingBox()).ifPresent(at -> {
                 thrown.add(new Shoved(pod, aside(at, pod.position()).scale(tuning.shove()), tuning.shoveTicks()));
-            }
+                HullLosses.take(pod, HullCause.GREAT_LISTENER, pod.maxHull() * tuning.hullShare());
+            });
         }
         shoved = thrown;
-        for (ServerPlayer player : crew) {
-            if (!OnFoot.is(player) || !isUnder(at, player.getBoundingBox())) {
-                continue;
-            }
-            DamageSource source = new DamageSource(
-                    level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(STRIKES), at);
-            player.hurtServer(level, source, tuning.damage());
-            Vec3 by = aside(at, player.position()).scale(tuning.shove());
-            player.setDeltaMovement(by.x, by.equals(Vec3.ZERO) ? 0 : 0.2, by.z);
-            player.connection.send(new ClientboundSetEntityMotionPacket(player));
-            tell(player, line("strikes_foot"));
+        for (ServerPlayer player : crew.stream().filter(OnFoot::is).toList()) {
+            under(places, player.getBoundingBox()).ifPresent(at -> {
+                DamageSource source = new DamageSource(
+                        level.registryAccess()
+                                .lookupOrThrow(Registries.DAMAGE_TYPE)
+                                .getOrThrow(STRIKES),
+                        at);
+                player.hurtServer(level, source, tuning.damage());
+                Vec3 by = aside(at, player.position()).scale(tuning.shove());
+                player.setDeltaMovement(by.x, by.equals(Vec3.ZERO) ? 0 : 0.2, by.z);
+                player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                // Whom it kills, in a pod that breaks too, is not told that it was not after them.
+                if (player.isAlive()) {
+                    tell(player, line("strikes_foot"));
+                }
+            });
         }
+    }
+
+    /** Which of {@code places} a body stands under, the first of them. */
+    private static Optional<Vec3> under(List<Vec3> places, AABB body) {
+        return places.stream().filter(at -> isUnder(at, body)).findFirst();
     }
 
     private static boolean isUnder(Vec3 at, AABB body) {
@@ -393,14 +469,13 @@ final class GreatListenerFight {
         return away.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : away.normalize();
     }
 
-    /** Carries on the pods that a strike has thrown, until rock or the edge of the floor stops them. */
+    /** Carries on the pods that a strike has thrown, until rock stops them. */
     private void carry(ServerLevel level) {
         List<Shoved> left = new ArrayList<>();
         for (Shoved one : shoved) {
             Vec3 to = one.pod().position().add(one.by());
+            // It never ends over the edge: near that it was thrown towards the middle.
             if (!one.pod().isRemoved()
-                    && Math.hypot(to.x - middle.x, to.z - middle.z)
-                            < GreatListenerTuning.DEFAULT.lair().radius() - 2
                     && level.noCollision(one.pod(), one.pod().getBoundingBox().move(one.by()))) {
                 one.pod().setPos(to);
                 // Its own way does not ring: the crew did not make it.
@@ -413,35 +488,65 @@ final class GreatListenerFight {
         shoved = left;
     }
 
-    /** Whoever holds a charge before a node that stands sets it there, if the node is open. */
+    /**
+     * Whoever holds a charge before a node that stands sets it there, if the node is open. Beside one it is refused in
+     * the whole lair: a click that misses would cut the floor, and under that are the wells.
+     */
     Planted plant(ServerPlayer player) {
-        if (phase != Phase.LISTENS || !BossCrew.fights(player) || !covers(player.position())) {
+        if (phase == Phase.LEAVES || !BossCrew.fights(player) || !covers(player.position())) {
             return Planted.NONE;
         }
         Optional<Leg> aimed = aimed(player);
-        if (aimed.isEmpty()) {
-            return Planted.NONE;
+        if (phase == Phase.WARNS || aimed.isEmpty()) {
+            tell(player, line("not_here"));
+            return Planted.REFUSED;
         }
         Leg leg = aimed.get();
-        if (!isDown() || !leg.stands()) {
-            tell(player, line("no_node"));
-            return Planted.REFUSED;
-        }
-        if (leg.fuse > 0) {
-            tell(player, line("node_taken"));
-            return Planted.REFUSED;
-        }
-        if (leg.shut > 0 && stunned == 0) {
-            tell(player, line("node_shut"));
+        Component why = whyNot(leg);
+        if (why != null) {
+            tell(player, why);
             return Planted.REFUSED;
         }
         leg.fuse = GreatListenerTuning.DEFAULT.legs().fuseTicks();
+        leg.setter = Charters.readableCharterOf(player.level().getServer(), player.getUUID())
+                .map(Charter::id);
         GreatListenerSound.set(player.level(), leg.node());
         tell(
                 player,
                 Component.translatable(
                         "creature.deepcharter.great_listener_set", Math.ceilDiv(leg.fuse, TICKS_PER_SECOND)));
         return Planted.SET;
+    }
+
+    /** Why {@code leg}'s node takes no charge now, and what opens it; null when it does. */
+    private @Nullable Component whyNot(Leg leg) {
+        if (leg.over != null) {
+            return line("node_up");
+        }
+        if (leg.folded > 0) {
+            return line("node_folded");
+        }
+        if (!isDown()) {
+            return line("no_node");
+        }
+        if (leg.fuse > 0) {
+            return line("node_taken");
+        }
+        if (isBurning()) {
+            return line("node_other");
+        }
+        if (tight > 0) {
+            return tightLine();
+        }
+        if (leg.shut > 0 && stunned == 0) {
+            return line(leg.pod ? "node_pod" : "node_shut");
+        }
+        return null;
+    }
+
+    /** Whether a charge burns on a node: the others are shut until it has gone off, so that a round has one blow. */
+    private boolean isBurning() {
+        return legs.stream().anyMatch(leg -> leg.fuse > 0);
     }
 
     /** The leg whose node {@code player} looks at within reach, with no block before it. */
@@ -452,7 +557,6 @@ final class GreatListenerFight {
         Vec3 to = eye.add(player.getLookAngle().scale(reach));
         double wall = player.pick(reach, 1f, false).getLocation().distanceToSqr(eye);
         return legs.stream()
-                .filter(leg -> leg.folded == 0)
                 .filter(leg -> {
                     AABB node = AABB.ofSize(leg.node(), 2 * half, 2 * half, 2 * half);
                     return node.contains(eye)
@@ -463,29 +567,34 @@ final class GreatListenerFight {
                 .min(Comparator.comparingDouble(leg -> leg.node().distanceToSqr(eye)));
     }
 
-    /** The charge on {@code leg}'s node goes off: a blow, and it rings. */
+    /** The charge on {@code leg}'s node goes off: a blow for whoever is there and whoever set it, and it rings. */
     private void blown(ServerLevel level, Leg leg) {
         Vec3 node = leg.node();
         level.sendParticles(ParticleTypes.EXPLOSION, true, true, node.x, node.y, node.z, 6, 0.6, 0.6, 0.6, 0);
         GreatListenerSound.blast(level, node);
         GreatListenerSound.fold(level, node);
-        leg.folded = GreatListenerTuning.DEFAULT.legs().foldTicks();
         leg.over = null;
+        leg.folded = GreatListenerTuning.DEFAULT.legs().foldTicks();
+        if (legs.stream().allMatch(other -> other.folded > 0)) {
+            // One always stands: with none it could not strike, and its nodes would never open.
+            legs.stream().min(Comparator.comparingInt(other -> other.folded)).ifPresent(other -> other.folded = 0);
+        }
         remember(leg.foot, level.getGameTime());
         List<ServerPlayer> crew = crew(level);
-        if (crew.isEmpty()) {
-            return;
-        }
-        BossBlows.Struck struck = blows.strike(level.getServer(), crew, whole());
-        if (struck.over()) {
+        int whole = whole();
+        BossBlows.Struck struck = blows.strike(level.getServer(), crew, leg.setter, whole);
+        if (struck.over() || struck.overForCharters()) {
             finish(level, crew);
             return;
         }
+        tight = GreatListenerTuning.DEFAULT.will().shutFor(whole);
         for (ServerPlayer player : crew) {
             tell(
                     player,
                     Component.translatable(
-                            "creature.deepcharter.great_listener_struck", struck.leftFor(level.getServer(), player)));
+                            "creature.deepcharter.great_listener_struck",
+                            struck.leftFor(level.getServer(), player),
+                            tight));
         }
     }
 
@@ -502,27 +611,32 @@ final class GreatListenerFight {
         legs.forEach(leg -> leg.shut = GreatListenerTuning.DEFAULT.legs().shutTicks());
     }
 
-    /** Something comes down, or a pod works, at {@code at}: the nodes near it shut. */
-    private void shut(Vec3 at) {
+    /**
+     * What was thrown has landed at {@code at}: the nodes near it shut. Whoever meant an explosive for one of them is
+     * told that it takes a hand.
+     */
+    void landed(Vec3 at, @Nullable ServerPlayer by, boolean explosive) {
         GreatListenerTuning.Legs tuning = GreatListenerTuning.DEFAULT.legs();
+        if (!covers(at)) {
+            return;
+        }
         legs.stream()
                 .filter(leg -> leg.foot.closerThan(at, tuning.shutBlocks()))
                 .forEach(leg -> leg.shut = tuning.shutTicks());
-    }
-
-    /** What was thrown has landed at {@code at}. */
-    void landed(Vec3 at) {
-        if (covers(at)) {
-            shut(at);
-        }
-    }
-
-    /** A blast that no hand set on a node: whoever is there is told why it did nothing, where it was meant for one. */
-    void blasted(ServerLevel level, Vec3 at) {
         double near = GreatListenerTuning.DEFAULT.strike().radius();
-        if (phase == Phase.LISTENS && legs.stream().anyMatch(leg -> leg.node().closerThan(at, near))) {
-            crew(level).forEach(player -> tell(player, line("by_hand")));
+        if (explosive
+                && by != null
+                && phase == Phase.LISTENS
+                && legs.stream().anyMatch(leg -> leg.node().closerThan(at, near))) {
+            tell(by, line("by_hand"));
         }
+    }
+
+    /** Whether {@code at} is of the floor it has laid: no blast opens that while it is awake. */
+    boolean isFloor(BlockPos at) {
+        return at.getY() == lair.middle().pos().getY() - 1
+                && Math.hypot(at.getX() + 0.5 - middle.x, at.getZ() + 0.5 - middle.z)
+                        <= GreatListenerTuning.DEFAULT.lair().radius() + 1;
     }
 
     /** A sonar burst: it holds still with its nodes open. True when there was something to hold. */
@@ -531,6 +645,9 @@ final class GreatListenerFight {
             return false;
         }
         stunned = GreatListenerTuning.DEFAULT.will().stunTicks();
+        // Its legs come down whole, or it would be held with no node to reach.
+        down = GreatListenerTuning.DEFAULT.legs().downTicks();
+        quiet = 0;
         return true;
     }
 
@@ -543,10 +660,15 @@ final class GreatListenerFight {
     List<Vec3> openNodes() {
         return isDown()
                 ? legs.stream()
-                        .filter(leg -> leg.stands() && leg.fuse == 0 && (leg.shut == 0 || stunned > 0))
+                        .filter(leg -> whyNot(leg) == null)
                         .map(Leg::node)
                         .toList()
                 : List.of();
+    }
+
+    /** How many legs are folded. */
+    int folded() {
+        return (int) legs.stream().filter(leg -> leg.folded > 0).count();
     }
 
     /** The places over which a leg hangs now. */
@@ -637,7 +759,10 @@ final class GreatListenerFight {
         // action-bar: creature.deepcharter.great_listener_strikes_foot creature.deepcharter.great_listener_no_node
         // action-bar: creature.deepcharter.great_listener_node_taken creature.deepcharter.great_listener_node_shut
         // action-bar: creature.deepcharter.great_listener_set creature.deepcharter.great_listener_struck
-        // action-bar: creature.deepcharter.great_listener_by_hand
+        // action-bar: creature.deepcharter.great_listener_by_hand creature.deepcharter.great_listener_not_here
+        // action-bar: creature.deepcharter.great_listener_node_up creature.deepcharter.great_listener_node_folded
+        // action-bar: creature.deepcharter.great_listener_node_other creature.deepcharter.great_listener_node_pod
+        // action-bar: creature.deepcharter.great_listener_tight creature.deepcharter.great_listener_opens
         player.sendOverlayMessage(line);
     }
 }
