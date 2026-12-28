@@ -70,6 +70,7 @@ creature.deepcharter.undertow_short
 creature.deepcharter.undertow_stirs
 creature.deepcharter.undertow_struck  27
 creature.deepcharter.undertow_swims
+creature.deepcharter.undertow_turns
 creature.deepcharter.undertow_wall
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten

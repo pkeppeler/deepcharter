@@ -164,6 +164,8 @@ public class DesignTourScenario extends EvidenceScenario {
     /** Layer 3's views are searched in the chunks this far round the layer's start column, for a floor with this long a view. */
     private static final int HOLLOWS_CHUNKS = 3;
 
+    private static final int GLOWCAP_VIEW_DISTANCE = 5;
+
     private static final int HOLLOWS_RUN = 32;
     /** Rows of rock the tour cuts through over the flood in Black Water, and the height of its dry shaft (#2162). */
     private static final int CUT_ROWS = 6;
@@ -1388,6 +1390,9 @@ public class DesignTourScenario extends EvidenceScenario {
                     podInTheWater(spot, prefix, zone == 2);
                 }
             }
+            if (layer == 3 && stops != Stops.ALL) {
+                glowcaps();
+            }
             if (layer == 4) {
                 cut();
                 if (stops != Stops.ALL) {
@@ -1443,6 +1448,66 @@ public class DesignTourScenario extends EvidenceScenario {
                 stock.discard();
             });
             hud(false);
+        }
+
+        /** The README's layer 3 picture: the thickest patch of glowcaps near the start that a camera can see. */
+        private void glowcaps() {
+            HollowsView spot = serverGet(server -> {
+                ServerLevel level = TestLayers.level(server, 3);
+                int reach = HOLLOWS_CHUNKS * 16 - GLOWCAP_VIEW_DISTANCE - 4;
+                LayerChain.Band band = TestLayers.band(level, 3);
+                List<BlockPos> caps = BlockPos.betweenClosedStream(
+                                LAYER_X - reach,
+                                band.minY(),
+                                LAYER_Z - reach,
+                                LAYER_X + reach,
+                                band.maxY(),
+                                LAYER_Z + reach)
+                        .filter(pos -> level.getBlockState(pos).is(LayerBlocks.GLOWCAP))
+                        .map(BlockPos::immutable)
+                        .toList();
+                HollowsView best = null;
+                long mostNear = 0;
+                for (BlockPos cap : caps) {
+                    long near = caps.stream()
+                            .filter(other -> other.closerThan(cap, 4))
+                            .count();
+                    if (near <= mostNear) {
+                        continue;
+                    }
+                    Vec3 target = Vec3.atCenterOf(cap);
+                    for (Direction side : Direction.Plane.HORIZONTAL) {
+                        Vec3 eye = Vec3.atCenterOf(
+                                cap.relative(side, GLOWCAP_VIEW_DISTANCE).above(2));
+                        if (seesThroughAir(level, eye, target)) {
+                            best = new HollowsView("glowcaps", eye, target);
+                            mostNear = near;
+                            break;
+                        }
+                    }
+                }
+                if (best == null) {
+                    throw new AssertionError("no glowcap of layer 3 in reach can be seen through open air");
+                }
+                return best;
+            });
+            nightVision();
+            view(3, spot.eye(), spot.target(), 40);
+            still("layer-3-glowcaps");
+            serverDo(server -> player(server).removeEffect(MobEffects.NIGHT_VISION));
+        }
+
+        /** Whether open air runs from {@code eye} to just short of {@code target}. */
+        private static boolean seesThroughAir(ServerLevel level, Vec3 eye, Vec3 target) {
+            Vec3 way = target.subtract(eye);
+            for (double along = 0; along < way.length() - 1; along += 0.5) {
+                BlockState state = level.getBlockState(
+                        BlockPos.containing(eye.add(way.normalize().scale(along))));
+                if (!state.isAir() && !state.is(LayerBlocks.GLOWCAP)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /**

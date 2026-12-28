@@ -224,6 +224,7 @@ final class TestSiteTable {
         claim("UndertowTest", 4, 18011, 18069, 18587, 18645);
         claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
         claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
+        claim("UndertowTest", 4, 18011, 18069, 19163, 19221);
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
