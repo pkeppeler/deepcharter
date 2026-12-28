@@ -173,6 +173,8 @@ public class OutpostScenario extends EvidenceScenario {
                     }
                 }
             });
+            // The hole is the pod's own size, so the pod stays over it until its pilot holds sprint.
+            context.getInput().holdKey(options -> options.keySprint);
             for (int i = 0; i < DROP_FRAME_LIMIT; i++) {
                 context.waitTicks(2);
                 frame(context);
@@ -186,6 +188,7 @@ public class OutpostScenario extends EvidenceScenario {
                     context,
                     "the client in layer 2",
                     client -> client.level != null && TestLayers.clientIsIn(client, 2));
+            context.getInput().releaseKey(options -> options.keySprint);
             context.waitTicks(40);
             clearTransmissions(context);
             still(context, "outpost-7-layer-2-full-tank");
