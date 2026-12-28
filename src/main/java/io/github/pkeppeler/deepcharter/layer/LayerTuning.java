@@ -24,6 +24,9 @@ import java.util.Arrays;
  *                         grained crust is a seam only about a third of the time
  * @param glowcapLight      the block light of a glowcap, layer 3's glowing fungus (#972), read once when the block is registered: a small
  *                          light, so the fungus glows and the caverns stay dark (art direction: small things glow)
+ * @param crystalLight      the block light of layer 5's crystal block (#2563), read once when the block is registered
+ * @param clusterLight      the block light of a cluster of its points
+ * @param threadLight       the block light of the one thread block in {@link CrystalThreadBlock#SPAN} that gives any
  * @param seamLeadPerRow    blocks of lead before a floor per row of the world below (#1159): the lead of a 2048-tall world is 656 blocks
  * @param seamFloorMargin   blocks above a floor inside which a vehicle always streams the area below, however slowly it moves
  * @param seamSpeedWindow   ticks over which a vehicle's descent speed is read
@@ -56,6 +59,9 @@ public record LayerTuning(
         float grainSkateHeatPerSecond,
         double grainDecoyChance,
         int glowcapLight,
+        int crystalLight,
+        int clusterLight,
+        int threadLight,
         double seamLeadPerRow,
         int seamFloorMargin,
         int seamSpeedWindow,
@@ -85,6 +91,9 @@ public record LayerTuning(
             4f,
             1.0 / 3,
             6,
+            9,
+            7,
+            8,
             0.32,
             160,
             10,
@@ -102,6 +111,11 @@ public record LayerTuning(
     public LayerTuning {
         if (glowcapLight < 0 || glowcapLight > 15) {
             throw new IllegalArgumentException("glowcapLight is a block light, 0 to 15, got " + glowcapLight);
+        }
+        for (int light : new int[] {crystalLight, clusterLight, threadLight}) {
+            if (light < 0 || light > 15) {
+                throw new IllegalArgumentException("a crystal's block light is 0 to 15, got " + light);
+            }
         }
         if (seamRefreshTicks < 1 || seamRefreshTicks >= seamTicketTimeout) {
             throw new IllegalArgumentException("seamRefreshTicks must be at least 1 and under seamTicketTimeout "

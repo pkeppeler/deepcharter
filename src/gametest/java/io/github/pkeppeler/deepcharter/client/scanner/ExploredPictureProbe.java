@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.layer.LatticeLook;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredCubesPayload;
@@ -8,6 +10,7 @@ import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredSection;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading.Kind;
+import io.github.pkeppeler.deepcharter.test.support.GridBlocks;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -24,6 +27,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * One view of a made-up explored map, with no screen round it, for the tests of what a drawing costs. Render thread.
@@ -39,6 +43,9 @@ public final class ExploredPictureProbe {
     public static final int DEEP = 15;
 
     private static final int VARIANTS = 16;
+
+    /** The scale, by its place on the ladder, of eight pixels a block. */
+    private static final int TEXTURED = 8;
 
     private final ResourceKey<Level> level;
     private final MapPlane plane;
@@ -249,6 +256,62 @@ public final class ExploredPictureProbe {
                             .toList(),
                     middles,
                     rock);
+        } finally {
+            fresh.release();
+        }
+    }
+
+    /**
+     * Whether the map draws the hornfels at {@code at} with the rock of {@code look}: from a scan that shows it now
+     * when {@code live}, or else as the map remembers it.
+     */
+    public boolean drawsHornfels(BlockPos at, LatticeLook look, boolean live) {
+        BlockState rock = LayerBlocks.HORNFELS.defaultBlockState();
+        ClientExplored.show(Level.NETHER);
+        short[] cube = new short[ExploredSection.BLOCKS];
+        cube[ExploredSection.index(at.getX(), at.getY(), at.getZ())] = (short) ClientExplored.readings();
+        ClientExplored.receive(new ExploredCubesPayload(
+                level,
+                List.of(new Reading(Kind.ROCK, rock)),
+                live
+                        ? List.of()
+                        : List.of(new ExploredCubesPayload.Cube(SectionPos.asLong(at), ExploredProbe.packed(cube))),
+                false));
+        Optional<ScanSlice> scan = Optional.empty();
+        if (live) {
+            // The pod four blocks beside the cell, in rock all round.
+            BlockPos pod = at(at, -4, 0, 0);
+            GridBlocks ground = new GridBlocks().fill(pod.offset(-40, -20, -40), pod.offset(40, 20, 40), rock);
+            Direction facing = plane == MapPlane.WEST_EAST ? Direction.EAST : Direction.SOUTH;
+            scan = Optional.of(
+                    ScanSlice.scan(ground, pod, facing, 2, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE));
+        }
+        ScannerLook theme = ScannerLook.current();
+        ExploredPicture.Scale scale = ExploredPicture.Scale.LADDER.get(TEXTURED);
+        ExploredPicture.Shot shot = new ExploredPicture.Shot(
+                false,
+                false,
+                plane.depth(at),
+                plane.across(at) + 0.5,
+                plane.down(at) + 0.5,
+                scale,
+                WIDTH,
+                HEIGHT,
+                theme);
+        int size = scale.pixels();
+        int[] tile = ScannerMap.drawn(theme, ScanSlice.Cell.ROCK, rock, look, at.getY(), size);
+        ExploredPicture fresh = new ExploredPicture(plane);
+        try {
+            fresh.show(shot, scan);
+            int left = middle(plane.across(at), shot.left(), scale) - size / 2;
+            int top = middle(plane.down(at), shot.top(), scale) - size / 2;
+            for (int i = 0; i < tile.length; i++) {
+                int expected = live ? tile[i] : ScannerMap.over(theme.explored().rememberedShadeColor(), tile[i]);
+                if (fresh.pixel(left + i % size, top + i / size) != expected) {
+                    return false;
+                }
+            }
+            return true;
         } finally {
             fresh.release();
         }

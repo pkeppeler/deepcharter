@@ -41,6 +41,9 @@ public class UnderwaterPoolClientTest implements FabricClientGameTest {
             Map.entry("seep", 9.3),
             Map.entry("drowned_road", 12.5),
             Map.entry("garden", 10.2),
+            Map.entry("geode_fields", 8.3),
+            Map.entry("singing_halls", 7.2),
+            Map.entry("switchboard", 8.5),
             Map.entry("quiet", 4.2),
             Map.entry("spore_fields", 11.9),
             Map.entry("unbuilt_depth", 0.0));

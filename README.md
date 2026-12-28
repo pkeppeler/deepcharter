@@ -10,7 +10,7 @@ The game wants you to feel two things. The first is the pull of the upgrade loop
 
 It is a Fabric mod for Minecraft 26.3, for 2 to 4 friends (up to about 8). The plan is in [docs/SPEC.md](docs/SPEC.md).
 
-**Status.** This is an early friends build. It has the colony, layers 1 to 4 and the main machines, all in one tall world. There is no public release, and it is not on Modrinth. The story is unfinished. The look is a rust-red world under a night sky that never turns to day, a small riveted company town, and a black shaft below it ([art direction](docs/design/art-direction.md)).
+**Status.** This is an early friends build. It has the colony, layers 1 to 5 and the main machines, all in one tall world. There is no public release, and it is not on Modrinth. The story is unfinished. The look is a rust-red world under a night sky that never turns to day, a small riveted company town, and a black shaft below it ([art direction](docs/design/art-direction.md)).
 
 ## Feature map
 
@@ -84,11 +84,11 @@ The scanner draws a side view of the rock around your pod. Better scanners see f
 
 ### 7. Deeper
 
-The first layer teaches the loop. Below it are collapsed mine levels, then the Fungal Hollows, then the Drowned Deep. Hard crust divides the layers. Any pod drill gets through, slowly and at a cost to the hull. Only the bottom of the last layer stays shut.
+The first layer teaches the loop. Below it are collapsed mine levels, then the Fungal Hollows, then the Drowned Deep, then the Lattice. Hard crust divides the layers. Any pod drill gets through, slowly and at a cost to the hull. Only the bottom of the last layer stays shut.
 
 ![Glowing mushrooms on the rock of a Fungal Hollows cavern](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/hollows-garden.png?raw=true)
 
-The Fungal Hollows are huge caverns lit only by cold glowing mushrooms. (This picture uses night vision.) The Drowned Deep under them is flooded with still, black water. Down there a stock suit lasts about a minute on foot, less under water. A Mole leaks there as well: no hull it can carry seals it, though a better hull on a bigger pod will.
+The Fungal Hollows are huge caverns lit only by cold glowing mushrooms. (This picture uses night vision.) The Drowned Deep under them is flooded with still, black water. Down there a stock suit lasts about a minute on foot, less under water. A Mole leaks there as well: no hull it can carry seals it, though a better hull on a bigger pod will. None of that water falls through the hole in its floor. Below lies the Lattice, a dry layer of glowing crystal, geodes and long hanging threads.
 
 Outposts you build underground sell fuel and buy ore. Somewhere on the way you find wrecks that become better pods. Bigger pods add a navigator's seat, and later an operator's.
 

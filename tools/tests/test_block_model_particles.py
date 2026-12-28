@@ -13,6 +13,7 @@ import texgen  # noqa: E402
 ASSETS = texgen.ROOT / "src/main/resources/assets/deepcharter"
 CONNECTED = "deepcharter:connected"
 COLUMN_FACES = "deepcharter:column_faces"
+ZONE_LOOK = "deepcharter:zone_look"
 # The vanilla parents our models use, with the textures they define, from the 26.3 jar.
 VANILLA = {
     "minecraft:block/block": {},
@@ -92,11 +93,14 @@ def blockstate_models():
                 # A deepcharter:connected variant (the conduit) names tile textures, not a model; its Java model picks the particle.
                 if variant.get("fabric:type") == CONNECTED:
                     continue
-                looks = [variant]
+                parts = [variant]
                 # A deepcharter:column_faces variant (layer 3's basalt, ADR 0259) names two looks, each one model or a list.
                 if variant.get("fabric:type") == COLUMN_FACES:
-                    looks = [look for part in (variant["plain"], variant["columns"])
-                             for look in (part if isinstance(part, list) else [part])]
+                    parts = [variant["plain"], variant["columns"]]
+                # A deepcharter:zone_look variant (layer 5, #2563) names a look for each zone, each one model or a list.
+                elif variant.get("fabric:type") == ZONE_LOOK:
+                    parts = [part for key, part in variant.items() if key != "fabric:type"]
+                looks = [look for part in parts for look in (part if isinstance(part, list) else [part])]
                 for look in looks:
                     assert "model" in look, f"{path.name}: a variant with no model: {look}"
                     models.add(look["model"])

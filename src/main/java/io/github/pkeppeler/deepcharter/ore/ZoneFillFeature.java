@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
+import io.github.pkeppeler.deepcharter.layer.gen.ChunkWrites;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -102,7 +103,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
         int firstX = origin.getX() >> 4 << 4;
         int firstZ = origin.getZ() >> 4 << 4;
         // The chunk itself, not the region: a block lookup through the region costs several times as much, and this
-        // reads every block of a zone of the layer. The chunk's own writes keep its heightmaps and light sources.
+        // reads every block of a zone of the layer. ChunkWrites keeps its heightmaps.
         ChunkAccess chunk = level.getChunk(origin);
         boolean placed = false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -125,6 +126,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
         // block by block: its blocks are only rolled for, and the few that place something are read.
         double[] oreFloors = floors(ores);
         double[] hazardFloors = floors(hazards);
+        ChunkWrites writes = new ChunkWrites(chunk);
         ZoneFillHosts hosts = new ZoneFillHosts(ores.size(), hazards.size());
         for (int index = chunk.getSectionIndex(low); index <= chunk.getSectionIndex(high); index++) {
             LevelChunkSection section = chunk.getSection(index);
@@ -175,7 +177,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                         if (ore < 0 && wouldFlow(level, chunk, state, pos, x, z)) {
                             continue;
                         }
-                        chunk.setBlockState(pos, state, Block.UPDATE_CLIENTS);
+                        writes.set(section, x, y, z, state);
                         placed = true;
                     }
                 }
@@ -186,7 +188,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
 
     /**
      * True when {@code state} is a fluid that would face, at {@code pos} (column {@code x, z} of the chunk), a cell it
-     * could flow into: below it or beside it, air, growth ({@link AirFaceLiningFeature#OPEN}) or any other block a
+     * could flow into: below it or beside it, air, growth ({@link AirFaceLiningFeature#isGrowth}) or any other block a
      * fluid replaces that holds no fluid itself. The fill leaves the rock there instead (#1966). A fluid written into a
      * chunk being generated gets no tick of its own, so lava the fill left facing a cave hung on the wall as a still
      * source until something beside it changed; making each such source pour as the chunk loaded flooded layer 2's
@@ -213,8 +215,8 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
             // and a liquid block counts as replaceable. The cheap fluid check goes first, so a cell with no fluid,
             // nearly every one, asks the tag only as it did before the flood.
             if (there.getFluidState().isEmpty()
-                    ? there.is(AirFaceLiningFeature.OPEN) || there.canBeReplaced(fluid.getType())
-                    : there.is(AirFaceLiningFeature.OPEN)) {
+                    ? AirFaceLiningFeature.isGrowth(there) || there.canBeReplaced(fluid.getType())
+                    : AirFaceLiningFeature.isGrowth(there)) {
                 return true;
             }
         }

@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "phase=0": {
+      "model": "deepcharter:block/crystal_thread_0"
+    },
+    "phase=1": {
+      "model": "deepcharter:block/crystal_thread_1"
+    },
+    "phase=2": {
+      "model": "deepcharter:block/crystal_thread_2"
+    },
+    "phase=3": {
+      "model": "deepcharter:block/crystal_thread_3"
+    },
+    "phase=4": {
+      "model": "deepcharter:block/crystal_thread_4"
+    },
+    "phase=5": {
+      "model": "deepcharter:block/crystal_thread_5"
+    },
+    "phase=6": {
+      "model": "deepcharter:block/crystal_thread_6"
+    },
+    "phase=7": {
+      "model": "deepcharter:block/crystal_thread_7"
+    }
+  }
+}

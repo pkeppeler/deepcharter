@@ -961,6 +961,15 @@
                 "deepcharter:black_water",
                 "deepcharter:basin"
               ]
+            },
+            {
+              "min_y": -1280,
+              "height": 256,
+              "biomes": [
+                "deepcharter:geode_fields",
+                "deepcharter:singing_halls",
+                "deepcharter:switchboard"
+              ]
             }
           ],
           "unbuilt": "deepcharter:unbuilt_depth"
@@ -1317,6 +1326,14 @@
     "deepcharter:campaign_layer_4_floor": {
       "$from": "minecraft:overworld",
       "type": "deepcharter:campaign_layer_4_floor"
+    },
+    "deepcharter:campaign_layer_5": {
+      "$from": "minecraft:overworld",
+      "type": "deepcharter:campaign_layer_5"
+    },
+    "deepcharter:campaign_layer_5_floor": {
+      "$from": "minecraft:overworld",
+      "type": "deepcharter:campaign_layer_5_floor"
     },
     "deepcharter:tall_layer_floor": {
       "type": "deepcharter:tall_layer_floor",

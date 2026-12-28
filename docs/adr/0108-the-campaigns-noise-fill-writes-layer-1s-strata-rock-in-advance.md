@@ -34,3 +34,5 @@ Issue [#1472](https://github.com/pkeppeler/deepcharter/issues/1472); the cost ga
 ## Amendment (#2162): every band with a strata rule prefills
 
 Layer 4 (#2162) made the material rule rewrite its rows from the default block to siltstone and the beds it shares with layer 3, as layer 3's rule already did with basalt. `StrataPrefill` now holds one guess per band of `CampaignBands.LAYERS` whose part of the material rule starts with a `deepcharter:strata` rule (layers 1, 3 and 4 today), and the fill takes the guess of the band a row is in. Each band's reasoning above holds as it did for layer 1: its rule writes a block over every solid block of its rows (the strata rule, then the breach crust's catch-all), and every rock of a guess is as solid and opaque as the default block. Layer 2 has no strata rule and keeps the default. `StrataPrefillTest` now compares every row from layer 4's floor to the surface, and `CampaignWorldHashTest` gives the same lines as `origin/main` outside layer 4.
+
+Layer 5 (#2563) does the same with hornfels and the beds it shares with layer 4, so it has a guess of its own.

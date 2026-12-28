@@ -7,9 +7,9 @@ import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.GrainedCrust;
+import io.github.pkeppeler.deepcharter.layer.LastFloor;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.layer.OvergrowthTuning;
 import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
@@ -22,7 +22,6 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostFloor;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -149,7 +148,11 @@ public final class PodDrill {
         int ticks = progress != null ? progress.ticks() + 1 : 1;
         // A sounder that bleeds makes the drill wait before it bores a pocket; the blast then costs the pod at most a
         // share of its hull (PodSounder).
-        if (ticks < slab.drillTicks(stats) + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
+        int drillTier = HardRock.drillTier(pod);
+        if (slab.isHardFor(drillTier)) {
+            HardRock.grind(pod, slab.level(), wanted, ticks);
+        }
+        if (ticks < slab.drillTicks(stats, drillTier) + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
             pod.setDrillProgress(new Progress(wanted, slab.origin(), ticks));
             return;
         }
@@ -311,14 +314,18 @@ public final class PodDrill {
                         return false;
                     }
                 } else if (breakable(state)
-                        && (state.getDestroySpeed(level, pos) < 0 || (isCrust(state) && isLastCrust(level, pos)))) {
+                        && (state.getDestroySpeed(level, pos) < 0 || isLastFloor(level, pos, state))) {
                     return false;
                 }
             }
             return true;
         }
 
-        int drillTicks(PodStats stats) {
+        boolean isHardFor(int drillTier) {
+            return cells.stream().anyMatch(pos -> HardRock.slows(state(pos), drillTier) > 1);
+        }
+
+        int drillTicks(PodStats stats, int drillTier) {
             int depth = Depth.of(
                     level, cells.stream().mapToInt(BlockPos::getY).min().orElseThrow());
             int ticks = 1;
@@ -331,7 +338,12 @@ public final class PodDrill {
                     ticks = Math.max(
                             ticks, PodDrill.drillTicks(stats, LayerBlocks.BREACH_CRUST.defaultDestroyTime(), depth));
                 } else if (breakable(state)) {
-                    ticks = Math.max(ticks, PodDrill.drillTicks(stats, state.getDestroySpeed(level, pos), depth));
+                    ticks = Math.max(
+                            ticks,
+                            PodDrill.drillTicks(
+                                    stats,
+                                    state.getDestroySpeed(level, pos) * HardRock.slows(state, drillTier),
+                                    depth));
                 }
             }
             return ticks;
@@ -464,24 +476,20 @@ public final class PodDrill {
             return new LoadedBlocks(level);
         }
 
-        /** The breach crust, or the grained crust that takes its place at a seam or a decoy: a floor either way. */
-        private static boolean isCrust(BlockState state) {
-            return state.is(LayerBlocks.BREACH_CRUST) || state.is(LayerBlocks.GRAINED_CRUST);
-        }
-
         private static boolean breakable(BlockState state) {
             return !state.isAir() && !(state.getBlock() instanceof LiquidBlock) && !state.is(POD_PASSES);
         }
     }
 
     /**
-     * True for a crust block at {@code crust} in the last layer. That crust, grained or not, has nothing under it: a
-     * hole would only drop the pod into the void, so the last floor's layer data never decides it. The layer is the
-     * band at the crust's Y, so the floor crust of the last built layer in the campaign world is refused, with unbuilt
-     * depth below it.
+     * True for what a drill takes nothing of at the bottom of the world: the last layer's floor ({@link LastFloor}),
+     * and that layer's crust in any row, grained or not.
      */
-    static boolean isLastCrust(ServerLevel level, BlockPos crust) {
-        Optional<Band> band = LayerChain.layerAt(level, crust.getY());
-        return band.isPresent() && band.get().layer() >= LayerChain.layerCount(level);
+    static boolean isLastFloor(ServerLevel level, BlockPos pos, BlockState state) {
+        return LastFloor.holds(level, pos)
+                || ((state.is(LayerBlocks.BREACH_CRUST) || state.is(LayerBlocks.GRAINED_CRUST))
+                        && LayerChain.layerAt(level, pos.getY())
+                                .filter(band -> band.layer() >= LayerChain.layerCount(level))
+                                .isPresent());
     }
 }

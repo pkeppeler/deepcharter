@@ -91,3 +91,7 @@ Layer 3, the Fungal Hollows, is built in unbuilt depth: Y -768 to -513 (256 bloc
 ## Amended, 2026-12-08 (#2162): layer 4
 
 Layer 4, the Drowned Deep, is built under layer 3: Y -1024 to -769 (256 blocks), its floor on a section edge. Unbuilt depth is now Y -2032 to -1025 (1008 blocks), still plain rock. Layer 4 has four zones, where every layer before it has three, so the zone rules take each layer's own count. Its caverns are flooded with still water placed with no fluid tick, as the zone fill's lava is. The world-format stamp goes to 4, so a world made before layer 4 is refused.
+
+## Amended, 2026-12-26 (#2563): layer 5
+
+Layer 5, the Lattice, is built under layer 4: Y -1280 to -1025 (256 blocks), its floor on a section edge. Unbuilt depth is now Y -2032 to -1281 (752 blocks). The world-format stamp stays 4: a world with layer 4 opens, and has the Lattice in new chunks only ([ADR 0285](0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).

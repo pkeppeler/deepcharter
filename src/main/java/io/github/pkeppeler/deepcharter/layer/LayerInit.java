@@ -11,6 +11,8 @@ public final class LayerInit {
         LayerRegistry.register();
         LayerCommands.init();
         BreachService.init();
+        OldGround.init();
+        DryBreach.init();
         SeamStreaming.init();
         SeamSender.init();
         BreachPayload.init();

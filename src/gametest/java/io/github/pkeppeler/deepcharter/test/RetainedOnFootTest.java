@@ -1074,7 +1074,11 @@ public class RetainedOnFootTest {
             "minecraft:amethyst_cluster",
             "minecraft:vault",
             "deepcharter:furnace_hatch",
-            "deepcharter:gauge_panel");
+            "deepcharter:gauge_panel",
+            // The Lattice's crystal is the deep's own light and protects nobody, in the wall or in a hand (#2563).
+            "deepcharter:lattice_crystal",
+            "deepcharter:crystal_cluster",
+            "deepcharter:crystal_thread");
 
     /** The {@code deepcharter:hand_lights} tag holds every block item the first rule accepted (a light of the lit level or more) but the listed few that are no carried light (W4). */
     @GameTest

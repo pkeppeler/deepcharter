@@ -49,7 +49,9 @@ public class OreMassTooltipTest {
             Map.entry(OreType.FERMIUM, "20"),
             Map.entry(OreType.MENDELEVIUM, "25"),
             Map.entry(OreType.NOBELIUM, "25"),
-            Map.entry(OreType.LAWRENCIUM, "30"));
+            Map.entry(OreType.LAWRENCIUM, "30"),
+            Map.entry(OreType.EMERALD, "30"),
+            Map.entry(OreType.RUBY, "35"));
 
     private static List<Component> lines(GameTestHelper helper, ItemStack stack) {
         return stack.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null, TooltipFlag.NORMAL);
