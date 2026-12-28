@@ -46,6 +46,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -477,6 +478,11 @@ public class TugDockingTest {
                     bay[0].tug(),
                     ComponentItems.mint(server(helper), ComponentTrack.FUEL_TANK, 1, new CharterId(UUID.randomUUID())));
             bay[0].tug().cargo().stow(bay[0].tug(), HoldReason.GEAR, new ItemStack(PodRegistry.TOW_CABLE));
+            // Whatever it drops is cleared even when the test fails: it would lie in the bay of every later test.
+            AABB floor = bay[0].tug().getBoundingBox().inflate(3);
+            TestCleanups.onFinish(
+                    helper,
+                    () -> level.getEntitiesOfClass(ItemEntity.class, floor).forEach(ItemEntity::discard));
             pilot[0] = pilotAboard(helper, "tug-left-behind", bay[0]);
         });
         eachTick(helper, pilot, bay, () -> {
@@ -491,13 +497,10 @@ public class TugDockingTest {
                 return;
             }
             expectDockedOnTime(helper, bay[0].tug(), now, toldAt[0]);
-            if (!bay[0].tug().isRemoved() || lines(pilot[0], "deepcharter.hangar.tug_left.both") == 0) {
+            if (!bay[0].tug().isRemoved() || lines(pilot[0], "deepcharter.hangar.tug_left") == 0) {
                 return;
             }
             done[0] = true;
-            level.getEntitiesOfClass(
-                            ItemEntity.class, bay[0].tug().getBoundingBox().inflate(3))
-                    .forEach(ItemEntity::discard);
             end(pilot, bay);
             helper.succeed();
         });

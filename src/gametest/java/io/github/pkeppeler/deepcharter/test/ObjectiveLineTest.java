@@ -1808,6 +1808,19 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.CREW_POD, "crew_pod.board", "beside the Hauler");
             scene.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
             scene.expect(ObjectiveState.CREW_POD, "crew_pod.board_cable", "a cable in hand");
+            hauler.setStranded(true);
+            scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.town", "beside a stranded Hauler");
+            hauler.setStranded(false);
+            BlockPos town = Colony.placed(scene.server()).orElseThrow().center();
+            Vec3 street = new Vec3(town.getX(), groundY, town.getZ());
+            scene.mole().setPos(street.add(100, 0, 0));
+            scene.player().setPos(street);
+            hauler.setPos(street.add(3, 0, 0));
+            if (ObjectiveLine.decide(scene.server(), scene.player())
+                    .filter(verdict -> verdict.state() != ObjectiveState.CREW_POD)
+                    .isEmpty()) {
+                throw helper.assertionException("in town the line should stay with the town's own steps");
+            }
         });
     }
 

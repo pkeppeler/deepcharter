@@ -281,6 +281,11 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
         int left = server.computeOnServer(
                 world -> RefusalScene.player(world).getInventory().countItem(OreRegistry.item(order.ore())));
         require(left == order.quantity(), "a double click on DELIVER should hand in one round, " + left + " ore left");
+
+        // Escape on the order sheet goes back to the processor's main sheet (#2736).
+        RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
+        ClientWait.screen(context, OreProcessorScreen.class);
+        spot(context, "WORK ORDERS");
     }
 
     /** The free tug of the first tow is offered once: a second press buys the next one on the account. */
@@ -411,6 +416,14 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
                 context.computeOnClient(
                         client -> RefusalScene.button(client, "CREW LIST").isPresent()),
                 "a double click on the crew list's BACK should not open it again");
+
+        // Escape goes back to the contract, as BACK does, and leaves no further (#2736).
+        waitPastADoubleClick(context);
+        realClick(context, spot(context, "CREW LIST"));
+        spot(context, "BACK");
+        RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
+        ClientWait.screen(context, ContractScreen.class);
+        spot(context, "CREW LIST");
     }
 
     /** At 320 x 240 the second ore's ONE lies under the right end of WITHDRAW ORE. */

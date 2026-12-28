@@ -87,6 +87,20 @@ public final class LightTowerBlockEntity extends BlockEntity {
         return litres > 0;
     }
 
+    /** Whether the fuel left is within the time it warns at. */
+    boolean low() {
+        return litres * tuning.secondsPerLitre() <= tuning.lowWarningSeconds();
+    }
+
+    int minutesLeft() {
+        return tuning.minutesOf(litres);
+    }
+
+    /** Blocks from the lamp within which a person is told it runs low or goes dark. */
+    int tellBlocks() {
+        return tuning.tellBlocks();
+    }
+
     /** The cell of the lamp, over the footing: the centre of the light. */
     private BlockPos lamp() {
         return getBlockPos().above();
@@ -269,7 +283,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
     }
 
     private void warnIfLow(ServerLevel level) {
-        if (warned || litres * tuning.secondsPerLitre() > tuning.lowWarningSeconds()) {
+        if (warned || !low()) {
             return;
         }
         warned = true;
@@ -297,7 +311,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
             burnedTo = server.getGameTime();
         }
         litres += added;
-        if (litres * tuning.secondsPerLitre() > tuning.lowWarningSeconds()) {
+        if (!low()) {
             warned = false;
         }
         stack.consume(1, player);

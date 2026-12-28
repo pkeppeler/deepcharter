@@ -1012,7 +1012,7 @@ public class RescueTugHangarTest {
                 expect(helper, pilot[0].player().getVehicle() == null, "the pilot steps out of a docked tug");
                 expect(
                         helper,
-                        CueLines.told(pilot[0].actionBarMessages(), "deepcharter.hangar.tug_left.hold") > 0,
+                        CueLines.told(pilot[0].actionBarMessages(), "deepcharter.hangar.tug_left") > 0,
                         "the pilot is told the tug docked and left its load in the bay, was told %s",
                         pilot[0].actionBarMessages());
                 // The coal drops where the tug stood, and the pilot stepping out there picks it straight up.

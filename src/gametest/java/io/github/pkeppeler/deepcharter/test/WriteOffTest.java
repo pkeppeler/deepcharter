@@ -73,6 +73,7 @@ import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -87,6 +88,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
@@ -1219,6 +1221,57 @@ public class WriteOffTest {
                                         wentHome(director[0])))));
     }
 
+    /**
+     * A restore tells whoever paid of each pack that went home by it, and the holder of an away pilot's stacks whose
+     * they are and from which wreck (#2736).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRestoreNamesThePilotToWhoeverPaidAndToTheHolder(GameTestHelper helper) {
+        scene(helper, "Mole Holder", scene -> {
+            MockPlayer payer = scene.crew("Paying Mate");
+            MockPlayer home = scene.crew("Home Pilot");
+            MockPlayer away = scene.crew("Away Passenger");
+            PodEntity mole = scene.mole();
+            String serial = PodComponents.registration(mole).orElseThrow().serial();
+            mole.setPos(scene.home());
+            mole.damageHull(mole.maxHull());
+            expect(helper, Wrecks.isWreck(mole), "the Mole should be a wreck");
+            stash(mole, home.player().getUUID(), new ItemStack(Items.EMERALD, 5));
+            stash(mole, away.player().getUUID(), new ItemStack(Items.GOLD_INGOT, 4));
+            away.leave();
+
+            expectDone(
+                    helper, act(payer.player(), scene.console(), HangarTerminal.RESTORE_WRECK), "a crewmate's restore");
+
+            expect(
+                    helper,
+                    packLine(payer, "pack_went_home").equals(List.of("Home Pilot", serial)),
+                    "who paid should read whose pack went home and from which wreck, read %s",
+                    packLine(payer, "pack_went_home"));
+            expect(
+                    helper,
+                    packLine(scene.director(), "pack_held").equals(List.of("Away Passenger", serial, "1")),
+                    "the holder should read whose stacks they hold and from which wreck, read %s",
+                    packLine(scene.director(), "pack_held"));
+            expect(
+                    helper,
+                    told(payer, "pack_went_home") == 1 && told(scene.director(), "pack_went_home") == 0,
+                    "only who paid is told, once");
+        });
+    }
+
+    /** The arguments of the one {@code deepcharter.hangar.<key>} line {@code mock} was sent, as text; none if not. */
+    private static List<String> packLine(MockPlayer mock, String key) {
+        return mock.chatMessages().stream()
+                .map(Component::getContents)
+                .filter(TranslatableContents.class::isInstance)
+                .map(TranslatableContents.class::cast)
+                .filter(line -> line.getKey().equals("deepcharter.hangar." + key))
+                .flatMap(line -> Arrays.stream(line.getArgs()))
+                .map(arg -> arg instanceof Component words ? words.getString() : String.valueOf(arg))
+                .toList();
+    }
+
     /** The pilots {@code mock} was told had their pack go home, in order. */
     private static List<Object> wentHome(MockPlayer mock) {
         return mock.chatMessages().stream()
@@ -1230,35 +1283,68 @@ public class WriteOffTest {
                 .toList();
     }
 
-    /** What is owed of a pack survives a save and a load, and data of version 8 owes nothing (#2736). */
+    /**
+     * Version 8 listed the condemned pods and, apart, who wrote each off: a save of it loads as one record a wreck,
+     * with nobody who paid and nothing owed of a pack (#2736).
+     */
     @GameTest
-    public void whoPaidAndWhatTheyAreOwedSurviveASave(GameTestHelper helper) {
+    public void aVersion8SavesCondemnedWrecksKeepTheirWriters(GameTestHelper helper) {
+        UUID written = UUID.randomUUID();
+        UUID writer = UUID.randomUUID();
+        UUID crews = UUID.randomUUID();
         CompoundTag saved = ((CompoundTag) HangarData.CODEC
                         .encodeStart(NbtOps.INSTANCE, new HangarData())
                         .getOrThrow())
                 .copy();
         saved.putInt("version", 8);
-        saved.remove("payers");
-        saved.remove("owed_pack_notices");
+        ListTag condemned = new ListTag();
+        condemned.add(new IntArrayTag(UUIDUtil.uuidToIntArray(written)));
+        condemned.add(new IntArrayTag(UUIDUtil.uuidToIntArray(crews)));
+        saved.put("condemned", condemned);
+        CompoundTag wrote = new CompoundTag();
+        wrote.putIntArray("pod", UUIDUtil.uuidToIntArray(written));
+        wrote.putIntArray("player", UUIDUtil.uuidToIntArray(writer));
+        ListTag writers = new ListTag();
+        writers.add(wrote);
+        saved.put("writers", writers);
         HangarData older = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        List<HangarData.Condemned> expected = List.of(
+                new HangarData.Condemned(written, Optional.of(writer), Optional.empty()),
+                new HangarData.Condemned(crews, Optional.empty(), Optional.empty()));
         expect(
                 helper,
                 older.isReadable()
-                        && older.state().payers().isEmpty()
+                        && older.state().wrecks().equals(expected)
                         && older.state().owedPackNotices().isEmpty(),
-                "version 8 reads, with nobody owed a pack's line");
-        HangarData.State state = older.state();
-        CompoundTag owed = ((CompoundTag)
-                        HangarData.CODEC.encodeStart(NbtOps.INSTANCE, older).getOrThrow())
+                "version 8 should read as %s, it reads %s",
+                expected,
+                older.isReadable() ? older.state() : "unreadable");
+        CompoundTag written9 = (CompoundTag)
+                HangarData.CODEC.encodeStart(NbtOps.INSTANCE, older).getOrThrow();
+        HangarData again = HangarData.CODEC.parse(NbtOps.INSTANCE, written9).getOrThrow();
+        expect(
+                helper,
+                written9.getIntOr("version", 0) == HangarData.VERSION
+                        && again.state().wrecks().equals(expected),
+                "and keep them written as the new version, it reads %s",
+                written9);
+        helper.succeed();
+    }
+
+    /** Who paid for a condemned wreck, and what a player is owed of a pack, survive a save and a load (#2736). */
+    @GameTest
+    public void whoPaidAndWhatTheyAreOwedSurviveASave(GameTestHelper helper) {
+        CompoundTag owed = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, new HangarData())
+                        .getOrThrow())
                 .copy();
-        expect(helper, owed.getIntOr("version", 0) == HangarData.VERSION, "it is written as the new version");
         UUID id = UUID.randomUUID();
-        ListTag payers = new ListTag();
-        CompoundTag payer = new CompoundTag();
-        payer.putIntArray("pod", UUIDUtil.uuidToIntArray(UUID.randomUUID()));
-        payer.putIntArray("player", UUIDUtil.uuidToIntArray(id));
-        payers.add(payer);
-        owed.put("payers", payers);
+        CompoundTag wreck = new CompoundTag();
+        wreck.putIntArray("pod", UUIDUtil.uuidToIntArray(UUID.randomUUID()));
+        wreck.putIntArray("payer", UUIDUtil.uuidToIntArray(id));
+        ListTag wrecks = new ListTag();
+        wrecks.add(wreck);
+        owed.put("condemned_wrecks", wrecks);
         ListTag notices = new ListTag();
         CompoundTag notice = new CompoundTag();
         notice.putIntArray("player", UUIDUtil.uuidToIntArray(id));
@@ -1271,11 +1357,10 @@ public class WriteOffTest {
                 HangarData.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
         expect(
                 helper,
-                again.getListOrEmpty("payers").equals(payers)
+                again.getListOrEmpty("condemned_wrecks").equals(wrecks)
                         && again.getListOrEmpty("owed_pack_notices").equals(notices),
-                "who paid and what they are owed should survive a save and a load, it reads %s, from %s",
-                again,
-                state);
+                "who paid and what they are owed should survive a save and a load, it reads %s",
+                again);
         helper.succeed();
     }
 

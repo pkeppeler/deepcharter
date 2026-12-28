@@ -372,8 +372,8 @@ deepcharter.hangar.tug_bought  TUG-0042 | 2,500
 deepcharter.hangar.tug_docked
 deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.tug_docked_free
-deepcharter.hangar.tug_left.*
-deepcharter.hangar.tug_left_free.*
+deepcharter.hangar.tug_left
+deepcharter.hangar.tug_left_free
 deepcharter.hangar.tug_free  TUG-0042
 deepcharter.hangar.tug_over_bay  2
 deepcharter.hangar.tug_tow_stuck  9999 | @key.keyboard.right.control

@@ -706,7 +706,7 @@ public final class Hangar {
         // Before it retires: retiring drops the hold in the bay.
         boolean givenBack = !towing && TowJob.returnTug(server, pod, crew);
         pod.ejectPassengers();
-        PodTug.Dropped left = PodTug.retire(pod, PodReason.TAKEN_BACK);
+        boolean left = PodTug.retire(pod, PodReason.TAKEN_BACK);
         TowJob.tugDocked(server, brought);
         // A wreck stays where it fell, in the console's reach.
         List<PodEntity> working =
@@ -717,18 +717,17 @@ public final class Hangar {
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
                 // action-bar: deepcharter.hangar.tug_docked deepcharter.hangar.tug_docked_empty
-                // action-bar: deepcharter.hangar.tug_docked_free deepcharter.hangar.tug_left.*
-                // action-bar: deepcharter.hangar.tug_left_free.*
+                // action-bar: deepcharter.hangar.tug_docked_free deepcharter.hangar.tug_left
+                // action-bar: deepcharter.hangar.tug_left_free
                 player.sendOverlayMessage(Component.translatable(dockedKey(towing, givenBack, left)));
             }
         }
     }
 
-    /** The key of a docking's line. One that left something in the bay says what, so that nobody leaves it there. */
-    private static String dockedKey(boolean towing, boolean givenBack, PodTug.Dropped left) {
-        if (left.tank() || left.stores()) {
-            String what = !left.stores() ? "tank" : left.tank() ? "both" : "hold";
-            return "deepcharter.hangar." + (givenBack ? "tug_left_free." : "tug_left.") + what;
+    /** The key of a docking's line. One that left something in the bay says to pick it up, before it despawns. */
+    private static String dockedKey(boolean towing, boolean givenBack, boolean left) {
+        if (left) {
+            return givenBack ? "deepcharter.hangar.tug_left_free" : "deepcharter.hangar.tug_left";
         }
         if (towing) {
             return "deepcharter.hangar.tug_docked";

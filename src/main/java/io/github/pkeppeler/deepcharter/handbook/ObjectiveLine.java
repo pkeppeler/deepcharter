@@ -300,7 +300,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
                             ? trail().flatMap(hint -> verdict(state, Optional.of(toAnother("empty_bay", hint))))
                             : Optional.empty();
                 case CREW_POD ->
-                    riding.isEmpty() && (slot.isEmpty() || !moleHere())
+                    riding.isEmpty() && !playerInColony() && (slot.isEmpty() || !moleHere())
                             ? crewPod().flatMap(pod -> verdict(state, Optional.of(boardCrewPod(pod))))
                             : Optional.empty();
                 case FOOT_NO_MOLE ->
@@ -846,7 +846,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
             return CarriedFuel.of(player) != CarriedFuel.NONE;
         }
 
-        /** The nearest pod of the charter's bigger than a Mole that is here and has a seat free. */
+        /** The nearest pod of the charter's bigger than a Mole that is near, can move and has a seat free. */
         private Optional<PodEntity> crewPod() {
             return charter.flatMap(crew -> hangar.map(data -> data.held(crew.id()))).orElseGet(Set::of).stream()
                     .flatMap(id -> Hangar.podOf(server, id).stream())
@@ -856,6 +856,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
                             && pod.distanceTo(player) <= HERE
                             && pod.getPassengers().size() < pod.chassis().seats()
                             && !Wrecks.isWreck(pod)
+                            && !pod.stranded()
                             && !PodTowing.isTowed(pod))
                     .min(Comparator.comparingDouble(pod -> pod.distanceTo(player)));
         }

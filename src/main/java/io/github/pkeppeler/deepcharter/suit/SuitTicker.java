@@ -59,7 +59,7 @@ public final class SuitTicker {
     /** An amber beep every this many seconds, a red one every second. */
     private static final int AMBER_BEEP_SECONDS = 5;
     /** While a suit stays breached its alarm sounds again this often, for somebody who missed the first (#2736). */
-    private static final int BREACH_BEEP_SECONDS = 9;
+    private static final int BREACH_BEEP_SECONDS = 4;
     /** How many drips a second shows in a leaking hall, and how far across the hall's ceiling they fall. */
     private static final int DRIPS = 12;
 
@@ -76,6 +76,7 @@ public final class SuitTicker {
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(SuitTicker::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SINCE_BREACH_BEEP.clear());
+        ServerPlayerEvents.LEAVE.register(player -> SINCE_BREACH_BEEP.remove(player.getUUID()));
         // The new player's attachments are copied from the old one's around this event, in no order I can rely on, so
         // the refill waits for the next tick. A respawn alive (out of the End) is no new life and refills nothing.
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
