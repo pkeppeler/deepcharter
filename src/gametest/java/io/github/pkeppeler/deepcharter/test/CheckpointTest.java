@@ -35,7 +35,7 @@ public class CheckpointTest {
         LayerChain.Band band = TestLayers.band(level, Checkpoint.LAYER);
         BlockPos middle = CheckpointSites.middle(level)
                 .orElseThrow(() -> new IllegalStateException("no site for Checkpoint was settled"));
-        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band, 40);
+        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band);
         expect(helper, middle.equals(sites.getFirst()), "a new world took %s, not its first site", middle);
         double away = Math.sqrt(middle.distToCenterSqr(0, middle.getY(), 0));
         expect(helper, away > 90 && away < 198, "the hall lies %s blocks out", away);
@@ -66,7 +66,7 @@ public class CheckpointTest {
     public void theHallPassesOverGroundThatWasThereBefore(GameTestHelper helper) {
         ServerLevel level = TestLevels.deepcharter(helper.getLevel().getServer(), "campaign_full");
         LayerChain.Band band = TestLayers.band(level, Checkpoint.LAYER);
-        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band, 40);
+        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band);
         BlockPos before = CheckpointSites.firstFree(level, band).orElseThrow();
         ChunkPos touched = Checkpoint.chunks(before).getLast();
         CompoundTag old = new CompoundTag();

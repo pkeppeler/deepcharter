@@ -42,9 +42,6 @@ public final class CheckpointSites extends SavedData {
     public static final int VERSION = 1;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "checkpoint_sites");
 
-    /** Sites tried before the world is left with the last: 48 rings, 4,800 blocks out. */
-    private static final int MOST_SITES = 1 + 48 * Checkpoint.SITES_A_RING;
-
     /** The longest the server waits for all the chunks it has to look up. They are read as it starts, not in play. */
     private static final long WAIT_SECONDS = 20;
 
@@ -133,7 +130,7 @@ public final class CheckpointSites extends SavedData {
      */
     // test-seam: a test saves old ground at the first site and asks which one is free then
     public static Optional<BlockPos> firstFree(ServerLevel level, LayerChain.Band band) {
-        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band, MOST_SITES);
+        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band);
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
         for (BlockPos middle : sites) {
             try {

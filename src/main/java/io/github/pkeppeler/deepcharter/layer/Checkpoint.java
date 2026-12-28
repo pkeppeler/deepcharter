@@ -45,17 +45,20 @@ public final class Checkpoint {
     private Checkpoint() {}
 
     /** Sites the seed gives in each ring after the first. */
-    static final int SITES_A_RING = 4;
+    private static final int SITES_A_RING = 4;
+
+    /** Rings of sites: past 4,800 blocks out a world has none. */
+    private static final int RINGS = 49;
 
     /**
-     * The first {@code count} sites that {@code seed} gives the hall, nearest ring first: one in the ring of the
+     * The sites that {@code seed} gives the hall, nearest ring first: one in the ring of the
      * shrine's distance, then {@link #SITES_A_RING} in each ring past it. Which of them holds it is {@link
      * CheckpointSites}'s to say.
      */
-    public static List<BlockPos> sites(long seed, LayerChain.Band band, int count) {
+    public static List<BlockPos> sites(long seed, LayerChain.Band band) {
         WorldgenRandom random = new WorldgenRandom(new XoroshiroRandomSource(seed ^ SALT));
         List<BlockPos> sites = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < 1 + (RINGS - 1) * SITES_A_RING; i++) {
             int ring = (i + SITES_A_RING - 1) / SITES_A_RING;
             double angle = random.nextDouble() * 2 * Math.PI;
             double radius = MIN_RADIUS + (ring + random.nextDouble()) * (MAX_RADIUS - MIN_RADIUS);
