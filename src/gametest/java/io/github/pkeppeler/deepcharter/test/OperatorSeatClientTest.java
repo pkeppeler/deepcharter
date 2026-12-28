@@ -20,9 +20,11 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,7 +36,8 @@ import org.slf4j.LoggerFactory;
  * Client GameTest on a real dedicated server (#2164): two mock players take a Badger's pilot's and navigator's seats
  * and the real client boards third, so it is the operator. The operator's panel shows, and the sonar scope does not;
  * every line it draws lies inside its box, and the
- * box stays on the screen and clear of every other part of the HUD, at the default GUI and the game's smallest.
+ * box stays on the screen and clear of every other part of the HUD, at the default GUI and the game's smallest, and
+ * chat stays clear of it as it does of the sonar scope ({@link ChatClearsHudClientTest}).
  */
 public class OperatorSeatClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(OperatorSeatClientTest.class);
@@ -90,6 +93,15 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                         context.runOnClient(client -> expectThePanelFits(client, GUI_SCALE));
                     }
                     context.takeScreenshot("operator-seat-panel");
+                    List<String> problems = new ArrayList<>();
+                    for (int[] window : WINDOWS) {
+                        context.getInput().resizeWindow(window[0], window[1]);
+                        for (boolean full : new boolean[] {false, true}) {
+                            problems.addAll(ChatClearsHudClientTest.check(
+                                    context, "operator panel", CameraType.FIRST_PERSON, window, full));
+                        }
+                    }
+                    require(problems.isEmpty(), "chat covers parts of the HUD:\n  " + String.join("\n  ", problems));
                 } finally {
                     context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
                 }

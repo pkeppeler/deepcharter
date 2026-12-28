@@ -446,8 +446,16 @@ public final class OperatorHud {
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        if (client.gui.screen() == null && !client.gui.hud.isHidden() && shown(client)) {
-            into.add(Layout.of(client.font, SonarLook.current(), guiHeight).box(client.font));
+        if (client.gui.screen() == null) {
+            box(client, guiHeight).ifPresent(into::add);
         }
+    }
+
+    /** The box of the panel as it is drawn now, behind a screen too; empty while it is not. */
+    static Optional<HudKeepClear.Rect> box(Minecraft client, int guiHeight) {
+        return !client.gui.hud.isHidden() && shown(client)
+                ? Optional.of(
+                        Layout.of(client.font, SonarLook.current(), guiHeight).box(client.font))
+                : Optional.empty();
     }
 }
