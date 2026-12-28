@@ -803,6 +803,23 @@ public class LiningStrainTest {
         });
     }
 
+    /** Another pod that leaves the same brick closes it: it is open again while this one is at work on it. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCrackClosedByAnotherPodOpensAgain(GameTestHelper helper) {
+        int[] at = {0};
+        stage(helper, 30, LAYER, brick(0, false), bore -> bore.strain(LIMIT - TUNING.lookTicks()), (bore, tick) -> {
+            if (at[0] == 0 && bore.crack() == SlagBrickBlock.OPEN) {
+                SlagBrickBlock.close(bore.level(), bore.brick());
+                expect(helper, bore.crack() == SlagBrickBlock.HAIRLINE, "it closed to crack %s", bore.crack());
+                at[0] = tick;
+            }
+            if (at[0] > 0 && tick == at[0] + 3) {
+                expect(helper, bore.crack() == SlagBrickBlock.OPEN, "the brick shows crack %s", bore.crack());
+                finish(helper, bore);
+            }
+        });
+    }
+
     /** A pod that is wrecked beside the brick strains it no more. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aWreckEndsIt(GameTestHelper helper) {

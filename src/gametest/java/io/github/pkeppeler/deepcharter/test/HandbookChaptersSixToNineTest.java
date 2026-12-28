@@ -143,7 +143,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "staying_safe.title", "Staying Safe on the Claim");
         CANON.put(
                 base + "staying_safe.text.1",
-                "Watch for hard landings, gas pockets and colleagues: colliding pods lose hull. Accidents happen!");
+                "Watch for hard landings, gas pockets and colleagues: fast meetings cost hull. Accidents happen!");
         CANON.put(base + "staying_safe.margin", "Not listed: what's in the Workings. —R.");
         CANON.put("deepcharter.handbook.directive.staying_safe.repair_hull", "Repair your hull.");
         CANON.put("deepcharter.handbook.directive.staying_safe.reach_deep_claim", "Reach the Deep Claim.");
@@ -179,20 +179,20 @@ public class HandbookChaptersSixToNineTest {
                 base + "seeing_below.text.3", "Cyan glints are Company deep crates, in sealed caves. Break one open.");
         CANON.put(
                 base + "staying_safe.text.2",
-                "Tier 2 scanners mark lava and VOIDs. The rotor brakes falls. Seep sounders hear gas.");
+                "Tier 2 scanners mark lava and VOIDs. Brake falls with the rotor. Seep sounders hiss at gas.");
         CANON.put(
                 base + "staying_safe.text.3",
-                "With the Brickworks powered, ore processors fuse spoil into slag brick. At lava, stop and press %1$s; again lines the ring. Deep down a lined wall cracks beside a lingering pod: press %1$s or use slag brick on it. Mended places hold longer.");
+                "With the Brickworks powered, ore processors fuse spoil into slag brick. At lava, stop and press %1$s; again lines the ring. Deep down lined walls crack beside a lingering pod: press %1$s or use slag brick on it. Mended places hold longer.");
         CANON.put(
                 base + "staying_safe.text.4",
                 "Deeper, lava bites: heat shields, radiators and coolant (%s cells a canister) help.");
         CANON.put(
                 base + "staying_safe.text.5",
-                "Near a layer's floor the line turns to noise. The hull alarm never lies. A console helps.");
+                "Near layer floors the line turns to noise. The hull alarm never lies. A console helps.");
         CANON.put(
                 base + "staying_safe.text.6",
                 "Below the Claim hands are slow. The repair station sells hand and rock drills.");
-        CANON.put(base + "staying_safe.text.7", "An outpost is as safe as its shell: seal it, light it.");
+        CANON.put(base + "staying_safe.text.7", "An outpost is as safe as its shell: seal and light it.");
         CANON.put(
                 base + "staying_safe.text.8",
                 "Some things hunt by sound. Pings call them. Drilled crystal wakes Listeners: go quiet. Geophones hear silently.");

@@ -505,14 +505,29 @@ public final class PodStatusHud {
     public static Optional<Component> crackLine(LocalPlayer player, PodEntity pod) {
         return LiningStrain.sign(pod)
                 .filter(sign -> PodEvents.isPowered(pod))
-                .flatMap(sign -> crackLine(sign, pod.getControllingPassenger() == player));
+                .flatMap(sign -> crackLine(sign, crackReader(player, pod)));
+    }
+
+    /** Who reads that a brick cracks, by what they can do about it. */
+    public enum CrackReader {
+        PILOT,
+        RIDER,
+        /** A rider of a pod with nobody at its controls. */
+        WITHOUT_PILOT
+    }
+
+    private static CrackReader crackReader(LocalPlayer player, PodEntity pod) {
+        if (pod.getControllingPassenger() == null) {
+            return CrackReader.WITHOUT_PILOT;
+        }
+        return pod.getControllingPassenger() == player ? CrackReader.PILOT : CrackReader.RIDER;
     }
 
     /**
-     * That the brick cracks, or already spits. The {@code pilot}, whose press lays it again, reads the key too, or with
-     * no brick to lay, to leave.
+     * That the brick cracks, or already spits, and what the {@code reader} can do. The pilot's press lays it again, or
+     * with no brick to lay, they leave. Another rider tells the pilot, or with none aboard, lays it on foot.
      */
-    public static Optional<Component> crackLine(LiningStrain.Sign sign, boolean pilot) {
+    public static Optional<Component> crackLine(LiningStrain.Sign sign, CrackReader reader) {
         String line = switch (sign.phase()) {
             case HAIRLINE -> "";
             case WARNING -> "hud.deepcharter.pod.lining_cracks";
@@ -521,13 +536,15 @@ public final class PodStatusHud {
         if (line.isEmpty()) {
             return Optional.empty();
         }
-        if (!pilot) {
-            return Optional.of(Component.translatable(line + "_seen"));
-        }
         return Optional.of(
-                sign.stocked()
-                        ? Component.translatable(line, Component.keybind("key.deepcharter.line_slab"))
-                        : Component.translatable(line + "_dry"));
+                switch (reader) {
+                    case PILOT ->
+                        sign.stocked()
+                                ? Component.translatable(line, Component.keybind("key.deepcharter.line_slab"))
+                                : Component.translatable(line + "_dry");
+                    case RIDER -> Component.translatable(line + "_seen");
+                    case WITHOUT_PILOT -> Component.translatable(line + "_alone");
+                });
     }
 
     /** The line shown, in the lining's colour, while somebody aboard works the brick press (#2508): how far it is. */
@@ -616,6 +633,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.lining_weeps",
             "hud.deepcharter.pod.lining_weeps_dry",
             "hud.deepcharter.pod.lining_weeps_seen",
+            "hud.deepcharter.pod.lining_weeps_alone",
             "hud.deepcharter.pod.undertow_crushes",
             "hud.deepcharter.pod.undertow_dry",
             "hud.deepcharter.pod.undertow_coils",
@@ -634,6 +652,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.lining_cracks",
             "hud.deepcharter.pod.lining_cracks_dry",
             "hud.deepcharter.pod.lining_cracks_seen",
+            "hud.deepcharter.pod.lining_cracks_alone",
             "hud.deepcharter.pod.limpets_press",
             "hud.deepcharter.pod.limpets_eaten",
             "hud.deepcharter.pod.leak_hull",

@@ -248,15 +248,16 @@ public final class LiningStrain {
      * one the strain runs off. A pod without power neither gathers nor loses any.
      */
     private static void look(ServerLevel level, PodEntity pod) {
-        if (Versioned.readable(pod, STATE).isEmpty()) {
+        Optional<State> read = Versioned.readable(pod, STATE);
+        if (read.isEmpty()) {
             return;
         }
+        State state = read.get();
         LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
         int layer = LayerChain.layerAt(level, pod.getBlockY())
                 .map(LayerChain.Band::layer)
                 .orElse(LayerChain.SURFACE);
         boolean strains = tuning.limitTicks(layer, 0) > 0;
-        State state = Versioned.readable(pod, STATE).orElse(State.NONE);
         boolean gathers = strains && isAboard(pod) && !isOut(pod) && isStaying(pod);
         if (!PodEvents.isPowered(pod) || (!gathers && state.share() == 0)) {
             return;
@@ -359,7 +360,11 @@ public final class LiningStrain {
                             "deepcharter.pod.lining.first_crack", Component.keybind("key.deepcharter.line_slab")));
                 }
                 if (!PodSeat.showsPodStatus(pod, person)) {
-                    person.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crack_aboard"));
+                    // The key is the pilot's; with none aboard nobody but a person on foot can lay the brick.
+                    person.sendOverlayMessage(
+                            pod.getControllingPassenger() == null
+                                    ? Component.translatable("deepcharter.pod.lining.crack_alone")
+                                    : Component.translatable("deepcharter.pod.lining.crack_aboard"));
                 }
             } else if (!isShielded(person)
                     && brick.closerToCenterThan(person.position(), LiningStrainTuning.DEFAULT.placeReach())) {

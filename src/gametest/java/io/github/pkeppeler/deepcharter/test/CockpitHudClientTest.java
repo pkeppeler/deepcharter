@@ -315,9 +315,11 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "lining_cracks",
                         "lining_cracks_dry",
                         "lining_cracks_seen",
+                        "lining_cracks_alone",
                         "lining_weeps",
                         "lining_weeps_dry",
                         "lining_weeps_seen",
+                        "lining_weeps_alone",
                         "hard_landing",
                         "glaze_holding",
                         "glaze_spent",
@@ -1147,26 +1149,28 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     /** The key and the brick count are for the one whose press lays the brick (#715). */
     private static void expectTheCrackLineSuitsItsReader() {
         String[][] rows = {
-            {"HAIRLINE", "", "", ""},
-            {"WARNING", "lining_cracks", "lining_cracks_dry", "lining_cracks_seen"},
-            {"WEEPING", "lining_weeps", "lining_weeps_dry", "lining_weeps_seen"},
+            {"HAIRLINE", "", "", "", ""},
+            {"WARNING", "lining_cracks", "lining_cracks_dry", "lining_cracks_seen", "lining_cracks_alone"},
+            {"WEEPING", "lining_weeps", "lining_weeps_dry", "lining_weeps_seen", "lining_weeps_alone"},
         };
         for (String[] row : rows) {
             LiningStrain.Phase phase = LiningStrain.Phase.valueOf(row[0]);
             LiningStrain.Sign stocked = new LiningStrain.Sign(BlockPos.ZERO, phase, false, true);
             LiningStrain.Sign dry = new LiningStrain.Sign(BlockPos.ZERO, phase, false, false);
             List<String> shown = Stream.of(
-                            PodStatusHud.crackLine(stocked, true),
-                            PodStatusHud.crackLine(dry, true),
-                            PodStatusHud.crackLine(stocked, false))
+                            PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.PILOT),
+                            PodStatusHud.crackLine(dry, PodStatusHud.CrackReader.PILOT),
+                            PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.RIDER),
+                            PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.WITHOUT_PILOT))
                     .map(line -> line.map(text -> ((TranslatableContents) text.getContents())
                                     .getKey()
                                     .replace("hud.deepcharter.pod.", ""))
                             .orElse(""))
                     .toList();
-            if (!shown.equals(List.of(row).subList(1, 4))) {
-                throw new AssertionError("The pilot with brick, the pilot without and another rider read " + shown
-                        + " of a crack that is " + phase);
+            if (!shown.equals(List.of(row).subList(1, 5))) {
+                throw new AssertionError(
+                        "The pilot with brick, the pilot without, another rider and one with no pilot read " + shown
+                                + " of a crack that is " + phase);
             }
         }
     }
@@ -1807,7 +1811,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         }
         cases.add(rowsOf(head, List.of(line("lining_cracks_dry"))));
         cases.add(rowsOf(head, List.of(line("lining_cracks_seen"))));
+        cases.add(rowsOf(head, List.of(line("lining_cracks_alone"))));
         cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_seen"))));
+        cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_alone"))));
         cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_dry"))));
         cases.add(rowsOf(head, List.of(line("lining_crack", 1))));
         cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
