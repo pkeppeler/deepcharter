@@ -80,6 +80,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class HitchProbe implements ModInitializer {
     private static final int PILOTS = Integer.getInteger("hitch.pilots", 1);
+    /** The first this many pilots take new ground on every trip. The rest go down and out where they already dug. */
+    private static final int EXPLORERS = Integer.getInteger("hitch.explorers", PILOTS);
     private static final String STAGE = System.getProperty("hitch.stage", "fresh");
     private static final double MINUTES = Double.parseDouble(System.getProperty("hitch.minutes", "20"));
     private static final Path OUT = Path.of(System.getProperty("hitch.out", "hitch"));
@@ -513,7 +515,7 @@ public final class HitchProbe implements ModInitializer {
                     double out = Math.abs(pod.getX() - boreX) + Math.abs(pod.getZ() - boreZ);
                     if (stuck > 60 && blasts < 4) {
                         blocked("side_drill");
-                    } else if (out > 40 + 24 * trip || stuck > 120 || inPhase > 20 * 75) {
+                    } else if (out > 40 + 24 * further() || stuck > 120 || inPhase > 20 * 75) {
                         System.out.println("[hitch] " + number + " side tunnel ended " + (int) out + " out at y "
                                 + (int) pod.getY() + (stuck > 120 ? " (stuck)" : ""));
                         go("charge");
@@ -566,7 +568,7 @@ public final class HitchProbe implements ModInitializer {
                     if (inPhase > 100) {
                         trip++;
                         put(dig.getX() + 0.5 + SIDES[number][0] * 7, dig.getY() + 1.1, dig.getZ() + 0.5 + SIDES[number][1] * 7);
-                        go(trip % 2 == 1 ? "far_drive" : "town_drive");
+                        go(trip % 2 == 1 && number < EXPLORERS ? "far_drive" : "town_drive");
                     }
                 }
                 case "far_drive" -> {
@@ -613,6 +615,11 @@ public final class HitchProbe implements ModInitializer {
             } + 4;
         }
 
+        /** How far a trip goes past the first one's end: a pilot who stays in the crew's shafts never goes further. */
+        private int further() {
+            return number < EXPLORERS ? trip : 0;
+        }
+
         /** Over the stage's shaft, or the bot's own last bore, or new ground. */
         private void enterShaft(BlockPos dig, StartData.Started stage) {
             blasts = 0;
@@ -623,13 +630,13 @@ public final class HitchProbe implements ModInitializer {
                 double half = crewWidth / 2.0 - (crewWidth - 1) / 2;
                 shaftX = stage.shaft().get().getX() + half;
                 shaftZ = stage.shaft().get().getZ() + half;
-                target = shaftFoot(stage) - 24 - 14 * trip - 5 * number;
+                target = shaftFoot(stage) - 24 - 14 * further() - 5 * number;
                 put(shaftX, stage.shaft().get().getY() + 1.2 + number * 4, shaftZ);
                 go("shaft_down");
             } else {
                 shaftX = dig.getX() + SIDES[number][0] * 6;
                 shaftZ = dig.getZ() + SIDES[number][1] * 6;
-                target = -80 - 45 * trip - 6 * number;
+                target = -80 - 45 * further() - 6 * number;
                 boreX = shaftX;
                 boreZ = shaftZ;
                 put(shaftX, dig.getY() + 1.2, shaftZ);
