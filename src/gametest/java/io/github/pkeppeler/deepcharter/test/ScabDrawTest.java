@@ -48,12 +48,14 @@ import org.slf4j.LoggerFactory;
  * ore to ore, which draws none. It prints a {@code [scab-draw]} line for each bore.
  *
  * <p>The default run is one bore in one lane and proves the harness. {@value #BORES_ENV}{@code =<n>} asks for n in
- * each, and {@value #RADIATOR_ENV}{@code =<tier>} for a radiator. Three lanes, for a level has room for three pairs.
+ * each lane, {@value #ROWS_ENV}{@code =<n>} for dives of n rows and {@value #RADIATOR_ENV}{@code =<tier>} for a
+ * radiator. Three lanes, for a level has room for three pairs.
  */
 public class ScabDrawTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ScabDrawTest.class);
     private static final String BORES_ENV = "DEEPCHARTER_SCAB_BORES";
     private static final String RADIATOR_ENV = "DEEPCHARTER_SCAB_RADIATOR";
+    private static final String ROWS_ENV = "DEEPCHARTER_SCAB_ROWS";
     private static final int BORES = Math.min(25, asked(BORES_ENV, 1));
     private static final int RADIATOR = asked(RADIATOR_ENV, 0);
 
@@ -71,8 +73,8 @@ public class ScabDrawTest {
     private static final int REACH = 2;
 
     private static final int WIDTH = 4;
-    /** What the balance model's dive into the Arteries bores ({@code Dives}). */
-    private static final int DIVE_ROWS = 29;
+    /** How many rows a dive bores. */
+    private static final int DIVE_ROWS = asked(ROWS_ENV, 29);
 
     private static final int MOST_TICKS = 3500;
     /** A drop this deep is a cave and not a crack. */

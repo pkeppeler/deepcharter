@@ -34,6 +34,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -187,42 +188,38 @@ public class ScabsTest {
                     DRAW.rows(),
                     ticks,
                     FLOOR - stage.pod().getY());
-            // Two seconds to see them and let go, and the quiet that sends them home.
             expect(
                     helper,
-                    at[1] - at[0] >= 40 + DRAW.quietTicks(),
+                    at[1] - at[0] >= ScabTuning.NOTICE_TICKS + DRAW.quietTicks(),
                     "the first crust lay %s ticks after they showed",
                     at[1] - at[0]);
             return true;
         });
     }
 
-    /** Five seconds of quiet send them home, and they are gone. */
+    /**
+     * A pilot who keeps the drill on for 4 more seconds at the sight of them and then lets go gets no crust at all: the
+     * 5 seconds of quiet send them home first.
+     */
     @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
     public void quietSendsThemHome(GameTestHelper helper) {
         int[] came = {0};
         drill(helper, 1, true, (stage, ticks) -> {
             if (came[0] == 0) {
                 expect(helper, ticks < 1000, "none came: %s", stage.state());
-                if (!stage.scabs().isEmpty()) {
-                    came[0] = ticks;
-                    stage.pilot().setInput(Input.EMPTY);
-                }
+                came[0] = stage.scabs().isEmpty() ? 0 : ticks;
                 return false;
             }
-            expect(
-                    helper,
-                    ticks - came[0] < 900,
-                    "%s are still about",
-                    stage.scabs().size());
-            if (ticks - came[0] > DRAW.quietTicks() + 5) {
+            int since = ticks - came[0];
+            if (since == ScabTuning.NOTICE_TICKS) {
+                stage.pilot().setInput(Input.EMPTY);
+            }
+            expect(helper, stage.crust() == 0, "%s cells were laid after %s ticks", stage.crust(), since);
+            expect(helper, since < 900, "%s are still about", stage.scabs().size());
+            if (since > ScabTuning.NOTICE_TICKS + DRAW.quietTicks() + 5) {
                 expect(helper, !Scabs.outFor(stage.pod()), "the pair is still out for a quiet pod");
             }
-            if (!stage.scabs().isEmpty()) {
-                return false;
-            }
-            expect(helper, stage.crust() == 0, "%s cells were laid for a quiet pod", stage.crust());
-            return true;
+            return stage.scabs().isEmpty();
         });
     }
 
@@ -347,6 +344,25 @@ public class ScabsTest {
             }
             expect(helper, seen[0] && seen[1] && !runs, "ran %s, stopped %s, runs still %s", seen[0], seen[1], runs);
             return true;
+        });
+    }
+
+    /** None comes out of a wall beside a person on foot. */
+    @GameTest(environment = LEAKS, maxTicks = MAX_TICKS)
+    public void noneComesOutBesideAPerson(GameTestHelper helper) {
+        MockPlayer person = MockPlayers.join(helper, "scab-bystander");
+        drill(helper, 10, false, (stage, ticks) -> {
+            if (ticks == 0) {
+                BlockPos artery = stage.shaft().offset(POOL, -1, 0);
+                stage.level().setBlockAndUpdate(artery, LayerBlocks.ARTERY.defaultBlockState());
+                person.teleportTo(stage.level(), Vec3.atBottomCenterOf(artery.offset(2, 1, 0)), 0f, 0f);
+            }
+            expect(helper, stage.scabs().isEmpty(), "a pair came out beside a person after %s ticks", ticks);
+            if (ticks > 1000) {
+                person.leave();
+                return true;
+            }
+            return false;
         });
     }
 

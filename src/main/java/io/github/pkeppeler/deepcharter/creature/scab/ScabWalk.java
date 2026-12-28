@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -39,8 +40,11 @@ final class ScabWalk {
 
     private ScabWalk() {}
 
-    /** The way to the open mouth among {@code rows} that lies nearest {@code pod}, if lava lies in reach. */
-    static Optional<Found> find(ServerLevel level, List<FreshBores.Row> rows, Vec3 pod) {
+    /**
+     * The way to the open mouth among {@code rows} that lies nearest {@code pod}, if lava lies in reach. {@code out}
+     * says of a cell whether one may come out there.
+     */
+    static Optional<Found> find(ServerLevel level, List<FreshBores.Row> rows, Vec3 pod, Predicate<BlockPos> out) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         LongOpenHashSet bored = new LongOpenHashSet();
         rows.forEach(row -> row.cells().forEach(cell -> bored.add(cell.asLong())));
@@ -50,7 +54,7 @@ final class ScabWalk {
         if (mouth.isEmpty() || lined(blocks, mouth.get())) {
             return Optional.empty();
         }
-        return walk(blocks, rim(blocks, mouth.get(), bored), bored).map(way -> new Found(mouth.get(), way));
+        return walk(blocks, rim(blocks, mouth.get(), bored), bored, out).map(way -> new Found(mouth.get(), way));
     }
 
     /** Whether lining lies at the mouth, which they do not cross. */
@@ -119,7 +123,8 @@ final class ScabWalk {
                 && state.getCollisionShape(blocks, cell).isEmpty();
     }
 
-    private static Optional<List<BlockPos>> walk(LoadedBlocks blocks, List<BlockPos> rim, LongOpenHashSet bored) {
+    private static Optional<List<BlockPos>> walk(
+            LoadedBlocks blocks, List<BlockPos> rim, LongOpenHashSet bored, Predicate<BlockPos> out) {
         ScabTuning.Draw tuning = ScabTuning.DEFAULT.draw();
         Long2LongOpenHashMap from = new Long2LongOpenHashMap();
         // Every cell is asked once, those that will not do as well.
@@ -134,7 +139,7 @@ final class ScabWalk {
             long at = next.dequeueLong();
             BlockPos cell = BlockPos.of(at);
             // Breadth first: the way back is as long as this cell is far.
-            List<BlockPos> way = beside(blocks, cell) ? back(from, at) : List.of();
+            List<BlockPos> way = beside(blocks, cell) && out.test(cell) ? back(from, at) : List.of();
             if (way.size() > tuning.pair() && way.size() <= tuning.maxSteps()) {
                 return Optional.of(way);
             }

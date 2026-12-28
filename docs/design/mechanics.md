@@ -3763,19 +3763,26 @@ Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, wit
 
 **Where it never lies:** in a cave; on or in place of any block; within 2 blocks of slag brick; at a pad or in an outpost; on a pod, a person, a creature, a dropped item or a tow line; within 4 blocks of the nearest pod of the bore, or between two pods with either under 12 off. Never a sixth row over one pod, and none over a pod whose tank would not last through what is shut and the climb out of the layer. A pair that may close nothing more goes home.
 
-**What brings them.** The heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works and goes half as fast while it does not, and a radiator slows it, by half of what it takes off lava. At 12 s' worth a pair looks for a way: from open lava or the wall of an artery, up to 96 steps over any rock they can hold on to, floor, wall or roof, to where the fresh bore is open to a cave or goes on from an old shaft. They come only for a row that they can close. Two for a pod, six in a level, none with `spawn_mobs` off or on Peaceful.
+**What brings them.** The heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works and goes half as fast while it does not, and a radiator slows it, by half of what it takes off lava. At 12 s' worth a pair looks for a way: from open lava or the wall of an artery, up to 96 steps over any rock they can hold on to, floor, wall or roof, to where the fresh bore is open to a cave or goes on from an old shaft. They come only for a row that they can close or a leak, and never out within 4 blocks of a pod or of a person on foot. Two for a pod, six in a level, none with `spawn_mobs` off or on Peaceful.
 
-**The ways to be rid of them.** Let go of the drill for 5 s at the sight of them, and they go home with nothing laid: the first crust never lies sooner than 7 s after they show. Slag brick within 2 blocks of the mouth keeps them off, and they hold on to no brick, so one ring of it round a shaft stops them for good. One that drills 8 s in every 24 draws none. Once a pair has gone, the next 20 s of drilling are free.
+**The ways to be rid of them.** Let go of the drill for 5 s at the sight of them, and they go home with nothing laid: the first crust never lies sooner than 9 s after they show, so a crew has 4 s to see them and stop. Slag brick within 2 blocks of the mouth keeps them off, and they hold on to no brick, so one ring of it round a shaft stops them for good. One that drills 8 s in every 24 draws none. Once a pair has gone, the next 20 s of drilling are free.
 
 | Staged, a Hauler with drill 5 that never lets go (`ScabsTest`) | Measured |
 |---|---|
 | the pair shows | after 15 s |
-| the first row is shut | after 26 s |
-| the fifth | after 42 s |
+| the first row is shut | after 28 s |
+| the fifth | after 44 s |
 
 **Running lava they stop first.** Where a bore has opened still lava and it runs into the five rows by the mouth, they lay crust in the wall where it comes in, not in the bore, so a pod on its way home does not break it open over itself. The shaft drains, and then they close it. That crust crumbles like any other, and then the lava runs again.
 
-**On real ground** (`ScabDrawTest`, measured: a blind bot bores the 29 rows of an average dive down from a cave of the Arteries, with gas and Company rock taken out of its way): 30 of 35 dives drew one pair and none drew two. They shut 3.1 rows a dive on average, over the dives with none too; four of the pairs had shut no row by the end. With a radiator of tier 4 it was 29 of 35 and 2.8 rows, so a radiator is hardly an answer as it stands. Pushing out through those takes 5 to 6 s empty and 9 to 12 s with all the load a pod climbs with: 2 to 4% of the model's average dive of 271 s (worked out from the measured push, not flown), and 3% of the hull for each row that is still fresh. Letting go for 5 s is 1.8%.
+**On real ground** (`ScabDrawTest`, measured: a blind bot bores straight down from a cave of the Arteries without a stop, with gas and Company rock taken out of its way). The rows and the length of a dive are the balance model's with hull 5 and the hot rock of #2717, which is not in this branch yet.
+
+| Dive | Pair came | Dives with a lid | Rows of a lid |
+|---|---|---|---|
+| radiator 4: 15 rows, 199 s | 28 of 35 | 2 | 1 |
+| radiator 5: 41 rows, 430 s | 24 of 27 | 15 | 4.1 |
+
+A lid of 4.1 rows takes 6 to 16 s to push out through, by what the pod carries: 1.4 to 3.7% of the longer dive (worked out from the measured push, not flown). The hull that fresh rows take comes to less than a second of digging, since a point costs $1 to repair. Letting go for 5 s is 1.2% of that dive and 2.5% of the shorter one.
 
 **Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`, `Draw`. **Tests:** `ScabsTest`, `ScabDrawTest`, `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab_looks.py`.
 

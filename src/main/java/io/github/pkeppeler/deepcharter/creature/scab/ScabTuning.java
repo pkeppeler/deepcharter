@@ -67,6 +67,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      * @param pair         how many come
      * @param most         the most in one level
      * @param minSteps     the fewest steps' worth of time from their showing to the mouth: a crew's warning
+     * @param outFrom      blocks from a pod or a person on foot within which none comes out
      * @param maxSteps     the longest way they come by
      * @param mostCells    cells that one search may look at
      * @param speed        blocks a tick they walk
@@ -85,6 +86,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
             int pair,
             int most,
             int minSteps,
+            int outFrom,
             int maxSteps,
             int mostCells,
             double speed,
@@ -92,6 +94,9 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
             int rows,
             float health,
             float burn) {}
+
+    /** What a crew has at least to see a pair and let go of the drill, before the quiet that sends it home begins. */
+    public static final int NOTICE_TICKS = 80;
 
     /**
      * (A) Fresh for 20 s and gone 3 minutes later. A row holds an empty pod 1.5 s fresh and 2 s cold, twice that with
@@ -101,7 +106,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
             new Crust(400, 3600, 1.5f, 7, 1f),
             new Push(30, 40, 2f, 5, 0.03f, 0.05f),
             new Place(6000, 600, 4, 12, 64, 2, 5, 128),
-            new Draw(240, 0.5f, 0.5f, 100, 100, 400, 2, 6, 16, 96, 3000, 0.1, 10, 5, 8f, 1f));
+            new Draw(240, 0.5f, 0.5f, 100, 100, 400, 2, 6, 20, 4, 96, 3000, 0.1, 10, 5, 8f, 1f));
 
     public ScabTuning {
         if (crust.coolTicks() < 1 || crust.crumbleTicks() < 1 || !(crust.hardness() > 0f)) {
@@ -116,8 +121,9 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
         if (draw.checkTicks() < 1 || draw.layTicks() < 1 || draw.pair() < 1 || !(draw.speed() > 0)) {
             throw new IllegalArgumentException("a pair is one or more, and it looks, walks and lays");
         }
-        if (draw.minSteps() / draw.speed() <= draw.quietTicks()) {
-            throw new IllegalArgumentException("a crew that lets go at the sight of a pair is rid of it in time");
+        if (draw.minSteps() / draw.speed() < draw.quietTicks() + NOTICE_TICKS) {
+            throw new IllegalArgumentException(
+                    "a crew has 4 seconds to see a pair and let go, and is rid of it in time");
         }
         if (place.boreTicks() < 1
                 || place.betweenPods() < place.overPod()

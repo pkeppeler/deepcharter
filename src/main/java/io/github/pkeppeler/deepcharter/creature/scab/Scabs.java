@@ -14,13 +14,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * What brings the Scabs (#931): the heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works
@@ -137,7 +141,8 @@ public final class Scabs {
             return;
         }
         List<FreshBores.Row> bored = FreshBores.of(level, pod.getUUID());
-        Optional<ScabWalk.Found> found = ScabWalk.find(level, bored, pod.position());
+        Optional<ScabWalk.Found> found =
+                ScabWalk.find(level, bored, pod.position(), clearOfCrews(level, pod.position()));
         if (found.isEmpty() || !level.isPositionEntityTicking(found.get().way().getFirst())) {
             return;
         }
@@ -164,6 +169,24 @@ public final class Scabs {
             scabs.add(scab);
         }
         PAIRS.put(pod, new Pair(level, mouth, new HashSet<>(), scabs));
+    }
+
+    /** Whether a cell is far enough from every pod and every person on foot for a pair to come out there. */
+    private static Predicate<BlockPos> clearOfCrews(ServerLevel level, Vec3 middle) {
+        ScabTuning.Draw tuning = ScabTuning.DEFAULT.draw();
+        AABB reach = AABB.ofSize(middle, 1, 1, 1).inflate(2 * tuning.maxSteps());
+        // entity-query: whoever is on ground that is not loaded sees nothing come out of it
+        List<AABB> near = level
+                .getEntities(
+                        (Entity) null,
+                        reach,
+                        one -> one instanceof PodEntity
+                                || (one instanceof Player && !one.isPassenger() && !one.isSpectator()))
+                .stream()
+                .map(Entity::getBoundingBox)
+                .toList();
+        double least = tuning.outFrom() * tuning.outFrom();
+        return cell -> near.stream().allMatch(box -> box.distanceToSqr(Vec3.atCenterOf(cell)) > least);
     }
 
     /** The rows that a pair closes: the mouth, and those next to it on the pod's side of it. */
