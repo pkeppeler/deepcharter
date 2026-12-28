@@ -29,9 +29,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 
 /**
- * What a player reads as their pod is ready (#2345): three lines of chat, for somebody who skipped the hours
- * that would have told them. Which pod is theirs, what comes next and where, and how to drop down the shaft and brake,
- * with what waits in the comms log. A fourth says what they have to get, or what the layer's hard rock asks.
+ * What a player reads as their pod is ready (#2345): three lines of chat, for somebody who skipped the hours that
+ * would have told them. Which pod is theirs, what comes next and where, and how to drop down the shaft and brake, with
+ * what waits in the comms log unless they have something to get. Then a fourth says what that is, and where a layer's
+ * rock is hard, a fourth says what it asks.
  */
 final class ArrivalLines {
     private static final String KEY = "deepcharter.start.";

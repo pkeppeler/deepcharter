@@ -18,7 +18,7 @@ status: accepted
 - **It is refused,** with the reason and no way round, once anybody has driven, sold, bought or dived, has a Mole, or has played for over 20 minutes, which stands for whatever else they did by hand; or when the town has power, or there is a second charter or one with nobody on it.
 - **The world is marked.** `/deepcharter rampup` times nobody in it, and the play log ([ADR 0231](0231-the-server-keeps-a-play-log-that-names-no-one.md)) has a `start` line.
 - **One shaft is dug after the start,** a few slabs a tick, as wide as the crew's widest pod, its mouth edged flush with hazard paint and lit at the corners, with what would flow in walled off. Chunks load off the server thread, on a ticket that lapses. It runs through the outposts on its way, a Badger's through the hazard band too ([ADR 0234](0234-a-pod-wider-than-an-outposts-pit-drills-its-hazard-band-too.md)).
-- **Each player reads three lines as their pod is ready:** which pod has their parts, what comes next and by which shaft, and which keys to hold over it to drop and to brake, with what a free fall down that shaft costs of that pod's hull and what waits in the comms log. A fourth says what they have to get, or at `layer_5` what its rock asks. The hangar's own line on the Mole is left out. Past layer 2, where no handbook step is open, the objective line has the stage's goal until that player has breached on (at the bottom, dug into that layer's rock), or drives a Prospector.
+- **Each player reads three lines as their pod is ready:** which pod has their parts, what comes next and by which shaft, and which keys to hold over it to drop and to brake, with what a free fall down that shaft costs of that pod's hull. That line also counts what waits in the comms log, unless they have something to get: then a fourth says what. At `layer_5` the fourth says what its rock asks. The hangar's own line on the Mole is left out. Past layer 2, where no handbook step is open, the objective line has the stage's goal until that player has breached on (at the bottom, dug into that layer's rock), or drives a Prospector.
 - **What goes wrong later is told to the operators online,** once. A pod and a chunk are tried again; a sign-on is not, since each try takes the player back to town; a built block in a shaft's way stays, and an outpost that cannot stand is skipped.
 
 ## What a stage writes
@@ -35,7 +35,7 @@ Every saved record and attachment. A new one belongs in this table.
 | `TowJobData` | the first tow done and paid |
 | `TransmissionData` | the messages so far, in the comms log, unplayed and unpaid: the model's money has the pay in it |
 | `HandbookProgressData` | every step before the next (at `wreck_found`, to find her), and the pages of what has been met |
-| `OutpostData` | the floors of layers 1, 3 and 4, each once the crew has been there, with slag brick where the kit leaves the shell short of its depth |
+| `OutpostData` | the floors of layers 1, 3 and 4, each once the crew has been through, with slag brick where the kit leaves the shell short of its depth |
 | `SalvageLotsData`, `HaulRoadData` | each player's share as had |
 | `UndertowData` | driven down by the charter, below layer 4: its Hauler took the Lymphium. Above that no charter has met it |
 | `RampUpData`, `PlayLogData` | nobody measured; the `start` line |

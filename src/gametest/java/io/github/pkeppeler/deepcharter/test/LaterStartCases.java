@@ -882,7 +882,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return line.startsWith("Hornfels, layer 5's rock")
                 && line.contains(" tier 5 drill")
                 && line.contains(price) == takesIt
-                && line.contains("Your crew's Hauler takes a") != takesIt;
+                && line.contains("Your crew's Hauler can take a") != takesIt;
     }
 
     /** The first player has the pod that takes the drill, and is no mock: their line as it is made, and its rows. */

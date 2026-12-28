@@ -185,9 +185,9 @@ public class BalanceModelTest {
      * (#2624): no more for one player, and twice that for the four of a crew together. A supply's price is not asked
      * here: that moves the cash by what three dives use.
      *
-     * <p>Seven wares are a sample, since all of them take two minutes. Over all of them the Prospector and the two suit
-     * tiers move the cash the most. The radiator, the hull and the cargo bay are bought early, so they shuffle most of
-     * what a crew buys after them, and the dynamite, which a Hauler takes eight of, first showed the fault.
+     * <p>Seven wares are a sample, since all of them take two minutes. The radiator, the hull and the cargo bay are
+     * bought early, so they shuffle most of what a crew buys after them; the two suit tiers and the Prospector come just
+     * before a stage begins, and the dynamite, which a Hauler takes eight of, first showed the fault.
      */
     @GameTest
     public void aLaterStartsCashMovesNoMoreThanAPrice(GameTestHelper helper) {

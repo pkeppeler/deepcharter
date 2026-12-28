@@ -4,9 +4,11 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.start.Stage;
 import io.github.pkeppeler.deepcharter.start.StageKits;
 import io.github.pkeppeler.deepcharter.start.StartData;
@@ -121,6 +123,38 @@ record LaterStartStills(EvidenceScenario scenario) {
         ClientWait.screen(context, PodScreen.class);
         scenario.still(context, stage.getSerializedName() + "-pod");
         context.runOnClient(client -> client.gui.setScreen(null));
+        if (stage == Stage.LAYER_5) {
+            theFlooredHall(context, server);
+        }
+    }
+
+    /** Layer 4's hall, over the breach: the brick that a stage lays in the middle of its floor and of its ceiling. */
+    private void theFlooredHall(ClientGameTestContext context, TestServerContext server) {
+        ClientWait.until(
+                context,
+                "the shaft dug",
+                () -> server.computeOnServer(running ->
+                        StartData.get(running).started().orElseThrow().isDug()),
+                () -> "still digging");
+        BlockPos floor = server.computeOnServer(running -> OutpostData.get(running).all().stream()
+                .filter(hall -> hall.layer() == PodSeals.FLOODED_LAYER)
+                .findFirst()
+                .orElseThrow()
+                .centre());
+        server.runOnServer(running -> {
+            ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+            player.stopRiding();
+            player.teleportTo(floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 4.5);
+        });
+        ClientWait.arrived(context, server);
+        ClientWait.worldDrawn(context);
+        context.waitTicks(20); // tick-wait: the hall's lamps are lit, sent and meshed before the still
+        context.getInput().lookAt(floor);
+        frames(context, 10);
+        scenario.screenshot(context, "layer_5-hall-floor");
+        context.getInput().lookAt(floor.above(6));
+        frames(context, 10);
+        scenario.screenshot(context, "layer_5-hall-ceiling");
     }
 
     private static StageKits.Rig kitOf(MinecraftServer server, MockPlayer mock) {
