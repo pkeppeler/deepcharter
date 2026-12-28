@@ -80,7 +80,7 @@ public class CrewBelowLineScenario extends EvidenceScenario {
                         .runOnServer(server -> server.getPlayerList()
                                 .getPlayers()
                                 .getFirst()
-                                .sendOverlayMessage(Component.translatable("deepcharter.pod.lining." + line)));
+                                .sendOverlayMessage(Component.translatable("deepcharter.pod.lining." + line, 34)));
                 context.waitTicks(10); // tick-wait: the line reaches the client and its fade-in is over
                 screenshot(context, line.replace('_', '-'));
                 frame(context);

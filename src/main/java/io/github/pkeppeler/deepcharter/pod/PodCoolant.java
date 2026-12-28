@@ -16,8 +16,9 @@ import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.WeakHashMap;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -43,8 +44,9 @@ import net.minecraft.world.phys.AABB;
  * <p>At the hull: lava must touch the pod for its tier's {@link PodCoolantTuning.Tier#primeTicks} first, which is the
  * burn a contact still costs. Then lava in the pod's own cells boils off to air, and lava in the cells around them sets
  * to the layer's own rock ({@link #rockAt}), which the drill bores like any. Ahead: while the pod drills, lava in the
- * slabs ahead and the ring around them sets to rock. A wreck quenches nothing. The coolant left is a synced attachment,
- * so the HUD and the pump screen read it.
+ * slabs ahead and the ring around them sets to rock. Where rock would shut in a crew below ({@link
+ * PodLining#overACrew}) the lava boils off to air instead, at the hull and ahead. A wreck quenches nothing. The coolant
+ * left is a synced attachment, so the HUD and the pump screen read it.
  */
 public final class PodCoolant {
     public static final int VERSION = 1;
@@ -194,7 +196,10 @@ public final class PodCoolant {
         return spent > 0;
     }
 
-    /** While a pod with a reach ahead drills, sets the lava of the slabs ahead and the ring around them to rock. */
+    /**
+     * While a pod with a reach ahead drills, sets the lava of the slabs ahead and the ring around them to rock, or to
+     * air over a crew below.
+     */
     private static void quenchAhead(PodEntity pod) {
         if (pod.level().isClientSide() || pod.tickCount % PodCoolantTuning.DEFAULT.aheadEveryTicks() != 0) {
             return;
@@ -275,8 +280,8 @@ public final class PodCoolant {
         Level level = pod.level();
         LoadedBlocks loaded = new LoadedBlocks(level);
         int spent = 0;
-        Predicate<BlockPos> overACrew = null;
-        boolean opened = false;
+        Function<BlockPos, OptionalInt> overACrew = null;
+        OptionalInt opened = OptionalInt.empty();
         for (BlockPos pos : cells) {
             if (spent + cost > budget) {
                 break;
@@ -288,9 +293,12 @@ public final class PodCoolant {
                     overACrew = PodLining.overACrew(pod);
                 }
                 Block left = into;
-                if (into != Blocks.AIR && overACrew.test(pos)) {
-                    left = Blocks.AIR;
-                    opened = true;
+                if (into != Blocks.AIR) {
+                    OptionalInt crew = overACrew.apply(pos);
+                    if (crew.isPresent()) {
+                        left = Blocks.AIR;
+                        opened = PodLining.higher(opened, crew);
+                    }
                 }
                 level.setBlockAndUpdate(pos, left.defaultBlockState());
                 spent += cost;
@@ -299,10 +307,7 @@ public final class PodCoolant {
         if (spent > 0) {
             playQuench(pod);
         }
-        if (opened) {
-            // action-bar: deepcharter.pod.lining.crew_below_boiled
-            PodLining.tellCrewBelow(pod, "deepcharter.pod.lining.crew_below_boiled");
-        }
+        opened.ifPresent(top -> PodLining.tellCrewBelow(pod, true, top));
         return spent;
     }
 

@@ -15,7 +15,7 @@ The liner and the coolant ask one predicate, `PodLining.overACrew`. A crew is a 
 
 The liner lays no brick in such a cell. The coolant boils its lava off to air in place of rock, every time, so the hull holds while the rack lasts.
 
-The lining key stays the pilot's own choice. Whoever flies is told what became of the lava, at most once in 30 seconds for both lines together: the liner's "Crew below: lava left open. Lining by hand shuts them in", so that they do not take the liner for broken and line by hand, and the coolant's "Crew below: lava boiled off, not plugged. Move off", since waiting there costs the rack. While a creature holds them the line goes to chat, past the creature's own line.
+The lining key stays the pilot's own choice. Whoever minds the pod (its pilot, or the operator alone aboard) is told what became of the lava and how many metres down the nearest crew is that keeps it open: the liner's "Crew 34m below: lava left open. Lining by hand shuts them in", so that they do not take the liner for broken and line by hand, and the coolant's "Crew 34m below: lava boiled off, not plugged. Move off", since waiting there costs the rack. Each line comes at most once in 30 seconds. The coolant's is never held back for the liner's, and the liner's is held back for 30 seconds after the coolant's. While a creature holds them a line goes to chat, past the creature's own line.
 
 ## Considered
 
@@ -28,6 +28,7 @@ The lining key stays the pilot's own choice. Whoever flies is told what became o
 
 - The price: lava over a crew's pod stays open however high, beside the upper hull too. A skipped cell is not caught up later, when the crew has left.
 - A source that flows back into such a cell drinks the coolant rack while the pod stands there.
+- A pod with nobody aboard, beside running lava over a crew, drains its rack in about 25 seconds and can be a wreck soon after, where rock used to save it. Accepted, because it is rare: lava that was there before the crew came by has long been set.
 - Each job asks once for the pods within 32 blocks across, at any depth: one entity query, then arithmetic for each cell. Measured with four pods, 0.7 ms cold; with up to three, 14 to 40 microseconds warm.
 
 Not covered:

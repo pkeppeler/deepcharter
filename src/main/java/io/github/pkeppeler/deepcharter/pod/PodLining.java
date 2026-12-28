@@ -26,10 +26,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -439,11 +440,14 @@ public final class PodLining {
     /** The blocks across to a crewed pod that may have dug its way sideways from under the pod above. */
     private static final int CREW_ASIDE = 32;
 
-    /** Ticks between two lines that tell whoever flies of lava left open over a crew. */
+    /** Ticks between two tellings of one line about lava over a crew. */
     private static final int CREW_LINE_EVERY = 600;
 
-    /** The tick of a pod's last such line, server side. */
-    private static final Map<PodEntity, Integer> CREW_TOLD = new WeakHashMap<>();
+    /** The tick of a pod's last line that lava was left open, server side. */
+    private static final Map<PodEntity, Integer> LEFT_TOLD = new WeakHashMap<>();
+
+    /** The tick of its last line that the coolant boiled lava off, server side. */
+    private static final Map<PodEntity, Integer> BOILED_TOLD = new WeakHashMap<>();
 
     private PodLining() {}
 
@@ -736,20 +740,18 @@ public final class PodLining {
 
     /** The cells the liner lines, {@code reach} slabs down: lava and the ring cells it can reach ({@link #planned}). */
     static List<BlockPos> linerCells(PodEntity pod, int reach) {
-        Predicate<BlockPos> overACrew = overACrew(pod);
+        Function<BlockPos, OptionalInt> overACrew = overACrew(pod);
         List<BlockPos> cells = new ArrayList<>();
-        boolean lavaLeft = false;
+        OptionalInt left = OptionalInt.empty();
         for (Cell cell : planned(pod, reach, true).cells()) {
-            if (!overACrew.test(cell.pos())) {
+            OptionalInt crew = overACrew.apply(cell.pos());
+            if (crew.isEmpty()) {
                 cells.add(cell.pos());
-            } else {
-                lavaLeft |= pod.level().getFluidState(cell.pos()).is(FluidTags.LAVA);
+            } else if (pod.level().getFluidState(cell.pos()).is(FluidTags.LAVA)) {
+                left = higher(left, crew);
             }
         }
-        if (lavaLeft) {
-            // action-bar: deepcharter.pod.lining.crew_below
-            tellCrewBelow(pod, "deepcharter.pod.lining.crew_below");
-        }
+        left.ifPresent(top -> tellCrewBelow(pod, false, top));
         return cells;
     }
 
@@ -761,9 +763,10 @@ public final class PodLining {
      * shaft was dug beneath it: the crew may have gone down and then sideways. A lake of lava has a source beneath,
      * and is lined as ever.
      *
-     * <p>The answer is for the crews as they are now: ask anew for each job.
+     * <p>A cell that stays open answers with the row over the highest crew it is kept open for, and any other with
+     * nothing. The answer is for the crews as they are now: ask anew for each job.
      */
-    static Predicate<BlockPos> overACrew(PodEntity pod) {
+    static Function<BlockPos, OptionalInt> overACrew(PodEntity pod) {
         PodFootprint foot = PodFootprint.of(pod);
         LoadedBlocks blocks = new LoadedBlocks(pod.level());
         AABB below = new AABB(
@@ -784,21 +787,29 @@ public final class PodLining {
                         || PodTowing.towerId(other).filter(crewed::contains).isPresent())
                 .map(Entity::getBoundingBox)
                 .toList();
-        return cell -> crews.stream().anyMatch(crew -> {
-            if (cell.getY() <= crew.minY) {
-                return false;
+        return cell -> {
+            OptionalInt highest = OptionalInt.empty();
+            for (AABB crew : crews) {
+                int top = Mth.ceil(crew.maxY - PodFootprint.EPSILON);
+                boolean keeps = cell.getY() > crew.minY
+                        && (within(crew, cell, 0)
+                                || (cell.getY() >= top
+                                        && cell.getY() < top + CREW_BELOW
+                                        && cell.getY() < foot.feetY()
+                                        && inside(foot, cell)
+                                        && within(crew, cell, CREW_ASIDE)
+                                        && isDug(blocks, cell.below())));
+                if (keeps) {
+                    highest = higher(highest, OptionalInt.of(top));
+                }
             }
-            if (within(crew, cell, 0)) {
-                return true;
-            }
-            int top = Mth.ceil(crew.maxY - PodFootprint.EPSILON);
-            return cell.getY() >= top
-                    && cell.getY() < top + CREW_BELOW
-                    && cell.getY() < foot.feetY()
-                    && inside(foot, cell)
-                    && within(crew, cell, CREW_ASIDE)
-                    && isDug(blocks, cell.below());
-        });
+            return highest;
+        };
+    }
+
+    /** The higher of two rows, either of which there may be none of. */
+    static OptionalInt higher(OptionalInt one, OptionalInt other) {
+        return one.isEmpty() || (other.isPresent() && other.getAsInt() > one.getAsInt()) ? other : one;
     }
 
     /** Whether the column of {@code cell} is within {@code across} blocks of {@code box}; 0 is over it. */
@@ -824,26 +835,32 @@ public final class PodLining {
     }
 
     /**
-     * Tells whoever flies {@code pod} what became of lava over a crew, at most once in a while for both lines: left
-     * open by the liner, so that they do not line it by hand, or boiled off by the coolant, so that they move off.
-     * Not over a creature's line of how to get free, which goes to chat past it.
+     * Tells who minds {@code pod} what became of lava over a crew whose top is the row {@code crewTop}: left open by
+     * the liner, so that they do not line it by hand, or {@code boiled} off by the coolant, so that they move off.
+     * Each line comes at most once in a while. The boiled one is never held back for the other, which is held back
+     * after it: waiting costs the rack. Not over a creature's line of how to get free, which goes to chat past it.
      */
-    static void tellCrewBelow(PodEntity pod, String key) {
-        if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
+    static void tellCrewBelow(PodEntity pod, boolean boiled, int crewTop) {
+        if (!(PodSeats.onWatch(pod) instanceof ServerPlayer pilot)
+                || toldLately(BOILED_TOLD, pod)
+                || (!boiled && toldLately(LEFT_TOLD, pod))) {
             return;
         }
-        Integer told = CREW_TOLD.get(pod);
-        if (told != null && pod.tickCount - told < CREW_LINE_EVERY) {
-            return;
-        }
-        CREW_TOLD.put(pod, pod.tickCount);
-        Component line = Component.translatable(key);
+        (boiled ? BOILED_TOLD : LEFT_TOLD).put(pod, pod.tickCount);
+        Component line = Component.translatable(
+                boiled ? "deepcharter.pod.lining.crew_below_boiled" : "deepcharter.pod.lining.crew_below",
+                Math.max(0, PodFootprint.of(pod).feetY() - crewTop));
         if (Hush.isHeld(pilot) || LamplessFigure.holds(pilot.level(), pilot)) {
             pilot.sendSystemMessage(line);
             return;
         }
         // action-bar: deepcharter.pod.lining.crew_below deepcharter.pod.lining.crew_below_boiled
         pilot.sendOverlayMessage(line);
+    }
+
+    private static boolean toldLately(Map<PodEntity, Integer> told, PodEntity pod) {
+        Integer at = told.get(pod);
+        return at != null && pod.tickCount - at < CREW_LINE_EVERY;
     }
 
     /**

@@ -8,9 +8,11 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
@@ -31,6 +33,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
@@ -54,8 +58,8 @@ public class CrewBelowTest {
     /** How far west of the upper pod a test stages anything. */
     private static final int FAR = 36;
 
-    private static final Component LINE = Component.translatable("deepcharter.pod.lining.crew_below");
-    private static final Component BOILED = Component.translatable("deepcharter.pod.lining.crew_below_boiled");
+    private static final String LINE = "deepcharter.pod.lining.crew_below";
+    private static final String BOILED = "deepcharter.pod.lining.crew_below_boiled";
 
     /** The staged world of one test: the upper pod, who flies it, and the pods below. */
     private static final class Site {
@@ -144,10 +148,21 @@ public class CrewBelowTest {
         return toldTimes(site, LINE);
     }
 
-    private static long toldTimes(Site site, Component line) {
-        MockPlayer pilot = site.players.getFirst();
-        pilot.readSent();
-        return pilot.actionBarMessages().stream().filter(line::equals).count();
+    private static long toldTimes(Site site, String key) {
+        return told(site.players.getFirst()).stream()
+                .filter(line -> line.getKey().equals(key))
+                .count();
+    }
+
+    /** The crew-below lines on the action bar of {@code player}, oldest first. */
+    private static List<TranslatableContents> told(MockPlayer player) {
+        player.readSent();
+        return player.actionBarMessages().stream()
+                .map(Component::getContents)
+                .filter(TranslatableContents.class::isInstance)
+                .map(TranslatableContents.class::cast)
+                .filter(line -> line.getKey().equals(LINE) || line.getKey().equals(BOILED))
+                .toList();
     }
 
     private interface Stage {
@@ -543,16 +558,28 @@ public class CrewBelowTest {
         ahead(helper, 6248, false, SPRINT);
     }
 
+    /**
+     * A crew under a rock roof, half a block over in z, with a source two blocks out: the lava flows back over the roof
+     * again and again.
+     */
+    private static void roofedFlood(GameTestHelper helper, Site site) {
+        int x = site.x;
+        RoomCarver.carve(site.level, x - 2, x - 1, FLOOR - 9, FLOOR - 7, Z - 2, Z - 1, Blocks.AIR);
+        PodEntity below = site.pod(x - 1, FLOOR - 9);
+        below.setPos(x - 1, FLOOR - 9, Z - 1);
+        site.board(helper, below);
+        for (int z = Z - 3; z <= Z - 1; z++) {
+            site.level.setBlock(new BlockPos(x - 1, FLOOR - 1, z), Blocks.LAVA.defaultBlockState(), 3);
+        }
+    }
+
     /** The drill going sideways, west: the lava of the next slab's floor is over the crew's shaft. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAheadOfASidewaysDrillPlugsNoShaftOverACrew(GameTestHelper helper) {
         ahead(helper, 6536, true, FORWARD);
     }
 
-    /**
-     * A crew under a rock roof, half a block over in z, with a source two blocks out: the lava flows back over the roof
-     * again and again. The nozzles boil it off each time, so the hull holds while the rack lasts.
-     */
+    /** The nozzles boil the lava of a roofed flood off each time, so the hull holds while the rack lasts. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void lavaThatComesBackOverACrewIsBoiledOffEachTime(GameTestHelper helper) {
         int x = 6632;
@@ -563,13 +590,7 @@ public class CrewBelowTest {
                 x,
                 site -> {
                     upper.add(cooled(helper, site));
-                    RoomCarver.carve(site.level, x - 2, x - 1, FLOOR - 9, FLOOR - 7, Z - 2, Z - 1, Blocks.AIR);
-                    PodEntity below = site.pod(x - 1, FLOOR - 9);
-                    below.setPos(x - 1, FLOOR - 9, Z - 1);
-                    site.board(helper, below);
-                    for (int z = Z - 3; z <= Z - 1; z++) {
-                        site.level.setBlock(new BlockPos(x - 1, FLOOR - 1, z), Blocks.LAVA.defaultBlockState(), 3);
-                    }
+                    roofedFlood(helper, site);
                 },
                 site -> {
                     if (++ticks[0] < 200) {
@@ -589,6 +610,170 @@ public class CrewBelowTest {
                                 left,
                                 lost,
                                 toldTimes(site, BOILED));
+                    }
+                    return true;
+                });
+    }
+
+    /**
+     * A pod with a liner and coolant over a crew: the liner's line comes with its ring, and the coolant's, which says
+     * to move off, is not held back by it. Each names the 9 m down to the top of a pod 12 rows below. With {@code
+     * operatorOnly} the one aboard sits at the launcher.
+     */
+    private static void bothLines(GameTestHelper helper, int x, boolean operatorOnly) {
+        List<PodEntity> upper = new ArrayList<>();
+        int[] quenched = {-1};
+        int[] ticks = {0};
+        staged(
+                helper,
+                x,
+                site -> {
+                    site.open(x - 2, x + 1, FLOOR, FLOOR + 6);
+                    if (operatorOnly) {
+                        RoomCarver.carve(site.level, x - 2, x + 1, FLOOR, FLOOR + 3, Z - 2, Z + 1, Blocks.AIR);
+                    }
+                    PodEntity pod =
+                            TestEntities.create(operatorOnly ? PodRegistry.BADGER : PodRegistry.POD, site.level);
+                    pod.setPos(x, FLOOR, Z);
+                    site.level.addFreshEntity(pod);
+                    site.pods.add(pod);
+                    MockPlayer pilot = site.board(helper, pod);
+                    MinecraftServer server = helper.getLevel().getServer();
+                    ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.LINER, 1);
+                    ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.COOLANT, 2);
+                    PodCoolant.setQuenches(pod, PodCoolant.capacityAt(2));
+                    PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
+                    PodFootprint foot = PodFootprint.of(pod);
+                    pod.setAttached(
+                            PodLiner.STATE,
+                            Versioned.of(new PodLiner.State(
+                                    Optional.of(new PodLiner.Anchor(FLOOR + 4, foot.lowX(), foot.lowZ())))));
+                    if (operatorOnly) {
+                        // A pod just spawned has not landed yet, and no pilot leaves the controls in the air.
+                        pod.setOnGround(true);
+                        PodSeats.swap(pod, pilot.player());
+                        if (pod.getControllingPassenger() != null || PodSeats.onWatch(pod) != pilot.player()) {
+                            throw failure(helper, "the lone rider should be at the launcher");
+                        }
+                    }
+                    upper.add(pod);
+                    crewBelow(helper, site, x - 1, 12);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    if (quenched[0] < 0 && PodCoolant.quenches(upper.getFirst()) < PodCoolant.capacityAt(2)) {
+                        quenched[0] = ticks[0];
+                    }
+                    // 2 s after the first quench the line to move off is there.
+                    if (quenched[0] < 0 ? ++ticks[0] < 100 : ++ticks[0] < quenched[0] + 40) {
+                        return false;
+                    }
+                    List<TranslatableContents> lines = told(site.players.getFirst());
+                    if (quenched[0] < 0
+                            || !lines.stream()
+                                    .map(TranslatableContents::getKey)
+                                    .toList()
+                                    .equals(List.of(LINE, BOILED))
+                            || !lines.stream()
+                                    .allMatch(line -> Integer.valueOf(9).equals(line.getArgs()[0]))) {
+                        throw failure(
+                                helper,
+                                "the liner's line, then the coolant's, 9 m in each: quenched at tick %s, told %s",
+                                quenched[0],
+                                lines);
+                    }
+                    return true;
+                });
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void moveOffIsNotSwallowedByTheLinersLine(GameTestHelper helper) {
+        bothLines(helper, 6728, false);
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void anOperatorAloneAboardReadsBothLines(GameTestHelper helper) {
+        bothLines(helper, 6824, true);
+    }
+
+    /** The rock that would have saved the pod would have shut the crew in: once the rack is dry the hull burns. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aDryRackOverACrewLetsTheHullBurn(GameTestHelper helper) {
+        int x = 6920;
+        List<PodEntity> upper = new ArrayList<>();
+        float[] dry = {-1f};
+        int[] ticks = {0};
+        staged(
+                helper,
+                x,
+                site -> {
+                    PodEntity pod = cooled(helper, site);
+                    PodCoolant.setQuenches(pod, 2);
+                    upper.add(pod);
+                    roofedFlood(helper, site);
+                },
+                site -> {
+                    PodEntity pod = upper.getFirst();
+                    if (PodCoolant.quenches(pod) > 0) {
+                        return false;
+                    }
+                    if (dry[0] < 0f) {
+                        dry[0] = pod.hull();
+                    }
+                    if (++ticks[0] < 100) {
+                        return false;
+                    }
+                    if (!pod.hullBurning() || dry[0] - pod.hull() < 20f) {
+                        throw failure(
+                                helper,
+                                "with a dry rack the lava should burn the hull: burning %s, %s hull lost since",
+                                pod.hullBurning(),
+                                dry[0] - pod.hull());
+                    }
+                    return true;
+                });
+    }
+
+    /** A ring due after the coolant's line says nothing: "lining by hand" would not be what to do about it now. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void theLinersLineIsHeldBackAfterTheCoolants(GameTestHelper helper) {
+        int x = 7016;
+        List<PodEntity> upper = new ArrayList<>();
+        boolean[] due = {false};
+        staged(
+                helper,
+                x,
+                site -> {
+                    PodEntity pod = cooled(helper, site);
+                    ScannerPods.fit(
+                            helper.getLevel().getServer(),
+                            site.players.getFirst().player(),
+                            pod,
+                            ComponentTrack.LINER,
+                            1);
+                    PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
+                    upper.add(pod);
+                    crewBelow(helper, site, x - 1, 12);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    PodEntity pod = upper.getFirst();
+                    if (!due[0]) {
+                        if (toldTimes(site, BOILED) == 1) {
+                            site.lava(x - 1, FLOOR - 1);
+                            pod.setAttached(
+                                    PodLiner.STATE,
+                                    Versioned.of(new PodLiner.State(
+                                            Optional.of(new PodLiner.Anchor(FLOOR + 4, x - 1, Z - 1)))));
+                            due[0] = true;
+                        }
+                        return false;
+                    }
+                    if (!rungAt(pod, FLOOR)) {
+                        return false;
+                    }
+                    if (toldTimes(site) != 0) {
+                        throw failure(helper, "the liner's line should be held back after the coolant's");
                     }
                     return true;
                 });
