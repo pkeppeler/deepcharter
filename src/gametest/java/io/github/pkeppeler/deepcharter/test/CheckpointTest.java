@@ -32,8 +32,7 @@ public class CheckpointTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
 
     /**
-     * A new world's hall is as far out as the Badger's shrine. {@code DrownedDeepOrderTest} looks at the hall itself:
-     * it needs its chunks as they are before anybody has made them, so no test here loads them.
+     * A new world's hall is as far out as the Badger's shrine. {@code DrownedDeepOrderTest} looks at the hall itself.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE)
     public void theHallStandsWhereTheWorldSettledIt(GameTestHelper helper) {
@@ -72,7 +71,7 @@ public class CheckpointTest {
 
     /**
      * Saves a chunk at {@code pos} that is made as far as its biomes, and what was there before once the test ends:
-     * {@code DrownedDeepOrderTest} makes the hall's chunks of the same level.
+     * other tests make that ground.
      */
     private static void makeOld(GameTestHelper helper, ServerLevel level, ChunkPos pos) {
         ChunkMap chunks = level.getChunkSource().chunkMap;

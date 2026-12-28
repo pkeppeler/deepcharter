@@ -503,13 +503,13 @@ final class TestSiteTable {
         row("DeepLavaTest", 6, 33715, 33725, 32, 4, 33395, 33405);
         claim("DeepLavaTest", 6, 33837, 33859, 33394, 33406);
         // It decorates these chunks by hand and leaves them so: a test that loaded one would get it as they are.
-        claim("DrownedDeepOrderTest", 0, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 1, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 2, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 3, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 4, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 5, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", UNBUILT, 101552, 101679, 100784, 100879);
+        for (int layer = 0; layer <= UNBUILT; layer++) {
+            claim("DrownedDeepOrderTest", layer, 101552, 101679, 100784, 100879);
+            claim("DrownedDeepOrderTest", layer, 14352, 14479, 140784, 140879);
+            claim("DrownedDeepOrderTest", layer, 14352, 14479, 142384, 142479);
+            // Checkpoint's hall at the seed's furthest site.
+            claim("DrownedDeepOrderTest", layer, -3504, -3361, 3200, 3311);
+        }
         claim("OutpostHabitabilityTest", 1, 6391, 6409, 9491, 9509);
         claim("OutpostHabitabilityTest", 1, 6451, 6469, 9491, 9509);
         claim("OutpostHabitabilityTest", 6, 6571, 6589, 9491, 9509);
