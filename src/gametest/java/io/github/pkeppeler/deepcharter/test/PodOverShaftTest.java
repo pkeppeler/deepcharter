@@ -258,8 +258,8 @@ public class PodOverShaftTest {
     }
 
     /**
-     * Backs the pod up until it stands {@code shortOf} of the hole's middle and lets go, then hands over to {@code then}
-     * with the ticks since.
+     * Backs the pod up until it stands {@code shortOf} blocks short of the hole's middle and lets go, then hands over to
+     * {@code then} with the ticks since.
      */
     private record Resting(double shortOf, Rested then) implements Script {
         interface Rested {

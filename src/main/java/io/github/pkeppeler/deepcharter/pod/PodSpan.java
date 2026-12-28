@@ -49,7 +49,7 @@ final class PodSpan {
         return stood.x != pod.getX() || stood.z != pod.getZ();
     }
 
-    /** Whether the hole is no wider than the pod's bore, one way or the other, with ground to roll onto at both ends. */
+    /** Whether the hole is no wider than the pod's bore, one way or the other, with ground at both ends. */
     private static boolean spans(PodEntity pod) {
         PodFootprint foot = PodFootprint.of(pod);
         AABB box = box(pod);

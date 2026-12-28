@@ -15,8 +15,8 @@ public final class PodMovement {
 
     /**
      * A pod's move under its own drive and weight: the velocity it set out with, before blocks cut it short, and where
-     * the move ran from and to, on the level's game tick {@code gameTime}; {@code spanning} when its treads held it over
-     * a hole of its own size ({@link PodSpan}). A placement ({@code setPos}) is not one.
+     * the move ran from and to, on the level's game tick {@code gameTime}; {@code spanning} when its treads held it
+     * over a hole of its own size ({@link PodSpan}). A placement ({@code setPos}) is not one.
      */
     record OwnMove(Vec3 velocity, Vec3 from, Vec3 to, long gameTime, boolean spanning) {}
 
