@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.economy.LaterStartMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
@@ -448,6 +449,10 @@ public final class LaterStart {
                 kit.pods().stream().anyMatch(rig -> rig.parts().containsKey(ComponentTrack.LISTENER)),
                 relayed);
         TowJob.alreadyDone(server, charter);
+        if (stage.layer() > Undertow.LAYER) {
+            // Their Hauler took the Lymphium it guards. Else their first drilling of the crust would wake it.
+            Undertow.alreadyDriven(server, charter);
+        }
     }
 
     /** Everybody's charter: one who signed on at the road head before the command keeps theirs. Empty before any. */
@@ -643,7 +648,10 @@ public final class LaterStart {
                             .ifPresent(built -> tell(server, "blocked", built.toShortString()));
                 case StageShaft.Step.Rim rim -> StageShaft.pave(level, rim);
                 case StageShaft.Step.Hall hall -> {
-                    if (!OutpostBuilder.place(level, started.charter().get(), hall.floor())) {
+                    CharterId charter = started.charter().get();
+                    if (OutpostBuilder.place(level, charter, hall.floor())) {
+                        StageShaft.patch(level, charter, hall);
+                    } else {
                         tell(server, "outpost", hall.floor().toShortString());
                     }
                 }

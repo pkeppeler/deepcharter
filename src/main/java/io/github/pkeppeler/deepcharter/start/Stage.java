@@ -18,8 +18,10 @@ public enum Stage implements StringRepresentable {
     LAYER_3("layer_3", 3, false),
     /** The Badger is about to breach into layer 4. */
     LAYER_4("layer_4", 4, false),
-    /** Everything a crew can buy is bought, and layer 4 is dug to its bottom zone. */
-    LAYER_4_BOTTOM("layer_4_bottom", 4, true);
+    /** Layer 4 is dug to its bottom zone, where the Lymphium lies, so nobody has restored a Hauler yet. */
+    LAYER_4_BOTTOM("layer_4_bottom", 4, true),
+    /** The Hauler is about to breach into layer 5. */
+    LAYER_5("layer_5", 5, false);
 
     public static final Codec<Stage> CODEC = StringRepresentable.fromEnum(Stage::values);
 
