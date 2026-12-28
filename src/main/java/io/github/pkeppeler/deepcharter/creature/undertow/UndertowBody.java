@@ -28,6 +28,8 @@ final class UndertowBody {
     private static final double WINDING = 0.13;
 
     private static final int WINDINGS = 5;
+    /** Places on a circle at which it looks for one to lie: 4 blocks apart. */
+    private static final int BEARINGS = 32;
 
     private final UndertowTuning.Body tuning = UndertowTuning.DEFAULT.body();
     private final int low;
@@ -69,10 +71,26 @@ final class UndertowBody {
     }
 
     private Vec3 onCircle(double at) {
+        return onCircle(centre, radius, at);
+    }
+
+    private Vec3 onCircle(Vec3 middle, double wide, double at) {
         // It rises and falls as it goes, so that two pings do not find it on one row, and it winds.
-        double y = Mth.clamp(centre.y + 3 * Math.sin(at * 2), low, high);
-        double out = radius * (1 + WINDING * Math.sin(at * WINDINGS));
-        return new Vec3(centre.x + out * Math.cos(at), y, centre.z + out * Math.sin(at));
+        double y = Mth.clamp(middle.y + 3 * Math.sin(at * 2), low, high);
+        double out = wide * (1 + WINDING * Math.sin(at * WINDINGS));
+        return new Vec3(middle.x + out * Math.cos(at), y, middle.z + out * Math.sin(at));
+    }
+
+    /** Ticks in which it swims once round its circle. */
+    int roundTicks() {
+        return Mth.ceil(2 * Math.PI * tuning.circle() / tuning.speed());
+    }
+
+    /** Places all along the circle that it would swim round {@code pod}. */
+    List<Vec3> circleRound(Vec3 pod) {
+        return IntStream.range(0, BEARINGS)
+                .mapToObj(i -> onCircle(pod, tuning.circle(), 2 * Math.PI * i / BEARINGS))
+                .toList();
     }
 
     /** One tick of its circle round {@code crew}: out of a coil, or after a throw, it swims back out to it. */

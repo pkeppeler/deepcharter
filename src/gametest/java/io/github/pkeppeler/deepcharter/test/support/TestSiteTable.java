@@ -214,6 +214,7 @@ final class TestSiteTable {
         claim("UndertowTest", 4, 18011, 18069, 18587, 18645);
         claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
         claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
+        claim("UndertowTest", 4, 18011, 18069, 19163, 19221);
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
 
         // One room each, with the chunks round it that it waits for.
@@ -765,8 +766,7 @@ final class TestSiteTable {
 
         claim("TeleportArrivalTest", 0, 13984, 14031, -16, 31);
 
-        row("TetherTest", 1, 16999, 17051, 64, 14, 16999, 17027);
-        claim("TetherTest", 1, 17840, 17968, 16960, 17072);
+        row("TetherTest", 1, 16999, 17051, 64, 3, 16999, 17027);
 
         claim("ThrownKitPacingTest", 1, 7751, 7801, 5375, 5425);
         claim("ThrownKitPacingTest", 1, 7815, 7865, 5375, 5425);

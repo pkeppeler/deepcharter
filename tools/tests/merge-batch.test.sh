@@ -897,7 +897,24 @@ if gh_fixture_available; then
   shard_runs "11:client-gametest-shard 3:success"
   annotation 11 warning "some other warning"
   run_b 1 2
+  if [[ $out == *"past their weights"* ]]; then fail "stale weights: no line without the warning (out: $out)"; else pass "stale weights: no line without the warning"; fi
   if [[ $out == *"near their deadline"* ]]; then fail "near deadline: no line without the warning (out: $out)"; else pass "near deadline: no line without the warning"; fi
+  # #2686: a tool-test part that ran past its weights is listed the same way, by its own words alone.
+  stale_words="Tool tests ran past their weights"
+  reset
+  mkpr 1; mkpr 2
+  shard_runs "11:tool-tests-part 3:success" "12:tool-tests-part 7:success" "13:tool-tests-part 7:success" \
+    "14:tool-tests-part 9:skipped" "15:tool-tests:success" "16:client-gametest-shard 8:success"
+  annotation 11 warning "$warning_prefix of something that is no tool test"
+  for id in 12 13 14 15 16; do annotation "$id" warning "$stale_words: part shell 2/7 took 130 s"; done
+  run_b 1 2
+  exited "stale weights: the batch still lands" 0
+  if grep -qxF "  tool-test parts past their weights (warning): part 7 of batch #100" <<<"$out"; then
+    pass "stale weights: each warned part is listed once"
+  else
+    fail "stale weights: list (out: $out)"
+  fi
+  if [[ $out == *"near their deadline"* ]]; then fail "stale weights: the shards' line is not theirs (out: $out)"; else pass "stale weights: the shards' line is not theirs"; fi
 else
   echo "SKIP near deadline: the warned-shard cases need jq (lib/gh-fixture.sh)"
 fi
