@@ -61,8 +61,9 @@ import net.minecraft.world.item.Items;
  * Each thing that line can say is one line at the default window, and wraps clear of the pack in the narrow layout. A
  * hidden intro does not type.
  *
- * <p>The part slots and rack slots the screen has room for but does not use yet are checked as if they were there, so
- * the room is real; and more part tracks or rack slots than that fail with what to do.
+ * <p>The rows of parts are checked scrolled to each place they can be (#928), with the bar beside them, and the rest of
+ * their last row as if tracks were there. The rack slots the screen has room for but does not use yet are checked the
+ * same way, and more of them than that fail with what to do.
  */
 public class PodScreenLayoutClientTest implements FabricClientGameTest {
     /** The default window's GUI, one too narrow for the wide layout with the panel on, the narrowest with it off. */
@@ -70,6 +71,9 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
 
     private static final int HEIGHT = 240;
     private static final int SLOT = PodMenu.SLOT_SIZE;
+    /** The rows of parts past those the screen has room for. */
+    private static final int HIDDEN_ROWS =
+            Math.max(0, Math.ceilDiv(ComponentTrack.values().length, PodMenu.PART_COLUMNS) - PodMenu.PART_ROWS);
     /** A step that types out the intro in one go. */
     private static final double TYPING_SECONDS = 3600;
 
@@ -94,7 +98,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        thePartsAndTheRackFitTheirRoom();
+        theRackFitsItsRoom();
         List<String> problems = new ArrayList<>();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.arrived(context, singleplayer.getServer());
@@ -107,14 +111,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 problems.size() + " layout problem(s) on the pod screen:\n" + String.join("\n", problems));
     }
 
-    private static void thePartsAndTheRackFitTheirRoom() {
-        int parts = ComponentTrack.values().length;
-        int room = PodMenu.PART_ROWS * PodMenu.PART_COLUMNS;
-        require(
-                parts <= room,
-                "the pod screen has room for " + room + " parts and there are " + parts + ": another row would cover"
-                        + " the PACK label. Give PodMenu an eighth column and move the fuel slot, the hopper and the"
-                        + " rack right of it, or put the scanner's parts on a page of their own");
+    private static void theRackFitsItsRoom() {
         require(
                 PodLining.MOST_RACK_SLOTS <= PodMenu.RACK_ROOM,
                 "the pod screen has room for " + PodMenu.RACK_ROOM + " rack slots and the rack has "
@@ -217,15 +214,21 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                         narrow(screen) ? PodScreen.View.values() : new PodScreen.View[] {PodScreen.View.PARTS}) {
                     screen.show(view);
                     String where = state + " at " + width + (narrow(screen) ? ", " + view : "");
-                    screen.getMenu().slots.stream()
-                            .filter(slot -> slot.isActive() && screen.shows(slot))
-                            .forEach(slot -> shown.add(slot.index));
+                    noteShown(screen, shown);
                     List<Drawn> all = drawn(screen);
                     if (!(intro && view == PodScreen.View.CARGO)
                             && !said(screen).contains(upper(says))) {
                         found.add(where + ": the screen does not say '" + says + "'");
                     }
                     found.addAll(misplaced(screen, where, all));
+                    if (view == PodScreen.View.PARTS) {
+                        for (int row = 1; row <= HIDDEN_ROWS; row++) {
+                            scrollParts(screen, -1);
+                            noteShown(screen, shown);
+                            found.addAll(misplaced(screen, where + ", scrolled by " + row, drawn(screen)));
+                        }
+                        scrollParts(screen, HIDDEN_ROWS);
+                    }
                     if (narrow(screen)) {
                         found.addAll(wrongForTheView(screen, where, view));
                     }
@@ -240,6 +243,21 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             screen.resize(WIDTHS[0], HEIGHT);
             return found;
         });
+    }
+
+    private static void noteShown(PodScreen screen, Set<Integer> shown) {
+        screen.getMenu().slots.stream()
+                .filter(slot -> slot.isActive() && screen.shows(slot))
+                .forEach(slot -> shown.add(slot.index));
+    }
+
+    /** Turns the wheel over the first part slot: a row for each notch, up for more than 0. */
+    private static void scrollParts(PodScreen screen, int notches) {
+        double x = intField(screen, "leftPos") + SLOT / 2.0;
+        double y = intField(screen, "topPos") + PodMenu.PARTS_Y + SLOT / 2.0;
+        for (int i = 0; i < Math.abs(notches); i++) {
+            require(screen.mouseScrolled(x, y, 0, Math.signum(notches)), "the rows of parts should take the wheel");
+        }
     }
 
     /** What the narrow layout shows in {@code view} that it should not, or does not show and should. */
@@ -478,15 +496,15 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 all.add(slotAt("slot " + slot.index, left + slot.x, top + slot.y));
             }
         }
-        Slot first = menu.partSlot(ComponentTrack.values()[0]);
-        for (int i = ComponentTrack.values().length;
-                screen.shows(first) && i < PodMenu.PART_ROWS * PodMenu.PART_COLUMNS;
-                i++) {
-            all.add(slotAt(
-                    "the room for part " + (i + 1),
-                    left + first.x + i % PodMenu.PART_COLUMNS * SLOT,
-                    top + first.y + i / PodMenu.PART_COLUMNS * SLOT));
+        int parts = ComponentTrack.values().length;
+        Slot last = menu.partSlot(ComponentTrack.values()[parts - 1]);
+        for (int i = parts; screen.shows(last) && i % PodMenu.PART_COLUMNS != 0; i++) {
+            all.add(slotAt("the room for part " + (i + 1), left + last.x + (i - parts + 1) * SLOT, top + last.y));
         }
+        screen.scrollBar()
+                .ifPresent(bar -> all.add(new Drawn(
+                        "the parts' bar",
+                        new Box(bar.left(), bar.top(), bar.right() - bar.left(), bar.bottom() - bar.top()))));
         Slot rack = menu.rackSlot(0);
         for (int i = PodLining.MOST_RACK_SLOTS; screen.shows(rack) && i < PodMenu.RACK_ROOM; i++) {
             all.add(slotAt("the room for rack slot " + (i + 1), left + rack.x + i * SLOT, top + rack.y));

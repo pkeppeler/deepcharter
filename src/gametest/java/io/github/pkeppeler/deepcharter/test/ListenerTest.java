@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.Drifters;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener.Phase;
@@ -516,6 +517,8 @@ public class ListenerTest {
         sequence.thenExecute(end(into));
     }
 
+    private static final int ALARM_TICKS = DrifterTuning.DEFAULT.alarm().ticks();
+
     /** A blow does nothing, two blasts break it, and it leaves nothing behind but the alarm. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void onlyABlastBreaksOneAndThatRaisesTheAlarm(GameTestHelper helper) {
@@ -531,14 +534,23 @@ public class ListenerTest {
                             "a blow takes nothing, it has %s",
                             listener.getHealth());
                     AABB beside = AABB.ofSize(listener.position().add(1, 0.5, 0), 1, 1, 1);
+                    // The zone's alarm is one for all: a test beside this one may have raised it, never in this tick.
+                    long before = DrifterAlarm.ticksLeft(room.level, FLOOR);
                     PodCharge.hurtCreatures(room.level, beside, 4);
                     expect(helper, listener.phase() != Phase.DUST, "one blast does not break it");
-                    expect(helper, !DrifterAlarm.isRinging(room.level, FLOOR), "the alarm is quiet while it stands");
+                    expect(
+                            helper,
+                            before < ALARM_TICKS && DrifterAlarm.ticksLeft(room.level, FLOOR) == before,
+                            "one that stands raises no alarm");
                     PodCharge.hurtCreatures(room.level, beside, 4);
                     expect(helper, listener.phase() == Phase.DUST, "two do, it is %s", listener.phase());
                     int held = Listeners.stun(room.level, listener.position(), 2, 20);
                     expect(helper, held == 0, "a burst holds no dust, it counts %s", held);
-                    expect(helper, DrifterAlarm.isRinging(room.level, FLOOR), "and the zone's alarm rings");
+                    expect(
+                            helper,
+                            DrifterAlarm.ticksLeft(room.level, FLOOR) == ALARM_TICKS,
+                            "and the zone's alarm begins, it has %s ticks left",
+                            DrifterAlarm.ticksLeft(room.level, FLOOR));
                 })
                 .thenIdle(BODY.dustTicks() + 5)
                 .thenExecute(() -> {
