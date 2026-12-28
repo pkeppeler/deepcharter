@@ -140,6 +140,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A test that reads how the runner finished a subject waits with `test/support/Subjects.whenDone`, never `succeedWhen` under a tick budget: an idle server runs 20 ticks in a few milliseconds, less than the subject's chunks can take to tick (#2623).
 - Work queued for a later tick that guards against a late chunk has its own test case, where the chunk is there when the work is queued and late when it runs (`LateChunk.askAtTickStart`, `test/support`, #2585).
 - A test of a timed hold (a ticket or a lock with a timeout) watches until the hold has expired, and asserts that it is released and that nothing lapses at the handover (#1353).
+- A test of what a join or respawn does to a loaded given-up wreck looks past `MoleIssue`'s pass every 20 ticks, or in the same tick on purpose, and says which.
 - A server GameTest that waits for generated blocks polls under `FarChunks.Deadline`, snapshots chunk state (without loading) before reading blocks, and logs when the wait was needed.
 - A fast path around a vanilla method has a GameTest that compares it with that method at each edge of its guard.
 - State set on a world-generated thing as it loads has a GameTest that goes through the generation or load path, not a hand-set copy of the state (#920).
@@ -151,6 +152,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A tool test that reads `docs/` or a `.md` file holds that path as a literal in its own code, or the pre-push hook can leave it out of a push of prose ([ADR 0257](../../../docs/adr/0257-the-pre-push-hook-leaves-out-a-tool-test-only-when-a-change-of-prose-cannot-reach-it.md)).
 - A generator's test states its expected numbers itself; it does not import the constant it checks.
 - `ScannerFrameTimeClientTest` (#537) is a measurement, not a regression guard and not a pass line (it asserts only that the panel is drawn): it logs `[scanner-frame]` lines, the CPU milliseconds of one frame's render-state extraction (the HUD with its scanner panel) at the top scanner tier on a full-rock area, with no scanner, with one, and with the HUD hidden as a control. It unpaces the client (no vsync, no frame limit) and restores both. Do not time a client tick (it waits for the 20 ticks a second) or `renderFrame` (it returns at once in a test, drawing nothing).
+- A test that sweeps phases or offsets to hit a window derives them from the window and asserts that each sweep hit it.
 - A visual-legibility test measures at the on-screen cell size of the smallest shipped window, not at the unscaled tile.
 - A test that restates a registry (a hand-copied list of names) is not a test; read the registry.
 - A render-path feature with its own update loop (`FloodlightBeams`) needs a client GameTest driving it, not only an evidence scenario.

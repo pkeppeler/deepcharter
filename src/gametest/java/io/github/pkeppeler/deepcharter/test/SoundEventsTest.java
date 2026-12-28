@@ -85,6 +85,7 @@ public class SoundEventsTest {
             "creature.hush_ripple",
             "creature.hush_lower",
             "creature.hush_hold",
+            "creature.hush_tighten",
             "creature.hush_let_go",
             "creature.hush_recoil",
             "creature.hush_strand",
