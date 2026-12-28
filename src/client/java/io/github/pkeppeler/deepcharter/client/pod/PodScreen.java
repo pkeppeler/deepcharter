@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtMenuScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import io.github.pkeppeler.deepcharter.ore.LooseOre;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
@@ -34,9 +35,12 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
@@ -44,8 +48,9 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The pod screen ({@link PodMenu}): the part slots in rows with each fitted part's tier on it and its condition in
- * the frame's colour, the fuel slot and its gauge, the hold's mass, the hopper's spoil and the slag rack against their
+ * The pod screen ({@link PodMenu}): the part slots in rows, which scroll once there are more than the screen has room
+ * for ({@link ScrollList}, #928), with each fitted part's tier on it and its condition in the frame's colour, the fuel
+ * slot and its gauge, the hold's mass, the hopper's spoil and the slag rack against their
  * sizes, the hopper's and rack's slots right of the parts, and a page of the hold beside the inventory and its offhand
  * slot, with buttons to turn the page when the hold takes more than one. An empty part slot names the stock part or the
  * empty track when the cursor is on it, and a hold stack's tooltip names the key that dumps it.
@@ -133,6 +138,15 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     /** A slot's place from the content's top left. */
     private record Spot(int x, int y) {}
 
+    /** Where the bar of the rows of parts sits, between them and the hopper: from the content's left edge. */
+    private static final int BAR_X = PodMenu.PART_COLUMNS * SLOT + 1;
+
+    /** The rows of parts: as many as the tracks take, {@link PodMenu#PART_ROWS} of them on the screen. */
+    private final ScrollList partRows = new ScrollList(
+            () -> Mth.positiveCeilDiv(ComponentTrack.values().length, PodMenu.PART_COLUMNS),
+            () -> PodMenu.PART_ROWS,
+            this::placeSlots);
+
     /** Every slot's place in the wide layout, by its index, as the menu made them. */
     private final List<Spot> wide;
 
@@ -170,16 +184,38 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         showButtons();
     }
 
-    /** Whether {@code slot} is on the screen: not one of the narrow layout's other view. */
+    /** Whether {@code slot} is on the screen: not one of the narrow layout's other view, nor in a row scrolled off. */
     public boolean shows(Slot slot) {
         return slot.x != PARKED;
     }
 
+    /** Scrolls the rows of parts, if need be, to show {@code track}'s slot. */
+    private void reveal(ComponentTrack track) {
+        int row = track.ordinal() / PodMenu.PART_COLUMNS;
+        if (row < partRows.first()) {
+            partRows.scrollTo(row);
+        } else if (row >= partRows.first() + PodMenu.PART_ROWS) {
+            partRows.scrollTo(row - PodMenu.PART_ROWS + 1);
+        }
+    }
+
+    /** The bar beside the rows of parts, while they scroll and their view shows. */
+    public Optional<ScrollList.Bar> scrollBar() {
+        return partRows.bar();
+    }
+
     /**
      * The server put a shift-click into menu slot {@code slot}, as {@code line} says: said if it is out of view. A
-     * swapped part ({@link PodMovedPayload#ANY_SLOT}) is said whatever is in view.
+     * swapped part ({@link PodMovedPayload#ANY_SLOT}) is said whatever is in view. A part's row is scrolled to first.
      */
     void moved(int slot, Component line) {
+        if (slot != PodMovedPayload.ANY_SLOT) {
+            for (ComponentTrack track : ComponentTrack.values()) {
+                if (menu.partSlot(track).index == slot) {
+                    reveal(track);
+                }
+            }
+        }
         if (slot == PodMovedPayload.ANY_SLOT || !shows(menu.getSlot(slot))) {
             note = line;
             swapNote = slot == PodMovedPayload.ANY_SLOT;
@@ -190,6 +226,45 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     protected void slotClicked(Slot slot, int slotId, int button, ContainerInput input) {
         note = null;
         super.slotClicked(slot, slotId, button, input);
+        // A part taken up is about to be put on its slot, which may be in a row scrolled off.
+        PartFitting.Fittable.of(menu.getCarried()).ifPresent(part -> reveal(part.track()));
+    }
+
+    /** Whether the pointer is over the rows of parts or their bar. */
+    private boolean overParts(double x, double y) {
+        int top = topPos + PodMenu.PARTS_Y - 1;
+        return drawn(View.PARTS)
+                && x >= leftPos
+                && x < leftPos + BAR_X + CrtTuning.current().scrollBarWidth()
+                && y >= top
+                && y < top + PodMenu.PART_ROWS * SLOT;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        return (partRows.scrolls() && overParts(x, y) && partRows.mouseScrolled(scrollY))
+                || super.mouseScrolled(x, y, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return partRows.barClicked(event.x(), event.y()) || super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        return partRows.barDragged(event.y()) || super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        partRows.barReleased();
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return (drawn(View.PARTS) && partRows.keyPressed(event, this)) || super.keyPressed(event);
     }
 
     private boolean noteShown() {
@@ -205,12 +280,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         for (Slot slot : menu.slots) {
             move(slot, wide.get(slot.index));
         }
+        placeParts();
         if (!narrow) {
             return;
-        }
-        for (ComponentTrack track : ComponentTrack.values()) {
-            Slot part = menu.partSlot(track);
-            place(part, View.PARTS, wide.get(part.index));
         }
         place(menu.fuelSlot(), View.PARTS, new Spot(PodMenu.FUEL_X, PodMenu.PARTS_Y));
         for (int i = 0; i < PodLining.MOST_RACK_SLOTS; i++) {
@@ -226,6 +298,25 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         }
         for (int i = 0; i < PodStrongbox.SLOTS; i++) {
             place(menu.strongboxSlot(i), View.CARGO, new Spot(NARROW_STORES_X + i * SLOT, PodMenu.STRONGBOX_Y));
+        }
+    }
+
+    /** The parts are in the same place in both layouts: the rows scrolled to, and their bar beside them. */
+    private void placeParts() {
+        partRows.beginLayout();
+        for (ComponentTrack track : ComponentTrack.values()) {
+            Slot part = menu.partSlot(track);
+            int row = track.ordinal() / PodMenu.PART_COLUMNS - partRows.first();
+            boolean shown = drawn(View.PARTS) && row >= 0 && row < PodMenu.PART_ROWS;
+            move(
+                    part,
+                    shown
+                            ? new Spot(wide.get(part.index).x(), PodMenu.PARTS_Y + row * SLOT)
+                            : new Spot(PARKED, PARKED));
+        }
+        if (drawn(View.PARTS)) {
+            int top = topPos + PodMenu.PARTS_Y - 1;
+            partRows.placeBar(leftPos + BAR_X, top, top + PodMenu.PART_ROWS * SLOT);
         }
     }
 
@@ -436,6 +527,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         int offhandY = topPos + offhand.y;
         CrtDraw.border(
                 graphics, offhandX - 1, offhandY - 1, offhandX + SLOT - 1, offhandY + SLOT - 1, tuning.phosphorColor());
+        partRows.drawBar(graphics);
         gaugeBox().ifPresent(box -> gauge(graphics, tuning, box));
         readouts(graphics, tuning);
     }

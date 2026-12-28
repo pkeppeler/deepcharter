@@ -145,7 +145,7 @@ public class UndertowTest {
 
     /** A blast one block across at {@code at}. */
     private static void blast(UndertowPool pool, Vec3 at) {
-        PodCharge.BLASTED.invoker().onBlasted(pool.level(), AABB.ofSize(at, 1, 1, 1));
+        PodCharge.BLASTED.invoker().onBlasted(pool.level(), AABB.ofSize(at, 1, 1, 1), false);
     }
 
     /**

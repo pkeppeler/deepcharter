@@ -60,7 +60,8 @@ public record SettlingTuning(
      * Layers 1 and 2 have a Retained rate only. Layer 3, the Hollows, has the Sleeper's only (#1005): CREATURES lists
      * no Retained there, and 3 a day per unit of noise ruins a heard hall of colony planks in a few weeks
      * ({@code SleeperSettlingPacingTest}). The Recovery come with #1006, so their rate stays 0 until it sets it.
-     * Layers 4 (#2162) and 5 (#2563) have none yet: their creatures (#921, #922, #928) set the rates when they come.
+     * Layer 5, the Lattice, has the same (#928): the Listeners come to a machine that rings. Layer 4 (#2162) has none:
+     * nothing there hunts by ear.
      */
     public static final SettlingTuning DEFAULT = new SettlingTuning(
             1200,
@@ -81,7 +82,7 @@ public record SettlingTuning(
                     new LayerRates(6.0, 0, 0),
                     new LayerRates(0, 3.0, 0),
                     LayerRates.NONE,
-                    LayerRates.NONE));
+                    new LayerRates(0, 3.0, 0)));
 
     public SettlingTuning {
         if (windowTicks < 1 || sweepIntervalTicks < 1 || nearBlocks < 1) {

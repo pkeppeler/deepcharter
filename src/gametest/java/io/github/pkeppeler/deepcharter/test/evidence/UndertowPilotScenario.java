@@ -112,7 +112,9 @@ public class UndertowPilotScenario extends EvidenceScenario {
                     was -> new BossData.Record(0.95f, was.heard()));
             Vec3 mouth = Undertow.mouth(UndertowSeatsScenario.level(server), pilot.position())
                     .orElseThrow();
-            PodCharge.BLASTED.invoker().onBlasted(UndertowSeatsScenario.level(server), AABB.ofSize(mouth, 1, 1, 1));
+            PodCharge.BLASTED
+                    .invoker()
+                    .onBlasted(UndertowSeatsScenario.level(server), AABB.ofSize(mouth, 1, 1, 1), false);
         });
         UndertowSeatsScenario.film(this, context, 24);
         screenshot(context, "undertow-pilot-9-it-goes-down");
