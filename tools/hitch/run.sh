@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Plays the shipped dedicated server with bot pilots and records every tick (#1175).
+# Usage: tools/hitch/run.sh <server dir> <world to copy> <out dir> <pilots 1-4> <stage> <minutes>
+#   <server dir>  the unzipped server zip of tools/package-friends-build.sh, run once so its jars are there
+#   <stage>       fresh, or a stage of /deepcharter start
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+server=$(cd "$1" && pwd) world=$(cd "$2" && pwd) pilots=$4 stage=$5 minutes=$6
+mkdir -p "$3"
+out=$(cd "$3" && pwd)
+java=${JAVA_HOME:?set JAVA_HOME to Java 25}/bin
+cp=$(find "$server"/libraries "$server"/versions "$server"/.fabric/processedMods "$server"/mods -name '*.jar' | tr '\n' ':')
+mkdir -p "$out/classes" "$out/run"
+"$java/javac" -nowarn -d "$out/classes" -cp "$cp" "$here/HitchProbe.java"
+cp "$here/fabric.mod.json" "$out/classes/"
+"$java/jar" cf "$out/hitch-probe.jar" -C "$out/classes" .
+cp -r "$server"/{mods,libraries,versions,.fabric,eula.txt,server.properties} "$server"/fabric-server-*.jar "$out/run/"
+rm -rf "$out/run/world"
+cp -r "$world" "$out/run/world"
+cd "$out/run"
+# The heap of the shipped start.sh.
+sleep infinity | "$java/java" -Xms2G -Xmx4G "-Xlog:gc,safepoint:file=$out/gc.log:uptime" \
+  "-Dfabric.addMods=$out/hitch-probe.jar" "-Dhitch.out=$out" "-Dhitch.pilots=$pilots" "-Dhitch.stage=$stage" \
+  "-Dhitch.minutes=$minutes" -jar fabric-server-*.jar nogui >"$out/server.log" 2>&1 &
+pid=$!
+wait "$pid" || echo "server exit $?"
+pkill -P $$ sleep || true
