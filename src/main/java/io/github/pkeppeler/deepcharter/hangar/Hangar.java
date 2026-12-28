@@ -465,7 +465,6 @@ public final class Hangar {
         Optional<UUID> writer = data.writerOf(pod.getUUID());
         HangarTerminal.handBackPack(server, pod, writer);
         if (Wrecks.packHasNoRecipient(server, pod, writer)) {
-            WriteOff.packWaits(server, pod);
             return;
         }
         keepStrongbox(pod);
@@ -475,11 +474,19 @@ public final class Hangar {
         LostPods.readable(server).ifPresent(lost -> lost.finished(pod.getUUID()));
     }
 
-    /** Tries again to finish the condemned wrecks that are loaded and waiting for a pack's owner. Never throws. */
+    /**
+     * Tries again to finish the condemned wrecks that are loaded and waiting for a pack's owner, and says of each that
+     * still waits that it does. Only this pass says it, so it follows the write-off's own line. Never throws.
+     */
     static void finishCondemned(MinecraftServer server) {
         HangarData.readable(server)
                 .ifPresent(data -> List.copyOf(data.state().condemned())
-                        .forEach(id -> podOf(server, id).ifPresent(pod -> finishCondemned(server, data, pod))));
+                        .forEach(id -> podOf(server, id).ifPresent(pod -> {
+                            finishCondemned(server, data, pod);
+                            if (!pod.isRemoved() && !Wrecks.holdsUnreadable(pod)) {
+                                WriteOff.packWaits(server, pod);
+                            }
+                        })));
     }
 
     /**

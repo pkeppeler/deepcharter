@@ -876,6 +876,7 @@ final class TestSiteTable {
         claim("WriteOffTest", 0, 171008, 171023, 171008, 171023);
         claim("WriteOffTest", 0, 171328, 171343, 171008, 171023);
         claim("WriteOffTest", 0, 171648, 171663, 171008, 171023);
+        claim("WriteOffTest", 0, 171968, 171983, 171008, 171023);
         exempt("GateBreakerTest", spawn);
         exempt("HangarHatchTest", spawn);
         exempt("HangarPodReachTest", spawn);

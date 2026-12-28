@@ -39,6 +39,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
@@ -92,9 +93,10 @@ public final class WriteOff {
             }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(WriteOff::started);
-        // A pack waits in a given-up wreck for its pilot, who may be back by joining or by respawning. Each event fires
-        // once the player is on the list; the connection's JOIN does not, so a loaded wreck would find nobody.
-        ServerPlayerEvents.JOIN.register(player -> lookForGivenUp(player.level().getServer()));
+        // A pack waits in a given-up wreck for its pilot, who may be back by joining or by respawning. This asks for
+        // its
+        // chunk; a loaded wreck is tried every second anyway (MoleIssue).
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> lookForGivenUp(server));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) ->
                 lookForGivenUp(newPlayer.level().getServer()));
         ARMED.register();
@@ -262,12 +264,10 @@ public final class WriteOff {
     }
 
     /**
-     * Gives every wreck given up and not yet destroyed its chance: one holds a pack or a full strongbox that has to go
-     * home, and it is off every map. A loaded one is finished now, since it will not load again; the chunk of any other
-     * is asked for, and its load finishes it. Either way it waits on for a pack whose pilot is not there.
+     * Asks for the chunks of the wrecks given up and not yet destroyed: one holds a pack or a full strongbox that has
+     * to go home, and it is off every map. Its load finishes it, if the pack's pilot is there.
      */
     private static void lookForGivenUp(MinecraftServer server) {
-        Hangar.finishCondemned(server);
         Optional<LostPods> lost = LostPods.readable(server);
         Optional<HangarData> data = HangarData.readable(server);
         if (lost.isEmpty() || data.isEmpty()) {
