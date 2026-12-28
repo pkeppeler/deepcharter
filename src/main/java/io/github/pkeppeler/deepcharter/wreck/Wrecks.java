@@ -25,12 +25,15 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -146,6 +149,14 @@ public final class Wrecks {
             counts.put(player.getUUID(), stacks.size());
         });
         return counts;
+    }
+
+    /** The players whose stacks the wreck's pack holds. Never throws. */
+    public static Set<UUID> packPilots(PodEntity pod) {
+        return Versioned.readable(pod, WreckRegistry.PACK).stream()
+                .flatMap(pack -> pack.entries().stream())
+                .map(WreckPack.Entry::pilot)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /** True when the wreck's pack holds a stack that another than {@code player} carried. Never throws. */

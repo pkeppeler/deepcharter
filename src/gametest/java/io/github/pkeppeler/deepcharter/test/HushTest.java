@@ -62,6 +62,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -70,6 +71,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -132,6 +134,9 @@ public class HushTest {
                 .orElseThrow()
                 .id();
     }
+
+    /** Ticks after it takes hold of one who stands still: time to let go of them, and to come back if it hears them. */
+    private static final int STILL_TICKS = 200;
 
     /** A person who walks is come down on, warned, held and crushed; one who then stands still is let go, alive. */
     @GameTest(maxTicks = MAX_TICKS)
@@ -540,7 +545,7 @@ public class HushTest {
         Vec3[] mark = {null};
         HushArena.start(
                 helper,
-                HushArena.LAUNCHER_HALL,
+                HushArena.EXTRA_HALL,
                 arena -> {
                     pod[0] = arena.pod(PodRegistry.BADGER, GUNNER_DX, LANE_DZ);
                     gunner[0] = arena.person("HushGunner", GUNNER_DX, LANE_DZ);
@@ -569,7 +574,7 @@ public class HushTest {
         PodEntity[] pod = {null};
         HushArena.start(
                 helper,
-                HushArena.LAUNCHER_HALL,
+                HushArena.EXTRA_HALL,
                 arena -> {
                     pod[0] = arena.pod(PodRegistry.BADGER, GUNNER_DX, LANE_DZ);
                     gunner[0] = arena.person("HushShot", GUNNER_DX, LANE_DZ);
@@ -775,6 +780,61 @@ public class HushTest {
                     }
                     expect(helper, arena.ticks() < DOWN_TICKS, "it should hold the walker, it is at %s", arena.lobe());
                 });
+    }
+
+    /**
+     * The person's own client moves them, with the velocity the server sends it. A crush must send no shove: the slide
+     * counts as footsteps, so the Hush hears one who presses no key, and can take them again (#2693).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itDoesNotPushTheHeldAboutOnTheirOwnClient(GameTestHelper helper) {
+        int[] read = {-1};
+        Vec3[] velocity = {Vec3.ZERO};
+        Vec3[] place = {Vec3.ZERO};
+        boolean[] free = {false};
+        whenHeld(helper, HushArena.EXTRA_HALL, "HushStander", (arena, walker, since) -> {
+            ServerPlayer person = walker.player();
+            List<Object> sent = walker.sequence();
+            if (since == 1) {
+                // Under the middle of the tip, where one shove does not throw them out of its reach.
+                person.setPos(arena.lobe().x(), person.getY(), arena.lobe().z());
+                place[0] = person.position();
+                read[0] = sent.size();
+            }
+            for (Object packet : sent.subList(read[0], sent.size())) {
+                if (packet instanceof ClientboundSetEntityMotionPacket motion && motion.id() == person.getId()) {
+                    velocity[0] = motion.movement();
+                }
+            }
+            read[0] = sent.size();
+            // What the client of one who presses no key does with a velocity: move, then drag and gravity. The server's
+            // own velocity is put back, as a move would clear its rise and the client would get no hop.
+            boolean stood = person.onGround();
+            Vec3 servers = person.getDeltaMovement();
+            person.move(MoverType.SELF, velocity[0]);
+            person.setDeltaMovement(servers);
+            double drag = stood ? 0.546 : 0.91;
+            double rise = person.onGround() ? 0 : velocity[0].y;
+            velocity[0] = new Vec3(velocity[0].x * drag, (rise - 0.08) * 0.98, velocity[0].z * drag);
+            expect(
+                    helper,
+                    person.position().distanceTo(place[0]) < 0.05,
+                    "a crush should not move them from %s, they are at %s",
+                    place[0],
+                    person.position());
+            boolean held = Hush.isHeld(person);
+            expect(helper, !(free[0] && held), "it took them again, though they pressed nothing");
+            free[0] |= !held;
+            if (since == STILL_TICKS) {
+                expect(helper, free[0], "one who stands still should be let go");
+                expect(
+                        helper,
+                        person.getHealth() > person.getMaxHealth() * 0.6f,
+                        "standing still costs little, %.1f of health is left",
+                        person.getHealth());
+                arena.succeed();
+            }
+        });
     }
 
     /** One who dies in its hold is let go of, and so is one who logs out. */
