@@ -48,6 +48,9 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
     // Neither saved nor synced: the pod's last move of its own, its velocity and where it ran from and to
     // (PodCollisions reads it). Server only.
     private PodMovement.@Nullable OwnMove ownMove;
+    // Neither saved nor synced: the ticks the pod has stood still with its pilot's hands off the keys, counted only as
+    // far as the cue over a shaft needs (PodSpan). Server only.
+    private int restTicks;
 
     public PodEntity(EntityType<? extends PodEntity> type, Level level) {
         super(type, level);
@@ -106,6 +109,15 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
 
     void setOwnMove(PodMovement.OwnMove ownMove) {
         this.ownMove = ownMove;
+    }
+
+    /** The ticks at rest the cue over a shaft counts. Written only by PodSpan. */
+    int restTicks() {
+        return restTicks;
+    }
+
+    void setRestTicks(int restTicks) {
+        this.restTicks = restTicks;
     }
 
     /** The blasting charge this pod has set and that is still burning, or null. Written only by PodCharge. */

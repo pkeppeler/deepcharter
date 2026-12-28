@@ -39,6 +39,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -550,6 +551,46 @@ public class FuelWeightSootTest {
             } finally {
                 pilot.leave();
                 pod.discard();
+            }
+        });
+    }
+
+    /** #2694: a limp tug over a shaft of its own size is refused with the line, as any limp pod is, and stays put. */
+    @GameTest
+    public void aLimpTugOverAShaftAtTheColonyIsToldWhyItStays(GameTestHelper helper) {
+        BlockPos middle = stoneFloor(helper);
+        helper.setBlock(middle, Blocks.AIR);
+        helper.setBlock(middle.below(), Blocks.AIR);
+        PodEntity tug = helper.spawn(PodRegistry.TUG, 2.8f, 2f, 2.5f);
+        MockPlayer pilot = MockPlayers.join(helper, "limp-tug");
+        Vec3 stood = tug.position();
+        try {
+            expect(helper, pilot.player().startRiding(tug), "the pilot should mount the tug");
+            tug.setAttached(
+                    EngineSoot.STATE,
+                    Versioned.of(new EngineSoot.State(
+                            FuelTuning.DEFAULT.soot().limpLitres() + 1f, 0f, 0f, Optional.empty())));
+            sprintWith(helper, TownPowers.on(), tug, pilot, DRILL_TICKS);
+            expect(helper, tug.position().equals(stood), "the tug should stay put, it went to %s", tug.position());
+        } catch (RuntimeException e) {
+            pilot.leave();
+            tug.discard();
+            throw e;
+        }
+        helper.runAfterDelay(HEARD_LAG, () -> {
+            try {
+                expect(
+                        helper,
+                        pilot.actionBarMessages().stream()
+                                .anyMatch(line -> line.getString()
+                                        .toLowerCase(Locale.ROOT)
+                                        .contains("clogged")),
+                        "the tug's pilot should be told why, heard %s",
+                        pilot.actionBarMessages());
+                helper.succeed();
+            } finally {
+                pilot.leave();
+                tug.discard();
             }
         });
     }

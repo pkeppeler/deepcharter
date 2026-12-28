@@ -47,6 +47,8 @@
   "deepcharter.pod.lining.stopped": "Lining stopped: %s slag brick placed, %s left",
   "deepcharter.pod.loose.first": "Ore in your pack counts double aboard, slows the drill and steering, and rattles the hull on a hard landing. Rack it in the hold",
   "deepcharter.pod.no_brake": "Can't brake a fall: LOAD %s, brake limit %s. Lighten the pod",
+  "deepcharter.pod.over_shaft": "Over a shaft: hold %s to drop, %s brakes",
+  "deepcharter.pod.over_shaft_heavy": "Over a shaft: too heavy to brake. Lighten the pod first",
   "deepcharter.pod.overloaded": "Over LOAD: open pod (%s), drop ore (%s)",
   "deepcharter.pod.overloaded_load": "Over LOAD: the rotor can't lift this load. Lighten the pod",
   "deepcharter.pod.overloaded_loose": "Over LOAD with pack ore: rack it in the hold (%s)",

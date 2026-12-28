@@ -3917,6 +3917,33 @@ Neighbouring zones are at least 40 apart in tint (of 441); on the scanner the te
 - Whether the pod should accelerate to its speed. It does not yet: the speed is a stat the client smoothing and the fuel numbers assume.
 - A heavy pod or a chassis might turn slower; the turn speed is one number, ready to become a stat.
 
+## A pod over its own shaft (#2694, A)
+
+**Problem.** A pod is a hair narrower than its bore: a Mole is 1.9 wide and its shaft 2. Driven over the shaft it hung in the clear only within 0.05 of the middle, and it moves 0.2 a tick, so it fell in on some crossings and rolled over on others.
+
+**Rule.** A pod that rolls onto a hole no wider than its own bore stays level on it, moving or at rest, while level ground with room for the pod goes on at two opposite sides, until its pilot holds sprint alone, which takes it down.
+
+| The pod | What happens |
+|---|---|
+| drives over its own shaft, forward, sprinting, on a slant or in reverse | rolls over |
+| stops on it, or its pilot gets out, or it runs dry, is wrecked or is pushed onto it | stays |
+| its pilot holds sprint with no direction key | centres and goes down, the tug too, which has no drill but takes an open bore |
+| drives over a hole a block or more wider than its bore (a Mole over a Prospector's 3-wide shaft, a tug over a Mole's) | falls in every time |
+| is bigger than the shaft (a Prospector over a Mole's) | rolls over, as it always did |
+| comes along a tunnel as wide as the shaft that ends at it | falls in every time, as before: there is no ground on the far side |
+| comes along a tunnel that goes on past the shaft | rolls over |
+| bores the ground from under itself, or has it dug or blasted away | falls, as before |
+| is in the air: in a fall, a hover, or a climb out of the shaft | meets no new floor |
+| is on a tow cable | goes where the cable and its weight take it, as before |
+
+A trench as wide as the bore counts by its narrow side, so a pod rolls across it and along it. A limp pod, the tug too, stays put on sprint at a colony whose repair station works: the drill refuses it there and says why ([Solid fuel](#solid-fuel-1280-a)).
+
+**Why it rolls over and does not fall.** A fall the pilot did not ask for costs hull and a climb; a crossing that surprises them costs one key. Everything is the server's (`PodSpan`), so the client draws a pod that drives on level ground.
+
+**Knobs.** The hole's limit is the chassis's bore. `PodSpan`: `FIRST_LINE_TICKS` (10), `LINE_TICKS` (40), `LINES` (3), `SHAFT_ROWS` (2).
+
+**The cue.** When a pod comes to rest over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar: "Over a shaft: hold Left Control to drop, Space brakes". The keys are the pilot's own. A pod past its brake limit reads "Over a shaft: too heavy to brake. Lighten the pod first". The line comes three times a stop, two seconds apart, and again after the pilot has held a key or the pod has moved. The later starts send a lone pilot to exactly such a shaft with no key named. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, at a ledge or on the lip of a wider hole, over a dip one block deep, or where lava or water stands in the first two rows down; deeper liquid it does not see.
+
 ## Pod sprint (#1276, #1594, A)
 
 **Problem.** The user, 2026-11-25 (#1276): "the player should be able to 'sprint' to make the pod move faster. And generally, the pod should be faster than a player on foot always." #1389 doubled the stock cruise to 8 blocks a second, added sprint at +40% and cut the soot loss to 29% to keep the cruise ahead of a runner. The user, 2026-11-27, at the friends playtest (#1594): the base speed was too fast for fine adjustments and sprint far too fast; the speed before #1389 was good. Cruise and flight went back to 4 blocks a second, and sprint stays, at what the base speed had become: 8.

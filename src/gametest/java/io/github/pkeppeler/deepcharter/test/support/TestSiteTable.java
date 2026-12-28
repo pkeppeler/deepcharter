@@ -550,6 +550,9 @@ final class TestSiteTable {
         claim("PodDrillTest", UNBUILT, 3187, 3198, 2995, 3005);
         row("PodDrillTest", 1, 9295, 9306, 64, 5, 2995, 3005);
 
+        // Rooms 32 apart, 23 across with their shells, for the pods that cross a hole of their own size.
+        claim("PodOverShaftTest", 1, 27988, 28012, 2988, 5028);
+
         claim("PodDriveStepTest", 1, 4259, 4270, 2995, 3005);
         claim("PodDriveStepTest", 1, 4259, 4270, 3011, 3021);
         claim("PodDriveStepTest", 1, 4259, 4270, 3027, 3037);
