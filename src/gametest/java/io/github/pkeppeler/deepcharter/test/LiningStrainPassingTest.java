@@ -40,7 +40,7 @@ public class LiningStrainPassingTest {
     private static final int Z = 35608;
     private static final int STEP = 32;
     /** One look short of the limit: the next look that counts cracks a brick. */
-    private static final int START = TUNING.limitTicks(LAYER, 0) - TUNING.lookTicks();
+    private static final double START = 1 - (double) TUNING.lookTicks() / TUNING.limitTicks(LAYER, 0);
 
     private static final int TALL = 60;
     /** Rows over the floor at which a falling pod is caught. */
@@ -85,7 +85,7 @@ public class LiningStrainPassingTest {
 
     private static boolean isUntouched(PodEntity pod) {
         return LiningStrain.phase(pod).isEmpty()
-                && Versioned.readable(pod, LiningStrain.STATE).orElseThrow().strain() == START;
+                && Versioned.readable(pod, LiningStrain.STATE).orElseThrow().share() == START;
     }
 
     /** A pod falls past 60 rows of it for a look and more and adds nothing; at rest at the foot, a brick cracks. */
@@ -218,7 +218,11 @@ public class LiningStrainPassingTest {
                 },
                 new UnloadedChunk.Stages(
                         () -> {
-                            brick[0] = LiningStrain.cracking(staged[0]).orElseThrow();
+                            brick[0] = BlockPos.betweenClosedStream(feet.offset(1, 0, -1), feet.offset(1, SHORT - 1, 0))
+                                    .filter(pos -> SlagBrickBlock.isCracked(level.getBlockState(pos)))
+                                    .findFirst()
+                                    .orElseThrow()
+                                    .immutable();
                             pilot.player().stopRiding();
                             MockPlayers.backToStructure(helper);
                         },

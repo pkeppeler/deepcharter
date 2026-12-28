@@ -5092,7 +5092,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Problem.** The user's idea (#232): deep down, a lined shaft should need a second look. Until now a brick held lava back for good. [ADR 0316](../adr/0316-strain-on-a-lining-counts-on-the-crewed-pod-beside-it.md) has the decision, what was measured for it and what was rejected.
 
-**What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks. Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. The brick is never deleted.
+**What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks. Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. With nobody aboard it waits. The brick is never deleted.
 
 **What tells it.** The hairline is pale and ticks. The crack glows by itself and the wall creaks, and the readout says `LINING CRACKS: RE-LINE (R)`, or `NO BRICK: MOVE OFF` with none aboard. Each rider reads once why it cracks and both ways out. A rider with no gauges and a person on foot within 8 blocks read it on the action bar. A spit is drops of lava from the crack and a hiss of its own, with HULL BURNING as in lava. It is no block of lava, so it lights nothing and what lies there is safe.
 

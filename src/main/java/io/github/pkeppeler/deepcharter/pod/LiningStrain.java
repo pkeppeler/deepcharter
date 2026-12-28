@@ -41,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The strain on a lining that holds lava back (#715, ADR 0316). It counts on the pod: the time a crewed pod spends with
- * such a brick in the walls that its lining key reaches. At the layer's limit ({@link LiningStrainTuning}) one brick
+ * such a brick in the wall beside its hull. At the layer's limit ({@link LiningStrainTuning}) one brick
  * cracks: a hairline, then an open crack, then a spit of lava at the pod every few seconds until the brick is laid
  * again or the pod has left it. The crack stays in the brick, and nothing gets worse with nobody there.
  *
@@ -51,37 +51,70 @@ import net.minecraft.world.phys.Vec3;
 public final class LiningStrain {
     public static final int VERSION = 1;
 
-    /** Where a pod's crew last re-lined a brick, and how many times they have there. */
+    /** Where a pod's crew began to re-line, and how many times they have within reach of there. */
     public record Place(BlockPos at, int relined) {
         static final Codec<Place> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         BlockPos.CODEC.fieldOf("at").forGetter(Place::at),
                         ExtraCodecs.NON_NEGATIVE_INT.fieldOf("relined").forGetter(Place::relined))
                 .apply(instance, Place::new));
+
+        private boolean holds(BlockPos pos) {
+            int reach = LiningStrainTuning.DEFAULT.placeReach();
+            return at.distSqr(pos) <= reach * reach;
+        }
     }
 
     /**
      * The strain a pod has gathered.
      *
-     * @param strain ticks spent beside linings that hold lava back, since the last crack
-     * @param place  where a brick was last re-lined: such a place holds longer
+     * @param share the part of the limit gathered since the last crack, each stretch of it at the limit of its own
+     *              layer and place; 1 cracks a brick
+     * @param place where the crew re-lines: such a place holds longer
      */
-    public record State(int strain, Optional<Place> place) {
+    public record State(double share, Optional<Place> place) {
         public static final State NONE = new State(0, Optional.empty());
         public static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("strain").forGetter(State::strain),
+                        Codec.doubleRange(0, 1).fieldOf("share").forGetter(State::share),
                         Place.CODEC.optionalFieldOf("place").forGetter(State::place))
                 .apply(instance, State::new));
 
         /** The times the place round {@code pos} has been re-lined. */
-        int relined(BlockPos pos) {
-            return place.filter(last -> last.at().closerThan(pos, LiningStrainTuning.DEFAULT.placeReach()))
-                    .map(Place::relined)
-                    .orElse(0);
+        private int relined(BlockPos pos) {
+            return place.filter(here -> here.holds(pos)).map(Place::relined).orElse(0);
+        }
+
+        /** With the brick at {@code pos} laid again: once more here, or the first time at a new place. */
+        private State relinedAt(BlockPos pos) {
+            BlockPos at = place.filter(here -> here.holds(pos)).map(Place::at).orElse(pos);
+            return new State(0, Optional.of(new Place(at, relined(pos) + 1)));
         }
     }
 
-    /** The crack at work beside a pod: its brick, and the pod's tick count at the hairline. */
-    private record Crack(BlockPos brick, int since) {}
+    /**
+     * The crack at work beside a pod. It stands still while nobody is aboard.
+     *
+     * @param brick the brick
+     * @param ticks ticks since the hairline, with somebody aboard
+     * @param quiet no spit that would begin before this many ticks comes
+     */
+    private record Crack(BlockPos brick, int ticks, int quiet) {
+        private Phase phase() {
+            LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
+            return ticks >= tuning.weepTicks()
+                    ? Phase.WEEPING
+                    : ticks >= tuning.warnTicks() ? Phase.WARNING : Phase.HAIRLINE;
+        }
+
+        /** The tick of the spit it is in, from 0, or -1 between two spits, before the first and in one that is out. */
+        private int spitTick() {
+            LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
+            if (ticks < tuning.weepTicks()) {
+                return -1;
+            }
+            int tick = (ticks - tuning.weepTicks()) % tuning.spitEvery();
+            return tick < tuning.spitTicks() && ticks - tick >= quiet ? tick : -1;
+        }
+    }
 
     /** How far a crack has come. */
     public enum Phase {
@@ -120,6 +153,9 @@ public final class LiningStrain {
     public static final Identifier FIRST_CRACK_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/lining_cracks");
 
+    /** A share is a sum of parts that no binary number holds. */
+    private static final double ROUNDING = 1e-6;
+
     private LiningStrain() {}
 
     public static void init() {
@@ -141,17 +177,10 @@ public final class LiningStrain {
         return sign(pod).map(Sign::phase);
     }
 
-    private static Phase phase(PodEntity pod, Crack crack) {
-        LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
-        int ticks = pod.tickCount - crack.since();
-        return ticks >= tuning.weepTicks()
-                ? Phase.WEEPING
-                : ticks >= tuning.warnTicks() ? Phase.WARNING : Phase.HAIRLINE;
-    }
-
-    /** Shows the crack as it is now, if that is news. */
-    private static void show(PodEntity pod, Crack crack) {
-        Sign now = new Sign(crack.brick(), phase(pod, crack), spitTick(pod, crack) >= 0);
+    /** Puts {@code crack} at work beside {@code pod}, and shows it as it is now, if that is news. */
+    private static void set(PodEntity pod, Crack crack) {
+        pod.setAttached(CRACK, crack);
+        Sign now = new Sign(crack.brick(), crack.phase(), crack.spitTick() >= 0);
         if (!sign(pod).equals(Optional.of(now))) {
             pod.setAttached(SIGN, Versioned.of(now));
         }
@@ -162,17 +191,10 @@ public final class LiningStrain {
         pod.removeAttached(SIGN);
     }
 
-    /** The brick that is cracking beside {@code pod}. Server side. */
-    public static Optional<BlockPos> cracking(PodEntity pod) {
-        return Optional.ofNullable(pod.getAttached(CRACK)).map(Crack::brick);
-    }
-
     /** Whether a cracked brick spits lava onto {@code pod} now. Server side. */
     public static boolean spits(PodEntity pod) {
         Crack crack = pod.getAttached(CRACK);
-        return crack != null
-                && spitTick(pod, crack) >= 0
-                && jet(PodFootprint.of(pod), crack.brick()).intersects(pod.getBoundingBox());
+        return crack != null && crack.spitTick() >= 0 && isBeside(pod, PodFootprint.of(pod), crack.brick());
     }
 
     /** Coolant puts out the spit that is on {@code pod}; the next one comes in its time. True when there was one. */
@@ -181,19 +203,8 @@ public final class LiningStrain {
             return false;
         }
         Crack crack = pod.getAttachedOrThrow(CRACK);
-        int left = LiningStrainTuning.DEFAULT.spitTicks() - spitTick(pod, crack);
-        Crack later = new Crack(crack.brick(), crack.since() - left);
-        pod.setAttached(CRACK, later);
-        show(pod, later);
+        set(pod, new Crack(crack.brick(), crack.ticks(), crack.ticks() + 1));
         return true;
-    }
-
-    /** The tick of the spit that {@code crack} is in, from 0, or -1 between two spits and before the first. */
-    private static int spitTick(PodEntity pod, Crack crack) {
-        LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
-        int weeping = pod.tickCount - crack.since() - tuning.weepTicks();
-        int tick = weeping < 0 ? -1 : weeping % tuning.spitEvery();
-        return tick < tuning.spitTicks() ? tick : -1;
     }
 
     private static void afterTick(PodEntity pod) {
@@ -214,7 +225,7 @@ public final class LiningStrain {
         int layer = LayerChain.layerAt(level, pod.getBlockY())
                 .map(LayerChain.Band::layer)
                 .orElse(LayerChain.SURFACE);
-        if (tuning.limitTicks(layer, 0) == 0 || !isCrewed(pod) || !isStaying(pod)) {
+        if (tuning.limitTicks(layer, 0) == 0 || !isAboard(pod) || isOut(pod) || !isStaying(pod)) {
             return;
         }
         Optional<State> read = Versioned.readable(pod, STATE);
@@ -225,67 +236,49 @@ public final class LiningStrain {
         State state = read.orElseThrow();
         boolean fused =
                 holding.stream().allMatch(brick -> level.getBlockState(brick).getValue(SlagBrickBlock.FUSED));
-        int strain = state.strain() + tuning.lookTicks() / (fused ? tuning.fusedSlower() : 1);
-        if (strain < tuning.limitTicks(layer, state.relined(pod.blockPosition()))) {
-            pod.setAttached(STATE, Versioned.of(new State(strain, state.place())));
+        int limit = tuning.limitTicks(layer, state.relined(pod.blockPosition())) * (fused ? tuning.fusedSlower() : 1);
+        double share = state.share() + (double) tuning.lookTicks() / limit;
+        if (share < 1 - ROUNDING) {
+            pod.setAttached(STATE, Versioned.of(new State(share, state.place())));
             return;
         }
         BlockPos brick = holding.getFirst();
         widen(level, brick, SlagBrickBlock.HAIRLINE);
         pod.setAttached(STATE, Versioned.of(new State(0, state.place())));
-        Crack crack = new Crack(brick, pod.tickCount);
-        pod.setAttached(CRACK, crack);
-        show(pod, crack);
-        SpacedSounds.play(
-                level,
-                Vec3.atCenterOf(brick),
-                DeepSound.POD_LINING_TICK,
-                SoundSource.NEUTRAL,
-                1f,
-                1f,
-                SpacedSounds.ONCE_A_TICK);
+        set(pod, new Crack(brick, 0, 0));
+        SpacedSounds.play(level, Vec3.atCenterOf(brick), DeepSound.POD_LINING_TICK, SoundSource.NEUTRAL, 1f, 1f, SpacedSounds.ONCE_A_TICK);
     }
 
     private static void work(ServerLevel level, PodEntity pod, Crack crack) {
+        BlockPos pos = crack.brick();
         LoadedBlocks blocks = new LoadedBlocks(level);
-        PodFootprint foot = PodFootprint.of(pod);
-        BlockState brick = blocks.getBlockState(crack.brick());
+        BlockState brick = blocks.getBlockState(pos);
         if (brick.getBlock() instanceof SlagBrickBlock && !SlagBrickBlock.isCracked(brick)) {
             end(pod);
             Versioned.readable(pod, STATE)
-                    .ifPresent(state -> pod.setAttached(
-                            STATE,
-                            Versioned.of(new State(
-                                    0, Optional.of(new Place(crack.brick(), state.relined(crack.brick()) + 1))))));
+                    .ifPresent(state -> pod.setAttached(STATE, Versioned.of(state.relinedAt(pos))));
             return;
         }
-        if (!isCrewed(pod) || !isInReach(foot, crack.brick()) || !holds(blocks, foot, crack.brick())) {
+        PodFootprint foot = PodFootprint.of(pod);
+        if (isOut(pod) || !isBeside(pod, foot, pos) || !holds(blocks, foot, pos)) {
             end(pod);
             return;
         }
-        show(pod, crack);
-        if (pod.tickCount - crack.since() == LiningStrainTuning.DEFAULT.warnTicks()) {
-            widen(level, crack.brick(), SlagBrickBlock.OPEN);
-            SpacedSounds.play(
-                    level,
-                    Vec3.atCenterOf(crack.brick()),
-                    DeepSound.POD_LINING_CREAK,
-                    SoundSource.NEUTRAL,
-                    1f,
-                    1f,
-                    SpacedSounds.ONCE_A_TICK);
-            warn(level, pod, crack.brick());
+        if (!isAboard(pod)) {
+            // It waits, and nobody climbs in into a spit.
+            set(pod, new Crack(pos, crack.ticks(), crack.ticks() + LiningStrainTuning.DEFAULT.returnTicks()));
+            return;
         }
-        if (spitTick(pod, crack) == 0) {
-            SpacedSounds.play(
-                    level,
-                    Vec3.atCenterOf(crack.brick()),
-                    DeepSound.POD_LINING_SPIT,
-                    SoundSource.NEUTRAL,
-                    1f,
-                    1f,
-                    SpacedSounds.ONCE_A_TICK);
-            burnPeople(level, jet(foot, crack.brick()));
+        Crack now = new Crack(pos, crack.ticks() + 1, crack.quiet());
+        set(pod, now);
+        if (crack.phase() == Phase.HAIRLINE && now.phase() != Phase.HAIRLINE) {
+            widen(level, pos, SlagBrickBlock.OPEN);
+            SpacedSounds.play(level, Vec3.atCenterOf(pos), DeepSound.POD_LINING_CREAK, SoundSource.NEUTRAL, 1f, 1f, SpacedSounds.ONCE_A_TICK);
+            warn(level, pod, pos);
+        }
+        if (now.spitTick() == 0) {
+            SpacedSounds.play(level, Vec3.atCenterOf(pos), DeepSound.POD_LINING_SPIT, SoundSource.NEUTRAL, 1f, 1f, SpacedSounds.ONCE_A_TICK);
+            burnPeople(level, jet(foot, pos));
         }
     }
 
@@ -304,7 +297,7 @@ public final class LiningStrain {
                 if (!PodSeat.showsPodStatus(pod, person)) {
                     person.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crack_aboard"));
                 }
-            } else if (!(person.getVehicle() instanceof PodEntity)
+            } else if (!isShielded(person)
                     && brick.closerToCenterThan(person.position(), LiningStrainTuning.DEFAULT.placeReach())) {
                 person.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crack_foot"));
             }
@@ -314,11 +307,15 @@ public final class LiningStrain {
     /** A spit burns each person on foot in it once, and sets nobody alight. */
     private static void burnPeople(ServerLevel level, AABB jet) {
         for (ServerPlayer person : List.copyOf(level.players())) {
-            if (!(person.getVehicle() instanceof PodEntity)
-                    && person.getBoundingBox().intersects(jet)) {
+            if (!isShielded(person) && person.getBoundingBox().intersects(jet)) {
                 person.hurtServer(level, level.damageSources().lava(), LiningStrainTuning.DEFAULT.spitDamage());
             }
         }
+    }
+
+    /** As in lava ({@code LavaHazard}): a pod shields its riders, and a wreck does not. */
+    private static boolean isShielded(ServerPlayer person) {
+        return person.getVehicle() instanceof PodEntity pod && !Wrecks.isWreck(pod);
     }
 
     private static void widen(ServerLevel level, BlockPos pos, int crack) {
@@ -328,8 +325,13 @@ public final class LiningStrain {
         }
     }
 
-    private static boolean isCrewed(PodEntity pod) {
-        return PodSeats.onWatch(pod) != null && !Wrecks.isWreck(pod) && !PodTowing.isTowed(pod);
+    private static boolean isAboard(PodEntity pod) {
+        return PodSeats.onWatch(pod) != null;
+    }
+
+    /** A wreck, and a pod on a cable, strain nothing. */
+    private static boolean isOut(PodEntity pod) {
+        return Wrecks.isWreck(pod) || PodTowing.isTowed(pod);
     }
 
     /** A pod that falls or climbs past a lining is not beside it. */
@@ -347,12 +349,12 @@ public final class LiningStrain {
         List<BlockPos> holding = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(
                 foot.lowX() - 1,
-                foot.feetY() - PodLining.HAND_REACH,
+                foot.feetY(),
                 foot.lowZ() - 1,
                 foot.lowX() + foot.width(),
                 foot.feetY() + foot.height() - 1,
                 foot.lowZ() + foot.width())) {
-            if (isInReach(foot, pos) && blocks.canChange(pos) && holds(blocks, foot, pos)) {
+            if (isBeside(pod, foot, pos) && blocks.canChange(pos) && holds(blocks, foot, pos)) {
                 holding.add(pos.immutable());
             }
         }
@@ -364,12 +366,9 @@ public final class LiningStrain {
         return holding;
     }
 
-    /** Whether {@code pos} is in the walls round the footprint that the lining key reaches. */
-    private static boolean isInReach(PodFootprint foot, BlockPos pos) {
-        BlockPos cell = beside(foot, pos);
-        return pos.distManhattan(cell) == 1
-                && pos.getY() >= foot.feetY() - PodLining.HAND_REACH
-                && pos.getY() < foot.feetY() + foot.height();
+    /** Whether {@code pos} is in the wall beside {@code pod}, where a spit from it meets the hull. */
+    private static boolean isBeside(PodEntity pod, PodFootprint foot, BlockPos pos) {
+        return pos.distManhattan(beside(foot, pos)) == 1 && jet(foot, pos).intersects(pod.getBoundingBox());
     }
 
     /** The cell of the bore nearest to {@code brick}, on its row. */
@@ -385,7 +384,7 @@ public final class LiningStrain {
     }
 
     /** Whether a slag brick at {@code pos} has a source of lava against it and the open bore in front of it. */
-    private static boolean holds(LoadedBlocks blocks, PodFootprint foot, BlockPos pos) {
+    static boolean holds(LoadedBlocks blocks, PodFootprint foot, BlockPos pos) {
         if (!(blocks.getBlockState(pos).getBlock() instanceof SlagBrickBlock)) {
             return false;
         }

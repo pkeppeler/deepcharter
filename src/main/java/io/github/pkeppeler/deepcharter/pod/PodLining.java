@@ -415,9 +415,9 @@ public final class PodLining {
     /** How many slabs below the pod's feet the lining looks for lava in the footprint: the slab it will bore next, and the one under that. */
     private static final int FLOOR_DEPTH = 2;
     /** The slab below the pod's feet is the first one a hand lining's ring covers: the one the drill bores next. */
-    static final int HAND_REACH = 1;
+    private static final int HAND_REACH = 1;
 
-    /** The lid goes before lava, and a cracked brick (#715) before both. */
+    /** The lid goes before lava, and a cracked brick that holds some back (#715) before both. */
     private static final int LID_URGENCY = -1;
 
     private static final int CRACK_URGENCY = -2;
@@ -679,11 +679,11 @@ public final class PodLining {
      * A hand lining's plan: the cells it lays a brick in, in the order it lays them, each with its part. The ring is
      * the open cells (air or any fluid) beside the pod's footprint from the slab below the pod to the top of its box.
      * The floor is the lava in the footprint's cells of the slab below (which the drill will not bore) and of the one
-     * under that (which the pod touches the moment it sinks into the slab below). The lid, while lava is over the pod,
-     * goes first after any cracked brick of the ring (#715), then lava, then open cells beside lava, then the rest,
-     * lowest first. Rock, ore, company rock and a cell in or beside an unloaded chunk are never in it. With {@code
-     * whole} it is every such cell; otherwise only the cracked bricks, the lid and the lava with the open cells beside
-     * it, which is empty once the lava is covered, where a covering lining stops (#1673).
+     * under that (which the pod touches the moment it sinks into the slab below). The lid, while lava is over the
+     * pod, goes first after a cracked brick that holds lava back (#715), then lava, then open cells beside lava, then
+     * the rest, lowest first. Rock, ore, company rock and a cell in or beside an unloaded chunk are never in it. With
+     * {@code whole} it is every such cell; otherwise only those cracked bricks, the lid and the lava with the open
+     * cells beside it, which is empty once the lava is covered, where a covering lining stops (#1673).
      */
     public static List<Cell> plan(PodEntity pod, boolean whole) {
         List<Cell> cells = planned(pod, HAND_REACH, false).cells();
@@ -753,13 +753,14 @@ public final class PodLining {
                                             new AABB(pos),
                                             entity -> !entity.isSpectator() && !pod.hasPassenger(entity))
                                     .isEmpty()) {
-                        cells.add(new Cell(pos, lid ? Part.LID : urgency(blocks, pos) < 2 ? Part.LAVA : Part.RING));
+                        cells.add(
+                                new Cell(pos, lid ? Part.LID : urgency(blocks, foot, pos) < 2 ? Part.LAVA : Part.RING));
                     }
                 }
             }
         }
         cells.sort(Comparator.comparingInt(
-                        (Cell cell) -> cell.part() == Part.LID ? LID_URGENCY : urgency(blocks, cell.pos()))
+                        (Cell cell) -> cell.part() == Part.LID ? LID_URGENCY : urgency(blocks, foot, cell.pos()))
                 .thenComparingInt(cell -> cell.pos().getY())
                 .thenComparingLong(cell -> cell.pos().asLong()));
         return new Plan(cells, lavaInReach || cells.stream().anyMatch(cell -> cell.part() == Part.LAVA));
@@ -819,9 +820,12 @@ public final class PodLining {
         return needsBrick(state, false);
     }
 
-    /** {@link #CRACK_URGENCY} for a cracked brick, 0 for lava, 1 for an open cell beside lava, 2 for any other. */
-    private static int urgency(LoadedBlocks blocks, BlockPos pos) {
-        if (SlagBrickBlock.isCracked(blocks.getBlockState(pos))) {
+    /**
+     * {@link #CRACK_URGENCY} for a cracked brick that holds lava back, 0 for lava, 1 for an open cell beside lava, 2
+     * for any other.
+     */
+    private static int urgency(LoadedBlocks blocks, PodFootprint foot, BlockPos pos) {
+        if (SlagBrickBlock.isCracked(blocks.getBlockState(pos)) && LiningStrain.holds(blocks, foot, pos)) {
             return CRACK_URGENCY;
         }
         if (blocks.getFluidState(pos).is(FluidTags.LAVA)) {
