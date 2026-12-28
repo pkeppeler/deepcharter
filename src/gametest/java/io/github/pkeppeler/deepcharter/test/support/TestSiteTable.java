@@ -773,7 +773,7 @@ final class TestSiteTable {
         claim("SuitTimerTest", 0, 6395, 6405, 7395, 7405);
         claim("SuitTimerTest", 1, 6443, 6453, 7395, 7405);
         claim("SuitTimerTest", 2, 6491, 6501, 7395, 7405);
-        row("SuitTimerTest", UNBUILT, 6595, 6605, 100, 7, 7395, 7405);
+        row("SuitTimerTest", UNBUILT, 6595, 6605, 100, 8, 7395, 7405);
 
         row("SuitTracksTest", UNBUILT, 7595, 7605, 50, 4, 7395, 7405);
 
@@ -906,7 +906,7 @@ final class TestSiteTable {
         claim("ColonyRoadTest", 0, 130000, 130015, 130000, 130015);
         claim("ColonyRoadTest", 0, 130040, 130131, 130000, 130031);
         // Each room is 83 blocks across with its shell, and its chunks are held 15 blocks further (TowerRoom).
-        row("LightTowerTest", 1, 150000, 150127, 160, 9, 150000, 150127);
+        row("LightTowerTest", 1, 150000, 150127, 160, 10, 150000, 150127);
         // The tower by unloaded chunks: the forced chunk (9500, 9375) and three rings round it.
         claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
         // Wherever the suite puts the test's own structure: they wait on the columns just past it, and change nothing.

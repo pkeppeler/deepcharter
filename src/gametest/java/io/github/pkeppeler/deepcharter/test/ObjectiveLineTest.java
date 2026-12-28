@@ -46,6 +46,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -1787,6 +1788,26 @@ public class ObjectiveLineTest {
             scene.player()
                     .setPos(scene.mole().getX(), groundY - 80, scene.mole().getZ());
             scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.town", "far under the town");
+        });
+    }
+
+    /** A player beside their crew's bigger pod is told about it, not about their Mole parked far above (#2736). */
+    @GameTest(maxTicks = TICKS)
+    public void aCrewPodBesideThePlayerHasTheLineBeforeAParkedMole(GameTestHelper helper) {
+        scene(helper, scene -> {
+            int groundY = Colony.placed(scene.server()).orElseThrow().groundY();
+            Vec3 below =
+                    new Vec3(scene.mole().getX(), groundY - 80, scene.mole().getZ());
+            scene.player().setPos(below);
+            PodEntity hauler = helper.spawn(PodRegistry.typeOf(Chassis.HAULER), 2, 1, 2);
+            TestCleanups.onFinish(helper, hauler::discard);
+            PodComponents.register(hauler, scene.charter().id());
+            hauler.setPos(below.add(100, 0, 0));
+            scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.town", "the Hauler out of sight");
+            hauler.setPos(below.add(3, 0, 0));
+            scene.expect(ObjectiveState.CREW_POD, "crew_pod.board", "beside the Hauler");
+            scene.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            scene.expect(ObjectiveState.CREW_POD, "crew_pod.board_cable", "a cable in hand");
         });
     }
 

@@ -669,6 +669,59 @@ public class LightTowerTest {
     }
 
     /**
+     * Two towers that run low and then dry on the same ticks: the person gets one line each time, with the count, and
+     * one sound, not one a tower (#2736).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void towersThatWarnOnOneTickTellOnceWithTheirNumber(GameTestHelper helper) {
+        LightTowerTuning shortBurn = TowerRoom.withBurn(6f);
+        TowerRoom.start(
+                helper,
+                roomX(9),
+                room -> {
+                    expect(helper, room.placeTower().consumesAction(), "the person could not place tower A");
+                    LightTowerBlockEntity first = room.tower();
+                    LightTowerBlockEntity other = TowerRoom.stand(room.level(), room.cell(SECOND_TOWER_DX, 0, 0));
+                    if (first == null || other == null) {
+                        throw failure(helper, "two towers should stand");
+                    }
+                    first.useTuning(shortBurn);
+                    other.useTuning(shortBurn);
+                    expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "A refused a coal");
+                    TowerRoom.reload(room.level(), other, saved -> saved.putFloat("litres", first.litres()));
+                },
+                room -> {
+                    List<TranslatableContents> told = room.person().actionBarMessages().stream()
+                            .map(Component::getContents)
+                            .filter(TranslatableContents.class::isInstance)
+                            .map(TranslatableContents.class::cast)
+                            .filter(words -> words.getKey().startsWith("message.deepcharter.light_tower.")
+                                    && !words.getKey().endsWith(".status"))
+                            .toList();
+                    if (told.stream().noneMatch(words -> words.getKey().endsWith(".out_many"))) {
+                        return;
+                    }
+                    List<String> keys = told.stream()
+                            .map(words -> words.getKey().replaceFirst(".*light_tower\\.", ""))
+                            .toList();
+                    expect(
+                            helper,
+                            keys.equals(List.of("low_many", "out_many")),
+                            "two towers should tell once low and once dark, the person was told %s",
+                            keys);
+                    expect(helper, Integer.valueOf(2).equals(told.getFirst().getArgs()[0]), "the low line counts 2");
+                    expect(helper, Integer.valueOf(2).equals(told.getLast().getArgs()[0]), "the dark line counts 2");
+                    for (DeepSound sound : List.of(DeepSound.LIGHT_LOW, DeepSound.LIGHT_OUT)) {
+                        long times = room.person().soundsInTheWorld().stream()
+                                .filter(sound.event().location()::equals)
+                                .count();
+                        expect(helper, times == 1, "%s sounded %s times, not once", sound, times);
+                    }
+                    helper.succeed();
+                });
+    }
+
+    /**
      * Two towers whose lights overlap: when one goes dark, the glows the other's light covers stay, so the light that
      * still burns has no gap while its own pass comes round.
      */

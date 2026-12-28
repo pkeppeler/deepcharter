@@ -69,6 +69,10 @@ public enum ObjectiveState {
      * lines that send a sound player elsewhere, since it is told where they stand.
      */
     EMPTY_BAY,
+    /**
+     * On foot near a crew's pod bigger than a Mole, with their own Mole away or gone: that pod has the line (#2736).
+     */
+    CREW_POD,
     /** Their Mole is gone. */
     FOOT_NO_MOLE,
     FOOT_MOLE_AWAY,

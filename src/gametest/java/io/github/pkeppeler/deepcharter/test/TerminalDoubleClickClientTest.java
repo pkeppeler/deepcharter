@@ -376,6 +376,13 @@ public class TerminalDoubleClickClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> client.gui.screen() instanceof HangarPaintScreen),
                 "a click on another spot should work as soon as the page has turned");
 
+        // Escape goes back one screen, as BACK does (#2736).
+        RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
+        ClientWait.screen(context, HangarScreen.class);
+        waitPastADoubleClick(context);
+        realClick(context, paint);
+        ClientWait.screen(context, HangarPaintScreen.class);
+
         realClick(context, back);
         waitPastADoubleClick(context);
         realClick(context, spot(context, "CLOSE"));

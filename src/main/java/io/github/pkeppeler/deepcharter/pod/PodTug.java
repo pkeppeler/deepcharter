@@ -75,19 +75,30 @@ public final class PodTug {
      * where it stands ({@link #spill}), every loaded pod on its cable comes off it, however far behind
      * ({@link PodTowing#releaseTowed}), and it is removed at the end of this server tick, so the listeners still
      * running on it this tick see it whole. Its riders are the caller's.
+     *
+     * @return what it dropped where it stood: nothing when it was retiring already
      */
-    public static void retire(PodEntity tug, PodReason why) {
+    public static Dropped retire(PodEntity tug, PodReason why) {
         if (!tug.chassis().isTug() || tug.level().isClientSide()) {
             throw new IllegalArgumentException("only a server's rescue tug retires: " + tug);
         }
         // Two reasons can come in one tick, and its parts stay on it until the tick's end: they drop once.
         if (retiring(tug)) {
-            return;
+            return new Dropped(false, false);
         }
-        spill(tug);
+        Dropped dropped = spill(tug);
         PodTowing.releaseTowed(tug);
         RETIRING.put(tug, why);
+        return dropped;
     }
+
+    /**
+     * What a tug left behind as it went.
+     *
+     * @param tank   its fitted fuel tank
+     * @param stores anything it held
+     */
+    public record Dropped(boolean tank, boolean stores) {}
 
     /** Whether the tug's tow cable is still in its hold: without it the tug is not paid back (#2271). */
     public static boolean hasCable(PodEntity tug) {
@@ -144,12 +155,13 @@ public final class PodTug {
      * left alone, as the cargo's own load refused it. A fitted part drops too (#2482): it was paid for, and fits
      * another pod.
      */
-    private static void spill(PodEntity tug) {
-        PodComponents.dropParts(tug);
+    private static Dropped spill(PodEntity tug) {
+        boolean tank = !PodComponents.dropParts(tug).isEmpty();
         List<ItemStack> spilled = PodStores.takeAll(tug, HoldReason.SPILLED);
         for (ItemStack stack : spilled) {
             tug.level().addFreshEntity(new ItemEntity(tug.level(), tug.getX(), tug.getY() + 0.5, tug.getZ(), stack));
         }
+        return new Dropped(tank, !spilled.isEmpty());
     }
 
     /** Tells the pilot, now and then while it holds, that the tug has no drill. */

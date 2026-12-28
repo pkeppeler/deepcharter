@@ -172,6 +172,33 @@ public class SuitTimerTest {
         });
     }
 
+    /** A breach's alarm sounds again every nine seconds while it lasts, and stops with it (#2736). */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aBreachedSuitsAlarmRepeatsUntilTheBreachEnds(GameTestHelper helper) {
+        Pocket pocket = SuitScenes.unbuilt(helper.getLevel(), 7300);
+        MockPlayer mock = MockPlayers.join(helper, "suit-alarm");
+        SuitScenes.whenReady(helper, pocket, () -> {
+            ServerPlayer player = mock.player();
+            // Spent already: the first second breaches, and sounds.
+            SuitScenes.setReserve(player, 0f, true);
+            SuitScenes.onFootIn(mock, pocket, () -> {
+                SuitScenes.seconds(player, 1);
+                // Seconds 10 and 19 of the breach sound again; 20 to 27 do not.
+                SuitScenes.seconds(player, 26);
+                player.setGameMode(GameType.CREATIVE);
+                SuitScenes.seconds(player, 30);
+                player.setGameMode(GameType.SURVIVAL);
+            });
+            helper.runAfterDelay(3, () -> {
+                long alarms = mock.entitySoundsFrom(player).stream()
+                        .filter(beep(DeepSound.SUIT_CRITICAL, 0.6f)::equals)
+                        .count();
+                expect(helper, alarms == 3, "27 seconds breached and 30 out of it sounded %s alarms, not 3", alarms);
+                helper.succeed();
+            });
+        });
+    }
+
     /** Seated in a pod the suit takes its reserve back when the pod has power, and keeps it when it has none. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aPoweredPodSeatRefillsTheSuitAndAnUnpoweredOneHoldsIt(GameTestHelper helper) {

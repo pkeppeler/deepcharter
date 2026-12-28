@@ -5,11 +5,14 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -24,6 +27,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -38,6 +43,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
@@ -453,6 +459,47 @@ public class TugDockingTest {
                 end(pilot, bay);
                 helper.succeed();
             }
+        });
+    }
+
+    /** The docking line says what the used-up tug left in the bay: its fitted tank, and what it held (#2736). */
+    @GameTest(environment = SharedEnvironments.TOWN_BAY, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS)
+    public void theDockingLineSaysWhatWasLeftInTheBay(GameTestHelper helper) {
+        MockPlayer[] pilot = {null};
+        Bay[] bay = {null};
+        long[] toldAt = {-1};
+        boolean[] done = {false};
+        BlockPos anchor = anchor(helper);
+        ServerLevel level = server(helper).overworld();
+        FarChunks.awaitEntityTicking(helper, level, anchor, () -> {
+            bay[0] = launchedTug(helper, level, anchor);
+            PodComponents.install(
+                    bay[0].tug(),
+                    ComponentItems.mint(server(helper), ComponentTrack.FUEL_TANK, 1, new CharterId(UUID.randomUUID())));
+            bay[0].tug().cargo().stow(bay[0].tug(), HoldReason.GEAR, new ItemStack(PodRegistry.TOW_CABLE));
+            pilot[0] = pilotAboard(helper, "tug-left-behind", bay[0]);
+        });
+        eachTick(helper, pilot, bay, () -> {
+            if (done[0]) {
+                return;
+            }
+            long now = level.getGameTime();
+            if (toldAt[0] < 0) {
+                if (overBayLines(pilot[0]) > 0) {
+                    toldAt[0] = now;
+                }
+                return;
+            }
+            expectDockedOnTime(helper, bay[0].tug(), now, toldAt[0]);
+            if (!bay[0].tug().isRemoved() || lines(pilot[0], "deepcharter.hangar.tug_left.both") == 0) {
+                return;
+            }
+            done[0] = true;
+            level.getEntitiesOfClass(
+                            ItemEntity.class, bay[0].tug().getBoundingBox().inflate(3))
+                    .forEach(ItemEntity::discard);
+            end(pilot, bay);
+            helper.succeed();
         });
     }
 

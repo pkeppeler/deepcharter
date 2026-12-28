@@ -299,6 +299,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
                     ProspectorTrail.isInBay(player)
                             ? trail().flatMap(hint -> verdict(state, Optional.of(toAnother("empty_bay", hint))))
                             : Optional.empty();
+                case CREW_POD ->
+                    riding.isEmpty() && (slot.isEmpty() || !moleHere())
+                            ? crewPod().flatMap(pod -> verdict(state, Optional.of(boardCrewPod(pod))))
+                            : Optional.empty();
                 case FOOT_NO_MOLE ->
                     riding.isEmpty()
                                     && hangar.isPresent()
@@ -840,6 +844,26 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
 
         private boolean carriesFuel() {
             return CarriedFuel.of(player) != CarriedFuel.NONE;
+        }
+
+        /** The nearest pod of the charter's bigger than a Mole that is here and has a seat free. */
+        private Optional<PodEntity> crewPod() {
+            return charter.flatMap(crew -> hangar.map(data -> data.held(crew.id()))).orElseGet(Set::of).stream()
+                    .flatMap(id -> Hangar.podOf(server, id).stream())
+                    .filter(pod -> !pod.chassis().equals(Chassis.MOLE)
+                            && !pod.chassis().isTug()
+                            && pod.level() == player.level()
+                            && pod.distanceTo(player) <= HERE
+                            && pod.getPassengers().size() < pod.chassis().seats()
+                            && !Wrecks.isWreck(pod)
+                            && !PodTowing.isTowed(pod))
+                    .min(Comparator.comparingDouble(pod -> pod.distanceTo(player)));
+        }
+
+        /** Aboard {@code pod}. A tow cable in hand picks a pod for a hook instead, so it goes away first. */
+        private ObjectiveLine boardCrewPod(PodEntity pod) {
+            String words = PodTowing.clickPicks(player, pod) ? "crew_pod.board_cable" : "crew_pod.board";
+            return at(key(words, pod.getType().getDescription(), use()), positionOf(pod));
         }
 
         private ObjectiveLine noMole() {
