@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -62,7 +64,8 @@ public class PodViewsScenario extends EvidenceScenario {
     private static final int DRILL_TIER = 1;
 
     /** The other cutters, by the drill tier that shows each: the wide pods are shown with every one. */
-    private static final Map<Integer, String> OTHER_CUTTERS = Map.of(0, "tricone", 2, "fluted", 3, "cluster");
+    private static final SortedMap<Integer, String> OTHER_CUTTERS =
+            new TreeMap<>(Map.of(0, "tricone", 2, "fluted", 3, "cluster"));
 
     private static final float CHASE_PITCH = 15f;
     /**
