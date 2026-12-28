@@ -119,8 +119,8 @@ public final class RecoveryUnits {
     }
 
     /**
-     * Why a unit has no business with {@code pod}, whoever is aboard: asked before one is sent, as it clamps, and for as
-     * long as it holds.
+     * Why a unit has no business with {@code pod}, whoever is aboard: asked before one is sent, as it clamps, and
+     * for as long as it holds.
      */
     static Optional<Refusal> barred(ServerLevel level, PodEntity pod) {
         if (Wrecks.isWreck(pod)) {
@@ -392,7 +392,10 @@ public final class RecoveryUnits {
         }
     }
 
-    /** Bills the charter of {@code pod} for {@code taken}, and gives the receipt, in the chat of whoever is aboard {@code pod} or on foot near it. */
+    /**
+     * Bills the charter of {@code pod} for {@code taken}, and gives the receipt, in the chat of whoever is aboard
+     * {@code pod} or on foot near it.
+     */
     static void bill(PodEntity pod, List<ItemStack> taken) {
         Map<Item, Integer> counts = new LinkedHashMap<>();
         taken.forEach(ore -> counts.merge(ore.getItem(), ore.getCount(), Integer::sum));

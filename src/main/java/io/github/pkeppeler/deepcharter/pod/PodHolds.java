@@ -5,8 +5,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
 /**
- * What can take hold of a pod (#930): each such thing registers how to tell that it has one, so that no two of them pull
- * at the same pod. A limpet is no hold: the pod goes where it likes with one on. Server only.
+ * What can take hold of a pod (#930): each such thing registers how to tell that it has one, so that no two of
+ * them pull at the same pod. A limpet is no hold: the pod goes where it likes with one on. Server only.
  */
 public final class PodHolds {
     /** One thing that takes pods. */

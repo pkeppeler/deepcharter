@@ -244,7 +244,10 @@ public final class RecoveryUnit extends PathfinderMob {
         return false;
     }
 
-    /** Whether it has no more business with the pod it holds. One left empty is still its business: to get out is no way out. */
+    /**
+     * Whether it has no more business with the pod it holds. One left empty is still its business: to get out is
+     * no way out.
+     */
     private static boolean isBarred(ServerLevel level, PodEntity target) {
         return (RecoveryUnits.hasCrew(target) && !RecoveryUnits.isMinded(target))
                 || RecoveryUnits.barred(level, target).isPresent();

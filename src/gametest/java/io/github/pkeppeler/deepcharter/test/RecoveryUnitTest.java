@@ -691,7 +691,10 @@ public class RecoveryUnitTest {
         });
     }
 
-    /** The last of the crew takes the pod out of the game with them: when they come back nothing holds it, and the ore is whole. */
+    /**
+     * The last of the crew takes the pod out of the game with them: when they come back nothing holds it, and the
+     * ore is whole.
+     */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void aLogoutCostsNothing(GameTestHelper helper) {
         run(helper, 11, shaft -> shaft.load(OreType.IRONIUM, 3), shaft -> {
