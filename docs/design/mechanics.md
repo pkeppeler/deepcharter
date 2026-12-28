@@ -334,7 +334,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 **Problem.** Playtesters wanted a press to brick over the lava round the pod and stop, not go on to build the whole ring: bricks are scarce early, and stopping by hand meant watching for the moment the lava was covered. The lid over the pod (#1663) was laid first with nothing on screen to say so, once the lava warning line went (#1810).
 
 **The mechanic.** Two modes, one key, no new key:
-- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered: 2 bricks, 18 left. Press again for ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
+- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered. Bricks laid: 2, left: 18. Press again: ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
 - Lava in reach that no brick can go over (a stranger in the cell, an unloaded edge) starts nothing, not the ring: the press says there is nothing to line, and the pilot waits or moves.
 - A press with no lava in reach lines the whole ring, as before. So a second press after a cover builds the rest of the ring, and a press on a dry slab still builds it all.
 - A press while lining still stops it.
