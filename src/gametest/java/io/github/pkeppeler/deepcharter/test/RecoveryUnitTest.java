@@ -688,6 +688,35 @@ public class RecoveryUnitTest {
         });
     }
 
+    /** One that hangs still in the air is reached and not clamped, however long it waits by it; once it lands it is. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aPodInTheAirIsNotClampedUntilItLands(GameTestHelper helper) {
+        int up = 6;
+        boolean[] reached = {false};
+        run(
+                helper,
+                21,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 2);
+                    shaft.pod.setNoGravity(true);
+                    shaft.pod.setPos(shaft.middle(up));
+                },
+                shaft -> {
+                    if (shaft.sentAt < 0) {
+                        return false;
+                    }
+                    int since = shaft.age() - shaft.sentAt;
+                    if (since < WAY.noticeTicks() + 100) {
+                        reached[0] |= shaft.sent().distanceTo(shaft.pod) < 4;
+                        expect(helper, shaft.clampedAt < 0, "it clamps a pod that hangs in the air");
+                        return false;
+                    }
+                    expect(helper, reached[0], "it came to the pod");
+                    shaft.pod.setNoGravity(false);
+                    return shaft.clampedAt >= 0 && shaft.pod.onGround();
+                });
+    }
+
     /** A blast by it breaks it on the hull and on its way, and all the ore stays aboard. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void aBlastBreaksIt(GameTestHelper helper) {
