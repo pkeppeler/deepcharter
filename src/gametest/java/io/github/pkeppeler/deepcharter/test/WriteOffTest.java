@@ -1135,7 +1135,6 @@ public class WriteOffTest {
         FarWreck far = new FarWreck(helper, 171976, 171016);
         MockPlayer[] dead = {null};
         MockPlayer[] away = {null};
-        UUID[] awayId = {null};
         long[] since = {0};
         far.kept(
                 pod -> {
@@ -1144,10 +1143,9 @@ public class WriteOffTest {
                     inTheOpen(helper, dead[0]);
                     joinCharter(helper, far.director, dead[0]);
                     away[0] = MockPlayers.join(helper, "Gone Pilot");
-                    awayId[0] = away[0].player().getUUID();
                     joinCharter(helper, far.director, away[0]);
                     stash(pod, dead[0].player().getUUID(), new ItemStack(Items.EMERALD, 5));
-                    stash(pod, awayId[0], new ItemStack(Items.GOLD_INGOT, 4));
+                    stash(pod, away[0].player().getUUID(), new ItemStack(Items.GOLD_INGOT, 4));
                     away[0].leave();
                 },
                 () -> {
@@ -1182,7 +1180,10 @@ public class WriteOffTest {
                                 () -> dead[0].player().getInventory().countItem(Items.EMERALD) == 5,
                                 () -> {
                                     expect(helper, far.isLoaded(), "the other pack still waits");
-                                    away[0] = MockPlayers.join(helper, "Gone Pilot", awayId[0]);
+                                    away[0] = MockPlayers.join(
+                                            helper,
+                                            "Gone Pilot",
+                                            away[0].player().getUUID());
                                     away[0].player().setGameMode(GameType.SURVIVAL);
                                     inTheOpen(helper, away[0]);
                                 }),
