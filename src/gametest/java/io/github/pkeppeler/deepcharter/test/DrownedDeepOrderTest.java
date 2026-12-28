@@ -2,7 +2,10 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.Checkpoint;
+import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.OpenCells;
@@ -43,7 +46,8 @@ import org.slf4j.LoggerFactory;
  * set it: a test that did so passed over geodes that hung on it. Here the test decorates the chunks itself, a block of
  * them that {@code campaign_full} and {@code campaign_sample} have made as far as their rock, first to last in one and
  * last to first in the other, and compares every block of every layer.
- * Run red: a lining that saw a neighbour's geode, 3 blocks here, and one that took a neighbour's spire for rock, 29.
+ * Run red: a lining that saw a neighbour's geode, 3 blocks here, and one that took a neighbour's spire for rock, 29; and
+ * at {@link #RIVERS} one that saw the bed of a neighbour's river in place of the cave it was (#2717).
  */
 public class DrownedDeepOrderTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrownedDeepOrderTest.class);
@@ -51,6 +55,12 @@ public class DrownedDeepOrderTest {
     private static final String SAMPLE = "campaign_sample";
     /** The low corner of the chunks compared, where geodes and spires stand across chunk sides, and how many. */
     private static final ChunkPos FIRST = new ChunkPos(6348, 6300);
+
+    /** Chunks where hazards of layer 6 lie beside the beds of a neighbour's rivers. */
+    private static final ChunkPos RIVERS = new ChunkPos(898, 8800);
+
+    /** With this in the environment, {@link #wideGround} runs: some minutes, by hand after a change to a layer. */
+    private static final String WIDE_RUN = "DEEPCHARTER_ORDER_WIDE";
 
     /** As far as the lining of layers 4 and 5 looks for an open cell. */
     private static final int REACH = 1 + AirFaceLiningFeature.SEAL_MARGIN;
@@ -80,32 +90,10 @@ public class DrownedDeepOrderTest {
 
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
     public void theLayersAreTheSameInWhateverOrderChunksAreDecorated(GameTestHelper helper) {
-        List<ChunkPos> order = new ArrayList<>();
-        for (int x = 0; x < WIDE; x++) {
-            for (int z = 0; z < DEEP; z++) {
-                order.add(new ChunkPos(FIRST.x() + x, FIRST.z() + z));
-            }
-        }
-        Map<ChunkPos, ChunkAccess> forward =
-                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), FULL), order);
-        Map<ChunkPos, ChunkAccess> backward =
-                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), SAMPLE), order.reversed());
-        List<String> differ = new ArrayList<>();
+        List<ChunkPos> order = block(FIRST, WIDE, DEEP);
         Set<Block> seen = new HashSet<>();
-        int compared = 0;
-        for (ChunkPos pos : order) {
-            compared += compare(
-                    Objects.requireNonNull(forward.get(pos)), Objects.requireNonNull(backward.get(pos)), differ, seen);
-        }
-        LOGGER.info(
-                "[decoration-order] {} blocks compared in {} chunks, {} differ", compared, order.size(), differ.size());
+        Map<ChunkPos, ChunkAccess> forward = expectOneWorld(helper, order, seen);
         expect(helper, seen.containsAll(GROWN), "the chunks hold no trace of a feature of layers 5 and 6: %s", GROWN);
-        expect(
-                helper,
-                differ.isEmpty(),
-                "%s blocks depend on which chunk was decorated first, the first: %s",
-                differ.size(),
-                differ.subList(0, Math.min(8, differ.size())));
         expectBanks(helper, forward, order);
         ServerLevel full = TestLevels.deepcharter(helper.getLevel().getServer(), FULL);
         ChunkPos inner = new ChunkPos(FIRST.x() + 1, FIRST.z() + 1);
@@ -113,6 +101,89 @@ public class DrownedDeepOrderTest {
             expectOneAnswer(helper, standIn(full, forward, inner), Objects.requireNonNull(forward.get(inner)), band);
         }
         helper.succeed();
+    }
+
+    /** The same round a river of layer 6, where the lining has to know a bed that is not drawn yet. */
+    @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
+    public void aRiversBedIsTheSameInWhateverOrder(GameTestHelper helper) {
+        expectOneWorld(helper, block(RIVERS, WIDE, DEEP), new HashSet<>());
+        helper.succeed();
+    }
+
+    /** And round Checkpoint's hall, whose shell closes the tubes it cuts. */
+    @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
+    public void checkpointIsTheSameInWhateverOrder(GameTestHelper helper) {
+        BlockPos middle = CheckpointSites.middle(
+                        TestLevels.deepcharter(helper.getLevel().getServer(), FULL))
+                .orElseThrow();
+        List<ChunkPos> hall = Checkpoint.chunks(middle);
+        ChunkPos low = hall.getFirst();
+        ChunkPos high = hall.getLast();
+        Set<Block> seen = new HashSet<>();
+        expectOneWorld(
+                helper,
+                block(new ChunkPos(low.x() - 1, low.z() - 1), high.x() - low.x() + 3, high.z() - low.z() + 3),
+                seen);
+        expect(helper, seen.contains(ColonyKit.ENAMEL_SIGN), "the chunks hold no hall");
+        helper.succeed();
+    }
+
+    /** A hundred chunks at each of six places. */
+    @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 72_000)
+    public void wideGround(GameTestHelper helper) {
+        if (System.getenv(WIDE_RUN) != null) {
+            for (ChunkPos first : List.of(
+                    new ChunkPos(896, 8797),
+                    new ChunkPos(-2210, 4100),
+                    new ChunkPos(3120, -5040),
+                    new ChunkPos(-7000, -1200),
+                    new ChunkPos(12_000, 300),
+                    new ChunkPos(250, 2500))) {
+                expectOneWorld(helper, block(first, 10, 10), new HashSet<>());
+            }
+        }
+        helper.succeed();
+    }
+
+    private static List<ChunkPos> block(ChunkPos first, int wide, int deep) {
+        List<ChunkPos> order = new ArrayList<>();
+        for (int x = 0; x < wide; x++) {
+            for (int z = 0; z < deep; z++) {
+                order.add(new ChunkPos(first.x() + x, first.z() + z));
+            }
+        }
+        return order;
+    }
+
+    /**
+     * Decorates {@code order} first to last and last to first and expects the same blocks; adds each block it meets to
+     * {@code seen} and answers the chunks of the first.
+     */
+    private static Map<ChunkPos, ChunkAccess> expectOneWorld(
+            GameTestHelper helper, List<ChunkPos> order, Set<Block> seen) {
+        Map<ChunkPos, ChunkAccess> forward =
+                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), FULL), order);
+        Map<ChunkPos, ChunkAccess> backward =
+                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), SAMPLE), order.reversed());
+        List<String> differ = new ArrayList<>();
+        int compared = 0;
+        for (ChunkPos pos : order) {
+            compared += compare(
+                    Objects.requireNonNull(forward.get(pos)), Objects.requireNonNull(backward.get(pos)), differ, seen);
+        }
+        LOGGER.info(
+                "[decoration-order] {}: {} blocks compared in {} chunks, {} differ",
+                order.getFirst(),
+                compared,
+                order.size(),
+                differ.size());
+        expect(
+                helper,
+                differ.isEmpty(),
+                "%s blocks depend on which chunk was decorated first, the first: %s",
+                differ.size(),
+                differ.subList(0, Math.min(8, differ.size())));
+        return forward;
     }
 
     /**
@@ -200,14 +271,21 @@ public class DrownedDeepOrderTest {
     /** The chunks of {@code order} in {@code level}, decorated in that order, with a ring of bare rock round them. */
     private static Map<ChunkPos, ChunkAccess> decorated(ServerLevel level, List<ChunkPos> order) {
         Map<ChunkPos, ChunkAccess> chunks = new HashMap<>();
-        for (int x = -1; x <= WIDE; x++) {
-            for (int z = -1; z <= DEEP; z++) {
-                // sync-load: a chunk as it is before decoration, in the sync-chunk-load batch the test has to itself
-                ChunkAccess chunk =
-                        Objects.requireNonNull(level.getChunk(FIRST.x() + x, FIRST.z() + z, ChunkStatus.TERRAIN, true));
-                chunks.put(chunk.getPos(), chunk);
-                if (x < 0 || x == WIDE || z < 0 || z == DEEP) {
-                    makeOld(level, chunk);
+        for (ChunkPos pos : order) {
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    ChunkPos at = new ChunkPos(pos.x() + x, pos.z() + z);
+                    if (chunks.containsKey(at)) {
+                        continue;
+                    }
+                    // sync-load: a chunk as it is before decoration, in the sync-chunk-load batch the test has to
+                    // itself
+                    ChunkAccess chunk =
+                            Objects.requireNonNull(level.getChunk(at.x(), at.z(), ChunkStatus.TERRAIN, true));
+                    chunks.put(at, chunk);
+                    if (!order.contains(at)) {
+                        makeOld(level, chunk);
+                    }
                 }
             }
         }
