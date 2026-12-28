@@ -1,0 +1,8 @@
+{
+  "parent": "deepcharter:block/company_rock_wide",
+  "textures": {
+    "base": "deepcharter:block/slag_brick",
+    "wide": "deepcharter:block/slag_brick_crack_1",
+    "glow": "deepcharter:block/slag_brick_crack_1_glow"
+  }
+}
