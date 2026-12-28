@@ -21,7 +21,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A test of a "stands still" guard moves the pod sideways on the ground, so that falling cannot satisfy it.
 - A test of a trap, a lid or a climb sets `@GameTest(skyAccess = true)`: the default barrier ceiling hides the bug.
 - A test that keeps a person on foot for many seconds and reads the action bar keeps the suit full, or the air warning takes the line.
-- A change to a container screen runs `ScreenLayoutClientTest`, and one to how a pod moves over a hole a `LaterStart*ClientTest` of every stage: `ci_affected.py` picks them, so run what it picks locally too.
+- A change to a container screen runs `ScreenLayoutClientTest`, and one to how a pod moves over a hole a `LaterStart*ClientTest` of every stage: `ci_affected.py` picks them on a push; run those classes locally too.
 - A test of a refusal gives the action everything else it needs to succeed, so only the guard under test can refuse it.
 - A test that expects a two-press action to refuse for some other reason sends both presses with the pod named; a bare first press is refused anyway and proves nothing.
 - A test that excuses a known vanilla race decides from the server's own state, captured at the line; its positive control asserts the same predicate fails, not just that the line is not excused (#1331).
