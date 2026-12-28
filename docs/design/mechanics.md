@@ -5129,3 +5129,16 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 | the unbuilt depth | `#101418` |
 
 **Tuning knobs.** Each biome's `effects.water_color`, `water_fog_color` and `night_vision_fog_lift` (1 gives vanilla's haze back).
+
+## The story below layer 2 (#2752)
+
+The script's T19 to T33 ([transmissions.md](../lore/transmissions.md)) fire on the zones and breaches of layers 3 to 5.
+
+- **Never in the way.** A transmission or a line of Hal's waits, undrawn and untyped, while a screen is open, and while the player or the pod they are in has a creature on it, lies wrecked, or has a warning up that costs life or hull. Every warning of the pod's readout counts but those that may stand for a whole climb (`PodStatusHud.PATIENT`: load, soot, fuel or a rack running low); so does the low-hull alarm, and on foot the suit's air from amber down. A new warning holds a message unless it is added to that list. A message that waits cannot be dismissed, because nobody has seen it.
+- **Passed messages (A).** Where a crew's deepest point is past messages that never fired, and they are of more than one depth, all are fired at once: each pays its bonus and goes into every member's comms log, and only the deepest plays, saying how many came. It is one rule for a world older than the messages and for a crew that flew past a zone. Messages of one depth are left to play as a member stands there ([ADR 0324](../adr/0324-a-crew-past-its-messages-is-caught-up-in-one-go.md)).
+- **B4** is $10,000, paid by T29 and T30. A dive in layer 5 brings home $30,000 to $120,000, so B3's $500 would not be noticed there.
+- **`[DEATHS]`** is the charter's Continuity Events: each death of a member while on the charter, counted from the release that added it. An older charter starts at 0.
+- **`[CREW]`** takes the members' names in turn, the reader's own first, round again for a crew of one.
+- **Echo lines** are on the Company's headers in layer 5, the sender's name reversed by the code.
+
+**Knobs.** `TransmissionTuning` (bonuses, poll); `transmissions.json` (triggers, framing, a closing line of its own, italics); `PodStatusHud.PATIENT`.
