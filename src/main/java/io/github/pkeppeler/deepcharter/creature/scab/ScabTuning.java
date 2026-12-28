@@ -6,8 +6,9 @@ package io.github.pkeppeler.deepcharter.creature.scab;
  * @param crust what the crust does by itself
  * @param push  what it takes a pod to go through it
  * @param place where it may be laid
+ * @param draw  what brings the Scabs, and what they do there
  */
-public record ScabTuning(Crust crust, Push push, Place place) {
+public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
     /**
      * What the crust does by itself.
      *
@@ -45,13 +46,52 @@ public record ScabTuning(Crust crust, Push push, Place place) {
     public record Place(int boreTicks, int mostRows, int overPod, int betweenPods, int sameBore, int holdReach) {}
 
     /**
+     * What brings a pair, and how it works.
+     *
+     * @param warmTicks    ticks of drilling that heat the rock enough to draw a pair
+     * @param coolShare    share of a tick's heat that a tick without the drill takes away
+     * @param radiatorPart how much of the heat a radiator's ratio counts for: the rest every drill gives
+     * @param checkTicks   ticks between two searches for a way from the lava
+     * @param quietTicks   ticks without the drill after which they turn back
+     * @param restTicks    ticks of drilling that a pod gets free once a pair has gone
+     * @param pair         how many come
+     * @param most         the most in one level
+     * @param minSteps     the shortest way they come by, which is the warning a crew has
+     * @param maxSteps     the longest
+     * @param mostCells    cells that one search may look at
+     * @param speed        blocks a tick they walk
+     * @param layTicks     ticks in which one of them lays a cell
+     * @param rows         rows that they close at most
+     * @param health       what it takes to kill one
+     * @param burn         health that touching one costs a person
+     */
+    public record Draw(
+            int warmTicks,
+            float coolShare,
+            float radiatorPart,
+            int checkTicks,
+            int quietTicks,
+            int restTicks,
+            int pair,
+            int most,
+            int minSteps,
+            int maxSteps,
+            int mostCells,
+            double speed,
+            int layTicks,
+            int rows,
+            float health,
+            float burn) {}
+
+    /**
      * (A) Fresh for 20 s and gone 3 minutes later. A row holds an empty pod 1.5 s fresh and 2 s cold, twice that with
      * all the load it can climb with. A fresh row costs 3% of the hull.
      */
     public static final ScabTuning DEFAULT = new ScabTuning(
             new Crust(400, 3600, 1.5f, 7, 1f),
             new Push(30, 40, 2f, 5, 0.03f, 0.05f),
-            new Place(6000, 600, 4, 12, 64, 2));
+            new Place(6000, 600, 4, 12, 64, 2),
+            new Draw(400, 0.5f, 0.5f, 100, 200, 400, 2, 6, 8, 32, 4000, 0.05, 20, 5, 8f, 1f));
 
     public ScabTuning {
         if (crust.coolTicks() < 1 || crust.crumbleTicks() < 1 || !(crust.hardness() > 0f)) {
@@ -62,6 +102,9 @@ public record ScabTuning(Crust crust, Push push, Place place) {
         }
         if (!(push.leastHull() > 0f)) {
             throw new IllegalArgumentException("crust must leave a pod some hull");
+        }
+        if (draw.checkTicks() < 1 || draw.layTicks() < 1 || draw.pair() < 1 || !(draw.speed() > 0)) {
+            throw new IllegalArgumentException("a pair is one or more, and it looks, walks and lays");
         }
         if (place.mostRows() < 1 || place.overPod() < 1 || place.holdReach() < 0) {
             throw new IllegalArgumentException("crust keeps off pods and lining, and remembers a row at least");

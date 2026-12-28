@@ -1,0 +1,199 @@
+package io.github.pkeppeler.deepcharter.creature.scab;
+
+import com.google.common.collect.MapMaker;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.gamerules.GameRules;
+
+/**
+ * What brings the Scabs (#931): the heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works
+ * and goes while it does not, so a crew that drills in turns with other work stays under it. A drill hot enough draws
+ * a pair out of the nearest open lava, if it can walk from there to where the bore left the open ground, and the pair
+ * closes the bore from there on. Ten seconds of quiet send it home. Nothing here is saved. Server thread only.
+ */
+public final class Scabs {
+    /**
+     * @param ticks     ticks of drilling the rock holds the heat of; below 0 for what a pod has free
+     * @param lastDrill the level's game time when the drill last worked
+     * @param nextLook  the game time from which it may next be asked whether a pair can come
+     */
+    private record Heat(float ticks, long lastDrill, long nextLook) {}
+
+    /**
+     * The pair that a pod has drawn.
+     *
+     * @param rows  the rows it closes, from the mouth inward
+     * @param cells every cell of them
+     * @param scabs its bodies
+     */
+    private record Pair(
+            ServerLevel level,
+            FreshBores.Row mouth,
+            List<FreshBores.Row> rows,
+            Set<BlockPos> cells,
+            List<Scab> scabs) {}
+
+    private static final Map<PodEntity, Heat> HEAT = new MapMaker().weakKeys().makeMap();
+    private static final Map<PodEntity, Pair> PAIRS = new MapMaker().weakKeys().makeMap();
+
+    private Scabs() {}
+
+    public static void init() {
+        Scab.register();
+        PodEvents.AFTER_TICK.register(Scabs::afterTick);
+    }
+
+    /** Whether a pair is at work over the crust at {@code pos}, which does not cool while it is. */
+    static boolean keepHot(ServerLevel level, BlockPos pos) {
+        return PAIRS.values().stream()
+                .anyMatch(pair -> pair.level() == level
+                        && pair.cells().contains(pos)
+                        && pair.scabs().stream().anyMatch(scab -> scab.isAlive() && scab.arrived()));
+    }
+
+    /** Whether a pair is out for {@code pod}. */
+    public static boolean outFor(PodEntity pod) {
+        return PAIRS.containsKey(pod);
+    }
+
+    private static void afterTick(PodEntity pod) {
+        if (!(pod.level() instanceof ServerLevel level)) {
+            return;
+        }
+        Pair pair = PAIRS.get(pod);
+        boolean draws = draws(level, pod);
+        if (pair == null && !draws) {
+            HEAT.remove(pod);
+            return;
+        }
+        ScabTuning.Draw tuning = ScabTuning.DEFAULT.draw();
+        long now = level.getGameTime();
+        Heat heat = heat(pod, tuning, draws && pod.drilling(), now);
+        HEAT.put(pod, heat);
+        if (pair != null) {
+            boolean quiet = now - heat.lastDrill() > tuning.quietTicks();
+            if (!draws || quiet || pair.level() != level || !work(pair, now)) {
+                pair.scabs().forEach(Scab::goHome);
+                PAIRS.remove(pod);
+                HEAT.put(pod, new Heat(-tuning.restTicks(), heat.lastDrill(), 0));
+            }
+        } else if (pod.drilling() && heat.ticks() >= tuning.warmTicks() && now >= heat.nextLook() && mayCome(level)) {
+            HEAT.put(pod, new Heat(heat.ticks(), heat.lastDrill(), now + tuning.checkTicks()));
+            send(level, pod);
+        }
+    }
+
+    private static Heat heat(PodEntity pod, ScabTuning.Draw tuning, boolean drills, long now) {
+        Heat before = HEAT.getOrDefault(pod, new Heat(0, now, 0));
+        if (drills) {
+            float gain = 1 - tuning.radiatorPart() * (1 - PodComponents.radiatorRatio(pod));
+            return new Heat(Math.min(tuning.warmTicks(), before.ticks() + gain), now, before.nextLook());
+        }
+        // What is free stays free: only heat cools.
+        float cooled = before.ticks() > 0 ? Math.max(0, before.ticks() - tuning.coolShare()) : before.ticks();
+        return new Heat(cooled, before.lastDrill(), before.nextLook());
+    }
+
+    /** Whether {@code pod}'s drill would draw them: in their layer, working, with a player on watch who can be harmed. */
+    private static boolean draws(ServerLevel level, PodEntity pod) {
+        Player minding = PodSeats.onWatch(pod);
+        return minding != null
+                && !minding.isCreative()
+                && !minding.isSpectator()
+                && !Wrecks.isWreck(pod)
+                && level.getNoiseBiome(pod.getBlockX() >> 2, pod.getBlockY() >> 2, pod.getBlockZ() >> 2)
+                        .is(FreshBores.MAGMA_BELT);
+    }
+
+    /** A mob the mod places itself honours the game's off switches: the {@code spawn_mobs} rule, and Peaceful. */
+    private static boolean mayCome(ServerLevel level) {
+        return level.getGameRules().get(GameRules.SPAWN_MOBS) && level.getDifficulty() != Difficulty.PEACEFUL;
+    }
+
+    private static void send(ServerLevel level, PodEntity pod) {
+        ScabTuning.Draw tuning = ScabTuning.DEFAULT.draw();
+        long out = PAIRS.values().stream()
+                .filter(pair -> pair.level() == level)
+                .mapToLong(pair -> pair.scabs().size())
+                .sum();
+        if (out + tuning.pair() > tuning.most()) {
+            return;
+        }
+        List<FreshBores.Row> bored = FreshBores.of(level, pod.getUUID());
+        Optional<ScabWalk.Found> found = ScabWalk.find(level, bored, pod.position());
+        if (found.isEmpty() || !level.isPositionEntityTicking(found.get().way().getFirst())) {
+            return;
+        }
+        FreshBores.Row mouth = found.get().mouth();
+        List<FreshBores.Row> rows = inward(bored, mouth, pod);
+        Set<BlockPos> cells = new HashSet<>();
+        rows.forEach(row -> cells.addAll(row.cells()));
+        List<Scab> scabs = new ArrayList<>();
+        for (int n = 0; n < tuning.pair(); n++) {
+            Scab scab = Scab.TYPE.create(level, EntitySpawnReason.EVENT);
+            if (scab == null) {
+                throw new IllegalStateException(
+                        "The Scab could not be created in " + level.dimension().identifier());
+            }
+            // The second a step behind the first, and so a step from it at the mouth.
+            List<BlockPos> way = found.get().way();
+            scab.come(way.subList(0, way.size() - n));
+            level.addFreshEntity(scab);
+            scabs.add(scab);
+        }
+        PAIRS.put(pod, new Pair(level, mouth, rows, cells, scabs));
+    }
+
+    /** The rows that a pair closes: the mouth, and those next to it on the pod's side of it. */
+    private static List<FreshBores.Row> inward(List<FreshBores.Row> bored, FreshBores.Row mouth, PodEntity pod) {
+        double side = Math.signum(pod.position().get(mouth.axis()) - mouth.at());
+        BlockPos corner = mouth.cells().getFirst();
+        return bored.stream()
+                .filter(row -> row.axis() == mouth.axis())
+                .filter(row -> {
+                    int in = row.at() - mouth.at();
+                    return in * side >= 0
+                            && Math.abs(in) < ScabTuning.DEFAULT.draw().rows()
+                            && corner.relative(mouth.axis(), in)
+                                    .equals(row.cells().getFirst());
+                })
+                .sorted(Comparator.comparingInt(row -> Math.abs(row.at() - mouth.at())))
+                .toList();
+    }
+
+    /** One tick of {@code pair}; false when it has nothing left to do or cannot do it. */
+    private static boolean work(Pair pair, long now) {
+        List<Scab> alive = pair.scabs().stream().filter(Scab::isAlive).toList();
+        if (alive.isEmpty() || ScabWalk.lined(new LoadedBlocks(pair.level()), pair.mouth())) {
+            return false;
+        }
+        long working = alive.stream().filter(Scab::arrived).count();
+        if (working == 0 || now % Math.max(1, ScabTuning.DEFAULT.draw().layTicks() / working) != 0) {
+            return true;
+        }
+        // The deepest first, so that it closes toward the mouth where they stand.
+        List<FreshBores.Row> rows = pair.rows();
+        for (int n = rows.size() - 1; n >= 0; n--) {
+            if (ScabCrust.layNext(pair.level(), rows.get(n)).isPresent()) {
+                return true;
+            }
+        }
+        return true;
+    }
+}

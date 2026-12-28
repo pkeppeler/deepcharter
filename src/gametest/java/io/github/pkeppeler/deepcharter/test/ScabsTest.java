@@ -1,0 +1,242 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+
+import io.github.pkeppeler.deepcharter.creature.scab.FreshBores;
+import io.github.pkeppeler.deepcharter.creature.scab.Scab;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
+import io.github.pkeppeler.deepcharter.creature.scab.Scabs;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.IsolatedBatches;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.AABB;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Server GameTests for what brings the Scabs (#931) and what they do: a real drill in a hall of layer 6 cut to a plan,
+ * with a pool of lava across the floor from the shaft.
+ */
+public class ScabsTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ScabsTest.class);
+    private static final int X = 36194;
+    private static final int Z = 36270;
+    private static final int STEP = 48;
+    /** The hall's floor: a pod stands on it. */
+    private static final int FLOOR = CampaignBands.LAYER_6.maxY() - 100;
+
+    private static final int DEEP = 48;
+    /** Where the lava starts, in blocks from the shaft's low corner. */
+    private static final int POOL = 18;
+
+    private static final ScabTuning.Draw DRAW = ScabTuning.DEFAULT.draw();
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 3000;
+
+    private interface Watch {
+        /** True once the test is done. */
+        boolean tick(Stage stage, int ticks);
+    }
+
+    private record Stage(ServerLevel level, BlockPos shaft, PodEntity pod, MockPlayer pilot) {
+        /** What the draw hangs on, for a failure's message. */
+        String state() {
+            return "pod %.1f blocks down, drilling %s, %s rows bored, mode %s, spawn_mobs %s, difficulty %s, lava ticks %s"
+                    .formatted(
+                            FLOOR - pod.getY(),
+                            pod.drilling(),
+                            FreshBores.of(level, pod.getUUID()).size(),
+                            pilot.player().gameMode(),
+                            level.getGameRules().get(GameRules.SPAWN_MOBS),
+                            level.getDifficulty(),
+                            level.isPositionEntityTicking(shaft.offset(POOL - 1, 0, 0)));
+        }
+
+        List<Scab> scabs() {
+            return level.getEntities(
+                    Scab.TYPE,
+                    AABB.encapsulatingFullBlocks(shaft.offset(-1, -DEEP, -2), shaft.offset(23, 5, 5)),
+                    scab -> true);
+        }
+
+        int crust() {
+            int cells = 0;
+            for (BlockPos cell : BlockPos.betweenClosed(shaft.offset(0, -DEEP, 0), shaft.offset(3, 0, 3))) {
+                cells += level.getBlockState(cell).is(ScabCrust.BLOCK) ? 1 : 0;
+            }
+            return cells;
+        }
+    }
+
+    /** Runs {@code watch} each tick on a Hauler with the best drill at the lip of what it will bore. */
+    private static void drill(GameTestHelper helper, int column, boolean lava, Watch watch) {
+        ServerLevel level = TestLayers.level(helper, 6);
+        MinecraftServer server = level.getServer();
+        BlockPos shaft = new BlockPos(X + STEP * column, FLOOR, Z);
+        MockPlayer pilot = MockPlayers.join(helper, "scab-pilot-" + column);
+        Stage[] stage = {null};
+        int[] ticks = {0};
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(shaft, shaft.offset(POOL, 0, 0)), () -> {
+            RoomCarver.carve(
+                    level, shaft.offset(-2, -DEEP, -3), shaft.offset(24, 7, 6), LayerBlocks.SCORIA.defaultBlockState());
+            RoomCarver.carve(level, shaft.offset(-1, 0, -2), shaft.offset(23, 5, 5), Blocks.AIR.defaultBlockState());
+            if (lava) {
+                RoomCarver.carve(
+                        level,
+                        shaft.offset(POOL, -1, 0),
+                        shaft.offset(POOL + 3, -1, 3),
+                        Blocks.LAVA.defaultBlockState());
+            }
+            PodEntity pod = TestEntities.create(PodRegistry.HAULER, level);
+            pod.setPos(shaft.getX() + 2, shaft.getY(), shaft.getZ() + 2);
+            level.addFreshEntity(pod);
+            ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.DRILL, 5);
+            pod.setFuel(100f);
+            pilot.teleportTo(level, pod.position(), 0f, 0f);
+            expect(helper, pilot.player().startRiding(pod), "the pilot could not board");
+            // A creative pilot draws nothing.
+            pilot.player().setGameMode(GameType.SURVIVAL);
+            pilot.setInput(Inputs.SPRINT);
+            stage[0] = new Stage(level, shaft, pod, pilot);
+        });
+        TestTicks.each(helper, () -> {
+            if (stage[0] == null) {
+                return;
+            }
+            if (watch.tick(stage[0], ticks[0]++)) {
+                stage[0].scabs().forEach(Scab::discard);
+                pilot.leave();
+                stage[0].pod().discard();
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Drilling flat out brings a pair, which closes the shaft over the pod. */
+    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    public void aHotDrillBringsAPairThatClosesTheShaft(GameTestHelper helper) {
+        int[] at = {0, 0, 0};
+        drill(helper, 0, true, (stage, ticks) -> {
+            if (at[0] == 0 && !stage.scabs().isEmpty()) {
+                at[0] = ticks;
+                expect(
+                        helper,
+                        stage.scabs().size() == DRAW.pair(),
+                        "%s came",
+                        stage.scabs().size());
+                // A drill stops for a moment between two rows, so the heat takes a little longer than its ticks.
+                expect(
+                        helper,
+                        ticks >= DRAW.warmTicks() && ticks < 2 * DRAW.warmTicks(),
+                        "they came after %s ticks",
+                        ticks);
+            }
+            int crust = stage.crust();
+            at[1] = at[1] == 0 && crust > 0 ? ticks : at[1];
+            at[2] = at[2] == 0 && crust >= 16 ? ticks : at[2];
+            if (crust < 16 * DRAW.rows()) {
+                expect(
+                        helper,
+                        ticks < 2400,
+                        "%s cells of crust, %s Scabs",
+                        crust,
+                        stage.scabs().size());
+                return false;
+            }
+            LOGGER.info(
+                    "[scabs] out after {} ticks, first crust {}, first row {}, {} rows {}, the pod {} blocks down",
+                    at[0],
+                    at[1],
+                    at[2],
+                    DRAW.rows(),
+                    ticks,
+                    FLOOR - stage.pod().getY());
+            expect(helper, at[2] - at[0] >= 300, "a row closed %s ticks after they showed", at[2] - at[0]);
+            return true;
+        });
+    }
+
+    /** Ten seconds of quiet send them home, and they are gone. */
+    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    public void quietSendsThemHome(GameTestHelper helper) {
+        int[] came = {0};
+        drill(helper, 1, true, (stage, ticks) -> {
+            if (came[0] == 0) {
+                expect(helper, ticks < 1000, "none came: %s", stage.state());
+                if (!stage.scabs().isEmpty()) {
+                    came[0] = ticks;
+                    stage.pilot().setInput(Input.EMPTY);
+                }
+                return false;
+            }
+            expect(
+                    helper,
+                    ticks - came[0] < 900,
+                    "%s are still about",
+                    stage.scabs().size());
+            if (ticks - came[0] > DRAW.quietTicks() + 5) {
+                expect(helper, !Scabs.outFor(stage.pod()), "the pair is still out for a quiet pod");
+            }
+            if (!stage.scabs().isEmpty()) {
+                return false;
+            }
+            expect(helper, stage.crust() == 0, "%s cells were laid for a quiet pod", stage.crust());
+            return true;
+        });
+    }
+
+    /** A crew that drills for a while, and does something else for as long, draws none. */
+    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    public void drillingInTurnsDrawsNone(GameTestHelper helper) {
+        int turn = 160;
+        drill(helper, 2, true, (stage, ticks) -> {
+            stage.pilot().setInput(ticks / turn % 3 == 0 ? Inputs.SPRINT : Input.EMPTY);
+            expect(helper, stage.scabs().isEmpty(), "a pair came after %s ticks", ticks);
+            return ticks > 2400;
+        });
+    }
+
+    /** Slag brick at the mouth keeps them off, */
+    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    public void brickAtTheMouthKeepsThemOff(GameTestHelper helper) {
+        drill(helper, 3, true, (stage, ticks) -> {
+            if (ticks == 0) {
+                stage.level().setBlockAndUpdate(stage.shaft().west(), SlagBrick.BLOCK.defaultBlockState());
+            }
+            expect(helper, stage.scabs().isEmpty(), "a pair came to a lined mouth after %s ticks", ticks);
+            return ticks > 1000;
+        });
+    }
+
+    /** and with no open lava to come out of there are none. */
+    @GameTest(environment = IsolatedBatches.SCABS, maxTicks = MAX_TICKS)
+    public void noOpenLavaNoScabs(GameTestHelper helper) {
+        drill(helper, 4, false, (stage, ticks) -> {
+            expect(helper, stage.scabs().isEmpty(), "a pair came with no lava after %s ticks", ticks);
+            return ticks > 1000;
+        });
+    }
+}

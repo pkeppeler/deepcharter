@@ -196,7 +196,7 @@ A presence ([LORE.md layer 6](LORE.md#6--the-magma-belt-blood)): a lampless figu
 The Sleeper's: slow lava-dwellers that seal wounds.
 
 - **Draw:** drill heat near open lava.
-- **Pod:** they close a fresh bore behind it with hot crust, and lava that runs into a bore first. A pod that climbs or backs into the crust pushes through, at a price in time and, while it is hot, in hull; the drill cuts it ahead and below. It crumbles by itself. Your way home can be blocked, never erased. The crust is built ([mechanics.md](design/mechanics.md#scab-crust-931-a)); the Scabs are not.
+- **Pod:** they close a fresh bore behind it with hot crust, and lava that runs into a bore first. A pod that climbs or backs into the crust pushes through, at a price in time and, while it is hot, in hull; the drill cuts it ahead and below. It crumbles by itself. Your way home can be blocked, never erased. The crust and what brings them are built ([mechanics.md](design/mechanics.md#scab-crust-931-a)); their look, sound and alarm are not.
 - **On foot:** they burn on touch.
 - **Counters:** rated lining keeps a shaft open; the radiator; killing them (alarm).
 

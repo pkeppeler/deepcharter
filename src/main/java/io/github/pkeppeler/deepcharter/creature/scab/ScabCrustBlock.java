@@ -37,7 +37,9 @@ public final class ScabCrustBlock extends Block {
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (state.getValue(FRESH)) {
+        if (state.getValue(FRESH) && Scabs.keepHot(level, pos)) {
+            level.scheduleTick(pos, this, ScabTuning.DEFAULT.crust().coolTicks());
+        } else if (state.getValue(FRESH)) {
             // Setting it runs onPlace, which waits for it to crumble.
             level.setBlock(pos, state.setValue(FRESH, false), Block.UPDATE_ALL);
         } else {

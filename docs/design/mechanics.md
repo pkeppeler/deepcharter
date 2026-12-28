@@ -3745,7 +3745,7 @@ Layer 6, Y -1536 to -1281. Its lava is the light, the way and the danger. [ADR 0
 
 ## Scab crust (#931, A)
 
-**Problem.** Layer 6 burns a hull, and nothing in it touches the way back. The Scabs close the door behind a crew: the shaft it came down by. This part is the crust, what it takes to get through it and where it may lie. The creatures that lay it are not built yet, so nothing in the game does so far. [ADR 0317](../adr/0317-scab-crust-closes-only-rows-a-crewed-drill-just-bored-and-crumbles-by-itself.md) has the rules of the place, [ADR 0318](../adr/0318-a-pod-pushes-through-scab-crust-where-its-drill-cannot-reach.md) the push.
+**Problem.** Layer 6 burns a hull, and nothing in it touches the way back. The Scabs close the door behind a crew: the shaft it came down by. Built so far: the crust, the way through it, and what brings a pair that lays it. They have no model until the user has picked one, no line on the gauges, no sound and no alarm. [ADR 0317](../adr/0317-scab-crust-closes-only-rows-a-crewed-drill-just-bored-and-crumbles-by-itself.md) has the rules of the place, [ADR 0318](../adr/0318-a-pod-pushes-through-scab-crust-where-its-drill-cannot-reach.md) the push.
 
 | | Fresh | Cold |
 |---|---|---|
@@ -3763,7 +3763,9 @@ Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, wit
 
 **Where it never lies:** in a cave; on or in place of any block; within 2 blocks of slag brick; at a pad or in an outpost; on a pod, a person, a creature, a dropped item or a tow line; within 4 blocks of the nearest pod of the bore, or between two pods with either under 12 off.
 
-**Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`. **Tests:** `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab_looks.py`.
+**What brings them.** The heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works and goes half as fast while it does not, and a radiator slows it, by half of what it takes off lava. At 20 s' worth a pair comes, if open lava lies 8 to 32 steps from where the bore left the open ground, over floor it can walk. Staged (`ScabsTest`), a Hauler with drill 5 that never lets go sees them after 30 s, since a drill rests between two rows; the first row is shut 20 s later and the fifth after 53. One that drills 8 s in every 24 draws none. Ten seconds of quiet, or slag brick at the mouth, send them home, and the next 20 s of drilling are free. While a pair is at work the crust under it does not cool. Two for a pod, six in a level, none with `spawn_mobs` off or on Peaceful. How often they come on real dives is not measured yet.
+
+**Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`, `Draw`. **Tests:** `ScabsTest`, `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab_looks.py`.
 
 ## Suit timer and habitable outposts (#993, A)
 
