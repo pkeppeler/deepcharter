@@ -22,14 +22,19 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -48,6 +53,8 @@ public class ScabsTest {
     private static final String SPAWNS = "deepcharter-test:scabs_spawn";
     /** A second one: a level has room for three pairs, and a fourth test in a batch would wait for one. */
     private static final String WALKS = "deepcharter-test:scabs_walk";
+
+    private static final String CROWD = "deepcharter-test:scabs_crowd";
 
     private static final String LEAKS = "deepcharter-test:scabs_leak";
 
@@ -364,6 +371,144 @@ public class ScabsTest {
             }
             return false;
         });
+    }
+
+    /** A pod that is off in a tunnel with next to nothing in its tank keeps its shaft open. */
+    @GameTest(environment = LEAKS, maxTicks = MAX_TICKS)
+    public void aTunnelDoesNotHideAnEmptyTank(GameTestHelper helper) {
+        int[] came = {0};
+        drill(helper, 11, true, (stage, ticks) -> {
+            if (came[0] == 0) {
+                expect(helper, ticks < 1000, "none came: %s", stage.state());
+                if (!stage.scabs().isEmpty()) {
+                    came[0] = ticks;
+                    stage.pilot().setInput(Inputs.FORWARD);
+                }
+                return false;
+            }
+            stage.pod().setFuel(1f);
+            expect(helper, stage.crust() == 0, "%s cells were laid over 1%% of a tank", stage.crust());
+            return ticks - came[0] > 600;
+        });
+    }
+
+    /** With {@code spawn_mobs} off, as it is for a test with no environment, there are none. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void noneWithSpawningOff(GameTestHelper helper) {
+        drill(helper, 12, true, (stage, ticks) -> {
+            expect(helper, !stage.level().getGameRules().get(GameRules.SPAWN_MOBS), "mobs spawn here");
+            expect(helper, stage.scabs().isEmpty(), "a pair came after %s ticks", ticks);
+            return ticks > 600;
+        });
+    }
+
+    /** Behind a radiator of tier 5 the rock takes more than twice as long to heat. */
+    @GameTest(environment = WALKS, maxTicks = MAX_TICKS)
+    public void aRadiatorKeepsThemOffForLonger(GameTestHelper helper) {
+        drill(helper, 13, true, (stage, ticks) -> {
+            if (ticks == 0) {
+                ScannerPods.fit(
+                        stage.level().getServer(), stage.pilot().player(), stage.pod(), ComponentTrack.RADIATOR, 5);
+            }
+            expect(helper, stage.scabs().isEmpty(), "a pair came after %s ticks", ticks);
+            return ticks > 2 * DRAW.warmTicks() + 60;
+        });
+    }
+
+    /** One that is touched burns. */
+    @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
+    public void aTouchBurns(GameTestHelper helper) {
+        MockPlayer person = MockPlayers.join(helper, "scab-toucher");
+        drill(helper, 14, true, (stage, ticks) -> {
+            expect(helper, ticks < 1000, "none came: %s", stage.state());
+            if (stage.scabs().isEmpty()) {
+                return false;
+            }
+            ServerPlayer player = person.player();
+            player.setGameMode(GameType.SURVIVAL);
+            float before = player.getHealth();
+            stage.scabs().getFirst().playerTouch(player);
+            expect(helper, player.getHealth() < before, "a touch took nothing of %s", before);
+            person.leave();
+            return true;
+        });
+    }
+
+    /**
+     * A level has room for three pairs: a fourth pod gets none. Once the three pods and their pairs are gone at one
+     * stroke, as with a logout, it does.
+     */
+    @GameTest(environment = CROWD, maxTicks = MAX_TICKS)
+    public void aFourthPodWaitsForRoom(GameTestHelper helper) {
+        List<Stage> stages = new ArrayList<>();
+        boolean[] left = {false};
+        for (int n = 0; n < 4; n++) {
+            int number = n;
+            drill(helper, 15 + n, true, (stage, ticks) -> {
+                if (ticks == 0) {
+                    stages.add(stage);
+                }
+                if (number < 3 || (!left[0] && stages.size() < 4)) {
+                    return false;
+                }
+                expect(helper, ticks < 900, "the fourth pod drew none");
+                if (left[0]) {
+                    boolean came = !stages.getFirst().scabs().isEmpty();
+                    if (came) {
+                        gone(stages.getFirst());
+                    }
+                    return came;
+                }
+                List<Stage> drawn =
+                        stages.stream().filter(one -> !one.scabs().isEmpty()).toList();
+                expect(helper, drawn.size() <= 3, "%s pods drew a pair", drawn.size());
+                if (ticks > 420) {
+                    expect(helper, drawn.size() == 3, "only %s pods drew a pair", drawn.size());
+                    drawn.forEach(ScabsTest::gone);
+                    stages.removeAll(drawn);
+                    left[0] = true;
+                }
+                return false;
+            });
+        }
+    }
+
+    /** A pair that can lay nothing for 45 s goes home, however long the drill works. */
+    @GameTest(environment = WALKS, maxTicks = MAX_TICKS)
+    public void aPairDoesNotWaitForEver(GameTestHelper helper) {
+        int[] came = {0};
+        drill(helper, 19, true, (stage, ticks) -> {
+            if (came[0] == 0) {
+                expect(helper, ticks < 1000, "none came: %s", stage.state());
+                if (!stage.scabs().isEmpty()) {
+                    came[0] = ticks;
+                    // Something lies in each of the rows by the mouth.
+                    for (int down = 1; down <= DRAW.rows(); down++) {
+                        Vec3 in = Vec3.atCenterOf(stage.shaft().offset(1, -down, 1));
+                        ItemEntity item = new ItemEntity(
+                                stage.level(), in.x, in.y, in.z, new ItemStack(Items.NETHERITE_INGOT), 0, 0, 0);
+                        item.setNoGravity(true);
+                        stage.level().addFreshEntity(item);
+                    }
+                }
+                return false;
+            }
+            int since = ticks - came[0];
+            int most = (int) (DRAW.minSteps() / DRAW.speed()) + DRAW.stayTicks();
+            expect(helper, stage.crust() == 0, "%s cells were laid on an item", stage.crust());
+            if (since < DRAW.stayTicks()) {
+                expect(helper, Scabs.outFor(stage.pod()), "it left after %s ticks", since);
+            }
+            expect(helper, since < most + 60, "it is still there: %s", stage.state());
+            return since >= DRAW.stayTicks() && !Scabs.outFor(stage.pod());
+        });
+    }
+
+    /** Takes a pod, its pilot and its pair away in one tick. */
+    private static void gone(Stage stage) {
+        stage.scabs().forEach(Scab::discard);
+        stage.pilot().leave();
+        stage.pod().discard();
     }
 
     /** Opens the shaft {@link #OLD} rows deep, as a dive before this one left it, with the pod at its foot. */

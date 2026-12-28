@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.creature.scab;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -16,6 +17,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -46,15 +48,17 @@ final class ScabWalk {
      */
     static Optional<Found> find(ServerLevel level, List<FreshBores.Row> rows, Vec3 pod, Predicate<BlockPos> out) {
         LoadedBlocks blocks = new LoadedBlocks(level);
+        Ground ground = new Ground(blocks);
         LongOpenHashSet bored = new LongOpenHashSet();
         rows.forEach(row -> row.cells().forEach(cell -> bored.add(cell.asLong())));
         Optional<FreshBores.Row> mouth = rows.stream()
-                .filter(row -> !rim(blocks, row, bored).isEmpty())
-                .min(Comparator.comparingDouble(row -> row.cells().getFirst().distToCenterSqr(pod)));
+                .sorted(Comparator.comparingDouble(row -> row.cells().getFirst().distToCenterSqr(pod)))
+                .filter(row -> !rim(ground, row, bored).isEmpty())
+                .findFirst();
         if (mouth.isEmpty() || lined(blocks, mouth.get())) {
             return Optional.empty();
         }
-        return walk(blocks, rim(blocks, mouth.get(), bored), bored, out).map(way -> new Found(mouth.get(), way));
+        return walk(ground, rim(ground, mouth.get(), bored), bored, out).map(way -> new Found(mouth.get(), way));
     }
 
     /** Whether lining lies at the mouth, which they do not cross. */
@@ -71,60 +75,106 @@ final class ScabWalk {
     }
 
     /** Where one can hold on at the open side of {@code row}: over a shaft's top, or before a tunnel's ends. */
-    private static List<BlockPos> rim(LoadedBlocks blocks, FreshBores.Row row, LongOpenHashSet bored) {
+    private static List<BlockPos> rim(Ground ground, FreshBores.Row row, LongOpenHashSet bored) {
         List<BlockPos> rim = new ArrayList<>();
         BlockPos low = row.cells().getFirst();
         BlockPos high = row.cells().getLast();
         if (row.axis() == Direction.Axis.Y) {
             for (BlockPos cell : BlockPos.betweenClosed(low.offset(-1, 1, -1), high.offset(1, 1, 1))) {
-                add(blocks, cell, bored, rim);
+                add(ground, cell, bored, rim);
             }
             return rim;
         }
         for (BlockPos cell : row.cells()) {
-            add(blocks, cell.relative(row.axis(), 1), bored, rim);
-            add(blocks, cell.relative(row.axis(), -1), bored, rim);
+            add(ground, cell.relative(row.axis(), 1), bored, rim);
+            add(ground, cell.relative(row.axis(), -1), bored, rim);
         }
         return rim;
     }
 
-    private static void add(LoadedBlocks blocks, BlockPos cell, LongOpenHashSet bored, List<BlockPos> rim) {
-        if (!bored.contains(cell.asLong()) && walkable(blocks, cell)) {
+    private static void add(Ground ground, BlockPos cell, LongOpenHashSet bored, List<BlockPos> rim) {
+        if (!bored.contains(cell.asLong()) && ground.walkable(cell)) {
             rim.add(cell.immutable());
         }
     }
 
-    /**
-     * Whether one can be in {@code cell}: nothing in it, and rock at a side or an edge of it to hold on to, below,
-     * beside or above. They take no hold on lining, nor beside it, so a ring of it in a shaft stops them.
-     */
+    /** Whether one can be in {@code cell} ({@link Ground#walkable}). */
     static boolean walkable(LoadedBlocks blocks, BlockPos cell) {
-        if (!free(blocks, cell)) {
-            return false;
-        }
-        boolean holds = false;
-        for (BlockPos near : BlockPos.betweenClosed(cell.offset(-1, -1, -1), cell.offset(1, 1, 1))) {
-            if (near.distManhattan(cell) > 2) {
-                continue;
-            }
-            BlockState state = blocks.getBlockState(near);
-            if (state.is(Overgrowth.LINING)) {
-                return false;
-            }
-            holds |= state.isCollisionShapeFullBlock(blocks, near);
-        }
-        return holds;
+        return new Ground(blocks).walkable(cell);
     }
 
-    private static boolean free(LoadedBlocks blocks, BlockPos cell) {
-        BlockState state = blocks.getBlockState(cell);
-        // Ground that is not loaded reads as air over air, so nothing there can be stood on.
-        return state.getFluidState().isEmpty()
-                && state.getCollisionShape(blocks, cell).isEmpty();
+    /**
+     * The ground as one search reads it: each block once, since every cell asks after eighteen round it.
+     *
+     * @param kinds what each block read so far is to a Scab, by its place
+     */
+    private record Ground(LoadedBlocks blocks, Long2ByteOpenHashMap kinds) {
+        private static final byte FREE = 1;
+        private static final byte HOLD = 2;
+        private static final byte LINING = 4;
+        private static final byte SOURCE = 8;
+
+        private Ground(LoadedBlocks blocks) {
+            this(blocks, new Long2ByteOpenHashMap());
+        }
+
+        private boolean is(BlockPos cell, byte kind) {
+            long at = cell.asLong();
+            byte known = kinds.getOrDefault(at, (byte) -1);
+            if (known < 0) {
+                known = read(cell);
+                kinds.put(at, known);
+            }
+            return (known & kind) != 0;
+        }
+
+        private byte read(BlockPos cell) {
+            BlockState state = blocks.getBlockState(cell);
+            FluidState fluid = state.getFluidState();
+            boolean free =
+                    fluid.isEmpty() && state.getCollisionShape(blocks, cell).isEmpty();
+            boolean hold = !free && state.isCollisionShapeFullBlock(blocks, cell);
+            boolean source = fluid.is(FluidTags.LAVA) || state.is(LayerBlocks.ARTERY);
+            return (byte) ((free ? FREE : 0)
+                    | (hold ? HOLD : 0)
+                    | (state.is(Overgrowth.LINING) ? LINING : 0)
+                    | (source ? SOURCE : 0));
+        }
+
+        /**
+         * Whether one can be in {@code cell}: nothing in it, and rock at a side or an edge of it to hold on to, below,
+         * beside or above. They take no hold on lining, nor beside it, so a ring of it in a shaft stops them.
+         */
+        private boolean walkable(BlockPos cell) {
+            if (!is(cell, FREE)) {
+                return false;
+            }
+            boolean holds = false;
+            for (BlockPos near : BlockPos.betweenClosed(cell.offset(-1, -1, -1), cell.offset(1, 1, 1))) {
+                if (near.distManhattan(cell) > 2) {
+                    continue;
+                }
+                if (is(near, LINING)) {
+                    return false;
+                }
+                holds |= is(near, HOLD);
+            }
+            return holds;
+        }
+
+        /** Whether one can come out into {@code cell}: open lava lies at a side of it, or the wall of an artery. */
+        private boolean beside(BlockPos cell) {
+            for (Direction side : Direction.values()) {
+                if (is(cell.relative(side), SOURCE)) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     private static Optional<List<BlockPos>> walk(
-            LoadedBlocks blocks, List<BlockPos> rim, LongOpenHashSet bored, Predicate<BlockPos> out) {
+            Ground ground, List<BlockPos> rim, LongOpenHashSet bored, Predicate<BlockPos> out) {
         ScabTuning.Draw tuning = ScabTuning.DEFAULT.draw();
         Long2LongOpenHashMap from = new Long2LongOpenHashMap();
         // Every cell is asked once, those that will not do as well.
@@ -139,30 +189,19 @@ final class ScabWalk {
             long at = next.dequeueLong();
             BlockPos cell = BlockPos.of(at);
             // Breadth first: the way back is as long as this cell is far.
-            List<BlockPos> way = beside(blocks, cell) && out.test(cell) ? back(from, at) : List.of();
+            List<BlockPos> way = ground.beside(cell) && out.test(cell) ? back(from, at) : List.of();
             if (way.size() > tuning.pair() && way.size() <= tuning.maxSteps()) {
                 return Optional.of(way);
             }
             for (Direction side : Direction.values()) {
                 BlockPos to = cell.relative(side);
-                if (asked.add(to.asLong()) && walkable(blocks, to)) {
+                if (asked.add(to.asLong()) && ground.walkable(to)) {
                     from.put(to.asLong(), at);
                     next.enqueue(to.asLong());
                 }
             }
         }
         return Optional.empty();
-    }
-
-    /** Whether one can come out into {@code cell}: open lava lies at a side of it, or the wall of an artery. */
-    private static boolean beside(LoadedBlocks blocks, BlockPos cell) {
-        for (Direction side : Direction.values()) {
-            BlockState state = blocks.getBlockState(cell.relative(side));
-            if (state.getFluidState().is(FluidTags.LAVA) || state.is(LayerBlocks.ARTERY)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static List<BlockPos> back(Long2LongOpenHashMap from, long at) {

@@ -18,7 +18,9 @@ status: accepted
   - a pod of the same bore is under 4 blocks off, or the row lies between two pods and either is under 12 off;
   - it would be the sixth closed row over a pod, counted over the whole bore and whoever laid them;
   - the tank of a pod in the bore, as laden as it is, would not last through the closed rows over it, taken as cold, and the climb out of the layer.
-- **Lava that runs in is stopped in the wall.** The one crust outside a bore: it takes the place of still lava beside a fresh row, and only where some has run into the row. Never by lining, at a pad or in an outpost.
+- **Lava that runs in is stopped in the wall.** The one crust outside a bore: it takes the place of still lava beside a fresh row, and only where some has run into the row. Never by lining, at a pad or in an outpost, and never where anybody or anything is. **It gives the lava back however it goes:** crumbled, dug, drilled, pushed or blasted. So nobody gets a lined shaft from them, and no river and no lava of a player's is drained.
+- **The pod they came for is judged wherever it is.** The cap of five rows and the tank rule look at the pods in the row's own bore, and also at the pair's own pod when it is off in a tunnel by now. For it every shut row in line with what it has just bored counts, round a corner too.
+- **A pair keeps its crust fresh while it stands at the mouth,** and it does not stand there for ever: 45 s without a cell laid send it home.
 - **It goes by itself.** Fresh crust is cold after 20 s and gone 3 minutes after that, by scheduled ticks, which the chunk saves. Crust laid where crust was broken first clears the tick the old one left, or it would crumble on the old one's time. A pod or a person can always wait.
 - **It is not rock.** A hand digs no `natural_rock` below layer 1, so crust is not in that tag, and a bare hand opens it at any depth. Blasts clear it through a tag of their own, `#deepcharter:blastable`: natural rock and crust.
 

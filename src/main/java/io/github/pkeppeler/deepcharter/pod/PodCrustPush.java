@@ -81,6 +81,9 @@ public final class PodCrustPush {
             }
             return;
         }
+        if (lean != null && !lean.cells().equals(crust)) {
+            crack(level, pod, lean.cells(), -1);
+        }
         float before = lean != null
                         && lean.way() == way
                         && lean.cells().equals(crust)

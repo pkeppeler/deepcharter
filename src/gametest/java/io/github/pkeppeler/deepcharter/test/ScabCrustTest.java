@@ -61,9 +61,11 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -557,6 +559,139 @@ public class ScabCrustTest {
                                     "it was gone %s ticks after it was cold",
                                     took);
                         }));
+    }
+
+    /** A pod that is off in a tunnel by now still has to come home this way, on what is in its tank. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aPodInASideTunnelCountsToo(GameTestHelper helper) {
+        shaft(helper, 14, (level, shaft) -> {
+            RoomCarver.carve(level, shaft.offset(4, 0, 0), shaft.offset(6, 2, 3), Blocks.AIR.defaultBlockState());
+            PodEntity mole = pod(level, PodRegistry.POD, shaft, 0);
+            mole.setPos(shaft.getX() + 6, shaft.getY(), shaft.getZ() + 2);
+            with(level, mole, () -> {
+                Row row = row(level, shaft, ROW);
+                expectWayHome(helper, level, mole, row, Optional.empty(), "a full tank");
+                mole.setFuel(0.5f);
+                expect(helper, ScabCrust.refusal(level, row).isEmpty(), "the pod is not off the shaft");
+                expectWayHome(helper, level, mole, row, Optional.of(Refusal.TANK), "0.5% in the tank");
+            });
+            helper.succeed();
+        });
+    }
+
+    /** Five rows are the most on a way home that turns a corner too. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void rowsRoundACornerCountTogether(GameTestHelper helper) {
+        shaft(helper, 15, (level, shaft) -> {
+            RoomCarver.carve(level, shaft.offset(4, 0, 0), shaft.offset(6, 3, 3), Blocks.AIR.defaultBlockState());
+            PodEntity pod = pod(level, PodRegistry.HAULER, shaft, 0);
+            for (int n = 0; n < 5; n++) {
+                Row row = n < 3 ? row(level, shaft, ROW + n) : tunnel(level, shaft, n + 1);
+                expectWayHome(helper, level, pod, row, Optional.empty(), "row " + n);
+                while (ScabCrust.layNext(level, row).isPresent()) {
+                    // on to the next cell
+                }
+            }
+            expectWayHome(helper, level, pod, row(level, shaft, ROW + 3), Optional.of(Refusal.ENOUGH), "a sixth");
+            helper.succeed();
+        });
+    }
+
+    /** The row of a tunnel that runs east from the shaft's foot, {@code out} blocks along. */
+    private static Row tunnel(ServerLevel level, BlockPos shaft, int out) {
+        List<BlockPos> cells = new ArrayList<>();
+        BlockPos.betweenClosed(shaft.offset(out, 0, 0), shaft.offset(out, 3, 3))
+                .forEach(cell -> cells.add(cell.immutable()));
+        return new Row(Direction.Axis.X, cells, level.getGameTime());
+    }
+
+    private static void expectWayHome(
+            GameTestHelper helper, ServerLevel level, PodEntity pod, Row row, Optional<Refusal> why, String what) {
+        Optional<Refusal> found = ScabCrust.wayHome(level, pod, row);
+        expect(helper, found.equals(why), "%s: %s, not %s", what, found, why);
+    }
+
+    /** What holds back still lava gives it back: when it crumbles, by a hand and by a blast. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 5000)
+    public void aStoppedLeakRunsAgain(GameTestHelper helper) {
+        ScabTuning.Crust tuning = ScabTuning.DEFAULT.crust();
+        BlockState plug = ScabCrust.BLOCK.defaultBlockState().setValue(ScabCrustBlock.PLUG, true);
+        BlockPos[] waits = {null};
+        long[] laid = {0};
+        shaft(helper, 16, (level, shaft) -> {
+            // Each in solid rock, so that nothing runs out of it.
+            BlockPos dug = shaft.offset(-2, 4, 1);
+            BlockPos blown = shaft.offset(-2, 12, 1);
+            waits[0] = shaft.offset(-2, 20, 1);
+            List.of(dug, blown, waits[0]).forEach(cell -> level.setBlockAndUpdate(cell, plug));
+            laid[0] = level.getGameTime();
+            MockPlayer person = MockPlayers.join(helper, "scab-plumber");
+            person.player().setGameMode(GameType.SURVIVAL);
+            person.teleportTo(level, Vec3.atBottomCenterOf(dug.offset(2, 0, 0)), 0f, 0f);
+            expect(helper, person.player().gameMode.destroyBlock(dug), "a hand did not break it");
+            expectSource(helper, level, dug, "a hand");
+            person.leave();
+            PodCharge.burn(
+                    level,
+                    PodCharge.fuse(
+                            PodCharge.Kind.CUBE, ChargeSite.cube(blown, 1), 0, RepairTuning.DEFAULT, Optional.empty()),
+                    (pod, damage) -> 0f);
+            expectSource(helper, level, blown, "a blast");
+        });
+        TestTicks.each(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            if (waits[0] == null || level.getBlockState(waits[0]).is(ScabCrust.BLOCK)) {
+                return;
+            }
+            expectSource(helper, level, waits[0], "its own time");
+            long due = (long) tuning.coolTicks() + tuning.crumbleTicks();
+            expect(helper, level.getGameTime() - laid[0] >= due, "it was gone too soon");
+            helper.succeed();
+        });
+    }
+
+    private static void expectSource(GameTestHelper helper, ServerLevel level, BlockPos cell, String what) {
+        expect(
+                helper,
+                level.getBlockState(cell).is(Blocks.LAVA)
+                        && level.getFluidState(cell).isSource(),
+                "%s left %s",
+                what,
+                level.getBlockState(cell));
+    }
+
+    /** A leak is lava that runs in from beside, and it is left to whoever lined it or stands in it. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void someLeaksAreLeft(GameTestHelper helper) {
+        shaft(helper, 17, (level, shaft) -> {
+            Row row = row(level, shaft, ROW);
+            BlockPos source = shaft.offset(-1, ROW, 1);
+            BlockState runs = Fluids.FLOWING_LAVA.getFlowing(7, false).createLegacyBlock();
+            level.setBlock(source, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            expectLeak(helper, level, row, Optional.empty(), "none has run in");
+            level.setBlock(source.east(), runs, Block.UPDATE_CLIENTS);
+            expectLeak(helper, level, row, Optional.of(source), "a source beside it");
+            Vec3 in = Vec3.atBottomCenterOf(source);
+            with(
+                    level,
+                    new ItemEntity(level, in.x, in.y, in.z, new ItemStack(Items.NETHERITE_INGOT)),
+                    () -> expectLeak(helper, level, row, Optional.empty(), "an item in it"));
+            BlockPos near = source.below(2);
+            level.setBlockAndUpdate(near, SlagBrick.BLOCK.defaultBlockState());
+            expectLeak(helper, level, row, Optional.empty(), "slag brick by it");
+            level.setBlockAndUpdate(near, LayerBlocks.SCORIA.defaultBlockState());
+            level.setBlock(source, LayerBlocks.SCORIA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(source.offset(1, -1, 0), Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            expectLeak(helper, level, row, Optional.empty(), "lava under it");
+            RoomCarver.carve(level, shaft, shaft.offset(3, DEEP - 1, 3), Blocks.AIR.defaultBlockState());
+            helper.succeed();
+        });
+    }
+
+    private static void expectLeak(
+            GameTestHelper helper, ServerLevel level, Row row, Optional<BlockPos> leak, String what) {
+        Optional<BlockPos> found = ScabCrust.leak(level, row);
+        expect(helper, found.equals(leak), "%s: %s, not %s", what, found, leak);
     }
 
     /** Fresh, then cold, then gone, with nobody there to see to it. */

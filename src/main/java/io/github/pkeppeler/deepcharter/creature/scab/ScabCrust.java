@@ -10,9 +10,12 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -26,6 +29,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
@@ -91,11 +95,15 @@ public final class ScabCrust {
         }
     }
 
+    /** The rows that hold crust the Scabs laid, by their cells. Held in memory: see {@link #wayHome}. */
+    private static final Map<ResourceKey<Level>, Map<List<BlockPos>, FreshBores.Row>> CLOSED = new HashMap<>();
+
     private ScabCrust() {}
 
     public static void init() {
         FreshBores.init();
         ServerPlayerEvents.JOIN.register(ScabCrust::freePlayer);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> CLOSED.clear());
     }
 
     /**
@@ -109,8 +117,47 @@ public final class ScabCrust {
         Optional<BlockPos> next = row.cells().stream()
                 .filter(cell -> level.getBlockState(cell).isAir())
                 .findFirst();
-        next.ifPresent(cell -> level.setBlock(cell, BLOCK.defaultBlockState(), Block.UPDATE_ALL));
+        next.ifPresent(cell -> {
+            level.setBlock(cell, BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+            CLOSED.computeIfAbsent(level.dimension(), key -> new HashMap<>()).put(row.cells(), row);
+        });
         return next;
+    }
+
+    /**
+     * Why {@code row} may not close for the sake of {@code pod}, whose bore it is: it would be a row too many on its
+     * way home, or its tank would not last. Wherever the pod is by now, in a tunnel off the shaft too, so every shut
+     * row in line with it or with anything it has just bored counts. After a restart only those over it do ({@link
+     * #refusal}), and nothing closes until it bores again.
+     */
+    public static Optional<Refusal> wayHome(ServerLevel level, PodEntity pod, FreshBores.Row row) {
+        ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        Map<List<BlockPos>, FreshBores.Row> closed = CLOSED.getOrDefault(level.dimension(), new HashMap<>());
+        // Ground that is not loaded keeps its crust.
+        closed.keySet()
+                .removeIf(cells -> cells.stream()
+                        .allMatch(cell -> blocks.canChange(cell)
+                                && !blocks.getBlockState(cell).is(BLOCK)));
+        List<BlockPos> been = new ArrayList<>(List.of(pod.blockPosition()));
+        FreshBores.of(level, pod.getUUID())
+                .forEach(bored -> been.add(bored.cells().getFirst()));
+        long rows = closed.keySet().stream()
+                .filter(cells -> !cells.equals(row.cells()))
+                .filter(cells -> been.stream().anyMatch(at -> isInLine(at, cells.getFirst())))
+                .count();
+        if (rows + 1 > tuning.mostClosed()) {
+            return Optional.of(Refusal.ENOUGH);
+        }
+        return lastsHome(level, pod, (int) rows + 1) ? Optional.empty() : Optional.of(Refusal.TANK);
+    }
+
+    /** Whether {@code shut} lies in a shaft that goes by {@code at}, or in a tunnel from its side. */
+    private static boolean isInLine(BlockPos at, BlockPos shut) {
+        ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
+        return Math.abs(at.getX() - shut.getX()) <= tuning.inLine()
+                && Math.abs(at.getZ() - shut.getZ()) <= tuning.inLine()
+                && Math.abs(at.getY() - shut.getY()) <= tuning.boreBlocks();
     }
 
     /** Whether there is a cell of {@code row} left to lay, and nothing against it. */
@@ -181,7 +228,7 @@ public final class ScabCrust {
      * Where lava runs into {@code row}: still lava in the wall beside it, with some of it in the row already. Crust
      * goes there and not in the bore, so a pod that climbs home does not break it open over itself.
      */
-    static Optional<BlockPos> leak(ServerLevel level, FreshBores.Row row) {
+    public static Optional<BlockPos> leak(ServerLevel level, FreshBores.Row row) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         if (!FreshBores.isFresh(level, row)
                 || row.cells().stream().noneMatch(cell -> runs(blocks, cell))
@@ -197,12 +244,43 @@ public final class ScabCrust {
                         && !row.cells().contains(beside)
                         && blocks.canChange(beside)
                         && blocks.getBlockState(beside).is(Blocks.LAVA)
-                        && blocks.getFluidState(beside).isSource()) {
+                        && blocks.getFluidState(beside).isSource()
+                        && !isTaken(level, new AABB(beside))) {
                     return Optional.of(beside);
                 }
             }
         }
         return Optional.empty();
+    }
+
+    /** Stops the leak at {@code source}, which {@link #leak} found. */
+    static void plug(ServerLevel level, BlockPos source) {
+        level.setBlock(source, BLOCK.defaultBlockState().setValue(ScabCrustBlock.PLUG, true), Block.UPDATE_ALL);
+    }
+
+    /** Whether anybody or anything is in {@code box}, or a tow cable runs through it. */
+    private static boolean isTaken(ServerLevel level, AABB box) {
+        // entity-query: the box is on ground that is loaded, and is asked for before
+        return !level.getEntities((Entity) null, box, one -> !one.isSpectator()).isEmpty()
+                || podsNear(level, box).stream().anyMatch(pod -> isTowedThrough(pod, box));
+    }
+
+    private static List<PodEntity> podsNear(ServerLevel level, AABB box) {
+        // entity-query: a pod whose chunk is not loaded has nobody at its controls, and crust crumbles
+        return level.getEntities(
+                EntityTypeTest.forClass(PodEntity.class),
+                box.inflate(ScabTuning.DEFAULT.place().sameBore()),
+                one -> true);
+    }
+
+    private static boolean isTowedThrough(PodEntity pod, AABB box) {
+        return PodTowing.tower(pod)
+                .filter(tower -> box.inflate(0.5)
+                        .clip(
+                                pod.getBoundingBox().getCenter(),
+                                tower.getBoundingBox().getCenter())
+                        .isPresent())
+                .isPresent();
     }
 
     /** Whether lava runs through {@code row} that will drain once nothing feeds it. */
@@ -240,18 +318,9 @@ public final class ScabCrust {
         ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
         double nearestUnder = Double.MAX_VALUE;
         double nearestOver = Double.MAX_VALUE;
-        // entity-query: a pod whose chunk is not loaded has nobody at its controls, and crust crumbles
-        List<PodEntity> near = level.getEntities(
-                EntityTypeTest.forClass(PodEntity.class), box.inflate(tuning.sameBore()), one -> true);
         List<PodEntity> inBores = new ArrayList<>();
-        for (PodEntity pod : near) {
-            Optional<PodEntity> tower = PodTowing.tower(pod);
-            if (tower.isPresent()
-                    && box.inflate(0.5)
-                            .clip(
-                                    pod.getBoundingBox().getCenter(),
-                                    tower.get().getBoundingBox().getCenter())
-                            .isPresent()) {
+        for (PodEntity pod : podsNear(level, box)) {
+            if (isTowedThrough(pod, box)) {
                 return Optional.of(Refusal.TOW_LINE);
             }
             AABB hull = pod.getBoundingBox();

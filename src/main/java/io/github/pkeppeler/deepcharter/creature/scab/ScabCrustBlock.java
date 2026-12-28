@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -20,14 +21,27 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 public final class ScabCrustBlock extends Block {
     public static final BooleanProperty FRESH = BooleanProperty.create("fresh");
 
+    /** Whether it holds back still lava whose place it took, and gives it back however it goes. */
+    public static final BooleanProperty PLUG = BooleanProperty.create("plug");
+
     public ScabCrustBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FRESH, true));
+        registerDefaultState(stateDefinition.any().setValue(FRESH, true).setValue(PLUG, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FRESH);
+        builder.add(FRESH, PLUG);
+    }
+
+    /** Crumbled, dug, blasted or pushed out: the lava that was there is there again. */
+    @Override
+    protected void affectNeighborsAfterRemoval(
+            BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        if (state.getValue(PLUG) && level.getBlockState(pos).isAir()) {
+            level.setBlock(pos, Blocks.LAVA.defaultBlockState(), Block.UPDATE_ALL);
+        }
     }
 
     @Override

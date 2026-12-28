@@ -44,6 +44,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      * @param holdReach   a row with lining this near any of its cells, in each direction (a cube), stays open
      * @param mostClosed  rows that may lie closed over one pod at a time, whoever laid them
      * @param boreBlocks  blocks along a bore in which they are counted: more than a drill bores while crust lasts
+     * @param inLine      blocks to the side of a bore within which a shut row is on the way home from it
      */
     public record Place(
             int boreTicks,
@@ -53,7 +54,8 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
             int sameBore,
             int holdReach,
             int mostClosed,
-            int boreBlocks) {}
+            int boreBlocks,
+            int inLine) {}
 
     /**
      * What brings a pair, and how it works.
@@ -72,6 +74,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      * @param mostCells    cells that one search may look at
      * @param speed        blocks a tick they walk
      * @param layTicks     ticks in which one of them lays a cell
+     * @param stayTicks    ticks at the mouth without a cell laid after which they go home
      * @param rows         rows that they close at most
      * @param health       what it takes to kill one
      * @param burn         health that touching one costs a person
@@ -91,6 +94,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
             int mostCells,
             double speed,
             int layTicks,
+            int stayTicks,
             int rows,
             float health,
             float burn) {}
@@ -105,8 +109,8 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
     public static final ScabTuning DEFAULT = new ScabTuning(
             new Crust(400, 3600, 1.5f, 7, 1f),
             new Push(30, 40, 2f, 5, 0.03f, 0.05f),
-            new Place(6000, 600, 4, 12, 64, 2, 5, 128),
-            new Draw(240, 0.5f, 0.75f, 100, 100, 400, 2, 6, 20, 4, 96, 3000, 0.1, 10, 5, 8f, 1f));
+            new Place(6000, 600, 4, 12, 64, 2, 5, 128, 8),
+            new Draw(240, 0.5f, 0.75f, 100, 100, 400, 2, 6, 22, 4, 96, 3000, 0.1, 10, 900, 5, 8f, 1f));
 
     public ScabTuning {
         if (crust.coolTicks() < 1 || crust.crumbleTicks() < 1 || !(crust.hardness() > 0f)) {
@@ -118,7 +122,11 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
         if (!(push.leastHull() > 0f && push.leastHull() <= 1f && push.freshHull() >= 0f && push.freshHull() <= 1f)) {
             throw new IllegalArgumentException("crust takes a share of a hull, and must leave a pod some");
         }
-        if (draw.checkTicks() < 1 || draw.layTicks() < 1 || draw.pair() < 1 || !(draw.speed() > 0)) {
+        if (draw.checkTicks() < 1
+                || draw.layTicks() < 1
+                || draw.stayTicks() < 1
+                || draw.pair() < 1
+                || !(draw.speed() > 0)) {
             throw new IllegalArgumentException("a pair is one or more, and it looks, walks and lays");
         }
         if (draw.minSteps() / draw.speed() < draw.quietTicks() + NOTICE_TICKS) {

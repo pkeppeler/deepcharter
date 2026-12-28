@@ -21,7 +21,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -45,8 +44,15 @@ public final class Scabs {
      *
      * @param cells every cell of the rows it closes, which grow as the bore goes on, and the leaks it stopped
      * @param scabs its bodies
+     * @param until the level's game time at which it goes home if it has laid nothing more
      */
-    private record Pair(ServerLevel level, FreshBores.Row mouth, Set<BlockPos> cells, List<Scab> scabs) {}
+    private record Pair(ServerLevel level, FreshBores.Row mouth, Set<BlockPos> cells, List<Scab> scabs, long until) {
+        /** This pair, which has just laid a cell. */
+        private Pair laid(long now) {
+            return new Pair(
+                    level, mouth, cells, scabs, now + ScabTuning.DEFAULT.draw().stayTicks());
+        }
+    }
 
     private static final Map<PodEntity, Heat> HEAT = new MapMaker().weakKeys().makeMap();
     private static final Map<PodEntity, Pair> PAIRS = new MapMaker().weakKeys().makeMap();
@@ -93,7 +99,9 @@ public final class Scabs {
         HEAT.put(pod, heat);
         if (pair != null) {
             boolean quiet = now - heat.lastDrill() > tuning.quietTicks();
-            if (!draws || quiet || pair.level() != level || !work(pair, pod, now)) {
+            Optional<Pair> stays = !draws || quiet || pair.level() != level ? Optional.empty() : work(pair, pod, now);
+            stays.ifPresent(still -> PAIRS.put(pod, still));
+            if (stays.isEmpty()) {
                 pair.scabs().forEach(Scab::goHome);
                 PAIRS.remove(pod);
                 HEAT.put(pod, new Heat(-tuning.restTicks(), heat.lastDrill(), 0));
@@ -115,7 +123,10 @@ public final class Scabs {
         return new Heat(cooled, before.lastDrill(), before.nextLook());
     }
 
-    /** Whether {@code pod}'s drill would draw them: a working pod in their layer with somebody who can be harmed. */
+    /**
+     * Whether {@code pod}'s drill would draw them: a working pod in their layer with somebody at its controls who can
+     * be harmed. So a creative player who drills draws none, whoever else is aboard.
+     */
     private static boolean draws(ServerLevel level, PodEntity pod) {
         Player minding = PodSeats.onWatch(pod);
         return minding != null
@@ -133,10 +144,10 @@ public final class Scabs {
 
     private static void send(ServerLevel level, PodEntity pod) {
         ScabTuning.Draw tuning = ScabTuning.DEFAULT.draw();
-        long out = PAIRS.values().stream()
-                .filter(pair -> pair.level() == level)
-                .mapToLong(pair -> pair.scabs().size())
-                .sum();
+        PAIRS.keySet().removeIf(PodEntity::isRemoved);
+        // Those on their way home count until they are gone, and those that left with their chunk do not.
+        // entity-query: one on ground that is not loaded is gone, for it is never saved
+        int out = level.getEntities(Scab.TYPE, Entity::isAlive).size();
         if (out + tuning.pair() > tuning.most()) {
             return;
         }
@@ -149,7 +160,8 @@ public final class Scabs {
         FreshBores.Row mouth = found.get().mouth();
         // They come for a row that they can close or a leak, so not yet while the pod is still under the mouth.
         if (inward(bored, mouth, pod).stream()
-                .noneMatch(row -> ScabCrust.canClose(level, row)
+                .noneMatch(row -> (ScabCrust.canClose(level, row)
+                                && ScabCrust.wayHome(level, pod, row).isEmpty())
                         || ScabCrust.leak(level, row).isPresent())) {
             return;
         }
@@ -168,7 +180,10 @@ public final class Scabs {
             level.addFreshEntity(scab);
             scabs.add(scab);
         }
-        PAIRS.put(pod, new Pair(level, mouth, new HashSet<>(), scabs));
+        long there =
+                (long) Math.ceil(Math.max(tuning.minSteps(), found.get().way().size()) / tuning.speed());
+        PAIRS.put(
+                pod, new Pair(level, mouth, new HashSet<>(), scabs, level.getGameTime() + there + tuning.stayTicks()));
     }
 
     /** Whether a cell is far enough from every pod and every person on foot for a pair to come out there. */
@@ -206,38 +221,45 @@ public final class Scabs {
                 .toList();
     }
 
-    /** One tick of {@code pair}; false when it has nothing left to do, or nothing that waiting would let it do. */
-    private static boolean work(Pair pair, PodEntity pod, long now) {
+    /**
+     * One tick of {@code pair}, and the pair as it goes on; empty when it has nothing left to do, nothing that waiting
+     * would let it do, or has waited long enough.
+     */
+    private static Optional<Pair> work(Pair pair, PodEntity pod, long now) {
+        ServerLevel level = pair.level();
+        ScabTuning.Draw tuning = ScabTuning.DEFAULT.draw();
         List<Scab> alive = pair.scabs().stream().filter(Scab::isAlive).toList();
-        if (alive.isEmpty() || ScabWalk.lined(new LoadedBlocks(pair.level()), pair.mouth())) {
-            return false;
+        if (alive.isEmpty() || now > pair.until() || ScabWalk.lined(new LoadedBlocks(level), pair.mouth())) {
+            return Optional.empty();
         }
         long working = alive.stream().filter(Scab::arrived).count();
-        if (working == 0 || now % Math.max(1, ScabTuning.DEFAULT.draw().layTicks() / working) != 0) {
-            return true;
+        if (working == 0 || now % Math.max(1, tuning.layTicks() / working) != 0) {
+            return Optional.of(pair);
         }
-        List<FreshBores.Row> rows = inward(FreshBores.of(pair.level(), pod.getUUID()), pair.mouth(), pod);
+        List<FreshBores.Row> rows = inward(FreshBores.of(level, pod.getUUID()), pair.mouth(), pod);
         rows.forEach(row -> pair.cells().addAll(row.cells()));
         // Lava that runs in they stop first, and a row has to drain before it can close.
         Optional<BlockPos> leak = rows.stream()
-                .flatMap(row -> ScabCrust.leak(pair.level(), row).stream())
+                .flatMap(row -> ScabCrust.leak(level, row).stream())
                 .findFirst();
         if (leak.isPresent()) {
-            pair.level().setBlock(leak.get(), ScabCrust.BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+            ScabCrust.plug(level, leak.get());
             pair.cells().add(leak.get());
-            return true;
+            return Optional.of(pair.laid(now));
         }
-        boolean waits = rows.size() < ScabTuning.DEFAULT.draw().rows()
-                || rows.stream().anyMatch(row -> ScabCrust.runs(pair.level(), row));
+        boolean waits = rows.size() < tuning.rows() || rows.stream().anyMatch(row -> ScabCrust.runs(level, row));
         // The deepest first, so that it closes toward the mouth where they stand.
         for (FreshBores.Row row : rows.reversed()) {
-            if (ScabCrust.layNext(pair.level(), row).isPresent()) {
-                return true;
+            if (ScabCrust.wayHome(level, pod, row).isPresent()) {
+                continue;
             }
-            waits |= ScabCrust.refusal(pair.level(), row)
+            if (ScabCrust.layNext(level, row).isPresent()) {
+                return Optional.of(pair.laid(now));
+            }
+            waits |= ScabCrust.refusal(level, row)
                     .filter(ScabCrust.Refusal::passes)
                     .isPresent();
         }
-        return waits;
+        return waits ? Optional.of(pair) : Optional.empty();
     }
 }

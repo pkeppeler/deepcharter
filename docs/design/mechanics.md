@@ -3763,7 +3763,7 @@ Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, wit
 
 **Where it never lies:** in a cave; on or in place of any block; within 2 blocks of slag brick; at a pad or in an outpost; on a pod, a person, a creature, a dropped item or a tow line; within 4 blocks of the nearest pod of the bore, or between two pods with either under 12 off. Never a sixth row over one pod, and none over a pod whose tank would not last through what is shut and the climb out of the layer. A pair that may close nothing more goes home.
 
-**What brings them.** The heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works and goes half as fast while it does not, and a radiator slows it, by three quarters of what it takes off lava. In full, a crew with a radiator of tier 5 would draw next to none (1 of 27 dives). At 12 s' worth a pair looks for a way: from open lava or the wall of an artery, up to 96 steps over any rock they can hold on to, floor, wall or roof, to where the fresh bore is open to a cave or goes on from an old shaft. They come only for a row that they can close or a leak, and never out within 4 blocks of a pod or of a person on foot. Two for a pod, six in a level, none with `spawn_mobs` off or on Peaceful.
+**What brings them.** The heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works and goes half as fast while it does not, and a radiator slows it, by three quarters of what it takes off lava. In full, a crew with a radiator of tier 5 would draw next to none (1 of 27 dives). At 12 s' worth a pair looks for a way: from open lava or the wall of an artery, up to 96 steps over any rock they can hold on to, floor, wall or roof, to where the fresh bore is open to a cave or goes on from an old shaft. They come only for a row that they can close or a leak, and never out within 4 blocks of a pod or of a person on foot. A pair that can lay nothing for 45 s goes home. Two for a pod, six in a level with those on their way home, none with `spawn_mobs` off or on Peaceful.
 
 **The ways to be rid of them.** Let go of the drill for 5 s at the sight of them, and they go home with nothing laid: the first crust never lies sooner than 9 s after they show, so a crew has 4 s to see them and stop. Slag brick within 2 blocks of the mouth keeps them off, and they hold on to no brick, so one ring of it round a shaft stops them for good. One that drills 8 s in every 24 draws none. Once a pair has gone, the next 20 s of drilling are free.
 
@@ -3773,12 +3773,15 @@ Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, wit
 | the first row is shut | after 28 s |
 | the fifth | after 44 s |
 
-**Running lava they stop first.** Where a bore has opened still lava and it runs into the five rows by the mouth, they lay crust in the wall where it comes in, not in the bore, so a pod on its way home does not break it open over itself. The shaft drains, and then they close it. That crust crumbles like any other, and then the lava runs again.
+**Running lava they stop first.** Where a bore has opened still lava and it runs into the five rows by the mouth, they lay crust in the wall where it comes in, not in the bore, so a pod on its way home does not break it open over itself. The shaft drains, and then they close it. That crust goes like any other, and however it goes the lava is back in its place and runs again.
+
+**How often is right:** a half to one pair a dive for a crew without a radiator, and fewer the better the radiator, but still one now and then with the best.
 
 **On real ground** (`ScabDrawTest`, measured: a blind bot bores straight down from a cave of the Arteries without a stop, with gas and Company rock taken out of its way). The rows and the length of a dive are the balance model's with hull 5 and the hot rock of #2717, which is not in this branch yet.
 
 | Dive | Pair came | Dives with a lid | Rows of a lid |
 |---|---|---|---|
+| no radiator: 29 rows, 271 s, the dive before the hot rock | 30 of 35 | 25 | 4.0 |
 | radiator 4: 15 rows, 199 s | 18 of 35 | 0 | |
 | radiator 5: 41 rows, 430 s | 14 of 27 | 12 | 4.7 |
 

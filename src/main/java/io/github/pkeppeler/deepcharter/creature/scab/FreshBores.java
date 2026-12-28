@@ -90,8 +90,10 @@ public final class FreshBores {
                 .is(MAGMA_BELT)) {
             return;
         }
-        Deque<Row> rows = ROWS.computeIfAbsent(level.dimension(), key -> new HashMap<>())
-                .computeIfAbsent(pod.getUUID(), key -> new ArrayDeque<>());
+        Map<UUID, Deque<Row>> pods = ROWS.computeIfAbsent(level.dimension(), key -> new HashMap<>());
+        // A wrecked pod, or one that is gone, bores no more and would keep its rows.
+        pods.values().removeIf(rows -> rows.isEmpty() || !isFresh(level, rows.getFirst()));
+        Deque<Row> rows = pods.computeIfAbsent(pod.getUUID(), key -> new ArrayDeque<>());
         rows.addFirst(row);
         while (rows.size() > ScabTuning.DEFAULT.place().mostRows()
                 || (!rows.isEmpty() && !isFresh(level, rows.getLast()))) {
