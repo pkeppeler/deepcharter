@@ -19,6 +19,7 @@ Box UV per cube of size (w, h, d) at uv (u, v): top (u+d, v), bottom (u+d+w, v),
 front (u+d, v+d), left side (u+d+w, v+d), back (u+2d+w, v+d). Side faces have v down = world down.
 """
 import argparse
+import copy
 import functools
 import json
 import math
@@ -84,6 +85,11 @@ CHIP = (44, 41, 39)
 LAMP_GLOW = ((255, 250, 232), (255, 236, 196), (238, 198, 132))
 CAB_GLOW = (72, 52, 26)
 FLAME_GLOW = ((255, 214, 140), (255, 150, 60), (200, 80, 24))
+
+
+# How far apart two faces are set that would else lie in one plane and flicker, in pixels: too little to see, enough for the game to tell
+# which is in front. tools/pod_sight.py finds such faces and its test fails on one.
+HAIR = 0.1
 
 
 def mix(a, b, t):
@@ -940,17 +946,19 @@ def bevelled_box(bone, x0, y0, z0, x1, y1, z1, s, core_top=None):
             bone.box(x0 + s, y0 + s, a0, x1 - s, y1 - s, a1, material)
     width = round(s * math.sqrt(2))
     inset = 1 / math.sqrt(2)
-    for y_edge, dy in ((y1, 1), (y0, -1)):
+    # On a flat box the slabs of the top and the bottom edges meet at their ends, so each pair is set along by its own hair, and the upright
+    # slabs, which end level with the crossed boxes, are set up by one.
+    for y_edge, dy, along in ((y1, 1, 2 * HAIR), (y0, -1, HAIR)):
         for z_edge, dz in ((z0, -1), (z1, 1)):
             cy, cz = y_edge - dy * s / 2 - dy * inset, z_edge - dz * s / 2 - dz * inset
-            bone.centred((x0 + x1) / 2, cy, cz, x1 - x0 - 2 * s, 2, width, material, (math.degrees(math.atan2(-dz, dy)), 0, 0))
+            bone.centred((x0 + x1) / 2 + along, cy, cz, x1 - x0 - 2 * s, 2, width, material, (math.degrees(math.atan2(-dz, dy)), 0, 0))
         for x_edge, dx in ((x0, -1), (x1, 1)):
             cx, cy = x_edge - dx * s / 2 - dx * inset, y_edge - dy * s / 2 - dy * inset
-            bone.centred(cx, cy, (z0 + z1) / 2, width, 2, z1 - z0 - 2 * s, material, (0, 0, math.degrees(math.atan2(dx, dy))))
+            bone.centred(cx, cy, (z0 + z1) / 2 + along, width, 2, z1 - z0 - 2 * s, material, (0, 0, math.degrees(math.atan2(dx, dy))))
     for x_edge, dx in ((x0, -1), (x1, 1)):
         for z_edge, dz in ((z0, -1), (z1, 1)):
             cx, cz = x_edge - dx * s / 2 - dx * inset, z_edge - dz * s / 2 - dz * inset
-            bone.centred(cx, (y0 + y1) / 2, cz, width, y1 - y0 - 2 * s, 2, material, (0, math.degrees(math.atan2(dx, dz)), 0))
+            bone.centred(cx, (y0 + y1) / 2 + HAIR, cz, width, y1 - y0 - 2 * s, 2, material, (0, math.degrees(math.atan2(dx, dz)), 0))
 
 
 def thruster(model, side, pivot, length):
@@ -1225,25 +1233,35 @@ CONE_AXIS_Y = 15
 CONE_BACK_Z = -5
 # Where the tip of the cutter goes when the mount points down: this deep in the floor slab being bored (FLOOR_SLAB_PX is 16).
 CONE_DOWN_TIP_Y = -13
+# The drill hangs this far off the hull's whole and half pixels, so that no face of it lies in a plane of the hull's, level or pointing down.
+RIG_OFF = 3 * HAIR
 
 
 class Rig:
     """Where a cone cutter hangs on a body and how big it is. A Mole's rig is the round-3 cone as picked. A Prospector's is wider and
     longer in step with its wider bore, so one drawing of each cone serves both pods: kr scales a cone's widths (radial), kz its
-    depths (along z), and a cube's size is rounded to whole pixels."""
+    depths (along z), and a cube's size is rounded to whole pixels.
 
-    def __init__(self, tip_z, axis_y=CONE_AXIS_Y, back_z=CONE_BACK_Z, down_tip_y=CONE_DOWN_TIP_Y, kr=1.0, kz=1.0, yoke_x=11):
-        self.tip_z = tip_z
-        self.axis_y = axis_y
-        self.back_z = back_z
-        self.down_tip_y = down_tip_y
+    A pilot who sits beside the drill looks along it, so what stands behind the cone hides the bore (#2726): collar is the radius of the
+    housing's hazard band at scale 1, and arm_x how far from the middle the yoke's two arms and their pins are. The hazard bar under the
+    cone keeps the yoke's full width, yoke_x to each side."""
+
+    def __init__(self, tip_z, axis_y=CONE_AXIS_Y, back_z=CONE_BACK_Z, down_tip_y=CONE_DOWN_TIP_Y, kr=1.0, kz=1.0, yoke_x=11, arm_x=None, collar=14):
+        self.tip_z = tip_z + RIG_OFF
+        self.axis_y = axis_y - RIG_OFF
+        self.back_z = back_z + RIG_OFF
+        self.down_tip_y = down_tip_y + RIG_OFF
         self.kr = kr
         self.kz = kz
         self.yoke_x = yoke_x
+        self.arm_x = yoke_x if arm_x is None else arm_x
+        self.collar = collar
 
     def scaled(self, kr, kz):
         """The same hinge and axis, with this scale."""
-        return Rig(self.tip_z, self.axis_y, self.back_z, self.down_tip_y, kr, kz, self.yoke_x)
+        rig = copy.copy(self)
+        rig.kr, rig.kz = kr, kz
+        return rig
 
     def side(self, pixels):
         """A cube's width or height, scaled and whole."""
@@ -1260,7 +1278,9 @@ def teeth_ring(bone, cy, z_face, radius, count, size=(2, 3, 2), phase=0.0):
     for n in range(count):
         a = phase + 360.0 * n / count
         r = math.radians(a)
-        bone.centred(round(radius * math.sin(r), 4), round(cy + radius * math.cos(r), 4), z_face - d / 2, w, h, d, "cone_tooth", (0, 0, a))
+        # Two teeth that stand side by side on a small ring overlap, so every other one is a hair deeper in.
+        z = z_face - d / 2 + n % 2 * HAIR
+        bone.centred(round(radius * math.sin(r), 4), round(cy + radius * math.cos(r), 4), z, w, h, d, "cone_tooth", (0, 0, a))
 
 
 def mount_pivot(axis_y, tip_z, down_tip_y):
@@ -1290,7 +1310,7 @@ def lamp_stalks(m):
     lamps = m.bone("lamps", "body")
     for sx in (-1, 1):
         lamps.box(sx * 12 - 1, 21, -1, sx * 12 + 1, 24, 2, "frame")
-        caged_lamp(lamps, sx * 12, 26.5, -1)
+        caged_lamp(lamps, sx * 12, 26.5, -1 - HAIR)
 
 
 def cone_base(m, rig):
@@ -1305,13 +1325,15 @@ def cone_base(m, rig):
 
 
 def cone_mount(m, rig):
-    """The yoke: two arms from the cone's back face to the hinge, the hinge pins, a hazard bar under the cone and its brass hub."""
+    """The yoke: two arms from the cone's back face to the hinge, the hinge pins, a hazard bar under the cone and its brass hub, each set
+    a hair off the next."""
     py, pz = mount_pivot(rig.axis_y, rig.tip_z, rig.down_tip_y)
     mount = m.bone("drill_mount", "body", (0, py, pz))
     for sx in (-1, 1):
-        mount.box(sx * rig.yoke_x - 1, py - 1.5, rig.back_z, sx * rig.yoke_x + 1, py + 1.5, math.ceil(pz + 1.5), "frame")
-        mount.centred(sx * (rig.yoke_x + 0.5), py, pz, 3, 4, 4, "brass")
-    mount.box(-rig.yoke_x, rig.axis_y - 7, rig.back_z, rig.yoke_x, rig.axis_y - 4, rig.back_z + 2, "hazard")
+        long = math.ceil(pz + 1.5 - rig.back_z)
+        mount.centred(sx * rig.arm_x, py, rig.back_z + 2 * HAIR + long / 2, 2, 3, long, "frame")
+        mount.centred(sx * (rig.arm_x + 0.5 + HAIR), py, pz + HAIR, 3, 4, 4, "brass")
+    mount.centred(0, rig.axis_y - 5.5, rig.back_z + 1 - HAIR, 2 * rig.yoke_x, 3, 2, "hazard")
     mount.centred(0, rig.axis_y, rig.back_z + 1, rig.side(9), rig.side(9), 2, "brass")
     return mount
 
@@ -1321,8 +1343,9 @@ def spinner(m, name, rig):
 
 
 def collar(bone, rig):
-    """A hazard-striped band round the back of the cone, 1.5 pixels wider than its first ring, so it shows from the front."""
-    slab(bone, rig.back_z, 2, 14 * rig.kr, "hazard", "iron", cy=rig.axis_y)
+    """A hazard-striped band round the back of the cone. On a Mole it is 1.5 pixels wider than the first ring, so it shows from the front;
+    where the pilot sits beside the drill it is as wide as the ring."""
+    slab(bone, rig.back_z, 2, rig.collar * rig.kr, "hazard", "iron", cy=rig.axis_y)
 
 
 def fluted_cutter(m, rig, sfx=""):
@@ -1392,8 +1415,10 @@ def tricone_cutter(m, rig, sfx=""):
     slab(head, hub_z, 3, 9.5 * rig.kr, "cone_dark", "cone_dark", cy=ay)
     steps = (9, 8, 6, 4, 3, 2)
     reach = 19 * rig.kz
-    for angle in (0, 120, 240):
+    for index, angle in enumerate((0, 120, 240)):
         a = math.radians(angle)
+        # The cones run into each other near the point, so each is set off by its own hair.
+        off = (index + 1) * HAIR
         base = (6 * rig.kr * math.sin(a), ay + 6 * rig.kr * math.cos(a), hub_z)
         end = (0.8 * rig.kr * math.sin(a), ay + 0.8 * rig.kr * math.cos(a), hub_z - reach)
         length = math.dist(base, end)
@@ -1403,7 +1428,7 @@ def tricone_cutter(m, rig, sfx=""):
         pace = length / len(steps)
         for n, step in enumerate(steps):
             side = max(2, round(step * rig.kr))
-            centre = tuple(b + u * (pace * (n + 0.5)) for b, u in zip(base, unit))
+            centre = tuple(b + u * (pace * (n + 0.5)) + off for b, u in zip(base, unit))
             last = n == len(steps) - 1
             head.centred(*centre, side, side, math.ceil(pace) + 1, "tip" if last else "cone_steel", (pitch, yaw, 0))
             if n % 2 == 0 and side >= 5:
@@ -1428,7 +1453,7 @@ def cluster_cutter(m, rig, sfx=""):
         for side, depth in ((6, 4), (4, 4), (3, 3)):
             side, depth = rig.side(side), rig.depth(depth)
             zs -= depth
-            ring.centred(cx, cy, zs + depth / 2, side, side, depth, "cone_dark")
+            ring.centred(cx, cy, zs + depth / 2 + HAIR, side, side, depth, "cone_dark")
         ring.centred(cx, cy, zs - 1, 2, 2, 2, "cone_tooth")
     zc = z
     for k, (radius, depth) in enumerate(((6.5, 4), (5.5, 4), (4.5, 4), (3.5, 4), (2.5, 4), (1.5, 3))):
@@ -1437,7 +1462,7 @@ def cluster_cutter(m, rig, sfx=""):
         slab(head, zc, depth, radius, "cone_steel", "cone_dark", cy=ay)
         if k < 4:
             teeth_ring(head, ay, zc, radius - 1, 6, (2, 2, 2), 30 * (k % 2))
-    head.centred(0, ay, zc, 2, 2, 2, "tip")
+    head.centred(HAIR, ay + HAIR, zc, 2, 2, 2, "tip")
 
 
 def fluted():
@@ -1496,9 +1521,10 @@ CUTTERS = {"tricone": tricone_cutter, "stacked": stacked_cutter, "fluted": flute
 # A Mole's yoke hinges for the longest cutter (tip at z -32), so the tricone and the stacked cutter lead the face a pixel less.
 MOLE_RIG = Rig(-32)
 # A Prospector's bore is 3 x 3 blocks, so its cones are wider (kr) and longer (kz) than the Mole's, each as far as it can go and still
-# be a cone that leads the bore face by at most a block: a cube's size is whole pixels, so the scale that fits differs by cutter.
-PROSPECTOR_RIG = Rig(-40, axis_y=20, back_z=-7, yoke_x=14)
-PROSPECTOR_SCALES = {"tricone": (1.2, 1.2), "stacked": (1.2, 1.2), "fluted": (1.1, 1.1), "cluster": (1.2, 1.2)}
+# be a cone that leads the bore face by at most a block: a cube's size is whole pixels, so the scale that fits differs by cutter. Its axis,
+# like the wider pods', is as low as the cones allow, so that the pilot looks over them.
+PROSPECTOR_RIG = Rig(-40, axis_y=16, back_z=-7, yoke_x=14, arm_x=10, collar=12.5)
+PROSPECTOR_SCALES = {"tricone": (1.2, 1.2), "stacked": (1.2, 1.2), "fluted": (1.15, 1.1), "cluster": (1.2, 1.2)}
 PROSPECTOR_BORE = 24
 PROSPECTOR_HEIGHT = 46.4
 
@@ -1532,7 +1558,7 @@ def mole_hull(m):
     for x0, x1 in ((-10, -8), (8, 10)):
         body.box(x0, CAB_FLOOR, -2 + dz, x1, MOLE_SILL, 10 + dz, "paint")
     body.box(-10, CAB_FLOOR, 10 + dz, 10, MOLE_SILL, 12 + dz, "paint")
-    body.box(-10.5, 12, -5.5 + dz, 10.5, 13, 12.5 + dz, "trim")
+    body.box(-10.5, 12 - HAIR, -5.5 + dz, 10.5, 13 - HAIR, 12.5 + dz, "trim")
     body.box(-6, 9, 12 + dz, 6, 18, 13 + dz, "grille")
     body.box(-8, 6, -3 + dz, 8, 7, 10 + dz, "iron")
     # The back wall, the seat back and the roof.
@@ -1542,16 +1568,16 @@ def mole_hull(m):
     body.box(-10.5, MOLE_ROOF - 1, -6.5 + dz, 10.5, MOLE_ROOF, 12.5 + dz, "trim")
     canopy = m.bone("canopy", "body")
     # Clear panes in a brass frame: the windscreen, and a window down each side.
-    canopy.box(-8, MOLE_SILL, -6 + dz, 8, MOLE_CEILING - 1, -5 + dz, "pane")
+    glaze(canopy, -8, MOLE_SILL, -6 + dz, 8, MOLE_CEILING - 1, -5 + dz)
     for x0, x1 in ((-10, -9), (9, 10)):
-        canopy.box(x0, MOLE_SILL, -2 + dz, x1, MOLE_CEILING - 1, 9 + dz, "pane")
+        glaze(canopy, x0, MOLE_SILL, -2 + dz, x1, MOLE_CEILING - 1, 10 + dz)
     for x0, x1 in ((-10.5, -8.5), (8.5, 10.5)):
         canopy.box(x0, MOLE_SILL, -6.5 + dz, x1, MOLE_CEILING - 1, -4.5 + dz, "brass")
         canopy.box(x0, MOLE_SILL, -3 + dz, x1, MOLE_CEILING - 1, -1 + dz, "brass")
         canopy.box(x0, MOLE_SILL, 9 + dz, x1, MOLE_CEILING - 1, 11 + dz, "brass")
-        canopy.box(x0, MOLE_SILL - 1, -6.5 + dz, x1, MOLE_SILL, 11.5 + dz, "brass")
+        canopy.box(x0, MOLE_SILL - 1 + HAIR, -6.5 + dz, x1, MOLE_SILL + HAIR, 11.5 + dz, "brass")
         canopy.box(x0, MOLE_CEILING - 1, -6.5 + dz, x1, MOLE_CEILING, 11.5 + dz, "brass")
-    canopy.box(-8.5, MOLE_SILL - 1, -6.5 + dz, 8.5, MOLE_SILL, -4.5 + dz, "brass")
+    canopy.box(-8.5, MOLE_SILL - 1 + HAIR, -6.5 + dz, 8.5, MOLE_SILL + HAIR, -4.5 + dz, "brass")
     canopy.box(-8.5, MOLE_CEILING - 1, -6.5 + dz, 8.5, MOLE_CEILING, -4.5 + dz, "brass")
     for x in (-4, 3):
         canopy.box(x, MOLE_SILL, -6.5 + dz, x + 1, MOLE_CEILING - 1, -5.5 + dz, "brass")
@@ -1597,6 +1623,12 @@ def mole():
     return m
 
 
+def glaze(canopy, x0, y0, z0, x1, y1, z1):
+    """A pane between a bar under it, whose top is at y0, and one over it, whose underside is at y1. It stands half a pixel into each: where
+    it only touched them its edge would flicker against theirs, seen through the glass."""
+    canopy.box(x0, y0 - 0.5, z0, x1, y1 + 0.5, z1, "pane")
+
+
 def seat_back(body, x, z, width):
     """A seat back behind the rider whose seat bone is at x and z, width pixels across, from the cab's floor to below the rider's head."""
     body.box(x - width / 2, CAB_FLOOR, z + 2, x + width / 2, CAB_FLOOR + 11, z + 4, "steel")
@@ -1640,16 +1672,16 @@ def prospector_body(m):
     body.box(-10, 25, 21, 10, 31, 22, "grille")
     canopy = m.bone("canopy", "body")
     # The windscreen faces front, split by a pillar between the two seats; each side has two windows, and a pillar stands between them.
-    canopy.box(-14, sill, -5, 14, deck - 1, -4, "pane")
+    glaze(canopy, -14 + HAIR, sill, -5, 14 + HAIR, deck - 1, -4)
     canopy.box(-14, deck - 1, -5.5, 14, deck, -3.5, "brass")
-    canopy.box(-14, sill - 1, -5.5, 14, sill, -3.5, "brass")
+    canopy.box(-14, sill - 1 + HAIR, -5.5, 14, sill + HAIR, -3.5, "brass")
     canopy.box(-0.5, sill, -5.5, 0.5, deck - 1, -4.5, "brass")
     for sx in (-1, 1):
         x0, x1 = (17, 18) if sx > 0 else (-18, -17)
-        for z0, z1 in ((0, 7), (11, 18)):
-            canopy.box(x0, sill, z0, x1, deck - 1, z1, "pane")
+        for z0, z1 in ((0, 8), (10, 18)):
+            glaze(canopy, x0, sill, z0, x1, deck - 1, z1)
         canopy.box(x0 - 0.5, deck - 1, -0.5, x1 + 0.5, deck, 18.5, "brass")
-        canopy.box(x0 - 0.5, sill - 1, -0.5, x1 + 0.5, sill, 18.5, "brass")
+        canopy.box(x0 - 0.5, sill - 1 + HAIR, -0.5, x1 + 0.5, sill + HAIR, 18.5, "brass")
         canopy.box(x0 - 0.5, sill, 7, x1 + 0.5, deck - 1, 11, "brass")
         canopy.box(x0 - 0.5, sill, -0.5, x1 + 0.5, deck - 1, 0.5, "brass")
         canopy.box(x0 - 0.5, sill, 17.5, x1 + 0.5, deck - 1, 18.5, "brass")
@@ -1670,9 +1702,9 @@ def prospector_body(m):
         tank.box(x0 + 0.5, 11, 3, x1 - 0.5, 15, 4, "brass")
     # Two stacks up the back wall, two aerials on the roof between them, and a propeller on a mast whose blades turn above them all.
     exhaust = m.bone("exhaust", "body")
-    exhaust.box(-12, 32, 17, -8, deck + 9, 21, "exhaust")
+    exhaust.box(-12, 32, 17 + HAIR, -8, deck + 9, 21 + HAIR, "exhaust")
     exhaust.box(-12.5, deck + 9, 16.5, -7.5, deck + 10, 21.5, "frame")
-    exhaust.box(8, 32, 17, 12, deck + 6, 21, "exhaust")
+    exhaust.box(8, 32, 17 + HAIR, 12, deck + 6, 21 + HAIR, "exhaust")
     exhaust.box(7.5, deck + 6, 16.5, 12.5, deck + 7, 21.5, "frame")
     for x in (-3, 2):
         exhaust.box(x, deck + 6, 19, x + 1, deck + 8, 20, "frame")
@@ -1694,7 +1726,7 @@ def prospector_body(m):
     winch.box(10, 12, 21, 12, 22, 23, "frame")
     winch.box(-10, 16.5, 20, 10, 19.5, 23, "tank")
     winch.centred(0, 18, 21.5, 20, 3, 3, "tank", (45, 0, 0))
-    winch.box(-0.5, 6, 22, 0.5, 17, 23, "steel")
+    winch.box(-0.5, 6, 22 + HAIR, 0.5, 17, 23 + HAIR, "steel")
     winch.box(-3, 3, 21, 3, 6, 24, "brass")
     track(m, "l", "body", 17, 23, -7, 22, 9, ((-2, 6), (6, 5), (13, 5), (19, 6)))
     track(m, "r", "body", -23, -17, -7, 22, 9, ((-2, 6), (6, 5), (13, 5), (19, 6)))
@@ -1719,15 +1751,16 @@ def prospector():
 # (art direction, section 3): a long low hull on five-wheeled treads, an armoured prow ahead of the cab that carries the drill's yoke, so
 # the drill leads the pod, an engine deck behind the cab with a tall stack and a short one, and one wide cab for three. The pilot sits on
 # the left, the navigator on the right and the operator between them, each a rider's shoulders apart (BADGER_SEATS, the pilot's first;
-# PodRegistry has the same numbers). Its cones are scaled to the wider bore, each as far as a cone and the one-block lead allow.
+# PodRegistry has the same numbers). Its cones are scaled to the wider bore, each as long as the one-block lead allows and as wide as leaves
+# the pilot a view of the bore over and beside them (tools/pod_sight.py).
 BADGER_BORE = 32
 BADGER_HEIGHT = 46.4
 BADGER_HALF = 26
 BADGER_SILL = 17
 BADGER_DECK = 33
 BADGER_SEATS = ((16, 14), (-16, 14), (0, 14))
-BADGER_RIG = Rig(-48, axis_y=22, back_z=-10, yoke_x=18)
-BADGER_SCALES = {"tricone": (1.5, 1.6), "stacked": (1.5, 1.6), "fluted": (1.4, 1.4), "cluster": (1.5, 1.5)}
+BADGER_RIG = Rig(-48, axis_y=19, back_z=-10, yoke_x=18, arm_x=10, collar=12.5)
+BADGER_SCALES = {"tricone": (1.4, 1.6), "stacked": (1.4, 1.6), "fluted": (1.3, 1.4), "cluster": (1.4, 1.5)}
 
 
 def wide_tub(body, half, front, back, sill):
@@ -1743,9 +1776,9 @@ def wide_tub(body, half, front, back, sill):
 
 def wide_windscreen(canopy, half, front, sill, deck):
     """The windscreen across three seats, a pillar between each two."""
-    canopy.box(-half + 2, sill, front - 1, half - 2, deck - 1, front, "pane")
+    glaze(canopy, -half + 2 + HAIR, sill, front - 1, half - 2 + HAIR, deck - 1, front)
     canopy.box(-half + 2, deck - 1, front - 1.5, half - 2, deck, front + 0.5, "brass")
-    canopy.box(-half + 2, sill - 1, front - 1.5, half - 2, sill, front + 0.5, "brass")
+    canopy.box(-half + 2, sill - 1 + HAIR, front - 1.5, half - 2, sill + HAIR, front + 0.5, "brass")
     for x in (-8.5, 7.5):
         canopy.box(x, sill, front - 1.5, x + 1, deck - 1, front - 0.5, "brass")
 
@@ -1755,7 +1788,8 @@ def arm_lamps(m, half, front):
     lamps = m.bone("lamps", "body")
     for sx in (-1, 1):
         # An arm bolted to the cab's front corner, and a post on its end that carries the lamp, outboard of the cone.
-        lamps.box(min(sx * half, sx * 29), 27, front + 1, max(sx * half, sx * 29), 29, front + 3, "frame")
+        near, far = sx * (half + HAIR), sx * (29 + HAIR)
+        lamps.box(min(near, far), 27, front + 1 - HAIR, max(near, far), 29, front + 3 - HAIR, "frame")
         lamps.box(sx * 28 - 1, 29, front + 1, sx * 28 + 1, 35, front + 3, "frame")
         caged_lamp(lamps, sx * 28, 38.5, front)
 
@@ -1785,10 +1819,10 @@ def badger_body(m):
     # Two windows a side, a pillar between them.
     for sx in (-1, 1):
         x0, x1 = (half, half + 1) if sx > 0 else (-half - 1, -half)
-        for z0, z1 in ((front + 4, front + 11), (front + 15, back - 3)):
-            canopy.box(x0, sill, z0, x1, deck - 1, z1, "pane")
+        for z0, z1 in ((front + 4, front + 12), (front + 14, back - 3)):
+            glaze(canopy, x0, sill, z0, x1, deck - 1, z1)
         canopy.box(x0 - 0.5, deck - 1, front + 3.5, x1 + 0.5, deck, back - 2.5, "brass")
-        canopy.box(x0 - 0.5, sill - 1, front + 3.5, x1 + 0.5, sill, back - 2.5, "brass")
+        canopy.box(x0 - 0.5, sill - 1 + HAIR, front + 3.5, x1 + 0.5, sill + HAIR, back - 2.5, "brass")
         canopy.box(x0 - 0.5, sill, front + 11, x1 + 0.5, deck - 1, front + 15, "brass")
         canopy.box(x0 - 0.5, sill, front + 3.5, x1 + 0.5, deck - 1, front + 4.5, "brass")
         canopy.box(x0 - 0.5, sill, back - 3.5, x1 + 0.5, deck - 1, back - 2.5, "brass")
@@ -1862,8 +1896,8 @@ HAULER_FRONT = -6
 HAULER_SILL = 17
 HAULER_DECK = 33
 HAULER_SEATS = ((16, 8), (-16, 8), (0, 8))
-HAULER_RIG = Rig(-48, axis_y=23, back_z=-15, yoke_x=17)
-HAULER_SCALES = {"tricone": (1.45, 1.35), "stacked": (1.35, 1.45), "fluted": (1.15, 1.15), "cluster": (1.35, 1.35)}
+HAULER_RIG = Rig(-48, axis_y=18, back_z=-15, yoke_x=17, arm_x=10, collar=12.5)
+HAULER_SCALES = {"tricone": (1.35, 1.35), "stacked": (1.35, 1.45), "fluted": (1.15, 1.15), "cluster": (1.35, 1.35)}
 
 
 def hauler_cab(m):
@@ -1875,7 +1909,7 @@ def hauler_cab(m):
     for x0, x1 in ((-half - 0.5, -half + 0.5), (half - 0.5, half + 0.5)):
         body.box(x0, 14, front + 5.5, x1, 15, back - 1.5, "trim")
     # The back wall, a seat back for each seat, and the deck that the hold rests on.
-    body.box(-half, sill, back - 2, half, deck, back, "paint")
+    body.box(-half, sill, back - 2 + HAIR, half, deck, back + HAIR, "paint")
     for x, z in HAULER_SEATS:
         seat_back(body, x, z, 8)
     body.box(-half - 1, deck, front - 1, half + 1, deck + 1, back - 2, "trim")
@@ -1885,9 +1919,9 @@ def hauler_cab(m):
     # One long window a side.
     for sx in (-1, 1):
         x0, x1 = (half, half + 1) if sx > 0 else (-half - 1, -half)
-        canopy.box(x0, sill, front + 4, x1, deck - 1, back - 4, "pane")
+        glaze(canopy, x0, sill, front + 4, x1, deck - 1, back - 4)
         canopy.box(x0 - 0.5, deck - 1, front + 3.5, x1 + 0.5, deck, back - 3.5, "brass")
-        canopy.box(x0 - 0.5, sill - 1, front + 3.5, x1 + 0.5, sill, back - 3.5, "brass")
+        canopy.box(x0 - 0.5, sill - 1 + HAIR, front + 3.5, x1 + 0.5, sill + HAIR, back - 3.5, "brass")
         # The corners of the cab, solid plate either side of the window.
         body.box(x0, sill, front, x1, deck, front + 3, "paint")
     for (x, z), seat in zip(HAULER_SEATS, ("seat_pilot", "seat_navigator", "seat_operator")):
@@ -1906,7 +1940,7 @@ def hauler_hold(m):
     for x, y0, y1, ribs in ((28, 14, 47, (20, 26)), (24, 37, 48, (2, 10))):
         for z in ribs:
             for x0, x1 in ((x, x + 1), (-x - 1, -x)):
-                hold.box(x0, y0, z, x1, y1, z + 2, "trim")
+                hold.box(x0, y0 + 2 * HAIR, z, x1, y1 + 2 * HAIR, z + 2, "trim")
     hold.box(-25, 49, -4, 25, 51, -2, "hazard")
     # The loading door across the back, and the engine's grille under it.
     hold.box(-22, 33, 30.5, 22, 45, 31.5, "iron")
@@ -1977,13 +2011,14 @@ def tug_body(m):
     for x0, x1 in ((-7, -6), (6, 7)):
         body.box(x0, CAB_FLOOR, -5, x1, MOLE_SILL, 10, "paint")
     body.box(-7, CAB_FLOOR, 10, 7, MOLE_SILL, 12, "paint")
-    body.box(-7.5, 12, -14.5, 7.5, 13, 14.5, "trim")
+    body.box(-7.5, 12 - HAIR, -14.5, 7.5, 13 - HAIR, 14.5, "trim")
     body.box(-7, 4, -15, 7, 6, -13, "iron")
     body.box(-6, 6, 14, 6, 11, 15, "grille")
     seat_back(body, 0, TUG_SEAT_Z, 8)
     canopy = m.bone("canopy", "body")
-    canopy.box(-6, MOLE_SILL, -8, 6, 24, -7, "pane")
-    canopy.box(-6.5, 24, -8.5, 6.5, 25, -6.5, "brass")
+    # The glass stands half a pixel into the posts, as it does into the dash and the bar.
+    glaze(canopy, -6.5, MOLE_SILL, -8 + HAIR, 6.5, 24, -7 + HAIR)
+    canopy.box(-6.5, 24 + HAIR, -8.5 + HAIR, 6.5, 25 + HAIR, -6.5 + HAIR, "brass")
     for x0, x1 in ((-7, -6), (6, 7)):
         canopy.box(x0, MOLE_SILL, -8.5, x1, 25, -6.5, "brass")
     m.bone("seat_pilot", "body", (0, SEAT_FEET, TUG_SEAT_Z))
@@ -1992,7 +2027,7 @@ def tug_body(m):
         frame.box(x0, MOLE_SILL, 11, x1, 27, 12, "frame")
     frame.box(-7, 27, 11, 7, 28, 12, "frame")
     lamps = m.bone("lamps", "body")
-    caged_lamp(lamps, 0, 9, -14)
+    caged_lamp(lamps, 0, 9, -14 + HAIR)
     winch = m.bone("winch", "body")
     winch.box(-5, MOLE_SILL, 12, 5, 21, 15, "tank")
     winch.box(-6, MOLE_SILL, 12, -5, 22, 16, "frame")
@@ -2002,7 +2037,7 @@ def tug_body(m):
     mast.box(-1, 28, 10.5, 1, 29, 12.5, "frame")
     hub = 29.5
     rotor = m.bone("rotor", "mast", (0, hub, 11.5))
-    rotor.box(-1, hub - 0.5, 10.5, 1, hub + 0.5, 12.5, "brass")
+    rotor.box(-1, hub - 0.5 + HAIR, 10.5, 1, hub + 0.5 + HAIR, 12.5, "brass")
     blade_l = m.bone("blade_l", "rotor", (1, hub, 11.5))
     blade_l.box(1, hub - 0.5, 11, 6, hub + 0.5, 12, "paint")
     blade_l.box(6, hub - 0.5, 11, 7, hub + 0.5, 12, "trim")
