@@ -15,19 +15,18 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 
 /** How far each charter has driven the Undertow down, and where it is awake (#922). */
 public final class UndertowData extends BossData {
-    public static final int VERSION = 1;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "undertow");
-    public static final Codec<UndertowData> CODEC = codec(VERSION, UndertowData::new);
+    public static final Codec<UndertowData> CODEC = codec(UndertowData::new);
     // Datafixer type: as for CharterData (ADR 0007).
     public static final SavedDataType<UndertowData> TYPE =
             new SavedDataType<>(ID, UndertowData::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     public UndertowData() {
-        super(ID, VERSION);
+        super(ID);
     }
 
     private UndertowData(Versioned<Saved> loaded) {
-        super(ID, VERSION, loaded);
+        super(ID, loaded);
     }
 
     /** The world's record. Never throws. */

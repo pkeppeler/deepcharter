@@ -25,6 +25,9 @@ import net.minecraft.world.level.saveddata.SavedData;
  * can be won, and is then forgotten. Each boss has a file of its own.
  */
 public abstract class BossData extends SavedData {
+    /** The version of what is saved, the same for every boss. */
+    public static final int VERSION = 1;
+
     /**
      * What one charter has done.
      *
@@ -77,12 +80,12 @@ public abstract class BossData extends SavedData {
     private final Live meanwhile = new Live();
 
     /** A world that has none yet. */
-    protected BossData(Identifier id, int version) {
-        this.state = SavedState.fresh(id, version, new Live());
+    protected BossData(Identifier id) {
+        this.state = SavedState.fresh(id, VERSION, new Live());
     }
 
-    protected BossData(Identifier id, int version, Versioned<Saved> loaded) {
-        this.state = SavedState.load(id, version, loaded, saved -> {
+    protected BossData(Identifier id, Versioned<Saved> loaded) {
+        this.state = SavedState.load(id, VERSION, loaded, saved -> {
             Live live = new Live();
             saved.charters().forEach(entry -> live.records().put(entry.charter(), entry.record()));
             live.awake().addAll(saved.awake());
@@ -90,9 +93,9 @@ public abstract class BossData extends SavedData {
         });
     }
 
-    /** The codec of a boss's file of {@code version}, which {@code make} makes its data of. */
-    protected static <D extends BossData> Codec<D> codec(int version, Function<Versioned<Saved>, D> make) {
-        return Versioned.codec(version, Saved.CODEC).xmap(make, BossData::versioned);
+    /** The codec of a boss's file, which {@code make} makes its data of. */
+    protected static <D extends BossData> Codec<D> codec(Function<Versioned<Saved>, D> make) {
+        return Versioned.codec(VERSION, Saved.CODEC).xmap(make, BossData::versioned);
     }
 
     private Versioned<Saved> versioned() {
