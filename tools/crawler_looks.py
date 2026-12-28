@@ -78,7 +78,7 @@ def tub(m, half, front, back, seats):
 
 def screen(canopy, half, front, deck, pillars, sill=SILL):
     """A windscreen from the sill to deck, with a pillar at each x of pillars."""
-    canopy.centred(0, (sill + deck - 1) / 2 + 0.05, front - 0.55, 2 * half - 2, deck - 1 - sill, 1, "pane")
+    canopy.centred(0.3, (sill + deck - 1) / 2 + pc.HAIR, front - 0.6, 2 * half - 2, deck - 1 - sill, 1, "pane")
     canopy.box(-half + 1, deck - 1, front - 1.5, half - 1, deck, front + 0.5, "brass")
     for x in pillars:
         canopy.box(x - 0.5, sill, front - 1.5, x + 0.5, deck - 1, front - 0.5, "brass")
@@ -88,7 +88,8 @@ def side_panes(canopy, half, deck, spans, sill=SILL):
     for sx in (-1, 1):
         x0, x1 = (half, half + 1) if sx > 0 else (-half - 1, -half)
         for z0, z1 in spans:
-            canopy.box(x0, sill, z0, x1, deck - 1, z1, "pane")
+            # A hair up and back, so that no edge of the glass ends in the plane of its frame.
+            canopy.box(x0, sill + pc.HAIR, z0 + pc.HAIR, x1, deck - 1 + pc.HAIR, z1 + pc.HAIR, "pane")
             canopy.box(x0 - 0.5, deck - 1, z0 - 1, x1 + 0.5, deck, z1 + 1, "brass")
             canopy.box(x0 - 0.5, sill, z0 - 1, x1 + 0.5, deck - 1, z0, "brass")
             canopy.box(x0 - 0.5, sill, z1, x1 + 0.5, deck - 1, z1 + 1, "brass")
@@ -106,15 +107,7 @@ def rotor(m, z, foot, hub, reach):
 
 
 def drills(m, rig=RIG, scales=None):
-    """The yoke and the four cutters. The yoke is pod_concepts.cone_mount's, with its pins, bar and hub a hair off the arms' planes."""
-    mount = pc.cone_mount(m, rig)
-    for cube in mount.cubes:
-        # Two faces in one plane flicker as the camera moves: from the pilot's seat the pins did.
-        if cube.material == "brass" and cube.size == (3, 4, 4):
-            shift = 0.25 if cube.origin[0] > 0 else -0.25
-            cube.origin = (cube.origin[0] + shift, cube.origin[1], cube.origin[2] + 0.25)
-        elif cube.material == "hazard":
-            cube.origin = (cube.origin[0], cube.origin[1], cube.origin[2] - 0.25)
+    pc.cone_mount(m, rig)
     for name, cutter in pc.CUTTERS.items():
         cutter(m, rig.scaled(*(scales or SCALES)[name]), "_" + name)
     return m
@@ -276,7 +269,7 @@ def raised_tub(m, half, front, back, seats):
         body.box(x - 4, floor, z + 2, x + 4, floor + 11, z + 4, "steel")
         m.bone(f"seat_{name}", "body", (x, pc.SEAT_FEET + LIFT, z))
     nose = m.bone("hull_nose", "body")
-    nose.centred(0, 14.2, front - 1.5, 33, 11, 4, "tile")
+    nose.centred(0, 14.4, front - 1.5, 33, 11, 4, "tile")
     for sx in (-1, 1):
         nose.centred(sx * 19, 23.7, 11.7, 3, 9, 38, "tile")
 
