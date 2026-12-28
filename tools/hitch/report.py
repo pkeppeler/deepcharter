@@ -45,10 +45,10 @@ class Run:
         self.folder = folder
         self.skips = skips
         self.ticks = [line.split("\t") for line in (folder / "ticks.tsv").read_text().splitlines()]
-        self.stacks: dict[int, list[tuple[int, str, str]]] = defaultdict(list)
+        self.stacks: dict[int, list[tuple[str, str]]] = defaultdict(list)
         for line in (folder / "stacks.tsv").read_text().splitlines():
-            tick, at, state, frames = line.split("\t")
-            self.stacks[int(tick)].append((int(at), state, frames))
+            tick, _at, state, frames = line.split("\t")
+            self.stacks[int(tick)].append((state, frames))
 
     def stretches(self):
         """(label, gap ms, pod moved, row before, row after) of each pilot over each pair of ticks in a row."""
@@ -115,10 +115,10 @@ def causes(run: Run, least: int) -> None:
               f"gc {gc}, process {busy:.1f} cores, {int(after[7]) - int(before[7]):+d} chunks")
         tops: Counter[str] = Counter()
         ours: Counter[str] = Counter()
-        for _, state, frames in run.stacks[tick]:
+        for state, frames in run.stacks[tick]:
             stack = frames.split(";")
             tops[state + " " + " < ".join(stack[:4])] += 1
-            mine = [f for f in stack if "!" in f and not f.startswith("HitchProbe")]
+            mine = [f for f in stack if "!" in f]
             ours[mine[0] if mine else "-"] += 1
         for name, counter in (("top", tops), ("ours", ours)):
             print(f"    {name}: " + "; ".join(f"{n}x {what}" for what, n in counter.most_common(4)))

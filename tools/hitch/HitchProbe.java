@@ -99,12 +99,14 @@ public final class HitchProbe implements ModInitializer {
     private volatile long lastEnd;
     private volatile Thread serverThread;
     private volatile boolean over;
-    private final List<Object[]> samples = new ArrayList<>();
+    private final List<Sample> samples = new ArrayList<>();
     private RandomAccessFile schedstat;
     private long started;
     private long tickStart;
     private boolean stageAsked;
     private boolean begun;
+
+    private record Sample(long at, Thread.State state, StackTraceElement[] frames) {}
 
     @Override
     public void onInitialize() {
@@ -182,21 +184,21 @@ public final class HitchProbe implements ModInitializer {
             line.append('\t').append(bot.report());
         }
         tickLines.add(line.toString());
-        List<Object[]> kept;
+        List<Sample> kept;
         synchronized (samples) {
             kept = gap >= KEEP_NANOS ? List.copyOf(samples) : List.of();
             samples.clear();
             lastEnd = now;
         }
-        for (Object[] sample : kept) {
+        for (Sample sample : kept) {
             StringBuilder stack = new StringBuilder()
                     .append(server.getTickCount())
                     .append('\t')
-                    .append((long) sample[0])
+                    .append(sample.at())
                     .append('\t')
-                    .append(sample[1]);
+                    .append(sample.state());
             stack.append('\t');
-            StackTraceElement[] frames = (StackTraceElement[]) sample[2];
+            StackTraceElement[] frames = sample.frames();
             for (int i = 0; i < frames.length; i++) {
                 String owner = frames[i].getClassName();
                 stack.append(i == 0 ? "" : ";")
@@ -226,7 +228,7 @@ public final class HitchProbe implements ModInitializer {
                 continue;
             }
             StackTraceElement[] frames = serverThread.getStackTrace();
-            Object[] sample = {now, serverThread.getState(), frames};
+            Sample sample = new Sample(now, serverThread.getState(), frames);
             synchronized (samples) {
                 if (lastEnd == end) {
                     samples.add(sample);
@@ -315,7 +317,6 @@ public final class HitchProbe implements ModInitializer {
         private int inPhase;
         private int trip;
         private Vec3 last = Vec3.ZERO;
-        private boolean moved;
         private Vec3 mark = Vec3.ZERO;
         private int stuck;
         private int turned;
@@ -325,11 +326,9 @@ public final class HitchProbe implements ModInitializer {
         private double boreX;
         private double boreZ;
         private double spurY;
-        private double homeX;
         private int blasts;
         private boolean tunnelled;
         private String afterBlast = "";
-        private double homeZ;
         private int leg;
         private final Set<String> told = new HashSet<>();
         private int crewWidth;
@@ -473,10 +472,7 @@ public final class HitchProbe implements ModInitializer {
                     if (inPhase > 40 + number * 60) {
                         install(ComponentTrack.BRACE, 1);
                         go("town_drive");
-                        put(
-                                dig.getX() + 0.5 + SIDES[number][0] * 7,
-                                dig.getY() + 1.1,
-                                dig.getZ() + 0.5 + SIDES[number][1] * 7);
+                        toYard(dig);
                     }
                 }
                 case "town_drive" -> {
@@ -627,10 +623,7 @@ public final class HitchProbe implements ModInitializer {
                     }
                     if (inPhase > 100) {
                         trip++;
-                        put(
-                                dig.getX() + 0.5 + SIDES[number][0] * 7,
-                                dig.getY() + 1.1,
-                                dig.getZ() + 0.5 + SIDES[number][1] * 7);
+                        toYard(dig);
                         go(trip % 2 == 1 && number < EXPLORERS ? "far_drive" : "town_drive");
                     }
                 }
@@ -660,6 +653,16 @@ public final class HitchProbe implements ModInitializer {
             }
         }
 
+        /** This pilot's own side of the dig ground, in the yard. */
+        private void toYard(BlockPos dig) {
+            put(dig.getX() + 0.5 + SIDES[number][0] * 7, dig.getY() + 1.1, dig.getZ() + 0.5 + SIDES[number][1] * 7);
+        }
+
+        /** How far the middle of a dug shaft or passage, as wide as the crew's widest bore, is from its origin block. */
+        private double middle() {
+            return crewWidth / 2.0 - (crewWidth - 1) / 2;
+        }
+
         private void install(ComponentTrack track, int tier) {
             Charters.readableCharterOf(server, player.getUUID()).ifPresent(charter -> {
                 if (PodComponents.registration(pod).isEmpty()) {
@@ -670,9 +673,6 @@ public final class HitchProbe implements ModInitializer {
         }
 
         private int shaftFoot(StartData.Started stage) {
-            if (stage == null) {
-                return Integer.MAX_VALUE / 2;
-            }
             return switch (stage.stage()) {
                         case LAYER_2, WRECK_FOUND -> CampaignBands.LAYER_1.minY();
                         case LAYER_3 -> CampaignBands.LAYER_2.minY();
@@ -695,9 +695,8 @@ public final class HitchProbe implements ModInitializer {
             tunnelled = false;
             face(number);
             if (stage != null && stage.shaft().isPresent()) {
-                double half = crewWidth / 2.0 - (crewWidth - 1) / 2;
-                shaftX = stage.shaft().get().getX() + half;
-                shaftZ = stage.shaft().get().getZ() + half;
+                shaftX = stage.shaft().get().getX() + middle();
+                shaftZ = stage.shaft().get().getZ() + middle();
                 target = shaftFoot(stage) - 24 - 14 * further() - 5 * number;
                 put(shaftX, stage.shaft().get().getY() + 1.2 + number * 4, shaftZ);
                 go("shaft_down");
@@ -717,9 +716,8 @@ public final class HitchProbe implements ModInitializer {
             StructureSite site = LayerStructures.prospector(server.overworld()).orElseThrow();
             BlockPos origin = site.origin();
             // The middle of the passage, which is as wide as the crew pod: StageShaft.passage.
-            double half = crewWidth / 2.0 - (crewWidth - 1) / 2;
-            double x = origin.getX() + half;
-            double z = origin.getZ() + half;
+            double x = origin.getX() + middle();
+            double z = origin.getZ() + middle();
             double[][] stops = site.alongZ()
                     ? new double[][] {{shaftX, z + 25}, {x, z + 25}, {x, z + 14}}
                     : new double[][] {{x + 25, shaftZ}, {x + 25, z}, {x + 14, z}};
@@ -790,29 +788,24 @@ public final class HitchProbe implements ModInitializer {
         private void climb(BlockPos dig) {
             // Back down the tunnel, then the rotor. The way back through a drilled tunnel is dug ground: nothing new
             // loads on it, so the pod is put at the shaft's foot when it is not there within its time.
-            if (inPhase == 1) {
-                homeX = boreX;
-                homeZ = boreZ;
-            }
             if (boreX != shaftX || boreZ != shaftZ) {
-                StartData.Started stage = StartData.get(server).started().orElseThrow();
                 if (pod.getY() >= spurY - 0.5 || (stuck > 100 && inPhase > 500)) {
                     // Along the spur, a few blocks of ground that is loaded already, to the shaft.
-                    boreX = homeX = shaftX;
-                    boreZ = homeZ = shaftZ;
+                    boreX = shaftX;
+                    boreZ = shaftZ;
                     put(shaftX, Math.max(spurY, pod.getY()) + 0.1, shaftZ);
                     stuck = 0;
                 }
             }
-            double dx = homeX - pod.getX();
-            double dz = homeZ - pod.getZ();
+            double dx = boreX - pod.getX();
+            double dz = boreZ - pod.getZ();
             if (Math.abs(dx) + Math.abs(dz) > 0.7 && inPhase < 20 * 25) {
                 face(number + (number % 2 == 0 ? 1 : -1));
                 hold("w+");
                 return;
             }
             if (Math.abs(dx) + Math.abs(dz) > 0.05) {
-                put(homeX, pod.getY(), homeZ);
+                put(boreX, pod.getY(), boreZ);
             }
             hold("^");
             if (pod.getY() > dig.getY() + 2) {
@@ -856,7 +849,7 @@ public final class HitchProbe implements ModInitializer {
         String report() {
             Vec3 at = pod == null ? player.position() : pod.position();
             Vec3 speed = pod == null ? Vec3.ZERO : pod.getDeltaMovement();
-            moved = pod != null && at.distanceToSqr(last) > 1e-6 && at.distanceToSqr(last) < 25;
+            boolean moved = pod != null && at.distanceToSqr(last) > 1e-6 && at.distanceToSqr(last) < 25;
             last = at;
             String label = phase.equals("climb") && at.y > 20 ? "climb_top" : phase;
             return String.format(
