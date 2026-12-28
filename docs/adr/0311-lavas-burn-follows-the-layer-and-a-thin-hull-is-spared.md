@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# Lava's burn follows the layer, and a thin hull is spared
+# Lava's burn follows the layer, a thin hull is spared, and scoria is hot to bore
 
 [#2717](https://github.com/pkeppeler/deepcharter/issues/2717). Lava took 10 hull a second from a pod at every depth. A tier 5 Hauler has 3,410 hull, so in layer 6, the layer of lava, it could have stood in a river for nearly six minutes. SPEC says that the radiator becomes vital here.
 
@@ -11,7 +11,9 @@ status: accepted
 - **A table, one entry for each layer** (`LayerTuning.lavaTimes`): 1 for layers 1 to 5, 14 for layer 6. So lava there takes 140 hull a second before a radiator.
 - **No hull goes from full to nothing in under 5 seconds** (`lavaLeastSeconds`), before a radiator. The rescue tug has 100 hull, and at the full rate it would be gone in 0.7 s, before its pilot could turn.
 - **A heat shield's brick buys the same seconds at any depth.** It soaks as many times the hull as the lava burns.
-- **What the crew is told.** Once, in the Switchboard, over the last crust: how many times as fast the lava eats a hull, that a radiator slows it, how much heat the ground asks of a suit, and that the Company Store sells heat tracks. The upgrade terminal says it of the radiator to any pod that can get there. Scoria's spec sheet says it of the rock.
+- **Scoria is hard, as hornfels is** ([ADR 0289](0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)): a drill under tier 5 cuts it seven times as slowly, and never refuses it. A blast opens one slab.
+- **Scoria is hot to bore** (`HotRock`). Each slab of it costs the pod hull, by the tier of its radiator: 110 with none, then 106, 102, 96, 80 and 20. So the first four help a little, and the fifth is the part for this rock. No slab costs over a tenth of a whole hull before a radiator. A pod that flies, stands or is parked pays nothing.
+- **What the crew is told.** Once, in the Switchboard, over the last crust, in two lines: the rock below is hot to bore, lava burns so many times as fast, and a better radiator cuts both; and how much heat the ground asks of a suit, which the Company Store sells tracks for. The first hot slab says it again, once to each of the crew, and the bar names the cost and the fix every ten seconds while a pilot bores. The radiator's page at the upgrade terminal says it to any pod that can get there.
 - **The ground asks heat 3.** Slag brick and the Company's kit hold it, so an outpost can stand there.
 - **On foot, the 60 seconds that every layer leaves a person in a dry pocket are read for a suit with heat tier 2 from layer 6 down.** Layers 1 to 5 keep the stock suit's.
 
@@ -24,6 +26,25 @@ status: accepted
 | Rescue tug | 100 | 5 | none fits | none fits |
 
 Modelled from the tuning. `DeepLavaTest` measures the rate on a parked Hauler, on a tug and on a pod with a shield, and holds the smallest pod that works there to 8 seconds.
+
+## Why the rock is hot
+
+Lava alone kept nobody in layer 5. In the balance model a pod that was ready for layer 5 (350 minutes) was ready for layer 6 on the same day: by then a pod has coolant, a liner and a heat shield, and they keep all of a bore's lava off, at 14 times the burn or at 26. What the model says of each step, for one player:
+
+| Layer 6 | Ready after | Giving up a wreck there |
+|---|---|---|
+| scoria as any other rock | 350 min | 13.7 min |
+| hard, as hornfels | 380 | 13.7 |
+| and hot, by the radiator's usual share, 160 a slab | 410 | 17.0 |
+| **and hot, by its own table** | **410** | **14.6** |
+
+The usual share (0.4 of the cost with radiator 4, 0.2 with radiator 5) had to start at 160 a slab to be felt behind radiator 4, and that is more than a pod with none can earn a living at.
+
+## Rejected
+
+- **A crust that refuses a drill under tier 5.** SPEC section 3 says that any drill gets through a crust, slowly and painfully.
+- **Heat on a pod that stands in the layer.** A parked pod would be a wreck by the time its crew came back for it.
+- **More lava in the rock.** Ten times as much changes nothing for a pod with coolant and a liner.
 
 ## Consequences
 

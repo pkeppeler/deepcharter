@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.ChargeSite;
 import io.github.pkeppeler.deepcharter.pod.HardRock;
 import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -177,6 +178,12 @@ public class HardRockTest {
         bore(helper, 6, PodRegistry.HAULER, HardRockTuning.DEFAULT.drillTier(), LayerBlocks.HORNFELS, false);
     }
 
+    /** Scoria is hot: each slab of it costs the hull, and each of the crew reads why once (#2717, ADR 0311). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void eachSlabOfScoriaCostsHullAndSaysSo(GameTestHelper helper) {
+        bore(helper, 8, PodRegistry.HAULER, HardRockTuning.DEFAULT.drillTier(), LayerBlocks.SCORIA, false);
+    }
+
     /**
      * Two rows down in {@code type} with a drill of tier {@code drill} and a crew of two aboard: the time of the
      * second, and what each of them was told.
@@ -204,6 +211,7 @@ public class HardRockTest {
                 PodComponents.install(
                         pod[0], ComponentItems.mint(level.getServer(), ComponentTrack.DRILL, drill, charter));
             }
+            pod[0].setHull(pod[0].maxHull());
             level.addFreshEntity(pod[0]);
             expect(
                     helper,
@@ -239,7 +247,15 @@ public class HardRockTest {
                     .filter(line -> is(line, BAR))
                     .count();
             expect(helper, bar == (hard ? 1 : 0), "two slabs, and the bar said %s", pilot.actionBarMessages());
+            boolean hot = HotRock.is(rock.defaultBlockState());
+            float lost = pod[0].maxHull() - pod[0].hull();
+            float due = 2 * HotRock.hullPerSlab(pod[0], rock.defaultBlockState());
+            expect(helper, Math.abs(lost - due) < 0.01f, "two slabs of %s cost %s hull, not %s", rock, lost, due);
             for (MockPlayer player : List.of(pilot, mate)) {
+                long why = player.chatMessages().stream()
+                        .filter(line -> is(line, "deepcharter.pod.drill.hot_rock_first"))
+                        .count();
+                expect(helper, why == (hot ? 1 : 0), "one of the crew was told %s times that it is hot", why);
                 long told = player.chatMessages().stream()
                         .filter(line -> is(line, FIRST))
                         .count();

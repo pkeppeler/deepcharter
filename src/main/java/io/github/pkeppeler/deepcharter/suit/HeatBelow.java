@@ -16,9 +16,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Tells each player once, in the floor zone of layer 5, how hot it is under the breach (#2717, ADR 0311): how much
- * faster lava eats a hull there, and how much heat the ground asks of a suit. They stand over the last crust then, and
- * can still turn round.
+ * Tells each player once, in the floor zone of layer 5, how hot it is under the breach (#2717, ADR 0311): what the
+ * rock and the lava there do to a hull, and how much heat the ground asks of a suit. They stand over the last crust
+ * then, and can still turn round.
  */
 public final class HeatBelow {
     // test-seam: a test clears the mark to be told again
@@ -42,17 +42,19 @@ public final class HeatBelow {
         for (ServerPlayer player : level.players()) {
             if (isOverIt(level, player) && ReadMarks.isReadable(player) && !ReadMarks.isRead(player, TOLD_MARK)) {
                 ReadMarks.mark(player, TOLD_MARK);
-                player.sendSystemMessage(line());
+                player.sendSystemMessage(Component.translatable(
+                        "deepcharter.suit.heat_below.pod",
+                        Math.round(LayerTuning.DEFAULT.lavaTimes(LAYER, Float.MAX_VALUE))));
+                player.sendSystemMessage(Component.translatable("deepcharter.suit.heat_below.suit", heat()));
             }
         }
     }
 
-    private static Component line() {
-        int heat = DepthRatings.forLayer(LAYER)
+    /** What the ground of the hot layer asks of a suit. */
+    private static int heat() {
+        return DepthRatings.forLayer(LAYER)
                 .map(row -> row.of(RatingAxis.HEAT))
                 .orElseThrow(() -> new IllegalStateException("layer " + LAYER + " is built and asks nothing"));
-        return Component.translatable(
-                "deepcharter.suit.heat_below", Math.round(LayerTuning.DEFAULT.lavaTimes(LAYER, Float.MAX_VALUE)), heat);
     }
 
     private static boolean isOverIt(ServerLevel level, ServerPlayer player) {

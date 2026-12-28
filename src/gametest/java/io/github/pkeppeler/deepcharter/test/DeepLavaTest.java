@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
+import io.github.pkeppeler.deepcharter.pod.HotRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
@@ -36,6 +38,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -48,7 +51,7 @@ public class DeepLavaTest {
     private static final int Z = 33400;
     private static final int BURN_TICKS = 40;
     private static final int DEEP = CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_6) + 1;
-    private static final String TOLD = "deepcharter.suit.heat_below";
+    private static final String TOLD = "deepcharter.suit.heat_below.";
 
     /** The least a pod that works in layer 6 has in its lava, from a full hull, with no radiator. */
     private static final float LEAST_SECONDS = 8f;
@@ -160,6 +163,34 @@ public class DeepLavaTest {
                         "a wreck in layer 6's lava is gone or burns"));
     }
 
+    /** A radiator cuts what a slab of scoria costs, a thin hull is spared, and no other rock costs any. */
+    @GameTest
+    public void aBetterRadiatorCutsWhatHotRockCosts(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HotRockTuning tuning = HotRockTuning.DEFAULT;
+        BlockState scoria = LayerBlocks.SCORIA.defaultBlockState();
+        MockPlayer owner = MockPlayers.join(helper, "hot-rock-owner");
+        PodEntity bare = TestEntities.create(PodRegistry.HAULER, level);
+        expect(
+                helper,
+                Math.abs(HotRock.hullPerSlab(bare, scoria) - bare.maxHull() * tuning.mostShare()) < 1e-3f,
+                "a stock hull of %s pays %s",
+                bare.maxHull(),
+                HotRock.hullPerSlab(bare, scoria));
+        expect(helper, HotRock.hullPerSlab(bare, LayerBlocks.HORNFELS.defaultBlockState()) == 0f, "hornfels is hot");
+        PodEntity thick = TestEntities.create(PodRegistry.HAULER, level);
+        ScannerPods.fit(level.getServer(), owner.player(), thick, ComponentTrack.HULL, 5);
+        float before = HotRock.hullPerSlab(thick, scoria);
+        expect(helper, before == tuning.hullPerSlab().getFirst(), "a tier 5 hull pays %s", before);
+        for (int tier = 1; tier <= 5; tier++) {
+            ScannerPods.fit(level.getServer(), owner.player(), thick, ComponentTrack.RADIATOR, tier);
+            float now = HotRock.hullPerSlab(thick, scoria);
+            expect(helper, now < before, "radiator %s pays %s, the one under it %s", tier, now, before);
+            before = now;
+        }
+        helper.succeed();
+    }
+
     /** Over the last crust above layer 6 a crew is told once how hot it is below, and nobody higher up is. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aCrewIsToldOnceOverTheBreachHowHotItIsBelow(GameTestHelper helper) {
@@ -180,7 +211,7 @@ public class DeepLavaTest {
                     })
                     .thenIdle(65)
                     .thenExecute(() ->
-                            expect(helper, told(person) == 1, "told %s times over the breach, not once", told(person)))
+                            expect(helper, told(person) == 2, "told %s lines over the breach, not two", told(person)))
                     .thenSucceed();
         });
     }
@@ -188,7 +219,7 @@ public class DeepLavaTest {
     private static long told(MockPlayer person) {
         return person.chatMessages().stream()
                 .filter(message -> message.getContents() instanceof TranslatableContents contents
-                        && contents.getKey().equals(TOLD))
+                        && contents.getKey().startsWith(TOLD))
                 .count();
     }
 

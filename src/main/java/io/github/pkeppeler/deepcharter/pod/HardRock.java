@@ -20,8 +20,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * The rock of layers 5 and 6, hornfels and scoria, asks for a better drill (#2563, #2717, ADR 0289): one under {@link HardRockTuning#drillTier}
- * cuts it {@link HardRockTuning#slower} times as slowly, and never refuses it. No blast goes through it either: a
+ * The rock of layers 5 and 6, hornfels and scoria, asks for a better drill (#2563, #2717, ADR 0289): one under {@link
+ * HardRockTuning#drillTier} cuts it {@link HardRockTuning#slower} times as slowly, and never refuses it. No blast goes through it either: a
  * charge of any kind opens one slab of it. The one place both rules are written. The rock alone is hard: ore, crystal
  * and Densestone in it are as they are anywhere, though a slab takes as long as its hardest block.
  */
@@ -71,8 +71,8 @@ public final class HardRock {
     }
 
     /**
-     * Tick {@code ticks} of a slab under a drill that is too weak for the {@code rock} in it: sparks, and the cause and the ways on in
-     * words.
+     * Tick {@code ticks} of a slab under a drill that is too weak for the {@code rock} in it: sparks, and the cause
+     * and the ways on in words.
      */
     static void grind(PodEntity pod, ServerLevel level, Direction direction, int ticks, BlockState rock) {
         if (pod.tickCount % SPARK_TICKS == 0) {

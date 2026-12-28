@@ -1,18 +1,38 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import java.util.List;
+
 /**
  * Tunables for rock that is hot to cut ({@link HotRock}, ADR 0311), read as {@code HotRockTuning.DEFAULT.thing()}.
  *
- * @param hullPerSlab hull that a slab of it costs the pod that bores it, before a radiator
+ * @param hullPerSlab hull that a slab of it costs the pod that bores it, by the tier of its radiator, 0 for none first
+ * @param mostShare   the most of a whole hull that a slab costs a pod with no radiator, so a thin one is not gone at
+ *                    the first cuts; a radiator cuts that by as much as it cuts the rest
  * @param tellTicks   ticks between two lines on the bar that say so while a pilot goes on boring
  */
-public record HotRockTuning(float hullPerSlab, int tellTicks) {
-    public static final HotRockTuning DEFAULT = new HotRockTuning(120f, 200);
+public record HotRockTuning(List<Float> hullPerSlab, float mostShare, int tellTicks) {
+    /** Hull a slab, by the radiator's tier. Up to tier 4 it helps a little: the part for this rock is the fifth. */
+    private static final List<Float> BY_RADIATOR = List.of(110f, 106f, 102f, 96f, 80f, 20f);
+
+    public static final HotRockTuning DEFAULT = new HotRockTuning(BY_RADIATOR, 0.1f, 200);
 
     public HotRockTuning {
-        if (!(hullPerSlab >= 0f) || tellTicks < 1) {
-            throw new IllegalArgumentException("hot rock costs no less than no hull, and is told of now and then, got "
-                    + hullPerSlab + " and " + tellTicks);
+        hullPerSlab = List.copyOf(hullPerSlab);
+        for (int tier = 0; tier < hullPerSlab.size(); tier++) {
+            if (!(hullPerSlab.get(tier) > 0f) || (tier > 0 && hullPerSlab.get(tier) > hullPerSlab.get(tier - 1))) {
+                throw new IllegalArgumentException("a better radiator pays no more for hot rock, got " + hullPerSlab);
+            }
         }
+        if (hullPerSlab.isEmpty() || !(mostShare > 0f && mostShare < 1f) || tellTicks < 1) {
+            throw new IllegalArgumentException(
+                    "hot rock costs a share of the hull at most, and is told of now and then");
+        }
+    }
+
+    /** What a slab costs a hull of {@code maxHull} points behind a radiator of {@code tier}. */
+    public float cost(int tier, float maxHull) {
+        float bare = hullPerSlab.getFirst();
+        float kept = hullPerSlab.get(Math.clamp(tier, 0, hullPerSlab.size() - 1)) / bare;
+        return Math.min(bare, maxHull * mostShare) * kept;
     }
 }
