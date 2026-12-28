@@ -156,7 +156,8 @@ public class DeepLavaTest {
     }
 
     /**
-     * A Hauler's wreck in the middle of a river, which is a block deep, can still be fetched: from brick laid out to it a person
+     * A Hauler's wreck in the middle of a river, which is a block deep, can still be fetched: from brick laid out to
+     * it a person
      * hooks it to a rescue tug that waits on the bank, and the tug lifts it out and never touches the lava.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)

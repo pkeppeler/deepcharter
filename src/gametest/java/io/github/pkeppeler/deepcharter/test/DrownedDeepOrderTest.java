@@ -44,6 +44,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.material.Fluids;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -66,6 +67,9 @@ public class DrownedDeepOrderTest {
 
     /** Chunks where hazards of layer 6 lie beside the beds of a neighbour's rivers. */
     private static final ChunkPos RIVERS = new ChunkPos(898, 8800);
+
+    /** Chunks with rivers for the old ground's test: decorated chunks stay so, and each test needs its own. */
+    private static final ChunkPos BORDER = new ChunkPos(898, 8900);
 
     /** With this in the environment, {@link #wideGround} runs: some minutes, by hand after a change to a layer. */
     private static final String WIDE_RUN = "DEEPCHARTER_ORDER_WIDE";
@@ -124,8 +128,9 @@ public class DrownedDeepOrderTest {
      */
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
     public void oldGroundBesideNewGetsNoRiverInWhateverOrder(GameTestHelper helper) {
-        List<ChunkPos> order = block(RIVERS, WIDE, DEEP);
-        Predicate<ChunkPos> old = pos -> pos.x() < RIVERS.x() + 2;
+        List<ChunkPos> order = block(BORDER, WIDE, DEEP);
+        // Every second one, so that each has new ground on its four sides.
+        Predicate<ChunkPos> old = pos -> (pos.x() + pos.z()) % 2 == 0;
         Map<ChunkPos, ChunkAccess> made = expectOneWorld(helper, order, new HashSet<>(), old);
         int rivers = 0;
         for (ChunkPos pos : order) {
@@ -145,7 +150,10 @@ public class DrownedDeepOrderTest {
         helper.succeed();
     }
 
-    /** And round Checkpoint's hall, whose shell closes the tubes it cuts. */
+    /**
+     * And round Checkpoint's hall, whose shell closes the tubes it cuts. It is whole there, its sign over the gate, and
+     * the lava of its floor channel has nowhere to flow.
+     */
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
     public void checkpointIsTheSameInWhateverOrder(GameTestHelper helper) {
         BlockPos middle = CheckpointSites.middle(
@@ -154,12 +162,34 @@ public class DrownedDeepOrderTest {
         List<ChunkPos> hall = Checkpoint.chunks(middle);
         ChunkPos low = hall.getFirst();
         ChunkPos high = hall.getLast();
-        Set<Block> seen = new HashSet<>();
-        expectOneWorld(
-                helper,
-                block(new ChunkPos(low.x() - 1, low.z() - 1), high.x() - low.x() + 3, high.z() - low.z() + 3),
-                seen);
-        expect(helper, seen.contains(ColonyKit.ENAMEL_SIGN), "the chunks hold no hall");
+        List<ChunkPos> order =
+                block(new ChunkPos(low.x() - 1, low.z() - 1), high.x() - low.x() + 3, high.z() - low.z() + 3);
+        Map<ChunkPos, ChunkAccess> chunks = expectOneWorld(helper, order, new HashSet<>());
+        int tiles = 0;
+        int channel = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(
+                middle.offset(-Checkpoint.HALF_LENGTH, -6, -Checkpoint.HALF_WIDTH),
+                middle.offset(Checkpoint.HALF_LENGTH, Checkpoint.HEIGHT, Checkpoint.HALF_WIDTH))) {
+            tiles += at(chunks, pos).getBlockState(pos).is(ColonyKit.ENAMEL_SIGN) ? 1 : 0;
+            if (!at(chunks, pos).getFluidState(pos).isSource()) {
+                continue;
+            }
+            channel++;
+            for (Direction way : Direction.values()) {
+                BlockPos beside = pos.relative(way);
+                expect(
+                        helper,
+                        way == Direction.UP
+                                || !at(chunks, beside).getFluidState(beside).isEmpty()
+                                || !at(chunks, beside).getBlockState(beside).canBeReplaced(Fluids.LAVA),
+                        "the lava at %s could flow %s",
+                        pos,
+                        way);
+            }
+        }
+        expect(helper, tiles == 11, "the hall at %s has %s tiles of its sign", middle, tiles);
+        expect(helper, channel == 17 * 3 * 8, "the hall's channel has %s blocks of lava", channel);
+        expect(helper, at(chunks, middle).getBlockState(middle).isAir(), "the hall at %s is not open", middle);
         helper.succeed();
     }
 

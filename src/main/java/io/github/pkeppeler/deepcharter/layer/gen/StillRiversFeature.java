@@ -113,7 +113,8 @@ public record StillRiversFeature(
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         ChunkAccess chunk = level.getChunk(origin);
         // The game runs the features of the biomes round a chunk in it too, so old ground beside new gets here.
-        if (Dams.isOld(level, chunk.getPos().x(), chunk.getPos().z(), rivers.getFirst().surface())) {
+        if (Dams.isOld(
+                level, chunk.getPos().x(), chunk.getPos().z(), rivers.getFirst().surface())) {
             return false;
         }
         ChunkWrites writes = new ChunkWrites(chunk);

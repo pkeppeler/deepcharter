@@ -283,16 +283,18 @@ public final class Snapshot {
     }
 
     /**
-     * How much later the last pod of a crew is ready for the last layer when a ready pod shares nothing: a yes or no
+     * How much longer a crew waits for its last pod before the last layer when a ready pod shares nothing: a yes or no
      * that a third more or less does not change, and that one player alone never meets.
      */
     private double withoutSharing() {
+        Climb selfish = ProgressionModel.climb(CREW, Pilot.TYPICAL.sharingNothing(), Shopper.EVERYTHING);
+        return waitForTheLast(selfish) / waitForTheLast(crew) - 1;
+    }
+
+    private static double waitForTheLast(Climb climb) {
         int layer = CampaignBands.lastLayer();
-        return ProgressionModel.climb(CREW, Pilot.TYPICAL.sharingNothing(), Shopper.EVERYTHING)
-                                .readyFor(layer, CREW - 1)
-                                .orElseThrow()
-                        / crew.readyFor(layer, CREW - 1).orElseThrow()
-                - 1;
+        return climb.readyFor(layer, CREW - 1).orElseThrow()
+                - climb.readyFor(layer, 0).orElseThrow();
     }
 
     /** The minutes, as the snapshot rounds them, at which the first pilot of {@code climb} buys each thing. */

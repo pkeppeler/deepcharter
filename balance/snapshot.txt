@@ -398,4 +398,4 @@ assumption ready_wreck: 0.05
 assumption mends_from_layer: 2
 assumption mends_by: 0.05
 assumption bay_waits_from: 5
-assumption ready_shares: 1
+assumption ready_shares: 1, worth measuring

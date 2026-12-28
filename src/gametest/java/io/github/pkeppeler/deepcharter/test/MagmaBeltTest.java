@@ -2,8 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
-import io.github.pkeppeler.deepcharter.layer.Checkpoint;
-import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -16,7 +14,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import org.slf4j.Logger;
@@ -32,41 +29,6 @@ public class MagmaBeltTest {
     private static final int CHUNKS = 6;
 
     private static final int CORNER = 2200;
-
-    /** The lava of the hall's floor channel lies as still as the rivers. */
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
-    public void checkpointsLavaHasNowhereToFlow(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos middle = CheckpointSites.middle(level).orElseThrow();
-        List<ChunkPos> hall = Checkpoint.chunks(middle);
-        ChunkPos low = hall.getFirst();
-        ChunkPos high = hall.getLast();
-        List<FarChunks.At> chunks = FarChunks.rect(level, low.x() - 1, low.z() - 1, high.x() + 1, high.z() + 1);
-        FarChunks.whenBlocksLoaded(helper, chunks, () -> {
-            LayerChain.Band band = TestLayers.band(level, LAYER);
-            for (BlockPos pos : BlockPos.betweenClosed(
-                    low.getMinBlockX(),
-                    band.minY(),
-                    low.getMinBlockZ(),
-                    high.getMaxBlockX(),
-                    band.maxY(),
-                    high.getMaxBlockZ())) {
-                if (level.getFluidState(pos).is(Fluids.LAVA)) {
-                    expect(helper, looseFaces(level, pos) == 0, "the lava at %s could flow", pos);
-                    expect(
-                            helper,
-                            !level.getFluidTicks().hasScheduledTick(pos, Fluids.LAVA),
-                            "the lava at %s waits to flow",
-                            pos);
-                }
-            }
-            long channel = BlockPos.betweenClosedStream(middle.offset(-20, -6, 5), middle.offset(-4, -4, 12))
-                    .filter(pos -> level.getFluidState(pos).isSource())
-                    .count();
-            expect(helper, channel == 17 * 3 * 8, "the hall's channel has %s blocks of lava", channel);
-            helper.succeed();
-        });
-    }
 
     /** Sides and the underside of the lava at {@code pos} that it could run into. */
     private static int looseFaces(ServerLevel level, BlockPos pos) {
