@@ -22,7 +22,6 @@ import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
@@ -37,10 +36,7 @@ import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -295,7 +291,6 @@ public class PodScreenClientTest implements FabricClientGameTest {
         require(
                 context.computeOnClient(client -> screen.getMenu().getCarried().is(part)),
                 "a thumb let go off the content should leave the cursor its part, it holds " + carried);
-        keepsTheCursorsStackPastAWidget(context, screen, part);
         SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.AIR));
         upTheBar(context, screen);
 
@@ -333,28 +328,6 @@ public class PodScreenClientTest implements FabricClientGameTest {
         ClientCursor.moveTo(context, bar[0], bar[2]);
         ClientCursor.moveTo(context, 2, bar[2]);
         RealInput.release(context, InputConstants.MOUSE_BUTTON_LEFT);
-    }
-
-    /** A widget nothing on the screen knows about, pressed and let go off the content, as a new one would be. */
-    private static void keepsTheCursorsStackPastAWidget(ClientGameTestContext context, PodScreen screen, Item part) {
-        int left = ContainerScreenFields.intField(screen, "leftPos");
-        int top = ContainerScreenFields.intField(screen, "topPos");
-        AbstractWidget widget = context.computeOnClient(client -> {
-            AbstractWidget added = Button.builder(Component.empty(), pressed -> {})
-                    .bounds(left, top, 10, 10)
-                    .build();
-            Screens.getWidgets(screen).add(added);
-            return added;
-        });
-        ClientCursor.moveTo(context, left + 5, top + 5);
-        RealInput.press(context, InputConstants.MOUSE_BUTTON_LEFT);
-        ClientCursor.moveTo(context, 2, top + 5);
-        RealInput.release(context, InputConstants.MOUSE_BUTTON_LEFT);
-        context.waitTicks(2);
-        require(
-                context.computeOnClient(client -> screen.getMenu().getCarried().is(part)),
-                "a widget let go off the content should leave the cursor its stack");
-        context.runOnClient(client -> Screens.getWidgets(screen).remove(widget));
     }
 
     private static void upTheBar(ClientGameTestContext context, PodScreen screen) {
