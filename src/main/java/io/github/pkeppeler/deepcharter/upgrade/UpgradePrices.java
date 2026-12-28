@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /** What each part the upgrade terminal sells costs a charter. */
 public final class UpgradePrices {
@@ -47,6 +48,13 @@ public final class UpgradePrices {
     /** What the terminal takes off for a part of {@code tier} that is traded in, 0 for none. */
     public static long tradeIn(ComponentTrack track, int tier) {
         return UpgradeTuning.DEFAULT.tradeInCredit(track, tier);
+    }
+
+    /** What it costs to go from a drill of tier {@code held}, 0 for none, to one of {@code tier}, a tier at a time. */
+    public static long drillUpTo(int held, int tier) {
+        return IntStream.rangeClosed(held + 1, tier)
+                .mapToLong(each -> part(ComponentTrack.DRILL, each).dollars())
+                .sum();
     }
 
     /** What a part of {@code tier} costs with nothing traded in. */

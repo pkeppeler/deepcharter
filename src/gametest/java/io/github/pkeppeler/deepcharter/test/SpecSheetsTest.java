@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
@@ -38,6 +39,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
@@ -784,6 +786,9 @@ public class SpecSheetsTest {
                                 PodStrongbox.readable(pod).orElseThrow().slots().size()));
                     // The listener fitted earlier in this loop stays: the sensor's figure is how far it hears.
                     case FOSSIL_SENSOR -> List.of(Integer.toString(PodListening.range(pod)));
+                    case DAMPED_HEAD ->
+                        List.of(figure((float) ListenerTuning.DEFAULT.ringing().damped()));
+                    case SONAR_BURST -> List.of(Integer.toString(SonarBurstTuning.DEFAULT.stunBlocks()));
                     case RETURN_GAUGE ->
                         List.of(figure(
                                 fitted >= 2 ? FuelTuning.DEFAULT.returnGauge().chimeHeadroom() * 100f : 0f));

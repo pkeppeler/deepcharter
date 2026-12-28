@@ -215,7 +215,7 @@ A crate is worth opening before any scanner: a slip works at every tier.
 - **Layer 1, a perk:** the charter's scanners glint at finds from tier 1, and look for them twice as far (`FindSetTuning.perkRangeFactor`): within twice the slice's reach ahead, behind, above and below, and within the bore's spread of the plane, a find is a white mark on the map, at its edge when it lies beyond what shows (A: the slice is a plane, so "range" is the slice's reach; a find a block beside the plane that the plane would miss is marked too). The perk's window is up to twenty times the plain slice's volume at tier 5, so it reads only the chunk sections whose palettes can hold a find and skips the rest unread (A: a bound on the scan, not on the window, so nothing is missed).
 - **Layer 2, a hidden vault:** the first colony's vault appears 96 to 192 blocks across from the colony, halfway up layer 2, as a pink mark on the charter's scanners wherever it is. It is placed at run time, not by worldgen (no cost path): its place is chosen and saved at completion, in a chunk no other charter's vault holds (a roll that lands in one rolls again); its 5 x 4 x 5 room is sealed and carved when its chunk next loads, or within a second if it is loaded already, inside one chunk, and its light settled before the chunk is sent. A whole set with no vault (its completion could not make one) makes it the next time the pit bell is used or its plinth ticks. Its door opens once, for its own charter: the first colony's unpaid payroll, $2,250 into the account (A: a deposit rather than items to haul; five layer 2 runs of a Mole with tier 2 parts from the outpost, held by `FindSetsTest` to EarlyRunModel), and the colony strongbox, handed to whoever opens it. An opened vault leaves the scanner.
 - **The colony strongbox** is a pod part (a track of its own, so it takes no shop part's place) with four locked slots on the pod screen. A Tally takes from the hold only, so it cannot reach them; a jettison, a terminal sale and a wreck's salvage take from the hold too. Their stacks weigh as cargo. When the pod wrecks, their contents go home to the owner charter instead of staying in the wreck: they wait at the charter's pit bell (the layer 2 plinth; use it with an empty hand to take them), and the members online are told; a written-off wreck sends them home the same way (where it cannot, the log names them). They are cargo to a teleport: a matter transmitter or a quantum teleporter drops them with the hold (SPEC section 11). A wreck scrapped at the hangar hands what its box kept to the scrapper with the hold. The hangar moves the part, not what is in it: the Move Parts line says the contents stay in the old pod. The slots take a stack only by a click (a shift-click from the pack never lands in them), Q dumps from them under the pod as from the hold, the MASS readout counts them, and they stay open while they still hold something after the part is moved or void, so nothing is stuck. The pod drill never bores a plinth that holds a find.
-- **Layer 3, a unique part, the fossil sensor:** the whole set's plinth hands one to each member who uses it with an empty hand and carries none. Fitted beside the passive listener (#1028), on a pod with a navigator seat as the listener needs (a Mole refuses its unit for that cause), the listener hears 20 blocks instead of 12 (`ListeningTuning.sensorRangeBlocks`, A: two thirds of the way to a ping's 24) and the scanner shows what it hears as teal marks, with the nearest one's kind and distance under the map ("DRIFTER 9 M"). Alone it does nothing. The listener stays a normal shop part (CREATURES.md section 8).
+- **Layer 3, a unique part, the fossil sensor:** the whole set's plinth hands one to each member who uses it with an empty hand and carries none. Fitted beside the geophone (#1028), on a pod with a navigator seat as the geophone needs (a Mole refuses its unit for that cause), the geophone hears 20 blocks instead of 12 (`ListeningTuning.sensorRangeBlocks`, A: two thirds of the way to a ping's 24) and the scanner shows what it hears as teal marks, with the nearest one's kind and distance under the map ("DRIFTER 9 M"). Alone it does nothing. The geophone stays a normal shop part (CREATURES.md section 8).
 
 **A way back from every loss.** The strongbox and the sensor are parts, so a wreck keeps them fitted and a towed-home, restored wreck has them again; the hangar moves them to a new pod as it moves every better part. A lost sensor is replaced at the plinth. A strongbox's contents never stay in a wreck.
 
@@ -2228,7 +2228,7 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 
 **The list.** M where no map opens, and a `WAYPOINTS` button on the scan and on the explored map. The wreck is the first row. Each row has SHOW or HIDE and TRACK, which follows it, and an underlined name opens its screen, to rename or remove it. `NEW HERE` marks where the player stands. Where it cannot, the list says why. A quest popup waits until it closes, as it does for the maps.
 
-**Trade-offs.** 32 for each player. A mark is private until its owner shares it. No teleport and nothing about creatures: pads and the listener do those.
+**Trade-offs.** 32 for each player. A mark is private until its owner shares it. No teleport and nothing about creatures: pads and the geophone do those.
 
 **Knobs.** `WaypointState.MOST`, `Waypoint.MAX_NAME`, `theme/waypoint.json` (colours, the column, how near one is named), `theme/marker.json` (size and fade, shared with the wreck). Guards: `WaypointTest`, `WaypointHudClientTest`, `WaypointMapClientTest`, `WreckMarkerClientTest`, `ScreenLayoutClientTest`.
 
@@ -2250,7 +2250,7 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 
 **A pilot alone (A).** With nobody else on the charter the part shows nothing new. The terminal still sells it, but the first press only says so, and the second buys.
 
-**Trade-offs.** It costs as much as a passive listener and tells nothing that nobody in the crew has seen: no creatures, no other charters, no teleport, and not a mate's wreck.
+**Trade-offs.** It costs as much as a geophone and tells nothing that nobody in the crew has seen: no creatures, no other charters, no teleport, and not a mate's wreck.
 
 **Knobs.** `UpgradeTuning` (the price), `CrewFeed` (what goes out in a tick, how long changes are gathered), `theme/scanner.json` `mapCrew…` (the colour, the lines and their spacing). Storage, traffic and their limits: [ADR 0237](../adr/0237-a-crews-maps-are-laid-over-each-other-as-they-are-sent-and-never-stored-together.md). Guards: `CrewMapTest`, `CrewWaypointTest`, `CrewMapClientTest`.
 
@@ -3703,7 +3703,7 @@ The client picks the look from a block's place (`LatticeLook`): there is no bloc
 
 The light of a zone is its block light, so a lamp or a torch placed there takes the colour too. The ores beside a torch and a floodlight in the Switchboard still tell apart (evidence scenario `lattice-crew`).
 
-**Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). No creature lives in the layer yet, so nothing tells a player this today: the line that explains it comes with the first creature it matters to (#928).
+**Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). What lives there, the [Listeners](#listeners-the-burst-and-the-echoes-928-a), is blind, so nothing tells a player this today: the line that explains it comes with the first creature of the dark in the layer.
 
 **The way home.** A climb from the layer's floor (1,343 m) takes a stock Badger 7.4 of its 10 L, with as much as it can lift, and the return gauge has that mark from the moment it lands. A wreck is brought up by a stock tug with a full fuel can.
 
@@ -3711,7 +3711,7 @@ The light of a zone is its block light, so a lamp or a torch placed there takes 
 
 **An older world.** Chunks that exist keep plain shale in these rows. The Lattice is about 80 blocks past the ground a crew ever had loaded (measured, [ADR 0285](../adr/0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).
 
-**Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is what the Listeners (#928) and the Great Listener (#929) spawn by. Crystal, clusters and threads are blocks of their own, so a sonar burst or a damped head can ask what it hit.
+**Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is where the Listeners (#928) hear and stand, and what the Great Listener (#929) will go by. Crystal, clusters and threads are the block tag `deepcharter:ringing_crystal`: what rings under a drill.
 
 **Tuning knobs.** The layer 5 subtree of `campaign.json` and the `lattice_*` noises; `geodes.json`, `crystal_spires.json`, `crystal_threads.json`; `fill_<zone>.json`; `line_lattice.json`; each zone biome's fog, light and tint of block light; `LayerTuning`'s crystal, cluster and thread light; `RockTint`'s layer 5 colours; `RatingTuning`'s layer 5 row.
 
@@ -4013,7 +4013,7 @@ A trench as wide as the bore counts by its narrow side, so a pod rolls across it
 
 **Knobs.** The hole's limit is the chassis's bore. `PodSpan`: `FIRST_LINE_TICKS` (10), `LINE_TICKS` (40), `LINES` (3), `SHAFT_ROWS` (2).
 
-**The cue.** When a pod comes to rest over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar: "Over a shaft: hold Left Control to drop, Space brakes". The keys are the pilot's own. A pod past its brake limit reads "Over a shaft: too heavy to brake. Lighten the pod first". The line comes three times a stop, two seconds apart, and again after the pilot has held a key or the pod has moved. The later starts send a lone pilot to exactly such a shaft with no key named. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, at a ledge or on the lip of a wider hole, over a dip one block deep, or where lava or water stands in the first two rows down; deeper liquid it does not see.
+**The cue.** When a pod comes to rest over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar: "Over a shaft: hold Left Control to drop, Space brakes". The keys are the pilot's own. A pod past its brake limit reads "Over a shaft: too heavy to brake. Lighten the pod first". The line comes three times a stop, two seconds apart, and again after the pilot has held a key or the pod has moved. The later starts send a lone pilot to exactly such a shaft, and their arrival lines name the key too. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, at a ledge or on the lip of a wider hole, over a dip one block deep, or where lava or water stands in the first two rows down; deeper liquid it does not see.
 
 ## Pod sprint (#1276, #1594, A)
 
@@ -4568,6 +4568,79 @@ The hall is flat, and a robot's rule never misreads a mark. Its blasts are set o
 - The silt shows at every particle setting, Minimal too: for a lone pilot it is the only thing that says where it lies.
 - Where a weak console has lost its warning plate that deep ([HUD signal decay](#hud-signal-decay-502-a)), the action bar says what the plate would.
 
+## Listeners, the burst and the Echoes (#928, A)
+
+**Problem.** The Lattice pays best where it is loudest, and nothing heard it. CREATURES gives it the Listener: a crystal cluster among crystal clusters, blind, that comes to what rings. It asks the opposite of the Undertow: there a pod must not stop, here a crew has to know when to be quiet.
+
+**One rule: it goes to a place, not to a person.** Whatever rings leaves a ring: a place, a reach and an end. A Listener that has a way to the place comes to it and cuts what it touches there. So quiet holds it, leaving the place beats it, and a noise thrown elsewhere leads it off.
+
+| What rings | Heard | For |
+|---|---|---|
+| A drill in crystal | 40 blocks | while it cuts, and 1 s after |
+| The same with a damped head | 12 | the same |
+| A drill in any other rock | 8 | the same |
+| A ping, a sonar burst | 48 | 4 s |
+| A charge | 48 | 4 s |
+| Crystal broken by hand | 16 | 2 s |
+| A decoy, thrown or fired | as far as it pulls | as long as it calls |
+| An outpost's running machine that no wall muffles | 24 | while it runs |
+
+One piece of crystal broken by hand wakes one and does not bring it: the ring is over before it has lifted itself. Who goes on breaking has it there.
+
+Only what a crew does rings: a pocket of gas does not, for nobody picks one, and a damped head would be no answer to it. The first run of crystal under a drill after the crossing goes unheard, until 10 s have passed without any, so nobody's first bite wakes one.
+
+**Heard over the drill.** Most of them wake to the pod's own drill, so what warns of one has to be louder. As played, against the loudest drill loop (-17.5 LUFS over 0.4 s): the waking tone is -15.8 at 20 blocks and the steps -16.2, both in a band where the drill has 7 LU less; its cut on the roof is -13.7. None is over the hull alarm (`ListenerHeardTest` in `tools/tests/test_soundgen.py`).
+
+**What a crew meets, in order.**
+
+| When | What happens | What they see and hear |
+|---|---|---|
+| Before | It stands beside a geode or a vein, still | a cluster like the others; on the sonar, ore |
+| Something rings in its reach | It lifts on its legs: 3 s, which nothing shortens | its own tone from its own place, a blue nerve lit through it, and a line that names the cause: drill, ping, charge or hand |
+| It walks, 3 blocks a second | To the ring, by a way it can walk. It drops down a shaft without harm and climbs nothing | a ringing step from where it is; on the sonar, something that moved |
+| It is there | It raises a blade for 1 s, then cuts: 70 hull, or 5 health (2.5 hearts), every 2 s. A cut shoves nobody | the raise, then "It cuts the hull. Go quiet, or fly off." |
+| Quiet | It stands where it is, in mid step or mid cut | the tone stops |
+| 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the notes it woke with, falling, heard 56 blocks off, and a line: it gives up and goes |
+
+At most two are awake for each crewed pod within 64 blocks of the ring, three under the alarm, and a ring wakes one in 3 s. Two at a full Badger's 1,400 hull need 20 s, and the first cut comes no sooner than 4 s after the line.
+
+**In a pod's own shaft.** A Mole's shaft is 3 wide and a Badger's 4. A Listener that hears the drill drops down it, lands on the roof and cuts there. It is never in the way: a pod passes one that is awake, frozen or stunned, so the pilot climbs out through it. On foot it can be walked away from (a person walks 4.3 blocks a second) or stood out.
+
+**Answers.**
+
+- **Quiet.** Free, always there, and costs 10 s.
+- **Listening.** The geophone names its steps and does not ring.
+- **A decoy,** thrown or fired, leads all of them to itself.
+- **The damped drill head,** a part: crystal rings to 12 blocks instead of 40 and takes 1.5 times as long to drill. Other rock is cut as before. Slower where the money is, so a sidegrade.
+- **The sonar burst,** a part: the navigator holds the ping key for 1 s. Listeners within 24 blocks in the water, the air or behind rock stand stunned for 5 s, shaking and with their light out, and the navigator reads whether it held any. It takes 2 L and 30 s to charge. One on its way home goes on when it is let go, as deaf as before. It is a ping and more: Listeners from 24 to 48 blocks come to it, and whatever else hears a ping comes from 64.
+- **A charge** breaks one, and nothing else does. That raises the alarm the drifters have ([The Hush](#the-hush-920-a)): for its time Listeners hear half as far again and one more wakes.
+
+**Where they stand.** The world's seed and a cell of 32 blocks give each place, on a floor within 3 blocks of crystal: most in the Geode Fields, few in the other two zones and none in the Halls' clearings. None stands within 6 blocks of what somebody built, within 48 of a crew's landing, or appears in sight. Only the landings are saved (`ListenerLandings`): a crew that comes back finds the same ones. The place of one that broke stays empty for 10 minutes. It drops nothing and pays nothing.
+
+**How often.** Measured (`ListenerStandsTest`, on 2026-12-27): 32 minutes a zone of a Hauler that digs shaft after shaft and falls silent for each one that wakes. The counts are small, so read them as "about". The column with a damped head is from before the last change to where they stand.
+
+| Zone | One wakes every | With a damped head | Share of the drilling that is in crystal |
+|---|---|---|---|
+| Geode Fields | 4 min (8) | 32 min (1) | 16% |
+| Singing Halls | 16 min (2) | never (0) | 45% |
+| Switchboard | 16 min (2) | 16 min (2) | 11% |
+
+Cells of 40 blocks with 4, 3 and 3 at most in 64 were tried on the same walk: one in 8 minutes (4), in 32 (1) and in 16 (2). The aim is one in 4 to 6 minutes in the Geode Fields, so the cells stay at 32 and the most at 12, 4 and 4.
+
+To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance model names both parts as stated, not measured, as it does lights and scanners (the user's decision of 2026-12-27): its pilot flies alone and waits every Listener out, so it has no use for a quieter drill or a burst.
+
+**Outposts.** The Lattice's outposts are heard as those of layer 3 are: only a running machine that no felt, damped crystal or rated shell muffles. A visit follows the same warnings, and none comes without them. **Damped crystal** is the layer's own damping block, made of felt and Lattice crystal: it muffles as felt does, a pod passes it, and it is rated for the Lattice, so shell and curtain are one block.
+
+**Echoes.** One ping in four, and never two within 2 minutes, shows one to three contacts that moved where nothing is, at places where something once did. They are on the ping alone. The geophone hears nothing there and the next ping shows nothing, which is how to tell. They never act, never draw a wreck's mark or a waypoint, and nothing in the game explains them. When the first ones vanish the navigator reads once: "Ping twice before you trust one."
+
+**What it costs the server.** One that stands takes a full tick in ten and is asked once a second what rings, and not at all while nothing does. Measured with a crew in the Geode Fields: 1.20 ms a tick alone, 1.30 among the 10 Listeners that stood there, 1.73 among as many Drifters.
+
+**What it is not.** It breaks no block, takes no cargo and no fuel, and does not come on Peaceful or with `spawn_mobs` off. A pod with nobody aboard rings nothing. The boss (#929) is not here: `Rings` is what it can listen to.
+
+**The look.** A cluster of Lattice crystal that lifts itself on four legs. `tools/listener.py` writes it. The user picked it on 2026-12-27 over a tuning fork and a geode on legs.
+
+**Knobs.** `ListenerTuning` (what rings, what one does, where they stand), `DampedHead`, `SonarBurstTuning`, `Echoes`, and the outposts' rate in `SettlingTuning`. **Tests:** `ListenerTest`, `ListenerStandsTest`, `OutpostNoiseTest`, `SonarHudClientTest`, `tools/tests/test_listener.py`.
+
 ## Flare and decoy rounds (#2469, A)
 
 **Problem.** The launcher cleared rock and hurt what it struck, and did nothing about what a charge is the wrong answer to: the Retained and the Tallies, which want the dark, and what comes to the drill.
@@ -4722,17 +4795,17 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 
 **Decisions (A).**
 - No entity and no blocks ([ADR 0262](../adr/0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md)): the cost does not grow with the cavern.
-- The passive listener hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
+- The geophone hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
 - It pays nothing but the Badger.
 
 ## Passive listening (#1028, A)
 
 **Problem.** The navigator's ping (#988) sees, and it is loud: it calls the Sleeper's creatures from 48 blocks (#924). Against the things that hunt by sound (Drifters, Listeners, the Hush, CREATURES.md section 8) the crew needs a way to know what is coming without making the noise that brings it. A Drifter is worse than a blind spot for the ping: it reads as an empty cave, so a ping cannot tell one from the cave it hangs in.
 
-**The part.** A pod part on its own track, the passive listener (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  LISTENING 12 m` (or `SONAR  LISTENING OFF: NO POWER` on a pod without power), a legend under the hint says what the diamonds are, and the half-range ring, which is the listener's 12 blocks, is drawn in the heard colour while it hears.
+**The part.** A pod part on its own track, the geophone (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  GEOPHONE 12 m` (or `SONAR  GEOPHONE OFF: NO POWER` on a pod without power), a legend under the hint says what the diamonds are, and the half-range ring, which is the geophone's 12 blocks, is drawn in the heard colour while it hears.
 
 **What it hears, and what it does not.**
-- What moves, of anything a ping echoes: real creatures, Company machines, and a Drifter, which pings as an empty cave but hisses as it drifts. A Drifter drawn to a noise drifts at 1.6 blocks a second and is heard; one wandering at 0.4 is not: the listener hears the one that is coming.
+- What moves, of anything a ping echoes: real creatures, Company machines, and a Drifter, which pings as an empty cave but hisses as it drifts. A Drifter drawn to a noise drifts at 1.6 blocks a second and is heard; one wandering at 0.4 is not: the geophone hears the one that is coming.
 - Nothing that stands still, and nothing hollow (the Retained, masks): Moloch's things are as silent to it as to a ping.
 - No ore, gas or caves: that is still the ping's.
 - It is silent. It costs no fuel (it needs the pod powered, and says OFF: NO POWER on the scope when it is not), plays no sound and fires no `SonarEvents.PINGED`, so nothing that answers a ping answers it.
@@ -4744,7 +4817,7 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 **Ladder.**
 1. By hand: ping, and pay for what you see in who comes.
 2. This part: hear what comes, quietly, close, and only what moves. The ping is still how you see the rest.
-3. The fossil sensor (#1878, the layer 3 find set reward): fitted with this part, what it hears shows on the scanner too, with the creature's kind and at a longer range. The listener's one read for it is `PodListening.heard(pod)`, a list of `HeardContact`s (what kind, its block, how far, when last heard), on both sides; the sensor reads that and none of the listener's workings. With the sensor fitted the listener hears 20 blocks (`PodListening.range`, built by #1878: see [Find sets](#find-sets-1878)).
+3. The fossil sensor (#1878, the layer 3 find set reward): fitted with this part, what it hears shows on the scanner too, with the creature's kind and at a longer range. The geophone's one read for it is `PodListening.heard(pod)`, a list of `HeardContact`s (what kind, its block, how far, when last heard), on both sides; the sensor reads that and none of the geophone's workings. With the sensor fitted the geophone hears 20 blocks (`PodListening.range`, built by #1878: see [Find sets](#find-sets-1878)).
 
 **Trade-offs.** The price, and a part that shows less than a ping: no kind on the scope, no ore, nothing still, and half the reach (12 blocks against 24). It never replaces the ping; it tells the navigator when not to ping.
 
@@ -4792,7 +4865,7 @@ A default build is not harder than on main: the part is new, and nothing else ch
 
 **The slot (A).** The issue proposed an instrument or component slot, competing with the scanner and the sounder. The pod has no slot budget: every track has its own fitting. Building one is a larger, harder-to-reverse change to every part, so this part costs money only, like every other part, and the slot competition is left to a later issue if the play-test wants it.
 
-**A shop part (A).** No crafted tier 1: tier 1 is sold at the upgrade terminal, as the passive listener's is ([ADR 0199](../adr/0199-the-return-gauge-is-a-second-part-whose-tier-1-is-sold.md), which partly supersedes ADR 0145's "the one part"). A gauge is an instrument bought for a deep run, not a bootstrap part, and a recipe would need a material the first layers do not yet ask for.
+**A shop part (A).** No crafted tier 1: tier 1 is sold at the upgrade terminal, as the geophone's is ([ADR 0199](../adr/0199-the-return-gauge-is-a-second-part-whose-tier-1-is-sold.md), which partly supersedes ADR 0145's "the one part"). A gauge is an instrument bought for a deep run, not a bootstrap part, and a recipe would need a material the first layers do not yet ask for.
 
 **Trade-offs.** The price ($500 for tier 1, $1,250 for tier 2), for an answer the player can work out by hand from the depth and the rule of thumb. It is readable, not a guarantee.
 

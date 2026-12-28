@@ -4,6 +4,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.outpost.BlockRatings;
+import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.OutpostNoise;
 import io.github.pkeppeler.deepcharter.outpost.OutpostNoise.Heard;
 import io.github.pkeppeler.deepcharter.outpost.OutpostNoise.Kind;
@@ -11,6 +13,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices.Unattended;
 import io.github.pkeppeler.deepcharter.outpost.OutpostSettling;
+import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -32,8 +35,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
@@ -306,5 +311,46 @@ public class OutpostNoiseTest {
             SettlingRooms.requireLoaded(helper, room);
             lit.run();
         });
+    }
+
+    /**
+     * In the Lattice (#928) a machine that runs is heard, for a Listener comes to it: a cold furnace and a parked pod
+     * are not, and damped crystal across the one opening silences the hall and holds there, which felt does not.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void inTheLatticeOnlyAMachineThatRunsIsHeard(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 47, SettlingRooms.nobody(), 5);
+        BlockPos furnace = room.floor().offset(-3, 1, -3);
+        room.level().setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3);
+        PodEntity[] pods = {null};
+        whenLoaded(helper, room)
+                .thenExecute(() -> {
+                    PodEntity pod = TestEntities.create(PodRegistry.POD, room.level());
+                    pod.setPos(Vec3.atBottomCenterOf(room.floor().offset(-2, 1, 2)));
+                    room.level().addFreshEntity(pod);
+                    pods[0] = pod;
+                    expect(helper, heard(room).isEmpty(), "nothing runs, so nothing rings: %s", heard(room));
+                    room.level()
+                            .setBlock(
+                                    furnace,
+                                    Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.LIT, true),
+                                    Block.UPDATE_CLIENTS);
+                    expect(
+                            helper,
+                            heard(room).equals(List.of(new Heard(furnace, Kind.MACHINE))),
+                            "the furnace burns and is heard, the parked pod is not: %s",
+                            heard(room));
+                    BlockState damped = OutpostRegistry.DAMPED_CRYSTAL.defaultBlockState();
+                    room.level().setBlock(SettlingRooms.shaftFoot(room), damped, 3);
+                    expect(helper, heard(room).isEmpty(), "damped crystal silences the hall: %s", heard(room));
+                    Ratings lattice = DepthRatings.forLayer(5).orElseThrow();
+                    expect(
+                            helper,
+                            BlockRatings.of(damped).meets(lattice)
+                                    && !BlockRatings.of(felt()).meets(lattice),
+                            "and holds at that depth, which felt does not");
+                })
+                .thenExecute(() -> pods[0].discard())
+                .thenSucceed();
     }
 }

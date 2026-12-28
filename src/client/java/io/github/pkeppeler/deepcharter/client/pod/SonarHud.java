@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
+import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
 import io.github.pkeppeler.deepcharter.pod.SonarEcho;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarMark;
@@ -88,8 +89,11 @@ public final class SonarHud {
         return Component.translatable("deepcharter.pod.sonar.legend_heard");
     }
 
-    private static Component hint() {
-        return Component.translatable("deepcharter.pod.sonar.hint", Component.keybind("key.deepcharter.sonar_ping"));
+    /** The line that names the ping key, and with the burst fitted what holding it does. */
+    private static Component hint(PodEntity pod) {
+        return Component.translatable(
+                PodSonarBurst.fitted(pod) ? "deepcharter.pod.sonar.hint_burst" : "deepcharter.pod.sonar.hint",
+                Component.keybind("key.deepcharter.sonar_ping"));
     }
 
     /** Where the scope sits on a GUI {@code guiHeight} high: its left, its top and its side. Drawing and keeping clear both start here. */
@@ -115,11 +119,11 @@ public final class SonarHud {
      * The box of everything the scope draws: its frame, the title over it, the charge bar and the hint under it, as wide as the widest of
      * them. What is drawn and what is kept clear are this one box.
      */
-    private static HudKeepClear.Rect box(Font font, SonarLook look, int guiHeight, Listener listener) {
+    private static HudKeepClear.Rect box(Font font, SonarLook look, int guiHeight, Listener listener, PodEntity pod) {
         Scope scope = Scope.of(look, guiHeight);
         int left = scope.left() - 1;
         int top = scope.top() - TITLE_GAP;
-        int widest = Math.max(font.width(title(listener)), font.width(hint()));
+        int widest = Math.max(font.width(title(listener)), font.width(hint(pod)));
         if (listener != Listener.NONE) {
             widest = Math.max(widest, font.width(legend()));
         }
@@ -129,14 +133,19 @@ public final class SonarHud {
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        Optional<Frame> frame = frame(client);
-        if (client.gui.screen() == null && !client.gui.hud.isHidden() && frame.isPresent()) {
-            into.add(box(
-                    client.font,
-                    SonarLook.current(),
-                    guiHeight,
-                    Listener.of(frame.get().pod())));
+        if (client.gui.screen() == null) {
+            box(client, guiHeight).ifPresent(into::add);
         }
+    }
+
+    /** The box of the scope as it is drawn now, behind a screen too; empty while it is not. */
+    static Optional<HudKeepClear.Rect> box(Minecraft client, int guiHeight) {
+        if (client.gui.hud.isHidden()) {
+            return Optional.empty();
+        }
+        return frame(client)
+                .map(Frame::pod)
+                .map(pod -> box(client.font, SonarLook.current(), guiHeight, Listener.of(pod), pod));
     }
 
     /**
@@ -235,7 +244,13 @@ public final class SonarHud {
         graphics.fill(left, barTop, left + side, barTop + BAR_HEIGHT, look.chargeBackColor());
         graphics.fill(
                 left, barTop, left + Math.round(side * state.charged(now)), barTop + BAR_HEIGHT, look.chargeColor());
-        graphics.text(client.font, hint(), left, scope.hintTop(), look.hintColor());
+        if (PodSonarBurst.fitted(pod)) {
+            // The burst's own wait, in the colour of what moves, along the scope's foot; held, the key fills it anew.
+            float share = SonarKeys.swelling() > 0 ? SonarKeys.swelling() : PodSonarBurst.charged(pod, now);
+            graphics.fill(
+                    left, top + side - BAR_HEIGHT, left + Math.round(side * share), top + side, look.movedColor());
+        }
+        graphics.text(client.font, hint(pod), left, scope.hintTop(), look.hintColor());
         if (listener != Listener.NONE) {
             // Greyed, in the ring's colour, while the listener is off and no diamond can show; it keeps its place.
             int legendColour = listener == Listener.ON ? look.heardColor() : look.ringColor();

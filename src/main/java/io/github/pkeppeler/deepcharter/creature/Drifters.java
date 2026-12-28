@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.creature;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -59,7 +61,9 @@ public final class Drifters {
     public enum Kind {
         DRILL,
         STEPS,
-        MACHINE
+        MACHINE,
+        /** A sonar burst (#928): those there are come to it, and it brings no new one. */
+        BURST
     }
 
     /**
@@ -80,6 +84,12 @@ public final class Drifters {
 
     /** What {@link #listen} registered, in order. Filled at init and never cleared. */
     private static final List<Listening> LISTENING = new ArrayList<>();
+
+    /** A sonar burst that the drifters of {@code level} still hear. */
+    private record Burst(ResourceKey<Level> level, Noise noise, long until) {}
+
+    /** The bursts of the last seconds. Server thread only. */
+    private static final List<Burst> BURSTS = new ArrayList<>();
 
     /** What each level's last look found. Server thread only; a level with nothing has no entry. */
     private static final Map<ResourceKey<Level>, List<Noise>> NOISES = new HashMap<>();
@@ -121,10 +131,24 @@ public final class Drifters {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> clear());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> clear());
         ServerTickEvents.END_LEVEL_TICK.register(Drifters::tick);
+        PodSonarBurst.BURST.register(burst -> {
+            BURSTS.add(new Burst(
+                    burst.level().dimension(),
+                    new Noise(
+                            burst.origin(),
+                            burst.noiseBlocks(),
+                            Objects.requireNonNullElse(PodSeats.onWatch(burst.pod()), burst.pod())
+                                    .getUUID(),
+                            Kind.BURST),
+                    burst.level().getGameTime() + SonarBurstTuning.DEFAULT.wakeTicks()));
+            // It holds none of them.
+            return 0;
+        });
     }
 
     private static void clear() {
         NOISES.clear();
+        BURSTS.clear();
         lastSeen = new HashMap<>();
         SEEDED.clear();
     }
@@ -234,6 +258,10 @@ public final class Drifters {
                         Kind.STEPS));
             }
         }
+        BURSTS.removeIf(burst -> burst.level().equals(level.dimension()) && burst.until() <= level.getGameTime());
+        BURSTS.stream()
+                .filter(burst -> burst.level().equals(level.dimension()))
+                .forEach(burst -> heard.add(burst.noise()));
         for (Listening listening : LISTENING) {
             heard.addAll(listening.noises(level));
         }
@@ -272,9 +300,9 @@ public final class Drifters {
         List<Source> sources = new ArrayList<>();
         boolean foot = false;
         for (Noise noise : NOISES.getOrDefault(level.dimension(), List.of())) {
-            if (noise.kind() != Kind.STEPS) {
+            if (noise.kind() == Kind.DRILL || noise.kind() == Kind.MACHINE) {
                 sources.add(new Source(noise.pos(), noise.kind()));
-            } else if (!foot) {
+            } else if (noise.kind() == Kind.STEPS && !foot) {
                 foot = true;
                 sources.add(new Source(noise.pos(), Kind.STEPS));
             }
