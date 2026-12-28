@@ -22,8 +22,12 @@ SHOVES: dict[str, str] = {}
 def violations(root: Path, shoves: dict[str, str]) -> list[str]:
     folder = root / TYPES
     types = {f"deepcharter:{path.relative_to(folder).with_suffix('').as_posix()}" for path in folder.rglob("*.json")}
-    tagged = set(json.loads((root / TAG).read_text(encoding="utf-8"))["values"])
-    found = [
+    tag = json.loads((root / TAG).read_text(encoding="utf-8"))
+    # An entry is an id, or an object that holds one.
+    tagged = {entry["id"] if isinstance(entry, dict) else entry for entry in tag["values"]}
+    replaces = [f"{TAG}: \"replace\": true throws away vanilla's own list, so drowning would shove again"]
+    found = replaces if tag.get("replace") else []
+    found += [
         f"{name}: add it to {TAG}, or name it in SHOVES in tools/tests/test_damage_knockback.py with why its hit shoves"
         for name in sorted(types - tagged - shoves.keys())
     ]
@@ -33,12 +37,12 @@ def violations(root: Path, shoves: dict[str, str]) -> list[str]:
     return found
 
 
-def plant(root: Path, types: list[str], tagged: list[str]) -> None:
+def plant(root: Path, types: list[str], values: list[object], replace: bool) -> None:
     (root / TYPES).mkdir(parents=True)
     (root / TAG).parent.mkdir(parents=True)
     for name in types:
         (root / TYPES / f"{name}.json").write_text("{}", encoding="utf-8")
-    (root / TAG).write_text(json.dumps({"values": [f"deepcharter:{name}" for name in tagged]}), encoding="utf-8")
+    (root / TAG).write_text(json.dumps({"replace": replace, "values": values}), encoding="utf-8")
 
 
 class DamageKnockbackTest(unittest.TestCase):
@@ -48,9 +52,13 @@ class DamageKnockbackTest(unittest.TestCase):
 
 
 class GateFixturesTest(unittest.TestCase):
-    def scan(self, types: list[str], tagged: list[str], shoves: dict[str, str]) -> list[str]:
+    def scan(
+        self, types: list[str], tagged: list[str], shoves: dict[str, str], replace: bool = False, as_objects: bool = False
+    ) -> list[str]:
+        ids = [f"deepcharter:{name}" for name in tagged]
+        values: list[object] = [{"id": name, "required": True} for name in ids] if as_objects else list(ids)
         with tempfile.TemporaryDirectory() as tmp:
-            plant(Path(tmp), types, tagged)
+            plant(Path(tmp), types, values, replace)
             return violations(Path(tmp), shoves)
 
     def test_tagged_and_named_types_pass(self):
@@ -60,6 +68,14 @@ class GateFixturesTest(unittest.TestCase):
         found = self.scan(["quiet", "planted"], ["quiet"], {})
         self.assertEqual(1, len(found))
         self.assertTrue(found[0].startswith("deepcharter:planted: add it to"), found)
+
+    def test_an_entry_written_as_an_object_counts(self):
+        self.assertEqual([], self.scan(["quiet"], ["quiet"], {}, as_objects=True))
+
+    def test_a_tag_that_replaces_vanillas_fails(self):
+        found = self.scan(["quiet"], ["quiet"], {}, replace=True)
+        self.assertEqual(1, len(found))
+        self.assertIn('"replace": true', found[0])
 
     def test_a_type_both_tagged_and_named_fails(self):
         self.assertEqual(

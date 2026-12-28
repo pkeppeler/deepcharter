@@ -36,6 +36,11 @@ public class DamageKnockbackTest {
     /** Small, so the person lives: the game's hull loss kills, but knockback is decided by the type, not the amount. */
     private static final float DAMAGE = 1f;
 
+    /** The people stand in rows of this many, {@link #APART} blocks apart, on a floor the size of the empty structure. */
+    private static final int IN_A_ROW = 3;
+
+    private static final double APART = 2.5;
+    private static final int FLOOR = 8;
     private static final int SETTLE_TICKS = 5;
     private static final double EPSILON = 1.0E-6;
 
@@ -45,8 +50,17 @@ public class DamageKnockbackTest {
 
     @GameTest
     public void aHitFromOurDamageTypesShovesNobody(GameTestHelper helper) {
-        for (int x = 0; x < 8; x++) {
-            for (int z = 0; z < 8; z++) {
+        List<Identifier> unlisted = helper.getLevel()
+                .registryAccess()
+                .lookupOrThrow(Registries.DAMAGE_TYPE)
+                .listElementIds()
+                .filter(key -> key.identifier().getNamespace().equals("deepcharter") && !OURS.contains(key))
+                .map(ResourceKey::identifier)
+                .toList();
+        expect(helper, unlisted.isEmpty(), "add to OURS the damage types this test does not hurt with: %s", unlisted);
+        expect(helper, OURS.size() <= IN_A_ROW * IN_A_ROW, "no room on the floor for %d people", OURS.size());
+        for (int x = 0; x < FLOOR; x++) {
+            for (int z = 0; z < FLOOR; z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             }
         }
@@ -54,7 +68,10 @@ public class DamageKnockbackTest {
         for (int i = 0; i < OURS.size(); i++) {
             MockPlayer mock = MockPlayers.join(helper, "knockback-" + i);
             mock.player().setGameMode(GameType.SURVIVAL);
-            mock.teleportTo(helper.getLevel(), helper.absoluteVec(new Vec3(1.5 + 2.5 * i, 1, 3.5)), 0f, 0f);
+            int column = i % IN_A_ROW;
+            int row = i / IN_A_ROW;
+            Vec3 stand = new Vec3(1.5 + APART * column, 1, 1.5 + APART * row);
+            mock.teleportTo(helper.getLevel(), helper.absoluteVec(stand), 0f, 0f);
             mocks.add(mock);
         }
         List<Vec3> places = new ArrayList<>();
