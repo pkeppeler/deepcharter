@@ -269,6 +269,9 @@ public final class Snapshot {
                     most = Math.max(most, Math.abs(moved.first(mark).orElseThrow() / before - 1));
                 }
             }
+            if (assumption == Assumption.READY_SHARES) {
+                most = Math.max(most, withoutSharing());
+            }
             lines.add("assumption %s: %s%s"
                     .formatted(
                             assumption.name().toLowerCase(Locale.ROOT),
@@ -277,6 +280,19 @@ public final class Snapshot {
                                     .toPlainString(),
                             most >= WORTH_MEASURING ? ", worth measuring" : ""));
         }
+    }
+
+    /**
+     * How much later the last pod of a crew is ready for the last layer when a ready pod shares nothing: a yes or no
+     * that a third more or less does not change, and that one player alone never meets.
+     */
+    private double withoutSharing() {
+        int layer = CampaignBands.lastLayer();
+        return ProgressionModel.climb(CREW, Pilot.TYPICAL.sharingNothing(), Shopper.EVERYTHING)
+                                .readyFor(layer, CREW - 1)
+                                .orElseThrow()
+                        / crew.readyFor(layer, CREW - 1).orElseThrow()
+                - 1;
     }
 
     /** The minutes, as the snapshot rounds them, at which the first pilot of {@code climb} buys each thing. */

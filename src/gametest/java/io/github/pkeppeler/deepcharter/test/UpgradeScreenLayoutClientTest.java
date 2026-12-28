@@ -139,6 +139,11 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                                 !context.computeOnClient(client -> says(client, "HORNFELS")),
                                 "a Prospector, two tiers short of the drill for it, is told of hornfels");
                     }
+                    if (track == ComponentTrack.RADIATOR) {
+                        require(
+                                context.computeOnClient(client -> says(client, "HOT TO BORE")),
+                                "a Prospector, a tier short of the drill for scoria, is not told that it is hot");
+                    }
                 }
             }
             int badgerId =

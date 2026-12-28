@@ -41,6 +41,8 @@ Lava alone kept nobody in layer 5. In the balance model a pod that was ready for
 | the same, hard only for a drill under tier 4 | 410 | 14.6 |
 | **and radiator 5 at $145,000** | **420, 65 after layer 5** | **14.8** |
 
+The last row is from the ore survey after the last change to the layer's rock. The others were read before it, when the last row's wreck was 14.6 too, so the step from 14.6 to 14.8 is the survey's and not the price's.
+
 So the drill no longer decides when a pod is ready: hull 5 and radiator 5 do. A price moves that a dive at a time: at $130,000 it is still 410. A hotter table did not move it, and made the last cargo bay worth less than the 5% each upgrade has to be.
 
 A crew of four is ready between 390 and 410 minutes, the last pod 22 minutes after the first. Without the rule below it is 65, and the price is not why: three pods landed on $300,000 and left it there for the first pilot, and then ready pods bought drills and maps while the last flew without the radiator. Now a pod that is ready leaves the account to a crewmate who is not ([balance.md](../design/balance.md)). That is an assumption about people (A), `ready_shares` in the snapshot, and a fair one: friends who share an account finish the pod that holds them all up. It moves no crew figure of layers 2 to 5. A cheaper radiator is not better for a crew: at $135,000 one player takes 56 minutes, under the hour each layer is meant to last.

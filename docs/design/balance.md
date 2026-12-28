@@ -20,7 +20,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
    |---|---|---|---|---|---|---|
    | Giving up a wreck (9 to 18) | 11.3 min | 13.3 | 11.8 | 11.8 | 11.8 | 14.8 |
    | Towing one home and restoring it (0.5 to 3) | 1.1 | 1.3 | 1.2 | 1.2 | 1.2 | 1.5 |
-   | Its main parts bought again, reported only | 35 | 27 | 26 | 21.5 | 25.5 | 31 |
+   | Its main parts bought again, reported only | 35 | 27 | 26 | 21.5 | 25.5 | 31.5 |
 
    - The model asks it in the middle of each layer and of its top and bottom zones. Near a border below layer 1 the price of giving up leaves the range, because the price grows smoothly with depth and income jumps there. The steepest climb is across the border of layers 4 and 5: a wreck on layer 4's floor (1,087 m) costs $92,600 to give up, where the middle of the layer costs $48,200.
    - The first restore of a wreck that a crew finds is not in the table: it is the price of the next chassis, and for a Hauler the charges of the fight for its Lymphium with it ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)).

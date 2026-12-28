@@ -46,7 +46,10 @@ public final class ProgressionModel {
         EVERYTHING,
         /** As {@link #EVERYTHING}, but for suits: it tells what those cost. */
         NO_SUITS,
-        /** Only a scanner and what takes them a layer deeper: the parts of {@link Buy#CORE} and the next chassis. */
+        /**
+         * Only a scanner and what takes them a layer deeper: the parts of {@link Buy#CORE}, the next chassis, and a
+         * radiator in the layer above hot rock.
+         */
         STRAIGHT_DOWN,
         /** As {@link #STRAIGHT_DOWN}, but what a dive brings home comes first. */
         HAUL_FIRST(ComponentTrack.CARGO_BAY, ComponentTrack.DRILL, ComponentTrack.ENGINE),
