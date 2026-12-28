@@ -1,0 +1,60 @@
+package io.github.pkeppeler.deepcharter.creature.scab;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+
+/**
+ * The crust that Scabs close a bore with (#931). Fresh it glows and burns who stands on it; it cools, and then it
+ * crumbles by itself, so no way home stays shut. Both waits are scheduled ticks, which are saved with the chunk. It
+ * drops nothing. A pod goes through it with {@link io.github.pkeppeler.deepcharter.pod.PodCrustPush}.
+ */
+public final class ScabCrustBlock extends Block {
+    public static final BooleanProperty FRESH = BooleanProperty.create("fresh");
+
+    public ScabCrustBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FRESH, true));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FRESH);
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState before, boolean moved) {
+        ScabTuning.Crust tuning = ScabTuning.DEFAULT.crust();
+        level.scheduleTick(pos, this, state.getValue(FRESH) ? tuning.coolTicks() : tuning.crumbleTicks());
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (state.getValue(FRESH)) {
+            // Setting it runs onPlace, which waits for it to crumble.
+            level.setBlock(pos, state.setValue(FRESH, false), Block.UPDATE_ALL);
+        } else {
+            level.destroyBlock(pos, false);
+        }
+    }
+
+    /** As vanilla's magma: a careful step does not burn. */
+    @Override
+    public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
+        if (state.getValue(FRESH)
+                && level instanceof ServerLevel server
+                && entity instanceof LivingEntity
+                && !entity.isSteppingCarefully()) {
+            entity.hurtServer(
+                    server, level.damageSources().hotFloor(), ScabTuning.DEFAULT.crust().stepDamage());
+        }
+        super.stepOn(level, pos, state, entity);
+    }
+}

@@ -17,7 +17,8 @@ public enum HullCause {
     HUSH("the Hush's grip"),
     COLLISION("collision with a pod of its charter"),
     LIMPETS("water pressing in at limpets"),
-    UNDERTOW("the Undertow");
+    UNDERTOW("the Undertow"),
+    SCAB_CRUST("fresh Scab crust");
 
     private final String words;
 

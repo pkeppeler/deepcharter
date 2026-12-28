@@ -45,6 +45,7 @@ public final class PodInit {
         PodCoolant.init();
         PodSeals.init();
         PodLimpets.init();
+        PodCrustPush.init();
         HullArm.init();
         PodWaterDrag.init();
         PodTowing.init();

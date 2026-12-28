@@ -1,0 +1,31 @@
+---
+status: accepted
+---
+
+# Scab crust closes only rows a crewed drill just bored, and crumbles by itself
+
+[#931](https://github.com/pkeppeler/deepcharter/issues/931): the Scabs of layer 6 seal a fresh bore with hot crust. [CREATURES.md](../CREATURES.md#scabs) promises that a way home can be blocked and never erased, and SPEC section 10 that a hazard never deletes a player's blocks.
+
+## Decision
+
+- **A row is what closes.** `FreshBores` keeps each bite that the drill of a crewed pod takes in the biomes of `#deepcharter:magma_belt`, for 5 minutes, in memory. A row is one of them. So a cave is never closed, and after a restart nothing closes until a drill works again.
+- **It closes whole or not at all, and only into air.** Every cell has to be air or crust. A ladder, a torch or any other block in it keeps the row open, so nothing is ever replaced.
+- **`ScabCrust.refusal` is the one rule,** and every cell laid asks it again. A row stays open where:
+  - it is not loaded, or opens to the side;
+  - lining lies within 2 blocks of it, Overgrowth's reach;
+  - it is at a pad or in an outpost, or the outposts cannot be read;
+  - a pod, a person, a creature or a dropped item is in it, or a tow cable runs through it;
+  - a pod of the same bore is under 4 blocks off, or the row lies between two pods and either is under 12 off.
+- **It goes by itself.** Fresh crust is cold after 20 s and gone 3 minutes after that, by scheduled ticks, which the chunk saves. A pod or a person can always wait.
+- **It is not rock.** A hand digs no `natural_rock` below layer 1, so crust is not in that tag, and a bare hand opens it at any depth. Blasts clear it through a tag of their own, `#deepcharter:blastable`: natural rock and crust.
+
+## Rejected
+
+- **Any open cell by the lava.** It would close the layer's own halls, and routes that nobody dug.
+- **Marks on the chunk, as Overgrowth keeps them.** They outlive the visit, and a crew that comes back a day later would find a shaft that closes for work it has forgotten.
+- **Crust that stays until somebody opens it.** A person on foot under it has a minute of suit, and a charter would find its old shafts shut.
+
+## Consequences
+
+- Who logged out in a bore comes back to air: joining clears crust from their feet and head.
+- A pod on ground that is not loaded does not count. It has nobody at its controls, and the crust over it crumbles.

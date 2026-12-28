@@ -1,0 +1,209 @@
+package io.github.pkeppeler.deepcharter.creature.scab;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.Overgrowth;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData;
+import io.github.pkeppeler.deepcharter.pad.PadBlock;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import java.util.List;
+import java.util.Optional;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * Where the Scabs' crust may be laid (#931, ADR 0317). A row of a fresh bore closes whole or not at all, behind the
+ * pod, and never on anything that is somebody's. The crust itself is {@link ScabCrustBlock}.
+ */
+public final class ScabCrust {
+    private static final ResourceKey<Block> KEY = ResourceKey.create(
+            Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scab_crust"));
+
+    /** It has no item and drops nothing, and a bare hand takes it away. */
+    public static final Block BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK,
+            KEY,
+            new ScabCrustBlock(BlockBehaviour.Properties.of()
+                    .setId(KEY)
+                    .strength(ScabTuning.DEFAULT.crust().hardness(), 1f)
+                    .sound(SoundType.BASALT)
+                    .lightLevel(state -> state.getValue(ScabCrustBlock.FRESH)
+                            ? ScabTuning.DEFAULT.crust().light()
+                            : 0)
+                    .noLootTable()));
+
+    /** Why a row stays open. */
+    public enum Refusal {
+        /** Bored too long ago. */
+        OLD,
+        /** On ground that is not loaded. */
+        NOT_LOADED,
+        /** Something stands in one of its cells: a ladder, a torch, lava, rock. */
+        FILLED,
+        /** It opens to the side, so crust would close nothing. */
+        OPEN_SIDE,
+        /** Lining holds it open. */
+        LINED,
+        /** At a pad. */
+        PAD,
+        /** In an outpost, or the outposts cannot be read. */
+        OUTPOST,
+        /** A pod, a person, a creature or a dropped item is in it. */
+        OCCUPIED,
+        /** A pod is too near, or it lies between two pods. */
+        POD,
+        /** A tow cable runs through it. */
+        TOW_LINE
+    }
+
+    private ScabCrust() {}
+
+    public static void init() {
+        FreshBores.init();
+        ServerPlayerEvents.JOIN.register(ScabCrust::freePlayer);
+    }
+
+    /**
+     * Lays one cell of crust in {@code row}, and answers which; empty when the row is closed or must stay open. The
+     * whole row is judged again each time, so whoever comes meanwhile stops it.
+     */
+    public static Optional<BlockPos> layNext(ServerLevel level, FreshBores.Row row) {
+        if (refusal(level, row).isPresent()) {
+            return Optional.empty();
+        }
+        Optional<BlockPos> next = row.cells().stream()
+                .filter(cell -> level.getBlockState(cell).isAir())
+                .findFirst();
+        next.ifPresent(cell -> level.setBlock(cell, BLOCK.defaultBlockState(), Block.UPDATE_ALL));
+        return next;
+    }
+
+    /** Why {@code row} must stay open now, if it must. Loads nothing. */
+    public static Optional<Refusal> refusal(ServerLevel level, FreshBores.Row row) {
+        if (!FreshBores.isFresh(level, row)) {
+            return Optional.of(Refusal.OLD);
+        }
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        for (BlockPos cell : row.cells()) {
+            if (!blocks.canChange(cell)) {
+                return Optional.of(Refusal.NOT_LOADED);
+            }
+            BlockState state = blocks.getBlockState(cell);
+            if (!state.isAir() && !state.is(BLOCK)) {
+                return Optional.of(Refusal.FILLED);
+            }
+        }
+        if (opensAside(level, blocks, row)) {
+            return Optional.of(Refusal.OPEN_SIDE);
+        }
+        BlockPos low = row.cells().getFirst();
+        BlockPos high = row.cells().getLast();
+        int reach = ScabTuning.DEFAULT.place().holdReach();
+        for (BlockPos near :
+                BlockPos.betweenClosed(low.offset(-reach, -reach, -reach), high.offset(reach, reach, reach))) {
+            BlockState state = blocks.getBlockState(near);
+            if (state.is(Overgrowth.LINING)) {
+                return Optional.of(Refusal.LINED);
+            }
+            if (state.getBlock() instanceof PadBlock) {
+                return Optional.of(Refusal.PAD);
+            }
+        }
+        OutpostData outposts = OutpostData.get(level.getServer());
+        if (!outposts.isReadable()
+                || row.cells().stream()
+                        .anyMatch(cell ->
+                                outposts.containing(level.dimension(), cell).isPresent())) {
+            return Optional.of(Refusal.OUTPOST);
+        }
+        AABB box = AABB.encapsulatingFullBlocks(low, high);
+        // entity-query: the row's own chunks are loaded, and are asked for above
+        if (!level.getEntities((Entity) null, box, one -> !one.isSpectator())
+                .isEmpty()) {
+            return Optional.of(Refusal.OCCUPIED);
+        }
+        return pods(level, row, box);
+    }
+
+    private static boolean opensAside(ServerLevel level, LoadedBlocks blocks, FreshBores.Row row) {
+        for (BlockPos cell : row.cells()) {
+            for (Direction side : Direction.values()) {
+                BlockPos beside = cell.relative(side);
+                if (side.getAxis() != row.axis()
+                        && !row.cells().contains(beside)
+                        && blocks.getBlockState(beside)
+                                .getCollisionShape(level, beside)
+                                .isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The pods of the row's own bore, and the cables of any near. Behind a pod it keeps {@code overPod} off. Between
+     * two it keeps {@code betweenPods} off each.
+     */
+    private static Optional<Refusal> pods(ServerLevel level, FreshBores.Row row, AABB box) {
+        ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
+        double nearestUnder = Double.MAX_VALUE;
+        double nearestOver = Double.MAX_VALUE;
+        // entity-query: a pod whose chunk is not loaded has nobody at its controls, and crust crumbles
+        List<PodEntity> near = level.getEntities(
+                EntityTypeTest.forClass(PodEntity.class), box.inflate(tuning.sameBore()), one -> true);
+        for (PodEntity pod : near) {
+            Optional<PodEntity> tower = PodTowing.tower(pod);
+            if (tower.isPresent()
+                    && box.inflate(0.5)
+                            .clip(
+                                    pod.getBoundingBox().getCenter(),
+                                    tower.get().getBoundingBox().getCenter())
+                            .isPresent()) {
+                return Optional.of(Refusal.TOW_LINE);
+            }
+            AABB hull = pod.getBoundingBox();
+            boolean inBore = true;
+            for (Direction.Axis axis : Direction.Axis.values()) {
+                inBore &= axis == row.axis() || hull.min(axis) < box.max(axis) && hull.max(axis) > box.min(axis);
+            }
+            if (inBore) {
+                double under = box.min(row.axis()) - hull.max(row.axis());
+                if (under > 0) {
+                    nearestUnder = Math.min(nearestUnder, under);
+                } else {
+                    nearestOver = Math.min(nearestOver, hull.min(row.axis()) - box.max(row.axis()));
+                }
+            }
+        }
+        boolean between = nearestUnder < Double.MAX_VALUE && nearestOver < Double.MAX_VALUE;
+        int least = between ? tuning.betweenPods() : tuning.overPod();
+        return Math.min(nearestUnder, nearestOver) < least ? Optional.of(Refusal.POD) : Optional.empty();
+    }
+
+    /** Who logged out in a bore that has closed since comes back to air. */
+    private static void freePlayer(ServerPlayer player) {
+        BlockPos feet = player.blockPosition();
+        for (BlockPos cell : List.of(feet, feet.above())) {
+            if (player.level().getBlockState(cell).is(BLOCK)) {
+                player.level().destroyBlock(cell, false);
+            }
+        }
+    }
+}

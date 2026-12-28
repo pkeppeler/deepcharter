@@ -96,6 +96,7 @@
     "deepcharter:fungal_felt",
     "deepcharter:lander_hull",
     "deepcharter:lander_strut",
-    "deepcharter:lander_canopy"
+    "deepcharter:lander_canopy",
+    "deepcharter:scab_crust"
   ]
 }

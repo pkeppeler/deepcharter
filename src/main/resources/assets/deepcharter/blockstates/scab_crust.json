@@ -1,0 +1,74 @@
+{
+  "variants": {
+    "fresh=true": [
+      {
+        "model": "deepcharter:block/scab_crust_fresh_0"
+      },
+      {
+        "model": "deepcharter:block/scab_crust_fresh_0",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/scab_crust_fresh_0",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/scab_crust_fresh_1"
+      },
+      {
+        "model": "deepcharter:block/scab_crust_fresh_1",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/scab_crust_fresh_1",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/scab_crust_fresh_2"
+      },
+      {
+        "model": "deepcharter:block/scab_crust_fresh_2",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/scab_crust_fresh_2",
+        "y": 180
+      }
+    ],
+    "fresh=false": [
+      {
+        "model": "deepcharter:block/scab_crust_cooled_0"
+      },
+      {
+        "model": "deepcharter:block/scab_crust_cooled_0",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/scab_crust_cooled_0",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/scab_crust_cooled_1"
+      },
+      {
+        "model": "deepcharter:block/scab_crust_cooled_1",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/scab_crust_cooled_1",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/scab_crust_cooled_2"
+      },
+      {
+        "model": "deepcharter:block/scab_crust_cooled_2",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/scab_crust_cooled_2",
+        "y": 180
+      }
+    ]
+  }
+}

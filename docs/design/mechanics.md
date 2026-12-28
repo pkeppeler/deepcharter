@@ -3743,6 +3743,28 @@ Layer 6, Y -1536 to -1281. Its lava is the light, the way and the danger. [ADR 0
 
 **Light, fog and sound.** An artery gives light 10 (`LayerTuning.arteryLight`), and lava 15. The layer has two drones, `ambient.layer_6_loop` and the Arteries' `ambient.layer_6_pulse_loop`: a low roar and two tones half a step apart.
 
+## Scab crust (#931, A)
+
+**Problem.** Layer 6 burns a hull, and nothing in it touches the way back. The Scabs close the door behind a crew: the shaft it came down by. This part is the crust, what it takes to get through it and where it may lie. The creatures that lay it are not built yet, so nothing in the game does so far. [ADR 0317](../adr/0317-scab-crust-closes-only-rows-a-crewed-drill-just-bored-and-crumbles-by-itself.md) has the rules of the place, [ADR 0318](../adr/0318-a-pod-pushes-through-scab-crust-where-its-drill-cannot-reach.md) the push.
+
+| | Fresh | Cold |
+|---|---|---|
+| For | 20 s | 3 minutes, then it crumbles |
+| Looks | glows, light 7 | pale plates |
+| On foot | burns who stands on it, as magma does; a careful step does not | nothing |
+| A pod that climbs or backs into it | 1.5 s a row, and 3% of the full hull times the radiator's ratio | 2 s a row |
+| The same with all the load it can climb with | 3 s | 4 s |
+
+Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, with no tool, and any blast clears it. It drops nothing.
+
+**In a shaft** it lies overhead, behind the pod. **In a level tunnel** it stands as a wall behind it: the pod backs through, or turns round in its bore and drills.
+
+**Never trapped.** Measured (`PodCrustPushTest`) on the weakest pod there can be, a stock Mole with 15% in its tank, a tenth of its hull and 95% of the load it can climb with: out through five cold rows in 28 s with 4% of the tank left and no hull lost, and through five fresh ones in 23 s with 6% of the tank and the last 5% of its hull. The tank it has left is 0.4 L, so the climb after that is its pilot's to have thought of.
+
+**Where it never lies:** in a cave; on or in place of any block; within 2 blocks of slag brick; at a pad or in an outpost; on a pod, a person, a creature, a dropped item or a tow line; within 4 blocks of the nearest pod of the bore, or between two pods with either under 12 off.
+
+**Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`. **Tests:** `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab_looks.py`.
+
 ## Suit timer and habitable outposts (#993, A)
 
 **Problem.** SPEC section 9 gives a person on foot a suit timer and section 11 says an outpost below its depth's rating is uninhabitable: "heat leaks in, water seeps in, the suit timer keeps running inside". Until now nothing on foot read the depth and no outpost said whether its shell held. The model is ADR 0083 (`docs/adr/0083-*.md`).

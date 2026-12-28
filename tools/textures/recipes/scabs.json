@@ -1,0 +1,58 @@
+{
+  "recipes": {
+    "block/scab_crust_fresh_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "scabs/block_scab_crust_fresh_0.png"
+        }
+      ]
+    },
+    "block/scab_crust_fresh_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "scabs/block_scab_crust_fresh_1.png"
+        }
+      ]
+    },
+    "block/scab_crust_fresh_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "scabs/block_scab_crust_fresh_2.png"
+        }
+      ]
+    },
+    "block/scab_crust_cooled_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "scabs/block_scab_crust_cooled_0.png"
+        }
+      ]
+    },
+    "block/scab_crust_cooled_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "scabs/block_scab_crust_cooled_1.png"
+        }
+      ]
+    },
+    "block/scab_crust_cooled_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "scabs/block_scab_crust_cooled_2.png"
+        }
+      ]
+    }
+  }
+}

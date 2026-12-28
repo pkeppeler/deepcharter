@@ -514,7 +514,7 @@ public final class PodCharge {
             return false;
         }
         var state = blocks.getBlockState(cell);
-        return state.is(HazardBlocks.NATURAL_ROCK) || (kind != Kind.CUBE && state.is(HazardBlocks.UNDIGGABLE));
+        return state.is(HazardBlocks.BLASTABLE) || (kind != Kind.CUBE && state.is(HazardBlocks.UNDIGGABLE));
     }
 
     /**

@@ -91,7 +91,7 @@ public final class GasHazard {
             LoadedBlocks blocks = new LoadedBlocks(level);
             for (BlockPos cell :
                     BlockPos.betweenClosed(pos.offset(-radius, -radius, -radius), pos.offset(radius, radius, radius))) {
-                if (blocks.getBlockState(cell).is(HazardBlocks.NATURAL_ROCK)
+                if (blocks.getBlockState(cell).is(HazardBlocks.BLASTABLE)
                         && !LastFloor.holds(level, cell)
                         && blocks.canChange(cell)) {
                     level.destroyBlock(cell.immutable(), false);
