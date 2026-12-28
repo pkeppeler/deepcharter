@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -31,6 +32,8 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
 
     private final Typewriter.LetterHook hook;
     private Typewriter intro;
+    /** The buttons now down whose press came through to this class, a bit each. */
+    private int pressesSeen;
 
     protected CrtMenuScreen(M menu, Inventory inventory, Component title, Component intro, Typewriter.LetterHook hook) {
         super(menu, inventory, title, SlottedMenu.INVENTORY_WIDTH, SlottedMenu.INVENTORY_HEIGHT);
@@ -75,6 +78,27 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
 
     private int contentBottom() {
         return height - (PanelLook.drawn() ? PanelLook.current().content().bottom() : MARGIN);
+    }
+
+    /** Vanilla clicks the cursor's stack down, or throws it, on a release whose press it never saw. */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        pressesSeen |= 1 << event.button();
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        boolean seen = (pressesSeen & 1 << event.button()) != 0;
+        pressesSeen &= ~(1 << event.button());
+        return !seen || super.mouseReleased(event);
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        // Another screen takes the releases of the buttons still down.
+        pressesSeen = 0;
     }
 
     @Override

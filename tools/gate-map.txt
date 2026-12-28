@@ -56,7 +56,7 @@ tools/tests/*  ignore
 .github/workflows/*  unswept CI config: merge the PR with this one, push the result and read its CI run
 .github/actions/*  unswept CI config: merge the PR with this one, push the result and read its CI run
 
-build.gradle.kts  script; tasks compileJava compileClientJava compileGametestJava spotlessCheck
+build.gradle.kts  script; tasks compileJava compileClientJava compileGametestJava compileHitchProbe spotlessCheck
 settings.gradle.kts  unswept settings change: run ./gradlew check -x runGameTest on each open PR merged with this one
 config/checkstyle/*  tasks checkstyleMain checkstyleClient checkstyleGametest
 config/*  named

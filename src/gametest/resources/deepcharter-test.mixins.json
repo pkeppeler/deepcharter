@@ -28,6 +28,7 @@
     "SwapLightCarveMixin",
     "SwapLightPacketMixin",
     "MainShutdownHookMixin",
+    "PlainLightMapMixin",
     "MinecraftServerAccess",
     "PlayerTicketGateMixin",
     "PodSealsAccess",
