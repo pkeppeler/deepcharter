@@ -12,10 +12,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.test.mixin.ChatComponentTestAccess;
-import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.LimpetScene;
@@ -42,31 +39,26 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Chat shares no pixel with any HUD part that registers with {@link HudKeepClear} on its side of the screen (#2731), in
  * the navigator's seat with the widest sonar scope: first and third person, the default window and a 320 x 240 GUI,
  * the Listeners' once-told text alone and as many rows as the game shows by itself, closed and opened with T. The
  * chat is read from what vanilla's own {@code ChatComponent} fills, so a part new to that side of the screen fails
- * here by name until chat is kept clear of it. {@link OperatorSeatClientTest} runs the same cases from the operator's
+ * here by name until chat is kept clear of it. {@link ChatSettingsClientTest} holds it under the player's own chat
+ * settings and as the power goes. {@link OperatorSeatClientTest} runs the same cases from the operator's
  * seat.
  */
 public class ChatClearsHudClientTest implements FabricClientGameTest {
     /** The default window, and the one that gives a 320 x 240 GUI. */
-    private static final int[][] WINDOWS = {{854, 480}, {640, 480}};
+    static final int[][] WINDOWS = {{854, 480}, {640, 480}};
 
-    private static final String LISTENERS = "creature.deepcharter.listener_first";
+    static final String LISTENERS = "creature.deepcharter.listener_first";
     /** More messages than any page of chat holds. */
     private static final int FULL_CHAT = 40;
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ChatClearsHudClientTest.class);
-
     private static final String SUGGESTED = "/deepcharter charter";
     private static final String PRESS = "answer the crew here";
-    /** Chat's own width and scale settings: the narrowest, under and over the hint's readable width, and half size. */
-    private static final double[][] CHAT_SETTINGS = {{40, 1.0}, {152, 1.0}, {208, 1.0}, {152, 0.5}};
     /**
      * The parts that share rows with vanilla's chat and do not move it, each with why. Any other registered part found
      * there fails the test until chat is moved beside it ({@link HudKeepClear#register(HudKeepClear.Source,
@@ -83,8 +75,6 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
         List<String> problems = new ArrayList<>();
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             board(context, two);
-            problems.addAll(chatSettings(context));
-            keepsItsPlaceWithoutPower(context, two);
             for (CameraType camera : new CameraType[] {CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_BACK}) {
                 context.runOnClient(client -> client.options.setCameraType(camera));
                 for (int[] window : WINDOWS) {
@@ -149,7 +139,8 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
         context.setScreen(() -> null);
     }
 
-    private static void board(ClientGameTestContext context, TwoPlayerServer two) {
+    // seats-pod: carves the scene and waits for its light, then adds the pod and seats its riders
+    static void board(ClientGameTestContext context, TwoPlayerServer two) {
         two.server().runOnServer(server -> {
             ServerLevel level = ListenerScene.level(server);
             ListenerScene.build(level);
@@ -183,7 +174,7 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
         requireNavigator(context);
     }
 
-    private static ServerPlayer real(TwoPlayerServer two, ServerLevel level) {
+    static ServerPlayer real(TwoPlayerServer two, ServerLevel level) {
         return level.getServer().getPlayerList().getPlayers().stream()
                 .filter(player -> player != two.mock().player())
                 .findFirst()
@@ -230,7 +221,7 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
     }
 
     /** The registered parts that start on chat's side of the screen, as drawn now with no screen open. */
-    private static List<HudKeepClear.Rect> parts(Minecraft client) {
+    static List<HudKeepClear.Rect> parts(Minecraft client) {
         int guiWidth = client.getWindow().getGuiScaledWidth();
         int guiHeight = client.getWindow().getGuiScaledHeight();
         return HudKeepClear.rects(client, guiWidth, guiHeight).stream()
@@ -239,7 +230,7 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
     }
 
     /** Each of {@code parts} that something chat fills shares a pixel with, with what chat fills there. */
-    private static List<String> covered(
+    static List<String> covered(
             Minecraft client, List<HudKeepClear.Rect> parts, ChatComponent.DisplayMode mode, String where) {
         List<HudKeepClear.Rect> fills = fills(client, mode);
         require(!fills.isEmpty(), where + ": chat drew nothing");
@@ -328,102 +319,7 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
                 .toList();
     }
 
-    /** The hint alone on the closed page, with the player's own narrow, wide and half size chat. */
-    private static List<String> chatSettings(ClientGameTestContext context) {
-        List<String> found = new ArrayList<>();
-        double[] before = context.computeOnClient(client -> new double[] {
-            client.options.chatWidth().get(), client.options.chatScale().get()
-        });
-        try {
-            for (int[] window : WINDOWS) {
-                context.getInput().resizeWindow(window[0], window[1]);
-                for (double[] setting : CHAT_SETTINGS) {
-                    context.runOnClient(client -> {
-                        TransmissionOverlay.reset();
-                        client.gui.toastManager().clear();
-                        client.gui.hud.setOverlayMessage(Component.empty(), false);
-                        client.options.chatScale().set(setting[1]);
-                        // Half a pixel over, so that vanilla's floor gives the width asked for.
-                        client.options.chatWidth().set((setting[0] + 0.5 - 40) / 280.0);
-                        ChatComponent chat = client.gui.hud.getChat();
-                        chat.clearMessages(false);
-                        chat.addClientSystemMessage(Component.translatable(LISTENERS));
-                    });
-                    context.waitTicks(3); // tick-wait: as in check()
-                    String where = "chat " + (int) setting[0] + " wide at scale " + setting[1] + ", " + window[0] / 2
-                            + " x " + window[1] / 2;
-                    ScreenInk.shot(
-                            context,
-                            "chat-setting-" + window[0] / 2 + "-" + (int) setting[0] + "-" + (int) (setting[1] * 100));
-                    found.addAll(context.computeOnClient(client -> settingProblems(client, where)));
-                }
-            }
-        } finally {
-            context.runOnClient(client -> {
-                client.options.chatWidth().set(before[0]);
-                client.options.chatScale().set(before[1]);
-            });
-        }
-        return found;
-    }
-
-    private static List<String> settingProblems(Minecraft client, String where) {
-        double scale = client.options.chatScale().get();
-        int width = ChatComponent.getWidth(client.options.chatWidth().get());
-        ChatComponent chat = client.gui.hud.getChat();
-        int rows =
-                ((ChatComponentTestAccess) chat).deepcharter$trimmedMessages().size();
-        int page = chat.getLinesPerPage();
-        int rowsOnMain = client.font
-                .split(Component.translatable(LISTENERS), (int) Math.floor(width / scale))
-                .size();
-        LOGGER.info(
-                "[chat-beside] {}: moved {}, wraps to {} of {}, hint {} rows of {} (vanilla's place: {})",
-                where,
-                ChatKeepsClear.shift(),
-                ChatKeepsClear.width(width),
-                width,
-                rows,
-                page,
-                rowsOnMain);
-        List<String> found =
-                new ArrayList<>(covered(client, parts(client), ChatComponent.DisplayMode.BACKGROUND, where));
-        if (ChatKeepsClear.width(width) < needed(client)) {
-            found.add(where + ": chat wraps to " + ChatKeepsClear.width(width) + ", under " + needed(client));
-        }
-        if (rows > page && rowsOnMain <= page) {
-            found.add(where + ": the hint takes " + rows + " rows of a page of " + page);
-        }
-        return found;
-    }
-
-    /** A pod that runs out of power turns the scope's title into its widest; chat stays where it was. */
-    private static void keepsItsPlaceWithoutPower(ClientGameTestContext context, TwoPlayerServer two) {
-        context.getInput().resizeWindow(WINDOWS[1][0], WINDOWS[1][1]);
-        context.waitTicks(3); // tick-wait: as in check()
-        int powered = context.computeOnClient(client -> ChatKeepsClear.shift());
-        require(powered > 0, "chat is not moved beside the scope");
-        two.server().runOnServer(server -> pod(two, ListenerScene.level(server)).setFuel(0f));
-        ClientWait.until(
-                context,
-                "the listener off for want of power",
-                client -> !PodListening.powered(TestEntities.vehicle(ClientSession.player(client), PodEntity.class)));
-        context.waitTicks(3); // tick-wait: chat takes its place on the client tick
-        int unpowered = context.computeOnClient(client -> ChatKeepsClear.shift());
-        ScreenInk.shot(context, "chat-without-power");
-        require(unpowered == powered, "chat moved from " + powered + " to " + unpowered + " as the power went");
-        two.server().runOnServer(server -> {
-            PodEntity pod = pod(two, ListenerScene.level(server));
-            pod.setFuel(100f);
-            pod.setStranded(false);
-        });
-        ClientWait.until(
-                context,
-                "the listener on again",
-                client -> PodListening.powered(TestEntities.vehicle(ClientSession.player(client), PodEntity.class)));
-    }
-
-    private static PodEntity pod(TwoPlayerServer two, ServerLevel level) {
+    static PodEntity pod(TwoPlayerServer two, ServerLevel level) {
         return TestEntities.vehicle(real(two, level), PodEntity.class);
     }
 

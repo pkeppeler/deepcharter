@@ -139,8 +139,8 @@ public final class SonarHud {
     }
 
     /**
-     * What chat is moved right of: {@link #box}, with a listener fitted as wide as the title that says it has no power,
-     * the widest, so that chat stays where it is when the pod runs out.
+     * What chat is moved right of: {@link #box}, with a listener fitted never narrower than the title that says it has
+     * no power, so that chat stays where it is when the pod runs out, whatever a language makes of that title.
      */
     private static void besideChat(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
         box(client, guiHeight)
