@@ -18,10 +18,10 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.server.MinecraftServer;
 
 /**
- * Evidence scenario "listener-terminal" for #1028: the upgrade terminal's passive listener track, on a Mole (the track
- * reads "LISTENER  --", and its column says the part needs a navigator seat and offers nothing) and on a Prospector
- * (tier 1 for sale at its price, with what it hears and how far), each at the default 427 wide GUI and the smallest,
- * 320.
+ * Evidence scenario "listener-terminal" for #1028: the upgrade terminal's geophone track, on a Mole (the track
+ * reads "GEOPHONE  --", and its column says the part needs a navigator seat and offers nothing) and on a Prospector
+ * (tier 1 for sale at its price, with what it hears and how far), and the Lattice's two parts (#928) on the Prospector:
+ * each at the default 427 wide GUI and the smallest, 320.
  */
 public class ListenerTerminalScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
@@ -49,11 +49,25 @@ public class ListenerTerminalScenario extends EvidenceScenario {
                             .orElseThrow()
                             .owner());
             for (int width : WIDTHS) {
-                shoot(context, scene, width, "LISTENER  --", "mole-listener-" + width);
+                shoot(context, scene, width, ComponentTrack.LISTENER, "GEOPHONE  --", "mole-listener-" + width);
             }
             singleplayer.getServer().runOnServer(server -> swapForProspector(server, scene, charter));
             for (int width : WIDTHS) {
-                shoot(context, scene, width, "LISTENER  T0", "prospector-listener-" + width);
+                shoot(context, scene, width, ComponentTrack.LISTENER, "GEOPHONE  T0", "prospector-listener-" + width);
+                shoot(
+                        context,
+                        scene,
+                        width,
+                        ComponentTrack.DAMPED_HEAD,
+                        "DAMPED HEAD  T0",
+                        "prospector-damped-head-" + width);
+                shoot(
+                        context,
+                        scene,
+                        width,
+                        ComponentTrack.SONAR_BURST,
+                        "SONAR BURST  T0",
+                        "prospector-sonar-burst-" + width);
             }
             context.setScreen(() -> null);
         }
@@ -63,13 +77,13 @@ public class ListenerTerminalScenario extends EvidenceScenario {
             ClientGameTestContext context,
             UpgradeTerminalClientTest.Scene scene,
             int width,
+            ComponentTrack track,
             String label,
             String still) {
         UpgradeScreen screen = open(context, scene, width);
-        context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.LISTENER));
+        context.runOnClient(client -> UpgradeShown.reveal(screen, track));
         context.clickScreenButton(label);
-        ClientWait.until(
-                context, "the listener track chosen", client -> UpgradeShown.isChosen(screen, ComponentTrack.LISTENER));
+        ClientWait.until(context, "the track chosen", client -> UpgradeShown.isChosen(screen, track));
         context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
         for (int i = 0; i < HOLD_FRAMES; i++) {
             context.waitTicks(TICKS_PER_FRAME); // tick-wait: the clip is cut at fixed frames

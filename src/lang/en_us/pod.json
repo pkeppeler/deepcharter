@@ -160,6 +160,7 @@
   "hud.deepcharter.pod.crust_in": "IN THE CRUST  HULL %s, IT TAKES %s",
   "hud.deepcharter.pod.crust_in_drop": "IN THE CRUST  HULL %s, IT TAKES %s + DROP %s",
   "hud.deepcharter.pod.depth": "Depth %s m",
+  "hud.deepcharter.pod.lattice_alarm": "ALARM: THE CRYSTAL IS AWAKE %s S",
   "hud.deepcharter.pod.drifter_alarm": "ALARM: THE HOLLOWS ARE AWAKE %s S",
   "hud.deepcharter.pod.drowning": "DROWNING: LEAVE THE WATER",
   "hud.deepcharter.pod.fuel": "Fuel %s%%",

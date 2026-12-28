@@ -4,16 +4,22 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.requireNavigator;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
 import io.github.pkeppeler.deepcharter.client.pod.SonarScope;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
+import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
+import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstTuning;
 import io.github.pkeppeler.deepcharter.pod.SonarEcho;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarTuning;
@@ -21,22 +27,32 @@ import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -167,6 +183,10 @@ public class SonarHudClientTest implements FabricClientGameTest {
                                 .formatted(expected & 0xFFFFFF, diamond & 0xFFFFFF));
             }
 
+            burstsWhenHeld(context, two);
+            namesTheAlarmByLayer(context);
+            keepsTheLineOffTheScope(context);
+
             // A pod entity the server's assignment has not reached yet (new after a crossing, or a boarding after the
             // pod's tick) leaves no rider without a role: the visible riders take their places in the passenger list.
             Versioned<PodSeats.State> assigned = context.computeOnClient(
@@ -231,6 +251,218 @@ public class SonarHudClientTest implements FabricClientGameTest {
                     !context.computeOnClient(client -> SonarHud.frame(client).isPresent()),
                     "the pilot of a Prospector sees no sonar scope: it is the navigator's");
         }
+    }
+
+    /**
+     * With the burst fitted (#928) the scope says that the key is held for it. A press of it is a ping and no burst,
+     * and presses never add up to one. Held for a second it bursts, once: the bar on the scope fills as the key is held
+     * and then shows the wait for the next, and the navigator reads what came of it, never first that the sonar still
+     * rings.
+     */
+    private static void burstsWhenHeld(ClientGameTestContext context, TwoPlayerServer two) {
+        two.server()
+                .runOnServer(server -> ScannerPods.fit(
+                        server,
+                        two.mock().player(),
+                        TestEntities.vehicle(two.mock().player(), PodEntity.class),
+                        ComponentTrack.SONAR_BURST,
+                        1));
+        ClientWait.until(
+                context,
+                "the burst on the client's pod",
+                client -> PodSonarBurst.fitted(TestEntities.vehicle(ClientSession.player(client), PodEntity.class)));
+        int hold = SonarBurstTuning.DEFAULT.holdTicks();
+        String hint = context.computeOnClient(client ->
+                Component.translatable("deepcharter.pod.sonar.hint_burst", "V").getString());
+        require(
+                scope(context).text().stream().anyMatch(drawn -> drawn.text().equals(hint)),
+                "the scope should say '" + hint + "', it says " + scope(context).text());
+        context.getInput().pressKey(SonarKeys.PING);
+        context.waitTicks(hold + 10); // tick-wait: long enough for a burst that a mere press would make
+        require(isCharged(context), "a press is a ping, and no burst");
+        for (int press = 0; press < 4; press++) {
+            context.getInput().holdKeyFor(SonarKeys.PING, hold / 2);
+            context.waitTicks(2); // tick-wait: the key is up between two presses
+        }
+        require(isCharged(context), "presses add up to no burst");
+        ClientWait.until(
+                context,
+                "the refusal of a ping too soon, once the key is up",
+                client -> "deepcharter.pod.sonar.cooling_down".equals(actionBar(client)));
+
+        // The key held down as the chat closes was never pressed for a burst.
+        context.setScreen(() -> new ChatScreen("", false));
+        context.getInput().holdKey(SonarKeys.PING);
+        context.setScreen(() -> null);
+        context.waitTicks(hold + 10); // tick-wait: longer than a burst is held for
+        require(
+                context.computeOnClient(client -> SonarKeys.PING.isDown()),
+                "the key should be down once the chat has closed, or this shows nothing");
+        require(isCharged(context), "a key held since the chat was open bursts nothing");
+        context.getInput().releaseKey(SonarKeys.PING);
+        context.waitTicks(2); // tick-wait: the key is up before the next press
+
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
+        int whole = context.computeOnClient(client -> SonarLook.current().scopePixels());
+        require(burstBar(context) == whole, "charged, the bar is whole: " + burstBar(context));
+        // Right after a ping, while the sonar would refuse the next.
+        ClientWait.until(context, "the sonar clear for a ping", client -> sonarCharged(client) >= 1f);
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
+        context.getInput().pressKey(SonarKeys.PING);
+        ClientWait.until(context, "the ping just before the hold", client -> sonarCharged(client) < 1f);
+        context.getInput().holdKey(SonarKeys.PING);
+        context.waitTicks(hold / 2); // tick-wait: half of the hold
+        int half = burstBar(context);
+        require(half > whole / 4 && half < whole * 3 / 4, "half held, the bar is " + half + " of " + whole);
+        require(
+                actionBar(context).isEmpty(),
+                "whoever holds the key for a burst is not refused a ping first: " + actionBar(context));
+        ClientWait.until(context, "the burst from the held key", client -> !isCharged(client));
+        ClientWait.until(
+                context,
+                "what came of the burst",
+                client -> "deepcharter.pod.sonar.burst_nobody".equals(actionBar(client)));
+        // A held key repeats, which the game counts as clicks.
+        context.runOnClient(client -> KeyMapping.click(KeyMappingHelper.getBoundKeyOf(SonarKeys.PING)));
+        context.waitTicks(2); // tick-wait: the click is read on the next tick
+        int spent = burstBar(context);
+        require(spent < whole / 4, "spent, with the key still down, the bar shows the wait: " + spent + " of " + whole);
+        context.getInput().releaseKey(SonarKeys.PING);
+        context.waitTicks(5); // tick-wait: a ping that the key coming up would send has been answered
+        require(
+                actionBar(context).equals("deepcharter.pod.sonar.burst_nobody"),
+                "the key that burst does not ping as it comes up: " + actionBar(context));
+        ScopeShot.take(context, "sonar-navigator-burst");
+    }
+
+    /** What the scope draws now. */
+    private static DrawnText.Frame scope(ClientGameTestContext context) {
+        return context.computeOnClient(
+                client -> DrawnText.frame(graphics -> SonarHud.extract(graphics, client.getDeltaTracker())));
+    }
+
+    /** How long the burst's bar along the foot of the scope is, in GUI pixels: 0 when none is drawn. */
+    private static int burstBar(ClientGameTestContext context) {
+        int colour = context.computeOnClient(client -> SonarLook.current().movedColor());
+        return scope(context).fills().stream()
+                .filter(fill -> fill.color() == colour && fill.box().height() == SonarHud.BAR_HEIGHT)
+                .mapToInt(fill -> fill.box().width())
+                .max()
+                .orElse(0);
+    }
+
+    private static String actionBar(ClientGameTestContext context) {
+        return context.computeOnClient(SonarHudClientTest::actionBar);
+    }
+
+    /** The key of the line above the item bar; empty for none. */
+    private static String actionBar(Minecraft client) {
+        Component line = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
+        return line != null && line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
+    }
+
+    /**
+     * On the smallest GUI the scope reaches the row of the line above the item bar: the line goes elsewhere, and stays
+     * there while the navigator has the chat open, behind which the scope is still drawn.
+     */
+    private static void keepsTheLineOffTheScope(ClientGameTestContext context) {
+        try {
+            for (int width : new int[] {640, 854}) {
+                String at = "at " + width / 2 + " wide";
+                context.getInput().resizeWindow(width, 480);
+                context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+                HudKeepClear.Rect scope =
+                        context.computeOnClient(client -> HudKeepClear.rects(
+                                        client,
+                                        client.getWindow().getGuiScaledWidth(),
+                                        client.getWindow().getGuiScaledHeight())
+                                .stream()
+                                .filter(rect -> rect.what().equals("sonar scope"))
+                                .findFirst()
+                                .orElseThrow());
+                context.runOnClient(client -> client.gui.hud.setOverlayMessage(burstLine(), false));
+                requireClearOf(context, scope, at);
+                ScopeShot.take(context, "sonar-line-" + width / 2);
+                context.setScreen(() -> new ChatScreen("", false));
+                requireClearOf(context, scope, at + ", with the chat opened under it,");
+                context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
+                scopeAndHud(context);
+                context.runOnClient(client -> client.gui.hud.setOverlayMessage(burstLine(), false));
+                requireClearOf(context, scope, at + ", sent while the chat is open,");
+                context.setScreen(() -> null);
+            }
+        } finally {
+            context.setScreen(() -> null);
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(3); // tick-wait: as above
+        }
+    }
+
+    private static Component burstLine() {
+        return Component.translatable("deepcharter.pod.sonar.burst_held", SonarBurstTuning.DEFAULT.stunBlocks());
+    }
+
+    /** What the HUD draws now, the line above the item bar with it. */
+    private static List<DrawnText.Drawn> scopeAndHud(ClientGameTestContext context) {
+        return context.computeOnClient(client -> DrawnText.frame(
+                        graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
+                .text());
+    }
+
+    private static void requireClearOf(ClientGameTestContext context, HudKeepClear.Rect scope, String when) {
+        List<String> words = context.computeOnClient(
+                client -> List.of(burstLine().getString().split(" ")));
+        List<DrawnText.Drawn> rows = scopeAndHud(context).stream()
+                .filter(drawn -> drawn.text().split(" ").length > 1
+                        && words.containsAll(List.of(drawn.text().split(" "))))
+                .toList();
+        require(!rows.isEmpty(), when + " the line should be drawn");
+        List<String> over = rows.stream()
+                .filter(drawn -> new HudKeepClear.Rect(
+                                "line",
+                                drawn.box().x(),
+                                drawn.box().y(),
+                                drawn.box().width(),
+                                drawn.box().height())
+                        .overlaps(scope))
+                .map(DrawnText.Drawn::text)
+                .toList();
+        require(over.isEmpty(), when + " the line lies over the scope: " + over);
+    }
+
+    /** The alarm's line names the crystal in the Lattice and the Drifters above it. */
+    private static void namesTheAlarmByLayer(ClientGameTestContext context) {
+        for (int layer : new int[] {3, 5}) {
+            String key = context.computeOnClient(client -> {
+                PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, ClientLight.clientLevel(client));
+                pod.setPos(X, TestLayers.worldY(layer, 100), Z);
+                pod.setAttached(DrifterAlarm.STATE, Versioned.of(new DrifterAlarm.State(30)));
+                return PodStatusHud.drifterAlarmLine(pod).orElseThrow().getContents()
+                                instanceof TranslatableContents contents
+                        ? contents.getKey()
+                        : "";
+            });
+            String want = "hud.deepcharter.pod." + (layer == 5 ? "lattice_alarm" : "drifter_alarm");
+            require(key.equals(want), "in layer " + layer + " the alarm's line should be " + want + ", it is " + key);
+        }
+    }
+
+    /** The share of the wait for the next ping that is over. */
+    private static float sonarCharged(Minecraft client) {
+        return SonarHud.frame(client)
+                .map(frame -> frame.state().charged(frame.now()))
+                .orElseThrow();
+    }
+
+    private static boolean isCharged(ClientGameTestContext context) {
+        return context.computeOnClient(SonarHudClientTest::isCharged);
+    }
+
+    private static boolean isCharged(Minecraft client) {
+        return PodSonarBurst.charged(
+                        TestEntities.vehicle(ClientSession.player(client), PodEntity.class),
+                        ClientLight.clientLevel(client).getGameTime())
+                >= 1f;
     }
 
     /** A screenshot with the geometry of the scope: where its middle pixel is on the screen. */
