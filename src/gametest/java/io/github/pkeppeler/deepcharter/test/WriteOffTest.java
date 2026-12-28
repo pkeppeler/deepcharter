@@ -1139,7 +1139,7 @@ public class WriteOffTest {
     /**
      * A wreck in a chunk that nobody has loaded, whose pilot is on the death screen as it is given up: the pack is kept,
      * and the respawn alone asks for the chunk again, so it comes home with nobody joining (#2707). It runs in an
-     * environment of its own: the join of a mock of a test beside it would ask for the chunk too.
+     * environment of its own: a mock joining in a test beside it would ask for the chunk too.
      */
     @GameTest(maxTicks = 5 * FarChunks.AWAIT_BUDGET_TICKS, environment = "deepcharter-test:write_off_alone")
     public void aDeadPilotsRespawnBringsThePackFromAChunkNobodyHasLoaded(GameTestHelper helper) {
