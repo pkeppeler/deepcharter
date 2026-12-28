@@ -56,7 +56,9 @@ public class MagmaLooksScenario extends EvidenceScenario {
     private static final int CHUNKS = 5;
     private static final double EYE = 1.62;
     private static final int RENDER_DISTANCE = 8;
-    private static final double POD_AHEAD = 7;
+    private static final double POD_AHEAD = 10;
+    /** How far to the right of the view the pod stands. */
+    private static final double POD_ASIDE = 4;
     /** Ticks filmed: the beat is 100. */
     private static final int FILMED = 160;
 
@@ -125,7 +127,7 @@ public class MagmaLooksScenario extends EvidenceScenario {
         });
         Spot wall = world.getServer().computeOnServer(server -> oreRoom(server, zone));
         view(context, world, wall);
-        PodEntity lamp = lit(world, charter, new Spot(wall.eye().add(3.5, 0, -POD_AHEAD - 1), wall.ahead()));
+        PodEntity lamp = lit(world, charter, new Spot(wall.eye().add(0, 0, -POD_AHEAD - 4), wall.ahead()));
         // tick-wait: as above, for the ores by the pod's lamp
         context.waitTicks(60);
         shootSettled(context, "ores-by-lamp", wall.eye());
@@ -169,7 +171,11 @@ public class MagmaLooksScenario extends EvidenceScenario {
     }
 
     private static Vec3 podAt(Spot spot) {
-        Vec3 at = spot.eye().add(spot.ahead().scale(POD_AHEAD)).add(0, -2.6, 0);
+        Vec3 right = spot.ahead().cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 at = spot.eye()
+                .add(spot.ahead().scale(POD_AHEAD))
+                .add(right.scale(POD_ASIDE))
+                .add(0, -1.6, 0);
         return new Vec3(at.x, Math.floor(at.y), at.z);
     }
 
