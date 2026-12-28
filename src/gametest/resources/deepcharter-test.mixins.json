@@ -27,7 +27,6 @@
     "LightThreadHoldMixin",
     "SwapLightCarveMixin",
     "SwapLightPacketMixin",
-    "SwapLightResendMixin",
     "MainShutdownHookMixin",
     "MinecraftServerAccess",
     "PlayerTicketGateMixin",

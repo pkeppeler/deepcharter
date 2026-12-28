@@ -9,12 +9,13 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Sets when the light of a swap's carve is published, against the packets that carry it, for the chunk of a lamp the
  * carve takes away (#2700). The light engine is held from the carve, so it publishes nowhere but where {@link Order}
- * says, all in one server tick. Fed by {@code SwapLightCarveMixin}, {@code SwapLightResendMixin} and {@code
- * SwapLightPacketMixin}. Server thread only.
+ * says, all in one server tick. Fed by {@code SwapLightCarveMixin} and {@code SwapLightPacketMixin}.
+ * Server thread only.
  */
 public final class SwapLightOrder {
     /** Where the carve's light is published. */
@@ -57,9 +58,11 @@ public final class SwapLightOrder {
     /** Orders the light of the next carve of the chunk of {@code lamp}; forgotten, and released, when the test ends. */
     public static void set(GameTestHelper helper, ServerLevel level, BlockPos lamp, Order order) {
         ChunkPos chunk = ChunkPos.containing(lamp);
-        SCRIPTS.put(chunk, new Script(level, lamp, order));
+        Script script = new Script(level, lamp, order);
+        SCRIPTS.put(chunk, script);
         TestCleanups.onFinish(helper, () -> {
-            abandon(SCRIPTS.remove(chunk));
+            release(script);
+            SCRIPTS.remove(chunk, script);
         });
     }
 
@@ -95,29 +98,30 @@ public final class SwapLightOrder {
     }
 
     /**
-     * The crossing is over, however it ended: an engine still held, because no resend released it, runs again. A held
-     * engine must not outlast the tick: every test in the level waits on it.
+     * A rider is recorded to hold the seam packet of the chunk: the carved chunk is sent, and the engine runs again.
      */
-    public static void crossed() {
-        SCRIPTS.values().forEach(SwapLightOrder::abandon);
-    }
-
-    private static void abandon(@org.jspecify.annotations.Nullable Script script) {
-        if (script != null && script.held) {
-            script.held = false;
-            LightThreadHold.of(script.level.getChunkSource().getLightEngine()).deepcharter$release();
-        }
-    }
-
-    /** The carved chunks are sent: an engine still held runs again. */
-    public static void release(ServerLevel level, ChunkPos chunk) {
+    public static void recordedSeam(ServerLevel level, ChunkPos chunk) {
         Script script = script(level, chunk);
         if (script != null && script.held) {
-            script.held = false;
-            LightThreadHold.of(level.getChunkSource().getLightEngine()).deepcharter$release();
+            release(script);
             if (script.order == Order.AFTER_THE_SEND) {
                 script.happened = true;
             }
+        }
+    }
+
+    /**
+     * The crossing is over, however it ended: an engine still held, because no seam packet was recorded, runs again. A
+     * held engine must not outlast the tick: every test in the level waits on it.
+     */
+    public static void crossed() {
+        SCRIPTS.values().forEach(SwapLightOrder::release);
+    }
+
+    private static void release(Script script) {
+        if (script.held) {
+            script.held = false;
+            LightThreadHold.of(script.level.getChunkSource().getLightEngine()).deepcharter$release();
         }
     }
 
@@ -130,7 +134,7 @@ public final class SwapLightOrder {
         }
     }
 
-    private static @org.jspecify.annotations.Nullable Script script(ServerLevel level, ChunkPos chunk) {
+    private static @Nullable Script script(ServerLevel level, ChunkPos chunk) {
         Script script = SCRIPTS.get(chunk);
         return script != null && script.level == level ? script : null;
     }
@@ -140,10 +144,9 @@ public final class SwapLightOrder {
      * from the server thread for a block's light, so this thread may wait on what it publishes.
      */
     private static void publish(Script script, int light) {
-        script.held = false;
+        release(script);
         script.happened = true;
         ServerLevel level = script.level;
-        LightThreadHold.of(level.getChunkSource().getLightEngine()).deepcharter$release();
         long end = System.nanoTime() + PUBLISH_NANOS;
         // light-wait-ok: inside one crossing tick, which a Deadline's poll on a later tick cannot reach
         while (level.getBrightness(LightLayer.BLOCK, script.lamp) != light) {

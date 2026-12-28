@@ -24,6 +24,18 @@ public abstract class SwapLightPacketMixin {
         SwapLightOrder.building(level, chunk);
     }
 
+    @Inject(method = "seamSent", at = @At("HEAD"))
+    private static void deepcharter$recordingSeam(
+            ServerPlayer player, ServerLevel level, ChunkPos chunk, LightSync.Printed<?> sent, CallbackInfo ci) {
+        SwapLightOrder.recordingSeam(level, chunk);
+    }
+
+    @Inject(method = "seamSent", at = @At("RETURN"))
+    private static void deepcharter$recordedSeam(
+            ServerPlayer player, ServerLevel level, ChunkPos chunk, LightSync.Printed<?> sent, CallbackInfo ci) {
+        SwapLightOrder.recordedSeam(level, chunk);
+    }
+
     @Inject(method = "sendLight", at = @At("HEAD"))
     private static void deepcharter$recordingLight(
             ServerPlayer player, LightSync.Printed<ClientboundLightUpdatePacket> sent, CallbackInfo ci) {
