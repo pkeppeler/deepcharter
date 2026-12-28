@@ -75,7 +75,7 @@ public final class OperatorHud {
     public static void init() {
         // hud-top-ok: the panel is centred on the height
         HudElementRegistry.addLast(ID, OperatorHud::extract);
-        HudKeepClear.register(OperatorHud::keepClear);
+        HudKeepClear.register(OperatorHud::keepClear, OperatorHud::besideChat);
         // The attack button sends the arm out while there is something on the hull for it (#921). With nothing there it
         // is left to the game.
         ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
@@ -446,7 +446,14 @@ public final class OperatorHud {
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        if (client.gui.screen() == null && !client.gui.hud.isHidden() && shown(client)) {
+        if (client.gui.screen() == null) {
+            besideChat(client, guiWidth, guiHeight, into);
+        }
+    }
+
+    /** The box of the panel as it is drawn now, behind a screen too; adds nothing while it is not. */
+    private static void besideChat(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
+        if (!client.gui.hud.isHidden() && shown(client)) {
             into.add(Layout.of(client.font, SonarLook.current(), guiHeight).box(client.font));
         }
     }
