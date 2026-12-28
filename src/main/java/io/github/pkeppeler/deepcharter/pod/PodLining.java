@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -45,6 +46,7 @@ import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -424,6 +426,11 @@ public final class PodLining {
 
     private static final int CRACK_URGENCY = -2;
 
+    /**
+     * How far under a pod a crewed one is looked for before a lining that nobody asked for shuts its way up.
+     */
+    private static final int CREW_BELOW = 12;
+
     private PodLining() {}
 
     public static void init() {
@@ -715,7 +722,43 @@ public final class PodLining {
 
     /** The cells the liner lines, {@code reach} slabs down: lava and the ring cells it can reach ({@link #planned}). */
     static List<BlockPos> linerCells(PodEntity pod, int reach) {
-        return planned(pod, reach, true).cells().stream().map(Cell::pos).toList();
+        Predicate<BlockPos> overACrew = overACrew(pod);
+        return planned(pod, reach, true).cells().stream()
+                .map(Cell::pos)
+                .filter(overACrew.negate())
+                .toList();
+    }
+
+    /**
+     * Whether a cell is lower than {@code pod}'s feet and over a crewed pod that may have to climb past it: in the
+     * floor, or beside it where the lower pod's shaft lies a block or more aside.
+     */
+    private static Predicate<BlockPos> overACrew(PodEntity pod) {
+        PodFootprint foot = PodFootprint.of(pod);
+        AABB shaft = new AABB(
+                foot.lowX() - 1,
+                foot.feetY() - CREW_BELOW,
+                foot.lowZ() - 1,
+                foot.lowX() + foot.width() + 1,
+                foot.feetY(),
+                foot.lowZ() + foot.width() + 1);
+        // entity-query: a pod that is not loaded climbs nowhere
+        List<AABB> crews = pod
+                .level()
+                .getEntitiesOfClass(
+                        PodEntity.class,
+                        shaft,
+                        other -> other != pod && other.getPassengers().stream().anyMatch(Player.class::isInstance))
+                .stream()
+                .map(Entity::getBoundingBox)
+                .toList();
+        return cell -> cell.getY() < foot.feetY()
+                && crews.stream()
+                        .anyMatch(box -> box.minY < cell.getY()
+                                && box.minX < cell.getX() + 1
+                                && box.maxX > cell.getX()
+                                && box.minZ < cell.getZ() + 1
+                                && box.maxZ > cell.getZ());
     }
 
     /**

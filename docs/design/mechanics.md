@@ -408,6 +408,7 @@ The no-lining column is a new run of the #300 bot: a pod with no hopper keeps no
 - **Bricks.** The rack first, then the seated pilot's pack if `PodComponents.mayAccess` lets the pilot use the pod's stores, as hand lining does. A pod with no pilot uses its rack only. One brick lines `cellsPerBrick` cells (1 at tier 1, as by hand; 2 at tier 2, the cheaper fused lining). If the bricks pay for fewer cells than the ring needs, the liner lines the first ones in the order above (lava first), the rest stay open and are not caught up later, and the HUD shows OUT OF SLAG BRICK until the processor fills the rack.
 - **Rest and fall.** Tier 1 lines only when the pod is on the ground: a ring that falls due in a fall waits, and is laid where the pod lands. Tier 2 also lines in the air, which is the gap by-hand lining cannot reach.
 - **Where.** Only in a layer dimension. Above ground a ring would wall the sky and spend the rack. It never lines while the pilot lines by hand, or when the pod has no power.
+- **A crew below (#2743).** Over a crewed pod up to 12 blocks down, the liner leaves open every cell lower than its own pod's feet that lies over that pod, in the floor or beside it: pods never drill up, so bricks there would shut that crew in. Lava in those cells stays. An empty or deeper pod changes nothing, and lining by hand is the pilot's choice.
 - **Drill speed.** Each tier slows the drill: ticks for each hardness are divided by 1 minus the penalty.
 
 **Trade-offs.**
