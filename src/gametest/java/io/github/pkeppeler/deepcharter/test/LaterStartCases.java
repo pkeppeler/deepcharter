@@ -624,17 +624,29 @@ abstract class LaterStartCases implements FabricClientGameTest {
         BlockPos mouth =
                 server.computeOnServer(running -> started(running).shaft().orElseThrow());
         double level = mouth.getY() + 1.0;
-        // The mouth is 4 wide, from one column west of its block.
+        // The mouth is 4 wide, from one column west of its block. On past its middle and slowly back onto it: a tick of
+        // the reverse is shorter than the room a pod has in its bore, so one always finds it in the clear.
+        double middle = mouth.getX() + 1.0;
         everyTickUntil(context, server, pod, "drive onto the mouth", () -> {
             require(pod.getY() == level, "the Badger should stay level on its way: it is at " + pod.position());
-            if (pod.getX() < mouth.getX() + 0.8) {
+            if (pod.getX() <= middle + 0.1) {
+                return false;
+            }
+            pilot.setInput(Inputs.BACK);
+            return true;
+        });
+        everyTickUntil(context, server, pod, "back onto the middle of the mouth", () -> {
+            require(pod.getY() == level, "the Badger should stay level in reverse: it is at " + pod.position());
+            if (Math.abs(pod.getX() - middle) >= 0.05) {
                 return false;
             }
             pilot.releaseInput();
             return true;
         });
         everyTickUntil(context, server, pod, "be told at rest how to go down", () -> {
-            require(pod.getY() == level, "the Badger should stay level on the mouth: it is at " + pod.position());
+            require(
+                    pod.getY() == level && Math.abs(pod.getX() - middle) < 0.05,
+                    "the Badger should rest over the hole, level and clear of its rim: it is at " + pod.position());
             // An equal line names the same two keys.
             return pilot.actionBarMessages()
                     .contains(Component.translatable(
