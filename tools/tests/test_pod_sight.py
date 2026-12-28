@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import convoy_models  # noqa: E402
 import pod_concepts as pc  # noqa: E402
 import pod_sight as ps  # noqa: E402
 
@@ -32,6 +33,9 @@ class Flickers(unittest.TestCase):
         for name in pc.PODS:
             with self.subTest(pod=name):
                 self.assertEqual([], ps.flickers(pod(name)), "set one of each two a pod_concepts.HAIR off the other's plane")
+
+    def test_no_two_faces_of_a_drowned_pod_flicker(self):
+        self.assertEqual([], ps.flickers(convoy_models.drowned()))
 
     def test_two_boxes_that_end_in_one_plane_flicker_until_they_are_set_apart(self):
         for off, found in ((0, 1), (pc.HAIR, 0), (-pc.HAIR, 0)):
@@ -122,6 +126,14 @@ class Sight(unittest.TestCase):
         self.assertEqual(1, ps.cover(self.seat((*wall, "paint"))))
         self.assertEqual(0, ps.cover(self.seat((*wall, "pane"))))
         self.assertEqual(0, ps.cover(self.seat((-40, 0, 10, 40, 60, 11, "paint"))), "behind the pilot")
+
+    def test_a_ray_along_a_box_hits_it_from_inside_its_planes_and_misses_it_from_outside(self):
+        model = plain()
+        model.bones[0].box(-2, -2, -12, 2, 2, -8, "paint")
+        solid, = ps.posed(model, None)
+        for start, met in (((0, 0, 0), 8), ((3, 0, 0), None), ((0, -3, 0), None)):
+            with self.subTest(start=start):
+                self.assertEqual(met, ps._hit(list(ps._slabs(solid, start)), (0, 0, -1)))
 
     def test_the_pods_left_is_on_the_left_of_the_picture(self):
         row = ps.picture(self.seat((1, 0, -11, 40, 60, -10, "paint")))[0]
