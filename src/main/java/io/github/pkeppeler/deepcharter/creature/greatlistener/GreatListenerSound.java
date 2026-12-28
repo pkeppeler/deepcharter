@@ -46,6 +46,12 @@ final class GreatListenerSound {
                 null, at.x, at.y, at.z, DeepSound.CREATURE_GREAT_LISTENER_FOLD.event(), SoundSource.HOSTILE, LEG, 1f);
     }
 
+    /** One that lay folded comes up again. */
+    static void rise(ServerLevel level, Vec3 at) {
+        level.playSound(
+                null, at.x, at.y, at.z, DeepSound.CREATURE_GREAT_LISTENER_RISE.event(), SoundSource.HOSTILE, LEG, 1f);
+    }
+
     /** It draws up into the roof for good. */
     static void leave(ServerLevel level, Vec3 at) {
         level.playSound(

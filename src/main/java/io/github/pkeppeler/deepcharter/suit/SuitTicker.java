@@ -175,6 +175,17 @@ public final class SuitTicker {
     }
 
     /**
+     * Whether what {@code player} is to read on the action bar is their suit's: the amber line just went up, the red
+     * one has, or the suit is breached. A line of anything else would cover it.
+     */
+    public static boolean isWarned(ServerPlayer player) {
+        float left = secondsLeft(player);
+        return isBreached(player)
+                || left <= SuitTuning.DEFAULT.urgentSeconds()
+                || isWarningUp(player, left + SOLID_SECONDS);
+    }
+
+    /**
      * Whether the amber or the red line, said once as the reserve runs down, has not begun to fade, and went up
      * since the suit had {@code earlier} seconds left.
      */

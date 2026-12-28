@@ -49,6 +49,7 @@
 	"creature.great_listener_lift": { "sounds": [{ "name": "deepcharter:creature/great_listener_lift" }], "subtitle": "subtitles.deepcharter.creature.great_listener_lift" },
 	"creature.great_listener_strike": { "sounds": [{ "name": "deepcharter:creature/great_listener_strike" }], "subtitle": "subtitles.deepcharter.creature.great_listener_strike" },
 	"creature.great_listener_fold": { "sounds": [{ "name": "deepcharter:creature/great_listener_fold" }], "subtitle": "subtitles.deepcharter.creature.great_listener_fold" },
+	"creature.great_listener_rise": { "sounds": [{ "name": "deepcharter:creature/great_listener_rise" }], "subtitle": "subtitles.deepcharter.creature.great_listener_rise" },
 	"creature.great_listener_leave": { "sounds": [{ "name": "deepcharter:creature/great_listener_leave" }], "subtitle": "subtitles.deepcharter.creature.great_listener_leave" },
 	"pod.sonar_burst": { "sounds": [{ "name": "deepcharter:pod/sonar_burst" }], "subtitle": "subtitles.deepcharter.pod.sonar_burst" },
 	"pod.arm_reach": { "sounds": [{ "name": "deepcharter:pod/arm_reach" }], "subtitle": "subtitles.deepcharter.pod.arm_reach" },

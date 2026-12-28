@@ -92,6 +92,7 @@ public class GreatListenerLairTest {
     private static final int CHOSEN_CELL = 126;
     private static final int BORED_CELL = 234;
     private static final int WAITED_CELL = 270;
+    private static final int LEFT_CELL = 246;
 
     /** Four feet and the Nervium stand on one piece of ground a person walks, over no well; and no rock is cut. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
@@ -640,6 +641,45 @@ public class GreatListenerLairTest {
         });
     }
 
+    /** Whoever leaves while the lair is being chosen is asked too: what they explored is in their file by then. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void whoLeavesMeanwhileIsStillAsked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos corner = corner(level, LEFT_CELL);
+        BlockPos middle = new BlockPos(corner.getMinBlockX() + 16, halls(level).low() + 20, corner.getMinBlockZ() + 16);
+        MockPlayer crew = MockPlayers.join(helper, "LairKeeps");
+        MockPlayer leaver = MockPlayers.join(helper, "LairLeaver");
+        List<ServerPlayer> all = List.of(crew.player());
+        LogCapture log = LogCapture.start("chunk " + corner + ":");
+        boolean[] is = new boolean[2];
+        whenAllIsThere(helper, LEFT_CELL, any -> {
+            crew.player().setGameMode(GameType.SURVIVAL);
+            crew.player().setPermanentlyInvulnerable(true);
+            // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
+            crew.teleportTo(level, Vec3.atCenterOf(rockOver(helper, level, middle)), 0f, 0f);
+            is[0] = true;
+        });
+        TestTicks.each(helper, () -> {
+            boolean kept = ExploredMaps.readable(
+                            level.getServer(), leaver.player().getUUID())
+                    .isPresent();
+            if (!is[0] || (!is[1] && !kept)) {
+                return;
+            }
+            Optional<ChunkPos> chosen = Lairs.choice(level).look(all);
+            if (is[1]) {
+                expect(helper, chosen.isEmpty(), "it is taken though one who left has been there");
+                if (!log.infos().isEmpty()) {
+                    helper.succeed();
+                }
+            } else if (chosen.equals(Optional.of(corner))) {
+                ExploredProbe.dug(leaver.player(), List.of(middle));
+                leaver.leave();
+                is[1] = true;
+            }
+        });
+    }
+
     /** Whoever left the game on low ground in the hall comes back on the floor, and not in it. */
     @GameTest
     public void whoLeftOnLowGroundComesBackOnTheFloor(GameTestHelper helper) {
@@ -662,6 +702,26 @@ public class GreatListenerLairTest {
                 helper,
                 back.player().getY() == middle.getY(),
                 "and stay there: %s",
+                back.player().position());
+        // Under a ledge just over the floor there is no room: beside it there is.
+        // arrived-ok: as above
+        back.teleportTo(level, Vec3.atBottomCenterOf(middle.below()), 0f, 0f);
+        level.setBlock(middle.above(), LayerBlocks.CHALCEDONY.defaultBlockState(), Block.UPDATE_ALL);
+        Lairs.standUp(back.player(), lair);
+        expect(
+                helper,
+                back.player().getY() == middle.getY()
+                        && level.noBlockCollision(back.player(), back.player().getBoundingBox()),
+                "they stand beside the ledge: %s",
+                back.player().position());
+        // arrived-ok: as above
+        back.teleportTo(level, Vec3.atBottomCenterOf(middle.below()), 0f, 0f);
+        back.player().setGameMode(GameType.SPECTATOR);
+        Lairs.standUp(back.player(), lair);
+        expect(
+                helper,
+                back.player().getY() < middle.getY(),
+                "a spectator stays: %s",
                 back.player().position());
         helper.succeed();
     }

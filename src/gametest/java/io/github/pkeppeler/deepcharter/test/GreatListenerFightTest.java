@@ -19,12 +19,17 @@ import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
+import io.github.pkeppeler.deepcharter.pod.SonarBurstPayload;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.LooseCharges;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.suit.SuitTicker;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
@@ -43,12 +48,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -246,6 +253,18 @@ public class GreatListenerFightTest {
                 .anyMatch(message -> message.toString().contains("great_listener_" + line));
     }
 
+    private static boolean read(MockPlayer person, String line) {
+        return person.chatMessages().stream()
+                .anyMatch(message -> message.toString().contains("great_listener_" + line));
+    }
+
+    /** The key of what {@code person} was last sent on the action bar. */
+    private static String last(MockPlayer person) {
+        return person.actionBarMessages().getLast().getContents() instanceof TranslatableContents said
+                ? said.getKey()
+                : "";
+    }
+
     /**
      * It warns, and does nothing while all is quiet: an idle pod does not ring, nor does a person who walks. A decoy
      * brings its legs down with a lit node on each. A charge set on one by hand goes off, folds that leg and counts for
@@ -401,7 +420,6 @@ public class GreatListenerFightTest {
                         expect(helper, hall.open().size() >= 3, "with its nodes open: %s", hall.open());
                     }
                     if (hall.ticks == WARNED + DOWN + 60) {
-                        expect(helper, hall.struckNext().size() <= 1, "nothing new lifts");
                         hall.before(shooter, hall.open().getFirst());
                         expect(helper, hall.plants(shooter), "one can be set now");
                         hall.succeed();
@@ -563,6 +581,11 @@ public class GreatListenerFightTest {
                         expect(helper, charges[0] == blows, "%s blows, not %s", blows, charges[0]);
                         expect(helper, took >= 80 * 20, "it is over in %s s", took / 20);
                         expect(helper, walkers > 1 || hall.decoys.size() <= 4, "%s decoys", hall.decoys.size());
+                        PodEntity air = hall.pods.isEmpty() ? null : hall.pods.getFirst();
+                        expect(
+                                helper,
+                                walkers > 1 || (air != null && air.hull() >= air.maxHull() - 0.01f),
+                                "the pod they breathe in stands whole");
                         hall.succeed();
                         return;
                     }
@@ -587,7 +610,12 @@ public class GreatListenerFightTest {
                         } else if (breathes(hall, one)) {
                             continue;
                         }
-                        charges[0] += walks(hall, one, decoy.get()) ? 1 : 0;
+                        if (walks(hall, one, decoy.get())) {
+                            long up = (long) charges[0] - GreatListener.folded(hall.level, hall.lair);
+                            long heard = rises(onFoot.getFirst());
+                            expect(helper, heard == up, "%s legs are up again, %s were heard", up, heard);
+                            charges[0]++;
+                        }
                     }
                 });
     }
@@ -678,8 +706,17 @@ public class GreatListenerFightTest {
                     if (hall.ticks == 2 * down + TUNING.legs().fuseTicks() + 20) {
                         hall.before(person, hall.open().getFirst());
                         expect(helper, hall.plants(person), "another: %s", person.actionBarMessages());
+                        GreatListenerData.update(
+                                hall.level.getServer(), charter[0], was -> new BossData.Record(0.75f, true));
                         GreatListener.settle(hall.level.getServer());
-                        expect(helper, hall.driven(charter[0]) == 0.5f, "it counts as the server stops");
+                        expect(helper, hall.driven(charter[0]) == 1f, "it counts as the server stops");
+                        expect(helper, !awake(hall), "and it was the last: a restart finds it gone");
+                        UUID who = person.player().getUUID();
+                        person.leave();
+                        hall.people.add(MockPlayers.join(helper, "ListenerLeaves", who));
+                    }
+                    if (hall.ticks == 2 * down + TUNING.legs().fuseTicks() + 25) {
+                        expect(helper, read(hall.people.getLast(), "gone"), "they are told as they come back");
                         hall.succeed();
                     }
                 });
@@ -726,8 +763,17 @@ public class GreatListenerFightTest {
                         }
                     }
                     over[0] = lifted;
-                    if (hall.ticks == blown[0] + 1450) {
-                        expect(helper, GreatListener.folded(hall.level, hall.lair) == 1, "folded for 75 s");
+                    if (hall.ticks == blown[0] + 1400) {
+                        expect(helper, GreatListener.folded(hall.level, hall.lair) == 1, "folded for 72 s");
+                        expect(helper, rises(person) == 0, "and still");
+                    }
+                    if (hall.ticks == blown[0] + 1480) {
+                        expect(helper, rises(person) == 1, "it is heard as it comes up");
+                        expect(
+                                helper,
+                                hall.open().stream().noneMatch(node -> node.closerThan(hall.at(-9, -9), 4)),
+                                "for three seconds it has no node: %s",
+                                hall.open());
                     }
                     if (hall.ticks == blown[0] + 1550) {
                         expect(helper, GreatListener.folded(hall.level, hall.lair) == 0, "and stands again");
@@ -737,6 +783,13 @@ public class GreatListenerFightTest {
                         hall.succeed();
                     }
                 });
+    }
+
+    /** How often {@code person} has heard a folded leg come up again. */
+    private static long rises(MockPlayer person) {
+        return person.soundsInTheWorld().stream()
+                .filter(DeepSound.CREATURE_GREAT_LISTENER_RISE.event().location()::equals)
+                .count();
     }
 
     /**
@@ -791,35 +844,6 @@ public class GreatListenerFightTest {
                     // What a person reads is on its way for a tick.
                     if (struck[1] > 0 && hall.ticks == struck[1] + 3) {
                         expect(helper, told(person, "node_pod"), "and says why: %s", person.actionBarMessages());
-                        hall.succeed();
-                    }
-                });
-    }
-
-    /** Whoever dies with the pod that a strike breaks is not told that it was not after them. */
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aPilotWhosePodBreaksIsNotToldOfFeet(GameTestHelper helper) {
-        int[] broken = {0};
-        start(
-                helper,
-                20,
-                hall -> {
-                    hall.pod(8, 0, hall.person("ListenerBroken", 8, 3));
-                    GreatListener.wake(hall.level, hall.lair);
-                },
-                hall -> {
-                    MockPlayer pilot = hall.people.getFirst();
-                    PodEntity pod = hall.pods.getFirst();
-                    if (hall.ticks == WARNED) {
-                        pod.setHull(1f);
-                        hall.decoy(8, 0);
-                    }
-                    if (broken[0] == 0 && hall.ticks > WARNED && !pilot.player().isPassenger()) {
-                        broken[0] = hall.ticks;
-                        expect(helper, !pilot.player().isAlive(), "a crew dies with its pod");
-                    }
-                    if (broken[0] > 0 && hall.ticks == broken[0] + 3) {
-                        expect(helper, !told(pilot, "strikes_foot"), "they were on no foot");
                         hall.succeed();
                     }
                 });
@@ -885,12 +909,32 @@ public class GreatListenerFightTest {
                 hall -> {
                     MockPlayer person = hall.people.getFirst();
                     if (hall.ticks == 2) {
-                        expect(helper, told(person, "not_here"), "told why: %s", person.actionBarMessages());
+                        expect(helper, told(person, "not_yet"), "told why: %s", person.actionBarMessages());
                     }
                     if (hall.ticks == WARNED) {
                         hall.decoy(15, 15);
                     }
                     if (hall.ticks == down) {
+                        hall.look(person, hall.at(0, 0), hall.at(3, 0));
+                        expect(helper, inHand(person) == LooseCharges.InHand.Does.REFUSES, "none on the floor");
+                        for (Vec3 off : List.of(
+                                hall.at(0, 0).subtract(0, 8, 0),
+                                hall.at(23, 0),
+                                hall.at(0, 0).add(0, 20, 0))) {
+                            hall.look(person, off, off.add(1, 0, 0));
+                            expect(
+                                    helper,
+                                    inHand(person) == LooseCharges.InHand.Does.NOTHING,
+                                    "its floor ends before %s",
+                                    off);
+                        }
+                        expect(helper, spares(hall, 20, -1), "no blast opens its floor, to the edge");
+                        expect(helper, !spares(hall, 23, -1) && !spares(hall, 20, -2), "nor is anything else spared");
+                        ThrownKitEntity.LANDED.invoker().onLanded(hall.level, hall.at(-9, -9), person.player(), false);
+                    }
+                    if (hall.ticks == down + 3) {
+                        expect(helper, told(person, "not_here"), "told why: %s", person.actionBarMessages());
+                        expect(helper, !told(person, "by_hand"), "a flare that lands there is no charge");
                         hall.look(person, hall.at(-6, -6), hall.at(-9, -9));
                         expect(
                                 helper,
@@ -899,7 +943,7 @@ public class GreatListenerFightTest {
                                 "it is thrown: %s",
                                 person.actionBarMessages());
                     }
-                    if (hall.ticks == down + 20) {
+                    if (hall.ticks == down + 23) {
                         expect(
                                 helper,
                                 hall.open().stream().noneMatch(node -> node.closerThan(hall.at(-9, -9), 4)),
@@ -921,6 +965,14 @@ public class GreatListenerFightTest {
                 });
     }
 
+    private static LooseCharges.InHand.Does inHand(MockPlayer person) {
+        return LooseCharges.IN_HAND.invoker().onUse(person.player());
+    }
+
+    private static boolean spares(Hall hall, int east, int up) {
+        return PodCharge.SPARES.invoker().spares(hall.level, hall.middle.offset(east, up, 0));
+    }
+
     /** What rings within 48 blocks of the world's lair wakes it: a charge, and a drill in crystal. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aChargeOrADrillNearWakesIt(GameTestHelper helper) {
@@ -932,6 +984,8 @@ public class GreatListenerFightTest {
                     Vec3 far = hall.at(35, 0);
                     MockPlayer blaster = hall.person("ListenerBlasts", 35, 0);
                     MockPlayer driller = hall.person("ListenerDrills", 35, 3);
+                    MockPlayer watcher = hall.person("ListenerWatches", 35, 6);
+                    watcher.player().setGameMode(GameType.SPECTATOR);
                     hall.found(blaster);
                     CharterId drills = hall.found(driller);
                     PodEntity pod = hall.pod(35, 5, driller);
@@ -968,6 +1022,7 @@ public class GreatListenerFightTest {
                                         .anyMatch(line -> line.toString().contains("great_listener_heard")),
                                 "they are told that it has heard them: %s",
                                 hall.people.getFirst().chatMessages());
+                        expect(helper, !read(hall.people.getLast(), "heard"), "but not one who only watches");
                         hall.succeed();
                     }
                 });
@@ -979,6 +1034,7 @@ public class GreatListenerFightTest {
         CharterId[] charter = {null};
         int down = WARNED + DOWN + 5;
         int second = down + 600;
+        int[] over = {0};
         start(
                 helper,
                 17,
@@ -1015,9 +1071,15 @@ public class GreatListenerFightTest {
                             && !hall.open().isEmpty()) {
                         hall.before(person, hall.open().getFirst());
                         hall.plants(person);
+                        hall.look(person, hall.at(25.5, 0), hall.at(0, 0));
                     }
-                    if (hall.driven(charter[0]) >= 1) {
+                    if (over[0] == 0 && hall.driven(charter[0]) >= 1) {
                         expect(helper, !awake(hall), "it goes, though one of no charter is there");
+                        over[0] = hall.ticks;
+                    }
+                    if (over[0] > 0 && hall.ticks == over[0] + 3) {
+                        expect(helper, read(stray, "over"), "whoever is there is told");
+                        expect(helper, read(person, "over"), "and whose blow it was, 25 blocks off");
                         hall.succeed();
                     }
                 });
@@ -1092,8 +1154,11 @@ public class GreatListenerFightTest {
                 },
                 hall -> {
                     if (hall.ticks == WARNED + 5) {
-                        // One ping in four has a false contact somewhere: only the places of the nodes are asked for.
-                        List<BlockPos> marks = marks(hall);
+                        // One ping in four has a false contact somewhere: what is there is in every one.
+                        List<BlockPos> marks = new ArrayList<>(marks(hall));
+                        for (int ping = 0; ping < 7; ping++) {
+                            marks.retainAll(marks(hall));
+                        }
                         expect(
                                 helper,
                                 hall.lair.feet().stream()
@@ -1164,5 +1229,238 @@ public class GreatListenerFightTest {
         expect(helper, will.whole(2, 2) == 7, "two of each: %s", will.whole(2, 2));
         expect(helper, will.whole(8, 8) == 12, "a full server: %s", will.whole(8, 8));
         helper.succeed();
+    }
+
+    /**
+     * While a blow has it shut a burst does nothing to it, and is not spent: the navigator is told why. Whom a leg hits
+     * in such a round reads that it was not after them, which comes last.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBurstDoesNothingWhileItIsShut(GameTestHelper helper) {
+        int[] blown = {0};
+        int[] hit = {0};
+        start(
+                helper,
+                20,
+                hall -> {
+                    hall.found(hall.person("ListenerHit", 0, 0));
+                    PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, hall.level);
+                    pod.setPos(hall.at(17, 0));
+                    pod.setFuel(100f);
+                    pod.setOnGround(true);
+                    hall.level.addFreshEntity(pod);
+                    hall.pods.add(pod);
+                    // The pilot, and the navigator, who bursts.
+                    for (String name : List.of("ListenerDrives", "ListenerWastes")) {
+                        expect(helper, hall.person(name, 17, 3).player().startRiding(pod), "they board");
+                    }
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    MockPlayer person = hall.people.getFirst();
+                    MockPlayer navigator = hall.people.getLast();
+                    if (hall.ticks == WARNED) {
+                        hall.decoy(-12, 0);
+                    }
+                    if (hall.ticks == WARNED + DOWN + 5) {
+                        hall.before(person, hall.at(9, 9).add(0, 2.5, 0));
+                        expect(helper, hall.plants(person), "it is set: %s", person.actionBarMessages());
+                    }
+                    if (blown[0] == 0 && GreatListener.folded(hall.level, hall.lair) == 1) {
+                        blown[0] = hall.ticks;
+                        expect(helper, burst(hall) == 0, "the burst holds nothing");
+                        expect(helper, hall.open().isEmpty(), "and opens nothing: %s", hall.open());
+                        navigator.send(new SonarBurstPayload());
+                        hall.look(person, hall.at(-11, 0), hall.at(0, 0));
+                    }
+                    if (blown[0] > 0 && hall.ticks == blown[0] + 3) {
+                        expect(helper, told(navigator, "burst_tight"), "told why: %s", navigator.actionBarMessages());
+                    }
+                    if (hit[0] == 0 && person.player().getHealth() < 20) {
+                        hit[0] = hall.ticks;
+                    }
+                    if (hit[0] > 0 && hall.ticks == hit[0] + 3) {
+                        expect(helper, told(person, "tight"), "it is one of the shut rounds");
+                        expect(helper, last(person).endsWith("strikes_foot"), "the last they read: %s", last(person));
+                        hall.succeed();
+                    }
+                });
+    }
+
+    private static int burst(Hall hall) {
+        PodEntity pod = hall.pods.getFirst();
+        return PodSonarBurst.BURST.invoker().onBurst(new SonarPing(pod, hall.level, pod.position(), 32, 32));
+    }
+
+    /** A leg that hangs when a burst goes off does not fall while that holds it, and then does. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBurstHoldsALegThatIsAboutToStrike(GameTestHelper helper) {
+        int[] held = {0};
+        start(
+                helper,
+                21,
+                hall -> {
+                    hall.pod(17, 0, hall.person("ListenerHolds", 17, 3));
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    if (hall.ticks == WARNED) {
+                        hall.decoy(-12, 0);
+                    }
+                    if (held[0] == 0 && !hall.struckNext().isEmpty()) {
+                        held[0] = hall.ticks;
+                        expect(helper, burst(hall) == 1, "it is held");
+                    }
+                    if (held[0] > 0 && hall.ticks <= held[0] + TUNING.will().stunTicks()) {
+                        expect(helper, hall.struckNext().size() == 1, "it falls after %s ticks", hall.ticks - held[0]);
+                    }
+                    if (held[0] > 0
+                            && hall.ticks
+                                    == held[0]
+                                            + TUNING.will().stunTicks()
+                                            + TUNING.strike().liftTicks()
+                                            + 5) {
+                        expect(helper, hall.struckNext().isEmpty(), "it never falls");
+                        hall.succeed();
+                    }
+                });
+    }
+
+    /** To it a burst is a noise: legs that were about to lift stay down for as long as after any other. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBurstKeepsItsLegsDown(GameTestHelper helper) {
+        int quiet = WARNED + DOWN + 10;
+        int burst = quiet + TUNING.legs().quietTicks() - 40;
+        start(
+                helper,
+                22,
+                hall -> {
+                    hall.pod(17, 0, hall.person("ListenerKeeps", 17, 3));
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    if (hall.ticks == WARNED) {
+                        hall.decoy(-12, 0);
+                    }
+                    if (hall.ticks == quiet) {
+                        hall.decoys.forEach(at -> DrawSources.removeDecoy(hall.level, at));
+                    }
+                    if (hall.ticks == burst) {
+                        expect(helper, burst(hall) == 1, "it is held");
+                    }
+                    if (hall.ticks == burst + TUNING.legs().quietTicks() - 20) {
+                        expect(helper, hall.open().size() >= 3, "its legs are down: %s", hall.open());
+                    }
+                    if (hall.ticks == burst + TUNING.legs().quietTicks() + 20) {
+                        expect(helper, hall.open().isEmpty(), "and lift after ten seconds of quiet");
+                        hall.succeed();
+                    }
+                });
+    }
+
+    /** A charge of somebody of no charter who has gone is nobody's blow: it does not end the fight. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aStrangersChargeWithNobodyThereEndsNothing(GameTestHelper helper) {
+        int down = WARNED + DOWN + 5;
+        start(
+                helper,
+                23,
+                hall -> {
+                    hall.person("ListenerStranger", 0, 0);
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    MockPlayer person = hall.people.getFirst();
+                    if (hall.ticks == WARNED) {
+                        hall.decoy(-12, 0);
+                    }
+                    if (hall.ticks == down) {
+                        hall.before(person, hall.at(9, 9).add(0, 2.5, 0));
+                        expect(helper, hall.plants(person), "it is set: %s", person.actionBarMessages());
+                        hall.look(person, hall.at(25.5, 0), hall.at(0, 0));
+                    }
+                    if (hall.ticks == down + TUNING.legs().fuseTicks() + 5) {
+                        expect(helper, GreatListener.folded(hall.level, hall.lair) == 1, "it has gone off");
+                        expect(helper, awake(hall), "and it is still there");
+                        expect(helper, !read(person, "over"), "nobody is told that it is over");
+                        hall.succeed();
+                    }
+                });
+    }
+
+    /** Whoever leaves after a blow and comes back finds it as shut as it was, though it warns again. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aNewWarningOpensNothing(GameTestHelper helper) {
+        int down = WARNED + DOWN + 5;
+        int back = down + TUNING.legs().fuseTicks() + TUNING.legs().emptyTicks() + 20;
+        start(
+                helper,
+                24,
+                hall -> {
+                    hall.found(hall.person("ListenerSneaks", 0, 0));
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    MockPlayer person = hall.people.getFirst();
+                    if (hall.ticks == WARNED) {
+                        hall.decoy(-12, 0);
+                    }
+                    if (hall.ticks == down) {
+                        hall.before(person, hall.at(9, 9).add(0, 2.5, 0));
+                        expect(helper, hall.plants(person), "it is set: %s", person.actionBarMessages());
+                        hall.look(person, hall.at(25.5, 0), hall.at(0, 0));
+                    }
+                    if (hall.ticks == down + TUNING.legs().fuseTicks() + 5) {
+                        hall.decoys.forEach(at -> DrawSources.removeDecoy(hall.level, at));
+                    }
+                    if (hall.ticks == back) {
+                        hall.look(person, hall.at(0, 0), hall.at(1, 0));
+                    }
+                    if (hall.ticks == back + WARNED) {
+                        hall.decoy(-12, 0);
+                    }
+                    if (hall.ticks == back + WARNED + DOWN + 5) {
+                        expect(helper, hall.struckNext().size() == 1, "its legs are down");
+                        expect(helper, hall.open().isEmpty(), "and as shut as before: %s", hall.open());
+                        hall.succeed();
+                    }
+                });
+    }
+
+    /**
+     * The fight at its loudest, under the very leg, with ten seconds of air left: the suit's line is the last on the
+     * action bar, and what the fight has to say stands in the chat.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aSuitThatRunsOutIsReadOverTheFight(GameTestHelper helper) {
+        int[] low = {0};
+        start(
+                helper,
+                25,
+                hall -> {
+                    hall.found(hall.person("ListenerGasps", -11, 0));
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    MockPlayer person = hall.people.getFirst();
+                    if (hall.ticks == WARNED) {
+                        hall.decoy(-12, 0);
+                    }
+                    float left = SuitTicker.secondsLeft(person.player());
+                    if (low[0] == 0
+                            && hall.ticks > WARNED + 5
+                            && !hall.struckNext().isEmpty()) {
+                        low[0] = hall.ticks;
+                        float rate = SuitScenes.state(person.player()).reserve() / left;
+                        SuitScenes.setReserve(
+                                person.player(), rate * (SuitTuning.DEFAULT.urgentSeconds() + 0.5f), true);
+                    }
+                    if (low[0] > 0 && hall.ticks == low[0] + 90) {
+                        expect(helper, person.player().getHealth() < 20, "the leg has hit them");
+                        expect(helper, read(person, "strikes_foot"), "which they read in the chat");
+                        expect(helper, last(person).endsWith("suit.critical"), "not over their air: %s", last(person));
+                        hall.succeed();
+                    }
+                });
     }
 }

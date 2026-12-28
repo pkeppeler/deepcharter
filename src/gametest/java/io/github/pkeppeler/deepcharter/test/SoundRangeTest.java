@@ -139,6 +139,7 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_LIFT, 3f); // GreatListenerSound.LEG
         LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_STRIKE, 3f); // GreatListenerSound.LEG
         LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_FOLD, 3f); // GreatListenerSound.LEG
+        LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_RISE, 3f); // GreatListenerSound.LEG
         LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_LEAVE, 4f); // GreatListenerSound.LAIR
         LOUDER.put(DeepSound.CREATURE_LISTENER_WAKE, 4f); // Listener.WAKE_VOLUME: it wakes to a ring 60 blocks off
         LOUDER.put(DeepSound.CREATURE_LISTENER_WALK, 3.5f); // Listener.WALK_VOLUME: heard the whole way
@@ -221,6 +222,7 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_GREAT_LISTENER_LIFT, 48f);
         FADES.put(DeepSound.CREATURE_GREAT_LISTENER_STRIKE, 48f);
         FADES.put(DeepSound.CREATURE_GREAT_LISTENER_FOLD, 48f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_RISE, 48f);
         FADES.put(DeepSound.CREATURE_GREAT_LISTENER_LEAVE, 64f);
         // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it
         // lies, some 20 blocks from the pod it draws, to the crewmate's pod beyond.

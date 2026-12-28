@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.sound.AirDuck;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
@@ -9,12 +10,18 @@ import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientTestWatchdog;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.time.Duration;
 import java.util.Comparator;
@@ -76,6 +83,13 @@ public class GreatListenerClientTest implements FabricClientGameTest {
             LairData.Lair lair = aCrewArrivesAndTheLairIsLaid(context, server);
             aHandOnTheNerviumWakesIt(context, server, lair);
             aClickSetsACharge(context, server, lair);
+            server.runOnServer(running -> {
+                // As one who left in a pod on low ground, before the floor was laid through where it stands.
+                PodEntity pod = TestEntities.create(PodRegistry.POD, running.overworld());
+                pod.setPos(Vec3.atBottomCenterOf(lair.middle().pos().offset(3, -1, 3)));
+                running.overworld().addFreshEntity(pod);
+                ClientChecks.require(player(running).startRiding(pod), "the player should sit down in the pod");
+            });
             save = world.getWorldSave();
         }
         try (TestSingleplayerContext world = save.open()) {
@@ -83,6 +97,10 @@ public class GreatListenerClientTest implements FabricClientGameTest {
             world.getServer().runOnServer(running -> {
                 LairData.Lair lair = LairData.lair(running).orElseThrow();
                 ServerLevel level = running.overworld();
+                PodEntity pod = TestEntities.vehicle(player(running), PodEntity.class);
+                ClientChecks.require(
+                        pod.getY() >= lair.middle().pos().getY(),
+                        "who left in a pod in the floor should come back over it, not at " + pod.position());
                 float driven = GreatListenerData.of(running, charter).driven();
                 ClientChecks.require(
                         driven == 0.25f, "the charge that burned as the server stopped is a blow, not " + driven);
@@ -168,6 +186,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                 client -> client.player != null
                         && client.player.getMainHandItem().is(RepairRegistry.item(Consumable.DYNAMITE)));
         context.takeScreenshot("great-listener-node");
+        airRunsOut(context, server);
         context.getInput().pressKey(options -> options.keyUse);
         ClientWait.until(
                 context,
@@ -175,6 +194,22 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                 () -> server.computeOnServer(
                         running -> player(running).getMainHandItem().isEmpty()),
                 () -> "still in the hand");
+    }
+
+    /** With little air left the fight's sounds start lower, and as loud as ever once there is more. */
+    private static void airRunsOut(ClientGameTestContext context, TestServerContext server) {
+        for (boolean low : List.of(true, false)) {
+            server.runOnServer(running -> SuitScenes.setReserve(
+                    player(running), low ? 1 : SuitTuning.DEFAULT.capacities().getFirst(), true));
+            ClientWait.until(
+                    context,
+                    low ? "the fight is quieter for a suit that runs out" : "and as loud as ever for a full one",
+                    client -> (AirDuck.share(DeepSound.CREATURE_GREAT_LISTENER_STRIKE
+                                            .event()
+                                            .location())
+                                    < 1)
+                            == low);
+        }
     }
 
     private static List<Vec3> nodes(MinecraftServer server, LairData.Lair lair) {

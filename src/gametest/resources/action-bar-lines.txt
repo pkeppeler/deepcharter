@@ -55,6 +55,7 @@ creature.deepcharter.limpet_suit  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_gives  2
 creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_off
+creature.deepcharter.great_listener_burst_tight
 creature.deepcharter.great_listener_by_hand
 creature.deepcharter.great_listener_lifts
 creature.deepcharter.great_listener_no_node
@@ -65,11 +66,13 @@ creature.deepcharter.great_listener_node_shut
 creature.deepcharter.great_listener_node_taken
 creature.deepcharter.great_listener_node_up
 creature.deepcharter.great_listener_not_here
+creature.deepcharter.great_listener_not_yet
 creature.deepcharter.great_listener_opens
 creature.deepcharter.great_listener_set  3
 creature.deepcharter.great_listener_strikes_foot
-creature.deepcharter.great_listener_struck  11  4
+creature.deepcharter.great_listener_struck  11 | 4
 creature.deepcharter.great_listener_tight  4
+creature.deepcharter.great_listener_tight_once
 creature.deepcharter.great_listener_warns  10
 creature.deepcharter.listener_cuts
 creature.deepcharter.listener_cuts_foot

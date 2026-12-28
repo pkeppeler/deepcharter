@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -74,6 +75,11 @@ public final class GreatListener {
         ThrownKitEntity.LANDED.register(
                 (level, at, by, explosive) -> awake(level).forEach(fight -> fight.landed(at, by, explosive)));
         LooseCharges.IN_HAND.register(GreatListener::plant);
+        PodSonarBurst.VAIN.register(pod -> pod.level() instanceof ServerLevel level
+                ? near(level, pod.position()).flatMap(GreatListenerFight::whyNoBurst)
+                : Optional.empty());
+        ServerPlayConnectionEvents.JOIN.register(
+                (handler, sender, server) -> GreatListenerFight.tellOver(handler.getPlayer(), "gone"));
         PodSonarBurst.BURST.register(burst -> near(burst.level(), burst.origin())
                 .filter(GreatListenerFight::stun)
                 .map(fight -> 1)
@@ -197,12 +203,13 @@ public final class GreatListener {
                         if (!record.heard() && !record.isBeaten() && wake(level, lair)) {
                             GreatListenerData.update(server, charter, was -> new BossData.Record(was.driven(), true));
                             level.players().stream()
-                                    .filter(other -> other.position()
-                                            .closerThan(
-                                                    at,
-                                                    GreatListenerTuning.DEFAULT
-                                                            .legs()
-                                                            .arenaBlocks()))
+                                    .filter(other -> BossCrew.fights(other)
+                                            && other.position()
+                                                    .closerThan(
+                                                            at,
+                                                            GreatListenerTuning.DEFAULT
+                                                                    .legs()
+                                                                    .arenaBlocks()))
                                     .filter(other ->
                                             near(level, other.position()).isEmpty())
                                     .forEach(other -> other.sendSystemMessage(heard(other.blockPosition(), lair)));

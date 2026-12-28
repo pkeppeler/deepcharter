@@ -10,7 +10,7 @@ Layer 5's boss ([#929](https://github.com/pkeppeler/deepcharter/issues/929)) is 
 
 - **It is a place and a state, with no hit box** (`GreatListenerFight`). It strikes the place that rang ([ADR 0296](0296-a-listener-goes-to-a-place-that-rang-and-only-what-a-crew-does-rings.md)), never who made the noise, and it cannot hear feet. Ten seconds of quiet lift its legs. In its lair a pod that flies, drives or drills rings too, which it does not for a small Listener.
 - **Only a charge set by hand on a lit node hurts it.** A shot, a landing throw and a working pod near a node shut it, so no launcher does the job. The charge counts for whoever set it, whoever is there when it goes off, and as the server stops: they were told to walk away.
-- **A blow shuts every node until it has struck some rounds more**: 12 rounds shared over the blows but the last (`GreatListenerTuning.Will.shutFor`), so 4 after each of 4 blows, 2 from 7 on. Legs that strike together are one round. One charge burns at a time, and one leg always stands. A decoy lasts 4 strikes, so for one player it is one decoy for one opening.
+- **A blow shuts every node until it has struck some rounds more**: 12 rounds shared over the blows but the last (`GreatListenerTuning.Will.shutFor`), so 4 after each of 4 blows, 2 from 7 on. Legs that strike together are one round. Meanwhile a sonar burst does nothing to it, and is not spent. One charge burns at a time, and with all four legs folded the first of them comes up again, in 3 s and with a sound of its own. A decoy lasts 4 strikes, so for one player it is one decoy for one opening.
 - **What it takes goes by who was there in the last minute**: 4 blows, 2 more for each pod past the first, 1 for each person on foot past the first, 12 at most. How far it is driven off is saved for each charter as a share, as the Undertow's is, so whoever joins or leaves changes what is left fairly.
 - **What it is doing is in memory.** That it is awake is saved. After a restart, or 10 s with nobody there, it warns again for 10 s.
 
@@ -20,8 +20,8 @@ Crews that make no mistake (scripted, `GreatListenerFightTest`), from the end of
 |---|---|---|---|
 | 1 on foot, who goes back to a pod for air | 102 s | 4 | 4 |
 | 2 on foot | 106 s | 5 | 4 |
-| 4 on foot | 144 s | 7 | 5 |
-| 2 on foot, 2 in pods | 144 s | 7 | 5 |
+| 4 on foot | 142 s | 7 | 5 |
+| 2 on foot, 2 in pods | 142 s | 7 | 5 |
 
 The floor for one is 84 s by sums: a gap from blow to blow is four strikes and a fuse. People take longer.
 
@@ -35,6 +35,8 @@ The floor for one is 84 s by sums: a gap from blow to blow is four strikes and a
 ## Consequences
 
 - The fight outlasts a stock suit, which holds 60 s there. One player alone needs a pod in the lair to breathe in; a scripted one without it died. Progress is kept.
+- The suit's warning comes before the fight. While the amber or the red one is up, what the fight has to say goes to the chat, and its sounds start at half their volume for that player (`AirDuck`).
+- A pod parked there with nobody aboard is never struck. With somebody aboard it is struck only when something rings within 5 blocks of it, and a whole hull takes 10 strikes.
 - It departs from [ADR 0262](0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md) in how it will be drawn: it has an edge, so one entity that is not saved can carry its body. The state stays the world's, so an unload or a `/kill` loses nothing.
 - In its lair no charge is set by hand but on a node, and no blast opens the floor that was laid (`PodCharge.SPARES`): under it are wells.
 - A charge that a resting pod sets beside a node does nothing, and nobody is told: the blast does not say whose it was.

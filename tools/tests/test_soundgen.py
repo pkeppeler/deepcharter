@@ -807,16 +807,31 @@ class GreatListenerHeardTest(unittest.TestCase):
         return max(OwnCuesTest.loudest(loop) for loop in OwnCuesTest.DRILLS)
 
     def test_a_leg_overhead_and_its_blow_are_heard_over_the_drill(self):
-        for event, blocks, over in (("lift", 8, 1), ("strike", 8, 3), ("stand", 20, 0), ("fold", 20, 0)):
+        for event, blocks, over in (("lift", 8, 1), ("strike", 8, 3), ("stand", 20, 0), ("fold", 20, 0), ("rise", 20, 0)):
             with self.subTest(event=event):
                 self.assertGreater(self.heard(event, blocks), self.drill() + over)
 
     def test_none_is_over_the_hull_alarm_or_at_full_scale(self):
         close = over_full_scale(soundgen.OUT, 0.95)
-        for event in ("wake", "stand", "lift", "strike", "fold", "leave"):
+        for event in ("wake", "stand", "lift", "strike", "fold", "rise", "leave"):
             with self.subTest(event=event):
                 self.assertLess(self.heard(event, 0), OwnCuesTest.as_called(OwnCuesTest.HULL_ALARM))
                 self.assertNotIn(f"creature/great_listener_{event}", close)
+
+    def test_a_suit_that_runs_out_of_air_is_heard_over_all_of_the_fight(self):
+        # Nobody lives through standing nearer than 4 blocks to a strike; the client starts what AirDuck names at its share.
+        duck = (REPO / "src/client/java/io/github/pkeppeler/deepcharter/client/sound/AirDuck.java").read_text()
+        share = 20 * math.log10(float(re.search(r"SHARE = ([\d.]+)f", duck)[1]))
+        fight = (SOUND_TUNING.parents[1] / "creature/greatlistener/GreatListenerSound.java").read_text()
+        warning = min(OwnCuesTest.loudest(event, 1.0, 1.2) for event in ("suit.warning", "suit.critical"))
+        events = sound_events()
+        for name, volume in re.findall(r"DeepSound\.(\w+)\.event\(\), SoundSource\.HOSTILE, (\w+),", fight):
+            with self.subTest(sound=name):
+                if volume == "1f":  # A charge being set: a click in the hand.
+                    continue
+                self.assertIn(f"DeepSound.{name},", duck.replace(")", ","))
+                loud = OwnCuesTest.heard_at(events[name], {"LAIR": 4.0, "LEG": 3.0}[volume], 1.0, 4)
+                self.assertLess(loud + share, warning - 1)
 
     def test_the_tone_of_a_leg_overhead_climbs_until_it_falls(self):
         signal = recipes.render("creature/great_listener_lift").left

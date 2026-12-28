@@ -65,6 +65,7 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
      * @param downTicks   from the first noise until all four stand
      * @param quietTicks  of quiet after which they lift again
      * @param foldTicks   for which a leg whose node was blown stays folded
+     * @param riseTicks   the last of those, in which it comes up again and can be walked away from
      * @param nodeUp      from a foot to the middle of its node
      * @param nodeSize    blocks across a node
      * @param fuseTicks   that a charge burns on a node
@@ -80,13 +81,14 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
             int downTicks,
             int quietTicks,
             int foldTicks,
+            int riseTicks,
             double nodeUp,
             double nodeSize,
             int fuseTicks,
             int shutTicks,
             double shutBlocks,
             double engineSpeed) {
-        static final Legs DEFAULT = new Legs(24, 48, 200, 200, 60, 200, 1500, 2.5, 2, 60, 80, 12, 0.03);
+        static final Legs DEFAULT = new Legs(24, 48, 200, 200, 60, 200, 1500, 60, 2.5, 2, 60, 80, 12, 0.03);
     }
 
     /**

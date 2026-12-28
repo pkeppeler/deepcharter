@@ -3,6 +3,7 @@
   "package": "io.github.pkeppeler.deepcharter.client.sound.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AirDuckMixin",
     "BiomeLoopDuckMixin"
   ],
   "injectors": {

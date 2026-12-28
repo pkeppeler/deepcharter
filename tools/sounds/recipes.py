@@ -1241,6 +1241,19 @@ def great_listener_fold():
     return _over_a_drill(out, 2.5, 0.6, 0.3, 0.45)
 
 
+def great_listener_rise():
+    """A folded leg pulls itself up again (#929): rock grinds, and the notes that it fell through climb back, one point after another."""
+    rng = random.Random(9297)
+    out = [0.0] * dsp.seconds(3.0)
+    grind = dsp.seconds(2.4)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, grind), "bp", 170, 1.8), dsp.swell(grind, 1.0)), 1.2)
+    for n, freq in enumerate((220, 294, 392, 494, 622)):
+        at = 0.15 + 0.42 * n
+        _place(out, at, _glass(dsp.seconds(2.8 - at), freq, 0.3), 0.35 + 0.06 * n)
+        _place(out, at, _tick(rng, 0.04, 1200, 0.006), 0.3)
+    return _over_a_drill(out, 2.5, 0.5, 0.3, 0.42)
+
+
 def great_listener_leave():
     """It draws up into the roof for good (#929): the notes it woke with, falling and further off each time, and the rock closes."""
     rng = random.Random(9295)
@@ -2246,6 +2259,7 @@ RECIPES = {
     "creature/great_listener_lift": great_listener_lift,
     "creature/great_listener_strike": great_listener_strike,
     "creature/great_listener_fold": great_listener_fold,
+    "creature/great_listener_rise": great_listener_rise,
     "creature/great_listener_leave": great_listener_leave,
     "pod/sonar_burst": sonar_burst,
     "pod/arm_reach": arm_reach,
@@ -2349,6 +2363,7 @@ MONO = frozenset(
         "creature/great_listener_lift",
         "creature/great_listener_strike",
         "creature/great_listener_fold",
+        "creature/great_listener_rise",
         "creature/great_listener_leave",
         "pod/sonar_burst",
         "pod/arm_reach",

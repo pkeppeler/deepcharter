@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -94,15 +95,27 @@ public final class Lairs {
     /** The choice of a level, while its world has no lair. Server thread only. */
     private static final Map<ServerLevel, Choice> CHOICES = new HashMap<>();
 
+    /** Who has come into the game in this tick. Server thread only. */
+    private static final List<ServerPlayer> BACK = new ArrayList<>();
+
     private Lairs() {}
 
     static void init() {
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> CHOICES.clear());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            CHOICES.clear();
+            BACK.clear();
+        });
         // Even one who came and went between two looks.
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> CHOICES.values()
                 .forEach(choice -> choice.unread.add(handler.getPlayer().getUUID())));
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-                LairData.lair(server).ifPresent(lair -> standUp(handler.getPlayer(), lair)));
+        // At the end of the tick: the pod that they left in is only there by then.
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> BACK.add(handler.getPlayer()));
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!BACK.isEmpty()) {
+                LairData.lair(server).ifPresent(lair -> BACK.forEach(player -> standUp(player, lair)));
+                BACK.clear();
+            }
+        });
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
             if (level.getServer().getTickCount()
                             % GreatListenerTuning.DEFAULT.lair().lookTicks()
@@ -110,6 +123,12 @@ public final class Lairs {
                 tend(level);
             }
         });
+    }
+
+    /** The choice of {@code level}, as the world's own is kept. */
+    // test-seam: a test holds that whoever leaves meanwhile is still asked
+    public static Choice choice(ServerLevel level) {
+        return CHOICES.computeIfAbsent(level, Choice::new);
     }
 
     private static void tend(ServerLevel level) {
@@ -129,7 +148,7 @@ public final class Lairs {
         }
         LairData.lair(level.getServer()).ifPresent(lair -> mend(level, lair));
         if (LairData.isWanted(level.getServer())) {
-            CHOICES.computeIfAbsent(level, Choice::new).find(crew).ifPresent(found -> settle(level, found.plan()));
+            choice(level).find(crew).ifPresent(found -> settle(level, found.plan()));
         }
     }
 
@@ -148,19 +167,32 @@ public final class Lairs {
 
     /**
      * Whoever left the game on low ground in the hall, before its floor was laid there, comes back standing on it: the
-     * game itself pushes nobody up out of a block, and they would choke. Their pod comes up with them.
+     * game itself pushes nobody up out of a block, and they would choke. A pod that they left in comes up with them.
      */
     // test-seam: a test has a lair of its own, which is no world's
     public static void standUp(ServerPlayer player, LairData.Lair lair) {
         Entity body = player.getRootVehicle();
         BlockPos middle = lair.middle().pos();
-        if (player.level().dimension().equals(lair.middle().dimension())
-                && Math.hypot(body.getX() - middle.getX() - 0.5, body.getZ() - middle.getZ() - 0.5)
-                        <= GreatListenerTuning.DEFAULT.lair().radius() + 1
+        double radius = GreatListenerTuning.DEFAULT.lair().radius();
+        if (!player.isSpectator()
+                && player.level().dimension().equals(lair.middle().dimension())
+                && Math.hypot(body.getX() - middle.getX() - 0.5, body.getZ() - middle.getZ() - 0.5) <= radius + 1
                 && body.getY() < middle.getY()
                 && body.getY() >= middle.getY() - 2
                 && !player.level().noBlockCollision(body, body.getBoundingBox())) {
-            body.teleportTo(body.getX(), middle.getY(), body.getZ());
+            Vec3 over = new Vec3(body.getX(), middle.getY(), body.getZ());
+            Stream.concat(
+                            Stream.of(over),
+                            BlockPos.betweenClosedStream(
+                                            middle.offset((int) -radius, 0, (int) -radius),
+                                            middle.offset((int) radius, 0, (int) radius))
+                                    .map(Vec3::atBottomCenterOf)
+                                    .filter(at -> at.closerThan(Vec3.atBottomCenterOf(middle), radius))
+                                    .sorted(Comparator.comparingDouble(over::distanceToSqr)))
+                    .filter(at -> player.level()
+                            .noBlockCollision(body, body.getBoundingBox().move(at.subtract(body.position()))))
+                    .findFirst()
+                    .ifPresent(at -> body.teleportTo(at.x, at.y, at.z));
         }
     }
 
@@ -185,7 +217,6 @@ public final class Lairs {
         /** The very blocks that those who are offline have been in, or dug. */
         private final Set<Long> visited = new LongOpenHashSet();
 
-        private Set<UUID> online = Set.of();
         private Asks asks = Asks.UNSEEN;
         /** Looks in a row that found every clearing there is to read passed over. */
         private int idle;
@@ -243,7 +274,7 @@ public final class Lairs {
                     under.add(cell.below(down).asLong());
                 }
             }
-            return !Collections.disjoint(under, visited) || ExploredMaps.anyoneHasBeenAt(level, under);
+            return under.stream().anyMatch(visited::contains) || ExploredMaps.anyoneHasBeenAt(level, under);
         }
 
         private Optional<Found> pass(ChunkPos corner, String why) {
@@ -257,8 +288,6 @@ public final class Lairs {
             Set<UUID> now = level.getServer().getPlayerList().getPlayers().stream()
                     .map(ServerPlayer::getUUID)
                     .collect(Collectors.toUnmodifiableSet());
-            online.stream().filter(id -> !now.contains(id)).forEach(unread::add);
-            online = now;
             if (everybody == null) {
                 everybody = ExploredMaps.everybody(level.getServer());
             }

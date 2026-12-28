@@ -65,6 +65,22 @@ public final class PodSonarBurst {
         return stunned;
     });
 
+    /** Why a burst of a pod would be wasted where it is, asked before one is made; the first that knows says it. */
+    public static final Event<Vain> VAIN = EventFactory.createArrayBacked(Vain.class, listeners -> pod -> {
+        for (Vain listener : listeners) {
+            Optional<Component> why = listener.why(pod);
+            if (why.isPresent()) {
+                return why;
+            }
+        }
+        return Optional.empty();
+    });
+
+    @FunctionalInterface
+    public interface Vain {
+        Optional<Component> why(PodEntity pod);
+    }
+
     @FunctionalInterface
     public interface Bursts {
         /** How many creatures {@code burst} holds by this. */
@@ -106,6 +122,11 @@ public final class PodSonarBurst {
             tell(player, Component.translatable("deepcharter.pod.sonar.not_navigator"));
             return;
         }
+        Optional<Component> vain = VAIN.invoker().why(pod);
+        if (vain.isPresent()) {
+            tell(player, vain.get());
+            return;
+        }
         Outcome outcome = burst(pod);
         if (outcome.refusal().isEmpty()) {
             tell(
@@ -135,7 +156,7 @@ public final class PodSonarBurst {
         // action-bar: deepcharter.pod.sonar.burst_held deepcharter.pod.sonar.burst_nobody
         // action-bar: deepcharter.pod.sonar.burst_charging deepcharter.pod.sonar.burst_no_part
         // action-bar: deepcharter.pod.sonar.burst_low_power deepcharter.pod.sonar.no_power
-        // action-bar: deepcharter.pod.sonar.not_navigator
+        // action-bar: deepcharter.pod.sonar.not_navigator creature.deepcharter.great_listener_burst_tight
         player.sendOverlayMessage(line);
     }
 
