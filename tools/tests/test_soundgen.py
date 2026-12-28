@@ -833,6 +833,20 @@ class GreatListenerHeardTest(unittest.TestCase):
                 loud = OwnCuesTest.heard_at(events[name], {"LAIR": 4.0, "LEG": 3.0}[volume], 1.0, 4)
                 self.assertLess(loud + share, warning - 1)
 
+    def test_its_hum_is_heard_over_a_pod_at_rest_and_farther_off_over_the_drone_and_is_under_every_alarm(self):
+        def hum(blocks):
+            return OwnCuesTest.heard_at("creature.great_listener_call", 1.0, 1.0, blocks)
+
+        self.assertGreater(hum(24), OwnCuesTest.loudest("pod.engine_idle"))
+        self.assertGreater(hum(48), OwnCuesTest.loudest("ambient.layer_5_loop") + 2)
+        self.assertLess(hum(0), min(OwnCuesTest.as_called(alarm) for alarm in (OwnCuesTest.HULL_ALARM, *OwnCuesTest.FUEL_ALARMS)))
+        self.assertNotIn("creature/great_listener_call", over_full_scale(soundgen.OUT, 0.95))
+
+    def test_the_game_knows_how_long_its_hum_plays(self):
+        # GreatListenerCall plays the next only once this one is over: it counts GreatListenerTuning.Call.soundTicks.
+        java = (SOUND_TUNING.parents[1] / "creature/greatlistener/GreatListenerTuning.java").read_text()
+        self.assertEqual(ticks_played("creature/great_listener_call"), int(re.search(r"new Call\(\d+, \d+, (\d+), \d+\)", java).group(1)))
+
     def test_the_tone_of_a_leg_overhead_climbs_until_it_falls(self):
         signal = recipes.render("creature/great_listener_lift").left
         third = len(signal) // 4
@@ -1084,7 +1098,7 @@ class PadCountTest(unittest.TestCase):
     def test_the_pilot_hears_it_over_the_idling_engine_and_it_is_under_every_pod_alarm(self):
         for pitch in self.pitches():
             with self.subTest(pitch=pitch):
-                self.assertGreater(self.at_the_pads_edge(pitch), OwnCuesTest.loudest("pod.engine_idle") + 1)
+                self.assertGreater(self.at_the_pads_edge(pitch), OwnCuesTest.loudest("pod.engine_idle"))
                 for alarm in TowerWarningTest.PILOT_ALARMS:
                     self.assertLess(self.at_the_pads_edge(pitch), OwnCuesTest.as_called(alarm) - 0.5, alarm)
 

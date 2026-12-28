@@ -1266,6 +1266,19 @@ def great_listener_leave():
     return _over_a_drill(out, 2.0, 1.0, 0.4, 0.42)
 
 
+def great_listener_call():
+    """It hums asleep in its roof (#929): one deep chord of crystal that swells and dies like a breath, with rock stirring under it."""
+    rng = random.Random(9296)
+    count = dsp.seconds(4.4)
+    out = [0.0] * dsp.seconds(4.6)
+    for freq, weight in ((98, 0.8), (147, 0.7), (196, 0.6), (294, 0.35), (588, 0.12)):
+        # Two strings a little apart, so that it beats slowly.
+        for off in (1.0, 1.004):
+            _place(out, 0.0, dsp.times(dsp.sine(count, freq * off), dsp.swell(count, 1.4)), 0.3 * weight)
+    _place(out, 0.3, dsp.times(dsp.filt(dsp.noise(rng, dsp.seconds(3.6)), "bp", 140, 2.0), dsp.swell(dsp.seconds(3.6), 1.4)), 0.5)
+    return _over_a_drill(out, 1.6, 0.4, 0.3, 0.34)
+
+
 def sonar_burst():
     """The sonar's burst (#928): the ping's tone driven until it tears, a blow in the hull, and the rock ringing after it."""
     rng = random.Random(9285)
@@ -2261,6 +2274,7 @@ RECIPES = {
     "creature/great_listener_fold": great_listener_fold,
     "creature/great_listener_rise": great_listener_rise,
     "creature/great_listener_leave": great_listener_leave,
+    "creature/great_listener_call": great_listener_call,
     "pod/sonar_burst": sonar_burst,
     "pod/arm_reach": arm_reach,
     "suit/limpet_crack": limpet_crack,
@@ -2365,6 +2379,7 @@ MONO = frozenset(
         "creature/great_listener_fold",
         "creature/great_listener_rise",
         "creature/great_listener_leave",
+        "creature/great_listener_call",
         "pod/sonar_burst",
         "pod/arm_reach",
         "suit/limpet_crack",

@@ -55,8 +55,8 @@ import org.jspecify.annotations.Nullable;
  * way that somebody has gone under its floor, a block somebody placed, a pod or a witness bars it at every step.
  */
 public final class Lairs {
-    private static final int LAYER = 5;
-    private static final int HALLS = 1;
+    static final int LAYER = 5;
+    static final int HALLS = 1;
 
     /** What the layer is made of. Anything else was put there by somebody. */
     // test-seam: a test holds that nothing an outpost is made of is in it
@@ -194,6 +194,15 @@ public final class Lairs {
                     .findFirst()
                     .ifPresent(at -> body.teleportTo(at.x, at.y, at.z));
         }
+    }
+
+    /** Whether {@code at} is in {@code lair}: over its floor and under its roof. */
+    static boolean isIn(LairData.Lair lair, Vec3 at) {
+        BlockPos middle = lair.middle().pos();
+        GreatListenerTuning.Lair tuning = GreatListenerTuning.DEFAULT.lair();
+        return Math.hypot(at.x - middle.getX() - 0.5, at.z - middle.getZ() - 0.5) <= tuning.radius()
+                && at.y >= middle.getY() - 1
+                && at.y <= middle.getY() + tuning.height();
     }
 
     /** A clearing, by its low corner chunk, and the lair it makes. */

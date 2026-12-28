@@ -819,7 +819,7 @@ final class GreatListenerFight {
     }
 
     /** On the action bar; in the chat while a line there is about their life. */
-    private static void tell(ServerPlayer player, Component line) {
+    static void tell(ServerPlayer player, Component line) {
         if (isOverruled(player)) {
             player.sendSystemMessage(line);
             return;
@@ -833,6 +833,7 @@ final class GreatListenerFight {
         // action-bar: creature.deepcharter.great_listener_node_other creature.deepcharter.great_listener_node_pod
         // action-bar: creature.deepcharter.great_listener_tight creature.deepcharter.great_listener_opens
         // action-bar: creature.deepcharter.great_listener_tight_once creature.deepcharter.great_listener_not_yet
+        // action-bar: creature.deepcharter.great_listener_call
         player.sendOverlayMessage(line);
     }
 }

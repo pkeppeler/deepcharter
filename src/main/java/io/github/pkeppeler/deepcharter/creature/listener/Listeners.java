@@ -75,7 +75,21 @@ public final class Listeners {
     /** Where they stay as they are, whatever rings. Filled at init and never cleared. */
     private static final List<BiPredicate<ServerLevel, Vec3>> KEPT = new ArrayList<>();
 
+    /** What does not wake one that stands somewhere. */
+    @FunctionalInterface
+    public interface Deaf {
+        boolean isTo(ServerLevel level, Vec3 at, Rings.Ring ring);
+    }
+
+    /** Filled at init and never cleared. */
+    private static final List<Deaf> DEAF = new ArrayList<>();
+
     private Listeners() {}
+
+    /** One that stands where {@code deaf} holds for a ring does not wake to that ring. */
+    public static void deafTo(Deaf deaf) {
+        DEAF.add(deaf);
+    }
 
     /** None wakes where {@code keeps} holds: a greater danger is awake there. */
     public static void keepAsleep(BiPredicate<ServerLevel, Vec3> keeps) {
@@ -290,7 +304,11 @@ public final class Listeners {
             if (listener.sleeps()
                     && !listener.isRemoved()
                     && KEPT.stream().noneMatch(keeps -> keeps.test(level, listener.position()))) {
-                Rings.heard(level, listener.position(), hearing(level, listener.getBlockY()))
+                Rings.heard(
+                                level,
+                                listener.position(),
+                                hearing(level, listener.getBlockY()),
+                                ring -> DEAF.stream().noneMatch(deaf -> deaf.isTo(level, listener.position(), ring)))
                         .ifPresent(ring -> near.add(new Woken(listener, ring)));
             }
         }

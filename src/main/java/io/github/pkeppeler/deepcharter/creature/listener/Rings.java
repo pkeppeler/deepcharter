@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
@@ -213,15 +214,22 @@ public final class Rings {
         return rings;
     }
 
-    /**
-     * What one that stands at {@code from} would go to, by distance alone: the nearest decoy whose pull reaches it
-     * ({@link DrawSources#noiseTarget}), else the nearest ring, heard {@code times} as far as it says.
-     */
+    /** What one at {@code from} would go to, whoever made it. */
     static Optional<Ring> heard(ServerLevel level, Vec3 from, double times) {
+        return heard(level, from, times, ring -> true);
+    }
+
+    /**
+     * What one that stands at {@code from} would go to, by distance alone, of what {@code counts}: the nearest decoy
+     * whose pull reaches it ({@link DrawSources#noiseTarget}), else the nearest ring, heard {@code times} as far as it
+     * says.
+     */
+    static Optional<Ring> heard(ServerLevel level, Vec3 from, double times, Predicate<Ring> counts) {
         long now = level.getGameTime();
         Vec3 decoy = DrawSources.noiseTarget(level, from, from);
         if (decoy != from) {
-            return Optional.of(new Ring(decoy, decoy.distanceTo(from), now + 1, Cause.DECOY, null));
+            return Optional.of(new Ring(decoy, decoy.distanceTo(from), now + 1, Cause.DECOY, null))
+                    .filter(counts);
         }
         double most = ListenerTuning.DEFAULT.ringing().most();
         Ring nearest = null;
@@ -229,7 +237,7 @@ public final class Rings {
         for (Ring ring : live(level)) {
             double away = ring.at().distanceToSqr(from);
             double reach = Math.min(most, ring.radius() * times);
-            if (away <= reach * reach && away < best) {
+            if (away <= reach * reach && away < best && counts.test(ring)) {
                 best = away;
                 nearest = ring;
             }

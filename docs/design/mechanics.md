@@ -4798,6 +4798,35 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 - The geophone hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
 - It pays nothing but the Badger.
 
+## The Great Listener (#929, A)
+
+**Problem.** Layer 5 teaches that noise draws a Listener and silence freezes it. Its boss has to be the same rule at the size of a cathedral, and ask for the one thing no fight has yet: that somebody leaves the pod while the pod is in danger. Why it is built as it is: [ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md) for its lair, [ADR 0313](../adr/0313-the-great-listener-strikes-what-rang-and-a-blow-shuts-it-until-it-has-struck.md) for the fight.
+
+**The rule.** Noise brings its four legs down in 3 s; 10 s of quiet lift them. One leg at a time hangs 3 s over the place that rang and comes down there, on 4 blocks round it: a tenth of a pod's hull, or four hearts. It strikes places, never people, and cannot hear feet. With more pods there up to three legs strike at once.
+
+**What rings.** A pod that flies, drives or drills; a drill in crystal, a charge, a shot, a ping; a decoy, which it hears alone while it sounds and breaks in four strikes. A pod that idles on the ground is silent.
+
+**What hurts it.** A charge set by hand on a lit node, 2.5 blocks up a standing leg. It burns 3 s, counts for whoever set it wherever they are by then, and folds the leg for 75 s. One burns at a time. A blow shuts every node until it has struck some rounds more: 12 shared over the fight. A shot, something thrown or a working pod within 12 blocks shuts a node for 4 s.
+
+**What it takes.** 4 blows, 2 more for each pod past the first and 1 for each person on foot past the first, 12 at most, saved for each charter as a share. A crew that makes no mistake takes 102 s alone and 142 s as four, with 4 to 7 charges and 4 or 5 decoys.
+
+**How a crew finds it.**
+- A ping in the Geode Fields or the Halls within 192 blocks of its lair is answered by a deep hum from that side, and a line gives the metres and the way. The first time it stands in the chat and says that what hums is far larger than a Listener.
+- Within 64 blocks it is heard with no sonar every 20 s, louder the nearer, so a lone pilot is led too.
+- A drill in crystal or a charge within 48 blocks wakes it, once for each charter, and it says where it woke.
+- Once somebody has stood in the lair it is marked on the explored map of everybody in their charter.
+
+**What it leaves.** For a charter that has driven it off the Halls' chime stops for good, and no Listener in the Halls wakes to their pods, people, blasts or outposts. The Geode Fields and the wells are as they were. Where another charter's crew is as near a blast or a decoy, one wakes as ever. Everybody in the charter is told once, at the end or at their next login.
+
+**Trade-offs.**
+- *Air.* A stock suit holds 60 s there, less than the fight, so one alone goes back to a pod between two blows. A pod parked in the lair is never struck while nobody is aboard. The suit's warning is read and heard over the fight: its lines go to the chat, and its sounds drop to half for that player.
+- *The burst* holds it for 5 s with its nodes open, and rings. While a blow has it shut the burst does nothing, and is not spent.
+- *The floor.* On it no charge is set but on a node, and no blast opens it: under it are wells. Near its edge a strike throws towards the middle.
+
+**Solo.** A decoy on the far side, a charge on the nearest open node, back from the leg, air, again: 4 decoys and 4 charges.
+
+**Knobs.** `GreatListenerTuning` (`Lair`, `Legs`, `Strike`, `Will`, `Call`); `AirDuck.SHARE`; the sounds in `tools/sounds/recipes.py` (`great_listener_*`).
+
 ## Passive listening (#1028, A)
 
 **Problem.** The navigator's ping (#988) sees, and it is loud: it calls the Sleeper's creatures from 48 blocks (#924). Against the things that hunt by sound (Drifters, Listeners, the Hush, CREATURES.md section 8) the crew needs a way to know what is coming without making the noise that brings it. A Drifter is worse than a blind spot for the ping: it reads as an empty cave, so a ping cannot tell one from the cave it hangs in.

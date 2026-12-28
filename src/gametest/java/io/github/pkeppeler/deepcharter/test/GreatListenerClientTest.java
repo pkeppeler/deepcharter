@@ -2,10 +2,14 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.sound.AirDuck;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerSigns;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -14,24 +18,32 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientTestWatchdog;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
+import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -82,6 +94,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
             });
             LairData.Lair lair = aCrewArrivesAndTheLairIsLaid(context, server);
             aHandOnTheNerviumWakesIt(context, server, lair);
+            theLairIsOnTheMap(context, lair);
             aClickSetsACharge(context, server, lair);
             server.runOnServer(running -> {
                 // As one who left in a pod on low ground, before the floor was laid through where it stands.
@@ -108,6 +121,11 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                 ClientChecks.require(
                         level.getBlockState(lair.nervium()).is(LayerBlocks.NERVIUM_NODE), "its lair is as it was");
             });
+            CrewMapScene.fit(world, false);
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, false, false));
+            theMapNames(context, lairOf(world.getServer()), "Great Listener");
+            theHallsFallSilent(context, world.getServer(), charter);
+            theMapNames(context, lairOf(world.getServer()), "Silent lair");
         }
     }
 
@@ -194,6 +212,82 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                 () -> server.computeOnServer(
                         running -> player(running).getMainHandItem().isEmpty()),
                 () -> "still in the hand");
+    }
+
+    /** Standing in it is finding it: the player's client is told where it lies, which the explored map marks. */
+    private static void theLairIsOnTheMap(ClientGameTestContext context, LairData.Lair lair) {
+        ClientWait.until(
+                context,
+                "the client is told where the lair lies",
+                client -> client.player != null
+                        && GreatListenerSigns.of(client.player)
+                                .equals(new GreatListenerSigns.Signs(Optional.of(lair.middle()), false)));
+        int chimes = chimes(context);
+        ClientChecks.require(chimes > 0, "the Halls should chime for a charter that it still hears");
+    }
+
+    /**
+     * How often the Halls chime in ten minutes of their ambience, played in one tick: a chance of 0.0016 a tick makes
+     * 19, and none at all is one run in 200 million.
+     */
+    private static int chimes(ClientGameTestContext context) {
+        return context.computeOnClient(client -> {
+            int[] heard = {0};
+            SoundEventListener listener = (sound, events, range) -> {
+                if (sound.getIdentifier()
+                        .equals(DeepSound.AMBIENT_LAYER_5_CHIME.event().location())) {
+                    heard[0]++;
+                }
+            };
+            client.getSoundManager().addListener(listener);
+            BiomeAmbientSoundsHandler ambience =
+                    new BiomeAmbientSoundsHandler(Objects.requireNonNull(client.player), client.getSoundManager());
+            for (int tick = 0; tick < 12_000; tick++) {
+                ambience.tick();
+            }
+            client.getSoundManager().removeListener(listener);
+            return heard[0];
+        });
+    }
+
+    /** Once the charter has driven it off, the client is told, and the Halls chime no more. */
+    private static void theHallsFallSilent(ClientGameTestContext context, TestServerContext server, CharterId charter) {
+        server.runOnServer(running -> {
+            GreatListenerData.update(running, charter, was -> new BossData.Record(1, true));
+        });
+        ClientWait.until(
+                context,
+                "the client is told of the silence",
+                client -> client.player != null
+                        && GreatListenerSigns.of(client.player).silent());
+        int chimes = chimes(context);
+        ClientChecks.require(chimes == 0, "the Halls should be silent, they chimed " + chimes + " times");
+    }
+
+    private static LairData.Lair lairOf(TestServerContext server) {
+        return server.computeOnServer(running -> LairData.lair(running).orElseThrow());
+    }
+
+    /** The explored map, opened with its key in the pod, marks the lair and calls it {@code name}. */
+    private static void theMapNames(ClientGameTestContext context, LairData.Lair lair, String name) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, ExploredViewScreen.class);
+        ExploredViewScreen map =
+                context.computeOnClient(client -> ClientSession.screen(client, ExploredViewScreen.class));
+        ClientWait.until(context, "the map whole", client -> !map.loading());
+        context.runOnClient(client -> {
+            map.enlarge(1);
+            map.moveTo(lair.middle().pos());
+        });
+        ClientWait.until(
+                context,
+                "the lair on the map as " + name,
+                client -> map.labels().contains(name),
+                client -> "" + map.labels());
+        context.takeScreenshot(
+                "great-listener-map-" + name.toLowerCase(Locale.ROOT).replace(' ', '-'));
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
     }
 
     /** With little air left the fight's sounds start lower, and as loud as ever once there is more. */

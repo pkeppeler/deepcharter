@@ -16,11 +16,9 @@ import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.repair.LooseCharges;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
-import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -49,6 +47,8 @@ public final class GreatListener {
 
     public static void init() {
         Lairs.init();
+        GreatListenerCall.init();
+        GreatListenerSigns.init();
         ServerLifecycleEvents.SERVER_STARTED.register(GreatListener::wakeAgain);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> AWAKE.clear());
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
@@ -170,6 +170,10 @@ public final class GreatListener {
         return of(level, lair).map(GreatListenerFight::folded).orElse(0);
     }
 
+    static boolean isAwake(ServerLevel level, LairData.Lair lair) {
+        return of(level, lair).isPresent();
+    }
+
     private static Optional<GreatListenerFight> of(ServerLevel level, LairData.Lair lair) {
         return awake(level).stream().filter(fight -> fight.lair().equals(lair)).findFirst();
     }
@@ -212,21 +216,11 @@ public final class GreatListener {
                                                                     .arenaBlocks()))
                                     .filter(other ->
                                             near(level, other.position()).isEmpty())
-                                    .forEach(other -> other.sendSystemMessage(heard(other.blockPosition(), lair)));
+                                    .forEach(other -> other.sendSystemMessage(
+                                            GreatListenerCall.way("heard", other.blockPosition(), lair)));
                         }
                     });
         }
-    }
-
-    /** That it has heard whoever is at {@code from}, too far off to see it wake: how far that is, and where. */
-    private static Component heard(BlockPos from, LairData.Lair lair) {
-        int dx = lair.middle().pos().getX() - from.getX();
-        int dz = lair.middle().pos().getZ() - from.getZ();
-        String point = WreckLocator.Reading.compassPoint(dx, dz).toLowerCase(Locale.ROOT);
-        return Component.translatable(
-                "creature.deepcharter.great_listener_heard",
-                Math.round(Math.hypot(dx, dz)),
-                Component.translatable("hud.deepcharter.wreck_locator.point." + point));
     }
 
     /** A charge in the hand of {@code player}, who may be before a node. */

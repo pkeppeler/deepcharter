@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.creature.greatlistener;
 
 /** Tunables of the Great Listener (#929), read as {@code GreatListenerTuning.DEFAULT.thing()}. */
-public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will) {
+public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will, Call call) {
     public static final GreatListenerTuning DEFAULT =
-            new GreatListenerTuning(Lair.DEFAULT, Legs.DEFAULT, Strike.DEFAULT, Will.DEFAULT);
+            new GreatListenerTuning(Lair.DEFAULT, Legs.DEFAULT, Strike.DEFAULT, Will.DEFAULT, Call.DEFAULT);
 
     /**
      * Its lair: a clearing of the Singing Halls, with a floor that it has grown over the wells under it.
@@ -117,6 +117,18 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
             int most,
             int decoy) {
         static final Strike DEFAULT = new Strike(60, 80, 4, 0.1f, 8, 0.5, 8, 7, 3, 4);
+    }
+
+    /**
+     * How a crew that has heard nothing of it finds it.
+     *
+     * @param answers    a ping this near its lair, in blocks across, is answered
+     * @param near       blocks round it within which it is heard with no sonar, fainter farther off
+     * @param soundTicks how long the sound plays, which must match its file (test_soundgen.py)
+     * @param restTicks  of quiet between two of them near it
+     */
+    public record Call(int answers, double near, int soundTicks, int restTicks) {
+        static final Call DEFAULT = new Call(192, 64, 100, 300);
     }
 
     /**

@@ -57,6 +57,7 @@ creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_off
 creature.deepcharter.great_listener_burst_tight
 creature.deepcharter.great_listener_by_hand
+creature.deepcharter.great_listener_call  192 | NW
 creature.deepcharter.great_listener_lifts
 creature.deepcharter.great_listener_no_node
 creature.deepcharter.great_listener_node_folded

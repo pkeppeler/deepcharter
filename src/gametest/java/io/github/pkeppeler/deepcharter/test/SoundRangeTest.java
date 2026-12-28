@@ -224,6 +224,7 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_GREAT_LISTENER_FOLD, 48f);
         FADES.put(DeepSound.CREATURE_GREAT_LISTENER_RISE, 48f);
         FADES.put(DeepSound.CREATURE_GREAT_LISTENER_LEAVE, 64f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_CALL, 64f); // GreatListenerTuning.Call.near
         // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it
         // lies, some 20 blocks from the pod it draws, to the crewmate's pod beyond.
         FADES.put(DeepSound.CREATURE_UNDERTOW_STIR, 80f);

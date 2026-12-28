@@ -10,6 +10,8 @@ import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.Drifters;
+import io.github.pkeppeler.deepcharter.creature.boss.BossData;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener.Phase;
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
@@ -52,6 +54,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -233,6 +236,53 @@ public class ListenerTest {
         return lines.stream()
                 .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
                         && contents.getKey().equals("creature.deepcharter." + key));
+    }
+
+    /**
+     * For a charter that has driven the Great Listener off (#929) none in the Halls wakes: not to their pod's ping, nor
+     * to a blast that nobody else is near. For anybody else they wake as ever, there and then.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void noneWakesForACharterThatHasDrivenTheGreatOneOff(GameTestHelper helper) {
+        Room[] into = {null};
+        GameTestSequence sequence = room(helper, 18, PodRegistry.PROSPECTOR, into)
+                .thenExecute(() -> {
+                    Room room = into[0];
+                    MinecraftServer server = room.level.getServer();
+                    CharterId charter = Charters.readableCharterOf(
+                                    server, room.pilot.player().getUUID())
+                            .orElseThrow()
+                            .id();
+                    GreatListenerData.update(server, charter, was -> new BossData.Record(1, true));
+                    room.walker.player().setGameMode(GameType.SPECTATOR);
+                    room.stand(8, 0, -2);
+                    room.ping();
+                })
+                .thenIdle(RINGING.echoTicks())
+                .thenExecute(() -> {
+                    sleeps(into[0], "their pod's ping");
+                    PodCharge.BLASTED
+                            .invoker()
+                            .onBlasted(into[0].level, AABB.ofSize(into[0].at(0, 1, 0), 2, 2, 2), false);
+                })
+                .thenIdle(RINGING.echoTicks())
+                .thenExecute(() -> {
+                    sleeps(into[0], "a blast beside them alone");
+                    into[0].walker.player().setGameMode(GameType.SURVIVAL);
+                    PodCharge.BLASTED
+                            .invoker()
+                            .onBlasted(into[0].level, AABB.ofSize(into[0].at(0, 1, 0), 2, 2, 2), false);
+                });
+        until(sequence, into, Phase.WAKE, RINGING.echoTicks()).thenExecute(end(into));
+    }
+
+    private static void sleeps(Room room, String to) {
+        expect(
+                room.helper,
+                room.listener().phase() == Phase.STAND,
+                "it should not wake to %s, it is %s",
+                to,
+                room.listener().phase());
     }
 
     /**
