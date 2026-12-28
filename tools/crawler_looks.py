@@ -76,22 +76,22 @@ def tub(m, half, front, back, seats):
         m.bone(f"seat_{name}", "body", (x, pc.SEAT_FEET, z))
 
 
-def screen(canopy, half, front, deck, pillars):
+def screen(canopy, half, front, deck, pillars, sill=SILL):
     """A windscreen from the sill to deck, with a pillar at each x of pillars."""
-    canopy.box(-half + 1, SILL, front - 1, half - 1, deck - 1, front, "pane")
+    canopy.centred(0, (sill + deck - 1) / 2 + 0.05, front - 0.55, 2 * half - 2, deck - 1 - sill, 1, "pane")
     canopy.box(-half + 1, deck - 1, front - 1.5, half - 1, deck, front + 0.5, "brass")
     for x in pillars:
-        canopy.box(x - 0.5, SILL, front - 1.5, x + 0.5, deck - 1, front - 0.5, "brass")
+        canopy.box(x - 0.5, sill, front - 1.5, x + 0.5, deck - 1, front - 0.5, "brass")
 
 
-def side_panes(canopy, half, deck, spans):
+def side_panes(canopy, half, deck, spans, sill=SILL):
     for sx in (-1, 1):
         x0, x1 = (half, half + 1) if sx > 0 else (-half - 1, -half)
         for z0, z1 in spans:
-            canopy.box(x0, SILL, z0, x1, deck - 1, z1, "pane")
+            canopy.box(x0, sill, z0, x1, deck - 1, z1, "pane")
             canopy.box(x0 - 0.5, deck - 1, z0 - 1, x1 + 0.5, deck, z1 + 1, "brass")
-            canopy.box(x0 - 0.5, SILL, z0 - 1, x1 + 0.5, deck - 1, z0, "brass")
-            canopy.box(x0 - 0.5, SILL, z1, x1 + 0.5, deck - 1, z1 + 1, "brass")
+            canopy.box(x0 - 0.5, sill, z0 - 1, x1 + 0.5, deck - 1, z0, "brass")
+            canopy.box(x0 - 0.5, sill, z1, x1 + 0.5, deck - 1, z1 + 1, "brass")
 
 
 def rotor(m, z, foot, hub, reach):
@@ -105,10 +105,18 @@ def rotor(m, z, foot, hub, reach):
             blade.box(min(sx * near, sx * far), hub - 0.5, z - 1, max(sx * near, sx * far), hub + 0.5, z + 1, material)
 
 
-def drills(m):
-    pc.cone_mount(m, RIG)
+def drills(m, rig=RIG, scales=None):
+    """The yoke and the four cutters. The yoke is pod_concepts.cone_mount's, with its pins, bar and hub a hair off the arms' planes."""
+    mount = pc.cone_mount(m, rig)
+    for cube in mount.cubes:
+        # Two faces in one plane flicker as the camera moves: from the pilot's seat the pins did.
+        if cube.material == "brass" and cube.size == (3, 4, 4):
+            shift = 0.25 if cube.origin[0] > 0 else -0.25
+            cube.origin = (cube.origin[0] + shift, cube.origin[1], cube.origin[2] + 0.25)
+        elif cube.material == "hazard":
+            cube.origin = (cube.origin[0], cube.origin[1], cube.origin[2] - 0.25)
     for name, cutter in pc.CUTTERS.items():
-        cutter(m, RIG.scaled(*SCALES[name]), "_" + name)
+        cutter(m, rig.scaled(*(scales or SCALES)[name]), "_" + name)
     return m
 
 
@@ -183,16 +191,16 @@ def boiler():
     for sx in (-1, 1):
         body.box(min(sx * half, sx * (half + 1)), SILL, front, max(sx * half, sx * (half + 1)), deck, front + 5, "paint")
     roof = m.bone("hull_roof", "body")
-    roof.box(-29, deck, 1, 29, deck + 2, 32, "trim")
+    roof.box(-29, deck, 0.5, 29, deck + 2, 31.5, "trim")
     pc.bevelled_box(roof, -24, deck + 2, 4, 24, deck + 7, 31, 2)
     # The boiler: a round barrel in fins, with brass at both ends, on a firebox as wide as the frame.
     barrel = m.bone("hull_boiler", "body")
     cy = 28
-    pc.slab(barrel, -14, 20, 11, "iron", "frame", cy=cy)
+    pc.slab(barrel, -13.5, 19, 11, "iron", "frame", cy=cy)
     pc.slab(barrel, -13, 2, 14.5, "brass", "brass", cy=cy)
     for z in range(-10, 4, 3):
         pc.slab(barrel, z, 1, 14.5, "fin", "fin", cy=cy)
-    barrel.box(-4, 38, -4, 4, 43, 3, "brass")
+    barrel.box(-4, 37, -3.5, 4, 42, 2.5, "brass")
     barrel.box(-5, 42, -5, 5, 43, 4, "iron")
     pc.bevelled_box(barrel, -23, 9, -13, 23, 18, 7, 2)
     barrel.box(-23.5, 17, -13.5, 23.5, 18, -11.5, "hazard")
@@ -224,69 +232,95 @@ def boiler():
 
 
 def foot(m, side, sx, z):
-    """One of four tracks: a belt in a triangle round a sprocket, on an arm of its own."""
+    """One of four tracks: a broad belt in a triangle round a sprocket, under a thick guard, on an arm of its own."""
     name = f"{side}{'f' if z < 0 else 'b'}"
     tread = m.bone(f"tread_{name}", "body")
-    x0, x1 = sorted((sx * 21, sx * 30))
-    for low, high, reach in ((1, 5, 13), (5, 9, 11), (9, 13, 8), (13, 17, 5)):
+    x0, x1 = sorted((sx * 20, sx * 31))
+    for low, high, reach in ((1, 5, 14), (5, 9, 12), (9, 13, 9), (13, 18, 6)):
         tread.box(x0, low, z - reach, x1, high, z + reach, "rubber")
     links = m.bone(f"links_{name}", tread.name)
-    for n in range(-12, 11, 3):
+    for n in range(-13, 12, 3):
         links.box(x0, 0, z + n, x1, 1, z + n + 2, "frame")
-    outer = 30.5 if sx > 0 else -30.5
-    for n, (y, dz, size) in enumerate(((5, -8, 6), (5, 0, 5), (5, 8, 6), (12, 0, 7))):
+    outer = sx * 31.5
+    for n, (y, dz, size) in enumerate(((5, -9, 6), (5, 0, 5), (5, 9, 6), (12, 0, 7))):
         bone = m.bone(f"wheel_{name}{n + 1}", tread.name, (outer, y, z + dz))
         pc.road_wheel(bone, outer, y, z + dz, 1, size)
     guard = m.bone(f"fender_{name}", "body")
-    guard.box(x0, 18, z - 8, x1, 20, z + 8, "tile")
+    guard.centred(sx * 25.5, 20, z, 12, 4, 16, "tile")
     for dz in (-1, 1):
-        guard.centred((x0 + x1) / 2, 15.2, z + dz * 10.8, 9, 2, 8, "tile", (dz * 42, 0, 0))
+        guard.centred(sx * 25.5, 15.8, z + dz * 10.2, 12, 3, 9, "tile", (dz * 45, 0, 0))
     arm = m.bone(f"strut_{name}", "body")
-    x0, x1 = sorted((sx * 17, sx * 24))
-    arm.box(x0, 12, z - 2, x1, 16, z + 2, "brass")
+    arm.centred(sx * 19.5, 14.5, z, 5, 6, 8, "iron")
+
+
+# C's cab sits this much higher than the others', so that the pilot looks over the drill and not at it.
+LIFT = 5
+FEET_RIG = pc.Rig(-48, axis_y=16, back_z=-14, yoke_x=18)
+FEET_SCALES = {"tricone": (1.1, 1.35), "stacked": (1.05, 1.35), "fluted": (1.0, 1.15), "cluster": (1.05, 1.35)}
+
+
+def raised_tub(m, half, front, back, seats):
+    """As tub, LIFT higher, with a nose of heat tile under the windscreen and plate up the cab's sides."""
+    body = m.bones[0]
+    floor, sill = pc.CAB_FLOOR + LIFT, SILL + LIFT
+    pc.bevelled_box(body, -half, 9, front, half, floor + 3, back, 3, core_top=floor)
+    body.box(-half, floor, front + 3, half, sill, front + 5, "paint")
+    body.box(-half, sill - 1, front, half, sill, front + 3, "paint")
+    for x0, x1 in ((-half, -half + 1), (half - 1, half)):
+        body.box(x0, floor, front + 5, x1, sill, back - 6, "paint")
+    body.box(-half, floor, back - 6, half, sill, back - 3, "paint")
+    body.box(-half, sill - 1, back - 3, half, sill, back, "paint")
+    body.box(-half + 2, 7, front + 2, half - 2, 9, back - 2, "iron")
+    body.box(-half - 0.5, sill - 3, front - 0.5, half + 0.5, sill - 2, front + 5.5, "trim")
+    for name, x, z in seats:
+        body.box(x - 4, floor, z + 2, x + 4, floor + 11, z + 4, "steel")
+        m.bone(f"seat_{name}", "body", (x, pc.SEAT_FEET + LIFT, z))
+    nose = m.bone("hull_nose", "body")
+    nose.centred(0, 14.2, front - 1.5, 33, 11, 4, "tile")
+    for sx in (-1, 1):
+        nose.centred(sx * 19, 23.7, 11.7, 3, 9, 38, "tile")
 
 
 def feet():
-    """C: four feet. Each corner stands on a track of its own, the cab hangs glazed between them, and copper sails carry off the heat."""
+    """C: four feet. Each corner stands on a broad track of its own under a thick guard. The cab hangs between them, plated up to the
+    crew's shoulders, and copper sails carry off the heat from between two bulkheads behind the pilot's shoulder."""
     m = new("feet")
     half, front, back = CAB
-    deck = 33
-    tub(m, half, front, back, ROWS)
+    deck, glass = 38, SILL + LIFT + 6
+    raised_tub(m, half, front, back, ROWS)
     body = m.bones[0]
     roz_lamp(m, -20, 24, -11)
-    body.box(-half, SILL, back - 2, half, deck, back, "paint")
+    body.box(-half, SILL + LIFT, back - 2, half, deck, back, "paint")
     canopy = m.bone("canopy", "body")
-    screen(canopy, half, front, deck, (0,))
-    side_panes(canopy, half, deck, ((-5, 8), (12, 27)))
+    screen(canopy, half, front, deck, (), SILL + LIFT)
+    side_panes(canopy, half, deck, ((-5, 8), (13, 27)), glass)
     roof = m.bone("hull_roof", "body")
-    roof.box(-half - 1, deck, front - 2, half + 1, deck + 1, 32, "trim")
-    pc.bevelled_box(roof, -half + 1, deck + 1, front, half - 1, deck + 6, 31, 2)
-    body.box(-12, 19, 31, 12, 30, 32, "grille")
-    # The sails: plates of copper across the wind along each side of the roof, tallest in the middle, on a rail.
+    roof.centred(0, deck + 0.5, 11, 2 * half + 2, 1, 41, "trim")
+    pc.bevelled_box(roof, -half + 1, deck + 1, front, half - 1, deck + 5, 31, 1)
+    roof.centred(0, deck + 1.8, front - 1, 30, 2, 6, "tile", (-20, 0, 0))
+    body.box(-12, 24, 30.5, 12, 34, 31.5, "grille")
+    # The sails, each two pixels thick, stand between two bulkheads of heat tile, all behind the pilot's shoulder.
     for sx in (-1, 1):
-        x0, x1 = sorted((sx * 18, sx * 30))
-        for n, top in enumerate((38, 41, 43, 43, 43, 41, 38)):
-            z = -5 + 5 * n
-            roof.box(x0, 27, z, x1, top, z + 1, "fin")
-        x0, x1 = sorted((sx * 21, sx * 23))
-        roof.box(x0, 29, -7, x1, 31, 28, "brass")
-        x0, x1 = sorted((sx * 26, sx * 28))
-        roof.box(x0, 29, -7, x1, 31, 28, "brass")
+        for z, top in ((6, 41), (27, 41)):
+            roof.centred(sx * 25.5, (27 + top) / 2, z, 11, top - 27, 3, "tile")
+        for z, top in ((10.5, 41), (14.5, 43), (18.5, 43), (22.5, 41)):
+            roof.centred(sx * 25.5, (28 + top) / 2, z, 9, top - 28, 2, "fin")
+        for y in (30, 37):
+            roof.centred(sx * 25.5, y, 16.5, 3, 2, 20, "brass")
         for z in (-17, 17):
             foot(m, "l" if sx > 0 else "r", sx, z)
     lamps = m.bone("lamps", "body")
     for sx in (-1, 1):
-        lamps.box(sx * 26 - 1, 20, -20, sx * 26 + 1, 22, -18, "frame")
-        pc.caged_lamp(lamps, sx * 26, 25, -20)
+        lamps.box(sx * 26 - 1, 21, -20, sx * 26 + 1, 23, -18, "frame")
+        pc.caged_lamp(lamps, sx * 26, 25.5, -20)
     hatch = m.bone("hatch", "body")
     for x in (-8.5, 8.5):
         for z in (3, 18):
-            hatch.box(x - 3, deck + 6, z, x + 3, deck + 7, z + 5, "brass")
+            hatch.box(x - 3, deck + 5, z, x + 3, deck + 6, z + 5, "brass")
     exhaust = m.bone("exhaust", "body")
-    exhaust.box(-2, deck + 6, 26, 2, 44, 30, "exhaust")
-    exhaust.box(-2.5, 44, 25.5, 2.5, 45, 30.5, "frame")
-    rotor(m, 14, deck + 6, 45, 26)
-    return drills(m)
+    exhaust.box(-2, deck + 4.5, 25.5, 2, deck + 6.5, 29.5, "exhaust")
+    rotor(m, 14, deck + 5, 45, 26)
+    return drills(m, FEET_RIG, FEET_SCALES)
 
 
 LOOKS = {"shell": shell, "boiler": boiler, "feet": feet}
