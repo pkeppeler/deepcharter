@@ -148,14 +148,13 @@ def kiln(m, lay):
     body.box(-7, 8, -4, 7, 18, 8, "shell")
     body.box(-8, 10, -2, 8, 16, 6, "shell")
     # The bowl: a rim of plates that stand open round what it carries.
-    body.box(-5, 18, -2, 5, 19, 6, "hot")
+    body.box(-5, 18, -2, 5, 20, 6, "hot")
     for x0, z0, x1, z1 in ((-7, -4, 7, -2), (-7, 6, 7, 8), (-7, -2, -5, 6), (5, -2, 7, 6)):
         body.box(x0, 18, z0, x1, 21 if z0 != -4 else 20, z1, "shell")
     body.box(-6, 6, -3, 6, 8, 7, "flesh")
-    # Cracks down its front that the cold light shows through; it has no face.
-    body.box(-3, 10, -4.5, -2, 17, -3.5, "cold")
-    body.box(1, 9, -4.5, 2, 15, -3.5, "cold")
-    body.box(-2, 12, -4.5, 1, 13, -3.5, "cold")
+    # One crooked crack down its front that the cold light shows through; it has no face.
+    for x, y0, y1 in ((-3, 15, 18), (-2, 12, 15), (-1, 11, 13), (0, 8, 11), (1, 12, 14), (2, 14, 15)):
+        body.box(x, y0, -4.5, x + 1, y1, -3.5, "cold")
     for side in (-1, 1):
         name = "l" if side > 0 else "r"
         swing = 58 if lay else (24 if side > 0 else -4)
