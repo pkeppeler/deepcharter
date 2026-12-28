@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.pod.PodChase;
+import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Does;
@@ -108,7 +109,7 @@ public class UndertowPilotScenario extends EvidenceScenario {
                     Charters.charterOfOrThrow(server, pilot.getUUID())
                             .orElseThrow()
                             .id(),
-                    was -> new UndertowData.Record(0.95f, was.heard()));
+                    was -> new BossData.Record(0.95f, was.heard()));
             Vec3 mouth = Undertow.mouth(UndertowSeatsScenario.level(server), pilot.position())
                     .orElseThrow();
             PodCharge.BLASTED.invoker().onBlasted(UndertowSeatsScenario.level(server), AABB.ofSize(mouth, 1, 1, 1));

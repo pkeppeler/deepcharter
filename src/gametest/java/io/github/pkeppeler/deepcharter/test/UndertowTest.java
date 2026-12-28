@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.creature.Limpets;
+import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
@@ -134,7 +135,7 @@ public class UndertowTest {
                 .count();
     }
 
-    private static UndertowData.Record record(UndertowPool pool, CharterId charter) {
+    private static BossData.Record record(UndertowPool pool, CharterId charter) {
         return UndertowData.of(pool.level().getServer(), charter);
     }
 
@@ -412,8 +413,7 @@ public class UndertowTest {
                     crew[1] = pool.person("UndertowNew", 0, 6);
                     charter[0] = pool.found(crew[0]);
                     charter[1] = pool.found(crew[1]);
-                    UndertowData.update(
-                            pool.level().getServer(), charter[0], record -> new UndertowData.Record(1f, true));
+                    UndertowData.update(pool.level().getServer(), charter[0], record -> new BossData.Record(1f, true));
                     pool.pod(PodRegistry.POD, 0.5, 0.5, crew[0]);
                     pool.pod(PodRegistry.POD, 0.5, 6.5, crew[1]);
                     expect(
@@ -437,7 +437,7 @@ public class UndertowTest {
                                 record(pool, charter[1]).driven());
                         expect(helper, record(pool, charter[0]).isBeaten(), "the other crew stays done with it");
                         UndertowData.update(
-                                pool.level().getServer(), charter[1], record -> new UndertowData.Record(0.95f, false));
+                                pool.level().getServer(), charter[1], record -> new BossData.Record(0.95f, false));
                         step[0] = pool.ticks();
                     }
                     if (step[0] > 0 && step[1] == 0 && pool.ticks() > step[0] + 5) {
@@ -734,7 +734,7 @@ public class UndertowTest {
                     pilot[0] = pool.person("UndertowVictor", 0, 0);
                     charter[0] = pool.found(pilot[0]);
                     UndertowData.update(
-                            pool.level().getServer(), charter[0], record -> new UndertowData.Record(0.95f, false));
+                            pool.level().getServer(), charter[0], record -> new BossData.Record(0.95f, false));
                     pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pilot[0]);
                     pool.wake();
                 },
@@ -880,7 +880,7 @@ public class UndertowTest {
                         expectRefused(helper, taker[0], 2);
                         expect(helper, timesTold(taker[0], "undertow_back") == 1, "they have had the lesson");
                         UndertowData.update(
-                                pool.level().getServer(), charter[0], was -> new UndertowData.Record(1, was.heard()));
+                                pool.level().getServer(), charter[0], was -> new BossData.Record(1, was.heard()));
                         useNode(pool, taker[0]);
                         expect(helper, lymphium(taker[0]) == 1, "once it is driven down the node gives them one");
                         pool.succeed();
@@ -1007,7 +1007,7 @@ public class UndertowTest {
         paths.put(
                 "a blow",
                 () -> UndertowData.update(
-                        server, charter, was -> new UndertowData.Record(Math.min(1, was.driven() + 0.5f), true)));
+                        server, charter, was -> new BossData.Record(Math.min(1, was.driven() + 0.5f), true)));
         paths.put("the end", () -> {
             boolean beaten = UndertowData.of(server, charter).isBeaten();
             blows[0]++;
@@ -1033,7 +1033,7 @@ public class UndertowTest {
                     crew[0] = pool.person("UndertowOff", 0, 0);
                     charter[0] = pool.found(crew[0]);
                     UndertowData.update(
-                            pool.level().getServer(), charter[0], record -> new UndertowData.Record(0.5f, false));
+                            pool.level().getServer(), charter[0], record -> new BossData.Record(0.5f, false));
                     pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, crew[0]);
                     pool.wake();
                 },

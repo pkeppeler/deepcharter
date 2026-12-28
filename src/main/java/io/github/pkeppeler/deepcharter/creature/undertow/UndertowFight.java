@@ -1,10 +1,10 @@
 package io.github.pkeppeler.deepcharter.creature.undertow;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.charter.Charter;
-import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.creature.boss.BossBlows;
+import io.github.pkeppeler.deepcharter.creature.boss.BossCrew;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Does;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Signs;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
@@ -12,12 +12,9 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
-import io.github.pkeppeler.deepcharter.pod.PodSeats;
-import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
@@ -33,7 +30,6 @@ import java.util.Optional;
 import java.util.SequencedSet;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
@@ -83,9 +79,6 @@ final class UndertowFight {
     private static final double LIFT = 0.25;
     /** The mark of the chat line that says, the first time a player meets it, what it is and what to do. */
     static final Identifier FIRST_MARK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_undertow");
-
-    /** A share this near the whole counts as the whole: it is a sum of shares. */
-    private static final float WHOLE = 0.999f;
 
     /** What it is doing. */
     enum Phase {
@@ -149,8 +142,7 @@ final class UndertowFight {
     private final Map<UUID, Double> thrown = new HashMap<>();
 
     private final Set<UUID> struckRock = new HashSet<>();
-    /** How far down people of no charter have driven it, for as long as this fight lasts: it is kept nowhere. */
-    private float strangers;
+    private final BossBlows blows = new BossBlows(UndertowData::in);
 
     /** Those who carry a sign of this fight. */
     private Set<Entity> signed = Set.of();
@@ -205,37 +197,13 @@ final class UndertowFight {
     /** Those the fight is with: everyone in its waters but spectators and those in creative. */
     List<ServerPlayer> crew(ServerLevel level) {
         return level.players().stream()
-                .filter(player -> !player.isSpectator()
-                        && !player.isCreative()
-                        && player.isAlive()
-                        && covers(level, player.position()))
+                .filter(player -> BossCrew.fights(player) && covers(level, player.position()))
                 .toList();
     }
 
-    /**
-     * The pods it feels: working ones with a player minding them. One that is dry, wrecked or parked with nobody in it
-     * is dead to it. So is one on a cable, which goes where its tower goes: of a pair it is the tower that the water
-     * carries and the coils hold, and what it tows follows on the line.
-     */
+    /** The pods it feels. Of a pair on a cable the water carries the tower, and what it tows follows on the line. */
     private static List<PodEntity> pods(List<ServerPlayer> crew) {
-        return aboard(crew).filter(UndertowFight::feels).toList();
-    }
-
-    /** The pods with someone of {@code crew} aboard. */
-    private static Stream<PodEntity> aboard(List<ServerPlayer> crew) {
-        return crew.stream()
-                .map(Entity::getVehicle)
-                .filter(PodEntity.class::isInstance)
-                .map(PodEntity.class::cast)
-                .distinct();
-    }
-
-    private static boolean feels(PodEntity pod) {
-        return !pod.isRemoved()
-                && !Wrecks.isWreck(pod)
-                && !PodTowing.isTowed(pod)
-                && PodEvents.isPowered(pod)
-                && PodSeats.onWatch(pod) != null;
+        return BossCrew.aboard(crew).filter(BossCrew::isMinded).toList();
     }
 
     /** One tick. False once it is over: it has been driven down, or has slept. */
@@ -666,7 +634,7 @@ final class UndertowFight {
         }
         // Leaving the seat, or a dry tank, is no cheaper than cutting: it goes on crushing until it has felt nothing
         // for a while, and what it then lets go of has cost it nothing.
-        int numb = feels(pod) ? 0 : grip.numb() + 1;
+        int numb = BossCrew.isMinded(pod) ? 0 : grip.numb() + 1;
         if (numb >= tuning.numbTicks() || !covers(level, pod.position())) {
             begin(Phase.CIRCLES);
             return;
@@ -806,57 +774,20 @@ final class UndertowFight {
             return;
         }
         MinecraftServer server = level.getServer();
-        int whole = UndertowTuning.DEFAULT.will().whole(podsThere(crew));
-        float share = 1f / whole;
-        boolean over = true;
-        boolean strangersHere = false;
-        Map<CharterId, Integer> left = new HashMap<>();
-        for (ServerPlayer player : crew) {
-            Optional<CharterId> charter =
-                    Charters.readableCharterOf(server, player.getUUID()).map(Charter::id);
-            if (charter.isEmpty()) {
-                strangersHere = true;
-            } else if (!left.containsKey(charter.get())) {
-                CharterId id = charter.get();
-                UndertowData.update(
-                        server, id, record -> new UndertowData.Record(add(record.driven(), share), record.heard()));
-                float driven = UndertowData.of(server, id).driven();
-                left.put(id, blowsLeft(driven, whole));
-                over &= driven >= 1;
-            }
-        }
-        if (strangersHere) {
-            strangers = add(strangers, share);
-            over &= strangers >= 1;
-        }
-        if (over) {
+        BossBlows.Struck struck =
+                blows.strike(server, crew, UndertowTuning.DEFAULT.will().whole(podsThere(crew)));
+        if (struck.over()) {
             finish(level, crew);
             return;
         }
-        int most = Math.max(
-                left.values().stream().mapToInt(Integer::intValue).max().orElse(0),
-                strangersHere ? blowsLeft(strangers, whole) : 0);
         for (ServerPlayer player : crew) {
-            int theirs = Charters.readableCharterOf(server, player.getUUID())
-                    .map(charter -> left.getOrDefault(charter.id(), 0))
-                    .orElse(0);
-            // A crew that is done with it fights on for the others: it is told what is left for them.
-            tell(player, Component.translatable("creature.deepcharter." + line, theirs > 0 ? theirs : most));
+            tell(player, Component.translatable("creature.deepcharter." + line, struck.leftFor(server, player)));
         }
-    }
-
-    private static float add(float driven, float share) {
-        float sum = driven + share;
-        return sum >= WHOLE ? 1f : sum;
-    }
-
-    private static int blowsLeft(float driven, int whole) {
-        return Mth.ceil((1 - driven) * whole - 0.01f);
     }
 
     /** Every pod with someone aboard counts, a dry one too: a crew does not make it weaker by running out of fuel. */
     private static int podsThere(List<ServerPlayer> crew) {
-        return (int) aboard(crew).count();
+        return (int) BossCrew.aboard(crew).count();
     }
 
     private void finish(ServerLevel level, List<ServerPlayer> crew) {
@@ -968,10 +899,7 @@ final class UndertowFight {
             if (!lesson && !stirs) {
                 continue;
             }
-            float driven = Charters.readableCharterOf(level.getServer(), player.getUUID())
-                    .map(charter ->
-                            UndertowData.of(level.getServer(), charter.id()).driven())
-                    .orElse(strangers);
+            float driven = blows.driven(level.getServer(), player);
             if (driven >= 1) {
                 continue;
             }
@@ -980,7 +908,7 @@ final class UndertowFight {
             }
             player.sendSystemMessage(Component.translatable(
                     lesson ? "creature.deepcharter.undertow_wakes" : "creature.deepcharter.undertow_back",
-                    blowsLeft(driven, whole)));
+                    BossBlows.left(driven, whole)));
         }
     }
 
@@ -991,7 +919,7 @@ final class UndertowFight {
 
     /** Every pod in its waters with someone aboard knows that it is awake, a dry one too. */
     private void showNear(List<ServerPlayer> crew) {
-        Set<Entity> now = new HashSet<>(aboard(crew).toList());
+        Set<Entity> now = new HashSet<>(BossCrew.aboard(crew).toList());
         near.stream().filter(pod -> !now.contains(pod)).forEach(pod -> UndertowSigns.setNear(pod, false));
         now.forEach(pod -> UndertowSigns.setNear(pod, true));
         near = now;

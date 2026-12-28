@@ -188,9 +188,6 @@ def cluster():
 def node(m, x, y, z, size):
     half = size / 2
     m.box(x - half, y - half, z - half, x + half, y + half, z + half, "light")
-    # A second one, turned and smaller, whose corners stand out of the first as facets.
-    half -= 1
-    m.box(x - half, y - half, z - half, x + half, y + half, z + half, "light", (45, 0, 45))
 
 
 def organ():
