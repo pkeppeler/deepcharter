@@ -140,6 +140,8 @@ deepcharter.pod.seat.not_at_rest
 deepcharter.pod.seat.taken
 deepcharter.pod.seat.theirs  WWWWWWWWWWWWWWWW
 deepcharter.pod.seat.yours
+deepcharter.pod.over_shaft  Left Control | Left Control
+deepcharter.pod.over_shaft_heavy
 deepcharter.pod.tug.no_drill
 deepcharter.pod.sonar.cooling_down
 deepcharter.pod.sonar.low_power
