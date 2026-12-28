@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -457,6 +458,48 @@ public class LiningStrainTest {
                         expect(helper, bricks.getCount() == 1, "%s bricks are left", bricks.getCount());
                         finish(helper, bore);
                     }
+                });
+    }
+
+    /** A wreck shields nobody, as in lava: its rider is burned by a spit, and the pilot of the pod beside it is not. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aSpitBurnsTheRiderOfAWreck(GameTestHelper helper) {
+        MockPlayer mate = MockPlayers.join(helper, "strain-wreck-mate");
+        mate.player().setGameMode(GameType.SURVIVAL);
+        PodEntity[] wreck = {null};
+        stage(
+                helper,
+                21,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                    bore.pilot().player().setPermanentlyInvulnerable(false);
+                    wreck[0] = TestEntities.create(PodRegistry.POD, bore.level());
+                    wreck[0].setPos(bore.pod().position());
+                    // Its seat is behind its middle: turned, the rider sits before the brick.
+                    wreck[0].setYRot(180);
+                    bore.level().addFreshEntity(wreck[0]);
+                    mate.teleportTo(bore.level(), bore.pod().position(), 0f, 0f);
+                    // Whoever is aboard as the hull runs out dies of it: they climb in later.
+                    wreck[0].setHull(0);
+                },
+                (bore, tick) -> {
+                    if (tick == 10) {
+                        expect(helper, Wrecks.isWreck(wreck[0]), "the second pod is no wreck");
+                        expect(helper, mate.player().startRiding(wreck[0], true, false), "nobody aboard the wreck");
+                    }
+                    float lost = mate.player().getMaxHealth() - mate.player().getHealth();
+                    if (lost == 0) {
+                        return;
+                    }
+                    expect(helper, mate.player().getVehicle() == wreck[0], "the rider left the wreck");
+                    expect(helper, LiningStrain.spits(bore.pod()), "burned by something else than the spit");
+                    expect(helper, lost <= TUNING.spitDamage(), "one spit took %s health", lost);
+                    float pilot = bore.pilot().player().getHealth();
+                    expect(helper, pilot == bore.pilot().player().getMaxHealth(), "the pilot has %s health", pilot);
+                    wreck[0].discard();
+                    finish(helper, bore);
                 });
     }
 
