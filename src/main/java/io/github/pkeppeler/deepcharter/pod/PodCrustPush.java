@@ -63,13 +63,16 @@ public final class PodCrustPush {
             return;
         }
         BlockPos corner = crust.getFirst();
-        boolean goesOn = lean != null
-                && lean.way() == way
-                && lean.corner().equals(corner)
-                && pod.tickCount - lean.lastTick() <= ScabTuning.DEFAULT.push().restTicks();
+        float before = lean != null
+                        && lean.way() == way
+                        && lean.corner().equals(corner)
+                        && pod.tickCount - lean.lastTick()
+                                <= ScabTuning.DEFAULT.push().restTicks()
+                ? lean.done()
+                : 0f;
         boolean fresh =
                 crust.stream().anyMatch(cell -> level.getBlockState(cell).getValue(ScabCrustBlock.FRESH));
-        float done = (goesOn ? lean.done() : 0f) + 1f / ticksPerRow(pod, fresh);
+        float done = before + 1f / ticksPerRow(pod, fresh);
         if (done < 1f) {
             LEANS.put(pod, new Lean(corner, way, done, pod.tickCount));
             crack(level, pod, crust, (int) (done * CRACKS));
