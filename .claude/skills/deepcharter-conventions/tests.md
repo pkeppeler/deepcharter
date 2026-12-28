@@ -140,6 +140,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A test that reads how the runner finished a subject waits with `test/support/Subjects.whenDone`, never `succeedWhen` under a tick budget: an idle server runs 20 ticks in a few milliseconds, less than the subject's chunks can take to tick (#2623).
 - Work queued for a later tick that guards against a late chunk has its own test case, where the chunk is there when the work is queued and late when it runs (`LateChunk.askAtTickStart`, `test/support`, #2585).
 - A test of a timed hold (a ticket or a lock with a timeout) watches until the hold has expired, and asserts that it is released and that nothing lapses at the handover (#1353).
+- A test of what a join or respawn does to a loaded given-up wreck looks past `MoleIssue`'s pass every 20 ticks, or in the same tick on purpose, and says which.
 - A server GameTest that waits for generated blocks polls under `FarChunks.Deadline`, snapshots chunk state (without loading) before reading blocks, and logs when the wait was needed.
 - State set on a world-generated thing as it loads has a GameTest that goes through the generation or load path, not a hand-set copy of the state (#920).
 - A sound played from a distance has a `SoundRangeTest.FADES` line at least as far as the listener it was made for; a `sounds.json` volume under 1 shortens it (#920).
