@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -17,9 +18,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "crew-below-line" (#2743): the upper pilot's line that lava was left open over a crew, seen from
- * the cockpit. A still of the line's place only: it is sent to the seated pilot as the game sends it, with no crew
- * staged below, since a client test has no second player. {@code CrewBelowTest} holds when it is sent.
+ * Evidence scenario "crew-below-line" (#2743): the upper pilot's two lines about lava over a crew, left open by the
+ * liner and boiled off by the coolant, seen from the cockpit. A still of each line's place only: it is sent to the
+ * seated pilot as the game sends it, with no crew staged below, since a client test has no second player.
+ * {@code CrewBelowTest} holds when it is sent.
  */
 public class CrewBelowLineScenario extends EvidenceScenario {
     private static final int X = 5900;
@@ -72,15 +74,17 @@ public class CrewBelowLineScenario extends EvidenceScenario {
                     "the player in the pod",
                     client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
             context.waitTicks(40);
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> server.getPlayerList()
-                            .getPlayers()
-                            .getFirst()
-                            .sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crew_below")));
-            context.waitTicks(10); // tick-wait: the line reaches the client and its fade-in is over
-            screenshot(context, "crew-below-line");
-            frame(context);
+            for (String line : List.of("crew_below", "crew_below_boiled")) {
+                singleplayer
+                        .getServer()
+                        .runOnServer(server -> server.getPlayerList()
+                                .getPlayers()
+                                .getFirst()
+                                .sendOverlayMessage(Component.translatable("deepcharter.pod.lining." + line)));
+                context.waitTicks(10); // tick-wait: the line reaches the client and its fade-in is over
+                screenshot(context, line.replace('_', '-'));
+                frame(context);
+            }
         }
     }
 }
