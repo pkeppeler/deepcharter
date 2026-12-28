@@ -316,7 +316,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
   - The floor: lava in the footprint's cells in the slab below and the one under it. The drill bores no liquid, and the pod touches lava the moment it sinks onto it.
   - Never replaced: rock, ore, Densestone, and a cell next to an unloaded chunk.
 - **Bricks used.** The rack first (if `PodComponents.mayAccess` lets the pilot use the pod's stores), then the pilot's pack. No brick is made by lining.
-- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  3 BRICKS", #1673), the stock line ("Spoil 20/64") and the rack's slot by the hotbar, and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
+- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  BRICKS: 3", #1673), the stock line ("Spoil 20/64") and the rack's slot by the hotbar, and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
 - **Persists.** Bricks are blocks in the world, saved with the chunk. Hazards do not delete them (SPEC section 10; the gas blast clears only `natural_rock`).
 
 **Trade-offs.**
@@ -5094,7 +5094,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks. Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. With nobody aboard it waits. The brick is never deleted.
 
-**What tells it.** The hairline is pale and ticks. The crack glows by itself and the wall creaks, and the readout says `LINING CRACKS: RE-LINE (R)`, or `NO BRICK: MOVE OFF` with none aboard. Each rider reads once why it cracks and both ways out. A rider with no gauges and a person on foot within 8 blocks read it on the action bar. A spit is drops of lava from the crack and a hiss of its own, with HULL BURNING as in lava. It is no block of lava, so it lights nothing and what lies there is safe.
+**What tells it.** The hairline glows a dull red and ticks. The open crack glows bright and the wall creaks, and the readout says `LINING CRACKS: RE-LINE (R)`, or `NO BRICK: MOVE OFF` with none aboard. Each rider reads once why it cracks and both ways out. A rider with no gauges and a person on foot within 8 blocks read it on the action bar. A spit is drops of lava from the crack and a hiss of its own, with HULL BURNING as in lava. It is no block of lava, so it lights nothing and what lies there is safe.
 
 **The ladder.**
 1. **By hand.** The lining key takes the cracked brick first: one brick, 0.4 s. On foot, use a slag brick on it. Drilling on is an answer too.

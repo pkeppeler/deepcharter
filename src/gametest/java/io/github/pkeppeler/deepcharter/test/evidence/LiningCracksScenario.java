@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
 import io.github.pkeppeler.deepcharter.pod.LiningStrain;
@@ -87,6 +89,13 @@ public class LiningCracksScenario extends EvidenceScenario {
             look(context, CameraType.FIRST_PERSON, FACING_EAST, 5f);
             // Past the first transmissions, which lie over the view.
             context.waitTicks(400);
+            context.runOnClient(client -> {
+                TransmissionOverlay.reset();
+                client.gui.hud.getChat().clearMessages(false);
+                if (ObjectiveHud.shown(client).isPresent()) {
+                    ObjectiveHud.toggle();
+                }
+            });
             crack(context, singleplayer, "cab");
             singleplayer.getServer().runOnServer(server -> {
                 PodEntity pod = pod(server.getPlayerList().getPlayers().getFirst());
