@@ -31,10 +31,14 @@ public final class PodHeatShield {
         return PodComponents.effectiveTier(pod, ComponentTrack.HEAT_SHIELD);
     }
 
-    /** The lava hull damage of one tick that gets past the shield, from the {@code damage} the lava deals. Burns the bricks that soak the rest. Server only. */
-    public static float absorb(PodEntity pod, float damage) {
+    /**
+     * The lava hull damage of one tick that gets past the shield, from the {@code damage} the lava deals, burning
+     * {@code times} as hot as at the top. Burns the bricks that soak the rest: a brick soaks as many times the hull
+     * there, so it buys the same seconds at any depth (#2717). Server only.
+     */
+    public static float absorb(PodEntity pod, float damage, float times) {
         int tier = tier(pod);
-        return tier == 0 ? damage : soak(pod, PodHeatShieldTuning.DEFAULT.tier(tier), damage);
+        return tier == 0 ? damage : soak(pod, PodHeatShieldTuning.DEFAULT.tier(tier), damage, times);
     }
 
     /**
@@ -48,14 +52,14 @@ public final class PodHeatShield {
         }
         PodHeatShieldTuning.Tier shield = PodHeatShieldTuning.DEFAULT.tier(tier);
         float soaked = blast * shield.gasShare();
-        return soaked == 0f ? blast : blast - soaked + soak(pod, shield, soaked);
+        return soaked == 0f ? blast : blast - soaked + soak(pod, shield, soaked, 1f);
     }
 
-    private static float soak(PodEntity pod, PodHeatShieldTuning.Tier shield, float damage) {
+    private static float soak(PodEntity pod, PodHeatShieldTuning.Tier shield, float damage, float times) {
         float soak = SOAK.getOrDefault(pod, 0f);
         boolean burned = false;
         while (soak < damage && burnBrick(pod, shield.packFirst())) {
-            soak += shield.hullPerBrick();
+            soak += shield.hullPerBrick() * times;
             burned = true;
         }
         if (burned) {

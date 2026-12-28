@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
@@ -45,6 +47,9 @@ final class Hazards {
     private double harm;
     /** Seconds the drill has worked. */
     private double drilled;
+
+    /** How many times as fast as at the top lava burns the pod where it is. */
+    private double heat = 1;
 
     /** Blocks of spoil in the hopper's bay. */
     private double spoil;
@@ -164,6 +169,7 @@ final class Hazards {
 
     /** {@code part} of a row further down, {@code depth} metres under the surface. */
     void row(ZoneOre zone, int depth, double part) {
+        heat = lavaTimes(fit, depth);
         gas(part * zone.danger().gasPerRow(), depth, 1, true);
         lava(part * zone.danger().lavaPerRow(), part * zone.danger().blocksPerRow());
         double sink = HardLanding.freeFallSpeed(zone.danger().fallBlocks());
@@ -174,6 +180,7 @@ final class Hazards {
 
     /** {@code part} of an ore taken off a wall, out of slabs bored sideways. */
     void ore(ZoneOre zone, int depth, double part) {
+        heat = lavaTimes(fit, depth);
         int sounder = PodSounder.tier(pod);
         boolean hearsAside =
                 sounder > 0 && PodSounderTuning.DEFAULT.tier(sounder).sideReach() > 0;
@@ -211,9 +218,20 @@ final class Hazards {
         return PodSounder.drilledBlast(fit.pod(), blast);
     }
 
-    /** Hull that {@code seconds} in lava cost a pod with nothing between. */
-    static double lavaHit(RealPods.Fit fit, double seconds) {
-        return seconds * LayerTuning.DEFAULT.lavaHullPerSecond() * PodComponents.radiatorRatio(fit.pod());
+    /** Hull that {@code seconds} in lava, {@code depth} metres down, cost a pod with nothing between. */
+    static double lavaHit(RealPods.Fit fit, int depth, double seconds) {
+        return lavaHit(fit, lavaTimes(fit, depth), seconds);
+    }
+
+    private static double lavaHit(RealPods.Fit fit, double heat, double seconds) {
+        return seconds * LayerTuning.DEFAULT.lavaHullPerSecond() * heat * PodComponents.radiatorRatio(fit.pod());
+    }
+
+    private static double lavaTimes(RealPods.Fit fit, int depth) {
+        int layer = CampaignBands.bandAt(LayerTuning.DEFAULT.seaLevel() - depth)
+                .map(LayerChain.Band::layer)
+                .orElseThrow(() -> new IllegalStateException("no layer is " + depth + " m down"));
+        return LayerTuning.DEFAULT.lavaTimes(layer, fit.stats().maxHull());
     }
 
     /** @param blocks the lava blocks that coolant would spend on to stop {@code openings} */
@@ -245,14 +263,14 @@ final class Hazards {
 
     /** {@code times} contacts with lava of {@code seconds} each: the shield's bricks first, then the hull. */
     private void burn(double times, double seconds) {
-        double burned = lavaHit(fit, seconds);
+        double burned = lavaHit(fit, heat, seconds);
         double due = times * burned;
         if (due <= 0) {
             return;
         }
         int shield = PodHeatShield.tier(pod);
         if (shield > 0) {
-            float hullPerBrick = PodHeatShieldTuning.DEFAULT.tier(shield).hullPerBrick();
+            double hullPerBrick = PodHeatShieldTuning.DEFAULT.tier(shield).hullPerBrick() * heat;
             double soaked = Math.min(due, bricks * hullPerBrick);
             bricks -= soaked / hullPerBrick;
             hit(times * (1 - soaked / due), burned);

@@ -96,6 +96,8 @@ public class SeamSwapTest {
                     d.structureFloorMargin(),
                     d.structureCeilingMargin(),
                     d.lavaHullPerSecond(),
+                    d.lavaTimes(),
+                    d.lavaLeastSeconds(),
                     d.lavaCueTicks(),
                     d.grainPulseTicks(),
                     d.grainSqueezeHull(),
