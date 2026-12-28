@@ -198,6 +198,9 @@ jobs:
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
           name: ${{ matrix.shard }}
+      # THROWAWAY (#2697): a stall for the live proof, in the first try only.
+      - if: github.job == 'build' && matrix.shard == 1
+        run: sleep 200
       - id: compiled
         if: needs.compile.result == 'success'
         uses: ./.github/actions/download-compiled
@@ -298,6 +301,9 @@ jobs:
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
           name: style
+      # THROWAWAY (#2697): a stall for the live proof, in the first try only.
+      - if: github.job == 'style'
+        run: sleep 200
       - id: compiled
         if: needs.compile.result == 'success'
         uses: ./.github/actions/download-compiled
@@ -545,6 +551,9 @@ jobs:
           name: tool-${{ matrix.part }}
           artifact: tool-main-${{ matrix.part }}
           file: ${{ matrix.part }}
+      # THROWAWAY (#2697): a stall for the live proof, in the first try only.
+      - if: github.job == 'tool-gates' && matrix.part == 17
+        run: sleep 200
       - id: compiled
         if: needs.compile.result == 'success'
         uses: ./.github/actions/download-compiled
