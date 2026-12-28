@@ -16,6 +16,9 @@ public final class HudKeepClear {
     /** The parts that step aside for a part that places itself ({@link #yields}). */
     private static final Set<Source> YIELDING = new HashSet<>();
 
+    /** The boxes of the parts at the left that chat is moved right of ({@link #register(Source, Source)}). */
+    private static final List<Source> BESIDE_CHAT = new ArrayList<>();
+
     private HudKeepClear() {}
 
     /** A rectangle of the GUI, in GUI pixels, and what it is, for a failure that names the thing a popup would cover. */
@@ -48,6 +51,25 @@ public final class HudKeepClear {
     /** Registers a HUD part. Called once from the part's init. */
     public static void register(Source source) {
         SOURCES.add(source);
+    }
+
+    /**
+     * Registers a HUD part that hangs at the left of the screen, in the rows chat fills, and stays whole there: chat is
+     * moved right of it (#2731). {@code besideChat} adds its box as drawn now, behind an open screen too, the chat
+     * screen being one, and at the widest it can turn while it is up, so that chat does not move with its words.
+     */
+    public static void register(Source source, Source besideChat) {
+        register(source);
+        BESIDE_CHAT.add(besideChat);
+    }
+
+    /** The boxes chat is moved right of on a GUI {@code guiWidth} x {@code guiHeight} ({@link #register(Source, Source)}). */
+    public static List<Rect> besideChat(Minecraft client, int guiWidth, int guiHeight) {
+        List<Rect> rects = new ArrayList<>();
+        for (Source source : BESIDE_CHAT) {
+            source.add(client, guiWidth, guiHeight, rects);
+        }
+        return rects;
     }
 
     /**

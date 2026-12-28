@@ -16,6 +16,9 @@ public interface ChatComponentTestAccess {
     @Accessor("trimmedMessages")
     List<GuiMessage.Line> deepcharter$trimmedMessages();
 
+    @Accessor("chatScrollbarPos")
+    int deepcharter$chatScrollbarPos();
+
     @Invoker("getWidth")
     int deepcharter$width();
 }

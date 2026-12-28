@@ -2,14 +2,21 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
+import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear.Rect;
+import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.test.mixin.ChatComponentTestAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -17,17 +24,28 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +67,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
     private static final int[][] WINDOWS = {{854, 480}, {640, 480}};
 
     private static final int GUI_SCALE = 2;
+    private static final String LISTENERS = "creature.deepcharter.listener_first";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -102,6 +121,8 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                         }
                     }
                     require(problems.isEmpty(), "chat covers parts of the HUD:\n  " + String.join("\n  ", problems));
+                    hintLeavesTheCrosshair(context);
+                    alone(context, two, navigator[0]);
                 } finally {
                     context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
                 }
@@ -113,6 +134,164 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                 });
             }
         }
+    }
+
+    /** The Listeners' hint takes no more than half the page beside the panel at 320 x 240. */
+    private static void hintLeavesTheCrosshair(ClientGameTestContext context) {
+        context.getInput().resizeWindow(WINDOWS[1][0], WINDOWS[1][1]);
+        onlyTheHint(context);
+        int rows = context.computeOnClient(client -> ((ChatComponentTestAccess) client.gui.hud.getChat())
+                .deepcharter$trimmedMessages()
+                .size());
+        ScreenInk.shot(context, "chat-hud-operator-hint");
+        require(rows <= 5, "the hint takes " + rows + " rows beside the operator's panel");
+    }
+
+    private static void onlyTheHint(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.toastManager().clear();
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
+            client.gui.hud.getChat().clearMessages(false);
+            client.gui.hud.getChat().addClientSystemMessage(Component.translatable(LISTENERS));
+        });
+        context.waitTicks(3); // tick-wait: the GUI takes a new window size, and chat rewraps on the client tick
+    }
+
+    /**
+     * The operator alone aboard has the panel at the left and the pod's plate at the right. Chat never lies over the
+     * plate, calm or lit with a long warning, and never wraps under the readable width: where both cannot be had, the
+     * panel gives way. A chat scrolled back stays there when the warning rewraps it.
+     */
+    private static void alone(ClientGameTestContext context, TwoPlayerServer two, MockPlayer navigator) {
+        two.server().runOnServer(server -> {
+            navigator.player().stopRiding();
+            two.mock().player().stopRiding();
+        });
+        // A third rider is the operator only by the order aboard: alone, they take the seat as any rider does, at rest.
+        ClientWait.until(
+                context,
+                "the pod at rest with the real player alone at its controls",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && pod.getPassengers().size() == 1
+                        && PodSeat.find(pod, client.player).equals(Optional.of(PodSeat.PILOT)));
+        two.server().runOnServer(server -> {
+            ServerPlayer real = real(server, two);
+            PodEntity pod = TestEntities.vehicle(real, PodEntity.class);
+            require(pod.onGround(), "the pod is not at rest");
+            PodSeats.Swap swap = PodSeats.swap(pod, real);
+            require(swap == PodSeats.Swap.TO_LAUNCHER, "the lone rider could not take the operator's seat: " + swap);
+        });
+        ClientWait.until(
+                context,
+                "the operator alone aboard",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && pod.getPassengers().size() == 1
+                        && PodSeat.isOperator(pod, client.player)
+                        && PodSeat.showsPodStatus(pod, client.player));
+        for (int[] window : WINDOWS) {
+            aloneAt(context, window, "calm");
+        }
+        context.getInput().resizeWindow(WINDOWS[1][0], WINDOWS[1][1]);
+        context.runOnClient(client -> {
+            ChatComponent chat = client.gui.hud.getChat();
+            chat.clearMessages(false);
+            for (int line = 0; line < 40; line++) {
+                chat.addClientSystemMessage(Component.literal("shift " + line));
+            }
+        });
+        context.getInput().pressKey(options -> options.keyChat);
+        ClientWait.screen(context, ChatScreen.class);
+        context.waitTicks(3); // tick-wait: the open chat takes its place
+        context.runOnClient(client -> client.gui.hud.getChat().scrollChat(5));
+        String inView = context.computeOnClient(OperatorSeatClientTest::lowestInView);
+        int calm = context.computeOnClient(OperatorSeatClientTest::chatWidth);
+
+        two.server().runOnServer(server -> {
+            ServerPlayer real = real(server, two);
+            real.setPermanentlyInvulnerable(true);
+            PodEntity pod = TestEntities.vehicle(real, PodEntity.class);
+            ScannerPods.fit(server, real, pod, ComponentTrack.COOLANT, 1);
+            PodCoolant.setQuenches(pod, 0);
+            BlockPos at = pod.blockPosition();
+            for (int x = -2; x <= 2; x++) {
+                for (int z = -2; z <= 2; z++) {
+                    pod.level().setBlock(at.offset(x, 0, z), Blocks.LAVA.defaultBlockState(), 3);
+                }
+            }
+        });
+        ClientWait.until(
+                context,
+                "COOLANT DRY on the plate",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && PodStatusHud.coolantBurnLine(pod)
+                                .filter(line -> line.getContents() instanceof TranslatableContents contents
+                                        && contents.getKey().equals("hud.deepcharter.pod.coolant_dry"))
+                                .isPresent());
+        ClientWait.until(context, "chat rewrapped for the warning", client -> chatWidth(client) != calm);
+        String stillInView = context.computeOnClient(OperatorSeatClientTest::lowestInView);
+        require(stillInView.equals(inView), "the rewrap scrolled chat from '" + inView + "' to '" + stillInView + "'");
+        context.setScreen(() -> null);
+        for (int[] window : WINDOWS) {
+            aloneAt(context, window, "dry");
+        }
+        context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
+    }
+
+    private static ServerPlayer real(MinecraftServer server, TwoPlayerServer two) {
+        return server.getPlayerList().getPlayers().stream()
+                .filter(player -> player.getVehicle() instanceof PodEntity
+                        && player != two.mock().player())
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /** The message of the lowest line in view: a scrolled chat keeps it, whatever arrives under it. */
+    private static String lowestInView(Minecraft client) {
+        ChatComponentTestAccess chat = (ChatComponentTestAccess) client.gui.hud.getChat();
+        return chat.deepcharter$trimmedMessages()
+                .get(chat.deepcharter$chatScrollbarPos())
+                .parent()
+                .content()
+                .getString();
+    }
+
+    private static int chatWidth(Minecraft client) {
+        return ((ChatComponentTestAccess) client.gui.hud.getChat()).deepcharter$width();
+    }
+
+    private static void aloneAt(ClientGameTestContext context, int[] window, String state) {
+        context.getInput().resizeWindow(window[0], window[1]);
+        onlyTheHint(context);
+        String where = "a lone operator, " + window[0] / 2 + " x " + window[1] / 2 + ", " + state + " plate";
+        ScreenInk.shot(context, "chat-hud-alone-" + window[0] / 2 + "-" + state);
+        context.runOnClient(client -> {
+            ChatClearsHudClientTest.requireClearOfPlate(client, ChatComponent.DisplayMode.BACKGROUND, where);
+            Optional<Rect> plate = CockpitHud.plate(
+                    client,
+                    client.getWindow().getGuiScaledWidth(),
+                    client.getWindow().getGuiScaledHeight());
+            require(!state.equals("dry") || plate.isPresent(), where + ": no plate is up");
+            int needed = ChatClearsHudClientTest.needed(client);
+            // A long warning can leave less than the readable width beside itself: there chat is as narrow as the plate
+            // makes it without the panel, and is not moved.
+            int besidePlate = plate.map(found ->
+                            ChatKeepsClear.cap(found, client.getWindow().getGuiScaledHeight(), client.options))
+                    .orElse(Integer.MAX_VALUE);
+            LOGGER.info(
+                    "[chat-beside] {}: moved {}, wraps to {}, the plate alone allows {}",
+                    where,
+                    ChatKeepsClear.shift(),
+                    chatWidth(client),
+                    besidePlate);
+            require(chatWidth(client) >= Math.min(needed, besidePlate), where + ": chat wraps to " + chatWidth(client));
+            require(
+                    besidePlate >= needed || ChatKeepsClear.shift() == 0,
+                    where + ": chat is moved into the little room the plate leaves");
+        });
     }
 
     // seats-pod: adds the Badger and seats the two mocks and the real player, in that order

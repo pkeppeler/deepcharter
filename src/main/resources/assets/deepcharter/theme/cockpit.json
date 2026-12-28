@@ -15,6 +15,7 @@
   "heatFallPerTick": 0.02,
   "plateGap": 1,
   "chatGap": 2,
+  "chatReadable": 140,
   "digitsW": 3,
   "digitsH": 5,
   "digitsGap": 1,

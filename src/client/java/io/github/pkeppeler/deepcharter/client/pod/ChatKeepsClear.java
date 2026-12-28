@@ -3,18 +3,21 @@ package io.github.pkeppeler.deepcharter.client.pod;
 import io.github.pkeppeler.deepcharter.client.pod.mixin.ChatComponentAccess;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
+import java.util.OptionalInt;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 
 /**
  * Vanilla chat stays clear of the panels of the HUD that share its rows: it stops short of the cockpit's readout plate
- * on the right (#1888, ADR 0147), and starts right of the navigator's sonar scope or the operator's panel on the left
- * (#2731), which hang over the rows its lines fill. Those stay whole, so chat gives way: it is moved right and wraps
- * narrower, and its backdrop ends where vanilla's would, so it reaches nothing it did not before. It moves by the page
+ * on the right (#1888, ADR 0147), and starts right of the panels at the left that register for it with {@link
+ * HudKeepClear#register(HudKeepClear.Source, HudKeepClear.Source)}, such as the navigator's sonar scope (#2731). Those
+ * stay whole, so chat gives way while it can still be read: it is moved right and wraps narrower. It moves by the page
  * it shows, the taller one while it is open, so lines coming and going never move it.
  *
  * <p>For the plate: a line that arrives with a warning (the first lava burn's, beside COOLANT DRY) was hidden under it
@@ -102,57 +105,79 @@ public final class ChatKeepsClear {
         return (int) (client.font.lineHeight * (client.options.chatLineSpacing().get() + 1.0));
     }
 
+    /** Where chat goes: how far right of vanilla's place, and the widest it may wrap. */
+    private record Place(int shift, int cap) {}
+
     private static void tick(Minecraft client) {
-        int guiWidth = client.getWindow().getGuiScaledWidth();
-        int guiHeight = client.getWindow().getGuiScaledHeight();
-        shift = beside(client, guiHeight);
-        Optional<HudKeepClear.Rect> plate = CockpitHud.plate(client, guiWidth, guiHeight);
-        int now = shift == 0
-                ? plate.map(found -> cap(found, guiHeight, client.options)).orElse(Integer.MAX_VALUE)
-                : capBeside(shift, plate, guiWidth, guiHeight, client.options);
-        if (now != cap) {
-            cap = now;
-            ((ChatComponentAccess) client.gui.hud.getChat()).deepcharter$refreshTrimmedMessages();
+        Place now = place(
+                client,
+                client.getWindow().getGuiScaledWidth(),
+                client.getWindow().getGuiScaledHeight());
+        shift = now.shift();
+        if (now.cap() != cap) {
+            cap = now.cap();
+            rewrap(client.gui.hud.getChat());
         }
     }
 
     /**
-     * How far right chat moves to start {@link CockpitLook#chatGap} clear of every panel at the left that shares rows
-     * with the page it shows now; 0 when none does.
+     * Rewraps chat to its width now, and leaves it scrolled to the message it had lowest in view: by the message and not
+     * the row, since the newer messages below it take more or fewer rows at another width.
      */
-    private static int beside(Minecraft client, int guiHeight) {
+    private static void rewrap(ChatComponent chat) {
+        ChatComponentAccess access = (ChatComponentAccess) chat;
+        List<GuiMessage.Line> lines = access.deepcharter$trimmedMessages();
+        int scrolled = access.deepcharter$chatScrollbarPos();
+        Optional<GuiMessage> inView = scrolled > 0 && scrolled < lines.size()
+                ? Optional.of(lines.get(scrolled).parent())
+                : Optional.empty();
+        access.deepcharter$refreshTrimmedMessages();
+        chat.resetChatScroll();
+        inView.ifPresent(message -> chat.scrollChat(IntStream.range(0, lines.size())
+                .filter(row -> lines.get(row).parent() == message)
+                .findFirst()
+                .orElse(scrolled)));
+    }
+
+    /**
+     * Right of the panels at the left that share rows with the page chat shows now, {@link CockpitLook#chatGap} clear of
+     * them, its backdrop ending where vanilla's would, or further right where that leaves it under {@link
+     * CockpitLook#chatReadable} (or the player's own width, when that is narrower), and never past the screen or the
+     * plate. Where even that width does not fit, the panels give way: chat stays in vanilla's place, clear of the plate,
+     * whose warnings stay whole.
+     */
+    private static Place place(Minecraft client, int guiWidth, int guiHeight) {
         Options options = client.options;
+        Optional<HudKeepClear.Rect> plate = CockpitHud.plate(client, guiWidth, guiHeight);
+        Place unmoved =
+                new Place(0, plate.map(found -> cap(found, guiHeight, options)).orElse(Integer.MAX_VALUE));
         double scale = options.chatScale().get();
         if (!(scale > 0)) {
-            return 0;
+            return unmoved;
         }
         double page = client.gui.hud.getChat().isChatFocused()
                 ? options.chatHeightFocused().get()
                 : options.chatHeightUnfocused().get();
-        HudKeepClear.Rect vanilla = column(
-                guiHeight, 0, ChatComponent.getWidth(options.chatWidth().get()), scale, ChatComponent.getHeight(page));
-        return Stream.of(SonarHud.box(client, guiHeight), OperatorHud.box(client, guiHeight))
-                .flatMap(Optional::stream)
+        int width = ChatComponent.getWidth(options.chatWidth().get());
+        HudKeepClear.Rect vanilla = column(guiHeight, 0, width, scale, ChatComponent.getHeight(page));
+        OptionalInt panel = HudKeepClear.besideChat(client, guiWidth, guiHeight).stream()
                 .filter(vanilla::overlaps)
-                .mapToInt(panel -> panel.right() + CockpitLook.current().chatGap())
-                .max()
-                .orElse(0);
-    }
-
-    /**
-     * The widest chat may wrap moved {@code by} to the right: its backdrop ends where vanilla's would, on the screen,
-     * and short of {@code plate} where that shares its rows.
-     */
-    private static int capBeside(
-            int by, Optional<HudKeepClear.Rect> plate, int guiWidth, int guiHeight, Options options) {
-        double scale = options.chatScale().get();
-        int vanilla = ChatComponent.getWidth(options.chatWidth().get());
-        HudKeepClear.Rect page = column(guiHeight, 0, vanilla, scale, tallestPage(options));
-        int right = Math.min(guiWidth, page.right());
-        if (plate.filter(page::overlaps).isPresent()) {
-            right = Math.min(right, plate.get().x() - CockpitLook.current().chatGap());
+                .mapToInt(HudKeepClear.Rect::right)
+                .max();
+        if (panel.isEmpty()) {
+            return unmoved;
         }
-        return wrapFor(right - by, scale);
+        CockpitLook look = CockpitLook.current();
+        int moved = panel.getAsInt() + look.chatGap();
+        int needed = Math.min(width, (int) Math.round(look.chatReadable() * scale));
+        int end = moved + column(guiHeight, 0, needed, scale, 0).width();
+        int furthest = Math.max(vanilla.width(), end);
+        HudKeepClear.Rect tallest = column(guiHeight, 0, width, scale, tallestPage(options));
+        HudKeepClear.Rect reach = new HudKeepClear.Rect("chat", 0, tallest.y(), furthest, tallest.height());
+        int limit = plate.filter(reach::overlaps)
+                .map(found -> found.x() - look.chatGap())
+                .orElse(guiWidth);
+        return end > limit ? unmoved : new Place(moved, wrapFor(Math.min(furthest, limit) - moved, scale));
     }
 
     /**
@@ -169,13 +194,13 @@ public final class ChatKeepsClear {
         if (!column(guiHeight, 0, vanilla, scale, tallestPage(options)).overlaps(plate)) {
             return Integer.MAX_VALUE;
         }
-        return wrapFor(plate.x() - CockpitLook.current().chatGap(), scale);
+        return Math.max(NARROWEST, wrapFor(plate.x() - CockpitLook.current().chatGap(), scale));
     }
 
     /** The wrap width that ends chat's backdrop within {@code room} GUI pixels of its own left. */
     private static int wrapFor(int room, double scale) {
         int units = (int) Math.floor(room / scale) - BACKDROP;
-        return Math.max(NARROWEST, (int) Math.floor(units * scale));
+        return (int) Math.floor(units * scale);
     }
 
     /** The height of chat's taller page, open or closed, in chat units. */
