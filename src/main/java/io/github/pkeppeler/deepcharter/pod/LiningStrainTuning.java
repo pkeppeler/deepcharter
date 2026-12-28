@@ -18,7 +18,8 @@ import java.util.List;
  * @param weepTicks     ticks from the hairline to the first spit of lava
  * @param spitEvery     ticks from one spit to the next
  * @param spitTicks     ticks a spit lasts
- * @param returnTicks   ticks from when somebody climbs in beside a cracked brick to the next spit, at least
+ * @param returnTicks   ticks from when somebody climbs in beside a cracked brick to the next spit, at least, if nobody
+ *                      had been aboard for as long
  * @param spitDamage    health a spit takes from a person on foot in it, once
  */
 public record LiningStrainTuning(
