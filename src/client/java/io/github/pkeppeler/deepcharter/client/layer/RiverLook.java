@@ -34,10 +34,10 @@ import org.jspecify.annotations.Nullable;
  */
 final class RiverLook implements FluidRenderHandler {
     /** Steps of the beat, one texture each. */
-    private static final int PHASES = 8;
+    private static final int PHASES = 16;
 
     /** Blocks along a river that share a step. */
-    private static final int STRIDE = 6;
+    private static final int STRIDE = 3;
 
     /** What hands a fluid to vanilla's renderer. */
     private static final FluidRenderHandler PLAIN = new FluidRenderHandler() {};

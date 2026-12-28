@@ -152,6 +152,84 @@
         "frametime": 4
       }
     },
+    "block/river_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
     "block/river_2": {
       "kind": "opaque",
       "layers": [
@@ -223,6 +301,32 @@
         {
           "op": "source",
           "file": "magma/block_river_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_9.png"
         }
       ],
       "animation": {
