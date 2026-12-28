@@ -603,9 +603,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
     }
 
     /**
-     * The ring round the mouth lies flush in the pad, so a Badger or a Hauler drives over it and onto the mouth. The shaft is just
-     * as wide as its bore, so its treads span it (#2694): it stays level there, its pilot reads how to go down, and
-     * sprint alone drops it.
+     * The ring round the mouth lies flush in the pad, so a Badger or a Hauler drives over it and onto the mouth. The
+     * shaft is just as wide as its bore, so its treads span it (#2694): it stays level there, its pilot reads how to go
+     * down, and sprint alone drops it.
      */
     private void aWidePodDrivesOntoTheMouthAndDropsOnSprint(
             ClientGameTestContext context, TestServerContext server, MockPlayer pilot) {
@@ -726,8 +726,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
     }
 
     /**
-     * Layer 4 is under water, and the shaft and its hall are cut through that (#2624). Worldgen's water lies still until
-     * something wakes it, so all of it near them is woken here, and has time to find a hole.
+     * Layer 4 is under water, and the shaft and its hall are cut through that (#2624). Worldgen's water lies still
+     * until something wakes it, so all of it near them is woken here, and has time to find a hole.
      */
     private void theWaterStaysOut(ClientGameTestContext context, TestServerContext server) {
         int woken = server.computeOnServer(running -> {
@@ -755,8 +755,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             for (OutpostData.Outpost hall : OutpostData.get(running).all()) {
                 OutpostHabitability.Status status =
                         OutpostHabitability.of(level, hall, OutpostHabitability.requiredAt(level, hall));
-                // A kit's hall leaves the rock in its floor's and ceiling's middle, and that is what the dig finds
-                // there.
+                // A kit's hall leaves the rock in the middle of its floor and ceiling as the dig finds it.
                 LOGGER.info("[later-start] {}: the hall in layer {} is {}", stage, hall.layer(), status);
             }
         });
@@ -801,7 +800,10 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return stage.layer() < 4 ? List.of(1) : stage.layer() < 5 ? List.of(1, 3) : List.of(1, 3, 4);
     }
 
-    /** Three lines for each player, and at layer 5 one on its rock, true for their own pod, two rows of chat at most, and no old message plays. */
+    /**
+     * Three lines for each player, and at layer 5 one on its rock: true for their own pod, and two rows of chat at
+     * most. No old message plays.
+     */
     private void readTheirLines(ClientGameTestContext context, TestServerContext server, MockPlayer mock) {
         List<Component> ours = server.computeOnServer(running -> {
             List<Component> chat = List.copyOf(mock.chatMessages());

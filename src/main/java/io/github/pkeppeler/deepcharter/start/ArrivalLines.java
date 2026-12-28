@@ -17,7 +17,7 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.start.StartData.Started;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Optional;
@@ -29,9 +29,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 
 /**
- * What a player reads as their pod is ready (#2345): three lines of chat, and one on a layer's hard rock, for somebody who skipped the hours that
- * would have told them. Which pod is theirs, what comes next and where, what they have to get or what waits in the
- * comms log, how to drop down the shaft, and to brake on the way.
+ * What a player reads as their pod is ready (#2345): three lines of chat, and one on a layer's hard rock,
+ * for somebody who skipped the hours that would have told them. Which pod is theirs, what comes next and where, what
+ * they have to get or what waits in the comms log, how to drop down the shaft, and to brake on the way.
  */
 final class ArrivalLines {
     private static final String KEY = "deepcharter.start.";
@@ -79,16 +79,12 @@ final class ArrivalLines {
             return Optional.empty();
         }
         int asked = HardRockTuning.DEFAULT.drillTier();
-        return Optional.of(
-                pod.chassis().tierCap() >= asked
-                        ? words(
-                                "rock.fits",
-                                ground.getName(),
-                                layer,
-                                slows,
-                                asked,
-                                Money.format(UpgradeTuning.DEFAULT.priceOver(ComponentTrack.DRILL, asked, drill)))
-                        : words("rock.never_fits", ground.getName(), layer, slows, asked));
+        if (pod.chassis().tierCap() < asked) {
+            return Optional.of(words("rock.never_fits", ground.getName(), layer, slows, asked));
+        }
+        long price = UpgradePrices.upTo(ComponentTrack.DRILL, drill, asked);
+        return Optional.of(Component.translatable(
+                "deepcharter.start.rock.fits", ground.getName(), layer, slows, asked, Money.format(price)));
     }
 
     /** What a free fall down the shaft costs {@code pod}, which layer 1 would have taught them; empty if nothing. */
