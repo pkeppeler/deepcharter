@@ -71,7 +71,7 @@ Every saved record and attachment. A new one belongs in this table.
 
 ## Amended, 2026-12-28: layer 5 and the cash (#2624)
 
-Layer 5 (#2563) moved the end of the model's climb, so `layer_4_bottom` handed out every tier 5 part and up to $391,869, and no stage began right before layer 5.
+Layer 5 (#2563) moved the end of the model's climb, so `layer_4_bottom` handed out every tier 5 part and up to $391,869 (main at a445d9343), and no stage began right before layer 5.
 
 - **`layer_5`** is the crew as its first pilot is about to breach into layer 5. The model calls a tier 4 Hauler with a tier 5 tank ready, so the crew comes without the tier 5 drill that hornfels asks for ([ADR 0289](0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)) and reads what it costs, or that only a Hauler takes it.
 - **`layer_4_bottom`** keeps its id and is the last moment before anybody pays for a Hauler, as `wreck_found` is for the Prospector. The model's pilot leaves layer 4 before its bottom zone, so there is no crew at work there to copy. The Lymphium that a Hauler takes lies in that zone and nowhere else, so whoever comes there has none yet. It is the start for the Undertow and Convoy Nine.
