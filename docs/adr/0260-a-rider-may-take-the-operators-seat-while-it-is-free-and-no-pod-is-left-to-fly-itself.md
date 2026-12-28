@@ -32,7 +32,7 @@ The operator's seat was the third aboard's, so its launcher needed three players
 
 ## Amended by #713: a fourth seat, the fitter's
 
-A chassis with four seats has a fitter's seat past the operator's. No pod in the game has one until the Crawler; the tests run on a four-seat chassis of the test mod.
+A chassis with four seats has a fitter's seat past the operator's. No pod in the game has one until the Crawler; the tests run on a four-seat chassis of the test mod. One thing here is for every pod with a station, the Badger and the Hauler too: the line that nobody flies.
 
 **What the fitter does.** They work the brick press while the pod drives, drills, falls or hangs on a tow cable, and they cover lava as the pod meets it (`PodFitter`): the lining key starts and ends the watch, a brick goes over each lava cell in reach and over the open cells beside it, and the pod is not held still. They build no whole ring: that is still the pilot's, with the pod at rest. One person lines at a time. A lone pilot has all they had before.
 
@@ -48,7 +48,7 @@ A chassis with four seats has a fitter's seat past the operator's. No pod in the
 | One boards in the tick another takes the seat they would get | The boarder gets the seat that is left |
 | A pilot in flight presses for a station | Only if a player not at a station takes the controls, as before |
 | The pilot gets off | The next not at a chosen station flies. Riders who hold a station only by boarding order move up, as before, but for a fitter at work: starting the press or the watch from that seat makes it their choice |
-| The pilot gets off a pod at rest and everyone left is at a station | Nobody flies. Each rider is told so, with a sound, and how to take over; the first who presses their seat's button has the controls |
+| The pilot gets off a pod at rest and everyone left is at a station | Nobody flies. Each rider is told so, with a sound, and how to take over, the first three times it happens to them in a world; after that the seat button says it alone, since a pilot hops out at nearly every stop. The first who presses their seat's button has the controls |
 | Only stations are manned and the pod falls | The first in order is back at the controls, and the other keeps their station |
 | Whoever presses gets off, dies or logs out | The batch ends. Bricks made stay in the rack, the rest stays spoil |
 | Someone else gets off while the fitter presses | The batch goes on |

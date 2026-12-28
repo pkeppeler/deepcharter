@@ -37,8 +37,10 @@ import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -156,6 +158,10 @@ public class FitterSeatTest {
      * The four-seat pod of a charter, at rest on a block of stone, with {@code crew} aboard, spoil, bricks and a press.
      */
     private static Rig rig(GameTestHelper helper, int crew, int spoil, int bricks) {
+        return rig(helper, OddPods.CREWED_TYPE, crew, spoil, bricks);
+    }
+
+    private static Rig rig(GameTestHelper helper, EntityType<PodEntity> type, int crew, int spoil, int bricks) {
         for (int x = 0; x < ROCK; x++) {
             for (int y = 1; y <= TOP; y++) {
                 for (int z = 0; z < ROCK; z++) {
@@ -167,7 +173,7 @@ public class FitterSeatTest {
         TestCleanups.onFinish(helper, founder::leave);
         founder.player().setGameMode(GameType.SURVIVAL);
         CharterId charter = TestCharters.found(helper, helper.getLevel().getServer(), founder.player());
-        PodEntity pod = helper.spawn(OddPods.CREWED_TYPE, POD_AT);
+        PodEntity pod = helper.spawn(type, POD_AT);
         TestCleanups.onFinish(helper, pod::discard);
         PodComponents.register(pod, charter);
         pod.setFuel(100f);
@@ -419,6 +425,33 @@ public class FitterSeatTest {
                     expect(helper, told == 1, "told once, as the pilot got off, not at each press: %s", told);
                 })
                 .thenSucceed();
+    }
+
+    /** A Badger's pilot hops out at stop after stop: its operator reads the line three times, and not a fourth. */
+    @GameTest(maxTicks = 100)
+    public void aBadgersOperatorIsToldThreeTimesThatNobodyFliesAndNotAFourth(GameTestHelper helper) {
+        Rig rig = rig(helper, PodRegistry.BADGER, 2, 0, 0);
+        String nobody = line("seat.nobody", Component.keybind("key.inventory")).getString();
+        GameTestSequence stops = helper.startSequence().thenIdle(SETTLE).thenExecute(() -> {
+            rig.click(1, PodMenu.SWAP_SEAT);
+            rig.seats("the second at the launcher", PodSeat.PILOT, PodSeat.OPERATOR);
+        });
+        for (int stop = 1; stop <= 4; stop++) {
+            int due = Math.min(stop, 3);
+            stops.thenIdle(3)
+                    .thenExecute(() -> rig.player(0).stopRiding())
+                    .thenIdle(3)
+                    .thenExecute(() -> {
+                        rig.seats("the pilot is out", null, PodSeat.OPERATOR);
+                        long told = rig.crew().get(1).actionBarMessages().stream()
+                                .filter(text -> text.getString().equals(nobody))
+                                .count();
+                        expect(helper, told == due, "told %s times, not %s", told, due);
+                        rig.offers(1, Swap.TO_CONTROLS, Swap.NONE);
+                        rig.player(0).startRiding(rig.pod(), true, false);
+                    });
+        }
+        stops.thenSucceed();
     }
 
     @GameTest

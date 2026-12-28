@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.pod;
 import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.netty.buffer.ByteBuf;
@@ -99,6 +100,11 @@ public final class PodSeats {
      */
     private static final Map<PodEntity, Set<UUID>> SHOWN_ABOARD =
             new MapMaker().weakKeys().makeMap();
+
+    /** One for each time a player is told that nobody flies the pod: three in a world. */
+    private static final List<Identifier> NOBODY_FLIES_MARKS = Stream.of("first", "second", "third")
+            .map(time -> Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/nobody_flies_" + time))
+            .toList();
 
     private PodSeats() {}
 
@@ -421,15 +427,25 @@ public final class PodSeats {
             tellNewPilot(pod, before, mover);
         }
         // A pilot who left for a station by their own press wrote that at once, and is in no earlier list as one.
-        if (before.isPresent() && atTheControls(pod) == null && PodSeat.FITTER.isOn(pod.chassis())) {
+        if (before.isPresent() && atTheControls(pod) == null) {
             tellNobodyFlies(pod);
         }
     }
 
-    /** The pilot got off, and everyone left sits at a station: each is told how to take the controls. */
+    /**
+     * The pilot got off, and everyone left sits at a station: each is told how to take the controls, the first few
+     * times it happens to them. A pilot hops out at nearly every stop, so after that the seat button says it alone.
+     */
     private static void tellNobodyFlies(PodEntity pod) {
         for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player) {
+            if (rider instanceof ServerPlayer player && ReadMarks.isReadable(player)) {
+                Optional<Identifier> unsaid = NOBODY_FLIES_MARKS.stream()
+                        .filter(mark -> !ReadMarks.isRead(player, mark))
+                        .findFirst();
+                if (unsaid.isEmpty()) {
+                    continue;
+                }
+                ReadMarks.mark(player, unsaid.get());
                 player.sendOverlayMessage(
                         Component.translatable("deepcharter.pod.seat.nobody", Component.keybind("key.inventory")));
                 SoundPackets.playTo(player, DeepSound.UI_CONFIRM);
