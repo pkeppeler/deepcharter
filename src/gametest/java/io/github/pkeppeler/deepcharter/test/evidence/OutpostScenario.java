@@ -137,8 +137,7 @@ public class OutpostScenario extends EvidenceScenario {
 
             // The pilot boards and drills the crust of the breach in the middle of the floor.
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-            // Nothing drills in this script once the crust is gone, so the rock at the top of layer 2 under it is cut
-            // too: the pod drops into the layer, as it does for a pilot who drills on.
+            // The rock at the top of layer 2 under the crust is cut too, so the pod drops into the layer in one fall.
             singleplayer.getServer().runOnServer(server -> {
                 BlockPos under = scene.floor().below(LayerTuning.DEFAULT.crustThickness());
                 RoomCarver.carve(
