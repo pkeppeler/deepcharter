@@ -31,7 +31,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for the rule that nothing that works by itself closes the way up of a crew below (#2743): the
@@ -121,8 +120,7 @@ public class CrewBelowTest {
         PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
         pod.setAttached(
                 PodLiner.STATE,
-                Versioned.of(
-                        new PodLiner.State(Optional.of(new PodLiner.Anchor(FLOOR + 4, site.x - 1, Z - 1)))));
+                Versioned.of(new PodLiner.State(Optional.of(new PodLiner.Anchor(FLOOR + 4, site.x - 1, Z - 1)))));
         return pod;
     }
 
@@ -137,9 +135,7 @@ public class CrewBelowTest {
     private static long toldTimes(Site site) {
         MockPlayer pilot = site.players.getFirst();
         pilot.readSent();
-        return pilot.actionBarMessages().stream()
-                .filter(LINE::equals)
-                .count();
+        return pilot.actionBarMessages().stream().filter(LINE::equals).count();
     }
 
     private interface Stage {
