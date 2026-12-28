@@ -153,6 +153,8 @@ class CompileChecksTest(unittest.TestCase):
             for result in ("failure", "cancelled", "skipped"):
                 with self.subTest(f"{name} {result}"):
                     self.assertNotEqual(0, verdict(**{name: result}))
+        # `verdict` sets each result itself: only this line says which job CHECK_MAIN is. test_build_shards.py pins the gametest one.
+        self.assertIn("          CHECK_MAIN: ${{ needs.check-main.result }}\n", job(CI, "build-result"))
         # A run the plan sends no compile job skips all three, and build-checks compiles with the checks.
         skipped = dict.fromkeys(("COMPILE", "CHECK_MAIN", "CHECK_GAMETEST"), "skipped")
         self.assertEqual(0, verdict(GAME_JAVA="false", **skipped))
