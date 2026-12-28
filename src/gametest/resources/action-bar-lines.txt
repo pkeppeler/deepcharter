@@ -23,7 +23,6 @@ creature.deepcharter.tower_release
 creature.deepcharter.foot_grab
 creature.deepcharter.grab
 creature.deepcharter.hush_flinches  8
-creature.deepcharter.hush_free
 creature.deepcharter.hush_get_out
 creature.deepcharter.hush_holds
 creature.deepcharter.hush_holds_breached

@@ -851,7 +851,7 @@ public class HushTest {
     /**
      * Over one long hold of a person and one of a pod, each crush says again how to get free, with its creak, and
      * nothing else does (#2701). For a person in a breached suit it is one line with the breach. It waits while the
-     * suit's last warning, the growth's last line or the decoy's line is up, unless that line came before the grip.
+     * suit's last warning, a strand's line or the decoy's line is up, if that line came after the grip.
      * These share a hall with one turn left.
      */
     @GameTest(maxTicks = MAX_TICKS)
@@ -869,6 +869,7 @@ public class HushTest {
         DECOY,
         STRAND_BEFORE_GRIP,
         RED_BEFORE_GRIP,
+        STRAND_AT_GRIP,
         POD
     }
 
@@ -907,7 +908,7 @@ public class HushTest {
                 case LOW -> redWarning(person, since, strain(arena, person, since));
                 case CUT -> growthLine(arena, person, since, strain(arena, person, since));
                 case DECOY -> decoyLine(arena, person, since, strain(arena, person, since));
-                case STRAND_BEFORE_GRIP, RED_BEFORE_GRIP -> saidBeforeGrip(arena, person, since);
+                case STRAND_BEFORE_GRIP, RED_BEFORE_GRIP, STRAND_AT_GRIP -> saidAroundGrip(arena, person, since);
                 case POD -> podHold(arena, since);
             }
         }
@@ -934,7 +935,7 @@ public class HushTest {
         }
 
         private void longHold(MockPlayer person, int since, boolean crushed) {
-            onFoot.expectLineWith(helper, person, crushed, since);
+            onFoot.expectLineWith(helper, step, person, crushed, since);
             if (crushed) {
                 lastCrush = since;
             }
@@ -973,29 +974,52 @@ public class HushTest {
                     covering = new Covering(critical, since, 55, 90, 2);
                 }
                 expect(helper, since < began + 80, "the red line comes");
-            } else if (covering != null && covering.isOver(helper, person, since, crushed, onFoot.line)) {
+            } else if (covering != null && covering.isOver(helper, step, person, since, crushed, onFoot.line)) {
                 next(Step.CUT, since);
             }
         }
 
         private void growthLine(HushArena arena, MockPlayer person, int since, boolean crushed) {
             if (since == began + 30) {
+                cutStrand(arena, person);
+                covering = new Covering(oneStrandLeft(), since, 41, 90, 1);
+            } else if (covering != null && covering.isOver(helper, step, person, since, crushed, onFoot.line)) {
+                // The last strand, while the cutter is held.
                 PodGrowth.set(arena.badger(), new PodGrowth.State(1, true));
                 person.player().attack(arena.badger());
-                covering = new Covering(translated("creature.deepcharter.hush_free"), since, 41, 90, 1);
-            } else if (covering != null && covering.isOver(helper, person, since, crushed, onFoot.line)) {
                 arena.decoy(8, 0, DOWN_TICKS);
                 next(Step.DECOY, since);
             }
         }
 
+        /** Cuts the last blow of the last strand but one. */
+        private static void cutStrand(HushArena arena, MockPlayer person) {
+            int cuts = HushTuning.DEFAULT.growth().cutsEach() + 1;
+            PodGrowth.set(arena.badger(), new PodGrowth.State(cuts, true));
+            person.player().attack(arena.badger());
+        }
+
+        private static String oneStrandLeft() {
+            return translated("creature.deepcharter.hush_strand", 1);
+        }
+
         private void decoyLine(HushArena arena, MockPlayer person, int since, boolean crushed) {
+            if (since == began + 2) {
+                String free = translated("creature.deepcharter.hush_free");
+                expect(
+                        helper,
+                        person.chatMessages().stream()
+                                .anyMatch(m -> m.getString().equals(free)),
+                        "the last strand's line is in chat, the held cutter reads %s",
+                        person.chatMessages());
+                expect(helper, !onActionBar(person, free), "and not on the action bar, where a grip would cover it");
+            }
             if (covering == null) {
                 if (told(person, "hush_smothers")) {
                     covering = new Covering(translated("creature.deepcharter.hush_smothers"), since, 55, 100, 2);
                 }
                 expect(helper, since < began + 400, "it should smother the decoy");
-            } else if (covering.isOver(helper, person, since, crushed, onFoot.line)) {
+            } else if (covering.isOver(helper, step, person, since, crushed, onFoot.line)) {
                 stepOut(arena, person);
                 next(Step.STRAND_BEFORE_GRIP, since);
             }
@@ -1007,8 +1031,11 @@ public class HushTest {
             person.player().setPos(arena.lobe().x() - 5, at.y, arena.lobe().z());
         }
 
-        /** A line said in the tick before a grip is covered by the grip's own, so it holds no crush back. */
-        private void saidBeforeGrip(HushArena arena, MockPlayer person, int since) {
+        /**
+         * A line said in the tick before a grip is covered by the grip's own, so it holds no crush back. One said in
+         * the grip's tick, after it, is not.
+         */
+        private void saidAroundGrip(HushArena arena, MockPlayer person, int since) {
             person.readSent();
             ServerPlayer body = person.player();
             arena.pace(body, 8, 0);
@@ -1018,11 +1045,10 @@ public class HushTest {
             if (since == began + 1) {
                 expect(helper, !Hush.isHeld(body), "a step out of its reach frees them");
                 onFoot.rejoin(person);
+                breathe(body, full, 0f, SuitState.Mode.EXPOSED);
                 if (step == Step.STRAND_BEFORE_GRIP) {
-                    PodGrowth.set(arena.badger(), new PodGrowth.State(1, true));
-                    body.attack(arena.badger());
-                    breathe(body, full, 0f, SuitState.Mode.EXPOSED);
-                } else {
+                    cutStrand(arena, person);
+                } else if (step == Step.RED_BEFORE_GRIP) {
                     // As the suit leaves it once the red line has been said.
                     float left = SuitTuning.DEFAULT.urgentSeconds() - 0.5f;
                     breathe(body, drain * left, drain, SuitState.Mode.EXPOSED);
@@ -1031,17 +1057,24 @@ public class HushTest {
             }
             expect(helper, Hush.isHeld(body), "the hold lasts, %d ticks in, at %s", since, step);
             if (since == began + 2) {
-                onFoot.expectGripLine(helper, person, since);
+                onFoot.expectGripLine(helper, step, person, since);
+                if (step == Step.STRAND_AT_GRIP) {
+                    cutStrand(arena, person);
+                    covering = new Covering(oneStrandLeft(), since, 55, 90, 2);
+                }
                 return;
             }
-            onFoot.expectLineWith(helper, person, crushed, since);
-            if (since == began + 45) {
-                breathe(body, full, 0f, SuitState.Mode.EXPOSED);
-                if (step == Step.STRAND_BEFORE_GRIP) {
+            if (step != Step.STRAND_AT_GRIP) {
+                onFoot.expectLineWith(helper, step, person, crushed, since);
+                if (since == began + 45) {
+                    breathe(body, full, 0f, SuitState.Mode.EXPOSED);
                     stepOut(arena, person);
-                    next(Step.RED_BEFORE_GRIP, since);
-                    return;
+                    next(step == Step.STRAND_BEFORE_GRIP ? Step.RED_BEFORE_GRIP : Step.STRAND_AT_GRIP, since);
                 }
+                return;
+            }
+            breathe(body, full, 0f, SuitState.Mode.EXPOSED);
+            if (covering != null && covering.isOver(helper, step, person, since, crushed, onFoot.line)) {
                 person.leave();
                 pod = arena.pod(PodRegistry.POD, 9, 0);
                 pilot = arena.person("HushCrew", 9, 3);
@@ -1060,14 +1093,14 @@ public class HushTest {
             held.setHull(held.maxHull());
             if (!inPod.hasBegun()) {
                 if (Hush.isHeld(held)) {
-                    inPod.expectGripLine(helper, crew, since);
+                    inPod.expectGripLine(helper, step, crew, since);
                     began = since;
                 }
                 expect(helper, since < began + DOWN_TICKS, "it should hold the pod, it is at %s", arena.lobe());
                 return;
             }
             expect(helper, Hush.isHeld(held), "a pod that strains stays held");
-            inPod.expectLineWith(helper, crew, crushed, since);
+            inPod.expectLineWith(helper, step, crew, crushed, since);
             if (since == began + LONG_HOLD_TICKS) {
                 expect(helper, inPod.crushes >= 12, "%d crushes in a long hold", inPod.crushes);
                 arena.succeed();
@@ -1100,9 +1133,9 @@ public class HushTest {
         }
 
         /** The tick a grip closes, which says how to get free. */
-        private void expectGripLine(GameTestHelper helper, MockPlayer person, int since) {
+        private void expectGripLine(GameTestHelper helper, Step step, MockPlayer person, int since) {
             int lines = lines(person);
-            expect(helper, lines - seen == 1, "the grip says how to get free: %d new lines", lines - seen);
+            expect(helper, lines - seen == 1, "%s: the grip says how to get free: %d new lines", step, lines - seen);
             seen = lines;
             lastLineAt = since;
         }
@@ -1111,17 +1144,23 @@ public class HushTest {
          * A tick of a grip in which nothing else is said: a line and a creak come with each crush only, and the next
          * line comes before the last one starts to fade. The first call of all is the grip's.
          */
-        private void expectLineWith(GameTestHelper helper, MockPlayer person, boolean crushed, int since) {
+        private void expectLineWith(GameTestHelper helper, Step step, MockPlayer person, boolean crushed, int since) {
             if (seen == 0) {
-                expectGripLine(helper, person, since);
+                expectGripLine(helper, step, person, since);
             } else {
                 int lines = lines(person);
-                expect(helper, lines - seen == (crushed ? 1 : 0), "crushed %s: %d new lines", crushed, lines - seen);
+                expect(
+                        helper,
+                        lines - seen == (crushed ? 1 : 0),
+                        "%s: crushed %s: %d new lines",
+                        step,
+                        crushed,
+                        lines - seen);
                 if (lines > seen) {
                     lastLineAt = since;
                 }
                 seen = lines;
-                expect(helper, since - lastLineAt <= 40, "%d ticks with no new line", since - lastLineAt);
+                expect(helper, since - lastLineAt <= 40, "%s: %d ticks with no new line", step, since - lastLineAt);
             }
             crushes += crushed ? 1 : 0;
             long creaks = person.soundsInTheWorld().stream()
@@ -1129,7 +1168,7 @@ public class HushTest {
                             || id.equals(DeepSound.CREATURE_HUSH_TIGHTEN.event().location()))
                     .count();
             // The grip's creak counts for the first crush, which falls within it.
-            expect(helper, creaks >= crushes, "%d creaks for %d crushes", creaks, crushes);
+            expect(helper, creaks >= crushes, "%s: %d creaks for %d crushes", step, creaks, crushes);
         }
     }
 
@@ -1154,14 +1193,15 @@ public class HushTest {
         }
 
         /** Checks this tick, and says whether the way out is back and the part is over. */
-        private boolean isOver(GameTestHelper helper, MockPlayer person, int since, boolean crushed, String wayOut) {
+        private boolean isOver(
+                GameTestHelper helper, Step step, MockPlayer person, int since, boolean crushed, String wayOut) {
             int up = since - upAt;
             if (up > 0 && up < readFor) {
                 crushes += crushed ? 1 : 0;
-                expect(helper, lastRead(person).equals(line), "read over it: %s", lastRead(person));
+                expect(helper, lastRead(person).equals(line), "%s: read over it: %s", step, lastRead(person));
             } else if (up == backAt) {
-                expect(helper, crushes >= fewestCrushes, "%d crushes while %s was up", crushes, line);
-                expect(helper, lastRead(person).equals(wayOut), "then the way out: %s", lastRead(person));
+                expect(helper, crushes >= fewestCrushes, "%s: %d crushes while %s was up", step, crushes, line);
+                expect(helper, lastRead(person).equals(wayOut), "%s: then the way out: %s", step, lastRead(person));
                 return true;
             }
             return false;

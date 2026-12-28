@@ -74,10 +74,10 @@ final class HushFight {
     private static final Vec3 NOWHERE = new Vec3(0, Double.NEGATIVE_INFINITY, 0);
 
     /**
-     * A grip: the ticks of its hold and where the body was taken; the game time at which it closed and said how to get
-     * free; and the seconds the person's suit had left then, endless for a body whose suit does not run down.
+     * A grip: the ticks of its hold and where the body was taken; and, as it closed and said how to get free, how many
+     * lines the fight had said and the seconds the person's suit had left, endless for a suit that does not run down.
      */
-    private record Held(int ticks, Vec3 at, long since, float suitLeft) {}
+    private record Held(int ticks, Vec3 at, int saidBefore, float suitLeft) {}
 
     /** A grip that slipped, after {@code ticks} of holding, at game time {@code when}. */
     private record Slipped(int ticks, long when) {}
@@ -102,11 +102,13 @@ final class HushFight {
     private long reprieveUntil;
 
     private long deafUntil;
-    /**
-     * The game time of the last line it said of a charge, a decoy or the growth. A crush waits while that line is up,
-     * unless it came before the body's grip, whose own line has covered it.
-     */
+    /** The game time of the last line it said of a charge, a decoy or the growth. */
     private long saidAt = Long.MIN_VALUE / 2;
+    /**
+     * How many such lines it has said. A crush waits for one that is still up and came after the body's grip, whose own
+     * line has covered any before. They are counted: a blow can land in the grip's tick, after it.
+     */
+    private int lines;
 
     private double nerve;
     private long lastStruck = Long.MIN_VALUE / 2;
@@ -312,6 +314,7 @@ final class HushFight {
     /** A line of the Hush's that a crush must not cover has just gone up. */
     void said(long now) {
         saidAt = now;
+        lines++;
     }
 
     /** Puts {@code line} on the action bar of everyone under it, spectators too. */
@@ -378,8 +381,8 @@ final class HushFight {
         HushTuning.Hold tuning = HushTuning.DEFAULT.hold();
         Held before = held.get(body.getUUID());
         Held after = before == null
-                ? new Held(ticksBefore(body.getUUID(), now), body.position(), now, suitLeft(body))
-                : new Held(before.ticks() + 1, before.at(), before.since(), before.suitLeft());
+                ? new Held(ticksBefore(body.getUUID(), now), body.position(), lines, suitLeft(body))
+                : new Held(before.ticks() + 1, before.at(), before.saidBefore(), before.suitLeft());
         if (before == null) {
             tellHeld(body);
             SpacedSounds.play(
@@ -413,7 +416,7 @@ final class HushFight {
 
     /** Whether a line that came after {@code grip} closed is up on {@code body}'s action bar. */
     private boolean isWaiting(Entity body, Held grip, long now) {
-        boolean said = saidAt > grip.since() && now < saidAt + LINE_UP_TICKS;
+        boolean said = lines > grip.saidBefore() && now < saidAt + LINE_UP_TICKS;
         return said || (body instanceof ServerPlayer person && SuitTicker.isWarningUp(person, grip.suitLeft()));
     }
 
