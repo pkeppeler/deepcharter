@@ -80,7 +80,8 @@ public final class HotRock {
             return;
         }
         if (isToBeTold(pod) && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
-            // action-bar: deepcharter.pod.drill.hot_rock deepcharter.pod.drill.hot_rock.*
+            // action-bar: deepcharter.pod.drill.hot_rock deepcharter.pod.drill.hot_rock.best
+            // action-bar: deepcharter.pod.drill.hot_rock.never_fits
             pilot.sendOverlayMessage(Component.translatable(
                     "deepcharter.pod.drill.hot_rock" + wayOut(pod), Mth.ceil(cost), roomierPod()));
         }
