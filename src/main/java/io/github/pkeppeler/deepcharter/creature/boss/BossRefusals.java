@@ -6,9 +6,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Says why what a boss guards is not to be had yet: in the chat, since the fight that asking wakes writes its warning on
- * the action bar a tick later. Not the same again within {@link #AGAIN_TICKS}: a held button asks often. Server thread
- * only.
+ * Says why what a boss guards is not to be had yet: in the chat, since the fight that asking wakes writes its warning
+ * on the action bar a tick later. Not the same again within {@link #AGAIN_TICKS}: a held button asks often. Server
+ * thread only.
  */
 public final class BossRefusals {
     /** Ticks between two refusals in the same words. */
