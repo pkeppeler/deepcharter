@@ -6,11 +6,9 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.pod.PodSteeringTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -40,6 +38,9 @@ public class PodOverShaftScenario extends EvidenceScenario {
     private static final int HEIGHT = 8;
     private static final int DEPTH = 5;
     private static final int TICKS_PER_FRAME = 2;
+    /** Frames a crossing may take: many more than the slow reverse needs. */
+    private static final int MAX_FRAMES = 300;
+
     private static final float SOUTH = 0f;
     /** Blocks from the shaft's middle to where a crossing begins and ends. */
     private static final double RUN = 5;
@@ -55,13 +56,13 @@ public class PodOverShaftScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
-            Vec3 feet = new Vec3(X + 7.5, FLOOR_Y + 3.5, Z - 1.5);
+            Vec3 feet = new Vec3(X + 5.5, FLOOR_Y + 2.5, Z);
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 carve(one);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SPECTATOR);
-                player.teleportTo(one, feet.x, feet.y, feet.z, Set.of(), 90f, 35f, true);
+                player.teleportTo(one, feet.x, feet.y, feet.z, Set.of(), 90f, 32f, true);
             });
             ClientWait.arrived(context, singleplayer.getServer());
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, HALF);
@@ -91,10 +92,10 @@ public class PodOverShaftScenario extends EvidenceScenario {
             try {
                 setHudHidden(context, true);
                 context.waitTicks(40);
-                double reverse = PodLegs.CRUISE * PodSteeringTuning.DEFAULT.reverseShare();
-                cross(context, singleplayer, pilot, podId, FORWARD, PodLegs.ticks(2 * RUN), "forward");
-                cross(context, singleplayer, pilot, podId, BACK, PodLegs.ticks(2 * RUN, reverse), "reverse");
-                cross(context, singleplayer, pilot, podId, FORWARD, PodLegs.ticks(RUN), "stops");
+                cross(context, singleplayer, pilot, podId, FORWARD, Z + RUN, "forward");
+                cross(context, singleplayer, pilot, podId, BACK, Z - RUN, "reverse");
+                cross(context, singleplayer, pilot, podId, FORWARD, Z - 0.2, "stops");
+                screenshot(context, "pod-over-shaft-at-rest");
                 down(context, singleplayer, pilot, podId);
             } finally {
                 // Off the seat first: a player who leaves the game takes the vehicle they ride with them.
@@ -107,20 +108,29 @@ public class PodOverShaftScenario extends EvidenceScenario {
         }
     }
 
-    /** Drives the pod for {@code ticks} with {@code keys}; it must stay level all the way, on the client too. */
+    /**
+     * Drives the pod with {@code keys} until it is at {@code to} on the z axis; it must stay level all the way, on the
+     * client too. By place, not by ticks: a frame costs ticks of its own.
+     */
     private void cross(
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
             MockPlayer pilot,
             int podId,
             Input keys,
-            int ticks,
+            double to,
             String what) {
+        double way = Math.signum(to - podZ(singleplayer, podId));
         singleplayer.getServer().runOnServer(server -> pilot.setInput(keys));
-        for (int tick = 0; tick < ticks; tick += TICKS_PER_FRAME) {
-            context.waitTicks(TICKS_PER_FRAME);
+        boolean shot = false;
+        for (int i = 0; (to - podZ(singleplayer, podId)) * way > 0; i++) {
+            if (i > MAX_FRAMES) {
+                throw new AssertionError("the pod never got to z " + to + " (" + what + ")");
+            }
+            context.waitTicks(1);
             frame(context);
-            if (tick >= ticks / 2 && tick < ticks / 2 + TICKS_PER_FRAME) {
+            if (!shot && (podZ(singleplayer, podId) - Z) * way > -0.3) {
+                shot = true;
                 screenshot(context, "pod-over-shaft-" + what);
             }
             requireLevel(context, podId, what);
@@ -131,9 +141,12 @@ public class PodOverShaftScenario extends EvidenceScenario {
             frame(context);
             requireLevel(context, podId, what);
         }
-        if (what.equals("stops")) {
-            screenshot(context, "pod-over-shaft-at-rest");
-        }
+    }
+
+    private static double podZ(TestSingleplayerContext singleplayer, int podId) {
+        return singleplayer
+                .getServer()
+                .computeOnServer(server -> podOnServer(server, podId).getZ());
     }
 
     private static void requireLevel(ClientGameTestContext context, int podId, String what) {
@@ -150,7 +163,7 @@ public class PodOverShaftScenario extends EvidenceScenario {
         for (int i = 0; i < 20; i++) {
             context.waitTicks(1);
             frame(context);
-            if (i == 8) {
+            if (i == 3) {
                 screenshot(context, "pod-over-shaft-goes-down");
             }
         }
@@ -176,7 +189,7 @@ public class PodOverShaftScenario extends EvidenceScenario {
         for (int dx = -HALF + 2; dx < HALF; dx += 4) {
             for (int dz = -HALF + 2; dz < HALF; dz += 4) {
                 one.setBlock(
-                        new BlockPos(X + dx, FLOOR_Y + HEIGHT - 1, Z + dz),
+                        new BlockPos(X + dx, FLOOR_Y + 4, Z + dz),
                         Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15),
                         3);
             }
