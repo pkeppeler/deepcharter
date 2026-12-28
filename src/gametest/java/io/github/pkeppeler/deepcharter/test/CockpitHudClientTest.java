@@ -309,6 +309,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "seepage_beside",
                         "seepage_bleeding",
                         "lining_dry",
+                        "lining_cracks",
+                        "lining_cracks_dry",
+                        "lining_weeps",
+                        "lining_weeps_dry",
                         "hard_landing",
                         "glaze_holding",
                         "glaze_spent",
@@ -357,7 +361,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             throw new AssertionError(
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
-                            + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
+                            + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a cracked one, a hard"
                             + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow and fuel to put in: got "
                             + alerts);
         }
@@ -1764,6 +1768,13 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         }
         // The lining shows one part at a time (#1673): the lava line stands for it among the notes, and the lid and the
         // ring are fitted alone.
+        // A cracked brick (#715), by the widest key a player binds, by none, and with no brick aboard.
+        for (String key : List.of("Right Control", "Not Bound")) {
+            cases.add(rowsOf(head, List.of(line("lining_cracks", key))));
+            cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps", key))));
+        }
+        cases.add(rowsOf(head, List.of(line("lining_cracks_dry"))));
+        cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_dry"))));
         cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
         cases.add(rowsOf(head, List.of(line("lining_ring", PodLining.rackSize(0)))));
         // The brick press never works while the pod lines (#2508).

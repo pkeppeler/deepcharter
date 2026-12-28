@@ -1912,6 +1912,42 @@ def lining_place():
     return _cue(out, 0.15, 0.12, level=0.5)
 
 
+def lining_tick():
+    """A hairline in a lining brick (#715): one small dry tick of stone, and a grain that falls after it. It only informs."""
+    rng = random.Random(7151)
+    out = [0.0] * dsp.seconds(0.4)
+    _place(out, 0.0, _stone(rng, 620, 0.016), 0.9)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.12), 210, 0.02), 0.5)
+    _place(out, 0.17, _stone(rng, 880, 0.01), 0.35)
+    return _cue(out, 0.12, 0.1, level=0.42)
+
+
+def lining_creak():
+    """A lining brick cracks open (#715), six seconds before it lets lava in: the wall strains upwards, splits twice, and the lava
+    behind it growls. A warning, so it is close and dry, and louder than the bricks being laid."""
+    out = dsp.shape(_strain(7152, 1.3, (170, 330), (22, 48), (0.5, 0.95)), 2.0)
+    rng = random.Random(7153)
+    count = len(out)
+    growl = dsp.fade(dsp.filt(dsp.noise(rng, count), "lp", 130, 1.0), 0.4, 0.4)
+    _place(out, 0.0, growl, 1.6)
+    return _cue(out, 0.25, 0.12, level=0.62)
+
+
+def lining_spit():
+    """A cracked brick spits lava at the hull (#715), every three seconds for one and a half: pressure lets go through the crack, and
+    the molten rock slaps on the plate and spatters. It says when, and
+    stays under `hull_burning`, which says that the hull is going."""
+    rng = random.Random(7154)
+    count = dsp.seconds(1.5)
+    out = [0.0] * count
+    rush = dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 620, 260), 0.7)
+    _place(out, 0.0, dsp.fade(dsp.times(rush, dsp.decay(count, 0.7)), 0.02, 0.4), 1.3)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.4), 90, 0.07), 1.0)
+    for n in range(14):
+        _place(out, 0.05 + 0.085 * n + 0.03 * rng.random(), _bubble(rng.uniform(140, 320), 0.035, 1.6), 0.8 - 0.04 * n)
+    return _cue(dsp.shape(out, 1.6), 0.3, 0.12, level=0.36)
+
+
 def brick_press():
     """The brick press closing on a brick (#2508), one every 0.4 s: the ram lets its air go, comes down on the mould with a dull iron
     knock, and the spoil crunches under it. Lower and heavier than `lining_place`, whose brick is set by hand."""
@@ -2210,6 +2246,9 @@ RECIPES = {
     "surface/stalk_cough": stalk_cough,
     "pod/hull_burning": hull_burning,
     "pod/lining_place": lining_place,
+    "pod/lining_tick": lining_tick,
+    "pod/lining_creak": lining_creak,
+    "pod/lining_spit": lining_spit,
     "pod/brick_press": brick_press,
     "pod/glaze_burn": glaze_burn,
     "pod/seep_hiss": seep_hiss,
@@ -2310,6 +2349,9 @@ MONO = frozenset(
         "surface/stalk_cough",
         "pod/hull_burning",
         "pod/lining_place",
+        "pod/lining_tick",
+        "pod/lining_creak",
+        "pod/lining_spit",
         "pod/brick_press",
         "pod/glaze_burn",
         "pod/seep_hiss",

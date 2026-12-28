@@ -383,9 +383,21 @@
     "ogg_sha256": "e71080c7f3e26334c16805098b1c37b112677a6710d8f8b3f086063fbc37fca8",
     "pcm_sha256": "46f2bae1a3c01e3a0f564f67700f45ec580a9fe8b80f60bd460193c1b6e0cc51"
   },
+  "pod/lining_creak": {
+    "ogg_sha256": "9608938fa572cbf184993ca6fd19209cd4dfc3adfae9c2b39692a86a4e855148",
+    "pcm_sha256": "6cd42e7fa67564730da66f3af80dca035d5a0253507cb6149b2f59a6a3c06903"
+  },
   "pod/lining_place": {
     "ogg_sha256": "bb2b94ec039bb7f33d452c0038b22849068ec998a86c2034303336170ec8b18b",
     "pcm_sha256": "88cb7b2056d83822811db2caea0ae9536ec1aaeb1f9d6870d3e9f6767f1d5f33"
+  },
+  "pod/lining_spit": {
+    "ogg_sha256": "ddb7d204c30cf1a0b2502683dabce45d8d48cd47d6204ab4ed1cd292dac89046",
+    "pcm_sha256": "ed197073ae17e89b33ce8bd9ebbf33ee7b3224647d3dffe1ca78526856c7a59c"
+  },
+  "pod/lining_tick": {
+    "ogg_sha256": "f8dd8918c04115d997ba0968cd32b63e12443ae5757a1ba3a8a2b0df01611e20",
+    "pcm_sha256": "499d5dfc1619d1af2448f747fd02eaa8aad46100e9b5863d8362fe642d8e8751"
   },
   "pod/rotor_loop": {
     "ogg_sha256": "0e660e9a1f334d17822421e6b310732278f8d06b06b5406ceb8cf0be4edbfb4c",

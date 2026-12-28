@@ -5,21 +5,30 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
@@ -28,6 +37,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The strain on a lining that holds lava back (#715, ADR 0316). It counts on the pod: the time a crewed pod spends with
@@ -80,6 +90,18 @@ public final class LiningStrain {
         WEEPING
     }
 
+    /** What everybody near is shown of the crack at work: its brick, how far it has come, and whether it spits now. */
+    public record Sign(BlockPos brick, Phase phase, boolean spits) {
+        static final StreamCodec<ByteBuf, Sign> STREAM = StreamCodec.composite(
+                BlockPos.STREAM_CODEC,
+                Sign::brick,
+                ByteBufCodecs.idMapper(index -> Phase.values()[index], Phase::ordinal),
+                Sign::phase,
+                ByteBufCodecs.BOOL,
+                Sign::spits,
+                Sign::new);
+    }
+
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_strain"),
             builder -> builder.persistent(Versioned.codec(VERSION, State.BODY))
@@ -88,6 +110,15 @@ public final class LiningStrain {
     /** Not saved: a pod loaded again starts with no crack at work, and so with the whole warning. */
     private static final AttachmentType<Crack> CRACK =
             AttachmentRegistry.create(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_crack"));
+
+    /** Synced and not saved. */
+    private static final AttachmentType<Versioned<Sign>> SIGN = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_sign"),
+            builder -> builder.syncWith(Versioned.streamCodec(VERSION, Sign.STREAM), AttachmentSyncPredicate.all()));
+
+    /** The read mark of the line on the first crack that a rider is warned of. */
+    public static final Identifier FIRST_CRACK_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/lining_cracks");
 
     private LiningStrain() {}
 
@@ -100,15 +131,35 @@ public final class LiningStrain {
         return PodLiner.tier(pod) >= LiningStrainTuning.DEFAULT.fusingTier();
     }
 
-    /** How far the crack beside {@code pod} has come, or empty with none at work. Server side. */
+    /** The crack at work beside {@code pod}, as it is shown, or empty with none. Both sides. */
+    public static Optional<Sign> sign(PodEntity pod) {
+        return pod.hasAttached(SIGN) ? Versioned.readable(pod, SIGN) : Optional.empty();
+    }
+
+    /** How far the crack beside {@code pod} has come, or empty with none at work. Both sides. */
     public static Optional<Phase> phase(PodEntity pod) {
+        return sign(pod).map(Sign::phase);
+    }
+
+    private static Phase phase(PodEntity pod, Crack crack) {
         LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
-        return Optional.ofNullable(pod.getAttached(CRACK)).map(crack -> {
-            int ticks = pod.tickCount - crack.since();
-            return ticks >= tuning.weepTicks()
-                    ? Phase.WEEPING
-                    : ticks >= tuning.warnTicks() ? Phase.WARNING : Phase.HAIRLINE;
-        });
+        int ticks = pod.tickCount - crack.since();
+        return ticks >= tuning.weepTicks()
+                ? Phase.WEEPING
+                : ticks >= tuning.warnTicks() ? Phase.WARNING : Phase.HAIRLINE;
+    }
+
+    /** Shows the crack as it is now, if that is news. */
+    private static void show(PodEntity pod, Crack crack) {
+        Sign now = new Sign(crack.brick(), phase(pod, crack), spitTick(pod, crack) >= 0);
+        if (!sign(pod).equals(Optional.of(now))) {
+            pod.setAttached(SIGN, Versioned.of(now));
+        }
+    }
+
+    private static void end(PodEntity pod) {
+        pod.removeAttached(CRACK);
+        pod.removeAttached(SIGN);
     }
 
     /** The brick that is cracking beside {@code pod}. Server side. */
@@ -131,7 +182,9 @@ public final class LiningStrain {
         }
         Crack crack = pod.getAttachedOrThrow(CRACK);
         int left = LiningStrainTuning.DEFAULT.spitTicks() - spitTick(pod, crack);
-        pod.setAttached(CRACK, new Crack(crack.brick(), crack.since() - left));
+        Crack later = new Crack(crack.brick(), crack.since() - left);
+        pod.setAttached(CRACK, later);
+        show(pod, later);
         return true;
     }
 
@@ -180,7 +233,17 @@ public final class LiningStrain {
         BlockPos brick = holding.getFirst();
         widen(level, brick, SlagBrickBlock.HAIRLINE);
         pod.setAttached(STATE, Versioned.of(new State(0, state.place())));
-        pod.setAttached(CRACK, new Crack(brick, pod.tickCount));
+        Crack crack = new Crack(brick, pod.tickCount);
+        pod.setAttached(CRACK, crack);
+        show(pod, crack);
+        SpacedSounds.play(
+                level,
+                Vec3.atCenterOf(brick),
+                DeepSound.POD_LINING_TICK,
+                SoundSource.NEUTRAL,
+                1f,
+                1f,
+                SpacedSounds.ONCE_A_TICK);
     }
 
     private static void work(ServerLevel level, PodEntity pod, Crack crack) {
@@ -188,7 +251,7 @@ public final class LiningStrain {
         PodFootprint foot = PodFootprint.of(pod);
         BlockState brick = blocks.getBlockState(crack.brick());
         if (brick.getBlock() instanceof SlagBrickBlock && !SlagBrickBlock.isCracked(brick)) {
-            pod.removeAttached(CRACK);
+            end(pod);
             Versioned.readable(pod, STATE)
                     .ifPresent(state -> pod.setAttached(
                             STATE,
@@ -197,14 +260,54 @@ public final class LiningStrain {
             return;
         }
         if (!isCrewed(pod) || !isInReach(foot, crack.brick()) || !holds(blocks, foot, crack.brick())) {
-            pod.removeAttached(CRACK);
+            end(pod);
             return;
         }
+        show(pod, crack);
         if (pod.tickCount - crack.since() == LiningStrainTuning.DEFAULT.warnTicks()) {
             widen(level, crack.brick(), SlagBrickBlock.OPEN);
+            SpacedSounds.play(
+                    level,
+                    Vec3.atCenterOf(crack.brick()),
+                    DeepSound.POD_LINING_CREAK,
+                    SoundSource.NEUTRAL,
+                    1f,
+                    1f,
+                    SpacedSounds.ONCE_A_TICK);
+            warn(level, pod, crack.brick());
         }
         if (spitTick(pod, crack) == 0) {
+            SpacedSounds.play(
+                    level,
+                    Vec3.atCenterOf(crack.brick()),
+                    DeepSound.POD_LINING_SPIT,
+                    SoundSource.NEUTRAL,
+                    1f,
+                    1f,
+                    SpacedSounds.ONCE_A_TICK);
             burnPeople(level, jet(foot, crack.brick()));
+        }
+    }
+
+    /**
+     * Tells who has no readout to say it: a rider in a seat without the gauges, and a person on foot near the brick.
+     * Each rider reads once ever why it cracks and what to do.
+     */
+    private static void warn(ServerLevel level, PodEntity pod, BlockPos brick) {
+        for (ServerPlayer person : List.copyOf(level.players())) {
+            if (person.getVehicle() == pod) {
+                if (ReadMarks.isReadable(person) && !ReadMarks.isRead(person, FIRST_CRACK_MARK)) {
+                    ReadMarks.mark(person, FIRST_CRACK_MARK);
+                    person.sendSystemMessage(Component.translatable(
+                            "deepcharter.pod.lining.first_crack", Component.keybind("key.deepcharter.line_slab")));
+                }
+                if (!PodSeat.showsPodStatus(pod, person)) {
+                    person.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crack_aboard"));
+                }
+            } else if (!(person.getVehicle() instanceof PodEntity)
+                    && brick.closerToCenterThan(person.position(), LiningStrainTuning.DEFAULT.placeReach())) {
+                person.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crack_foot"));
+            }
         }
     }
 

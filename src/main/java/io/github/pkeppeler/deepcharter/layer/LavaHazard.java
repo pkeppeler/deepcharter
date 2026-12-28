@@ -78,9 +78,12 @@ public final class LavaHazard {
             }
             return;
         }
-        for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player) {
-                explainFirstBurn(player, pod);
+        // A brick's spit (#715) has lines of its own: a pod need not flee it.
+        if (touchesLava(pod)) {
+            for (Entity rider : pod.getPassengers()) {
+                if (rider instanceof ServerPlayer player) {
+                    explainFirstBurn(player, pod);
+                }
             }
         }
         float radiator = PodComponents.radiatorRatio(pod);

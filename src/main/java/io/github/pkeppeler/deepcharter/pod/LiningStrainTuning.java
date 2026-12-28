@@ -11,7 +11,8 @@ import java.util.List;
  * @param fusedSlower   how many times as long a lining of fused brick alone takes
  * @param fusingTier    the liner tier from which a pod fuses the brick it lays
  * @param stillSpeed    blocks a tick at which a pod off the ground still counts as beside the lining, at most
- * @param placeReach    blocks from the last re-lined brick within which a pod is still at that place
+ * @param placeReach    blocks from the last re-lined brick within which a pod is still at that place, and from a
+ *                      cracking one within which a person on foot is told
  * @param mostDoublings times that re-lining a place doubles its limit, at most
  * @param warnTicks     ticks from the hairline to the warning
  * @param weepTicks     ticks from the hairline to the first spit of lava
