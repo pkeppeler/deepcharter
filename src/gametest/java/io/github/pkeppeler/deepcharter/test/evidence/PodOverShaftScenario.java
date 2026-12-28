@@ -4,8 +4,10 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -15,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,9 +29,9 @@ import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "pod-over-shaft" (#2694): seen from the side, a Mole drives forward over a shaft of its own size,
+ * Evidence scenario "pod-over-shaft" (#2694): seen from the side, its shaft cut open behind glass, a Mole drives forward over a shaft of its own size,
  * backs over it, stops on it, and goes down it when its pilot holds sprint alone. The pod as the client draws it stays
- * level through every crossing.
+ * level through every crossing. Then the player drives onto the shaft themselves, and reads how to go down.
  */
 public class PodOverShaftScenario extends EvidenceScenario {
     private static final int X = 26000;
@@ -56,13 +59,13 @@ public class PodOverShaftScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
-            Vec3 feet = new Vec3(X + 5.5, FLOOR_Y + 2.5, Z);
+            Vec3 feet = new Vec3(X + 7, FLOOR_Y - 0.6, Z);
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 carve(one);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SPECTATOR);
-                player.teleportTo(one, feet.x, feet.y, feet.z, Set.of(), 90f, 32f, true);
+                player.teleportTo(one, feet.x, feet.y, feet.z, Set.of(), 90f, 6f, true);
             });
             ClientWait.arrived(context, singleplayer.getServer());
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, HALF);
@@ -94,7 +97,9 @@ public class PodOverShaftScenario extends EvidenceScenario {
                 context.waitTicks(40);
                 cross(context, singleplayer, pilot, podId, FORWARD, Z + RUN, "forward");
                 cross(context, singleplayer, pilot, podId, BACK, Z - RUN, "reverse");
-                cross(context, singleplayer, pilot, podId, FORWARD, Z - 0.2, "stops");
+                // It stops on the shaft from the slow reverse: a frame's ticks at the cruise could carry it past.
+                cross(context, singleplayer, pilot, podId, FORWARD, Z + 2.5, "again");
+                cross(context, singleplayer, pilot, podId, BACK, Z + 0.2, "stops");
                 screenshot(context, "pod-over-shaft-at-rest");
                 down(context, singleplayer, pilot, podId);
             } finally {
@@ -105,6 +110,7 @@ public class PodOverShaftScenario extends EvidenceScenario {
                 });
                 setHudHidden(context, false);
             }
+            fromTheSeat(context, singleplayer, podId);
         }
     }
 
@@ -180,18 +186,62 @@ public class PodOverShaftScenario extends EvidenceScenario {
         }
     }
 
-    /** A lit stone room with a 2 x 2 shaft in the middle of its floor, its rim in a paler stone. */
+    /** The player drives onto the shaft with the real keys and stops: level on their own client, and told what to do. */
+    private void fromTheSeat(ClientGameTestContext context, TestSingleplayerContext singleplayer, int podId) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = podOnServer(server, podId);
+            pod.setPos(START);
+            player.setGameMode(GameType.SURVIVAL);
+            if (!player.startRiding(pod)) {
+                throw new AssertionError("the player could not take the seat");
+            }
+        });
+        ClientWait.until(
+                context,
+                "the player in the pod's seat at the start",
+                client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                        && pod.position().distanceTo(START) < 0.1);
+        context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        context.waitTicks(20);
+        context.getInput().holdKey(options -> options.keyUp);
+        for (int i = 0; podZ(singleplayer, podId) < Z - 0.2; i++) {
+            if (i > MAX_FRAMES) {
+                throw new AssertionError("the player's pod never got to the shaft");
+            }
+            context.waitTicks(1);
+            requireLevel(context, podId, "from the seat");
+        }
+        context.getInput().releaseKey(options -> options.keyUp);
+        // The cue comes every 40 ticks at rest and shows for 60.
+        context.waitTicks(45);
+        requireLevel(context, podId, "at rest under the player");
+        // What greets a new player would cover the pod.
+        context.runOnClient(client -> {
+            client.gui.toastManager().clear();
+            TransmissionOverlay.reset();
+        });
+        screenshot(context, "pod-over-shaft-seat");
+        context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+    }
+
+    /**
+     * A lit stone room with a 2 x 2 shaft in the middle of its floor. The floor ends beside the shaft in a pit, for the
+     * camera, and the shaft's wall on that side is glass, so that it is seen in section.
+     */
     private static void carve(ServerLevel one) {
         fill(one, X - HALF, X + HALF, FLOOR_Y - DEPTH - 2, FLOOR_Y - 1, Z - HALF, Z + HALF, Blocks.STONE);
         fill(one, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + HEIGHT, Z - HALF, Z + HALF, Blocks.AIR);
-        fill(one, X - 2, X + 1, FLOOR_Y - 1, FLOOR_Y - 1, Z - 2, Z + 1, Blocks.POLISHED_DIORITE);
+        fill(one, X + 2, X + HALF, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - HALF, Z + HALF, Blocks.AIR);
         fill(one, X - 1, X, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - 1, Z, Blocks.AIR);
+        fill(one, X + 1, X + 1, FLOOR_Y - DEPTH, FLOOR_Y - 1, Z - 1, Z, Blocks.GLASS);
         for (int dx = -HALF + 2; dx < HALF; dx += 4) {
             for (int dz = -HALF + 2; dz < HALF; dz += 4) {
-                one.setBlock(
-                        new BlockPos(X + dx, FLOOR_Y + 4, Z + dz),
-                        Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15),
-                        3);
+                BlockPos lamp = new BlockPos(X + dx, FLOOR_Y + 4, Z + dz);
+                one.setBlock(lamp, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15), 3);
+                if (dx > 2) {
+                    one.setBlock(lamp.below(6), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15), 3);
+                }
             }
         }
     }
