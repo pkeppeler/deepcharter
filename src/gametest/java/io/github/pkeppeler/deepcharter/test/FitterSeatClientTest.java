@@ -37,9 +37,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * The fitter's seat as its rider sees it (#713), on the four-seat chassis of the test mod: the pod screen's button takes
- * it and gives it up, the panel fits and says what the fitter is at, the lining key starts the watch, and the readout
- * tells who minds the pod that lava is being covered.
+ * The fitter's seat as its rider sees it (#713), on the four-seat chassis of the test mod: the pod screen's button
+ * takes it and gives it up, the panel fits and says what the fitter is at, the lining key starts the watch, and the
+ * readout tells who minds the pod that lava is being covered.
  */
 public class FitterSeatClientTest implements FabricClientGameTest {
     /** The default window (a 427 x 240 GUI) and the game's smallest GUI (320 x 240), each at GUI scale 2. */
