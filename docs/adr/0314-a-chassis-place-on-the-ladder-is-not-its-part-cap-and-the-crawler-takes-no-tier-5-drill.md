@@ -16,7 +16,7 @@ One number, `tierCap`, said two things: the best part a chassis takes, and which
 - **What part a chassis takes is asked for each track** (`Chassis.cap`). A chassis may be held to less on a track (`Chassis.holding`), never to more, so `tierCap` stays the best tier it takes of anything.
 - **Move Parts leaves a part with the pod that works it in full.** A Hauler's tier 5 drill stays on the Hauler. A part that neither pod works in full still moves up, as before.
 - **The Crawler is held to a tier 4 drill.** By the balance model, with every part, a Crawler with a tier 5 drill would earn 8% less than a Hauler in layer 6. Few would feel that, and the Hauler would have no work left. With tier 4 it is 18% less in layer 6 and 63% less in layer 5. So the Hauler opens the way, and the Crawler works where the lava is.
-- **Layer 7's rock never asks for a tier 5 drill.** The Crawler is the pod that layer 7 is built for. Rock there that cuts slowly under tier 5, as hornfels does, would leave a crew in it with no way down. Whoever builds layer 7 keeps this, or gives the Crawler the drill and says what the Hauler is then for.
+- **The rock of layers 6 and 7 never asks a Crawler for a drill it cannot take.** It is found in layer 6, and layer 7 is built for it. Rock there that cuts slowly under a tier 5 drill, as hornfels does, would leave it slow where it is meant to work. Whoever builds either layer keeps the rock to a tier 4 drill, or gives the Crawler tier 5 and says what the Hauler is then for.
 
 ## Considered options
 
