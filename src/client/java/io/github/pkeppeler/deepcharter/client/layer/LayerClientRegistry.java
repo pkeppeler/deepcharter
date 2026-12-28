@@ -24,5 +24,6 @@ public final class LayerClientRegistry {
         LayerSky.init();
         RockTints.init();
         ColumnFacesModel.init();
+        ZoneLookModel.init();
     }
 }

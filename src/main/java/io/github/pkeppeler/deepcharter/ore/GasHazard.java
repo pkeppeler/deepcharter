@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.ore;
 
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.layer.LastFloor;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -90,7 +91,9 @@ public final class GasHazard {
             LoadedBlocks blocks = new LoadedBlocks(level);
             for (BlockPos cell :
                     BlockPos.betweenClosed(pos.offset(-radius, -radius, -radius), pos.offset(radius, radius, radius))) {
-                if (blocks.getBlockState(cell).is(HazardBlocks.NATURAL_ROCK) && blocks.canChange(cell)) {
+                if (blocks.getBlockState(cell).is(HazardBlocks.NATURAL_ROCK)
+                        && !LastFloor.holds(level, cell)
+                        && blocks.canChange(cell)) {
                     level.destroyBlock(cell.immutable(), false);
                 }
             }

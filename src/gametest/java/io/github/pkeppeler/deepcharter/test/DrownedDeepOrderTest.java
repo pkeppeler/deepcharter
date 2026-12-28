@@ -3,83 +3,255 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
+import io.github.pkeppeler.deepcharter.layer.gen.OpenCells;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Layer 4 is the same whichever chunk of a pair generates first (ADR 0088, #2162): its fill reads a neighbour's cells
- * across the chunk side, and that neighbour may or may not have flooded yet. {@code campaign_full} and
- * {@code campaign_sample} generate the same blocks down to Y -1056 ({@link StrataPrefillTest}), so each pair is loaded
- * west chunk first in one and east chunk first in the other, and every block of layer 4 in both chunks is compared.
- * Run red: a fill that took a neighbour's water for "no way out" placed lava, or not, by the order.
+ * The layers are the same in whatever order their chunks are decorated (ADR 0088, #2162, #2563). The game decorates a
+ * chunk's neighbours side by side, so the order two of them come in is luck, and to load one before the other does not
+ * set it: a test that did so passed over geodes that hung on it. Here the test decorates the chunks itself, a block of
+ * them that {@code campaign_full} and {@code campaign_sample} have made as far as their rock, first to last in one and
+ * last to first in the other, and compares every block of every layer.
+ * Run red: a lining that saw a neighbour's geode, 3 blocks here, and one that took a neighbour's spire for rock, 29.
  */
 public class DrownedDeepOrderTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrownedDeepOrderTest.class);
     private static final String FULL = "campaign_full";
     private static final String SAMPLE = "campaign_sample";
-    private static final int PAIRS = 16;
-    /** The west chunk of each pair; the east one is beside it. */
-    private static final List<ChunkPos> WEST = pairs();
+    /** The low corner of the chunks compared, where geodes and spires stand across chunk sides, and how many. */
+    private static final ChunkPos FIRST = new ChunkPos(6348, 6300);
+
+    /** As far as the lining of layers 4 and 5 looks for an open cell. */
+    private static final int REACH = 1 + AirFaceLiningFeature.SEAL_MARGIN;
+
+    private static final int WIDE = 6;
+    private static final int DEEP = 4;
+
+    /** Blocks that only a feature of layer 5 places: a run without one of them has not tried that feature. */
+    private static final List<Block> GROWN = List.of(
+            LayerBlocks.CHALCEDONY,
+            LayerBlocks.LATTICE_CRYSTAL,
+            LayerBlocks.CRYSTAL_CLUSTER,
+            LayerBlocks.CRYSTAL_THREAD);
+
+    /** What the stand-in level asks the real one: nothing that reads or changes a block. */
+    private static final Set<String> FORWARDED = Set.of(
+            "dimensionType",
+            "enabledFeatures",
+            "environmentAttributes",
+            "getBiomeManager",
+            "getLevel",
+            "getSeaLevel",
+            "getSeed",
+            "getUncachedNoiseBiome",
+            "registryAccess");
 
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
-    public void layerFourIsTheSameWhicheverChunkOfAPairGeneratesFirst(GameTestHelper helper) {
-        ServerLevel full = TestLevels.deepcharter(helper.getLevel().getServer(), FULL);
-        ServerLevel sample = TestLevels.deepcharter(helper.getLevel().getServer(), SAMPLE);
-        List<String> differ = new ArrayList<>();
-        int compared = 0;
-        for (ChunkPos west : WEST) {
-            ChunkPos east = new ChunkPos(west.x() + 1, west.z());
-            // sync-load: the order of these loads is what the test varies, so each runs here, one after the other,
-            // in the sync-chunk-load batch the test has to itself
-            LevelChunk westFirst = full.getChunk(west.x(), west.z());
-            // sync-load: the second of the pair in the west-first world
-            LevelChunk eastSecond = full.getChunk(east.x(), east.z());
-            // sync-load: the east-first world, its first load
-            LevelChunk eastFirst = sample.getChunk(east.x(), east.z());
-            // sync-load: the second of the pair in the east-first world
-            LevelChunk westSecond = sample.getChunk(west.x(), west.z());
-            compared += compare(westFirst, westSecond, differ) + compare(eastSecond, eastFirst, differ);
+    public void theLayersAreTheSameInWhateverOrderChunksAreDecorated(GameTestHelper helper) {
+        List<ChunkPos> order = new ArrayList<>();
+        for (int x = 0; x < WIDE; x++) {
+            for (int z = 0; z < DEEP; z++) {
+                order.add(new ChunkPos(FIRST.x() + x, FIRST.z() + z));
+            }
         }
-        LOGGER.info("[drowned-order] {} blocks compared in {} pairs, {} differ", compared, WEST.size(), differ.size());
+        Map<ChunkPos, ChunkAccess> forward =
+                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), FULL), order);
+        Map<ChunkPos, ChunkAccess> backward =
+                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), SAMPLE), order.reversed());
+        List<String> differ = new ArrayList<>();
+        Set<Block> seen = new HashSet<>();
+        int compared = 0;
+        for (ChunkPos pos : order) {
+            compared += compare(
+                    Objects.requireNonNull(forward.get(pos)), Objects.requireNonNull(backward.get(pos)), differ, seen);
+        }
+        LOGGER.info(
+                "[decoration-order] {} blocks compared in {} chunks, {} differ", compared, order.size(), differ.size());
+        expect(helper, seen.containsAll(GROWN), "the chunks hold no trace of a feature of layer 5: %s", GROWN);
         expect(
                 helper,
                 differ.isEmpty(),
-                "%s blocks of layer 4 depend on which chunk generated first, the first: %s",
+                "%s blocks depend on which chunk was decorated first, the first: %s",
                 differ.size(),
                 differ.subList(0, Math.min(8, differ.size())));
+        ServerLevel full = TestLevels.deepcharter(helper.getLevel().getServer(), FULL);
+        ChunkPos inner = new ChunkPos(FIRST.x() + 1, FIRST.z() + 1);
+        for (CampaignBands.Band band : List.of(CampaignBands.LAYER_4, CampaignBands.LAYER_5)) {
+            expectOneAnswer(helper, standIn(full, forward, inner), Objects.requireNonNull(forward.get(inner)), band);
+        }
         helper.succeed();
     }
 
-    /** A row of pairs along x, three chunks apart, far from every other test and never loaded before. */
-    private static List<ChunkPos> pairs() {
-        List<ChunkPos> pairs = new ArrayList<>();
-        for (int i = 0; i < PAIRS; i++) {
-            pairs.add(new ChunkPos(1_000_700 + 3 * i, 1_000_700));
+    /**
+     * The lining reads open cells in one of two ways, by how many seals a chunk holds, so both have to say the same
+     * of every cell of {@code band}, those at the chunk's sides included.
+     */
+    private static void expectOneAnswer(
+            GameTestHelper helper, WorldGenLevel level, ChunkAccess chunk, CampaignBands.Band band) {
+        int low = band.minY();
+        int high = low + band.height() - 1;
+        OpenCells each = OpenCells.each(level, chunk);
+        OpenCells map = OpenCells.map(level, chunk, low, high, REACH);
+        int near = 0;
+        int cells = 0;
+        for (int y = low; y <= high; y++) {
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int distance = 1; distance <= REACH; distance++) {
+                        boolean mapped = map.near(x, y, z, distance);
+                        expect(
+                                helper,
+                                each.near(x, y, z, distance) == mapped,
+                                "%s: an open cell within %s of %s %s %s is %s by the map alone",
+                                band,
+                                distance,
+                                x,
+                                y,
+                                z,
+                                mapped);
+                        near += mapped ? 1 : 0;
+                        cells++;
+                    }
+                }
+            }
         }
-        return pairs;
+        expect(helper, near > 0 && near < cells, "%s: %s of %s cells are near an open one", band, near, cells);
     }
 
-    /** Compares every block of layer 4 in two copies of one chunk; adds each that differs to {@code differ}. */
-    private static int compare(LevelChunk one, LevelChunk other, List<String> differ) {
+    /** The chunks of {@code order} in {@code level}, decorated in that order, with a ring of bare rock round them. */
+    private static Map<ChunkPos, ChunkAccess> decorated(ServerLevel level, List<ChunkPos> order) {
+        Map<ChunkPos, ChunkAccess> chunks = new HashMap<>();
+        for (int x = -1; x <= WIDE; x++) {
+            for (int z = -1; z <= DEEP; z++) {
+                // sync-load: a chunk as it is before decoration, in the sync-chunk-load batch the test has to itself
+                ChunkAccess chunk =
+                        Objects.requireNonNull(level.getChunk(FIRST.x() + x, FIRST.z() + z, ChunkStatus.TERRAIN, true));
+                chunks.put(chunk.getPos(), chunk);
+            }
+        }
+        for (ChunkPos pos : order) {
+            level.getChunkSource()
+                    .getGenerator()
+                    .applyBiomeDecoration(
+                            standIn(level, chunks, pos),
+                            Objects.requireNonNull(chunks.get(pos)),
+                            level.structureManager());
+        }
+        return chunks;
+    }
+
+    /**
+     * What a chunk is decorated through: {@code chunks} and nothing of the world round them. It is looser than the
+     * game's {@code WorldGenRegion} in one way: a write into a neighbour of the chunk's neighbours, which the region
+     * refuses, goes through here when that chunk is one of the block. Such a write makes the two orders differ all the
+     * same, and a read past the block fails.
+     */
+    private static WorldGenLevel standIn(ServerLevel level, Map<ChunkPos, ChunkAccess> chunks, ChunkPos center) {
+        RandomSource random = RandomSource.create(center.pack());
+        InvocationHandler handler = (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "getChunk" -> {
+                    if (args.length > 1) {
+                        return chunk(chunks, (int) args[0], (int) args[1]);
+                    }
+                }
+                case "getBlockState" -> {
+                    return at(chunks, (BlockPos) args[0]).getBlockState((BlockPos) args[0]);
+                }
+                case "getFluidState" -> {
+                    return at(chunks, (BlockPos) args[0]).getFluidState((BlockPos) args[0]);
+                }
+                case "getBlockEntity" -> {
+                    return at(chunks, (BlockPos) args[0]).getBlockEntity((BlockPos) args[0]);
+                }
+                case "setBlock" -> {
+                    BlockPos pos = (BlockPos) args[0];
+                    at(chunks, pos).setBlockState(pos, (BlockState) args[1], (int) args[2]);
+                    return true;
+                }
+                case "getHeight" -> {
+                    if (args != null && args.length == 3) {
+                        int x = (int) args[1];
+                        int z = (int) args[2];
+                        return chunk(chunks, x >> 4, z >> 4).getHeight((Heightmap.Types) args[0], x & 15, z & 15) + 1;
+                    }
+                }
+                case "getRandom" -> {
+                    return random;
+                }
+                default -> {}
+            }
+            if (method.isDefault()) {
+                return InvocationHandler.invokeDefault(proxy, method, args);
+            }
+            if (FORWARDED.contains(method.getName()) || method.getDeclaringClass() == Object.class) {
+                try {
+                    return method.invoke(level, args);
+                } catch (InvocationTargetException e) {
+                    throw e.getCause();
+                }
+            }
+            throw new UnsupportedOperationException("the stand-in level does not answer " + method);
+        };
+        return (WorldGenLevel) Proxy.newProxyInstance(
+                WorldGenLevel.class.getClassLoader(), new Class<?>[] {WorldGenLevel.class}, handler);
+    }
+
+    private static ChunkAccess at(Map<ChunkPos, ChunkAccess> chunks, BlockPos pos) {
+        return chunk(chunks, pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    private static ChunkAccess chunk(Map<ChunkPos, ChunkAccess> chunks, int x, int z) {
+        return Objects.requireNonNull(
+                chunks.get(new ChunkPos(x, z)),
+                () -> "decoration reached past its neighbours, to chunk " + x + ", " + z);
+    }
+
+    /**
+     * Compares every block of the layers in two copies of one chunk; adds each that differs to {@code differ} and what
+     * stands there to {@code seen}.
+     */
+    private static int compare(ChunkAccess one, ChunkAccess other, List<String> differ, Set<Block> seen) {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         int count = 0;
-        for (int x = 0; x < 16; x++) {
-            for (int z = 0; z < 16; z++) {
-                for (int y = CampaignBands.LAYER_4.minY(); y <= CampaignBands.LAYER_4.maxY(); y++) {
+        for (int y = CampaignBands.layer(CampaignBands.lastLayer()).minY();
+                y < CampaignBands.layer(1).topExclusive();
+                y++) {
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
                     at.set(one.getPos().getBlockX(x), y, one.getPos().getBlockZ(z));
                     count++;
-                    if (one.getBlockState(at) != other.getBlockState(at)) {
-                        differ.add(at.toShortString() + " " + one.getBlockState(at) + " / " + other.getBlockState(at));
+                    BlockState state = one.getBlockState(at);
+                    seen.add(state.getBlock());
+                    if (state != other.getBlockState(at)) {
+                        differ.add(at.toShortString() + " " + state + " / " + other.getBlockState(at));
                     }
                 }
             }

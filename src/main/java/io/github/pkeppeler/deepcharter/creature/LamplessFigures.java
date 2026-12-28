@@ -28,7 +28,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
@@ -252,7 +251,7 @@ public final class LamplessFigures {
                         .filter(band -> NATURAL_LAYERS.contains(band.layer()))
                         .isEmpty()
                 || !level.isPositionEntityTicking(pos)
-                || level.getBrightness(LightLayer.BLOCK, pos) >= tuning.litBlockLight()
+                || Lit.at(level, pos)
                 || DrawSources.inTowerLight(level, Vec3.atBottomCenterOf(pos))) {
             return false;
         }
@@ -286,7 +285,7 @@ public final class LamplessFigures {
             if (level.isPositionEntityTicking(pos)
                     && level.getBlockState(pos).is(BlockTags.RAILS)
                     && level.getBlockState(pos.above()).isAir()
-                    && level.getBrightness(LightLayer.BLOCK, pos) < tuning.litBlockLight()
+                    && !Lit.at(level, pos)
                     && !DrawSources.inTowerLight(level, Vec3.atBottomCenterOf(pos))
                     && level.getNearestPlayer(
                                     pos.getX() + 0.5,

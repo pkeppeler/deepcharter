@@ -9,6 +9,7 @@
     "EntitySeamAccess",
     "EnvironmentAttributeSystemBuilderMixin",
     "EnvironmentAttributeSystemInvoker",
+    "FlowingFluidMixin",
     "MaterialSystemMixin",
     "NoiseBasedChunkGeneratorMixin",
     "BlockStateBaseMixin",

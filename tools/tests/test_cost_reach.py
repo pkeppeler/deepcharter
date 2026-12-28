@@ -384,7 +384,7 @@ class ThisTreeTest(unittest.TestCase):
 
     def test_no_window_is_wide_and_each_layer_has_files_of_its_own(self):
         bands = [line.split("\t")[1] for line in c.table(c.FolderTree(c.ROOT)).splitlines() if "\t" in line]
-        for band in ("surface", "layer_1", "layer_2", "layer_3", "layer_4"):
+        for band in ("surface", "layer_1", "layer_2", "layer_3", "layer_4", "layer_5"):
             self.assertIn(band, bands)
 
     def test_generation_code_asks_for_no_entry_by_name_that_the_walk_misses(self):

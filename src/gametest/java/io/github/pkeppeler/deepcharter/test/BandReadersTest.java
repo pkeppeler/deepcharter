@@ -443,10 +443,10 @@ public class BandReadersTest {
         ServerLevel level = helper.getLevel();
         expect(
                 helper,
-                LayerChain.layerCount(level) == 4,
+                LayerChain.layerCount(level) == 5,
                 "the campaign level holds %d layers",
                 LayerChain.layerCount(level));
-        int[] tops = {127, 319, 575, 831};
+        int[] tops = {127, 319, 575, 831, 1087};
         for (int layer = 1; layer <= tops.length; layer++) {
             expect(
                     helper,
@@ -458,22 +458,22 @@ public class BandReadersTest {
         }
         expect(
                 helper,
-                LayerChain.deepestDepth(level) == 1087,
+                LayerChain.deepestDepth(level) == 1343,
                 "the deepest depth is %d",
                 LayerChain.deepestDepth(level));
         expect(
                 helper,
                 Depth.of(level, ONE.maxY()) == 128
                         && Depth.of(level, TWO.minY()) == 575
-                        && Depth.of(level, LAST.minY()) == 1087,
-                "the first block of layer 1 is at depth %d, the floor of layer 2 at %d and the floor of layer 4 at %d",
+                        && Depth.of(level, LAST.minY()) == 1343,
+                "the first block of layer 1 is at depth %d, the floor of layer 2 at %d and the last floor at %d",
                 Depth.of(level, ONE.maxY()),
                 Depth.of(level, TWO.minY()),
                 Depth.of(level, LAST.minY()));
         helper.succeed();
     }
 
-    /** The cockpit's depth gauge is the pod's depth out of the deepest block, 1087 (layer 4's floor). */
+    /** The cockpit's depth gauge is the pod's depth out of the deepest block, 1343 (the last layer's floor). */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void theGaugeEndsAtTheDeepestDepthOfTheBandTable(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -486,13 +486,13 @@ public class BandReadersTest {
         pod.setPos(23128, TWO.minY(), Z);
         expect(
                 helper,
-                Math.abs(CockpitReading.of(pod, 0).depth() - 575.0 / 1087.0) < 1e-9,
+                Math.abs(CockpitReading.of(pod, 0).depth() - 575.0 / 1343.0) < 1e-9,
                 "the gauge at layer 2's floor reads %s",
                 CockpitReading.of(pod, 0).depth());
         pod.setPos(23128, ONE.maxY(), Z);
         expect(
                 helper,
-                Math.abs(CockpitReading.of(pod, 0).depth() - 128.0 / 1087.0) < 1e-9,
+                Math.abs(CockpitReading.of(pod, 0).depth() - 128.0 / 1343.0) < 1e-9,
                 "the gauge at layer 1's top reads %s",
                 CockpitReading.of(pod, 0).depth());
         helper.succeed();

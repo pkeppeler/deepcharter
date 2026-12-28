@@ -4,12 +4,13 @@ Deep Charter is a co-op Minecraft mod in the spirit of Motherload: drive a pod d
 
 You get two files from the host: `deepcharter-friends-{{VERSION}}.mrpack` (the client) and an address to join. The host also runs `deepcharter-server-{{VERSION}}.zip`.
 
-**Start a new world to get the new ore everywhere.** The overworld is one tall campaign world: the surface and layers 1 to 4 are bands of one dimension, and a breach is a dig with no teleport. Layer 1's gold and silver now lie deeper than before. What becomes of a world you have: see [Old worlds](#old-worlds).
+**Start a new world to get the new ore everywhere.** The overworld is one tall campaign world: the surface and layers 1 to 5 are bands of one dimension, and a breach is a dig with no teleport. Layer 1's gold and silver now lie deeper than before. What becomes of a world you have: see [Old worlds](#old-worlds).
 
 ## Old worlds
 
 - **A world made before layer 4 was built is not opened.** Its chunks would have air where the new layer belongs. The game changes nothing in it: singleplayer shows "This world cannot be opened", and a dedicated server logs the reason and stops. The older Deep Charter that made the world can still open it.
 - **A world that already has layer 4 opens, and you keep all you have in it.** Ground somebody has been near keeps its old ore. Only ground nobody has visited gets the new ore, so start a new world to have it everywhere.
+- **Layer 5, the Lattice, is in new ground only.** Under a chunk somebody has been near, the drill goes through layer 4's floor into plain shale. Bore sideways out of that shaft until you reach ground nobody has visited, and the Lattice starts there.
 
 To start a new world: in singleplayer, **Create New World**. On a server, delete or move the `world` folder, then start it again.
 
@@ -96,7 +97,7 @@ Host only: with the extracted originals in `original_flash_game/extracted/sounds
 
 ## Known issues
 
-- Content is partial: only the surface and layers 1 to 4 exist, with placeholder text and models. The lore and the creatures are unfinished.
+- Content is partial: only the surface and layers 1 to 5 exist, with placeholder text and models. The lore and the creatures are unfinished.
 - Sodium and Lithium are speed mods and are not ours. If something looks wrong, remove them from the instance (**Edit, Mods**) and check whether the problem goes away. Say so in your report.
 - Do not add other mods, except the optional one above. Old Sodium add-ons are blocked by it. Iris 1.11.7 now supports Sodium 0.9.2, but only as a dev opt-in, not for friends: see [iris-audit.md](tooling/iris-audit.md).
 - Back up your world before updating the build.
