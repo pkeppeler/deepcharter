@@ -268,6 +268,13 @@ public class ListenerTest {
                 .thenIdle(RINGING.echoTicks())
                 .thenExecute(() -> {
                     sleeps(into[0], "a blast beside them alone");
+                    // Their pod, with nobody in it, and its pilot beside it.
+                    into[0].pilot.player().stopRiding();
+                    into[0].ping();
+                })
+                .thenIdle(RINGING.echoTicks())
+                .thenExecute(() -> {
+                    sleeps(into[0], "their pod with nobody aboard");
                     into[0].walker.player().setGameMode(GameType.SURVIVAL);
                     PodCharge.BLASTED
                             .invoker()

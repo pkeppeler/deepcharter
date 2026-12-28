@@ -78,6 +78,7 @@ public class SoundEventsTest {
             "creature.great_listener_strike",
             "creature.great_listener_fold",
             "creature.great_listener_rise",
+            "creature.great_listener_draw",
             "creature.great_listener_leave",
             "creature.great_listener_call",
             "pod.sonar_burst",

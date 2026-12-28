@@ -133,13 +133,18 @@ public final class GreatListenerSigns {
         }
         // entity-query: what rang a moment ago is loaded, and where it is gone those near the ring stand in for it
         Entity maker = ring.maker() == null ? null : level.getEntity(ring.maker());
-        Stream<ServerPlayer> people = maker == null
+        List<ServerPlayer> made = maker == null
+                ? List.of()
+                : Stream.concat(Stream.of(maker), maker.getPassengers().stream())
+                        .filter(ServerPlayer.class::isInstance)
+                        .map(ServerPlayer.class::cast)
+                        .toList();
+        // A pod that rings with nobody aboard is the doing of whoever stands by it.
+        Stream<ServerPlayer> people = made.isEmpty()
                 ? level.players().stream()
                         .filter(player ->
                                 !player.isSpectator() && player.position().closerThan(ring.at(), NEAR))
-                : Stream.concat(Stream.of(maker), maker.getPassengers().stream())
-                        .filter(ServerPlayer.class::isInstance)
-                        .map(ServerPlayer.class::cast);
+                : made.stream();
         return people.map(
                 player -> Charters.readableCharterOf(server, player.getUUID()).map(Charter::id));
     }

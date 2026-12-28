@@ -26,6 +26,7 @@ public final class AirDuck {
                     DeepSound.CREATURE_GREAT_LISTENER_STRIKE,
                     DeepSound.CREATURE_GREAT_LISTENER_FOLD,
                     DeepSound.CREATURE_GREAT_LISTENER_RISE,
+                    DeepSound.CREATURE_GREAT_LISTENER_DRAW,
                     DeepSound.CREATURE_GREAT_LISTENER_LEAVE,
                     DeepSound.DRILL_PLASTIC)
             .stream()

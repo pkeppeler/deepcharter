@@ -1254,6 +1254,20 @@ def great_listener_rise():
     return _over_a_drill(out, 2.5, 0.5, 0.3, 0.42)
 
 
+def great_listener_draw():
+    """It has grown quiet, and its legs draw up (#929): four points let go of the floor one after another, and glass slides away upward."""
+    rng = random.Random(9298)
+    out = [0.0] * dsp.seconds(2.4)
+    for n, at in enumerate((0.0, 0.16, 0.3, 0.5)):
+        _place(out, at, _tick(rng, 0.05, 1100, 0.008), 0.5)
+        _place(out, at, _glass(dsp.seconds(1.0), 440 - 50 * n, 0.25), 0.45)
+    slide = dsp.seconds(1.6)
+    tone = [math.sin(p) for p in dsp.phase_of(dsp.ramp(slide, 220, 330))]
+    _place(out, 0.5, dsp.times(tone, dsp.decay(slide, 0.5)), 0.5)
+    _place(out, 0.4, dsp.times(dsp.filt(dsp.noise(rng, slide), "bp", 180, 1.8), dsp.decay(slide, 0.5)), 1.0)
+    return _over_a_drill(out, 5.0, 0.5, 0.3, 0.42)
+
+
 def great_listener_leave():
     """It draws up into the roof for good (#929): the notes it woke with, falling and further off each time, and the rock closes."""
     rng = random.Random(9295)
@@ -2309,6 +2323,7 @@ RECIPES = {
     "creature/great_listener_strike": great_listener_strike,
     "creature/great_listener_fold": great_listener_fold,
     "creature/great_listener_rise": great_listener_rise,
+    "creature/great_listener_draw": great_listener_draw,
     "creature/great_listener_leave": great_listener_leave,
     "creature/great_listener_call": great_listener_call,
     "pod/sonar_burst": sonar_burst,
@@ -2417,6 +2432,7 @@ MONO = frozenset(
         "creature/great_listener_strike",
         "creature/great_listener_fold",
         "creature/great_listener_rise",
+        "creature/great_listener_draw",
         "creature/great_listener_leave",
         "creature/great_listener_call",
         "pod/sonar_burst",

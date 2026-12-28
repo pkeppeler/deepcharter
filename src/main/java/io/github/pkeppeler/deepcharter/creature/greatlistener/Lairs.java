@@ -201,6 +201,14 @@ public final class Lairs {
         }
     }
 
+    /** Whether {@code at} is of the floor that was laid in {@code lair}: no blast opens that. */
+    static boolean isFloor(LairData.Lair lair, BlockPos at) {
+        BlockPos middle = lair.middle().pos();
+        return at.getY() == middle.getY() - 1
+                && Math.hypot(at.getX() - middle.getX(), at.getZ() - middle.getZ())
+                        <= GreatListenerTuning.DEFAULT.lair().radius() + 1;
+    }
+
     /** Whether {@code at} is in {@code lair}: over its floor and under its roof. */
     static boolean isIn(LairData.Lair lair, Vec3 at) {
         BlockPos middle = lair.middle().pos();

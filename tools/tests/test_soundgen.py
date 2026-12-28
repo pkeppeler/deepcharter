@@ -812,13 +812,13 @@ class GreatListenerHeardTest(unittest.TestCase):
         return max(OwnCuesTest.loudest(loop) for loop in OwnCuesTest.DRILLS)
 
     def test_a_leg_overhead_and_its_blow_are_heard_over_the_drill(self):
-        for event, blocks, over in (("lift", 8, 1), ("strike", 8, 3), ("stand", 20, 0), ("fold", 20, 0), ("rise", 20, 0)):
+        for event, blocks, over in (("lift", 8, 1), ("strike", 8, 3), ("stand", 20, 0), ("fold", 20, 0), ("rise", 20, 0), ("draw", 20, 0)):
             with self.subTest(event=event):
                 self.assertGreater(self.heard(event, blocks), self.drill() + over)
 
     def test_none_is_over_the_hull_alarm_or_at_full_scale(self):
         close = over_full_scale(soundgen.OUT, 0.95)
-        for event in ("wake", "stand", "lift", "strike", "fold", "rise", "leave"):
+        for event in ("wake", "stand", "lift", "strike", "fold", "rise", "draw", "leave"):
             with self.subTest(event=event):
                 self.assertLess(self.heard(event, 0), OwnCuesTest.as_called(OwnCuesTest.HULL_ALARM))
                 self.assertNotIn(f"creature/great_listener_{event}", close)
@@ -1103,7 +1103,7 @@ class PadCountTest(unittest.TestCase):
     def test_the_pilot_hears_it_over_the_idling_engine_and_it_is_under_every_pod_alarm(self):
         for pitch in self.pitches():
             with self.subTest(pitch=pitch):
-                self.assertGreater(self.at_the_pads_edge(pitch), OwnCuesTest.loudest("pod.engine_idle"))
+                self.assertGreater(self.at_the_pads_edge(pitch), OwnCuesTest.loudest("pod.engine_idle") + 1)
                 for alarm in TowerWarningTest.PILOT_ALARMS:
                     self.assertLess(self.at_the_pads_edge(pitch), OwnCuesTest.as_called(alarm) - 0.5, alarm)
 

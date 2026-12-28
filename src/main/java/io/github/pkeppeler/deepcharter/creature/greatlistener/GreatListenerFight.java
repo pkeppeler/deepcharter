@@ -135,6 +135,8 @@ final class GreatListenerFight {
     private int empty;
     /** Rounds of strikes since it woke, so that of several noises none is left out. */
     private int rounds;
+    /** Whether the last thing that rang was a decoy, which it has broken. */
+    private boolean broken;
     /** Rounds until its nodes open again: a blow shuts them all. */
     private int tight;
 
@@ -269,13 +271,30 @@ final class GreatListenerFight {
             }
         }
         carry(level);
+        if (stunned == GreatListenerTuning.DEFAULT.will().stunTicks()) {
+            // A tick after the burst, whose navigator is told first how many it holds.
+            Component held = Component.translatable(
+                    "creature.deepcharter.great_listener_held", Math.ceilDiv(stunned, TICKS_PER_SECOND));
+            crew.forEach(player -> tell(player, held));
+        }
         if (stunned > 0) {
             stunned--;
         } else {
+            // A decoy that broke has brought the quiet, unless something rang since.
+            broken &= noises.isEmpty();
             boolean wasDown = isDown();
             down = quiet < tuning.quietTicks() ? Math.min(tuning.downTicks(), down + 1) : Math.max(0, down - 1);
             if (isDown() && !wasDown) {
                 GreatListenerSound.stand(level, middle);
+            }
+            if (wasDown && !isDown()) {
+                GreatListenerSound.draw(level, middle);
+                Component why = broken
+                        ? Component.translatable(
+                                "creature.deepcharter.great_listener_quiet_decoy",
+                                GreatListenerTuning.DEFAULT.strike().decoy())
+                        : line("quiet");
+                crew.forEach(player -> tell(player, why));
             }
             strikes(level, crew, noises);
         }
@@ -432,6 +451,7 @@ final class GreatListenerFight {
             if (DrawSources.isSounding(level, at) && decoys.merge(at, 1, Integer::sum) >= tuning.decoy()) {
                 DrawSources.removeDecoy(level, at);
                 decoys.remove(at);
+                broken = true;
             }
         }
         List<Shoved> thrown = new ArrayList<>(shoved);
@@ -624,12 +644,12 @@ final class GreatListenerFight {
         }
         tight = GreatListenerTuning.DEFAULT.will().shutFor(whole);
         for (ServerPlayer player : crew) {
-            tell(
-                    player,
-                    Component.translatable(
-                            "creature.deepcharter.great_listener_struck",
-                            struck.leftFor(level.getServer(), player),
-                            tight));
+            int left = struck.leftFor(level.getServer(), player);
+            if (blows.driven(level.getServer(), player) >= 1) {
+                player.sendSystemMessage(Component.translatable("creature.deepcharter.great_listener_done", left));
+            } else {
+                tell(player, Component.translatable("creature.deepcharter.great_listener_struck", left, tight));
+            }
         }
     }
 
@@ -641,25 +661,26 @@ final class GreatListenerFight {
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             // Whoever of the charter is elsewhere hears of it too, whoever joins it or comes back later as they do.
             if (!tellOver(player, "over") && crew.contains(player)) {
-                player.sendSystemMessage(line("over"));
+                boolean signedOn = Charters.readableCharterOf(level.getServer(), player.getUUID())
+                        .isPresent();
+                player.sendSystemMessage(line(signedOn ? "over" : "over_no_charter"));
             }
         }
     }
 
-    /** Tells {@code player} once ever that their charter has driven it off, by line {@code name}. Whether it did. */
+    /** Tells {@code player} by line {@code name} that their charter has driven it off, once for each. Did it? */
     static boolean tellOver(ServerPlayer player, String name) {
         MinecraftServer server = player.level().getServer();
-        boolean news = Charters.readableCharterOf(server, player.getUUID())
-                        .filter(charter ->
-                                GreatListenerData.of(server, charter.id()).isBeaten())
-                        .isPresent()
-                && ReadMarks.isReadable(player)
-                && !ReadMarks.isRead(player, OVER_MARK);
-        if (news) {
-            ReadMarks.mark(player, OVER_MARK);
+        Optional<Identifier> news = Charters.readableCharterOf(server, player.getUUID())
+                .map(Charter::id)
+                .filter(charter -> GreatListenerData.of(server, charter).isBeaten())
+                .map(charter -> OVER_MARK.withSuffix("/" + charter.value()))
+                .filter(mark -> ReadMarks.isReadable(player) && !ReadMarks.isRead(player, mark));
+        news.ifPresent(mark -> {
+            ReadMarks.mark(player, mark);
             player.sendSystemMessage(line(name));
-        }
-        return news;
+        });
+        return news.isPresent();
     }
 
     /** A shot has been heard: every node shuts. */
@@ -688,11 +709,12 @@ final class GreatListenerFight {
         }
     }
 
-    /** Whether {@code at} is of the floor it has laid: no blast opens that while it is awake. */
-    boolean isFloor(BlockPos at) {
-        return at.getY() == lair.middle().pos().getY() - 1
-                && Math.hypot(at.getX() + 0.5 - middle.x, at.getZ() + 0.5 - middle.z)
-                        <= GreatListenerTuning.DEFAULT.lair().radius() + 1;
+    /** A charge has gone off at {@code at}, no matter whose: beside a node it does nothing, and its crew is told so. */
+    void blasted(ServerLevel level, Vec3 at) {
+        double near = GreatListenerTuning.DEFAULT.strike().radius();
+        if (phase == Phase.LISTENS && legs.stream().anyMatch(leg -> leg.node().closerThan(at, near))) {
+            crew(level).forEach(player -> tell(player, line("by_hand")));
+        }
     }
 
     /** Why a sonar burst does nothing to it now: a blow has shut it. */
@@ -837,7 +859,8 @@ final class GreatListenerFight {
         // action-bar: creature.deepcharter.great_listener_node_other creature.deepcharter.great_listener_node_pod
         // action-bar: creature.deepcharter.great_listener_tight creature.deepcharter.great_listener_opens
         // action-bar: creature.deepcharter.great_listener_tight_once creature.deepcharter.great_listener_not_yet
-        // action-bar: creature.deepcharter.great_listener_call
+        // action-bar: creature.deepcharter.great_listener_call creature.deepcharter.great_listener_held
+        // action-bar: creature.deepcharter.great_listener_quiet creature.deepcharter.great_listener_quiet_decoy
         player.sendOverlayMessage(line);
     }
 }

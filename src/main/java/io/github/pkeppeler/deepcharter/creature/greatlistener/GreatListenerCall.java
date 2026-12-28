@@ -119,7 +119,8 @@ public final class GreatListenerCall {
                 .isPresent();
     }
 
-    private static boolean isDriven(ServerPlayer player) {
+    /** Whether the charter of {@code player} has driven it off. */
+    static boolean isDriven(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
         return Charters.readableCharterOf(server, player.getUUID())
                 .map(Charter::id)

@@ -53,6 +53,7 @@
 	"creature.great_listener_strike": { "sounds": [{ "name": "deepcharter:creature/great_listener_strike" }], "subtitle": "subtitles.deepcharter.creature.great_listener_strike" },
 	"creature.great_listener_fold": { "sounds": [{ "name": "deepcharter:creature/great_listener_fold" }], "subtitle": "subtitles.deepcharter.creature.great_listener_fold" },
 	"creature.great_listener_rise": { "sounds": [{ "name": "deepcharter:creature/great_listener_rise" }], "subtitle": "subtitles.deepcharter.creature.great_listener_rise" },
+	"creature.great_listener_draw": { "sounds": [{ "name": "deepcharter:creature/great_listener_draw" }], "subtitle": "subtitles.deepcharter.creature.great_listener_draw" },
 	"creature.great_listener_leave": { "sounds": [{ "name": "deepcharter:creature/great_listener_leave" }], "subtitle": "subtitles.deepcharter.creature.great_listener_leave" },
 	"creature.great_listener_call": { "sounds": [{ "name": "deepcharter:creature/great_listener_call", "attenuation_distance": 64 }], "subtitle": "subtitles.deepcharter.creature.great_listener_call" },
 	"pod.sonar_burst": { "sounds": [{ "name": "deepcharter:pod/sonar_burst" }], "subtitle": "subtitles.deepcharter.pod.sonar_burst" },

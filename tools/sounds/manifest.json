@@ -107,6 +107,10 @@
     "ogg_sha256": "3646c91dd04473176bf47e64159e30e686b5b634396197541675570eb484eb4f",
     "pcm_sha256": "39b74bfd074f78d1cb6c85f480caf3cc171691b07a312f81a52b0d7bec8168a2"
   },
+  "creature/great_listener_draw": {
+    "ogg_sha256": "11b2e820310cec2ae7196921289fc092d3c6baf44027a0da191bb1611576bb8a",
+    "pcm_sha256": "fc92993560af65d9303cf52c7ba76aad33ffbcb3b165705da3fb4d89e162e85e"
+  },
   "creature/great_listener_fold": {
     "ogg_sha256": "21b257c2075877d483f9a3d4c0df7c0ce7498ae088f39dbb8d138ae55ff2ecfb",
     "pcm_sha256": "4d723a972200d66e72d2cc952c881ec0261327ae592d4ae216a52a4ebdbf8322"

@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -65,10 +66,16 @@ public final class GreatListener {
         });
         PodCharge.BLASTED.register((level, volume, gas) -> {
             if (!gas) {
-                hears(level, volume.getCenter());
+                Vec3 at = volume.getCenter();
+                near(level, at).ifPresent(fight -> fight.blasted(level, at));
+                hears(level, at);
             }
         });
-        PodCharge.SPARES.register((level, at) -> awake(level).stream().anyMatch(fight -> fight.isFloor(at)));
+        // Asleep too: what looks like solid ground lies over a well.
+        PodCharge.SPARES.register((level, at) -> Stream.concat(
+                        LairData.lair(level.getServer()).stream(),
+                        awake(level).stream().map(GreatListenerFight::lair))
+                .anyMatch(lair -> lair.middle().dimension().equals(level.dimension()) && Lairs.isFloor(lair, at)));
         ServerLifecycleEvents.SERVER_STOPPING.register(GreatListener::settle);
         Listeners.keepAsleep((level, at) -> near(level, at).isPresent());
         DrawSources.BANG.register((level, at) -> near(level, at).ifPresent(GreatListenerFight::report));
@@ -78,8 +85,7 @@ public final class GreatListener {
         PodSonarBurst.VAIN.register(pod -> pod.level() instanceof ServerLevel level
                 ? near(level, pod.position()).flatMap(GreatListenerFight::whyNoBurst)
                 : Optional.empty());
-        ServerPlayConnectionEvents.JOIN.register(
-                (handler, sender, server) -> GreatListenerFight.tellOver(handler.getPlayer(), "gone"));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> tellOver(handler.getPlayer()));
         PodSonarBurst.BURST.register(burst -> near(burst.level(), burst.origin())
                 .filter(GreatListenerFight::stun)
                 .map(fight -> 1)
@@ -87,7 +93,13 @@ public final class GreatListener {
         SonarEvents.COLLECT.register((ping, sink) -> awake(ping.level()).stream()
                 .flatMap(fight -> fight.nodes().stream())
                 .filter(node -> node.closerThan(ping.origin(), ping.rangeBlocks()))
-                .forEach(node -> sink.add(SonarKind.MOVED, BlockPos.containing(node))));
+                .forEach(node -> sink.add(SonarKind.ORE, BlockPos.containing(node))));
+    }
+
+    /** Tells {@code player}, who comes into the game, that their charter has driven it off, unless they know. */
+    // test-seam: a test has nobody log in three times over
+    public static void tellOver(ServerPlayer player) {
+        GreatListenerFight.tellOver(player, "gone");
     }
 
     private static List<GreatListenerFight> awake(ServerLevel level) {
@@ -208,6 +220,7 @@ public final class GreatListener {
                             GreatListenerData.update(server, charter, was -> new BossData.Record(was.driven(), true));
                             level.players().stream()
                                     .filter(other -> BossCrew.fights(other)
+                                            && !GreatListenerCall.isDriven(other)
                                             && other.position()
                                                     .closerThan(
                                                             at,

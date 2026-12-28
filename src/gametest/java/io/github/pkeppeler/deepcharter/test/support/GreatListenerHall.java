@@ -203,7 +203,12 @@ public final class GreatListenerHall {
         queue.add(self);
         long[] freeAt = {queue.size() > 1 ? Long.MAX_VALUE : 0};
         boolean[] is = new boolean[2];
-        TestCleanups.onFinish(helper, hall::clear);
+        TestCleanups.onFinish(helper, () -> {
+            // One that ends before its turn has nothing there: the hall is another's.
+            if (is[1]) {
+                hall.clear();
+            }
+        });
         FarChunks.awaitAllEntityTicking(helper, hall.level, chunks, () -> is[0] = true);
         TestTicks.each(helper, () -> {
             if (is[1]) {

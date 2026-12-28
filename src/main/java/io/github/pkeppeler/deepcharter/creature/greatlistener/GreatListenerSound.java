@@ -52,6 +52,12 @@ final class GreatListenerSound {
                 null, at.x, at.y, at.z, DeepSound.CREATURE_GREAT_LISTENER_RISE.event(), SoundSource.HOSTILE, LEG, 1f);
     }
 
+    /** It has grown quiet, and its legs draw up. */
+    static void draw(ServerLevel level, Vec3 at) {
+        level.playSound(
+                null, at.x, at.y, at.z, DeepSound.CREATURE_GREAT_LISTENER_DRAW.event(), SoundSource.HOSTILE, LEG, 1f);
+    }
+
     /** It draws up into the roof for good. */
     static void leave(ServerLevel level, Vec3 at) {
         level.playSound(
