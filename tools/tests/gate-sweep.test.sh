@@ -172,6 +172,13 @@ for f in "$repo"/gradle/*.kts "$repo"/build.gradle.kts; do
   [[ $loose -le $strict ]] || unseen="$unseen ${f#"$repo"/}"
 done
 if [[ -z $unseen ]]; then pass "no check task is registered under a name the mapping cannot read"; else fail "check tasks registered by a non-literal name (list them with 'tasks' in tools/gate-map.txt):$unseen"; fi
+# A task that `check` runs under a name without "check" is not found by its name: the map lists it.
+unlisted=
+map_tasks=" $(grep '^build.gradle.kts ' "$repo/tools/gate-map.txt") "
+while IFS= read -r task; do
+  [[ -z $task || $map_tasks == *" $task "* ]] || unlisted="$unlisted $task"
+done <<<"$(sed -nE 's/^tasks\.check \{ dependsOn\(([A-Za-z]+)\) \}$/\1/p' "$repo/build.gradle.kts")"
+if [[ -z $unlisted ]]; then pass "every task check depends on is in the map"; else fail "tasks of build.gradle.kts that check depends on (list them with 'tasks' in tools/gate-map.txt):$unlisted"; fi
 # The gametest entry points the map names exist.
 for task in scanGametestSources generateGametestModJson checkGametestFixtures; do
   if grep -qE "\"$task\"|val $task([^[:alnum:]_]|$)" "$repo/gradle/gametest.gradle.kts"; then pass "gametest.gradle.kts defines $task"; else fail "gametest.gradle.kts defines $task"; fi

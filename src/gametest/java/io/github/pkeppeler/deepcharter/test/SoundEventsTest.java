@@ -77,6 +77,9 @@ public class SoundEventsTest {
             "pod.sonar_burst",
             "pod.arm_reach",
             "pod.brick_press",
+            "pod.lining_tick",
+            "pod.lining_creak",
+            "pod.lining_spit",
             "suit.limpet_crack",
             "creature.tally_click",
             "creature.tally_clamp",
@@ -287,7 +290,8 @@ public class SoundEventsTest {
      * warning (#1700), {@code suit.*}: nobody leaves the pod in it. So are soot scraped out ({@code repair.scrape})
      * and the wreck locator's find ({@code scanner.locator}): it has neither. So are the grained crust's sounds
      * (#2448, {@code grain.*}, {@code drill.skate}): it has no such rock. Nor has it a tool in the hand ({@code
-     * tool.*}) or a stalk to fell ({@code stalk.*}).
+     * tool.*}) or a stalk to fell ({@code stalk.*}), and no lining of it cracks (#715, {@code pod.lining_tick},
+     * {@code pod.lining_creak}, {@code pod.lining_spit}).
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
@@ -306,6 +310,9 @@ public class SoundEventsTest {
                 || path.equals("pod.sonar_burst")
                 || path.equals("pod.arm_reach")
                 || path.equals("pod.brick_press")
+                || path.equals("pod.lining_tick")
+                || path.equals("pod.lining_creak")
+                || path.equals("pod.lining_spit")
                 || path.equals("creature.retained_dread")
                 || path.startsWith("creature.hush_")
                 || path.equals("fuel.return_chime")

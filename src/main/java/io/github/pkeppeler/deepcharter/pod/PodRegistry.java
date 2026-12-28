@@ -4,7 +4,9 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -15,6 +17,15 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 
 public final class PodRegistry {
+    /**
+     * A drop of the lava that a cracked brick spits (#715). It is a warning, so it shows at every setting of the
+     * particles, Minimal too. Only the client makes them.
+     */
+    public static final SimpleParticleType LAVA_SPIT = Registry.register(
+            BuiltInRegistries.PARTICLE_TYPE,
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lava_spit"),
+            FabricParticleTypes.simple(true));
+
     /** Declared first: each registration below adds its chassis. */
     private static final Map<EntityType<?>, Chassis> CHASSIS = new HashMap<>();
 

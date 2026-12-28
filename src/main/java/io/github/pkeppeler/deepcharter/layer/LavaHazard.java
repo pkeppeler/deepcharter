@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
+import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -57,10 +58,10 @@ public final class LavaHazard {
 
     private static void tick(PodEntity pod) {
         // A wreck takes no hull damage, shows no burning and makes no sound.
-        boolean touching = !Wrecks.isWreck(pod) && touchesLava(pod);
+        boolean touching = !Wrecks.isWreck(pod) && isInLava(pod);
         // The coolant system quenches lava that has touched the hull for its prime (#1666): look again after it fires.
         if (PodCoolant.onLava(pod, touching)) {
-            touching = touchesLava(pod);
+            touching = isInLava(pod);
         }
         pod.setHullBurning(touching);
         for (Entity rider : pod.getPassengers()) {
@@ -78,9 +79,12 @@ public final class LavaHazard {
             }
             return;
         }
-        for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player) {
-                explainFirstBurn(player, pod);
+        // A brick's spit (#715) has lines of its own: a pod need not flee it.
+        if (touchesLava(pod)) {
+            for (Entity rider : pod.getPassengers()) {
+                if (rider instanceof ServerPlayer player) {
+                    explainFirstBurn(player, pod);
+                }
             }
         }
         float radiator = PodComponents.radiatorRatio(pod);
@@ -156,6 +160,11 @@ public final class LavaHazard {
             return false;
         }
         return true;
+    }
+
+    /** Lava touches the pod, or a cracked brick of its lining spits some at it (#715). */
+    private static boolean isInLava(PodEntity pod) {
+        return touchesLava(pod) || LiningStrain.spits(pod);
     }
 
     /** Lava in an unloaded chunk is not seen: the probe reaches over a chunk edge, and a plain read there would load the chunk. */

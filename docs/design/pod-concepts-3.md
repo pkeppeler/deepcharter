@@ -4,7 +4,7 @@ Your verdict on [round 2](pod-concepts-2.md) was "the cutters all miss the mark.
 
 All four are the Capsule of round 2: the rounded hull, the wrap-around window band, the propeller on its mast, the short treads and the same paint. The brow lamps stand on stalks beside the cone, so they still show over its shoulders. Only the cone differs. The *Atlantis* digger, the early tunnelling machines and oil-well bits are references for shape and feel. Nothing is traced from them (see [pod-references.md](pod-references.md#round-3-366-conical-cutters)).
 
-The bore stays the size of the pod (2 x 2 blocks) and the hitbox does not change. Measured from the model files with `tools/pod_concepts.py`, which prints these: A is 28.3 pixels wide and 29.5 long, B 28.3 and 28.5, C 25.5 and 26.7, D 25.5 and 27.5 (the bore is 32 wide). A and B are wider because of the hazard-striped band round their base, whose corners reach 28.3 across; their cone proper is about 25. Its tip reaches 15 to 16 pixels past the front of the bore (A 16.00, B 15.00, C 15.19 and D 16.00, as `tools/pod_concepts.py` prints them), which is one block: the block the pod is chewing. The cones are blue steel with bright teeth and a brass point, so they stand out from the paint, the rock and the sky. Each has a dark core or dark steps and lit tooth edges, so it reads as machined metal and not as a pile of grey blocks.
+The bore stays the size of the pod (2 x 2 blocks) and the hitbox does not change. Measured from the model files with `tools/pod_concepts.py`, which prints these: A is 28.3 pixels wide and 29.5 long, B 28.3 and 28.5, C 25.5 and 26.5, D 25.5 and 27.5 (the bore is 32 wide). A and B are wider because of the hazard-striped band round their base, whose corners reach 28.3 across; their cone proper is about 25. Its tip reaches 14.7 to 15.7 pixels past the front of the bore (A 15.70, B 14.70, C 14.70 and D 15.70, as `tools/pod_concepts.py` prints them), which is one block: the block the pod is chewing. The cones are blue steel with bright teeth and a brass point, so they stand out from the paint, the rock and the sky. Each has a dark core or dark steps and lit tooth edges, so it reads as machined metal and not as a pile of grey blocks.
 
 ## The four, from the front
 
@@ -57,7 +57,7 @@ The tip is out of view on all four, so the first-person view says little about t
 
 ## Boring the floor
 
-A cone cannot point down inside a 2 x 2 bore without moving, so on all four it swings down on its yoke when the pod bores the floor, and swings back up when it stops. Pointing down, the tip is 13.00 to 13.19 pixels under the floor (A 13.00, B 13.00, C 13.19, D 13.00, as `tools/pod_concepts.py` prints them), in the block being bored, and the base of the cone sits up inside the hull. In the pictures the swing is nearly done and the pod has just begun to sink:
+A cone cannot point down inside a 2 x 2 bore without moving, so on all four it swings down on its yoke when the pod bores the floor, and swings back up when it stops. Pointing down, the tip is 12.70 pixels under the floor (as `tools/pod_concepts.py` prints it), in the block being bored, and the base of the cone sits up inside the hull. In the pictures the swing is nearly done and the pod has just begun to sink:
 
 ![The four concepts boring the floor: A, B, C and D](https://github.com/pkeppeler/deepcharter/blob/pr-media/370/pod-concepts-3-boring-grid.png?raw=true)
 
