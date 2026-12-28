@@ -534,13 +534,13 @@ public class ListenerTest {
                             "a blow takes nothing, it has %s",
                             listener.getHealth());
                     AABB beside = AABB.ofSize(listener.position().add(1, 0.5, 0), 1, 1, 1);
-                    // The zone's alarm is one for all: a test beside this one may have raised it, never in this tick.
+                    // The zone's alarm is one for all: a test beside this one may have raised it.
                     long before = DrifterAlarm.ticksLeft(room.level, FLOOR);
                     PodCharge.hurtCreatures(room.level, beside, 4);
                     expect(helper, listener.phase() != Phase.DUST, "one blast does not break it");
                     expect(
                             helper,
-                            before < ALARM_TICKS && DrifterAlarm.ticksLeft(room.level, FLOOR) == before,
+                            DrifterAlarm.ticksLeft(room.level, FLOOR) == before,
                             "one that stands raises no alarm");
                     PodCharge.hurtCreatures(room.level, beside, 4);
                     expect(helper, listener.phase() == Phase.DUST, "two do, it is %s", listener.phase());
