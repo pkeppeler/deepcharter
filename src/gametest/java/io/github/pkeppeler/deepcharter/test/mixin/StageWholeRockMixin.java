@@ -29,6 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class StageWholeRockMixin {
     @Inject(method = "doFill", at = @At("HEAD"))
     private void deepcharter$wholeRock(NoiseChunk noise, ChunkAccess chunk, CallbackInfo ci) {
+        // level-height: the campaign world is told from its cut windows by its floor
         if (!StageClock.WHOLE_ROCK || chunk.getMinY() != CampaignBands.UNBUILT.minY()) {
             return;
         }
