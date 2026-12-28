@@ -32,6 +32,7 @@ import java.lang.management.ThreadMXBean;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -49,6 +50,7 @@ import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
 import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
 import net.minecraft.network.protocol.game.ClientboundChunkBatchFinishedPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
@@ -245,8 +247,8 @@ public final class HitchProbe implements ModInitializer {
                 }
             }
         }
-        boolean ready = stageAsked && bots.stream().allMatch(Bot::ready);
-        if (ready && !begun) {
+        // Asked only until they are: it picks each one's pod.
+        if (!begun && stageAsked && bots.stream().allMatch(Bot::ready)) {
             begun = true;
             started = System.nanoTime();
             System.out.println("[hitch] begun " + STAGE + " with " + PILOTS + " at tick " + server.getTickCount());
@@ -285,9 +287,13 @@ public final class HitchProbe implements ModInitializer {
         private double shaftZ;
         private double boreX;
         private double boreZ;
+        private double spurY;
         private double homeX;
+        private int blasts;
+        private String afterBlast = "";
         private double homeZ;
         private int leg;
+        private final Set<String> told = new HashSet<>();
         private int crewWidth;
         private boolean lit;
 
@@ -396,14 +402,14 @@ public final class HitchProbe implements ModInitializer {
                 mark = pod.position();
                 stuck = 0;
             } else {
-                stuck++;
+                stuck += pod.drilling() ? 0 : 1;
             }
             BlockPos dig = ObjectiveLines.digGround(server).orElseThrow();
             StartData.Started stage = StartData.get(server).started().orElse(null);
             switch (phase) {
                 case "join" -> {
                     if (inPhase > 40 + number * 60) {
-                        install(ComponentTrack.BRACE);
+                        install(ComponentTrack.BRACE, 1);
                         go("town_drive");
                         put(dig.getX() + 0.5 + SIDES[number][0] * 7, dig.getY() + 1.1, dig.getZ() + 0.5 + SIDES[number][1] * 7);
                     }
@@ -411,6 +417,11 @@ public final class HitchProbe implements ModInitializer {
                 case "town_drive" -> {
                     // Round the yard: forward with a turn, a stop, and back.
                     hold(inPhase % 120 < 80 ? "wd+" : inPhase % 120 < 90 ? "" : "sa");
+                    if (inPhase == 1 && stage == null && trip > 0) {
+                        // What a crew buys from its first hauls.
+                        install(ComponentTrack.DRILL, Math.min(3, 1 + trip));
+                        install(ComponentTrack.ENGINE, Math.min(3, 1 + trip));
+                    }
                     if (inPhase > 400) {
                         if (number == 0 && !lit) {
                             lit = true;
@@ -423,7 +434,7 @@ public final class HitchProbe implements ModInitializer {
                     hold(falling ? "^" : "+");
                     // Down the dug shaft; from its foot each pilot has a bore of its own, a few blocks aside.
                     if (stage != null && pod.getY() < shaftFoot(stage) + 5 && pod.onGround()) {
-                        go(stage.stage() == Stage.WRECK_FOUND && trip % 2 == 0 ? "to_wreck" : "spur");
+                        go(stage.stage() == Stage.WRECK_FOUND && trip % 2 == 0 ? "to_wreck" : "crust");
                         leg = 0;
                     } else if (stage == null && pod.drilling()) {
                         go("drill_down");
@@ -432,14 +443,23 @@ public final class HitchProbe implements ModInitializer {
                         go("drill_down");
                     }
                 }
+                case "crust" -> {
+                    // The shaft ends over a layer's crust, which no drill takes sideways.
+                    hold(falling ? "^+" : "+");
+                    if (pod.getY() < shaftFoot(stage) - 9 && pod.onGround() || stuck > 200) {
+                        go("spur");
+                    }
+                }
                 case "spur" -> {
                     hold("w");
                     if (inPhase == 1) {
                         face(number);
+                        spurY = pod.getY();
                     }
                     if (Math.abs(pod.getX() - shaftX) + Math.abs(pod.getZ() - shaftZ) > 6 || stuck > 120) {
                         boreX = pod.getX();
                         boreZ = pod.getZ();
+                        System.out.println("[hitch] " + number + " bores at " + pod.position());
                         go("drill_down");
                     }
                 }
@@ -447,16 +467,24 @@ public final class HitchProbe implements ModInitializer {
                 case "drill_down" -> {
                     if (pod.getY() <= target || pod.getY() < CampaignBands.LAYER_4.minY() + 12) {
                         hold("");
+                        blasts = 0;
+                        turned = 0;
                         go("side_drill");
                     } else if (stuck > 60) {
-                        aside();
+                        blocked("drill_down");
                     } else {
                         hold(falling ? "^+" : "+");
                     }
                 }
+                case "blast" -> {
+                    hold("");
+                    if (inPhase > 160) {
+                        go(afterBlast);
+                    }
+                }
                 case "aside" -> {
                     hold("w");
-                    if (inPhase > 60 || stuck > 40) {
+                    if (inPhase > 20 * (2 + turned) || stuck > 40) {
                         go("drill_down");
                     }
                 }
@@ -464,7 +492,9 @@ public final class HitchProbe implements ModInitializer {
                     // Out into new ground, always the same way, so a long run reaches chunks nobody has built.
                     hold("w");
                     double out = Math.abs(pod.getX() - boreX) + Math.abs(pod.getZ() - boreZ);
-                    if (out > 40 + 24 * trip || stuck > 120 || inPhase > 20 * 75) {
+                    if (stuck > 60 && blasts < 4) {
+                        blocked("side_drill");
+                    } else if (out > 40 + 24 * trip || stuck > 120 || inPhase > 20 * 75) {
                         System.out.println("[hitch] " + number + " side tunnel ended " + (int) out + " out at y "
                                 + (int) pod.getY() + (stuck > 120 ? " (stuck)" : ""));
                         go("charge");
@@ -514,19 +544,34 @@ public final class HitchProbe implements ModInitializer {
                     if (inPhase > 100) {
                         trip++;
                         put(dig.getX() + 0.5 + SIDES[number][0] * 7, dig.getY() + 1.1, dig.getZ() + 0.5 + SIDES[number][1] * 7);
-                        go("town_drive");
+                        go(trip % 2 == 1 ? "far_drive" : "town_drive");
                     }
+                }
+                case "far_drive" -> {
+                    // Over the surface on the rotor, a minute straight out over ground nobody has built, and back.
+                    boolean out = inPhase < 20 * 60;
+                    double left = SIDES[number][0] != 0 ? Math.abs(pod.getX() - dig.getX()) : Math.abs(pod.getZ() - dig.getZ());
+                    if (!out && (left < 10 || inPhase > 20 * 150)) {
+                        System.out.println("[hitch] " + number + " far drive over, " + (int) left + " blocks from the yard");
+                        go("town_drive");
+                        break;
+                    }
+                    if (inPhase == 20 * 60) {
+                        System.out.println("[hitch] " + number + " far drive turns " + (int) left + " blocks out");
+                    }
+                    face(out ? number : number ^ 1);
+                    hold(pod.getY() < 110 ? "w+^" : "w+");
                 }
                 default -> throw new IllegalStateException(phase);
             }
         }
 
-        private void install(ComponentTrack track) {
+        private void install(ComponentTrack track, int tier) {
             Charters.readableCharterOf(server, player.getUUID()).ifPresent(charter -> {
                 if (PodComponents.registration(pod).isEmpty()) {
                     PodComponents.register(pod, charter.id());
                 }
-                PodComponents.install(pod, ComponentItems.mint(server, track, 1, charter.id()));
+                PodComponents.install(pod, ComponentItems.mint(server, track, tier, charter.id()));
             });
         }
 
@@ -544,12 +589,14 @@ public final class HitchProbe implements ModInitializer {
 
         /** Over the stage's shaft, or the bot's own last bore, or new ground. */
         private void enterShaft(BlockPos dig, StartData.Started stage) {
+            blasts = 0;
+            turned = 0;
             face(number);
             if (stage != null && stage.shaft().isPresent()) {
                 double half = crewWidth / 2.0 - (crewWidth - 1) / 2;
                 shaftX = stage.shaft().get().getX() + half;
                 shaftZ = stage.shaft().get().getZ() + half;
-                target = shaftFoot(stage) - 12 - 14 * trip - 5 * number;
+                target = shaftFoot(stage) - 24 - 14 * trip - 5 * number;
                 put(shaftX, stage.shaft().get().getY() + 1.2 + number * 4, shaftZ);
                 go("shaft_down");
             } else {
@@ -586,8 +633,22 @@ public final class HitchProbe implements ModInitializer {
             hold("w+");
         }
 
+        /** Stopped by what the drill refuses, Densestone: a charge, as a pilot sets one, and if that does not clear it, round it. */
+        private void blocked(String then) {
+            if (blasts < 4) {
+                blasts++;
+                boolean set = PodCharge.set(pod, RepairTuning.DEFAULT, PodCharge.Kind.BLASTING).isEmpty();
+                System.out.println("[hitch] " + number + " blocked in " + then + " at " + pod.position() + ", charge set: " + set);
+                if (set) {
+                    afterBlast = then;
+                    go("blast");
+                    return;
+                }
+            }
+            aside();
+        }
+
         private void aside() {
-            // Stuck on what the drill refuses, or over an open floor: two blocks aside and on down.
             face(number + ++turned);
             go("aside");
         }
@@ -601,11 +662,11 @@ public final class HitchProbe implements ModInitializer {
             }
             if (boreX != shaftX || boreZ != shaftZ) {
                 StartData.Started stage = StartData.get(server).started().orElseThrow();
-                if (pod.getY() >= shaftFoot(stage) + 1 || (stuck > 100 && inPhase > 500)) {
+                if (pod.getY() >= spurY - 0.5 || (stuck > 100 && inPhase > 500)) {
                     // Along the spur, a few blocks of ground that is loaded already, to the shaft.
                     boreX = homeX = shaftX;
                     boreZ = homeZ = shaftZ;
-                    put(shaftX, shaftFoot(stage) + 2, shaftZ);
+                    put(shaftX, Math.max(spurY, pod.getY()) + 0.1, shaftZ);
                     stuck = 0;
                 }
             }
@@ -640,6 +701,9 @@ public final class HitchProbe implements ModInitializer {
                     player.connection.handleChunkBatchReceived(new ServerboundChunkBatchReceivedPacket(10f));
                 } else if (out instanceof ClientboundKeepAlivePacket alive) {
                     player.connection.handleKeepAlive(new ServerboundKeepAlivePacket(alive.getId()));
+                } else if (out instanceof ClientboundSystemChatPacket said && said.overlay()
+                        && told.add(said.content().getString()) && told.size() < 60) {
+                    System.out.println("[hitch] " + number + " reads in " + phase + ": " + said.content().getString());
                 } else if (out instanceof ClientboundPlayerPositionPacket moved) {
                     player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(
                             moved.id(), player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));

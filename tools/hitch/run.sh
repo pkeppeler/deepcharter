@@ -19,9 +19,6 @@ rm -rf "$out/run/world"
 cp -r "$world" "$out/run/world"
 cd "$out/run"
 # The heap of the shipped start.sh.
-sleep infinity | "$java/java" -Xms2G -Xmx4G "-Xlog:gc,safepoint:file=$out/gc.log:uptime" \
+"$java/java" -Xms2G -Xmx4G "-Xlog:gc,safepoint:file=$out/gc.log:uptime" \
   "-Dfabric.addMods=$out/hitch-probe.jar" "-Dhitch.out=$out" "-Dhitch.pilots=$pilots" "-Dhitch.stage=$stage" \
-  "-Dhitch.minutes=$minutes" -jar fabric-server-*.jar nogui >"$out/server.log" 2>&1 &
-pid=$!
-wait "$pid" || echo "server exit $?"
-pkill -P $$ sleep || true
+  "-Dhitch.minutes=$minutes" -jar fabric-server-*.jar nogui </dev/null >"$out/server.log" 2>&1 || echo "server exit $?"
