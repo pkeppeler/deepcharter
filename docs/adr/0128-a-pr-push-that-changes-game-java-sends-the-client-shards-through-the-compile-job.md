@@ -77,3 +77,13 @@ Measured on one 4-core cloud container about as fast as #2679's runner, each wit
 Garbage collection was 4 s of the 167 s of compiles, so a larger heap for the daemon gains nothing.
 
 Not taken: the gametest source set in a job of its own. It needs the main and client classes, so that job would compile them again or wait for them, and the longest compile would stay as long as it was.
+
+## Amended: the compile that the server shards wait for leaves the checks out too (#2698)
+
+The server shards wait for `ci.yml`'s `compile` job, which took 159 to 250 s of its 300 in full runs of 2026-12-27, about four fifths of a compile being Error Prone and NullAway. The amendment above had `client-compile` rely on that job for the checks. They now run beside the shards instead.
+
+- `compile` passes `-PskipErrorProne=true`, with the class files unchanged (compared file by file, PR of #2698).
+- `compile-checks-main` compiles main and client with the checks. `compile-checks-gametest` downloads the compile job's output, skips `compileJava` and `compileClientJava`, and compiles gametest with them: its classes in the download were made with the flag, which is an input of the task, so Gradle makes them again. Two jobs, because one that compiles all three with the checks does not keep a slow runner under the budget of `gradle/ci-budget.txt`.
+- Both run exactly when `compile` does, and `build` needs them. A run that skips `compile` compiles with the checks in `build-checks`, as before. `tools/tests/test_compile_checks.py` holds all of this.
+- **Cache.** Both read the entry that `compile` reads (the seed, or the PR's own) and save none: a save under the same key would race the compile job's, and one under a key of their own would be preferred to a newer seed (#2686) and would take room in the 10 GB that the seed shares. So a source set that the PR changed compiles again with the checks in each later push, which the compile job did too on the push that changed it.
+- **Cost.** The seed holds checked classes only, so `compile` no longer takes unchanged source sets from it on a PR's first push; without Error Prone they are cheap (the #2681 table). Its own save gives later pushes the unchecked ones.

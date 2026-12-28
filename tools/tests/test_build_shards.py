@@ -107,7 +107,8 @@ class BuildShardWorkflowTest(unittest.TestCase):
         self.assertIn("max-parallel: 6", job("build"))
 
     def test_every_job_that_tests_uploads_the_main_sha_it_merged(self):
-        for key, suffix in (("build", "${{ matrix.shard }}"), ("checks", "checks"), ("style", "style"), ("health", "health")):
+        for key, suffix in (("build", "${{ matrix.shard }}"), ("checks", "checks"), ("style", "style"), ("health", "health"),
+                            ("check-main", "check-main"), ("check-gametest", "check-gametest")):
             with self.subTest(key):
                 self.assertIn(UPLOAD.format(suffix), job(key))
 
@@ -123,7 +124,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_aggregate_is_build_needs_every_job_and_runs_after_a_failure(self):
         aggregate = job("build-result")
         self.assertIn("name: build\n", aggregate)
-        self.assertIn("needs: [plan, compile, build, checks, style, health]", aggregate)
+        self.assertIn("needs: [plan, compile, check-main, check-gametest, build, checks, style, health]", aggregate)
         self.assertIn("needs.plan.result", aggregate)
         self.assertIn("always()", aggregate)
         self.assertIn("needs.compile.result", aggregate)
@@ -140,7 +141,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
         self.assertIn("merge-multiple: true", aggregate)
         self.assertIn('.ci-main/tools/ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$COUNT"', aggregate)
         self.assertIn("main-sha-$other", aggregate)
-        self.assertIn("for other in checks style health compile", aggregate)
+        self.assertIn("for other in checks style health compile check-main check-gametest", aggregate)
         self.assertIn("main-sha-plan", aggregate)
         self.assertNotIn("merge-main", aggregate.replace("merged-main", ""), "the aggregate must not merge main itself")
 
@@ -161,7 +162,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_compile_job_hands_its_merged_main_to_the_aggregate_too(self):
         self.assertIn("name: compile\n", job("compile").split("upload-merged-main")[1])
         self.assertIn("main-sha-$other", job("build-result"))
-        self.assertIn("for other in checks style health compile", job("build-result"))
+        self.assertIn("for other in checks style health compile check-main check-gametest", job("build-result"))
 
     def test_a_push_that_changes_nothing_gradle_reads_runs_no_gradle_job(self):
         for key in ("checks", "style", "health", "build"):
