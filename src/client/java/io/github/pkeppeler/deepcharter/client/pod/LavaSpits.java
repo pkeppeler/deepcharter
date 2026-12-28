@@ -81,7 +81,7 @@ final class LavaSpits {
         }
     }
 
-    /** A drop of lava, of the jet or, with no speed, on the wall: it falls, reddens and shrinks as it cools, and glows. */
+    /** A drop of the jet or, with no speed, of what runs down the wall: it reddens and shrinks as it cools. */
     private static final class Drop extends SingleQuadParticle {
         private Drop(ClientLevel level, Vec3 at, Vec3 speed, TextureAtlasSprite sprite) {
             super(level, at.x, at.y, at.z, sprite);

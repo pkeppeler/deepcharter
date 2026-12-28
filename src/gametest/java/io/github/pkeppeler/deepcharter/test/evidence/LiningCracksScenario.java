@@ -45,7 +45,7 @@ public class LiningCracksScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int MAX_FRAMES = 200;
     private static final float FACING_EAST = -90f;
-    private static final float FACING_SOUTH_EAST = -25f;
+    private static final float FACING_SOUTH = 0f;
     private static final LiningStrainTuning TUNING = LiningStrainTuning.DEFAULT;
 
     @Override
@@ -93,7 +93,7 @@ public class LiningCracksScenario extends EvidenceScenario {
                 pod.setHull(pod.maxHull());
                 open(pod);
                 // Side on to the wall, so that the pod does not hide it.
-                pod.setYRot(FACING_SOUTH_EAST);
+                pod.setYRot(FACING_SOUTH);
             });
             ClientWait.lightSettled(context, singleplayer.getServer(), LAYER, X, Z, RADIUS);
             look(context, CameraType.THIRD_PERSON_BACK, 10f);
@@ -115,7 +115,7 @@ public class LiningCracksScenario extends EvidenceScenario {
             pod.setAttached(
                     LiningStrain.STATE,
                     Versioned.of(new LiningStrain.State(
-                            TUNING.limitTicks(LAYER, 0) - TUNING.lookTicks(), Optional.empty())));
+                            1 - (double) TUNING.lookTicks() / TUNING.limitTicks(LAYER, 0), Optional.empty())));
         });
         frames(context, singleplayer, Phase.HAIRLINE, view + "-hairline", 10);
         frames(context, singleplayer, Phase.WARNING, view + "-warning", 10);
