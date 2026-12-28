@@ -532,10 +532,10 @@ public final class PodLining {
 
     /**
      * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. The fitter's
-     * press is {@link PodFitter#toggle}, and one person lines at a time. Nothing happens for any other player. A press with nothing to line, or no brick to line with, says so
-     * and starts nothing. With lava in reach (or over the pod) the lining covers it and stops ({@link #plan} not
-     * whole); with none, it lines the whole ring. So a second press after the lava is covered builds the rest of the
-     * ring (#1673).
+     * press is {@link PodFitter#toggle}, and one person lines at a time. Nothing happens for any other player. A press
+     * with nothing to line, or no brick to line with, says so and starts nothing. With lava in reach (or over the pod)
+     * the lining covers it and stops ({@link #plan} not whole); with none, it lines the whole ring. So a second press
+     * after the lava is covered builds the rest of the ring (#1673).
      */
     public static void toggle(ServerPlayer player) {
         if (!(player.getVehicle() instanceof PodEntity pod)) {
@@ -578,7 +578,9 @@ public final class PodLining {
         modify(pod, current -> current.begun(whole, plan.getFirst().part()));
     }
 
-    /** Bricks {@code pilot} (or the fitter) can line with now: the rack, if they may use the pod's stores, and the pack. */
+    /**
+     * Bricks {@code pilot} (or the fitter) can line with now: the rack, if they may use the pod's stores, and the pack.
+     */
     static int available(PodEntity pod, ServerPlayer pilot, State state) {
         return (mayUseStores(pod, pilot) ? state.bricks() : 0) + carried(pilot.getInventory());
     }

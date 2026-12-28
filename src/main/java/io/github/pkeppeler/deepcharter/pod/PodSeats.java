@@ -48,8 +48,8 @@ import org.jspecify.annotations.Nullable;
  * server's {@code getControllingPassenger} does; the list carries that flag for the riders the client has not loaded.
  *
  * <p>A rider may take a station (the operator's seat, or the fitter's) of a chassis that has one while it is free, and
- * give it up again ({@link #swap}, ADR 0260): the others then hold the seats left in their order, so a pilot who goes to
- * the launcher hands the controls to the navigator, or, alone in a pod at rest, leaves them free. Free controls last
+ * give it up again ({@link #swap}, ADR 0260): the others then hold the seats left in their order, so a pilot who goes
+ * to the launcher hands the controls to the navigator, or, alone in a pod at rest, leaves them free. Free controls last
  * only while the pod rests: once it falls with nobody at them, the first in order is back at them on that tick.
  *
  * <p>Not saved: it is derived from the passengers, which the pod's own save restores, and rewritten on the first tick. Unreadable (a newer build's
@@ -305,7 +305,9 @@ public final class PodSeats {
                 .toList();
     }
 
-    /** Whether one of {@code others} flies the pod once its pilot leaves the controls: the next in front, if a player. */
+    /**
+     * Whether one of {@code others} flies the pod once its pilot leaves the controls: the next in front, if a player.
+     */
     private static boolean hasRelief(PodEntity pod, List<UUID> others) {
         Optional<UUID> next = inFront(pod, others).stream().findFirst();
         // A client may not have loaded them yet; the server decides.

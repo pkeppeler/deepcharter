@@ -152,7 +152,9 @@ public class FitterSeatTest {
         return Component.translatable("deepcharter.pod." + key, args);
     }
 
-    /** The four-seat pod of a charter, at rest on a block of stone, with {@code crew} aboard, spoil, bricks and a press. */
+    /**
+     * The four-seat pod of a charter, at rest on a block of stone, with {@code crew} aboard, spoil, bricks and a press.
+     */
     private static Rig rig(GameTestHelper helper, int crew, int spoil, int bricks) {
         for (int x = 0; x < ROCK; x++) {
             for (int y = 1; y <= TOP; y++) {
