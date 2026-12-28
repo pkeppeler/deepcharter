@@ -1,12 +1,16 @@
 # README tour media: media name, scenario, output (tab-separated). Columns and refresh: docs/tooling/readme-tour.md.
 hero.gif	m2-towing	gif	frames=2-12
+road.png	arrival-road	road-to-town
+motor-pool.png	arrival-road	motor-pool-ahead
+town-lit.png	town-lighting	town-from-outside-the-gate-lit
+town-street.png	town-lighting	town-from-above-lit
 colony-hangar.png	design-tour	hangar-from-the-square
 pod-flying.png	pod-drive	pod-flying
 pod-paint.png	pod-colours	pods-in-their-paints
-drilling.gif	pod-drill-lit	gif	frames=1-45
-scanner-map.png	m2-scanner-tiers	scanner-tier-2
+drilling.gif	pod-drill-lit	gif	frames=10-52
+scanner-map.png	explored-map	02-west-east
 ore-cargo.png	m2-ore-cargo	ore-cargo-screen
-upgrade-terminal.png	m2-upgrade-terminal	hull-prices
+upgrade-terminal.png	m2-upgrade-terminal	scanner-tier-1-for-sale
 repair-station.png	m2-repair-station	station
 pod-lights.gif	m2-pod-lights	gif	frames=20-44
 pod-lava.gif	pod-lava	gif
@@ -26,7 +30,7 @@ pod-hot-hull.png	pod-hot-hull	pod-hot-hull-burning
 heat-shield-tiers.png	pod-heat-shield-tiers	heat-shield-prices
 outpost.png	layer-1-outpost	outpost-3-pump
 kells-shaft.png	kells-shaft	kells-shaft-lined
-hollows-garden.png	hollows-tour	layer-3-garden
+hollows-garden.png	hollows-tour	layer-3-glowcaps
 suit-timer.png	m2-suit-timer	suit-6-exposed-outside
 navigator-sonar.png	navigator-sonar	sonar-ping-echoes
 spec-sheet.png	m2-spec-sheet	sheet-open
