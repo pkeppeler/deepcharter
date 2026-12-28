@@ -9,9 +9,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,8 +47,7 @@ public final class SpecSheetPopups {
         ServerTickEvents.END_SERVER_TICK.register(
                 server -> server.getPlayerList().getPlayers().forEach(SpecSheetPopups::pollCrafts));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> CRAFTED.clear());
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> CRAFTED.remove(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> CRAFTED.remove(player.getUUID()));
     }
 
     /** The read mark that records that {@code item}'s sheet has been shown, one for each item. */

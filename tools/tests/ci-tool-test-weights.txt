@@ -23,7 +23,7 @@ test_ci_concurrency.py 1
 test_ci_main_pin.py 1
 test_ci_reach.py 10
 test_ci_stalled.py 1
-test_client_disconnect_door.py 2
+test_disconnect_doors.py 2
 test_client_shards.py 9
 test_client_weights.py 1
 test_closing_refs.py 1

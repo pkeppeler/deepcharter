@@ -19,9 +19,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongPredicate;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
@@ -44,7 +44,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Each tick, for every rider of an approach that ready, whose client announced the seam
  * channels and who is in the approach's upper level: a {@link SeamPreparePayload} once per area (again when the centre moves), then the
  * chunks of the area nearest the centre first, until the tick's estimated bytes reach {@link LayerTuning#seamBytesPerTick()}, and at
- * least one. A rider whose approach ends, or who leaves its level, is sent a {@link SeamDiscardPayload}; a disconnect and the server
+ * least one. A rider whose approach ends, or who leaves its level, is sent a {@link SeamDiscardPayload}; a leave and the server
  * stopping drop the state without sending.
  *
  * <p>The state is on the server thread only and holds no level, entity or player: a rider's UUID, a level key, a chunk and the chunks sent.
@@ -162,11 +162,11 @@ public final class SeamSender {
         // A change of level drops the client's chunks; the crossing's own change runs before endCrossing records them.
         ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
                 (player, from, to) -> HELD.remove(player.getUUID()));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            STATE.remove(handler.player.getUUID());
-            RECENT.remove(handler.player.getUUID());
-            HELD.remove(handler.player.getUUID());
-            SWAPPED.remove(handler.player.getUUID());
+        ServerPlayerEvents.LEAVE.register(player -> {
+            STATE.remove(player.getUUID());
+            RECENT.remove(player.getUUID());
+            HELD.remove(player.getUUID());
+            SWAPPED.remove(player.getUUID());
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             STATE.clear();

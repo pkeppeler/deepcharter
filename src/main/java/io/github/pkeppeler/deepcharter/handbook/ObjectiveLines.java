@@ -63,8 +63,7 @@ public final class ObjectiveLines {
                 server.getPlayerList().getPlayers().forEach(player -> send(server, player));
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> SENT.remove(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> SENT.remove(player.getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             SENT.clear();
             digYardRead = false;

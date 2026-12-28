@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,8 +27,10 @@ final class BandCrossing {
     private BandCrossing() {}
 
     static void init() {
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> SEEN.remove(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> SEEN.remove(player.getUUID()));
+        // The next world in this game may hold the same player in the same level, and must not read a crossing from
+        // this.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> SEEN.clear());
         // A respawn in the same level lands at the surface: it is a new sighting, not an ascent from where they died.
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> SEEN.remove(newPlayer.getUUID()));
     }

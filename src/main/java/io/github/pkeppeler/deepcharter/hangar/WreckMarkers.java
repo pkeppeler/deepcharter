@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -50,8 +51,7 @@ public final class WreckMarkers {
             SENT.remove(handler.getPlayer().getUUID());
             changed = true;
         });
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> SENT.remove(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> SENT.remove(player.getUUID()));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (changed || server.getTickCount() % CHECK_TICKS == 0) {
                 changed = false;

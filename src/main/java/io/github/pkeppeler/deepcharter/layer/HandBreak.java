@@ -11,8 +11,9 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -60,7 +61,7 @@ public final class HandBreak {
     /** The action bar line while a hand tool mines rock that slows it; its argument is the slowdown. */
     public static final String SLOWED_KEY = "deepcharter.layer.hand.slowed";
 
-    /** Players the server has told each line, for this session and not saved: it forgets them on disconnect. */
+    /** Players the server has told each line, for this session and not saved: it forgets them as they leave. */
     private static final Set<String> TOLD = ConcurrentHashMap.newKeySet();
 
     /** The slowdown each player's action bar last showed, so it is sent again only when it changes. */
@@ -72,10 +73,15 @@ public final class HandBreak {
         // The client refuses a swing first (HandBreakClient), so no crack starts; this is the server's copy, and the
         // one that says the line for a slowed pick, which the client lets through.
         AttackBlockCallback.EVENT.register(HandBreak::onSwing);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            String prefix = handler.getPlayer().getUUID() + "/";
+        ServerPlayerEvents.LEAVE.register(player -> {
+            String prefix = player.getUUID() + "/";
             TOLD.removeIf(told -> told.startsWith(prefix));
-            LAST_SLOWED.remove(handler.getPlayer().getUUID());
+            LAST_SLOWED.remove(player.getUUID());
+        });
+        // Not everyone aboard at a stop leaves first, and the next world in this game starts a new session.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            TOLD.clear();
+            LAST_SLOWED.clear();
         });
     }
 
