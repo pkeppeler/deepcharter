@@ -48,8 +48,7 @@ final class TransmissionWait {
             return true;
         }
         Entity body = player.getRootVehicle();
-        // entity-query: only what stands against the player, which the client holds; one it does not hold is not on
-        // them
+        // entity-query: only what stands against the player, which the client holds
         boolean clamped = !level.getEntitiesOfClass(
                         Tally.class, body.getBoundingBox().inflate(ON_THEM), Tally::isClamped)
                 .isEmpty();

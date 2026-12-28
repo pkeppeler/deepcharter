@@ -300,8 +300,9 @@ public final class Transmissions {
     /**
      * Sends {@code player} each transmission after their place, in order, but for those filed (#2752), which only move
      * their place. The next one sent after filed ones carries how many, and the last one sent also carries
-     * {@code filed}, how many {@link #fileThenSend} filed before it. The place moves past a transmission only once it is sent, so a
-     * failure sends it again later and loses nothing; a listener that throws is logged and does not stop the rest.
+     * {@code filed}, how many {@link #fileThenSend} filed before it. The place moves past a transmission only once it is
+     * sent, so a failure sends it again later and loses nothing; a listener that throws is logged and does not stop the
+     * rest.
      */
     private static void sendUnsent(
             MinecraftServer server, TransmissionData data, Charter charter, ServerPlayer player, int filed) {
@@ -381,7 +382,7 @@ public final class Transmissions {
                 .orElse(UNKNOWN_DIRECTOR);
     }
 
-    /** The names for {@code [CREW]}: the recipient's first, then the others in roster order. A name not known is left out. */
+    /** The names for {@code [CREW]}: the recipient's first, then in roster order. A name not known is left out. */
     private static List<String> crewNames(MinecraftServer server, Charter charter, ServerPlayer recipient) {
         List<UUID> roster = new ArrayList<>(charter.roster());
         if (roster.remove(recipient.getUUID())) {

@@ -18,8 +18,8 @@ import net.minecraft.util.StringRepresentable;
  * One transmission, as the data file describes it: who sends it, how the signal is framed, what makes it fire, and what
  * else comes with it. The text is not here: it lives in the lang fragment, under {@link #bodyKey()}.
  *
- * @param sender the sender's name, a key under {@code deepcharter.transmission.sender.}; for a relay, the serial of the pod whose
- *               beacon repeats it
+ * @param sender the sender's name, a key under {@code deepcharter.transmission.sender.}; for a relay, the serial of the
+ *               pod whose beacon repeats it
  * @param loop   for a relay, and only for one, how many times it had looped when the colony was settled again: the header's
  *               loop counter starts there and gains one each day of the world ({@link #loopOn})
  * @param end    the closing line, a key under {@code deepcharter.transmission.end.}, where the script gives one of its own in

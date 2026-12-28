@@ -200,9 +200,9 @@ public class TransmissionsTest {
     }
 
     /**
-     * The data file says what the script's trigger lines say: T01 to T33, then the surface arrival, each with its sender, framing, trigger,
-     * bonus tier, and whether it replays (the power-on, which is world-wide). T03 to T05 announced the later repairs
-     * and went with them (#2198).
+     * The data file says what the script's trigger lines say: T01 to T33, then the surface arrival, each with its
+     * sender, framing, trigger, bonus tier, and whether it replays (the power-on, which is world-wide). T03 to T05
+     * announced the later repairs and went with them (#2198).
      */
     @GameTest
     public void theCatalogMatchesTheScriptsTriggerLines(GameTestHelper helper) {
@@ -449,7 +449,7 @@ public class TransmissionsTest {
                 .thenSucceed();
     }
 
-    /** A crew that has passed only the place it is in is not caught up: that place's messages play as it stands there. */
+    /** A crew that has passed only the place it is in is not caught up: its messages play as it stands there. */
     @GameTest
     public void aSinglePlaceIsLeftToPlayAsTheCrewStandsThere(GameTestHelper helper) {
         MinecraftServer server = server(helper);
@@ -580,7 +580,7 @@ public class TransmissionsTest {
         helper.succeed();
     }
 
-    /** The depth of the lowest row of zone {@code zone} of {@code layer}: the deepest point of a crew that has dug it through. */
+    /** The depth of the lowest row of zone {@code zone} of {@code layer}: a crew's deepest point once it is dug through. */
     private static int depthOfZoneFloor(int layer, int zone) {
         CampaignBands.Band band = CampaignBands.layer(layer);
         return LayerTuning.DEFAULT.seaLevel()

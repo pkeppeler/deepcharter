@@ -146,8 +146,8 @@ public final class TransmissionTriggers {
     }
 
     /**
-     * Where a transmission's place is: the depth of its highest row, so that a crew has passed it once its deepest point
-     * is as deep. Empty for one with no place below the surface.
+     * Where a transmission's place is: the depth of its highest row, so that a crew has passed it once its deepest
+     * point is as deep. Empty for one with no place below the surface.
      */
     private static OptionalInt placeDepth(Transmission transmission) {
         return switch (transmission.trigger()) {

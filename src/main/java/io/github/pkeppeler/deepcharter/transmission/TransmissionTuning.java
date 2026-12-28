@@ -8,7 +8,8 @@ package io.github.pkeppeler.deepcharter.transmission;
  *                restoring the Prospector, not a fortune beside the Mole's
  * @param bonusB2 the second tier
  * @param bonusB3 the third tier
- * @param bonusB4 the fourth tier, paid at layer 5: far over the others, since a dive there brings home tens of thousands
+ * @param bonusB4 the fourth tier, paid at layer 5: far over the others, since a dive there brings home tens of
+ *                thousands
  * @param zonePollTicks server ticks between checks of which zone each charter member stands in
  */
 public record TransmissionTuning(long bonusB1, long bonusB2, long bonusB3, long bonusB4, int zonePollTicks) {
