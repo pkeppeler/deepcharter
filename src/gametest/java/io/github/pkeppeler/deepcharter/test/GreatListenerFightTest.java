@@ -10,10 +10,14 @@ import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerTuning;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
+import io.github.pkeppeler.deepcharter.creature.listener.Listener;
+import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
+import io.github.pkeppeler.deepcharter.pod.SonarEvents;
+import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
@@ -535,6 +539,73 @@ public class GreatListenerFightTest {
                         Vec3 step = to.subtract(here).multiply(1, 0, 1);
                         hall.look(
                                 solo, here.add(step.normalize().scale(Math.min(WALK, step.length()))), to.add(0, 1, 0));
+                    }
+                });
+    }
+
+    /** A ping marks the nodes of the legs that stand, and nothing of it while none does. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPingMarksTheNodesThatStand(GameTestHelper helper) {
+        start(
+                helper,
+                6,
+                hall -> {
+                    hall.pod(17, 0, hall.person("ListenerPings", 17, 3));
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    if (hall.ticks == WARNED + 5) {
+                        expect(helper, marks(hall).isEmpty(), "no leg stands: %s", marks(hall));
+                        hall.decoy(15, 15);
+                    }
+                    if (hall.ticks == WARNED + 5 + DOWN + 5) {
+                        List<BlockPos> nodes =
+                                hall.open().stream().map(BlockPos::containing).toList();
+                        expect(helper, nodes.size() >= 3, "its legs are down: %s", nodes);
+                        expect(helper, marks(hall).containsAll(nodes), "%s are marked, not %s", marks(hall), nodes);
+                        hall.succeed();
+                    }
+                });
+    }
+
+    /** What a ping of the hall's pod shows that moved. */
+    private static List<BlockPos> marks(Hall hall) {
+        PodEntity pod = hall.pods.getFirst();
+        List<BlockPos> marks = new ArrayList<>();
+        SonarEvents.COLLECT.invoker().collect(new SonarPing(pod, hall.level, pod.position(), 48, 0), (kind, at) -> {
+            if (kind == SonarKind.MOVED) {
+                marks.add(at);
+            }
+        });
+        return marks;
+    }
+
+    /** One danger at a time: no small Listener wakes in its lair while it is awake, and one does once it is gone. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void noSmallListenerWakesBesideIt(GameTestHelper helper) {
+        List<Listener> small = new ArrayList<>();
+        int asleep = WARNED + 200;
+        start(
+                helper,
+                7,
+                hall -> {
+                    hall.person("ListenerSmall", 0, 0);
+                    small.add(Listeners.stage(hall.level, hall.at(5, 0)));
+                    TestCleanups.onFinish(helper, () -> small.forEach(Listener::discard));
+                    GreatListener.wake(hall.level, hall.lair);
+                    hall.decoy(-12, 0);
+                },
+                hall -> {
+                    Listener listener = small.getFirst();
+                    if (hall.ticks <= asleep) {
+                        expect(helper, listener.phase() == Listener.Phase.STAND, "it wakes beside the Great Listener");
+                    }
+                    if (hall.ticks == asleep) {
+                        GreatListener.forget(hall.level, hall.lair);
+                        hall.decoy(-12, 0);
+                    }
+                    if (hall.ticks > asleep && listener.phase() != Listener.Phase.STAND) {
+                        hall.succeed();
                     }
                 });
     }
