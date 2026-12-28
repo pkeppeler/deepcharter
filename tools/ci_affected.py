@@ -36,7 +36,6 @@ the change and the test), and:
   - a changed container screen or menu runs ScreenLayoutClientTest, and a change to how a pod moves over a hole (PodDrill, PodMovement,
     PodSpan) runs one LaterStart class for each stage (#2735): from layer 4 the lone player's, below it the crew's. The merge's full
     suites walk every one;
-
   - a lang key runs the tests that reach the Java members whose literals name it (the key, a dotted prefix or a dotted tail), plus the
     tests that read the language wholesale; a key that is still in the file and that no Java file names runs both suites whole;
   - a change under src/main or balance/ always runs BalanceModelTest, EconomyBalanceTest and EconomyTest, which hold the game's balance (ADR 0222,
@@ -113,7 +112,6 @@ _PACKAGE_INFO = re.compile(r"/package-info\.java$")
 # Two kinds of change that a test walks without naming what changed (#2735). ScreenLayoutClientTest walks every container screen's slots.
 _CONTAINER = re.compile(r"\bextends\s+(CrtMenuScreen|AbstractContainerScreen|SlottedMenu|AbstractContainerMenu)\b")
 _CONTAINER_TEST = "ScreenLayoutClientTest"
-# How a pod moves over a hole: one later start a stage walks it on a push, and the merge's full suites walk them all.
 _POD_OVER_HOLE = tuple(f"src/main/java/io/github/pkeppeler/deepcharter/pod/{name}.java" for name in ("PodDrill", "PodMovement", "PodSpan"))
 # A later start's class names its stage and crew; Stage.java gives each stage its layer. From layer 4 the lone player's class drives a
 # wide pod onto the mouth and drops it on sprint (LaterStartCases), which finds a fault in the drop that no crew's dive does. Below it
@@ -189,8 +187,10 @@ def later_starts(root: Path, client: list[str]) -> dict[str, str]:
 def walked_tests(changed: list[str], root: Path, client: list[str], texts: Texts) -> dict[str, str]:
     """The simple names of the client tests a change runs by the two rules above, each with why."""
     found: dict[str, str] = {}
-    for path in (p for p in changed if _GAME_CLASS.match(p) and not _same_code(*texts(p))):
+    for path in filter(_GAME_CLASS.match, changed):
         old, new = texts(path)
+        if _same_code(old, new):
+            continue
         if _CONTAINER.search(new or old or ""):
             found[_CONTAINER_TEST] = "a container screen or its menu changed"
         if path in _POD_OVER_HOLE:
@@ -562,7 +562,7 @@ def plan(
         if not whole and (twins := sorted(same_name & simple.keys())):
             log(f"{', '.join(twins)} (same name as a changed class)")
             chosen = sorted(set(chosen) | set(twins))
-        if not whole and suite == "client" and (named := sorted(walked.keys() & simple.keys())):
+        if not whole and (named := sorted(walked.keys() & simple.keys())):
             for why in sorted({walked[n] for n in named}):
                 log(f"{', '.join(n for n in named if walked[n] == why)} ({why})")
             chosen = sorted(set(chosen) | set(named))
