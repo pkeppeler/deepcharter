@@ -14,7 +14,7 @@ First Sounds asks that derivative works be made available to firstsounds.org. Th
 
 The water coming into a pod's cab (`pod/cab_leak`) and the three taps as its air runs low (`pod/air_low`) are original: synthesized by their recipes in [tools/sounds/recipes.py](tools/sounds/recipes.py), with no sample or recording as input, and listed by hash in [tools/sounds/manifest.json](tools/sounds/manifest.json).
 
-The operator's charge launcher firing (`pod/launcher_fire`) is original too, made the same way by its recipe there.
+The operator's charge launcher firing (`pod/launcher_fire`) and the brick press closing (`pod/brick_press`) are original too, made the same way by their recipes there.
 
 ## The crashed lander coming down
 
