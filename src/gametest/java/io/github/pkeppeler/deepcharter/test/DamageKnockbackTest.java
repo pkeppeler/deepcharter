@@ -36,7 +36,7 @@ public class DamageKnockbackTest {
     /** Small, so the person lives: the game's hull loss kills, but knockback is decided by the type, not the amount. */
     private static final float DAMAGE = 1f;
 
-    /** The people stand in rows of this many, {@link #APART} blocks apart, on a floor the size of the empty structure. */
+    /** The people stand in rows of this many, {@link #APART} blocks apart, on a floor as big as the empty structure. */
     private static final int IN_A_ROW = 3;
 
     private static final double APART = 2.5;
