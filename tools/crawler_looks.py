@@ -125,7 +125,7 @@ def shell():
     deck = 30
     tub(m, half, front, back, ROWS)
     body = m.bones[0]
-    roz_lamp(m, 27, 21, 27)
+    roz_lamp(m, -20, 20, -11)
     body.box(-half, SILL, back - 2, half, deck, back, "paint")
     canopy = m.bone("canopy", "body")
     screen(canopy, half, front, deck, (0,))
@@ -175,7 +175,7 @@ def boiler():
     half, front, back, deck = 26, 6, 31, 35
     tub(m, half, front, back, ABREAST)
     body = m.bones[0]
-    roz_lamp(m, 22, 30, 4)
+    roz_lamp(m, -22, 30, 4)
     body.box(-half, SILL, back - 2, half, deck, back, "paint")
     canopy = m.bone("canopy", "body")
     screen(canopy, half, front, deck, (-9, 9))
@@ -253,7 +253,7 @@ def feet():
     deck = 33
     tub(m, half, front, back, ROWS)
     body = m.bones[0]
-    roz_lamp(m, 20, 24, -11)
+    roz_lamp(m, -20, 24, -11)
     body.box(-half, SILL, back - 2, half, deck, back, "paint")
     canopy = m.bone("canopy", "body")
     screen(canopy, half, front, deck, (0,))
