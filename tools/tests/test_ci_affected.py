@@ -285,6 +285,50 @@ class SameNameTest(unittest.TestCase):
         self.assertEqual(1, len(outputs), "\n---\n".join(sorted(outputs)))
 
 
+class WalkedTest(unittest.TestCase):
+    """A test that walks what changed without naming it (#2735)."""
+
+    DRILL = "src/main/java/io/github/pkeppeler/deepcharter/pod/PodDrill.java"
+    BAG = f"{CLIENT}/BagScreen.java"
+    FILES = {
+        DRILL: "public class PodDrill { int cut() { return 1; } }\n",
+        BAG: "public class BagScreen extends CrtMenuScreen<BagMenu> { int rows() { return 1; } }\n",
+        f"{PKG}/LaterStartOneClientTest.java": "public class LaterStartOneClientTest implements FabricClientGameTest { }\n",
+        f"{PKG}/LaterStartTwoClientTest.java": "public class LaterStartTwoClientTest implements FabricClientGameTest { }\n",
+        f"{PKG}/ScreenLayoutClientTest.java": "public class ScreenLayoutClientTest implements FabricClientGameTest { }\n",
+        "gradle/client-test-weights.txt": FILES["gradle/client-test-weights.txt"]
+        + "LaterStartOneClientTest 1\nLaterStartTwoClientTest 1\nScreenLayoutClientTest 1\n",
+    }
+    LATER = ["LaterStartOneClientTest", "LaterStartTwoClientTest"]
+
+    def run_plan(self, path: str, old: str) -> list[str]:
+        return names(plan([path], files=self.FILES, old={path: old}), "client")
+
+    def test_a_pod_move_over_a_hole_runs_every_later_start(self):
+        chosen = self.run_plan(self.DRILL, self.FILES[self.DRILL].replace("1", "2"))
+        self.assertLessEqual(set(self.LATER), set(chosen))
+        self.assertNotIn("ScreenLayoutClientTest", chosen)
+
+    def test_a_container_screen_runs_the_layout_walk(self):
+        chosen = self.run_plan(self.BAG, self.FILES[self.BAG].replace("1", "2"))
+        self.assertIn("ScreenLayoutClientTest", chosen)
+        self.assertFalse(set(self.LATER) & set(chosen))
+
+    def test_comments_alone_run_neither(self):
+        for path in (self.DRILL, self.BAG):
+            with self.subTest(path):
+                chosen = self.run_plan(path, "// was\n" + self.FILES[path])
+                self.assertFalse({"ScreenLayoutClientTest", *self.LATER} & set(chosen))
+
+    def test_the_files_the_rules_name_exist(self):
+        for path in affected._POD_OVER_HOLE:
+            self.assertTrue((REPO / path).is_file(), f"{path}: moved or renamed, so name its new place in _POD_OVER_HOLE")
+        _, client, _ = affected.scanned(REPO)
+        simple = {c.rsplit(".", 1)[-1] for c in client}
+        self.assertIn(affected._CONTAINER_TEST, simple)
+        self.assertTrue([n for n in simple if n.startswith("LaterStart")])
+
+
 class ClientCompileTest(unittest.TestCase):
     """client-compile (#1788, ADR 0128): a change to the Java any client shard compiles misses the build cache in every shard that compiles
     for itself, so those shards take the compile job's output instead; a change that leaves every source set cached does not wait for it."""

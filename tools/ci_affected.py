@@ -33,6 +33,9 @@ the change and the test), and:
 
   - init or registration code, which no test reaches, runs what its changed lines register; if that reaches no test, the tests of its
     package; if there are none, its side's suites whole (main: both, client: the client's);
+  - a changed container screen or menu runs ScreenLayoutClientTest, and a change to how a pod moves over a hole (PodDrill, PodMovement,
+    PodSpan) runs every LaterStart*ClientTest (#2735);
+
   - a lang key runs the tests that reach the Java members whose literals name it (the key, a dotted prefix or a dotted tail), plus the
     tests that read the language wholesale; a key that is still in the file and that no Java file names runs both suites whole;
   - a change under src/main or balance/ always runs BalanceModelTest, EconomyBalanceTest and EconomyTest, which hold the game's balance (ADR 0222,
@@ -106,6 +109,12 @@ _BALANCE_TESTS = ("BalanceModelTest", "EconomyBalanceTest", "EconomyTest")
 _SURVEY = "balance/cave-ore.txt"
 _SURVEY_TEST = "CaveOreSurveyTest"
 _PACKAGE_INFO = re.compile(r"/package-info\.java$")
+# Two kinds of change that a test walks without naming what changed (#2735). ScreenLayoutClientTest walks every container screen's slots.
+_CONTAINER = re.compile(r"\bextends\s+(CrtMenuScreen|AbstractContainerScreen|SlottedMenu|AbstractContainerMenu)\b")
+_CONTAINER_TEST = "ScreenLayoutClientTest"
+# How a pod moves over a hole is what every later start rides on.
+_POD_OVER_HOLE = tuple(f"src/main/java/io/github/pkeppeler/deepcharter/pod/{name}.java" for name in ("PodDrill", "PodMovement", "PodSpan"))
+_LATER_START = "LaterStart*ClientTest"
 # Any other path under src/ is not understood: both suites run whole.
 _SRC = re.compile(r"^src/")
 # A test that reads the language as a whole (every key, every page), which any lang change can affect.
@@ -155,6 +164,18 @@ def same_name_tests(changed: list[str], root: Path, texts: Texts) -> frozenset[s
     games = (p for p in changed if _GAME_CLASS.match(p) and not _PACKAGE_INFO.search(p) and (root / p).is_file())
     stems = (Path(p).stem for p in games if not _same_code(*texts(p)))
     return frozenset(stem + suffix for stem in stems for suffix in _SAME_NAME_SUFFIXES)
+
+
+def walked_tests(changed: list[str], client: list[str], texts: Texts) -> dict[str, str]:
+    """The simple names of the client tests a change runs by the two rules above, each with why."""
+    found: dict[str, str] = {}
+    for path in (p for p in changed if _GAME_CLASS.match(p) and not _same_code(*texts(p))):
+        old, new = texts(path)
+        if _CONTAINER.search(new or old or ""):
+            found[_CONTAINER_TEST] = "a container screen or its menu changed"
+        if path in _POD_OVER_HOLE:
+            found |= {name: "how a pod moves over a hole changed" for name in client if fnmatch.fnmatchcase(name, _LATER_START)}
+    return found
 
 
 class BaseUnreadable(Exception):
@@ -473,6 +494,7 @@ def plan(
         via: dict[str, str] = {}
         reached = graph.reach(selection.seeds, via, tests_only=selection.tests_only - selection.seeds_changed) | selection.extra_tests
         same_name = same_name_tests(changed, root, texts)
+        walked = walked_tests(changed, [c.rsplit(".", 1)[-1] for c in client], texts)
         for path in sorted(reached & graph.leaves):
             chain = [path]
             while chain[-1] in via and len(chain) < 8:
@@ -484,7 +506,7 @@ def plan(
             )
             log(" <- ".join(Path(p).stem for p in chain) + why)
     else:
-        reached, same_name = set(), frozenset()
+        reached, same_name, walked = set(), frozenset(), {}
     reached_names = {Path(p).stem for p in reached}
     if not everything and any(_BALANCE.match(p) and not _PACKAGE_INFO.search(p) for p in changed):
         reached_names.update(_BALANCE_TESTS)
@@ -520,6 +542,10 @@ def plan(
         if not whole and (twins := sorted(same_name & simple.keys())):
             log(f"{', '.join(twins)} (same name as a changed class)")
             chosen = sorted(set(chosen) | set(twins))
+        if not whole and suite == "client" and (named := sorted(walked.keys() & simple.keys())):
+            for why in sorted({walked[n] for n in named}):
+                log(f"{', '.join(n for n in named if walked[n] == why)} ({why})")
+            chosen = sorted(set(chosen) | set(named))
         weight = sum(shards.weight_of(simple[n], weights, default) for n in chosen)
         total = sum(shards.weight_of(c, weights, default) for c in classes)
         if whole or weight >= FULL_FRACTION * total:

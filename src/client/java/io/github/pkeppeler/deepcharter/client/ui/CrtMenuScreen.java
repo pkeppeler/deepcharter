@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelScreen;
 import io.github.pkeppeler.deepcharter.menu.SlotRule;
@@ -7,7 +8,9 @@ import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -31,6 +34,8 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
 
     private final Typewriter.LetterHook hook;
     private Typewriter intro;
+    /** Whether vanilla's slot code gets the press of the button now down: no widget was under it. */
+    private boolean slotPress;
 
     protected CrtMenuScreen(M menu, Inventory inventory, Component title, Component intro, Typewriter.LetterHook hook) {
         super(menu, inventory, title, SlottedMenu.INVENTORY_WIDTH, SlottedMenu.INVENTORY_HEIGHT);
@@ -54,6 +59,8 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
     @Override
     protected void init() {
         super.init();
+        // A press whose release another screen took is over.
+        slotPress = false;
         leftPos = contentLeft();
         topPos = contentTop();
     }
@@ -75,6 +82,35 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
 
     private int contentBottom() {
         return height - (PanelLook.drawn() ? PanelLook.current().content().bottom() : MARGIN);
+    }
+
+    /**
+     * Vanilla takes a release whose press its slot code never saw for a click with the stack on the cursor, which puts
+     * it down or, off the content, throws it. So a release is vanilla's only after a press on no widget. A subclass that
+     * takes a press for something of its own returns without calling this, and is covered too.
+     */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        slotPress = getChildAt(event.x(), event.y()).isEmpty();
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        boolean forSlots = slotPress;
+        slotPress = false;
+        if (forSlots) {
+            return super.mouseReleased(event);
+        }
+        // The widget under the press still hears of its release, as from any screen.
+        if (isDragging() && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            setDragging(false);
+            GuiEventListener focused = getFocused();
+            if (focused != null) {
+                focused.mouseReleased(event);
+            }
+        }
+        return true;
     }
 
     @Override
