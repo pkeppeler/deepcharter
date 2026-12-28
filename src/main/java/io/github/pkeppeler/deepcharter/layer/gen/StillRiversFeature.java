@@ -31,6 +31,7 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.synth.Noise;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The lava rivers of layer 6's Arteries (#2717) and the arteries that join them. Each river winds along the middle of
@@ -79,6 +80,9 @@ public record StillRiversFeature(
     /** Columns from an artery's middle to its chunk's side, so that no neighbour's lining reads its wall. */
     private static final int INSET = 5;
 
+    /** Columns across a chunk and those beside it. */
+    private static final int SPAN = 3 * 16;
+
     public static final MapCodec<StillRiversFeature> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                     Codec.intRange(1, Integer.MAX_VALUE).fieldOf("layer").forGetter(StillRiversFeature::layer),
                     Codec.intRange(1, 8).fieldOf("depth").forGetter(StillRiversFeature::depth),
@@ -108,6 +112,10 @@ public record StillRiversFeature(
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         ChunkAccess chunk = level.getChunk(origin);
+        // The game runs the features of the biomes round a chunk in it too, so old ground beside new gets here.
+        if (Dams.isOld(level, chunk.getPos().x(), chunk.getPos().z(), rivers.getFirst().surface())) {
+            return false;
+        }
         ChunkWrites writes = new ChunkWrites(chunk);
         BlockState rock = LayerBlocks.layerGround(layer).defaultBlockState();
         BlockState lava = Blocks.LAVA.defaultBlockState();
@@ -186,6 +194,9 @@ public record StillRiversFeature(
                 .toList();
         // By chunk, from the one to the north west of home: whether it is ground that no river runs in.
         Boolean[] old = new Boolean[9];
+        // By river and column of those chunks: a river's course does not depend on the row, and asking the noise once
+        // for each of its rows took as long as all the rest of the lining.
+        @Nullable Cell[][] course = new Cell[held.size()][SPAN * SPAN];
         return Optional.of(new Drawn() {
             @Override
             public boolean hasRow(int y) {
@@ -203,6 +214,17 @@ public record StillRiversFeature(
 
             @Override
             public Cell at(int x, int y, int z) {
+                int river = riverOf(y);
+                int column = (x - home.getMinBlockX() + 16) * SPAN + z - home.getMinBlockZ() + 16;
+                Cell cell = course[river][column];
+                if (cell == null) {
+                    cell = isUnder(river, x, z) ? Cell.CLOSED : Cell.LEFT;
+                    course[river][column] = cell;
+                }
+                return cell;
+            }
+
+            private boolean isUnder(int river, int x, int z) {
                 int chunkX = x >> 4;
                 int chunkZ = z >> 4;
                 int index = (chunkX - home.x() + 1) * 3 + chunkZ - home.z() + 1;
@@ -211,14 +233,14 @@ public record StillRiversFeature(
                     known = Dams.isOld(level, chunkX, chunkZ, rivers.getFirst().surface());
                     old[index] = known;
                 }
-                return !known && Math.abs(noise.get(riverOf(y)).get(x, 0, z)) <= hall ? Cell.CLOSED : Cell.LEFT;
+                return !known && Math.abs(noise.get(river).get(x, 0, z)) <= hall;
             }
         });
     }
 
     /**
      * The sides of a chunk where its neighbour is ground from before layer 6: that one has the hall's air, or none, and
-     * no river nor bed (ADR 0285), so a bank of rock ends the river there.
+     * no river nor bed, since {@link #place} refuses it (ADR 0285), so a bank of rock ends the river there.
      */
     private record Dams(boolean west, boolean east, boolean north, boolean south) {
         private static Dams of(WorldGenLevel level, ChunkAccess chunk, int row) {

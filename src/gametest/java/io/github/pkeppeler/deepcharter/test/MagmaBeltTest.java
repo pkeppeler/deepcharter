@@ -37,13 +37,13 @@ public class MagmaBeltTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
     public void checkpointsLavaHasNowhereToFlow(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<ChunkPos> hall = Checkpoint.chunks(CheckpointSites.middle(level).orElseThrow());
+        BlockPos middle = CheckpointSites.middle(level).orElseThrow();
+        List<ChunkPos> hall = Checkpoint.chunks(middle);
         ChunkPos low = hall.getFirst();
         ChunkPos high = hall.getLast();
         List<FarChunks.At> chunks = FarChunks.rect(level, low.x() - 1, low.z() - 1, high.x() + 1, high.z() + 1);
         FarChunks.whenBlocksLoaded(helper, chunks, () -> {
             LayerChain.Band band = TestLayers.band(level, LAYER);
-            int channel = 0;
             for (BlockPos pos : BlockPos.betweenClosed(
                     low.getMinBlockX(),
                     band.minY(),
@@ -52,7 +52,6 @@ public class MagmaBeltTest {
                     band.maxY(),
                     high.getMaxBlockZ())) {
                 if (level.getFluidState(pos).is(Fluids.LAVA)) {
-                    channel += Zones.index(band, pos.getY()) == Checkpoint.ZONE ? 1 : 0;
                     expect(helper, looseFaces(level, pos) == 0, "the lava at %s could flow", pos);
                     expect(
                             helper,
@@ -61,7 +60,10 @@ public class MagmaBeltTest {
                             pos);
                 }
             }
-            expect(helper, channel > 300, "the hall's channel has %s blocks of lava", channel);
+            long channel = BlockPos.betweenClosedStream(middle.offset(-20, -6, 5), middle.offset(-4, -4, 12))
+                    .filter(pos -> level.getFluidState(pos).isSource())
+                    .count();
+            expect(helper, channel == 17 * 3 * 8, "the hall's channel has %s blocks of lava", channel);
             helper.succeed();
         });
     }

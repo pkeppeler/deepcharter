@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -117,6 +118,33 @@ public class DrownedDeepOrderTest {
         helper.succeed();
     }
 
+    /**
+     * Old ground that is decorated beside new: the game runs a river's feature there too, for the biomes of the chunk
+     * beside it, and no river may be drawn, since the new chunk was told of none (ADR 0285).
+     */
+    @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
+    public void oldGroundBesideNewGetsNoRiverInWhateverOrder(GameTestHelper helper) {
+        List<ChunkPos> order = block(RIVERS, WIDE, DEEP);
+        Predicate<ChunkPos> old = pos -> pos.x() < RIVERS.x() + 2;
+        Map<ChunkPos, ChunkAccess> made = expectOneWorld(helper, order, new HashSet<>(), old);
+        int rivers = 0;
+        for (ChunkPos pos : order) {
+            ChunkAccess chunk = Objects.requireNonNull(made.get(pos));
+            for (int row : new int[] {-1383, -1413, -1443}) {
+                for (BlockPos at : BlockPos.betweenClosed(
+                        pos.getMinBlockX(), row, pos.getMinBlockZ(), pos.getMaxBlockX(), row, pos.getMaxBlockZ())) {
+                    if (chunk.getFluidState(at).isSource()
+                            && chunk.getBlockState(at.above()).isAir()) {
+                        rivers++;
+                        expect(helper, !old.test(pos), "a river runs in old ground at %s", at);
+                    }
+                }
+            }
+        }
+        expect(helper, rivers > 0, "no river runs in the new chunks");
+        helper.succeed();
+    }
+
     /** And round Checkpoint's hall, whose shell closes the tubes it cuts. */
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
     public void checkpointIsTheSameInWhateverOrder(GameTestHelper helper) {
@@ -168,10 +196,16 @@ public class DrownedDeepOrderTest {
      */
     private static Map<ChunkPos, ChunkAccess> expectOneWorld(
             GameTestHelper helper, List<ChunkPos> order, Set<Block> seen) {
+        return expectOneWorld(helper, order, seen, pos -> false);
+    }
+
+    /** As {@link #expectOneWorld(GameTestHelper, List, Set)}, with ground from before the layers where {@code old}. */
+    private static Map<ChunkPos, ChunkAccess> expectOneWorld(
+            GameTestHelper helper, List<ChunkPos> order, Set<Block> seen, Predicate<ChunkPos> old) {
         Map<ChunkPos, ChunkAccess> forward =
-                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), FULL), order);
+                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), FULL), order, old);
         Map<ChunkPos, ChunkAccess> backward =
-                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), SAMPLE), order.reversed());
+                decorated(TestLevels.deepcharter(helper.getLevel().getServer(), SAMPLE), order.reversed(), old);
         List<String> differ = new ArrayList<>();
         int compared = 0;
         for (ChunkPos pos : order) {
@@ -283,7 +317,8 @@ public class DrownedDeepOrderTest {
     }
 
     /** The chunks of {@code order} in {@code level}, decorated in that order, with a ring of bare rock round them. */
-    private static Map<ChunkPos, ChunkAccess> decorated(ServerLevel level, List<ChunkPos> order) {
+    private static Map<ChunkPos, ChunkAccess> decorated(
+            ServerLevel level, List<ChunkPos> order, Predicate<ChunkPos> old) {
         Map<ChunkPos, ChunkAccess> chunks = new HashMap<>();
         for (ChunkPos pos : order) {
             for (int x = -1; x <= 1; x++) {
@@ -296,7 +331,7 @@ public class DrownedDeepOrderTest {
                     ChunkAccess chunk =
                             Objects.requireNonNull(level.getChunk(at.x(), at.z(), ChunkStatus.TERRAIN, true));
                     chunks.put(at, chunk);
-                    if (!order.contains(at)) {
+                    if (!order.contains(at) || old.test(at)) {
                         makeOld(level, chunk);
                     }
                 }

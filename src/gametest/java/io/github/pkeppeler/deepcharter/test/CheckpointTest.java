@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import com.mojang.serialization.JsonOps;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
@@ -16,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.server.level.ChunkMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -74,14 +76,26 @@ public class CheckpointTest {
         List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band);
         BlockPos before = CheckpointSites.firstFree(level, band).orElseThrow();
         ChunkPos touched = Checkpoint.chunks(before).getLast();
-        CompoundTag old = new CompoundTag();
-        old.putString("Status", "minecraft:biomes");
-        level.getChunkSource().chunkMap.write(touched, () -> old).join();
+        makeOld(helper, level, touched);
         BlockPos after = CheckpointSites.firstFree(level, band).orElseThrow();
         expect(helper, sites.contains(after), "%s is no site of the seed", after);
         expect(helper, sites.indexOf(after) > sites.indexOf(before), "took %s again, whose ground is old", after);
         expect(helper, !Checkpoint.chunks(after).contains(touched), "the hall at %s lies in old ground", after);
         helper.succeed();
+    }
+
+    /**
+     * Saves a chunk at {@code pos} that is made as far as its biomes, and what was there before once the test ends:
+     * {@code DrownedDeepOrderTest} makes the hall's chunks of the same level.
+     */
+    private static void makeOld(GameTestHelper helper, ServerLevel level, ChunkPos pos) {
+        ChunkMap chunks = level.getChunkSource().chunkMap;
+        Optional<CompoundTag> before = chunks.read(pos).join();
+        TestCleanups.onFinish(
+                helper, () -> chunks.write(pos, () -> before.orElse(null)).join());
+        CompoundTag old = new CompoundTag();
+        old.putString("Status", "minecraft:biomes");
+        chunks.write(pos, () -> old).join();
     }
 
     /** Ground at a settled site is the hall's own from then on: the next start settles on the same place. */
@@ -92,12 +106,7 @@ public class CheckpointTest {
         LayerChain.Band band = TestLayers.band(level, Checkpoint.LAYER);
         WorldData.swap(server).with(CheckpointSites.TYPE, new CheckpointSites()).run(() -> {
             BlockPos first = CheckpointSites.settled(server, level, band).orElseThrow();
-            CompoundTag made = new CompoundTag();
-            made.putString("Status", "minecraft:biomes");
-            level.getChunkSource()
-                    .chunkMap
-                    .write(Checkpoint.chunks(first).getFirst(), () -> made)
-                    .join();
+                    makeOld(helper, level, Checkpoint.chunks(first).getFirst());
             expect(
                     helper,
                     CheckpointSites.firstFree(level, band).filter(first::equals).isEmpty(),
