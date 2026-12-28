@@ -128,13 +128,18 @@ public class FitterSeatScenario extends EvidenceScenario {
             require(mate.startRiding(pod, true, false), "the crewmate should board");
             PodSeats.swap(pod, mate, PodSeat.FITTER);
             PodLining.toggle(mate);
-            lavaBeside(pod);
         });
         ClientWait.until(
                 context,
-                "the pilot's readout saying that the fitter covers lava",
+                "the pilot's readout saying that the fitter is on watch",
                 client -> PodStatusHud.fitterLine(podOf(ClientSession.player(client)))
                         .isPresent());
+        cleanStill(context, "pilot-readout-fitter-watches");
+        onServer(two, (real, mate) -> lavaBeside(podOf(real)));
+        ClientWait.until(
+                context,
+                "the fitter covering lava",
+                client -> PodFitter.of(podOf(ClientSession.player(client))).shown());
         cleanStill(context, "pilot-readout-fitter-covers");
         onServer(two, (real, mate) -> {
             PodEntity pod = podOf(real);
