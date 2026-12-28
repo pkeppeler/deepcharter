@@ -141,6 +141,7 @@ ci-merge-main.test.sh 1
 ci-reuse-compiled.test.sh 1
 ci-shard-main.test.sh 1
 ci-stall-watch.test.sh 15
+ci-tool-tests.test.sh 10
 client-lock.test.sh 46
 client-test-log.test.sh 1
 cost-comment.test.sh 7
