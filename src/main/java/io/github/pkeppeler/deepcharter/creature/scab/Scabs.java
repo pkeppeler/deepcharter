@@ -110,7 +110,7 @@ public final class Scabs {
         return new Heat(cooled, before.lastDrill(), before.nextLook());
     }
 
-    /** Whether {@code pod}'s drill would draw them: in their layer, working, with a player on watch who can be harmed. */
+    /** Whether {@code pod}'s drill would draw them: a working pod in their layer with somebody who can be harmed. */
     private static boolean draws(ServerLevel level, PodEntity pod) {
         Player minding = PodSeats.onWatch(pod);
         return minding != null
