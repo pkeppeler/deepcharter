@@ -277,8 +277,8 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * How far right chat may reach, drawn from {@code left}: in vanilla's place, where vanilla's would end; moved, there
-     * or at the end of the readable width, the further, and on the screen.
+     * How far right chat may reach, drawn from {@code left}: in vanilla's place, where vanilla's would end; moved,
+     * there or at the end of the readable width, the further, and on the screen.
      */
     private static int furthestRight(Minecraft client, int left) {
         double scale = client.options.chatScale().get();

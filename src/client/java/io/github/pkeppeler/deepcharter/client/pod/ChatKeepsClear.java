@@ -121,8 +121,8 @@ public final class ChatKeepsClear {
     }
 
     /**
-     * Rewraps chat to its width now, and leaves it scrolled to the message it had lowest in view: by the message and not
-     * the row, since the newer messages below it take more or fewer rows at another width.
+     * Rewraps chat to its width now, and leaves it scrolled to the message it had lowest in view: by the message and
+     * not the row, since the newer messages below it take more or fewer rows at another width.
      */
     private static void rewrap(ChatComponent chat) {
         ChatComponentAccess access = (ChatComponentAccess) chat;
@@ -140,11 +140,11 @@ public final class ChatKeepsClear {
     }
 
     /**
-     * Right of the panels at the left that share rows with the page chat shows now, {@link CockpitLook#chatGap} clear of
-     * them, its backdrop ending where vanilla's would, or further right where that leaves it under {@link
+     * Right of the panels at the left that share rows with the page chat shows now, {@link CockpitLook#chatGap} clear
+     * of them, its backdrop ending where vanilla's would, or further right where that leaves it under {@link
      * CockpitLook#chatReadable} (or the player's own width, when that is narrower), and never past the screen or the
-     * plate. Where even that width does not fit, the panels give way: chat stays in vanilla's place, clear of the plate,
-     * whose warnings stay whole.
+     * plate. Where even that width does not fit, the panels give way: chat stays in vanilla's place, clear of the
+     * plate, whose warnings stay whole.
      */
     private static Place place(Minecraft client, int guiWidth, int guiHeight) {
         Options options = client.options;

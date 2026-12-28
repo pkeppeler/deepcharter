@@ -63,7 +63,10 @@ public final class HudKeepClear {
         BESIDE_CHAT.add(besideChat);
     }
 
-    /** The boxes chat is moved right of on a GUI {@code guiWidth} x {@code guiHeight} ({@link #register(Source, Source)}). */
+    /**
+     * The boxes chat is moved right of on a GUI {@code guiWidth} x {@code guiHeight} ({@link #register(Source,
+     * Source)}).
+     */
     public static List<Rect> besideChat(Minecraft client, int guiWidth, int guiHeight) {
         List<Rect> rects = new ArrayList<>();
         for (Source source : BESIDE_CHAT) {
