@@ -498,14 +498,18 @@ public final class PodStatusHud {
     }
 
     /**
-     * The line shown, in the lining's colour, while the fitter covers lava (#713), and the bricks of their watch so
-     * far: the pod is not held, so nothing else tells the pilot that the lava beside them is being seen to.
+     * The line shown, in the lining's colour, while the fitter is on lava watch (#713), and the bricks laid on it while
+     * they cover lava: the pod is not held, so nothing else tells the pilot whether the lava beside them is seen to.
      */
     public static Optional<Component> fitterLine(PodEntity pod) {
         PodFitter.State watch = PodFitter.of(pod);
-        return watch.laying()
-                ? Optional.of(Component.translatable("hud.deepcharter.pod.fitter_covers", watch.used()))
-                : Optional.empty();
+        if (watch.by().isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                watch.shown()
+                        ? Component.translatable("hud.deepcharter.pod.fitter_covers", watch.used())
+                        : Component.translatable("hud.deepcharter.pod.fitter_watches"));
     }
 
     /** The line shown, in the lining's colour, while somebody aboard works the brick press (#2508): how far it is. */
@@ -666,6 +670,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
             Map.entry("hud.deepcharter.pod.fitter_covers", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.fitter_watches", Kind.INFO),
             Map.entry("hud.deepcharter.pod.pressing", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot", Kind.INFO),
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),

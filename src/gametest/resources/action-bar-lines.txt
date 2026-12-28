@@ -157,6 +157,7 @@ deepcharter.pod.no_brake  188 | 118
 deepcharter.pod.screen.refusal.gone
 deepcharter.pod.screen.refusal.hold_over  28 | 70 | 43
 deepcharter.pod.screen.refusal.not_yours
+deepcharter.pod.press.unreadable
 deepcharter.pod.seat.at_fitter  @key.keyboard.right.control | @key.keyboard.right.control
 deepcharter.pod.seat.at_launcher  @key.keyboard.right.control
 deepcharter.pod.seat.back_at_controls

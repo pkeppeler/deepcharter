@@ -20,12 +20,15 @@ import net.minecraft.server.level.ServerPlayer;
  * The fitter's watch (#713): from the fourth seat they cover lava with slag brick as the pod meets it, while the pilot
  * drives. The lining key starts and ends it. Each brick takes the time and comes from the stores of a lining by hand
  * ({@link PodLining}), but the pod is not held still, and only the lava and the open cells beside it are covered, never
- * the rest of the ring. The fitter's other work, the brick press, is {@link PodPress}.
+ * the rest of the ring, nor a lid over the pod: it would shut a climbing pod in, as no drill goes up (ADR 0260). The
+ * fitter's other work, the brick press, is {@link PodPress}.
  *
  * <p>Synced and not saved: a pod that is loaded again has nobody on watch.
  */
 public final class PodFitter {
     private static final int VERSION = 1;
+    /** Ticks after the last brick that the watch still reads as covering: a line that goes sooner cannot be read. */
+    private static final int SHOWN_TICKS = 40;
 
     /**
      * The watch.
@@ -33,9 +36,11 @@ public final class PodFitter {
      * @param by     the fitter on watch; empty for no watch
      * @param used   bricks laid on it so far
      * @param laying whether there was lava to cover at the last look: the press is not worked then
+     * @param shown  whether the readouts say that lava is covered: while it is, and {@link #SHOWN_TICKS} after
+     * @param laidAt the pod's tick count as the last brick was laid
      */
-    public record State(Optional<UUID> by, int used, boolean laying) {
-        public static final State NONE = new State(Optional.empty(), 0, false);
+    public record State(Optional<UUID> by, int used, boolean laying, boolean shown, int laidAt) {
+        public static final State NONE = new State(Optional.empty(), 0, false, false, 0);
         public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
                 ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC),
                 State::by,
@@ -43,6 +48,10 @@ public final class PodFitter {
                 State::used,
                 ByteBufCodecs.BOOL,
                 State::laying,
+                ByteBufCodecs.BOOL,
+                State::shown,
+                ByteBufCodecs.VAR_INT,
+                State::laidAt,
                 State::new);
     }
 
@@ -81,13 +90,16 @@ public final class PodFitter {
             fitter.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.no_power"));
             return;
         }
+        if (unreadable(pod, fitter)) {
+            return;
+        }
         if (!PodLining.hasBrick(pod, fitter)) {
             ranDry(pod, fitter);
             return;
         }
         PodSeats.keepFitter(pod, fitter);
         PodLining.modify(pod, PodLining.State::stocked);
-        set(pod, new State(Optional.of(fitter.getUUID()), 0, false));
+        set(pod, new State(Optional.of(fitter.getUUID()), 0, false, false, 0));
         fitter.sendOverlayMessage(
                 Component.translatable("deepcharter.pod.lining.watch", Component.keybind("key.deepcharter.line_slab")));
     }
@@ -115,11 +127,19 @@ public final class PodFitter {
 
     /** Lays the next brick over the lava in reach, if there is any. */
     private static void look(PodEntity pod, ServerPlayer fitter, State state) {
-        List<PodLining.Cell> cells = PodLining.plan(pod, false);
+        // Never the lid: lava from above is climbed out of, or lined against at rest by the pilot.
+        List<PodLining.Cell> cells = PodLining.plan(pod, false).stream()
+                .filter(cell -> cell.part() != PodLining.Part.LID)
+                .toList();
         if (cells.isEmpty()) {
-            if (state.laying()) {
-                set(pod, new State(state.by(), state.used(), false));
+            boolean shown = state.shown() && pod.tickCount - state.laidAt() < SHOWN_TICKS;
+            if (state.laying() || state.shown() != shown) {
+                set(pod, new State(state.by(), state.used(), false, shown, state.laidAt()));
             }
+            return;
+        }
+        if (unreadable(pod, fitter)) {
+            end(pod);
             return;
         }
         if (!PodLining.hasBrick(pod, fitter)) {
@@ -133,10 +153,17 @@ public final class PodFitter {
             PodLining.takeCarried(fitter.getInventory());
         }
         PodLining.place(pod, cells.getFirst().pos());
-        int used = state.used() + 1;
-        set(pod, new State(state.by(), used, true));
-        fitter.sendOverlayMessage(Component.translatable(
-                "deepcharter.pod.lining.progress", used, PodLining.available(pod, fitter, PodLining.of(pod))));
+        // The panel counts the bricks. A line of its own here would wipe the one that says why a batch just ended.
+        set(pod, new State(state.by(), state.used() + 1, true, true, pod.tickCount));
+    }
+
+    /** Whether the pod's stores cannot be read, which {@code fitter} is told: they would read as no brick. */
+    private static boolean unreadable(PodEntity pod, ServerPlayer fitter) {
+        if (PodLining.readable(pod).isPresent()) {
+            return false;
+        }
+        fitter.sendOverlayMessage(Component.translatable("deepcharter.pod.press.unreadable"));
+        return true;
     }
 
     private static void ranDry(PodEntity pod, ServerPlayer fitter) {

@@ -21,12 +21,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The fitter's panel (#713), at the left of the screen and drawn only for the player in the fitter's seat: the brick in
- * the rack and their pack, the hopper's spoil, whether they cover lava, press brick or have none, and what to press.
+ * the rack and their pack, the hopper's spoil, whether they cover lava, press brick or have none, and the seat's two keys.
  * It stands where the operator's panel does, a seat the same rider cannot hold at once, and wears the same look. It is
  * as wide as the widest line it can show, so it never changes size.
  */
@@ -72,12 +74,12 @@ public final class FitterHud {
         }
         PodFitter.State watch = PodFitter.of(pod);
         if (watch.by().isPresent()) {
-            return watch.laying() ? Work.COVERING : Work.WATCHING;
+            return watch.shown() ? Work.COVERING : Work.WATCHING;
         }
         return PodLining.of(pod).bricks() + packed == 0 ? Work.DRY : Work.IDLE;
     }
 
-    /** The panel's four lines: the brick, the spoil, what the fitter is at and what to press. */
+    /** The panel's five lines: the brick, the spoil, what the fitter is at and the keys for the lava and the press. */
     private static List<Component> lines(PodEntity pod, LocalPlayer player, Work work, int packed) {
         PodLining.State stores = PodLining.of(pod);
         PodPress.State batch = PodPress.of(pod);
@@ -91,12 +93,10 @@ public final class FitterHud {
                     case DRY -> line("dry");
                     case IDLE -> line("idle");
                 },
-                switch (work) {
-                    case PRESSING -> PodFitter.of(pod).by().isPresent() ? line("watch_on") : line("watch_off");
-                    case COVERING, WATCHING -> line("stop", LINE);
-                    case DRY -> brickFix(pod, player);
-                    case IDLE -> line("cover", LINE);
-                });
+                work == Work.DRY
+                        ? brickFix(pod, player)
+                        : line(PodFitter.of(pod).by().isPresent() ? "stop" : "cover", LINE),
+                line("press", INVENTORY));
     }
 
     /** Where brick comes from: the press now, the press once there is spoil, or the pack of a pod with no press. */
@@ -104,7 +104,7 @@ public final class FitterHud {
         if (!PodPress.fitted(pod) || !PodLining.hasHopper(pod)) {
             return line("dry_carry");
         }
-        return PodPress.makes(pod, player.getInventory()) > 0 ? line("press", INVENTORY) : line("dry_dig");
+        return PodPress.makes(pod, player.getInventory()) > 0 ? line("dry_press") : line("dry_dig");
     }
 
     private static Component line(String key, Object... args) {
@@ -135,20 +135,39 @@ public final class FitterHud {
                 line("cover", LINE),
                 line("press", INVENTORY)));
         for (String key : List.of(
-                "no_hopper", "covering", "watching", "dry", "idle", "watch_on", "watch_off", "dry_carry", "dry_dig")) {
+                "no_hopper", "covering", "watching", "dry", "idle", "dry_press", "dry_carry", "dry_dig")) {
             lines.add(line(key));
         }
         return lines;
     }
 
+    /** The width of the widest line, for the font, the language and the names of the keys it was measured with. */
+    private record Measured(Font font, Language language, String keys, int widest) {}
+
+    private static @Nullable Measured measured;
+
+    /** Measured again only when something it hangs on changes: the panel asks twice a frame. */
+    private static int widest(Font font) {
+        String keys = LINE.getString() + "\n" + INVENTORY.getString();
+        Measured last = measured;
+        if (last == null
+                || last.font() != font
+                || last.language() != Language.getInstance()
+                || !last.keys().equals(keys)) {
+            int widest = everyLine().stream().mapToInt(font::width).max().orElse(0);
+            last = new Measured(font, Language.getInstance(), keys, widest);
+            measured = last;
+        }
+        return last.widest();
+    }
+
     /** Where the panel sits on a GUI {@code guiHeight} high. Drawing and keeping clear both start here. */
     public record Layout(int left, int top, int width, int height) {
-        private static final int LINES = 4;
+        private static final int LINES = 5;
 
         public static Layout of(Font font, SonarLook look, int guiHeight) {
-            int widest = everyLine().stream().mapToInt(font::width).max().orElse(0);
             int height = 2 * PAD + LINES * font.lineHeight;
-            return new Layout(look.margin(), (guiHeight - height) / 2, widest + 2 * PAD, height);
+            return new Layout(look.margin(), (guiHeight - height) / 2, widest(font) + 2 * PAD, height);
         }
 
         /** The box of everything the panel draws: its frame, and the title over it. */
@@ -181,7 +200,7 @@ public final class FitterHud {
             case PRESSING, WATCHING -> look.titleColor();
             case IDLE -> look.hintColor();
         };
-        int[] colours = {look.titleColor(), look.titleColor(), status, look.hintColor()};
+        int[] colours = {look.titleColor(), look.titleColor(), status, look.hintColor(), look.hintColor()};
         List<Component> lines = lines(pod, player, work, packed);
         for (int i = 0; i < lines.size(); i++) {
             graphics.text(font, lines.get(i), left + PAD, top + PAD + i * font.lineHeight, colours[i]);

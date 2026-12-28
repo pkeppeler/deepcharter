@@ -52,7 +52,7 @@ public enum PodSeat {
     /**
      * True for a seat a rider can choose, whatever their place in the boarding order: the operator's and the fitter's.
      */
-    boolean isStation() {
+    boolean isWorkSeat() {
         return this == OPERATOR || this == FITTER;
     }
 

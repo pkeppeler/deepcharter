@@ -1138,9 +1138,9 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /** The rider's press: they move and the screen closes on the seat's own view, or they are told why not. */
-    private static void swapSeat(PodEntity pod, ServerPlayer rider, PodSeat station) {
+    private static void swapSeat(PodEntity pod, ServerPlayer rider, PodSeat workSeat) {
         PodSeats.Swap swap = rider.getVehicle() == pod && mayOpen(rider, pod)
-                ? PodSeats.swap(pod, rider, station)
+                ? PodSeats.swap(pod, rider, workSeat)
                 : PodSeats.Swap.NONE;
         if (swap.moves()) {
             rider.closeContainer();
@@ -1149,10 +1149,8 @@ public final class PodMenu extends SlottedMenu {
             rider.sendOverlayMessage(
                     Component.translatable("deepcharter.pod.seat.at_launcher", Component.keybind("key.inventory")));
         } else if (swap == PodSeats.Swap.TO_FITTER) {
-            rider.sendOverlayMessage(Component.translatable(
-                    "deepcharter.pod.seat.at_fitter",
-                    Component.keybind("key.deepcharter.line_slab"),
-                    Component.keybind("key.inventory")));
+            // action-bar: deepcharter.pod.seat.at_fitter
+            rider.sendOverlayMessage(PodSeats.fitterLine());
         } else {
             // action-bar: deepcharter.pod.seat.not_at_rest deepcharter.pod.seat.taken deepcharter.pod.seat.full
             // action-bar: deepcharter.pod.seat.fitter_taken deepcharter.pod.seat.front_taken

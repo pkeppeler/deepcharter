@@ -949,7 +949,7 @@ public class UndertowTest {
                 pool -> {
                     ServerPlayer operator = crew[1].player();
                     if (pool.ticks() == 5) {
-                        PodSeats.Swap swap = PodSeats.swap(pod[0], operator);
+                        PodSeats.Swap swap = PodSeats.swap(pod[0], operator, PodSeat.OPERATOR);
                         expect(helper, PodSeat.isOperator(pod[0], operator), "they take the launcher, got %s", swap);
                     }
                     expect(helper, pool.ticks() < LONGEST, "a shot should have been a blow by now");

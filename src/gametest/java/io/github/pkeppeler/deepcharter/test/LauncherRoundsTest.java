@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -83,7 +84,7 @@ public class LauncherRoundsTest {
         expect(helper, operator.startRiding(pod), "the person could not board the Badger");
         expect(
                 helper,
-                PodSeats.swap(pod, operator) == PodSeats.Swap.TO_LAUNCHER,
+                PodSeats.swap(pod, operator, PodSeat.OPERATOR) == PodSeats.Swap.TO_LAUNCHER,
                 "a lone pilot at rest takes the launcher");
         pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         expect(helper, !pod.cargo().entries().isEmpty(), "the bay takes an ore");
@@ -755,7 +756,7 @@ public class LauncherRoundsTest {
                     expect(helper, operator.startRiding(pod[0]), "the operator could not board");
                     expect(
                             helper,
-                            PodSeats.swap(pod[0], operator) == PodSeats.Swap.TO_LAUNCHER,
+                            PodSeats.swap(pod[0], operator, PodSeat.OPERATOR) == PodSeats.Swap.TO_LAUNCHER,
                             "the second takes the launcher");
                 },
                 room -> {

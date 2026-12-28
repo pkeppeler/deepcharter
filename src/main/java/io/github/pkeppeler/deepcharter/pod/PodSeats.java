@@ -48,7 +48,7 @@ import org.jspecify.annotations.Nullable;
  * next seat after the listed ones, so nobody is without a role for a tick. The pilot's seat counts only when its rider is a player, as the
  * server's {@code getControllingPassenger} does; the list carries that flag for the riders the client has not loaded.
  *
- * <p>A rider may take a station (the operator's seat, or the fitter's) of a chassis that has one while it is free, and
+ * <p>A rider may take a work seat (the operator's seat, or the fitter's) of a chassis that has one while it is free, and
  * give it up again ({@link #swap}, ADR 0260): the others then hold the seats left in their order, so a pilot who goes
  * to the launcher hands the controls to the navigator, or, alone in a pod at rest, leaves them free. Free controls last
  * only while the pod rests: once it falls with nobody at them, the first in order is back at them on that tick.
@@ -65,7 +65,7 @@ public final class PodSeats {
      * @param riders        the UUIDs of the pod's riders in seat order, but for those in {@code chosen}: boarding order
      *                      until one swaps seats
      * @param pilotIsPlayer whether the pilot's seat is held by a player, who is the only kind that pilots
-     * @param chosen        who took a station by choice, by the station, wherever they stand in {@code riders}
+     * @param chosen        who took a work seat by choice, by the work seat, wherever they stand in {@code riders}
      * @param swapped       whether {@code riders} is no longer the order the pod's passengers are in
      */
     public record State(List<UUID> riders, boolean pilotIsPlayer, Map<PodSeat, UUID> chosen, boolean swapped) {
@@ -106,6 +106,10 @@ public final class PodSeats {
             .map(time -> Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/nobody_flies_" + time))
             .toList();
 
+    /** The read mark of the line that says what the fitter does, for one who came by the seat with no press. */
+    private static final Identifier FITTER_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/fitter_seat");
+
     private PodSeats() {}
 
     public static void init() {
@@ -113,7 +117,7 @@ public final class PodSeats {
     }
 
     /**
-     * The riders' UUIDs in seat order, who chose a station still among them. On a client this is the server's synced
+     * The riders' UUIDs in seat order, who chose a work seat still among them. On a client this is the server's synced
      * assignment, less any listed rider it saw get off (#1927), then the visible riders it has not reached yet; on the
      * server it is the pod's passengers, which the assignment is written from, until a rider swaps seats: from then it
      * is the assignment's order, less who got off and then who boarded since.
@@ -156,9 +160,9 @@ public final class PodSeats {
     static Optional<PodSeat> seat(PodEntity pod, UUID rider) {
         List<UUID> order = order(pod);
         Map<PodSeat, UUID> chosen = chosen(pod, order);
-        for (Map.Entry<PodSeat, UUID> station : chosen.entrySet()) {
-            if (station.getValue().equals(rider)) {
-                return Optional.of(station.getKey());
+        for (Map.Entry<PodSeat, UUID> workSeat : chosen.entrySet()) {
+            if (workSeat.getValue().equals(rider)) {
+                return Optional.of(workSeat.getKey());
             }
         }
         // A rider past the last role, on a chassis with more seats than roles, holds none rather than the last one's.
@@ -174,12 +178,12 @@ public final class PodSeats {
                         .findFirst();
     }
 
-    /** The riders of {@code order} who took a station by choice. */
+    /** The riders of {@code order} who took a work seat by choice. */
     private static Map<PodSeat, UUID> chosen(PodEntity pod, List<UUID> order) {
         Map<PodSeat, UUID> chosen = new EnumMap<>(PodSeat.class);
-        synced(pod).chosen().forEach((station, rider) -> {
+        synced(pod).chosen().forEach((workSeat, rider) -> {
             if (order.contains(rider)) {
-                chosen.put(station, rider);
+                chosen.put(workSeat, rider);
             }
         });
         return chosen;
@@ -191,7 +195,7 @@ public final class PodSeats {
     }
 
     /**
-     * The passenger in the pilot's seat, of any kind, or null: no rider, none but at the stations, or, on a client, a
+     * The passenger in the pilot's seat, of any kind, or null: no rider, none but at the work seats, or, on a client, a
      * pilot it has not loaded.
      */
     static @Nullable Entity atTheControls(PodEntity pod) {
@@ -213,7 +217,7 @@ public final class PodSeats {
 
     /**
      * The player who minds the pod: its pilot, or, with nobody at the controls, the first in order, who sits at a
-     * station. The gauges, the alarms and every line about the hull are theirs, so a lone operator is not blind to
+     * work seat. The gauges, the alarms and every line about the hull are theirs, so a lone operator is not blind to
      * their own pod (#923). Null with neither; on a client, null too for a pilot it has not loaded.
      */
     public static @Nullable Player onWatch(PodEntity pod) {
@@ -229,15 +233,15 @@ public final class PodSeats {
                         .orElse(null);
     }
 
-    /** What a rider's press of a station's button does now, or why it is refused. */
+    /** What a rider's press of a work seat's button does now, or why it is refused. */
     public enum Swap {
         /** To the operator's seat, free. */
         TO_LAUNCHER,
         /** To the fitter's seat, free. */
         TO_FITTER,
-        /** From a station to the controls, which nobody holds. */
+        /** From a work seat to the controls, which nobody holds. */
         TO_CONTROLS,
-        /** From a station to the navigator's seat, as someone pilots. */
+        /** From a work seat to the navigator's seat, as someone pilots. */
         TO_NAVIGATOR,
         /** The rider pilots a pod that is not at rest, with no one to take the controls: it would fall. */
         NOT_AT_REST,
@@ -245,11 +249,11 @@ public final class PodSeats {
         TAKEN,
         /** Another rider holds the fitter's seat. */
         FITTER_TAKEN,
-        /** The rider is at a station and every other seat is held. */
+        /** The rider is at a work seat and every other seat is held. */
         FULL,
-        /** The rider is at a station and the pilot's and the navigator's seats are held, but not the other station. */
+        /** The rider is at a work seat and the pilot's and the navigator's seats are held, but not the other work seat. */
         FRONT_TAKEN,
-        /** The chassis has no such station, or the player rides elsewhere. */
+        /** The chassis has no such work seat, or the player rides elsewhere. */
         NONE;
 
         /** Whether a press moves the rider. */
@@ -270,32 +274,32 @@ public final class PodSeats {
         }
     }
 
-    /** {@link #offer(PodEntity, Entity, PodSeat)} of the operator's seat, which most pods with a station have alone. */
+    /** {@link #offer(PodEntity, Entity, PodSeat)} of the operator's seat, which most pods with a work seat have alone. */
     public static Swap offer(PodEntity pod, Entity rider) {
         return offer(pod, rider, PodSeat.OPERATOR);
     }
 
     /**
-     * What {@code rider} would do by a press for {@code station} in {@code pod} now: go to it, or, sitting there, leave
+     * What {@code rider} would do by a press for {@code workSeat} in {@code pod} now: go to it, or, sitting there, leave
      * it. The same on both sides.
      */
-    public static Swap offer(PodEntity pod, Entity rider, PodSeat station) {
+    public static Swap offer(PodEntity pod, Entity rider, PodSeat workSeat) {
         Optional<PodSeat> held = PodSeat.find(pod, rider);
-        if (held.isEmpty() || !station.isOn(pod.chassis())) {
+        if (held.isEmpty() || !workSeat.isOn(pod.chassis())) {
             return Swap.NONE;
         }
         List<UUID> others = order(pod).stream()
                 .filter(other -> !other.equals(rider.getUUID()))
                 .toList();
-        if (held.get() == station) {
+        if (held.get() == workSeat) {
             return switch (inFront(pod, others).size()) {
                 case 0 -> Swap.TO_CONTROLS;
                 case 1 -> Swap.TO_NAVIGATOR;
                 default -> others.size() + 1 < pod.chassis().seats() ? Swap.FRONT_TAKEN : Swap.FULL;
             };
         }
-        boolean launcher = station == PodSeat.OPERATOR;
-        if (others.stream().anyMatch(other -> seat(pod, other).equals(Optional.of(station)))) {
+        boolean launcher = workSeat == PodSeat.OPERATOR;
+        if (others.stream().anyMatch(other -> seat(pod, other).equals(Optional.of(workSeat)))) {
             return launcher ? Swap.TAKEN : Swap.FITTER_TAKEN;
         }
         if (held.get() == PodSeat.PILOT && !pod.onGround() && !hasRelief(pod, others)) {
@@ -304,10 +308,10 @@ public final class PodSeats {
         return launcher ? Swap.TO_LAUNCHER : Swap.TO_FITTER;
     }
 
-    /** The riders of {@code order} who sit at no station, by choice or by their place in the order. */
+    /** The riders of {@code order} who sit at no work seat, by choice or by their place in the order. */
     private static List<UUID> inFront(PodEntity pod, List<UUID> order) {
         return order.stream()
-                .filter(rider -> seat(pod, rider).filter(PodSeat::isStation).isEmpty())
+                .filter(rider -> seat(pod, rider).filter(PodSeat::isWorkSeat).isEmpty())
                 .toList();
     }
 
@@ -321,31 +325,26 @@ public final class PodSeats {
                 && passenger(pod, next.get()).map(Player.class::isInstance).orElse(true);
     }
 
-    /** {@link #swap(PodEntity, ServerPlayer, PodSeat)} for the operator's seat. */
-    public static Swap swap(PodEntity pod, ServerPlayer rider) {
-        return swap(pod, rider, PodSeat.OPERATOR);
-    }
-
     /**
      * Server only: moves {@code rider} as {@link #offer} says, and returns it: a refusal moves nobody. Who holds a
-     * station keeps it, by choice from now on: a swap moves the rider, and whoever takes the controls from them, alone.
+     * work seat keeps it, by choice from now on: a swap moves the rider, and whoever takes the controls from them, alone.
      */
-    public static Swap swap(PodEntity pod, ServerPlayer rider, PodSeat station) {
+    public static Swap swap(PodEntity pod, ServerPlayer rider, PodSeat workSeat) {
         // Unreadable (never on a server's own unsaved value): nothing is written over it, and nobody moves.
-        Swap offer = Versioned.readable(pod, STATE).isPresent() ? offer(pod, rider, station) : Swap.NONE;
+        Swap offer = Versioned.readable(pod, STATE).isPresent() ? offer(pod, rider, workSeat) : Swap.NONE;
         if (!offer.moves()) {
             return offer;
         }
-        // Last in the order: who comes back from a station takes no one's seat.
+        // Last in the order: who comes back from a work seat takes no one's seat.
         List<UUID> order = new ArrayList<>(order(pod));
         order.remove(rider.getUUID());
         Map<PodSeat, UUID> chosen = new EnumMap<>(PodSeat.class);
         for (UUID other : order) {
-            seat(pod, other).filter(PodSeat::isStation).ifPresent(held -> chosen.put(held, other));
+            seat(pod, other).filter(PodSeat::isWorkSeat).ifPresent(held -> chosen.put(held, other));
         }
         order.add(rider.getUUID());
         if (offer == Swap.TO_LAUNCHER || offer == Swap.TO_FITTER) {
-            chosen.put(station, rider.getUUID());
+            chosen.put(workSeat, rider.getUUID());
         }
         Optional<UUID> before = pilot(pod);
         pod.setAttached(STATE, Versioned.of(new State(order, false, chosen, true)));
@@ -409,7 +408,7 @@ public final class PodSeats {
         State state = synced(pod);
         Optional<UUID> before = crew(state.riders(), state.chosen()).stream().findFirst();
         Optional<UUID> mover = Optional.empty();
-        // With nobody at the controls, who minds the pod sits at a station.
+        // With nobody at the controls, who minds the pod sits at a work seat.
         if (!state.chosen().isEmpty()
                 && !pod.onGround()
                 && atTheControls(pod) == null
@@ -426,14 +425,17 @@ public final class PodSeats {
         if (!state.riders().isEmpty()) {
             tellNewPilot(pod, before, mover);
         }
-        // A pilot who left for a station by their own press wrote that at once, and is in no earlier list as one.
+        if (PodSeat.FITTER.isOn(pod.chassis())) {
+            tellNewFitter(pod);
+        }
+        // A pilot who left for a work seat by their own press wrote that at once, and is in no earlier list as one.
         if (before.isPresent() && atTheControls(pod) == null) {
             tellNobodyFlies(pod);
         }
     }
 
     /**
-     * The pilot got off, and everyone left sits at a station: each is told how to take the controls, the first few
+     * The pilot got off, and everyone left sits at a work seat: each is told how to take the controls, the first few
      * times it happens to them. A pilot hops out at nearly every stop, so after that the seat button says it alone.
      */
     private static void tellNobodyFlies(PodEntity pod) {
@@ -453,9 +455,34 @@ public final class PodSeats {
         }
     }
 
+    /** Tells the fitter by boarding order what the seat does, once in a world: one who chose it was told at the press. */
+    private static void tellNewFitter(PodEntity pod) {
+        if (synced(pod).chosen().containsKey(PodSeat.FITTER)) {
+            return;
+        }
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer player
+                    && PodSeat.isFitter(pod, player)
+                    && ReadMarks.isReadable(player)
+                    && !ReadMarks.isRead(player, FITTER_MARK)) {
+                ReadMarks.mark(player, FITTER_MARK);
+                // action-bar: deepcharter.pod.seat.at_fitter
+                player.sendOverlayMessage(fitterLine());
+            }
+        }
+    }
+
+    /** What the fitter's seat does, and the keys for it. */
+    static Component fitterLine() {
+        return Component.translatable(
+                "deepcharter.pod.seat.at_fitter",
+                Component.keybind("key.deepcharter.line_slab"),
+                Component.keybind("key.inventory"));
+    }
+
     /**
      * Tells a player who has become the pilot since {@code before} held the controls, but for {@code mover}, who did it
-     * by their own press, and tells those at the stations who flies now.
+     * by their own press, and tells those at the work seats who flies now.
      */
     private static void tellNewPilot(PodEntity pod, Optional<UUID> before, Optional<UUID> mover) {
         if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)
@@ -467,7 +494,7 @@ public final class PodSeats {
         SoundPackets.playTo(pilot, DeepSound.UI_CONFIRM);
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer other
-                    && PodSeat.find(pod, other).filter(PodSeat::isStation).isPresent()) {
+                    && PodSeat.find(pod, other).filter(PodSeat::isWorkSeat).isPresent()) {
                 other.sendOverlayMessage(Component.translatable("deepcharter.pod.seat.theirs", pilot.getName()));
             }
         }

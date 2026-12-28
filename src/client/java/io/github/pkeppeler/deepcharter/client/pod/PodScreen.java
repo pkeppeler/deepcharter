@@ -178,7 +178,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private @Nullable CrtButton next;
     private @Nullable CrtButton partsTab;
     private @Nullable CrtButton cargoTab;
-    /** To each station, or from it (#923, #713): shown aboard a pod that has it. */
+    /** To each work seat, or from it (#923, #713): shown aboard a pod that has it. */
     private final Map<PodSeat, CrtButton> seats = new EnumMap<>(PodSeat.class);
     /** What the server said a click moved, until the next click or view. */
     private @Nullable Component note;
@@ -410,7 +410,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         // Wide: at the end of the title's line, over the hold. Narrow: in the column by the pack, over the tabs.
         tipped.clear();
         seats.put(PodSeat.OPERATOR, addSeat(right - SEAT_WIDTH, PodMenu.SWAP_SEAT));
-        seats.put(PodSeat.FITTER, addSeat(right - 2 * SEAT_WIDTH - 2, PodMenu.SWAP_FITTER));
+        seats.put(PodSeat.FITTER, addSeat(right - SEAT_WIDTH, PodMenu.SWAP_FITTER));
         // Right of the rack's slots in either layout, where the bricks go.
         int pressX = (narrow ? PodMenu.FUEL_X : PodMenu.RACK_X) + PodMenu.RACK_ROOM * SLOT + PRESS_GAP;
         press = addRenderableWidget(new CrtButton(
@@ -482,32 +482,36 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 button -> turn(press)));
     }
 
-    /** What the button of {@code station} would do: nothing on foot, or in a pod with no such seat. */
-    private PodSeats.Swap seatOffer(PodSeat station) {
+    /** What the button of {@code workSeat} would do: nothing on foot, or in a pod with no such seat. */
+    private PodSeats.Swap seatOffer(PodSeat workSeat) {
         LocalPlayer player = minecraft.player;
         return menu.seated() && player != null
-                ? menu.pod().map(pod -> PodSeats.offer(pod, player, station)).orElse(PodSeats.Swap.NONE)
+                ? menu.pod().map(pod -> PodSeats.offer(pod, player, workSeat)).orElse(PodSeats.Swap.NONE)
                 : PodSeats.Swap.NONE;
     }
 
     private void showSeats() {
         seats.forEach(this::showSeat);
+        // The launcher's is first in either layout, and by itself where it always was.
+        CrtButton launcher = button(PodSeat.OPERATOR);
+        CrtButton fitter = button(PodSeat.FITTER);
         if (narrow) {
-            boolean both = button(PodSeat.FITTER).visible;
-            button(PodSeat.OPERATOR).setY(topPos + (both ? FIRST_SEAT_Y : SEAT_Y));
-            button(PodSeat.FITTER).setY(topPos + SECOND_SEAT_Y);
+            launcher.setY(topPos + (fitter.visible ? FIRST_SEAT_Y : SEAT_Y));
+            fitter.setY(topPos + SECOND_SEAT_Y);
+        } else {
+            launcher.setX(fitter.getX() - (fitter.visible ? SEAT_WIDTH + 2 : 0));
         }
     }
 
-    private CrtButton button(PodSeat station) {
-        return Objects.requireNonNull(seats.get(station), "<built by init()>");
+    private CrtButton button(PodSeat workSeat) {
+        return Objects.requireNonNull(seats.get(work seat), "<built by init()>");
     }
 
-    private void showSeat(PodSeat station, CrtButton button) {
-        PodSeats.Swap offer = seatOffer(station);
+    private void showSeat(PodSeat workSeat, CrtButton button) {
+        PodSeats.Swap offer = seatOffer(workSeat);
         button.visible = offer != PodSeats.Swap.NONE;
         button.active = offer.moves();
-        boolean launcher = station == PodSeat.OPERATOR;
+        boolean launcher = workSeat == PodSeat.OPERATOR;
         button.setMessage(Component.translatable(
                 switch (offer) {
                     case TO_LAUNCHER, TO_FITTER, NOT_AT_REST, TAKEN, FITTER_TAKEN, NONE ->
@@ -515,7 +519,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                     case TO_CONTROLS, FULL, FRONT_TAKEN -> "screen.deepcharter.pod.seat_controls";
                     case TO_NAVIGATOR -> "screen.deepcharter.pod.seat_navigator";
                 }));
-        if (tipped.put(station, offer) != offer) {
+        if (tipped.put(workSeat, offer) != offer) {
             String tip = launcher ? "screen.deepcharter.pod.seat_tip" : "screen.deepcharter.pod.seat_tip_fitter";
             button.setTooltip(Tooltip.create(offer.line().orElseGet(() -> Component.translatable(tip))));
         }

@@ -3,9 +3,11 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.FitterHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.client.pod.SlagSlotHud;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -27,6 +29,8 @@ import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -34,6 +38,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -46,7 +52,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
     private static final int[][] WINDOWS = {{854, 480}, {640, 480}};
 
     private static final int GUI_SCALE = 2;
-    private static final String FITTER = "FITTER'S SEAT";
+    private static final String FITTER = "TAKE PRESS";
     private static final String CONTROLS = "TAKE CONTROLS";
 
     @Override
@@ -68,11 +74,13 @@ public class FitterSeatClientTest implements FabricClientGameTest {
                     context.getInput().resizeWindow(window[0], window[1]);
                     context.waitTicks(2); // tick-wait: the GUI takes the new window size on the next frame
                     takeAndLeaveTheSeat(context, window[0]);
+                    aStackOnTheCursorComesBack(context, singleplayer);
                 }
             } finally {
                 context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
             }
             context.waitTicks(2); // tick-wait: the GUI takes the new window size on the next frame
+            theRackShowsNoKeyWhileAnotherIsOnWatch(context);
             theWatchAndThePress(context, singleplayer, id);
         }
     }
@@ -137,8 +145,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
                 "the panel and the readout saying that lava is covered, and the batch over",
                 client -> panel(client).contains("COVERING LAVA")
                         && !PodPress.of(pod(client)).working()
-                        && PodStatusHud.readout(ClientSession.player(client), pod(client)).stream()
-                                .anyMatch(line -> line.text().getString().startsWith(covers)),
+                        && readout(client).contains(covers),
                 FitterSeatClientTest::panel);
         context.takeScreenshot("fitter-covers-lava");
         ClientWait.until(
@@ -146,11 +153,67 @@ public class FitterSeatClientTest implements FabricClientGameTest {
                 "the lava covered",
                 client -> panel(client).contains("WATCHING FOR LAVA"),
                 FitterSeatClientTest::panel);
+        require(
+                context.computeOnClient(FitterSeatClientTest::readout).contains("FITTER ON LAVA WATCH"),
+                "the readout says that the watch is still on");
         RealInput.key(context, InputConstants.KEY_R, 0);
         ClientWait.until(
                 context,
                 "the watch off",
                 client -> PodFitter.of(pod(client)).by().isEmpty());
+        require(
+                !context.computeOnClient(FitterSeatClientTest::readout).contains("FITTER"),
+                "and no more once it is off");
+    }
+
+    /** A press of the button with a stack on the cursor: the screen closes, and the stack is back in the pack. */
+    private static void aStackOnTheCursorComesBack(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        PodScreen screen = open(context);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.containerMenu.setCarried(new ItemStack(Items.STICK, 5));
+        });
+        ClientWait.until(
+                context,
+                "the sticks on the cursor",
+                client -> screen.getMenu().getCarried().is(Items.STICK));
+        click(context, screen, FITTER);
+        awaitSeat(context, PodSeat.FITTER);
+        ClientWait.until(
+                context,
+                "the sticks back in the pack",
+                client -> client.gui.screen() == null
+                        && ClientSession.player(client).getInventory().countItem(Items.STICK) == 5);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.getInventory().clearOrCountMatchingItems(stack -> stack.is(Items.STICK), -1, player.inventoryMenu.getCraftSlots());
+        });
+        click(context, open(context), CONTROLS);
+        awaitSeat(context, PodSeat.PILOT);
+    }
+
+    /** The lining key beside the rack is the pilot's, but not while a fitter is on watch: their press is refused. */
+    private static void theRackShowsNoKeyWhileAnotherIsOnWatch(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            PodEntity pod = pod(client);
+            require(rackKey(client), "a pilot's rack shows the lining key");
+            pod.setAttached(
+                    PodFitter.STATE,
+                    Versioned.of(new PodFitter.State(Optional.of(UUID.randomUUID()), 0, false, false, 0)));
+            require(!rackKey(client), "and not while the fitter is on watch");
+            pod.setAttached(PodFitter.STATE, Versioned.of(PodFitter.State.NONE));
+        });
+    }
+
+    private static boolean rackKey(Minecraft client) {
+        return SlagSlotHud.reading(client).orElseThrow().key().isPresent();
+    }
+
+    private static String readout(Minecraft client) {
+        return PodStatusHud.readout(ClientSession.player(client), pod(client)).stream()
+                .map(line -> line.text().getString())
+                .collect(Collectors.joining(" / "));
     }
 
     private static PodScreen open(ClientGameTestContext context) {
@@ -229,7 +292,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
                 box.x() >= 0 && box.y() >= 0 && box.right() <= width && box.bottom() <= height,
                 "the panel " + box + " lies on the screen" + where);
         List<DrawnText.Drawn> drawn = drawn(client);
-        require(drawn.size() == 5, "a title and four lines, not " + panel(client));
+        require(drawn.size() == 6, "a title and five lines, not " + panel(client));
         for (DrawnText.Drawn line : drawn) {
             require(
                     line.box().x() >= box.x()

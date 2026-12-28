@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFitter;
+import io.github.pkeppeler.deepcharter.pod.PodLavaWatch;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSeats.Swap;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -25,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.OddPods;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -41,6 +44,7 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -229,7 +233,7 @@ public class FitterSeatTest {
 
     /** The pilot goes, the navigator flies, and the third aboard, at the launcher by boarding order, stays there. */
     @GameTest
-    public void aRiderWhoTakesAFreeStationMovesNobodyElse(GameTestHelper helper) {
+    public void aRiderWhoTakesAFreeWorkSeatMovesNobodyElse(GameTestHelper helper) {
         Rig rig = rig(helper, 3, 0, 0);
         atRest(helper, rig, () -> {
             rig.click(0, PodMenu.SWAP_FITTER);
@@ -241,7 +245,7 @@ public class FitterSeatTest {
     }
 
     @GameTest
-    public void aStationIsLeftForTheControlsThenTheNavigatorsSeatOrNotAtAll(GameTestHelper helper) {
+    public void aWorkSeatIsLeftForTheControlsThenTheNavigatorsSeatOrNotAtAll(GameTestHelper helper) {
         Rig rig = rig(helper, 1, 0, 0);
         atRest(helper, rig, () -> {
             rig.click(0, PodMenu.SWAP_FITTER);
@@ -263,13 +267,56 @@ public class FitterSeatTest {
             rig.click(0, PodMenu.SWAP_FITTER);
             rig.seats("refused, they stay", PodSeat.FITTER, PodSeat.PILOT, PodSeat.NAVIGATOR);
 
-            // From station to station, straight.
+            // From work seat to work seat, straight.
             rig.click(0, PodMenu.SWAP_SEAT);
             rig.seats("to the launcher", PodSeat.OPERATOR, PodSeat.PILOT, PodSeat.NAVIGATOR);
             rig.offers(1, Swap.TAKEN, Swap.TO_FITTER);
             rig.click(0, PodMenu.SWAP_FITTER);
             rig.seats("and back", PodSeat.FITTER, PodSeat.PILOT, PodSeat.NAVIGATOR);
         });
+    }
+
+    /** The rest fill the seats nobody chose: two who board after a rider took the launcher get two seats, not one. */
+    @GameTest
+    public void whoBoardsGetsTheSeatsThatNobodyChose(GameTestHelper helper) {
+        Rig rig = rig(helper, 2, 0, 0);
+        atRest(helper, rig, () -> {
+            rig.click(0, PodMenu.SWAP_SEAT);
+            rig.board();
+            rig.board();
+            rig.seats("two more board", PodSeat.OPERATOR, PodSeat.PILOT, PodSeat.NAVIGATOR, PodSeat.FITTER);
+        });
+    }
+
+    /** One who came by the seat as fourth aboard pressed no button that says what it does, so they are told, once. */
+    @GameTest(maxTicks = 100)
+    public void aFitterByBoardingOrderIsToldWhatTheSeatDoesOnce(GameTestHelper helper) {
+        Rig rig = rig(helper, 4, 0, 0);
+        String does = line(
+                        "seat.at_fitter",
+                        Component.keybind("key.deepcharter.line_slab"),
+                        Component.keybind("key.inventory"))
+                .getString();
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    rig.said(3, line(
+                            "seat.at_fitter",
+                            Component.keybind("key.deepcharter.line_slab"),
+                            Component.keybind("key.inventory")));
+                    rig.player(3).stopRiding();
+                })
+                .thenIdle(3)
+                .thenExecute(() -> rig.player(3).startRiding(rig.pod(), true, false))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    expect(helper, PodSeat.isFitter(rig.pod(), rig.player(3)), "they are the fitter again");
+                    long told = rig.crew().get(3).actionBarMessages().stream()
+                            .filter(text -> text.getString().equals(does))
+                            .count();
+                    expect(helper, told == 1, "told %s times", told);
+                })
+                .thenSucceed();
     }
 
     /** Both presses, and a boarding, are in one server tick, in either order of the two. */
@@ -311,9 +358,9 @@ public class FitterSeatTest {
                 .thenSucceed();
     }
 
-    /** Two at the stations come back in one tick: the first has the controls, and the second the seat beside them. */
+    /** Two at the work seats come back in one tick: the first has the controls, and the second the seat beside them. */
     @GameTest
-    public void ofTwoWhoLeaveTheStationsInATickTheFirstFlies(GameTestHelper helper) {
+    public void ofTwoWhoLeaveTheWorkSeatsInATickTheFirstFlies(GameTestHelper helper) {
         Rig rig = rig(helper, 2, 0, 0);
         atRest(helper, rig, () -> {
             rig.click(0, PodMenu.SWAP_FITTER);
@@ -325,7 +372,7 @@ public class FitterSeatTest {
         });
     }
 
-    /** A rider at a station is no relief: they would have to be moved. */
+    /** A rider at a work seat is no relief: they would have to be moved. */
     @GameTest
     public void aPilotInFlightLeavesTheControlsOnlyToOneWhoSitsInFront(GameTestHelper helper) {
         Rig rig = rig(helper, 2, 0, 0);
@@ -351,7 +398,7 @@ public class FitterSeatTest {
     }
 
     @GameTest
-    public void aPodThatFallsWithOnlyTheStationsMannedPutsTheFirstInOrderAtTheControls(GameTestHelper helper) {
+    public void aPodThatFallsWithOnlyTheWorkSeatsMannedPutsTheFirstInOrderAtTheControls(GameTestHelper helper) {
         Rig rig = rig(helper, 2, 0, 0);
         helper.startSequence()
                 .thenIdle(SETTLE)
@@ -361,7 +408,7 @@ public class FitterSeatTest {
                     expect(
                             helper,
                             PodSeats.onWatch(rig.pod()) == rig.player(0),
-                            "the first at a station minds the pod");
+                            "the first at a work seat minds the pod");
                     lift(rig);
                 })
                 .thenIdle(3)
@@ -390,7 +437,7 @@ public class FitterSeatTest {
 
     /** Both left aboard are at work: they are told nobody flies, stay at it, and either has the controls by a press. */
     @GameTest
-    public void aPodWhosePilotGetsOffAndLeavesOnlyTheStationsSaysThatNobodyFlies(GameTestHelper helper) {
+    public void aPodWhosePilotGetsOffAndLeavesOnlyTheWorkSeatsSaysThatNobodyFlies(GameTestHelper helper) {
         Rig rig = rig(helper, 3, FULL_HOPPER, 8);
         Component nobody = line("seat.nobody", Component.keybind("key.inventory"));
         helper.startSequence()
@@ -652,10 +699,7 @@ public class FitterSeatTest {
                 .thenIdle(EACH + 2)
                 .thenExecute(() -> {
                     expect(helper, PodPress.of(rig.pod()).working(), "on watch with no lava the press is worked");
-                    // Three in the ring under the pod's feet, shut in by rock.
-                    for (int z = 2; z <= 4; z++) {
-                        helper.setBlock(new BlockPos(6, TOP, z), Blocks.LAVA);
-                    }
+                    lavaUnder(helper, 3);
                 })
                 .thenIdle(LAY + 2)
                 .thenExecute(() -> {
@@ -676,6 +720,150 @@ public class FitterSeatTest {
                     rig.press(3);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Lava comes down the shaft on a pod whose fitter is on watch, and the pilot climbs: nothing has been laid over the
+     * roof, so the pod gets out. The test's sky is open, as its usual ceiling would stop the pod by itself.
+     */
+    @GameTest(maxTicks = 400, skyAccess = true)
+    public void theWatchNeverShutsAClimbingPodIn(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
+        Rig rig = rig(helper, 4, 0, 24);
+        int roof = TOP + 1 + rig.pod().chassis().boreHeight();
+        for (int y = TOP + 1; y <= roof + 4; y++) {
+            for (int across = 1; across <= 6; across++) {
+                for (BlockPos wall : List.of(
+                        new BlockPos(across, y, 1),
+                        new BlockPos(across, y, 6),
+                        new BlockPos(1, y, across),
+                        new BlockPos(6, y, across))) {
+                    helper.setBlock(wall, Blocks.STONE);
+                }
+            }
+        }
+        double[] from = {0};
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    PodLining.toggle(rig.player(3));
+                    helper.setBlock(new BlockPos(3, roof + 3, 3), Blocks.LAVA);
+                })
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        PodLavaWatch.reading(rig.pod())
+                                .filter(PodLavaWatch.State::above)
+                                .isPresent(),
+                        "the pod should read lava from above"))
+                .thenIdle(3 * LAY)
+                .thenExecute(() -> {
+                    expect(helper, PodFitter.of(rig.pod()).by().isPresent(), "the watch is on");
+                    from[0] = rig.pod().getY();
+                    rig.crew().getFirst().setInput(Inputs.JUMP);
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    double climbed = rig.pod().getY() - from[0];
+                    expect(helper, climbed > 5, "the pod climbed %s blocks", climbed);
+                })
+                .thenSucceed();
+    }
+
+    /** With an empty rack each brick is out of the fitter's own pack. */
+    @GameTest(maxTicks = 200)
+    public void theWatchTakesBrickFromThePackOnceTheRackIsEmpty(GameTestHelper helper) {
+        Rig rig = rig(helper, 4, 0, 1);
+        rig.player(3).getInventory().add(new ItemStack(SlagBrick.item(), 5));
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    PodLining.toggle(rig.player(3));
+                    lavaUnder(helper, 3);
+                })
+                .thenIdle(5 * LAY)
+                .thenExecute(() -> {
+                    int packed = rig.player(3).getInventory().countItem(SlagBrick.item());
+                    int laid = PodFitter.of(rig.pod()).used();
+                    expect(
+                            helper,
+                            laid >= 3 && rig.bricks() == 0 && packed == 5 - (laid - 1),
+                            "%s laid, %s in the rack and %s in the pack",
+                            laid,
+                            rig.bricks(),
+                            packed);
+                })
+                .thenSucceed();
+    }
+
+    /** The dead keep their seat until they respawn. */
+    @GameTest(maxTicks = 200)
+    public void aDeadFitterCoversNothing(GameTestHelper helper) {
+        Rig rig = rig(helper, 4, 0, 16);
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    PodLining.toggle(rig.player(3));
+                    rig.player(3).setHealth(0);
+                    lavaUnder(helper, 3);
+                })
+                .thenIdle(3 * LAY)
+                .thenExecute(() -> {
+                    expect(helper, rig.bricks() == 16, "%s bricks of 16 are left", rig.bricks());
+                    expect(helper, PodFitter.of(rig.pod()).by().isEmpty(), "their watch is over");
+                })
+                .thenSucceed();
+    }
+
+    /** What ended the batch stays on the bar, and what the watch does stays on the readouts long enough to read. */
+    @GameTest(maxTicks = 200)
+    public void theReasonABatchEndedAndTheCoveringStayReadable(GameTestHelper helper) {
+        Rig rig = rig(helper, 4, FULL_HOPPER, 16);
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    PodLining.toggle(rig.player(3));
+                    rig.press(3);
+                })
+                .thenIdle(EACH + 2)
+                .thenExecute(() -> lavaUnder(helper, 1))
+                .thenWaitUntil(() -> expect(
+                        helper, !PodPress.of(rig.pod()).working(), "the lava should end the batch"))
+                .thenIdle(2 * LAY)
+                .thenExecute(() -> {
+                    PodFitter.State watch = PodFitter.of(rig.pod());
+                    expect(helper, !watch.laying() && watch.shown(), "covered, and still said: %s", watch);
+                    String last = rig.crew().get(3).actionBarMessages().getLast().getString();
+                    expect(
+                            helper,
+                            last.endsWith(PodPress.Halt.LINING.line().getString()),
+                            "the bar should still say why the batch ended, not '%s'",
+                            last);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> expect(helper, !PodFitter.of(rig.pod()).shown(), "then it is said no more"))
+                .thenSucceed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void storesThatCannotBeReadAreNamedAndNotCalledEmpty(GameTestHelper helper) {
+        Rig rig = rig(helper, 4, 0, 16);
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    UnreadableChecks.makeUnreadable(rig.pod(), PodLining.STATE);
+                    PodLining.toggle(rig.player(3));
+                    expect(helper, PodFitter.of(rig.pod()).by().isEmpty(), "no watch starts");
+                })
+                .thenIdle(3)
+                .thenExecute(() -> rig.said(3, line("press.unreadable")))
+                .thenSucceed();
+    }
+
+    /** {@code cells} of lava in the ring under the pod's feet, shut in by rock. */
+    private static void lavaUnder(GameTestHelper helper, int cells) {
+        for (int z = 2; z < 2 + cells; z++) {
+            helper.setBlock(new BlockPos(6, TOP, z), Blocks.LAVA);
+        }
     }
 
     /** With no brick, no power or no longer in the seat, the watch ends, and says why while they sit there. */

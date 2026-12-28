@@ -148,7 +148,7 @@ public class FitterSeatScenario extends EvidenceScenario {
         onServer(two, (real, mate) -> {
             PodEntity pod = pod(real, PodRegistry.BADGER);
             require(mate.startRiding(pod, true, false) && real.startRiding(pod, true, false), "both should board");
-            PodSeats.swap(pod, real);
+            PodSeats.swap(pod, real, PodSeat.OPERATOR);
         });
         awaitSeat(context, PodSeat.OPERATOR);
         context.waitTicks(80); // tick-wait: vanilla's dismount line fades
