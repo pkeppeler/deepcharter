@@ -95,7 +95,7 @@ class Pods(unittest.TestCase):
     def test_a_cube_past_the_tugs_length_fails(self):
         model = pc.tug()
         model.bones[0].box(-1, 8, 15, 1, 10, 17, "paint")
-        with self.assertRaisesRegex(ValueError, r"wider than its bore: .* z -16\.00\.\.17\.00"):
+        with self.assertRaisesRegex(ValueError, r"wider than its bore: .* z -15\.90\.\.17\.00"):
             pc.check_bounds(model)
 
     def test_every_cutter_of_every_pod_keeps_the_bore_swing_and_cone_rules(self):
