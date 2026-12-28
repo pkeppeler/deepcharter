@@ -49,7 +49,7 @@ public final class SuitTicker {
     private static final int RED = 2;
     private static final int SPENT = 3;
     /** Seconds the action bar keeps a line up. */
-    private static final int LINE_UP_SECONDS = 3;
+    public static final int LINE_UP_SECONDS = 3;
     /** An amber beep every this many seconds, a red one every second. */
     private static final int AMBER_BEEP_SECONDS = 5;
     /** How many drips a second shows in a leaking hall, and how far across the hall's ceiling they fall. */
@@ -307,7 +307,7 @@ public final class SuitTicker {
                 && player.isUnderWater()) {
             player.setAirSupply(player.getMaxAirSupply());
         }
-        if (state.mode() == Mode.BREACHED && OnFoot.is(player) && player.tickCount % tuning.breachTicks() == 0) {
+        if (player.tickCount % tuning.breachTicks() == 0 && isBreached(player)) {
             ServerLevel level = player.level();
             DamageSource source = new DamageSource(
                     level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(SuitRegistry.EXPOSURE));

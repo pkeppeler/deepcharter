@@ -51,7 +51,7 @@ final class HushFight {
 
     private static final int TICKS_PER_SECOND = 20;
     /** Ticks the action bar keeps a line up: what else the Hush says has them before a crush speaks again. */
-    private static final int LINE_UP_TICKS = 60;
+    private static final int LINE_UP_TICKS = SuitTicker.LINE_UP_SECONDS * TICKS_PER_SECOND;
     /** The volume of the hold's creak at a crush: under the grip's own, and still over the drill. */
     private static final float CRUSH_VOLUME = 0.9f;
     /** Its pitch there: short enough that one crush's creak is over before the next crush. */
