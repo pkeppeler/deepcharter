@@ -92,7 +92,8 @@ def tuned(path, record, name):
     """The value a tuning record's DEFAULT gives the parameter `name`, read from its source."""
     text = (MAIN / path).read_text()
     names = [part.split()[-1] for part in re.sub(r"<[^>]*>", "", re.search(rf"record {record}\((.*?)\)\s*\{{", text, re.S)[1]).split(",")]
-    values = re.search(rf"{record} DEFAULT\s*=\s*new {record}\((.*?)\);", text, re.S)[1].split(",")
+    # A list counts as one value, which this does not read.
+    values = re.sub(r"List\.of\([^()]*\)", "list", re.search(rf"{record} DEFAULT\s*=\s*new {record}\((.*?)\);", text, re.S)[1]).split(",")
     assert len(names) == len(values), f"{record}: {len(names)} parameters and {len(values)} values"
     return float(values[names.index(name)].strip().rstrip("fF").replace("_", ""))
 
@@ -195,6 +196,7 @@ def repeat_ticks():
         "cave_in.creak": tuned("layer/CaveInTuning.java", "CaveInTuning", "creakTicks"),
         "cave_in.shatter": constant(MAIN / "layer/CaveIns.java", "SHATTER_GAP_TICKS"),
         "pod.lining_place": tuned("pod/PodLiningTuning.java", "PodLiningTuning", "ticksPerBrick"),
+        "pod.lining_spit": tuned("pod/LiningStrainTuning.java", "LiningStrainTuning", "spitEvery"),
         "pod.brick_press": tuned("pod/PodPressTuning.java", "PodPressTuning", "ticksPerBrick"),
         "grain.soak": constant(MAIN / "layer/GrainedCrustBlock.java", "SOAK_GAP_TICKS"),
         "drill.skate": constant(MAIN / "layer/GrainedCrust.java", "SQUEAL_TICKS"),
@@ -491,6 +493,7 @@ class OwnCuesTest(unittest.TestCase):
                 "fuel.refuel", "repair.nanobots", "scanner.ping", "ui.confirm", "terminal.teleport", "cave_in.bolt", "cargo.jettison", "cave_in.creak",
                 "cave_in.shatter", "grain.tighten", "grain.squeeze", "grain.soak", "drill.skate", "tool.winch", "tool.bolt_shot", "tool.throw", "tool.decoy",
                 "light.flare", "pod.hull_burning", "pod.lining_place", "pod.brick_press", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low",
+                "pod.lining_tick", "pod.lining_creak", "pod.lining_spit",
                 "creature.alarm_drone",
                 "creature.drifter_burst", "creature.hush_hold", "creature.hush_tighten", "creature.hush_let_go",
             )
@@ -517,6 +520,8 @@ class OwnCuesTest(unittest.TestCase):
         "cave_in.creak": ("cave_in.bolt", "tool.bolt_shot", "tool.winch", "light.flare"),
         "grain.tighten": ("grain.squeeze", "drill.skate", "grain.soak"),
         "pod.hull_burning": ("pod.glaze_burn", "pod.lining_place", "pod.brick_press", "cargo.jettison"),
+        # The crack that opens warns of lava on the hull; the hairline before it only informs.
+        "pod.lining_creak": ("pod.lining_tick", "pod.lining_place", "pod.brick_press", "pod.glaze_burn", "cargo.jettison", "scanner.ping"),
         "pod.seep_hiss": ("cargo.collect", "cargo.full", "pod.lining_place", "pod.brick_press", "scanner.ping"),
         "pod.air_low": ("cargo.collect", "pod.brick_press", "pod.signal_crackle", "scanner.ping"),
         "creature.drifter_hiss": ("creature.hurt", "creature.death", "cargo.collect", "scanner.ping"),

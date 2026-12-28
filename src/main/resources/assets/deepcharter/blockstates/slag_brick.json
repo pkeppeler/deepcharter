@@ -1,7 +1,22 @@
 {
   "variants": {
-    "": {
+    "crack=0,fused=false": {
       "model": "deepcharter:block/slag_brick"
+    },
+    "crack=1,fused=false": {
+      "model": "deepcharter:block/slag_brick_crack_1"
+    },
+    "crack=2,fused=false": {
+      "model": "deepcharter:block/slag_brick_crack_2"
+    },
+    "crack=0,fused=true": {
+      "model": "deepcharter:block/slag_brick_fused"
+    },
+    "crack=1,fused=true": {
+      "model": "deepcharter:block/slag_brick_fused_crack_1"
+    },
+    "crack=2,fused=true": {
+      "model": "deepcharter:block/slag_brick_fused_crack_2"
     }
   }
 }
