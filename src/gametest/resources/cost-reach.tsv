@@ -24,6 +24,7 @@ src/main/resources/data/deepcharter/tags/block/deep_rock.json	every
 src/main/resources/data/deepcharter/tags/block/finds.json	every
 src/main/resources/data/deepcharter/tags/block/layer_ground.json	every
 src/main/resources/data/deepcharter/tags/block/lining.json	every
+src/main/resources/data/deepcharter/tags/block/listener_ground.json	every
 src/main/resources/data/deepcharter/tags/block/natural_rock.json	every
 src/main/resources/data/deepcharter/tags/block/never_settled.json	every
 src/main/resources/data/deepcharter/tags/block/noise/machine.json	every
@@ -45,6 +46,7 @@ src/main/resources/data/deepcharter/tags/block/rating/pressure/4.json	every
 src/main/resources/data/deepcharter/tags/block/rating/quake/1.json	every
 src/main/resources/data/deepcharter/tags/block/rating/quake/2.json	every
 src/main/resources/data/deepcharter/tags/block/rating/quake/3.json	every
+src/main/resources/data/deepcharter/tags/block/ringing_crystal.json	every
 src/main/resources/data/deepcharter/tags/block/scanner_glints.json	every
 src/main/resources/data/deepcharter/tags/block/terminals.json	every
 src/main/resources/data/deepcharter/tags/block/undiggable.json	every

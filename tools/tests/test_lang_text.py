@@ -35,6 +35,16 @@ def placeholders(root: Path) -> list[str]:
     return found
 
 
+def named(root: Path, name: str) -> list[str]:
+    """Each lang string that a player reads and that has `name` in it, in any case, as `<file>: <key>`."""
+    return [
+        f"{path.relative_to(root)}: {key}"
+        for path in sorted(root.glob("src/lang/**/*.json"))
+        for key, value in json.loads(path.read_text(encoding="utf-8")).items()
+        if isinstance(value, str) and name.lower() in value.lower()
+    ]
+
+
 # Hal's radio lines (#2203), in the order of the script's H numbers: each ships under its own lang key.
 RADIO = ["board", "drive", "drill", "ore", "fly", "dark_town", "lights_on", "hard_landing"]
 
@@ -131,6 +141,13 @@ class LangTextTest(unittest.TestCase):
             canon_bodies(script),
             {"T01": "First paragraph.\n\nSecond paragraph.", "T02": "…static…", "T03": "One."},
         )
+
+
+class RetiredNameTest(unittest.TestCase):
+    def test_the_layer_3_part_is_the_geophone_everywhere(self):
+        # It was the passive listener until the Lattice had a creature called a Listener (#928).
+        self.assertEqual([], named(ROOT, "passive listen"))
+        self.assertTrue(named(ROOT, "geophone"))
 
 
 if __name__ == "__main__":

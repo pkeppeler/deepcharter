@@ -16,8 +16,10 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -33,6 +35,7 @@ import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -97,6 +100,7 @@ public class PodScreenClientTest implements FabricClientGameTest {
                             + screen.getMenu().massTenths());
 
             saysAFittedPartStays(context, screen);
+            scrollsToEveryPart(context, singleplayer, screen);
             fitsAUnit(context, singleplayer, screen);
             refusesAWrongUnit(context, singleplayer, screen);
             movesDirtThroughTheHold(context, singleplayer, screen, pod);
@@ -219,6 +223,83 @@ public class PodScreenClientTest implements FabricClientGameTest {
         require(
                 drawn.replace(" ", "").contains(stays.replace(" ", "")),
                 what + " should say '" + stays + "', the screen draws '" + drawn + "'");
+    }
+
+    /**
+     * There are more part tracks than the screen has rows for (#928): the wheel over them shows the last and hides the
+     * first, a click on the bar's arrow brings the first back, and the last comes by itself for a part of it on the
+     * cursor and for one that a shift-click has put there.
+     */
+    private static void scrollsToEveryPart(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen) {
+        ComponentTrack[] tracks = ComponentTrack.values();
+        ComponentTrack track = tracks[tracks.length - 1];
+        Slot first = context.computeOnClient(client -> screen.getMenu().partSlot(tracks[0]));
+        Slot last = context.computeOnClient(client -> screen.getMenu().partSlot(track));
+        showsOneOf(context, screen, first, last, "as it opens");
+
+        SlotClicks.hover(context, screen, first);
+        RealInput.scroll(context, -1);
+        showsOneOf(context, screen, last, first, "after a turn of the wheel");
+        expectStaysUnder(context, screen, last, "the last track's empty slot");
+
+        upTheBar(context, screen);
+        showsOneOf(context, screen, first, last, "after a click on the bar's arrow");
+
+        Item part = ComponentItems.item(track);
+        singleplayer.getServer().runOnServer(server -> {
+            CharterId charter =
+                    PodComponents.registration(pod(server)).orElseThrow().owner();
+            server.getPlayerList()
+                    .getPlayers()
+                    .getFirst()
+                    .getInventory()
+                    .add(ComponentItems.mint(server, track, 1, charter));
+        });
+        ClientWait.until(
+                context,
+                "the last track's part in the pack",
+                client -> ClientSession.player(client).getInventory().countItem(part) == 1);
+        SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, part));
+        showsOneOf(context, screen, last, first, "with a part of the last track on the cursor");
+        SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.AIR));
+        upTheBar(context, screen);
+
+        // No part of the last row fits a Mole, so the server says it as it would of one that did.
+        Component line = Component.literal("fitted out of sight");
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayNetworking.send(player, new PodMovedPayload(player.containerMenu.containerId, last.index, line));
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                if (player.getInventory().getItem(i).is(part)) {
+                    player.getInventory().setItem(i, ItemStack.EMPTY);
+                }
+            }
+        });
+        showsOneOf(context, screen, last, first, "after a shift-click into it");
+        String said = context.computeOnClient(client -> PodScreenLayoutClientTest.said(screen));
+        require(!said.contains("OUT OF SIGHT"), "a part put in a row now in view is not said, the screen says " + said);
+        upTheBar(context, screen);
+        ClientWait.until(
+                context,
+                "the part out of the pack",
+                client -> ClientSession.player(client).getInventory().countItem(part) == 0);
+    }
+
+    private static void upTheBar(ClientGameTestContext context, PodScreen screen) {
+        int[] arrow = context.computeOnClient(client -> screen.scrollBar()
+                .map(bar -> new int[] {(bar.left() + bar.right()) / 2, (bar.top() + bar.trackTop()) / 2})
+                .orElseThrow(() -> new AssertionError("the rows of parts should have a bar")));
+        ClientCursor.moveTo(context, arrow[0], arrow[1]);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    private static void showsOneOf(
+            ClientGameTestContext context, PodScreen screen, Slot shown, Slot hidden, String when) {
+        ClientWait.until(
+                context,
+                "slot " + shown.index + " in view and slot " + hidden.index + " not, " + when,
+                client -> screen.shows(shown) && !screen.shows(hidden));
     }
 
     private static void fitsAUnit(

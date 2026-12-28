@@ -197,7 +197,7 @@ public class HandbookChaptersSixToNineTest {
                 "An outpost hall is only as safe as its shell. Seal it and keep the lamps lit.");
         CANON.put(
                 base + "staying_safe.text.8",
-                "Some things hunt by sound. A ping calls them. A listener hears without calling.");
+                "Some things hunt by sound. A ping calls them. Drilled crystal wakes Listeners: go quiet. Geophones hear silently.");
         CANON.put(
                 base + "staying_safe.text.9",
                 "A light tower burns fuel: %s minutes a tank, %s m of light. The Retained will not cross it.");

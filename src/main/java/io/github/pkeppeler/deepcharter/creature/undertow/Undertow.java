@@ -81,7 +81,7 @@ public final class Undertow {
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, Undertow::hearTheBreach);
         PodListening.VOICES.register(level ->
                 awake(level).stream().flatMap(fight -> fight.voice().stream()).toList());
-        PodCharge.BLASTED.register(Undertow::blasted);
+        PodCharge.BLASTED.register((level, volume, gas) -> blasted(level, volume));
         SonarEvents.COLLECT.register(Undertow::echo);
         SonarEvents.PINGED.register(Undertow::picture);
     }
