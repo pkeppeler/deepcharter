@@ -25,4 +25,12 @@ cd "$out/run"
 read -ra flags <<<"${HITCH_JAVA_FLAGS:--Xms2G -Xmx4G}"
 "$java/java" "${flags[@]}" "-Xlog:gc,safepoint:file=$out/gc.log:uptime" \
   "-Dfabric.addMods=$out/hitch-probe.jar" "-Dhitch.out=$out" "-Dhitch.pilots=$pilots" "-Dhitch.stage=$stage" \
-  "-Dhitch.minutes=$minutes" "-Dhitch.explorers=$explorers" -jar fabric-server-*.jar nogui </dev/null >"$out/server.log" 2>&1 || echo "server exit $?"
+  "-Dhitch.minutes=$minutes" "-Dhitch.explorers=$explorers" \
+  -jar fabric-server-*.jar nogui </dev/null >"$out/server.log" 2>&1 &
+server_pid=$!
+: >"$out/rss.txt"
+while kill -0 "$server_pid" 2>/dev/null; do
+  awk '/VmRSS/ {print $2}' "/proc/$server_pid/status" >>"$out/rss.txt" 2>/dev/null || true
+  sleep 5
+done
+wait "$server_pid" || echo "server exit $?"

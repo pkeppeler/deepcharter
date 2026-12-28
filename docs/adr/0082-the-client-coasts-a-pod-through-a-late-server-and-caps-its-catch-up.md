@@ -119,3 +119,16 @@ The first amendment counted the window as "6 moveless ticks (2 of glide, 3 at fu
 - Five, not six. Each full-speed coast tick adds a tick of speed to how far a stop the server hid is drawn past, so six would draw 1.12 blocks past a hidden stop at the stock speed and 2.69 at a tier 3 sprint, with a slower settle again. A sixth moveless tick still draws the tail (0.70 to 0.75 of the speed in the model), and a seventh stands the pod a tick. Longer hitches belong to [#1175](https://github.com/pkeppeler/deepcharter/issues/1175).
 - `DriveJudge.coastReach` holds the reach the drive tests allow as a literal, 4.6, and `DriveJudgeTest` fails when the tuning's reach differs, so the next change to the overshoot is a decision, not a side effect.
 - The drive tests count the lagging stall in moveless ticks (`PodDrives.Moveless`, `PacketJitter.stallMoveless`) so it lands the same way in every run, and hold it to 0.9 of the speed, for a cruise, a sprint and a sprint at the best engine a chassis works (tier 3 on a Prospector).
+
+## Amendment 2026-12-28: the coast stays, and the long hitches end at their cause (#1175)
+
+The last amendment left hitches longer than the coast to #1175. The shipped server was measured with bot pilots: four starts (`fresh`, `wreck_found`, `layer_3`, `layer_4`), 20 minutes each, with one pilot and with four. A gap of T ms between two server ticks leaves T / 50 - 1 moveless client ticks, with the fraction counted as its share.
+
+| Pilots | Pilot hours in a moving pod | 6 or more | 7 or more | 10 or more | 20 or more | Longest gap |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1.33 | 0.8 (0.6 an hour) | 0 | 0 | 0 | 326 ms |
+| 4 | 5.06 | 94.2 (18.6 an hour) | 57.5 (11.4 an hour) | 20.2 (4.0 an hour) | 0 | 702 ms |
+
+- Every one of the 44 server gaps over 300 ms was garbage collection for at least 74% of its length. The cause was vanilla's light engine copying its whole section map after each batch of light changes, and [ADR 0308](0308-the-light-engines-section-map-shares-its-parts-between-copies.md) mends it there. In its five pairs no moving pod went even six moveless ticks with the shared map, where without it one went seven or more 2.4 to 15.2 times a pilot hour.
+- `coastTicks` stays 5. A coast that covered the 702 ms gap would need 13 moveless ticks, and each full-speed coast tick adds a tick of speed to how far a stop the server hid is drawn past.
+- The figures come from `tools/hitch/run.sh` and `tools/hitch/report.py`. The bots run in the server, so a network's own delay is not in them, and the machine is a 4-core cloud container.

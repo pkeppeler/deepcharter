@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads the runs of tools/hitch/run.sh: how often, how long and why a pilot's client got no move (#1175).
 
-Usage: tools/py tools/hitch/report.py <out dir>... [--causes N] [--skip RUN:FROM-TO]...
+Usage: tools/py tools/hitch/report.py <out dir>... [--causes N] [--world <dir>] [--skip RUN:FROM-TO]...
 
 A stretch is the time between two server ticks that both moved a pilot's pod. The pilot's client ticks every 50 ms, so a
 stretch of T ms holds T/50 of its ticks, one of which draws the move: T/50 - 1 are moveless. Where the client's tick falls
@@ -10,6 +10,7 @@ against the server's is chance, so a stretch that lies between two whole numbers
 from __future__ import annotations
 
 import argparse
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -106,10 +107,48 @@ def causes(run: Run, least: int) -> None:
             print(f"    {name}: " + "; ".join(f"{n}x {what}" for what, n in counter.most_common(4)))
 
 
+def columns(world: Path) -> int:
+    """The chunk columns saved in a world: the entries in use in the header of each region file."""
+    count = 0
+    for region in world.rglob("region/*.mca"):
+        header = region.read_bytes()[:4096]
+        count += sum(header[at:at + 4] != bytes(4) for at in range(0, len(header), 4))
+    return count
+
+
+def pauses(log: str) -> list[tuple[int, int, float]]:
+    """Heap before and after, in MB, and the length in ms of each collection that stopped the server."""
+    found = re.findall(r"Pause .*?(\d+)M->(\d+)M\(\d+M\) ([\d.]+)ms", log)
+    return [(int(before), int(after), float(ms)) for before, after, ms in found]
+
+
+def collector(runs: list[Run], world: Path) -> None:
+    """What the collector did in each run, against the columns it built over the world it started from."""
+    print("| run | new columns | allocated GB | pauses > 150 ms | > 300 ms | longest ms | total s | full | gaps > 300 ms "
+          "| processor s per 1,000 columns | memory GiB, median / most |")
+    print("|---" * 11 + "|")
+    start = columns(world)
+    for run in runs:
+        log = (run.folder / "gc.log").read_text()
+        stops = pauses(log)
+        lengths_ms = [ms for _, _, ms in stops]
+        built = columns(run.folder / "run" / "world") - start
+        allocated = stops[0][0] + sum(max(0, now[0] - last[1]) for last, now in zip(stops, stops[1:]))
+        gaps = {after[0] for _, gap, _, _, after in run.stretches() if gap > 300}
+        processor = (int(run.ticks[-1][6]) - int(run.ticks[0][6])) / 1e9
+        memory = sorted(int(line) / 2**20 for line in (run.folder / "rss.txt").read_text().split())
+        print(f"| {run.folder.name} | {built} | {allocated / 1024:.0f} | {sum(ms > 150 for ms in lengths_ms)} "
+              f"| {sum(ms > 300 for ms in lengths_ms)} | {max(lengths_ms):.0f} | {sum(lengths_ms) / 1000:.1f} "
+              f"| {log.count('Pause Full')} | {len(gaps)} | {processor / built * 1000:.0f} "
+              f"| {memory[len(memory) // 2]:.1f} / {memory[-1]:.1f} |")
+    print()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runs", nargs="+", type=Path)
     parser.add_argument("--causes", type=int, metavar="N", help="also name what held each stretch of N or more moveless ticks")
+    parser.add_argument("--world", type=Path, help="the world the runs started from: also say what the collector did in each")
     parser.add_argument("--skip", action="append", default=[], metavar="RUN:FROM-TO",
                         help="leave out a stretch of a run, in seconds of the machine's uptime, when something else ran beside it")
     args = parser.parse_args()
@@ -128,6 +167,8 @@ def main() -> None:
     table(runs, moving=True)
     print("Moveless ticks whether the pod moved or not, pilots' hours:\n")
     table(runs, moving=False)
+    if args.world:
+        collector(runs, args.world)
     if args.causes:
         for run in runs:
             causes(run, args.causes)
