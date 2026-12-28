@@ -145,7 +145,7 @@ public class LiningCracksScenario extends EvidenceScenario {
         }
         boolean sound = singleplayer.getServer().computeOnServer(server -> {
             PodEntity pod = pod(server.getPlayerList().getPlayers().getFirst());
-            return LiningStrain.sign(pod).map(LiningStrain.Sign::phase).isEmpty()
+            return LiningStrain.sign(pod).isEmpty()
                     && BlockPos.betweenClosedStream(
                                     new BlockPos(X + 1, FLOOR_Y, Z - 1), new BlockPos(X + 1, FLOOR_Y + ROWS, Z))
                             .noneMatch(

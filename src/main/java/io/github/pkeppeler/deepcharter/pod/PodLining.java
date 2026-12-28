@@ -641,7 +641,7 @@ public final class PodLining {
         }
         BlockPos cell = cells.getFirst().pos();
         ServerLevel level = (ServerLevel) pod.level();
-        setBrick(level, cell, LiningStrain.fuses(pod));
+        setBrick(pod, cell);
         level.playSound(null, cell, DeepSound.POD_LINING_PLACE.event(), SoundSource.BLOCKS);
         State after = state.laying(cells.getFirst().part()).placed(fromRack);
         pod.setAttached(STATE, Versioned.of(after));
@@ -658,9 +658,9 @@ public final class PodLining {
     }
 
     /** Puts a slag brick in a cell of the plan; the caller has taken the brick from its store. */
-    static void setBrick(ServerLevel level, BlockPos cell, boolean fused) {
-        level.setBlock(
-                cell, SlagBrick.BLOCK.defaultBlockState().setValue(SlagBrickBlock.FUSED, fused), Block.UPDATE_ALL);
+    static void setBrick(PodEntity pod, BlockPos cell) {
+        BlockState brick = SlagBrick.BLOCK.defaultBlockState().setValue(SlagBrickBlock.FUSED, LiningStrain.fuses(pod));
+        pod.level().setBlock(cell, brick, Block.UPDATE_ALL);
     }
 
     private static void stop(PodEntity pod, ServerPlayer pilot, State state, String messageKey) {

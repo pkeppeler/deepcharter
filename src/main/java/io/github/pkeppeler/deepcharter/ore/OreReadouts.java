@@ -28,8 +28,7 @@ final class OreReadouts {
                         : state.getBlock().getName());
         readouts.addHint((state, level, pos, viewer) ->
                 state.is(HazardBlocks.COMPANY_ROCK) ? Optional.of(COMPANY_ROCK) : Optional.empty());
-        readouts.addHint((state, level, pos, viewer) -> state.is(SlagBrick.BLOCK) && SlagBrickBlock.isCracked(state)
-                ? Optional.of(MEND_BRICK)
-                : Optional.empty());
+        readouts.addHint((state, level, pos, viewer) ->
+                SlagBrickBlock.isCracked(state) ? Optional.of(MEND_BRICK) : Optional.empty());
     }
 }

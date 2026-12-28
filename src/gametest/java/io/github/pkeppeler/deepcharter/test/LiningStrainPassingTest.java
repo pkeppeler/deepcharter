@@ -84,7 +84,7 @@ public class LiningStrainPassingTest {
     }
 
     private static boolean isUntouched(PodEntity pod) {
-        return LiningStrain.sign(pod).map(LiningStrain.Sign::phase).isEmpty()
+        return LiningStrain.sign(pod).isEmpty()
                 && Versioned.readable(pod, LiningStrain.STATE).orElseThrow().share() == START;
     }
 
@@ -124,10 +124,7 @@ public class LiningStrainPassingTest {
             }
             if (landed[0]++ == 3 * TUNING.lookTicks()) {
                 expect(helper, falling[0] >= TUNING.lookTicks(), "it fell for %s ticks", falling[0]);
-                expect(
-                        helper,
-                        LiningStrain.sign(pod[0]).map(LiningStrain.Sign::phase).isPresent(),
-                        "at rest beside the wall no brick cracks");
+                expect(helper, LiningStrain.sign(pod[0]).isPresent(), "at rest beside the wall no brick cracks");
                 pod[0].discard();
                 helper.succeed();
             }
@@ -174,10 +171,7 @@ public class LiningStrainPassingTest {
                 PodTowing.detach(pods[0]);
             }
             if (tick[0] == 16 * look) {
-                expect(
-                        helper,
-                        LiningStrain.sign(pods[0]).map(LiningStrain.Sign::phase).isPresent(),
-                        "off the cable no brick cracks");
+                expect(helper, LiningStrain.sign(pods[0]).isPresent(), "off the cable no brick cracks");
                 pods[0].discard();
                 pods[1].discard();
                 helper.succeed();
@@ -239,12 +233,7 @@ public class LiningStrainPassingTest {
                         () -> {
                             PodEntity back = TestEntities.require(level, id[0], PodEntity.class);
                             expect(helper, back != staged[0], "the pod never left");
-                            expect(
-                                    helper,
-                                    LiningStrain.sign(back)
-                                            .map(LiningStrain.Sign::phase)
-                                            .isEmpty(),
-                                    "a crack is at work");
+                            expect(helper, LiningStrain.sign(back).isEmpty(), "a crack is at work");
                             expect(helper, !back.hullBurning(), "the hull burns");
                             expect(
                                     helper,

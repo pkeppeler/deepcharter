@@ -528,23 +528,19 @@ public final class PodStatusHud {
      * with no brick to lay, they leave. Another rider tells the pilot, or with none aboard, lays it on foot.
      */
     public static Optional<Component> crackLine(LiningStrain.Sign sign, CrackReader reader) {
-        String line = switch (sign.phase()) {
-            case HAIRLINE -> "";
-            case WARNING -> "hud.deepcharter.pod.lining_cracks";
-            case WEEPING -> "hud.deepcharter.pod.lining_weeps";
+        Optional<String> line = switch (sign.phase()) {
+            case HAIRLINE -> Optional.empty();
+            case WARNING -> Optional.of("hud.deepcharter.pod.lining_cracks");
+            case WEEPING -> Optional.of("hud.deepcharter.pod.lining_weeps");
         };
-        if (line.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(
-                switch (reader) {
-                    case PILOT ->
-                        sign.stocked()
-                                ? Component.translatable(line, Component.keybind("key.deepcharter.line_slab"))
-                                : Component.translatable(line + "_dry");
-                    case RIDER -> Component.translatable(line + "_seen");
-                    case WITHOUT_PILOT -> Component.translatable(line + "_alone");
-                });
+        return line.map(key -> switch (reader) {
+            case PILOT ->
+                sign.stocked()
+                        ? Component.translatable(key, Component.keybind("key.deepcharter.line_slab"))
+                        : Component.translatable(key + "_dry");
+            case RIDER -> Component.translatable(key + "_seen");
+            case WITHOUT_PILOT -> Component.translatable(key + "_alone");
+        });
     }
 
     /** The line shown, in the lining's colour, while somebody aboard works the brick press (#2508): how far it is. */
