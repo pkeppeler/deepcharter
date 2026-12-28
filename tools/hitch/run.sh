@@ -18,6 +18,8 @@ cp "$here/fabric.mod.json" "$out/classes/"
 cp -r "$server"/{mods,libraries,versions,.fabric,eula.txt,server.properties} "$server"/fabric-server-*.jar "$out/run/"
 rm -rf "$out/run/world"
 cp -r "$world" "$out/run/world"
+# A bot has no client to make it fall when the floor goes, and the server kicks a player who floats.
+sed -i 's/^allow-flight=.*/allow-flight=true/' "$out/run/server.properties"
 cd "$out/run"
 # HITCH_JAVA_FLAGS replaces the flags of the shipped start.sh, to compare others.
 read -ra flags <<<"${HITCH_JAVA_FLAGS:--Xms2G -Xmx4G}"
