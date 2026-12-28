@@ -111,9 +111,10 @@ jobs:
           tools/py tools/ci_affected.py --head-ref "$HEAD_REF" --labels "$LABELS" --base "$base" \
             --server-shards "$BUILD_SHARDS" --client-shards 1 < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
 
-  # Compiles every source set once and hands build/ and .gradle/ to the jobs below, so none of them compiles for a minute or two
-  # of its five (.github/actions/upload-compiled). It also resolves the dependencies, which seeds the Gradle cache the PR's
-  # later pushes reuse.
+  # Compiles every source set once, without Error Prone and NullAway (the two jobs after it run them), and hands build/
+  # and .gradle/ to the jobs below, so none of them compiles for a minute or two of its five
+  # (.github/actions/upload-compiled). It also resolves the dependencies, which seeds the Gradle cache the PR's later
+  # pushes reuse.
   compile:
     name: compile
     needs: [setup, plan]
@@ -158,12 +159,89 @@ jobs:
           cache-cleanup: never
       # First Gradle call: retries once if the restored cache fails dependency verification (#830), and with backoff
       # if a repository fails to answer (#1358).
-      - run: tools/ci-gradle-resolve.sh classes clientClasses gametestClasses
+      - run: tools/ci-gradle-resolve.sh classes clientClasses gametestClasses -PskipErrorProne=true
       # The jobs that download this output skip their compile tasks only if their merged tree has these compile inputs.
       - run: tools/ci-reuse-compiled.sh record
       - uses: ./.github/actions/upload-compiled
         with:
           name: compiled-ci
+
+  # Error Prone and NullAway, which the compile job leaves out so that the shards do not wait for them (#2698, ADR
+  # 0128). The two jobs run exactly when it does (a run without it compiles with the checks in build-checks). This one
+  # checks main and client; gametest has a job of its own below, because one job for all three does not fit a slow
+  # runner's five minutes.
+  check-main:
+    name: compile-checks-main
+    needs: [setup, plan]
+    if: ${{ !github.event.pull_request.draft && needs.plan.outputs.build-needed == 'true' && (needs.plan.outputs.server-full == 'true' || needs.plan.outputs.game-java == 'true' || needs.plan.outputs.cache-warm != 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: merge
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
+        with:
+          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - uses: ./.github/actions/upload-merged-main
+        with:
+          main-sha: ${{ steps.merge.outputs.main-sha }}
+          name: check-main
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      # Reads the entry the compile job reads, and saves nothing (ADR 0128).
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        env:
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
+        with:
+          cache-read-only: true
+      - run: tools/ci-gradle-resolve.sh classes clientClasses
+
+  # The gametest set with the checks, against the main and client classes of the compile job. Its own classes from there
+  # were compiled without the checks, which is an input of the task, so Gradle compiles them again.
+  check-gametest:
+    name: compile-checks-gametest
+    needs: [setup, plan, compile]
+    if: ${{ !github.event.pull_request.draft && needs.plan.outputs.build-needed == 'true' && (needs.plan.outputs.server-full == 'true' || needs.plan.outputs.game-java == 'true' || needs.plan.outputs.cache-warm != 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Its second try after a stall (ci-stalls) runs these same steps.
+    steps: &check-gametest-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: merge
+        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
+        with:
+          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - uses: ./.github/actions/upload-merged-main
+        with:
+          main-sha: ${{ steps.merge.outputs.main-sha }}
+          name: check-gametest
+      - id: compiled
+        uses: ./.github/actions/download-compiled
+        with:
+          name: compiled-ci
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        env:
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
+        with:
+          cache-read-only: true
+      - run: tools/ci-gradle-resolve.sh gametestClasses ${{ steps.compiled.outputs.skip && '-x compileJava -x compileClientJava' || '' }}
 
   # The server GameTest suite runs as BUILD_SHARDS parallel jobs (#1327, ADR 0111). Each takes the shard `i/n` of the server
   # classes that gradle/gametest.gradle.kts picks by weight (-PgametestShard; gradle/server-test-weights.txt), so every class runs
@@ -351,22 +429,25 @@ jobs:
           cache-read-only: true
       - run: tools/ci-gradle-resolve.sh buildHealth ${{ steps.compiled.outputs.skip }}
 
-  # The one name tools/merge-pr.sh requires for the build (REQUIRED_CHECKS). Succeeds only when the compile job, every shard and the
-  # three checks jobs did, and they all merged the same main; then it records that main in its own `merged-main`
-  # notice (tools/ci-shard-main.sh, main's copy). The gate also reads each shard's and each checks job's own notice. It never merges
-  # main itself (that could record a sha the jobs did not test).
+  # The one name tools/merge-pr.sh requires for the build (REQUIRED_CHECKS). Succeeds only when the compile job, the two
+  # compile-checks jobs, every shard and the three checks jobs did, and they all merged the same main; then it records
+  # that main in its own `merged-main` notice (tools/ci-shard-main.sh, main's copy). The gate also reads each shard's
+  # and each checks job's own notice. It never merges main itself (that could record a sha the jobs did not test).
   build-result:
     name: build
-    needs: [plan, compile, build, checks, style, health, ci-stalls, build-again, checks-again, style-again, health-again]
+    needs: [plan, compile, check-main, check-gametest, build, checks, style, health, ci-stalls, build-again, checks-again, check-gametest-again, style-again, health-again]
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # A job the plan skipped is a pass: no Gradle job when nothing Gradle reads changed, no compile job for a PR-tier run on a warm cache
-      # that changes no game Java, no shard when it selected no class. Anything else must have succeeded.
+      # A job the plan skipped is a pass: no Gradle job when nothing Gradle reads changed, no compile job for a PR-tier
+      # run on a warm cache that changes no game Java (nor its two compile-checks jobs, which run when it does), no
+      # shard when it selected no class. Anything else must have succeeded.
       - env:
           PLAN: ${{ needs.plan.result }}
           COMPILE: ${{ needs.compile.result }}
+          CHECK_MAIN: ${{ needs.check-main.result }}
+          CHECK_GAMETEST: ${{ needs.check-gametest.result }}
           SHARDS: ${{ needs.build.result }}
           CHECKS: ${{ needs.checks.result }}
           STYLE: ${{ needs.style.result }}
@@ -374,6 +455,7 @@ jobs:
           STALLED: ${{ needs.ci-stalls.outputs.stalled }}
           SHARDS_AGAIN: ${{ needs.build-again.result }}
           CHECKS_AGAIN: ${{ needs.checks-again.result }}
+          CHECK_GAMETEST_AGAIN: ${{ needs.check-gametest-again.result }}
           STYLE_AGAIN: ${{ needs.style-again.result }}
           HEALTH_AGAIN: ${{ needs.health-again.result }}
           COUNT: ${{ needs.plan.outputs.server-count }}
@@ -385,7 +467,7 @@ jobs:
         run: |
           # ci-stalls names jobs only when every one that failed was stalled, so a second try that passed settles its
           # kind.
-          for kind in SHARDS CHECKS STYLE HEALTH; do
+          for kind in SHARDS CHECKS CHECK_GAMETEST STYLE HEALTH; do
             again=${kind}_AGAIN
             if [ -n "$STALLED" ] && [ "${!again}" = success ]; then printf -v "$kind" success; fi
           done
@@ -396,8 +478,8 @@ jobs:
           if [ "$COUNT" = 0 ]; then shards_skippable=true; fi
           checks_skippable=false
           if [ "$NEEDED" != true ]; then checks_skippable=true; fi
-          if [ "$PLAN" != success ] || ! ok "$COMPILE" $compile_skippable || ! ok "$SHARDS" $shards_skippable || ! ok "$CHECKS" $checks_skippable || ! ok "$STYLE" $checks_skippable || ! ok "$HEALTH" $checks_skippable; then
-            echo "::error::plan finished as '$PLAN', compile as '$COMPILE', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS', build-style as '$STYLE' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA; stalled: ${STALLED:-none}, ci-stalls says why a job did or did not count)"
+          if [ "$PLAN" != success ] || ! ok "$COMPILE" $compile_skippable || ! ok "$CHECK_MAIN" $compile_skippable || ! ok "$CHECK_GAMETEST" $compile_skippable || ! ok "$SHARDS" $shards_skippable || ! ok "$CHECKS" $checks_skippable || ! ok "$STYLE" $checks_skippable || ! ok "$HEALTH" $checks_skippable; then
+            echo "::error::plan finished as '$PLAN', compile as '$COMPILE', compile-checks-main as '$CHECK_MAIN', compile-checks-gametest as '$CHECK_GAMETEST', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS', build-style as '$STYLE' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA; stalled: ${STALLED:-none}, ci-stalls says why a job did or did not count)"
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -411,15 +493,16 @@ jobs:
           pattern: merged-main-*
           merge-multiple: true
           path: ${{ runner.temp }}/shard-main
-      # Every job that ran (the plan job always, build-checks, build-style, build-health, the compile job and the shards when they did)
-      # merged one main; the notice records it. Main's tools/ci-shard-main.sh counts the numbered shards; the others are compared here.
+      # Every job that ran (the plan job always, build-checks, build-style, build-health, the compile job, the
+      # compile-checks jobs and the shards when they did) merged one main; the notice records it. Main's
+      # tools/ci-shard-main.sh counts the numbered shards; the others are compared here.
       - env:
           COUNT: ${{ needs.plan.outputs.server-count }}
           SHARD_KIND: build
         run: |
           read -r plan < "$RUNNER_TEMP/shard-main/main-sha-plan" || true
           [ -n "$plan" ] || { echo "::error::the plan job recorded no merged main"; exit 1; }
-          for other in checks style health compile; do
+          for other in checks style health compile check-main check-gametest; do
             if [ -f "$RUNNER_TEMP/shard-main/main-sha-$other" ]; then
               read -r sha < "$RUNNER_TEMP/shard-main/main-sha-$other" || true
               [ "$sha" = "$plan" ] || { echo "::error::the $other job merged main '$sha' but the plan job merged '$plan'"; exit 1; }
@@ -577,10 +660,11 @@ jobs:
   # real failure, and nothing gets a second try.
   ci-stalls:
     name: ci-stalls
-    needs: [setup, plan, compile, build, checks, style, health, tool-gates, tool-part]
+    needs: [setup, plan, compile, check-main, check-gametest, build, checks, style, health, tool-gates, tool-part]
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success' && needs.tool-part.result == 'success'
       && (needs.compile.result == 'success' || needs.compile.result == 'skipped')
+      && (needs.check-main.result == 'success' || needs.check-main.result == 'skipped')
       && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -592,6 +676,7 @@ jobs:
       checks: ${{ steps.stalled.outputs.build-checks }}
       style: ${{ steps.stalled.outputs.build-style }}
       health: ${{ steps.stalled.outputs.build-health }}
+      gametest: ${{ steps.stalled.outputs.compile-checks-gametest }}
       gates: ${{ steps.stalled.outputs.tool-tests-gates }}
       stalled: ${{ steps.stalled.outputs.stalled }}
     steps:
@@ -633,6 +718,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps: *checks-steps
+
+  check-gametest-again:
+    name: compile-checks-gametest
+    needs: [setup, plan, compile, ci-stalls]
+    if: ${{ !cancelled() && needs.ci-stalls.outputs.gametest != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: *check-gametest-steps
 
   style-again:
     name: build-style
