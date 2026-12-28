@@ -135,8 +135,11 @@ deepcharter.pod.fuse_box.no_room
 deepcharter.pod.fuse_box.uncovered
 deepcharter.pod.lining.covered  2300 | 2300
 deepcharter.pod.lining.crack_aboard
+deepcharter.pod.lining.crack_alone
 deepcharter.pod.lining.crack_fitter  @key.keyboard.right.control
+deepcharter.pod.lining.crack_fitter_minds
 deepcharter.pod.lining.crack_foot
+deepcharter.pod.lining.crack_operator_minds
 deepcharter.pod.lining.done  2300 | 2300
 deepcharter.pod.lining.fitter_works
 deepcharter.pod.lining.mended  1 | 2300

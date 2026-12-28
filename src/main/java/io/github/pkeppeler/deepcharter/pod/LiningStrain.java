@@ -32,6 +32,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
@@ -380,18 +381,35 @@ public final class LiningStrain {
                 }
                 if (!PodSeat.showsPodStatus(pod, person)
                         && PodFitter.of(pod).by().isEmpty()) {
-                    person.sendOverlayMessage(
-                            PodSeat.isFitter(pod, person) && PodLining.hasBrick(pod, person)
-                                    ? Component.translatable(
-                                            "deepcharter.pod.lining.crack_fitter",
-                                            Component.keybind("key.deepcharter.line_slab"))
-                                    : Component.translatable("deepcharter.pod.lining.crack_aboard"));
+                    // action-bar: deepcharter.pod.lining.crack_fitter deepcharter.pod.lining.crack_aboard
+                    // action-bar: deepcharter.pod.lining.crack_operator_minds deepcharter.pod.lining.crack_fitter_minds
+                    // action-bar: deepcharter.pod.lining.crack_alone
+                    person.sendOverlayMessage(aboard(pod, person));
                 }
             } else if (!isShielded(person)
                     && brick.closerToCenterThan(person.position(), LiningStrainTuning.DEFAULT.placeReach())) {
                 person.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crack_foot"));
             }
         }
+    }
+
+    /** What {@code rider}, who has no gauges, can do about a crack: lay it, or tell whoever minds the pod. */
+    private static Component aboard(PodEntity pod, ServerPlayer rider) {
+        if (PodSeat.isFitter(pod, rider) && PodLining.hasBrick(pod, rider)) {
+            return Component.translatable(
+                    "deepcharter.pod.lining.crack_fitter", Component.keybind("key.deepcharter.line_slab"));
+        }
+        Player minder = PodSeats.onWatch(pod);
+        if (minder == null) {
+            return Component.translatable("deepcharter.pod.lining.crack_alone");
+        }
+        // With nobody at the controls, the operator or the fitter minds the pod.
+        return Component.translatable(
+                PodSeat.isOperator(pod, minder)
+                        ? "deepcharter.pod.lining.crack_operator_minds"
+                        : PodSeat.isFitter(pod, minder)
+                                ? "deepcharter.pod.lining.crack_fitter_minds"
+                                : "deepcharter.pod.lining.crack_aboard");
     }
 
     /** A spit burns each person on foot in it once, and sets nobody alight. */

@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -773,6 +774,104 @@ public class LiningStrainTest {
                     }
                     if (warnedAt[0] > 0 && tick == warnedAt[0] + 8) {
                         expectKeys(helper, bore, false, false);
+                        finish(helper, bore);
+                    }
+                });
+    }
+
+    /** With nobody at the controls the rider without gauges is sent to whoever minds the pod, by their seat. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void withNoPilotTheFitterIsSentToTheOperator(GameTestHelper helper) {
+        sentToTheMinder(helper, 35, PodSeat.OPERATOR, "deepcharter.pod.lining.crack_operator_minds");
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void withNoPilotTheOperatorIsSentToTheFitter(GameTestHelper helper) {
+        sentToTheMinder(helper, 36, PodSeat.FITTER, "deepcharter.pod.lining.crack_fitter_minds");
+    }
+
+    /** Two aboard, both at the work seats, with no brick: the one at {@code minds} minds the pod. */
+    private static void sentToTheMinder(GameTestHelper helper, int room, PodSeat minds, String line) {
+        MockPlayer mate = MockPlayers.join(helper, "strain-mate-" + room);
+        mate.player().setPermanentlyInvulnerable(true);
+        int[] warnedAt = {0};
+        stage(
+                helper,
+                OddPods.CREWED_TYPE,
+                room,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    wallBesideAWidePod(bore);
+                    PodLining.modify(bore.pod(), state -> LiningStocks.state(0, 0, 0, false, false));
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                    mate.teleportTo(bore.level(), bore.pod().position(), 0f, 0f);
+                    expect(helper, mate.player().startRiding(bore.pod(), true, false), "the mate could not board");
+                },
+                (bore, tick) -> {
+                    // Seats change once the pod is at rest.
+                    if (bore.pod().onGround() && bore.pod().getControllingPassenger() != null) {
+                        PodSeat other = minds == PodSeat.OPERATOR ? PodSeat.FITTER : PodSeat.OPERATOR;
+                        // Who swaps goes last in the order, and the first minds the pod.
+                        PodSeats.swap(bore.pod(), bore.pilot().player(), minds);
+                        PodSeats.swap(bore.pod(), mate.player(), other);
+                    }
+                    if (warnedAt[0] == 0 && bore.phase().equals(Optional.of(LiningStrain.Phase.WARNING))) {
+                        warnedAt[0] = tick;
+                        expect(
+                                helper,
+                                PodSeats.onWatch(bore.pod()) == bore.pilot().player()
+                                        && bore.pod().getControllingPassenger() == null,
+                                "the one who swapped first should mind the pod from the seat %s",
+                                minds);
+                    }
+                    if (warnedAt[0] > 0 && tick == warnedAt[0] + 5) {
+                        List<Component> bar = mate.actionBarMessages();
+                        expect(
+                                helper,
+                                said(bar, line) && !said(bar, "deepcharter.pod.lining.crack_aboard"),
+                                "the mate was told %s",
+                                bar);
+                        List<Component> minder = bore.pilot().actionBarMessages();
+                        expect(helper, !said(minder, line), "who minds the pod was told %s", minder);
+                        finish(helper, bore);
+                    }
+                });
+    }
+
+    /** A Badger with its operator alone: they have the gauges, and so the readout's line and not this one. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBadgersOperatorAloneIsNotSentToAPilot(GameTestHelper helper) {
+        int[] warnedAt = {0};
+        stage(
+                helper,
+                PodRegistry.BADGER,
+                37,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    wallBesideAWidePod(bore);
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                },
+                (bore, tick) -> {
+                    if (bore.pod().onGround() && bore.pod().getControllingPassenger() != null) {
+                        PodSeats.swap(bore.pod(), bore.pilot().player(), PodSeat.OPERATOR);
+                    }
+                    if (warnedAt[0] == 0 && bore.phase().equals(Optional.of(LiningStrain.Phase.WARNING))) {
+                        warnedAt[0] = tick;
+                        expect(
+                                helper,
+                                PodSeat.isOperator(bore.pod(), bore.pilot().player()),
+                                "the one aboard is not at the launcher");
+                    }
+                    if (warnedAt[0] > 0 && tick == warnedAt[0] + 5) {
+                        List<Component> bar = bore.pilot().actionBarMessages();
+                        expect(
+                                helper,
+                                !said(bar, "deepcharter.pod.lining.crack_aboard")
+                                        && !said(bar, "deepcharter.pod.lining.crack_operator_minds"),
+                                "the operator alone was told %s",
+                                bar);
                         finish(helper, bore);
                     }
                 });
