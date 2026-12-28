@@ -74,15 +74,19 @@ class ToolTestPartsTest(unittest.TestCase):
         self.assertIn('ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$PARTS"', WORKFLOW)
         # The matrix's parts always, and the gate-check jobs when the plan ran them (nothing Gradle reads changed: they are skipped).
         self.assertIn(f"build-needed == 'true' && '{len(matrix()) + gate_jobs}' || '{len(matrix())}'", WORKFLOW)
-        self.assertIn("needs: [plan, tool-part, tool-gates, ci-stalls, tool-gates-again]", WORKFLOW)
+        self.assertIn("needs: [plan, tool-part, tool-gates, ci-stalls, tool-gates-again, ci-stalls-again, tool-gates-third]", WORKFLOW)
         self.assertIn("needs.tool-gates.result", WORKFLOW)
 
-    def test_the_aggregate_takes_a_stalled_gate_check_jobs_second_try_and_nothing_else(self):
+    def test_the_aggregate_takes_a_stalled_gate_check_jobs_later_try_and_nothing_else(self):
         script = aggregate_script("tool-tests")
         results = ("success", "failure", "cancelled", "skipped")
-        for tool_parts, gates, needed, stalled, again in itertools.product(results, results, ("true", "false"), ("", "tool-tests-gates 17"), results):
-            env = {"PARTS": tool_parts, "GATES": gates, "NEEDED": needed, "STALLED": stalled, "GATES_AGAIN": again}
-            gates_ok = gates == "success" or gates == "skipped" and needed == "false" or stalled != "" and again == "success"
+        stalls = ("", "tool-tests-gates 17")
+        for tool_parts, gates, needed, stalled, again, twice, third in itertools.product(
+                results, results, ("true", "false"), stalls, results, stalls, results):
+            env = {"PARTS": tool_parts, "GATES": gates, "NEEDED": needed, "STALLED": stalled, "GATES_AGAIN": again,
+                   "STALLED_AGAIN": twice, "GATES_THIRD": third}
+            later = stalled != "" and again == "success" or twice != "" and third == "success"
+            gates_ok = gates == "success" or gates == "skipped" and needed == "false" or later
             with self.subTest(**env):
                 self.assertEqual(tool_parts == "success" and gates_ok, passes(script, env))
 

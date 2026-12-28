@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Usage: tools/py tools/ci_stalled.py client|ci <shard-count>
+"""Usage: tools/py tools/ci_stalled.py client|ci <shard-count> [<second-tries>]
 
-Decides which jobs of this run get a second try (#2670, #2697, ADR 0303): the client shards (client-tests.yml's client-gametest-stalls
-job), or the server shards and the other jobs of ci.yml that take the compile job's output (its ci-stalls job). It runs only when one of
-them did not succeed. `judge` is the whole rule, for each `Kind` of job. It looks for a real failure first: any line of the kind's
+Decides which jobs of this run get another try (#2670, #2697, #2755, ADR 0303): the client shards (client-tests.yml's
+client-gametest-stalls jobs), or the server shards and the other jobs of ci.yml that take the compile job's output (its ci-stalls
+jobs). It runs only when one of them did not succeed. Without <second-tries> it judges the first tries. With them, the `stalled` output
+of that first call, it judges the second tries of those jobs, for a third. A second try has the first one's name, so it is the listed
+job of that name that was not skipped and has the highest id, and there must be two: else the listing lags. `judge` is the whole rule, for each `Kind` of job. It looks for a real failure first: any line of the kind's
 `failed`, which no green log has. What is left is a stall only when the log is whole and shows that GitHub held up the set-up:
 
   the work began      the job ran out of time (the client action's deadline, or GitHub's cancellation at the job's limit), its set-up took
@@ -13,8 +15,8 @@ them did not succeed. `judge` is the whole rule, for each `Kind` of job. It look
 Everything else stays red at once: a failed test, a crash, a hang, a job too heavy after a usual set-up, a set-up step that failed
 fast, and a job whose log cannot be read or has no end.
 
-Appends to GITHUB_OUTPUT one line per job name, the second try's matrix (`build-shard=[12,14]`) or `true` for a job without a number,
-and `stalled=build-shard 12, build-shard 14` for the aggregate's message. All are empty, so there is no second try, when any failed job
+Appends to GITHUB_OUTPUT one line per job name, the next try's matrix (`build-shard=[12,14]`) or `true` for a job without a number,
+and `stalled=build-shard 12, build-shard 14` for the aggregate's message. All are empty, so there is no further try, when any failed job
 is not stalled (the run is red whatever the others do) or more than the suite's limit of them are. Exits 1, with the same effect, when
 the run's jobs cannot be read.
 
@@ -189,12 +191,14 @@ def patiently(call: Callable, sleep: Callable[[float], None]):
             sleep(ci_await.POLL_SECONDS)
 
 
-def finished_jobs(fetch: ci_await.Fetch, names: list[str]) -> dict[str, dict]:
-    """The run's jobs of these names, all of them, each finished. The listing can lag behind the jobs."""
-    found = {job["name"]: job for job in ci_await.list_jobs(fetch) if job["name"] in names}
-    missing = [name for name in names if name not in found]
+def finished_jobs(fetch: ci_await.Fetch, names: list[str], tries: int = 1) -> dict[str, dict]:
+    """The run's jobs of these names, all of them, each finished: the newest of each name's `tries` or more. A later try is told from
+    the earlier ones by its id, and a skipped job is no try. The listing can lag behind the jobs."""
+    jobs = [job for job in ci_await.list_jobs(fetch) if job["name"] in names and (tries == 1 or job["conclusion"] != "skipped")]
+    found = {job["name"]: job for job in sorted(jobs, key=lambda job: job["id"])}
+    missing = [name for name in names if sum(job["name"] == name for job in jobs) < tries]
     if missing:
-        raise ci_await.Transient(f"the run does not list {listed(missing)}")
+        raise ci_await.Transient(f"the run does not list {'' if tries == 1 else f'{tries} tries of '}{listed(missing)}")
     running = [name for name in names if found[name]["status"] != "completed"]
     if running:
         raise ci_await.Transient(f"the run lists {listed(running)} as unfinished")
@@ -209,7 +213,7 @@ def split(name: str) -> tuple[str, int | None]:
 
 def main(argv: list[str], fetch: ci_await.Fetch = ci_await.github_fetch, log_of: Callable[[int], str] = fetch_log,
          sleep: Callable[[float], None] = time.sleep) -> int:
-    if len(argv) != 2 or argv[0] not in SUITES or not argv[1].isdigit():
+    if len(argv) not in (2, 3) or argv[0] not in SUITES or not argv[1].isdigit():
         print(__doc__.splitlines()[0], file=sys.stderr)
         return 2
     suite = SUITES[argv[0]]
@@ -217,10 +221,17 @@ def main(argv: list[str], fetch: ci_await.Fetch = ci_await.github_fetch, log_of:
     limit, most = budget["stalled-setup-seconds"], int(budget[suite.most])
     shard = next(iter(suite.kinds))
     names = [*(f"{shard} {number}" for number in range(1, int(argv[1]) + 1)), *suite.single]
+    tries, ordinal = (1, "second") if len(argv) == 2 else (2, "third")
+    if len(argv) == 3:
+        before = argv[2].split(", ")
+        if not set(before) <= set(names):
+            print(f"::error::{argv[2]!r} names a job this run does not have", file=sys.stderr)
+            return 2
+        names = before
     try:
-        jobs = patiently(lambda: finished_jobs(fetch, names), sleep)
+        jobs = patiently(lambda: finished_jobs(fetch, names, tries), sleep)
     except ci_await.Gone as gone:
-        print(f"::error::Could not read the jobs of this run, so none gets a second try: {gone}")
+        print(f"::error::Could not read the jobs of this run, so none gets a {ordinal} try: {gone}")
         return 1
     stalled, real = [], []
     for name in names:
@@ -239,9 +250,9 @@ def main(argv: list[str], fetch: ci_await.Fetch = ci_await.github_fetch, log_of:
     if again:
         print(f"::notice title=stalled jobs::{listed(again)} ran out of time in the set-up and get one more try")
     elif real:
-        print(f"No second try: {listed(real)} did not stall, so the run is red.")
+        print(f"No {ordinal} try: {listed(real)} did not stall, so the run is red.")
     elif stalled:
-        print(f"No second try: {len(stalled)} jobs stalled, more than the {most} a run repeats. Re-run the whole run when GitHub is well.")
+        print(f"No {ordinal} try: {len(stalled)} jobs stalled, more than the {most} a run repeats. Re-run the whole run when GitHub is well.")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for base in suite.kinds:
             numbers = [split(name)[1] for name in again if split(name)[0] == base]

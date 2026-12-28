@@ -426,7 +426,7 @@ jobs:
   # and each checks job's own notice. It never merges main itself (that could record a sha the jobs did not test).
   build-result:
     name: build
-    needs: [plan, compile, check-main, check-gametest, build, checks, style, health, ci-stalls, build-again, checks-again, check-gametest-again, style-again, health-again]
+    needs: [plan, compile, check-main, check-gametest, build, checks, style, health, ci-stalls, build-again, checks-again, check-gametest-again, style-again, health-again, ci-stalls-again, build-third, checks-third, check-gametest-third, style-third, health-third]
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -449,6 +449,12 @@ jobs:
           CHECK_GAMETEST_AGAIN: ${{ needs.check-gametest-again.result }}
           STYLE_AGAIN: ${{ needs.style-again.result }}
           HEALTH_AGAIN: ${{ needs.health-again.result }}
+          STALLED_AGAIN: ${{ needs.ci-stalls-again.outputs.stalled }}
+          SHARDS_THIRD: ${{ needs.build-third.result }}
+          CHECKS_THIRD: ${{ needs.checks-third.result }}
+          CHECK_GAMETEST_THIRD: ${{ needs.check-gametest-third.result }}
+          STYLE_THIRD: ${{ needs.style-third.result }}
+          HEALTH_THIRD: ${{ needs.health-third.result }}
           COUNT: ${{ needs.plan.outputs.server-count }}
           NEEDED: ${{ needs.plan.outputs.build-needed }}
           FULL: ${{ needs.plan.outputs.server-full }}
@@ -456,11 +462,12 @@ jobs:
           GAME_JAVA: ${{ needs.plan.outputs.game-java }}
         # tools/tests/test_build_shards.py runs this script over its inputs.
         run: |
-          # ci-stalls names jobs only when every one that failed was stalled, so a second try that passed settles its
-          # kind.
+          # A stalls job names jobs only when every one that failed was stalled, so a later try that passed settles
+          # its kind.
           for kind in SHARDS CHECKS CHECK_GAMETEST STYLE HEALTH; do
-            again=${kind}_AGAIN
+            again=${kind}_AGAIN third=${kind}_THIRD
             if [ -n "$STALLED" ] && [ "${!again}" = success ]; then printf -v "$kind" success; fi
+            if [ -n "$STALLED_AGAIN" ] && [ "${!third}" = success ]; then printf -v "$kind" success; fi
           done
           ok() { [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = true ]; }; }
           compile_skippable=false
@@ -470,7 +477,7 @@ jobs:
           checks_skippable=false
           if [ "$NEEDED" != true ]; then checks_skippable=true; fi
           if [ "$PLAN" != success ] || ! ok "$COMPILE" $compile_skippable || ! ok "$CHECK_MAIN" $compile_skippable || ! ok "$CHECK_GAMETEST" $compile_skippable || ! ok "$SHARDS" $shards_skippable || ! ok "$CHECKS" $checks_skippable || ! ok "$STYLE" $checks_skippable || ! ok "$HEALTH" $checks_skippable; then
-            echo "::error::plan finished as '$PLAN', compile as '$COMPILE', compile-checks-main as '$CHECK_MAIN', compile-checks-gametest as '$CHECK_GAMETEST', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS', build-style as '$STYLE' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA; stalled: ${STALLED:-none}, ci-stalls says why a job did or did not count)"
+            echo "::error::plan finished as '$PLAN', compile as '$COMPILE', compile-checks-main as '$CHECK_MAIN', compile-checks-gametest as '$CHECK_GAMETEST', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS', build-style as '$STYLE' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA; stalled once: ${STALLED:-none}, stalled twice: ${STALLED_AGAIN:-none}, ci-stalls says why a job did or did not count)"
             exit 1
           fi
       - &checkout-main
@@ -648,7 +655,7 @@ jobs:
   # Which jobs GitHub held up before their work began (#2697, ADR 0303), of those that take the compile job's output.
   # It runs only when one of them did not succeed, so a good run spends no runner on it, and not beside a failed
   # tool-test part, which leaves the run red whatever a second try does. tools/ci_stalled.py is the whole rule: one
-  # real failure, and nothing gets a second try.
+  # real failure, and nothing gets another try.
   ci-stalls:
     name: ci-stalls
     needs: [setup, plan, compile, check-main, check-gametest, build, checks, style, health, tool-gates, tool-part]
@@ -662,7 +669,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    outputs:
+    outputs: &stalls-outputs
       shards: ${{ steps.stalled.outputs.build-shard }}
       checks: ${{ steps.stalled.outputs.build-checks }}
       style: ${{ steps.stalled.outputs.build-style }}
@@ -670,7 +677,7 @@ jobs:
       gametest: ${{ steps.stalled.outputs.compile-checks-gametest }}
       gates: ${{ steps.stalled.outputs.tool-tests-gates }}
       stalled: ${{ steps.stalled.outputs.stalled }}
-    steps:
+    steps: &stalls-steps
       - *checkout
       - *checkout-again
       - *merge-main
@@ -679,9 +686,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           COUNT: ${{ needs.plan.outputs.server-count }}
-        run: tools/py tools/ci_stalled.py ci "$COUNT"
+          # Empty in ci-stalls; in ci-stalls-again, the jobs whose second try is judged.
+          SECOND_TRIES: ${{ needs.ci-stalls.outputs.stalled }}
+        run: tools/py tools/ci_stalled.py ci "$COUNT" ${SECOND_TRIES:+"$SECOND_TRIES"}
 
-  # The second and last try of each stalled job: the same steps under the first try's name. The merge gate judges a
+  # The second try of each stalled job: the same steps under the first try's name. The merge gate judges a
   # name by its newest run that was not skipped (tools/lib/ci-gate.sh), so a pass here takes the place of the stalled
   # run, and a skip changes nothing.
   build-again:
@@ -740,11 +749,83 @@ jobs:
         part: ${{ fromJSON(needs.ci-stalls.outputs.gates) }}
     steps: *gates-steps
 
+  # The same rule over the second tries, when one failed (#2755): a job that GitHub stalled twice gets a third and last
+  # try. The name is the first stalls job's, which the merge gate drops.
+  ci-stalls-again:
+    name: ci-stalls
+    needs: [setup, plan, compile, ci-stalls, build-again, checks-again, check-gametest-again, style-again, health-again, tool-gates-again]
+    if: >-
+      ${{ !cancelled() && needs.ci-stalls.outputs.stalled != ''
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs: *stalls-outputs
+    steps: *stalls-steps
+
+  build-third:
+    name: build-shard ${{ matrix.shard }}
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.shards != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.ci-stalls-again.outputs.shards) }}
+    steps: *build-shard-steps
+
+  checks-third:
+    name: build-checks
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.checks != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: *checks-steps
+
+  check-gametest-third:
+    name: compile-checks-gametest
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.gametest != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: *check-gametest-steps
+
+  style-third:
+    name: build-style
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.style != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: *style-steps
+
+  health-third:
+    name: build-health
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.health != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: *health-steps
+
+  tool-gates-third:
+    name: tool-tests-gates ${{ matrix.part }}
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.gates != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.ci-stalls-again.outputs.gates) }}
+    steps: *gates-steps
+
   # The one name tools/merge-pr.sh requires for the tool tests. Succeeds only when every part did and they merged one main; then it
   # records that main in its own `merged-main` notice (tools/ci-shard-main.sh, main's copy). It never merges main itself.
   tool-tests:
     name: tool-tests
-    needs: [plan, tool-part, tool-gates, ci-stalls, tool-gates-again]
+    needs: [plan, tool-part, tool-gates, ci-stalls, tool-gates-again, ci-stalls-again, tool-gates-third]
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -754,13 +835,16 @@ jobs:
           GATES: ${{ needs.tool-gates.result }}
           STALLED: ${{ needs.ci-stalls.outputs.stalled }}
           GATES_AGAIN: ${{ needs.tool-gates-again.result }}
+          STALLED_AGAIN: ${{ needs.ci-stalls-again.outputs.stalled }}
+          GATES_THIRD: ${{ needs.tool-gates-third.result }}
           NEEDED: ${{ needs.plan.outputs.build-needed }}
         run: |
-          # As in `build`: a stalled job's second try that passed settles it.
+          # As in `build`: a stalled job's later try that passed settles it.
           if [ -n "$STALLED" ] && [ "$GATES_AGAIN" = success ]; then GATES=success; fi
+          if [ -n "$STALLED_AGAIN" ] && [ "$GATES_THIRD" = success ]; then GATES=success; fi
           # The gate checks run Gradle, so the plan skips them when nothing Gradle reads changed.
           if [ "$PARTS" != success ] || { [ "$GATES" != success ] && { [ "$GATES" != skipped ] || [ "$NEEDED" = true ]; }; }; then
-            echo "::error::The tool-test parts finished as '$PARTS' and the gate checks as '$GATES' (Gradle needed: $NEEDED; stalled: ${STALLED:-none})"
+            echo "::error::The tool-test parts finished as '$PARTS' and the gate checks as '$GATES' (Gradle needed: $NEEDED; stalled once: ${STALLED:-none}, stalled twice: ${STALLED_AGAIN:-none})"
             exit 1
           fi
       - *checkout-main
