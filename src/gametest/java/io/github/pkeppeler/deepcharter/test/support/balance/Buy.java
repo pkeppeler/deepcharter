@@ -153,10 +153,13 @@ sealed interface Buy {
             return Entries.of("restore/" + chassis.id());
         }
 
-        /** Where its wreck lies (SPEC section 7): in the layer the chassis before it is built for. */
+        /** Where its wreck lies (SPEC section 7): in the last layer the chassis before it is built for. */
         @Override
         public int fromLayer() {
-            return chassis.tierCap() - 1;
+            return IntStream.rangeClosed(1, CampaignBands.lastLayer())
+                    .filter(layer -> CaveSurvey.podOf(layer).rank() == chassis.rank() - 1)
+                    .max()
+                    .orElseThrow(() -> new IllegalStateException("no layer is worked in the pod before " + id()));
         }
     }
 
@@ -207,10 +210,10 @@ sealed interface Buy {
         Chassis best = layer < CampaignBands.lastLayer() ? pod : bestThere();
         return layer >= fromLayer()
                 && switch (this) {
-                    case Part part -> best.takes(part.track()) && best.tierCap() >= part.tier();
+                    case Part part -> best.takes(part.track()) && best.cap(part.track()) >= part.tier();
                     case Suit suit -> true;
                     case Tool tool -> true;
-                    case Restore restore -> restore.chassis().tierCap() == pod.tierCap() + 1;
+                    case Restore restore -> restore.chassis().rank() == pod.rank() + 1;
                 };
     }
 
@@ -218,7 +221,7 @@ sealed interface Buy {
     static Chassis bestThere() {
         Chassis pod = CaveSurvey.podOf(CampaignBands.lastLayer());
         return Chassis.all().stream()
-                .filter(chassis -> chassis.tierCap() == pod.tierCap() + 1)
+                .filter(chassis -> chassis.rank() == pod.rank() + 1)
                 .findFirst()
                 .orElse(pod);
     }
@@ -230,7 +233,7 @@ sealed interface Buy {
      */
     default boolean isAheadOfTheLayers() {
         return this instanceof Part part
-                && part.tier() > CaveSurvey.podOf(CampaignBands.lastLayer()).tierCap();
+                && part.tier() > CaveSurvey.podOf(CampaignBands.lastLayer()).cap(part.track());
     }
 
     /**

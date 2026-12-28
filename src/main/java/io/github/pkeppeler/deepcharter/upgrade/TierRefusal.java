@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
  * @param kind  which rule refused it
  * @param track the track
  * @param tier  the tier asked for
- * @param cap   the best tier the pod's chassis works a part at
+ * @param cap   the best tier of the track that the pod's chassis works
  */
 public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
     /** The rules, in the order {@link #of} checks them. */
@@ -41,7 +41,7 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
     /**
      * Why the terminal does not sell {@code tier} of {@code track} to a pod whose part of the track stamped for the
      * buying charter is of {@code held} (0 for the stock part, none, or a void part of another charter) on a chassis
-     * that caps parts at {@code cap}; empty when it sells it. The tier is a real one of the track.
+     * that caps the track at {@code cap}; empty when it sells it. The tier is a real one of the track.
      *
      * @param hasNeeded whether the pod has the charter's part that the track {@link ComponentTrack#needs}, true when it
      *                  needs none
@@ -75,7 +75,7 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
         return switch (kind) {
             case NOT_SOLD, NOT_AN_UPGRADE -> Component.translatable(key);
             case OVER_CAP ->
-                Chassis.smallestTaking(tier)
+                Chassis.smallestTaking(track, tier)
                         .map(chassis -> Component.translatable(key, cap, tier, chassisName(chassis)))
                         .orElseGet(() -> Component.translatable(key + ".none", cap, tier));
             case SKIPS_TIER -> Component.translatable(key, tier - 1);

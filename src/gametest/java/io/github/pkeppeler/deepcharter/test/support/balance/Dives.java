@@ -51,7 +51,7 @@ public final class Dives {
     private static Map<ComponentTrack, Integer> bestParts(int layer) {
         Chassis chassis = CaveSurvey.podOf(layer);
         Map<ComponentTrack, Integer> best = new EnumMap<>(ComponentTrack.class);
-        Buy.CORE.forEach(track -> best.put(track, Math.min(track.maxTier(), chassis.tierCap())));
+        Buy.CORE.forEach(track -> best.put(track, chassis.cap(track)));
         return best;
     }
 

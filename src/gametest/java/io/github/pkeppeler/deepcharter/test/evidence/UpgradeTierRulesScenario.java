@@ -120,8 +120,8 @@ public class UpgradeTierRulesScenario extends EvidenceScenario {
                     String start = Component.translatable("screen.deepcharter.upgrade.over_cap", 4, "", "")
                             .getString()
                             .stripTrailing();
-                    String chassis = TierRefusal.chassisName(
-                                    Chassis.smallestTaking(4).orElseThrow())
+                    String chassis = TierRefusal.chassisName(Chassis.smallestTaking(ComponentTrack.SCANNER, 4)
+                                    .orElseThrow())
                             .getString()
                             .toUpperCase(Locale.ROOT);
                     String refusals = Stream.of("needs", "needs_short")

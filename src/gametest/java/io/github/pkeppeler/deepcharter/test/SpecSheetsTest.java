@@ -734,7 +734,7 @@ public class SpecSheetsTest {
         for (ComponentTrack track : ComponentTrack.values()) {
             SpecSheet sheet = SpecSheets.of(ComponentItems.item(track));
             boolean hasStock = UpgradeTuning.DEFAULT.hasStock(track);
-            for (int tier = 1; tier <= Math.min(track.maxTier(), Chassis.PROSPECTOR.tierCap()); tier++) {
+            for (int tier = 1; tier <= Chassis.PROSPECTOR.cap(track); tier++) {
                 PodComponents.install(pod, ComponentItems.mint(server, track, tier, owner));
                 int fitted = PodComponents.effectiveTier(pod, track);
                 PodStats now = PodStats.of(pod);

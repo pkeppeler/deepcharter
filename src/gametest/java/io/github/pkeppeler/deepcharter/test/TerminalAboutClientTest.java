@@ -158,7 +158,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
      */
     private static void checkUpgrade(ClientGameTestContext context, int[] size, String at) {
         List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
-                .map(track -> new UpgradeView.Slot(track, 0, 0))
+                .map(track -> new UpgradeView.Slot(track, 0, 0, 3))
                 .toList();
         UpgradeScreen screen = openUpgrade(context, size, slots);
         Set<String> seen = new HashSet<>();
@@ -181,7 +181,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
      */
     private static void checkNeedsPower(ClientGameTestContext context, int[] size, String at) {
         List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
-                .map(track -> new UpgradeView.Slot(track, 0, 0))
+                .map(track -> new UpgradeView.Slot(track, 0, 0, 3))
                 .toList();
         UpgradeScreen screen =
                 openUpgrade(context, size, slots, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)));
@@ -209,7 +209,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                         .map(track -> new UpgradeView.Slot(
                                 track,
                                 track == ComponentTrack.SPOIL_HOPPER ? 1 : 0,
-                                track == ComponentTrack.SPOIL_HOPPER ? 1 : 0))
+                                track == ComponentTrack.SPOIL_HOPPER ? 1 : 0,
+                                3))
                         .toList());
         chooseTrack(context, met, ComponentTrack.BRICK_PRESS, 0);
         ClientChecks.requireNone(
@@ -374,7 +375,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
      */
     private static void checkTierTooltips(ClientGameTestContext context, int[] size) {
         List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
-                .map(track -> new UpgradeView.Slot(track, track == ComponentTrack.LINER ? 1 : 0, 0))
+                .map(track -> new UpgradeView.Slot(track, track == ComponentTrack.LINER ? 1 : 0, 0, 3))
                 .toList();
         UpgradeScreen screen = openUpgrade(context, size, slots);
         for (ComponentTrack track : List.of(ComponentTrack.SPOIL_HOPPER, ComponentTrack.BRACE, ComponentTrack.LINER)) {

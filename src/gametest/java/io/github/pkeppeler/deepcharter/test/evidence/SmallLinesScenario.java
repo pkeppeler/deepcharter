@@ -121,7 +121,7 @@ public class SmallLinesScenario extends EvidenceScenario {
                     "the charter on the client",
                     client -> ClientCharter.view().isPresent());
             List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
-                    .map(track -> new UpgradeView.Slot(track, 0, 0))
+                    .map(track -> new UpgradeView.Slot(track, 0, 0, 3))
                     .toList();
             TerminalView terminal = new TerminalView(
                     BlockPos.ZERO,

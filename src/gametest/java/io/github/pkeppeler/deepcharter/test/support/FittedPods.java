@@ -76,12 +76,7 @@ public final class FittedPods {
         player.level().addFreshEntity(pod);
         for (ComponentTrack track : ComponentTrack.values()) {
             if (pod.chassis().takes(track)) {
-                ScannerPods.fit(
-                        server,
-                        player,
-                        pod,
-                        track,
-                        Math.min(track.maxTier(), pod.chassis().tierCap()));
+                ScannerPods.fit(server, player, pod, track, pod.chassis().cap(track));
             }
         }
         pod.setFuel(100f);

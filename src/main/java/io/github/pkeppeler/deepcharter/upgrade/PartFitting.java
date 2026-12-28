@@ -212,7 +212,7 @@ public final class PartFitting {
         if (!loose && tier == 1) {
             return fitted.map(held -> Refusal.ALREADY_FITTED);
         }
-        if (tier > Math.min(track.maxTier(), pod.chassis().tierCap())) {
+        if (tier > pod.chassis().cap(track)) {
             return Optional.of(Refusal.OVER_CHASSIS_CAP);
         }
         if (fitted.map(held -> held.tier() >= tier).orElse(false)) {

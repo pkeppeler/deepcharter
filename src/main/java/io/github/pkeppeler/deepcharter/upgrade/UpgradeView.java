@@ -58,7 +58,7 @@ public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<Fuse> fuse
      *
      * @param serial the pod's serial, such as {@code MOLE-0001}
      * @param chassis the id of its chassis, for what it makes of a part's figures ({@link ChassisLean})
-     * @param cap    the best part tier its chassis works at
+     * @param cap    the best part tier its chassis works at, which a track may be under ({@link Slot#cap})
      * @param tug    true for a rescue tug, which takes a fuel tank and no other part (#1627)
      * @param navigatorSeat true when the chassis has a navigator seat, which the passive listener needs (#1028)
      * @param slots  one for each track, in track order
@@ -89,8 +89,9 @@ public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<Fuse> fuse
      *
      * @param installed the tier of the part in the pod, void or not, or 0 for none
      * @param effective the tier the pod works at from it: 0 for none or a void part, and never above the cap
+     * @param cap       the best tier of the track that the chassis works
      */
-    public record Slot(ComponentTrack track, int installed, int effective) {
+    public record Slot(ComponentTrack track, int installed, int effective, int cap) {
         public static final StreamCodec<ByteBuf, Slot> STREAM_CODEC = StreamCodec.composite(
                 ComponentTrack.STREAM_CODEC,
                 Slot::track,
@@ -98,6 +99,8 @@ public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<Fuse> fuse
                 Slot::installed,
                 ByteBufCodecs.VAR_INT,
                 Slot::effective,
+                ByteBufCodecs.VAR_INT,
+                Slot::cap,
                 Slot::new);
     }
 }

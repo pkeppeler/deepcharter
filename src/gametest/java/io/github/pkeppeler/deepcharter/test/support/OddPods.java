@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
@@ -32,6 +33,17 @@ public final class OddPods implements ModInitializer {
             Identifier.fromNamespaceAndPath("deepcharter_test", "deep_mole_pod"),
             DEEP_MOLE,
             List.of(new Vec3(0, 0.5, 0)));
+
+    /**
+     * A Prospector's frame that takes parts up to tier 4, but drills only up to tier 2 (#713): {@link
+     * Chassis#holding}.
+     */
+    public static final Chassis HELD = new Chassis("held", 2, 4, 2.9f, 2.9f).holding(ComponentTrack.DRILL, 2);
+
+    public static final EntityType<PodEntity> HELD_TYPE = PodRegistry.register(
+            Identifier.fromNamespaceAndPath("deepcharter_test", "held_pod"),
+            HELD,
+            List.of(new Vec3(0.5, 0.5, 0), new Vec3(-0.5, 0.5, 0)));
 
     @Override
     public void onInitialize() {

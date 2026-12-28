@@ -546,7 +546,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
             case OVER_CAP -> {
                 // The price comes before the refusal, so a tier past the pod's cap still says what it will cost
                 // (#1507); a row too narrow takes the short refusal, and at last the unpriced one.
-                Optional<Chassis> needs = Chassis.smallestTaking(tier);
+                Optional<Chassis> needs = Chassis.smallestTaking(offer.track(), tier);
                 for (String wording : List.of("", "_short")) {
                     wordings.add(Component.translatable(
                             "screen.deepcharter.upgrade.over_cap", tier, Money.format(price), refusal(needs, wording)));

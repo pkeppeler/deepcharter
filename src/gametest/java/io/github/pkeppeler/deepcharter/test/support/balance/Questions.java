@@ -260,7 +260,7 @@ public final class Questions {
      */
     public double haulInLayerTwo(ComponentTrack track) {
         RealPods.Fit pod = Dives.bestPod(2).with(ComponentTrack.SPOIL_HOPPER, 1);
-        return Effect.of(pod.with(track, 0), pod.with(track, pod.chassis().tierCap()), ground(2))
+        return Effect.of(pod.with(track, 0), pod.with(track, pod.chassis().cap(track)), ground(2))
                 .haul();
     }
 
@@ -274,13 +274,11 @@ public final class Questions {
         float weight = (PodLining.rackSize(tier) - PodLining.rackSize(tier - 1)) * PodLiningTuning.DEFAULT.brickMass();
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             RealPods.Fit pod = Dives.bestPod(layer).with(ComponentTrack.SPOIL_HOPPER, 1);
-            if (tier > pod.chassis().tierCap()) {
+            if (tier > pod.chassis().cap(ComponentTrack.BRICK_RACK)) {
                 continue;
             }
             for (ComponentTrack use : Buy.USE_BRICK) {
-                for (int useTier = 1;
-                        useTier <= Math.min(use.maxTier(), pod.chassis().tierCap());
-                        useTier++) {
+                for (int useTier = 1; useTier <= pod.chassis().cap(use); useTier++) {
                     RealPods.Fit burns = pod.with(use, useTier);
                     best = Math.max(
                             best,
@@ -309,7 +307,7 @@ public final class Questions {
         for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
             RealPods.Fit pod = Dives.bestPod(layer).with(ComponentTrack.SPOIL_HOPPER, 1);
             for (ComponentTrack use : Buy.USE_BRICK) {
-                int tier = Math.min(use.maxTier(), pod.chassis().tierCap());
+                int tier = pod.chassis().cap(use);
                 RealPods.Fit burns = pod.with(use, tier);
                 Digging.Ground ground = ground(layer);
                 RealPods.Fit without = burns.carrying(packed);

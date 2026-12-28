@@ -262,7 +262,7 @@ public class UpgradeOfferTest {
             PodComponents.register(pod, owner);
             for (ComponentTrack track :
                     List.of(ComponentTrack.HULL, ComponentTrack.CARGO_BAY, ComponentTrack.FUEL_TANK)) {
-                for (int tier = 0; tier <= Math.min(track.maxTier(), chassis.tierCap()); tier++) {
+                for (int tier = 0; tier <= chassis.cap(track); tier++) {
                     if (!chassis.takes(track)) {
                         continue;
                     }
@@ -477,7 +477,7 @@ public class UpgradeOfferTest {
     @GameTest
     public void thePassiveListenerIsSoldAtTierOneToAPodWithANavigatorSeat(GameTestHelper helper) {
         List<UpgradeView.Slot> slots = Arrays.stream(ComponentTrack.values())
-                .map(each -> new UpgradeView.Slot(each, 0, 0))
+                .map(each -> new UpgradeView.Slot(each, 0, 0, 1))
                 .toList();
         TrackOffer prospector = TrackOffer.of(
                 new UpgradeView.Pod(
@@ -524,8 +524,8 @@ public class UpgradeOfferTest {
     private static UpgradeView.Pod pod(ComponentTrack track, int installed, int effective, int cap) {
         List<UpgradeView.Slot> slots = Arrays.stream(ComponentTrack.values())
                 .map(each -> each == track
-                        ? new UpgradeView.Slot(each, installed, effective)
-                        : new UpgradeView.Slot(each, 0, 0))
+                        ? new UpgradeView.Slot(each, installed, effective, cap)
+                        : new UpgradeView.Slot(each, 0, 0, cap))
                 .toList();
         // A pod with a Prospector's cap has its navigator seat, so the listener's rules are walked there too.
         return new UpgradeView.Pod(

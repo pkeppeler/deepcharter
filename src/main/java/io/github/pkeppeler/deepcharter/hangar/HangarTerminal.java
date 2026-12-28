@@ -532,10 +532,10 @@ public final class HangarTerminal {
         }
         PodEntity first = parked.get(0);
         PodEntity second = parked.get(1);
-        if (first.chassis().tierCap() == second.chassis().tierCap()) {
+        if (first.chassis().rank() == second.chassis().rank()) {
             return refuse("move_same_cap");
         }
-        boolean upward = first.chassis().tierCap() < second.chassis().tierCap();
+        boolean upward = first.chassis().rank() < second.chassis().rank();
         PodEntity from = upward ? first : second;
         PodEntity to = upward ? second : first;
         String fromSerial = PodComponents.registration(from).orElseThrow().serial();
@@ -549,13 +549,15 @@ public final class HangarTerminal {
         List<ComponentTrack> cappedTo = new ArrayList<>();
         List<ComponentTrack> cappedFrom = new ArrayList<>();
         for (PodComponents.Moved move : moved) {
-            if (heldToCap(move.part(), to, charter)) {
+            if (heldToCap(move.track(), move.part(), to, charter)) {
                 cappedTo.add(move.track());
             }
             if (move.displaced().isPresent()) {
                 back.add(move.track());
             }
-            if (move.displaced().filter(own -> heldToCap(own, from, charter)).isPresent()) {
+            if (move.displaced()
+                    .filter(own -> heldToCap(move.track(), own, from, charter))
+                    .isPresent()) {
                 cappedFrom.add(move.track());
             }
         }
@@ -633,9 +635,12 @@ public final class HangarTerminal {
                 : Component.translatable("deepcharter.hangar.parts.many", count);
     }
 
-    /** True when {@code part}, now on {@code pod}, works held to its cap; another charter's part does not work. */
-    private static boolean heldToCap(PartLabel part, PodEntity pod, Charter charter) {
-        return part.tier() > pod.chassis().tierCap() && part.charter().equals(charter.id());
+    /**
+     * True when {@code part} of {@code track}, now on {@code pod}, works held to its cap; another charter's part does
+     * not work.
+     */
+    private static boolean heldToCap(ComponentTrack track, PartLabel part, PodEntity pod, Charter charter) {
+        return part.tier() > pod.chassis().cap(track) && part.charter().equals(charter.id());
     }
 
     /**
