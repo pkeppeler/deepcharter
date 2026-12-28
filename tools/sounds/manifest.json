@@ -383,9 +383,21 @@
     "ogg_sha256": "e71080c7f3e26334c16805098b1c37b112677a6710d8f8b3f086063fbc37fca8",
     "pcm_sha256": "46f2bae1a3c01e3a0f564f67700f45ec580a9fe8b80f60bd460193c1b6e0cc51"
   },
+  "pod/lining_creak": {
+    "ogg_sha256": "d7e938c32cfcf03b9e4f35ce5bb7f1d5d7011d50a74811a5f05fc350baa1a947",
+    "pcm_sha256": "7918170c698209ca8523dba74b514a81e9dba8cd40623a50095ded1f9dfd4e72"
+  },
   "pod/lining_place": {
     "ogg_sha256": "bb2b94ec039bb7f33d452c0038b22849068ec998a86c2034303336170ec8b18b",
     "pcm_sha256": "88cb7b2056d83822811db2caea0ae9536ec1aaeb1f9d6870d3e9f6767f1d5f33"
+  },
+  "pod/lining_spit": {
+    "ogg_sha256": "ddb7d204c30cf1a0b2502683dabce45d8d48cd47d6204ab4ed1cd292dac89046",
+    "pcm_sha256": "ed197073ae17e89b33ce8bd9ebbf33ee7b3224647d3dffe1ca78526856c7a59c"
+  },
+  "pod/lining_tick": {
+    "ogg_sha256": "f976003dc72da1f297f3130ac1c716959318fbb8f13c710034e33b21f2d890a8",
+    "pcm_sha256": "b252aa92db828938e20ed4b56f0d37495c1b2a23a916f7eb0080040b9e0ce78b"
   },
   "pod/rotor_loop": {
     "ogg_sha256": "0e660e9a1f334d17822421e6b310732278f8d06b06b5406ceb8cf0be4edbfb4c",

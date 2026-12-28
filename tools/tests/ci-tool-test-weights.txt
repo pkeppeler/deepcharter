@@ -5,7 +5,7 @@
 # the logs held each file's seconds (#2681). Shell: the time between each file's ::group:: and ::endgroup::. Python:
 # each file alone in a 4-core container, times what its part took on CI over what the part's files took there (0.75 to
 # 1.04). The files cut from test_soundgen.py and merge-pr.test.sh, which no run had yet: their container time by the
-# same measure.
+# same measure. test_ci_affected.py: the slowest of its runs alone in a 4-core container on 2026-12-28 (#2735).
 test_action_bar_lines.py 1
 test_ambience.py 19
 test_attachments_register_at_init.py 1
@@ -16,7 +16,7 @@ test_build_shards.py 1
 test_check_homage.py 1
 test_checkout_credentials.py 1
 test_ci_action_pin.py 4
-test_ci_affected.py 23
+test_ci_affected.py 30
 test_ci_await.py 1
 test_ci_budget.py 1
 test_ci_concurrency.py 1
@@ -94,6 +94,7 @@ test_playtest.py 1
 test_pngio.py 1
 test_pod_concepts.py 19
 test_pod_pick.py 15
+test_pod_sight.py 21
 test_registry_lookup.py 1
 test_renovate_no_automerge.py 1
 test_replaced_screens_gate.py 1

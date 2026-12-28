@@ -316,7 +316,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
   - The floor: lava in the footprint's cells in the slab below and the one under it. The drill bores no liquid, and the pod touches lava the moment it sinks onto it.
   - Never replaced: rock, ore, Densestone, and a cell next to an unloaded chunk.
 - **Bricks used.** The rack first (if `PodComponents.mayAccess` lets the pilot use the pod's stores), then the pilot's pack. No brick is made by lining.
-- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  3 BRICKS", #1673), the stock line ("Spoil 20/64") and the rack's slot by the hotbar, and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
+- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  BRICKS: 3", #1673), the stock line ("Spoil 20/64") and the rack's slot by the hotbar, and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
 - **Persists.** Bricks are blocks in the world, saved with the chunk. Hazards do not delete them (SPEC section 10; the gas blast clears only `natural_rock`).
 
 **Trade-offs.**
@@ -334,7 +334,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 **Problem.** Playtesters wanted a press to brick over the lava round the pod and stop, not go on to build the whole ring: bricks are scarce early, and stopping by hand meant watching for the moment the lava was covered. The lid over the pod (#1663) was laid first with nothing on screen to say so, once the lava warning line went (#1810).
 
 **The mechanic.** Two modes, one key, no new key:
-- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered: 2 bricks, 18 left. Press again for ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
+- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered. Bricks laid: 2, left: 18. Press again: ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
 - Lava in reach that no brick can go over (a stranger in the cell, an unloaded edge) starts nothing, not the ring: the press says there is nothing to line, and the pilot waits or moves.
 - A press with no lava in reach lines the whole ring, as before. So a second press after a cover builds the rest of the ring, and a press on a dry slab still builds it all.
 - A press while lining still stops it.
@@ -1182,7 +1182,7 @@ The no-brace columns were measured again on the merged code and give the sounder
 - **2 x 4 is rejected.** A pilot's head is 30 pixels above the floor, so 2.9 holds the cab, the roof and the roof gear; the extra block is air that costs 8 more bricks a ring.
 - **The pick: 1.9 x 2.9.** The look is a capsule standing upright, pilot behind the canopy at eye level, feet on the floor. The ladder: Mole 2 x 3, Prospector 3 x 3: each is wider, with more cells in a slab, and no lower ([ADR 0043](../adr/0043-the-mole-is-tall-for-an-upright-pilot-and-the-ladder-is-the-bore-width.md)). The Prospector stays 2.9 x 2.9: raising its deck from 29 to 33 pixels fits under its 46.4, so a taller hitbox would only add lining cost.
 
-**The cabs.** Seat 0.6 up on every chassis: the rider's feet are on the pod's floor (`PodSeatsClientTest`). Mole: sill 17 pixels, glazing to 33, roof 33 to 35, two stacks (to 40 and 39) and two aerials (to 39), mast and rotor on the roof at 41 (blades above the stacks), model height 46.4. Prospector: sill 17, deck 33, roof to 39, stacks to 43 and 40, rotor at 44. `tools/pod_concepts.py` checks the models against the hitbox, the bore and the swing.
+**The cabs.** Seat 0.6 up on every chassis: the rider's feet are on the pod's floor (`PodSeatsClientTest`). Mole: sill 17 pixels, glazing to 33, roof 33 to 35, two stacks (to 40 and 39) and two aerials (to 39), mast and rotor on the roof at 41 (blades above the stacks), model height 46.4. Prospector: sill 17, deck 33, roof to 39, stacks to 43 and 40, rotor at 44. `tools/pod_concepts.py` checks the models against the hitbox, the bore and the swing. No pod covers more than 55% of the middle of its pilot's picture, with any cutter ([ADR 0319](../adr/0319-a-pod-leaves-its-pilot-a-view-and-no-two-faces-share-a-plane.md)): `tools/py tools/pod_sight.py --parts` prints the share and what takes it.
 
 **What the taller Mole costs: lava and gas columns.** `LavaBoreTest`, `DEEPCHARTER_LAVA_BORES=100`, seed 0, the same bot, world and columns as the [liner](#liner-339-a) and [seep sounder](#seep-sounder-373-a) tables. "Part" columns are liner 2 with a rack of 32 (and a pack of 64 where marked) and the sounder tier named. Deaths are by last cause: lava / gas / landing / crust. Hull is lost per bore, same order. Before: this build's parent, plain / liner columns re-run (they reproduced the earlier tables to the bore); the sounder columns are the figures of the [part against its target](#measured-the-part-against-its-target) table, which was not re-run on the parent. After: this build.
 
@@ -1484,7 +1484,7 @@ The tier 1 part equals its bound to the bore and the tier 2 part beats it by 3, 
 - **The part.** A track of its own, `heat_shield`. Tier 1 is crafted and fits any chassis; tiers 2 and 3 are purchases ([below](#heat-shield-tiers-2-and-3-712-a)).
 - **While lava touches the pod,** each tick's lava damage (10 hull a second, times the radiator ratio) is soaked by burning slag brick, 4 hull a brick (`hullPerBrick`). The brick comes from the rack first, then from the seated pilot's pack if `PodLining.mayUseStores` lets that pilot use the pod's stores. The rack is the pod's own part, so it burns for any pilot or none (as the liner draws on it; `PodHeatShieldTest` pins a stranger's pod); only the pack, which is the pilot's, is gated (A). With no brick left the lava takes the hull at the full rate. A full rack of 24 bricks soaks 96 hull, so it doubles a stock Mole's 10 seconds.
 - **It soaks lava only.** A fall, gas and the crust are not its business. A radiator still counts: a cooler pod burns fewer bricks.
-- **Feedback.** While the glaze has bricks the HUD swaps "HULL BURNING" for "GLAZE HOLDING  14 BRICKS LEFT" (the same alert colour, so the cockpit lamp stays lit: the pod is still in lava). When the bricks are spent it shows "GLAZE SPENT" over "HULL BURNING". Each brick burned plays a crackle (`pod.glaze_burn`, glaze crazing). The hull hiss plays only when lava reaches the hull. The count is a synced pod field (`glazeBricks`), kept by the server each tick, so the HUD reads one number.
+- **Feedback.** While the glaze has bricks the HUD swaps "HULL BURNING" for "GLAZE HOLDING  BRICKS LEFT: 14" (the same alert colour, so the cockpit lamp stays lit: the pod is still in lava). When the bricks are spent it shows "GLAZE SPENT" over "HULL BURNING". Each brick burned plays a crackle (`pod.glaze_burn`, glaze crazing). The hull hiss plays only when lava reaches the hull. The count is a synced pod field (`glazeBricks`), kept by the server each tick, so the HUD reads one number.
 
 **Trade-offs.** The bricks are the liner's: a pod that glazes has fewer bricks to line with, and a rack of 24 holds one usual bore of lining (12 to 14 bricks). So the shield is a reason to carry a pack, and to keep the spoil hopper. It adds no weight and slows nothing.
 
@@ -4297,7 +4297,7 @@ By the time a second crew comes the shrine is what the first made of it. The str
 
 **Restoring it.** $8,000 and 1 Fermium (`HangarTuning.restoreCosts`), towed home and restored at the hangar console as any wreck ([ADR 0027](../adr/0027-a-chassis-is-an-entity-type-and-an-unowned-wreck-is-registered-when-restored.md)): it takes the charter's next serial, BADGER-0001 for the first. Fermium ($3,200) is the Quiet's own ore, so the restore is paid from the band the wreck is met in (`ObtainableItemsTest`). The shrine's offering is one, for the first crew; the repair station sells more at $4,500. $8,000 is about four and a half layer 2 runs of a Prospector with tier 3 parts ($1,728 net each), as the Prospector's $2,500 was five and a half of a Mole's. Parts then move onto it with Move Parts ([Moving parts to a bigger chassis](#moving-parts-to-a-bigger-chassis-1681-a)): the Prospector's go up, and the displaced stock parts go back. The hangar's price line now names all three restores.
 
-**The look.** `tools/pod_concepts.py`'s `badger`: heavier and more like a locomotive than the Prospector (art direction, section 3). A long low hull on five-wheeled treads under fenders, an armoured prow ahead of the cab that carries the drill's yoke, so the drill leads the pod, one cab glazed across three seats with a pillar between each two, a hatch over each seat, an engine deck behind the cab with a tall stack and a short one, brow lamps on arms outboard of the cone, and the four cutters scaled to the 4-wide bore (`BADGER_SCALES`: each as far as a cone and the one-block lead allow).
+**The look.** `tools/pod_concepts.py`'s `badger`: heavier and more like a locomotive than the Prospector (art direction, section 3). A long low hull on five-wheeled treads under fenders, an armoured prow ahead of the cab that carries the drill's yoke, so the drill leads the pod, one cab glazed across three seats with a pillar between each two, a hatch over each seat, an engine deck behind the cab with a tall stack and a short one, brow lamps on arms outboard of the cone, and the four cutters scaled to the 4-wide bore (`BADGER_SCALES`: each as long as the one-block lead allows, and as wide as leaves the pilot a view of the bore).
 
 **Ladder.** The chassis is the mastery rung of the drill: a Badger's slab is wider and quicker than any part makes a Prospector's. The Prospector keeps a niche as the cheaper spare and the spotter.
 
@@ -5087,6 +5087,25 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 **What it is worth.** With 24 bricks in the pack and a heat shield it lets the hull take 29% more harm in layer 2, 17% in layer 3, 66% in layer 4 and 116% in layer 5, against a pod as heavy. Beside a liner alone it adds next to nothing for a pilot who carries that many. `BalanceModelTest` holds it to 5%.
 
 **Knobs.** `PodPressTuning` (the batch and the ticks a brick takes) and the price in `UpgradeTuning`.
+
+## Lining cracks (#715, A)
+
+**Problem.** The user's idea (#232): deep down, a lined shaft should need a second look. Until now a brick held lava back for good. [ADR 0316](../adr/0316-strain-on-a-lining-counts-on-the-crewed-pod-beside-it.md) has the decision, what was measured for it and what was rejected.
+
+**What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks (layer 6's is a first figure, set by measurement in #2732). Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. With nobody aboard, or no power, it waits. The brick is never deleted. Away from every such wall the strain runs off twice as fast as it grew, so moving off works before the crack too, and an open crack that no pod works on closes to a hairline again.
+
+**What tells it.** The hairline glows a dull red and ticks. The open crack glows bright and the wall creaks, and the readout says `LINING CRACKS: RE-LINE (R)`, or `NO BRICK: MOVE OFF` with none aboard. A rider who is not the pilot reads `LINING CRACKS: TELL THE PILOT`, and with no pilot aboard `MEND IT ON FOOT`: the key is the pilot's. Each pilot reads once why it cracks and both ways out. When the key has laid the brick, the bar says `Crack mended. Bricks left: 11`. The handbook's page on staying safe and the liner's page at the upgrade terminal say it before the first crack. A rider with no gauges and a person on foot within 8 blocks read it on the action bar. A spit is drops of lava from the crack and a hiss of its own, with HULL BURNING as in lava. It is no block of lava, so it lights nothing and what lies there is safe.
+
+**The ladder.**
+1. **By hand.** The lining key takes the cracked brick first: one brick, 0.4 s. On foot, use a slag brick on it. Drilling on is an answer too.
+2. **The liner** lays cracked bricks again with its next ring, so a pod that keeps sinking need not stop. Liner 2 fuses what it lays, and fused brick strains at half the rate for everyone who uses the shaft.
+3. **Mastery.** Coolant puts a spit out for one quench, and the radiator and the heat shield cut it as they cut lava.
+
+**Staying put.** A place that was re-lined holds twice as long each time, so five minutes parked by one wall ask for two bricks in layer 5 and not four, and in layer 6, by its first figure, for three and not eleven.
+
+**Trade-offs.** A crack costs a brick or the place. Pressing brick, waiting on a fuse and boring Densestone beside lava are what the strain asks a crew to think about.
+
+**Knobs.** `LiningStrainTuning`.
 
 ## Night vision, fog and water under the surface (#1201, #1213, A)
 
