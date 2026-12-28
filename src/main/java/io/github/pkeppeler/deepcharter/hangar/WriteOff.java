@@ -93,9 +93,8 @@ public final class WriteOff {
             }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(WriteOff::started);
-        // A pack waits in a given-up wreck for its pilot, who may be back by joining or by respawning. This asks for
-        // its
-        // chunk; a loaded wreck is tried every second anyway (MoleIssue).
+        // A pack waits in a given-up wreck for its pilot, who may be back by joining or by respawning.
+        // This asks for the wreck's chunk. A loaded wreck is tried every second anyway (MoleIssue).
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> lookForGivenUp(server));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) ->
                 lookForGivenUp(newPlayer.level().getServer()));
