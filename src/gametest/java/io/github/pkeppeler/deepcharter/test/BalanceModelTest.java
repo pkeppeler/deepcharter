@@ -174,9 +174,20 @@ public class BalanceModelTest {
     private static final double PRICE_MOVE = 300;
 
     /**
-     * A price that moves by a few hundred dollars moves what each pilot has at a later start by no more (#2624). The
-     * wares are those that move a crew's purchases about: early ones and a late one, a part, suits and a chassis, and
-     * the dynamite whose price first showed it.
+     * The most that {@link #PRICE_MOVE} on one thing may move the cash of a crew of four, as a multiple of it. (A) No
+     * part's price is in the cash: it moves when the first pod has one part more or less, by what that part saves or
+     * costs three dives of each pilot.
+     */
+    private static final double CREW_TIMES = 2;
+
+    /**
+     * The price of a lasting thing that moves by a few hundred dollars moves a later start's cash by about as much
+     * (#2624): no more for one player, and twice that for the four of a crew together. A supply's price is not asked
+     * here: that moves the cash by what three dives use.
+     *
+     * <p>Seven wares are a sample, since all of them take two minutes. Over all of them the Prospector and the two suit
+     * tiers move the cash the most. The radiator, the hull and the cargo bay are bought early, so they shuffle most of
+     * what a crew buys after them, and the dynamite, which a Hauler takes eight of, first showed the fault.
      */
     @GameTest
     public void aLaterStartsCashMovesNoMoreThanAPrice(GameTestHelper helper) {
@@ -204,7 +215,7 @@ public class BalanceModelTest {
                         long is = StageFile.dollars(moved, stage, prices);
                         expect(
                                 helper,
-                                Math.abs(is - was) <= crew * PRICE_MOVE + StageFile.ROUND,
+                                Math.abs(is - was) <= PRICE_MOVE * (crew == 1 ? 1 : CREW_TIMES),
                                 "%s at $%s in place of $%s moves the cash of %s for %s from $%s to $%s",
                                 ware,
                                 Math.round(prices.of(entry)),

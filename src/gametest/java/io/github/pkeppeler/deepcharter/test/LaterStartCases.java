@@ -32,6 +32,7 @@ import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
@@ -195,6 +196,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 theTownIsAwake(running);
                 theWorldSaysSo(running);
                 theShaftIsDug(running);
+                everyHallShelters(running);
                 theUndertowIsAsTheyLeftIt(running);
                 require(LaterStart.begin(running, stage).isPresent(), "a world that was started late is started again");
             });
@@ -691,6 +693,16 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 + server.computeOnServer(running -> pod.position()));
     }
 
+    /** A suit rests in every hall the crew has: no block of its shell is short of what its depth asks. */
+    private void everyHallShelters(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        for (OutpostData.Outpost hall : OutpostData.get(server).all()) {
+            OutpostHabitability.Status status =
+                    OutpostHabitability.of(level, hall, OutpostHabitability.requiredAt(level, hall));
+            require(status.habitable(), "the hall in layer " + hall.layer() + " leaks: " + status);
+        }
+    }
+
     /** A crew with a Hauler has driven the Undertow down for the Lymphium in it; no crew before that has met it. */
     private void theUndertowIsAsTheyLeftIt(MinecraftServer server) {
         UndertowData.Record record =
@@ -743,7 +755,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             return count;
         });
         LOGGER.info("[later-start] {}: {} blocks of fluid by the shaft are woken", stage, woken);
-        require(stage != Stage.LAYER_5 || woken > 500, "the Basin is dry round the shaft: " + woken + " wet blocks");
+        require(stage == Stage.LAYER_4 || woken > 500, "the Basin is dry round the shaft: " + woken + " wet blocks");
         context.waitTicks(200); // tick-wait: water that has a way in runs some 40 blocks down it in this time
         server.runOnServer(running -> {
             ServerLevel level = running.overworld();
@@ -751,12 +763,6 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 require(
                         level.getFluidState(pos).isEmpty(),
                         "the way down is wet at " + pos.toShortString() + ": " + level.getBlockState(pos));
-            }
-            for (OutpostData.Outpost hall : OutpostData.get(running).all()) {
-                OutpostHabitability.Status status =
-                        OutpostHabitability.of(level, hall, OutpostHabitability.requiredAt(level, hall));
-                // A kit's hall leaves the rock in the middle of its floor and ceiling as the dig finds it.
-                LOGGER.info("[later-start] {}: the hall in layer {} is {}", stage, hall.layer(), status);
             }
         });
     }
@@ -820,7 +826,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
                             && !line.getString().startsWith("Signed on with"))
                     .toList();
             boolean rock = stage == Stage.LAYER_5;
-            require(said.size() == (rock ? 4 : 3), "a player should read " + (rock ? 4 : 3) + " lines: " + said);
+            boolean lacksProspector = stage.layer() > 2 && chassis.equals(Chassis.MOLE);
+            int lines = rock || lacksProspector || stage == Stage.WRECK_FOUND ? 4 : 3;
+            require(said.size() == lines, "a player should read " + lines + " lines: " + said);
             require(!rock || saysWhatTheRockAsks(said.getLast().getString(), pod), "of the rock they read: " + said);
             boolean inBay = pod.getX()
                     < Colony.anchor(running, ColonyAnchor.HANGAR).orElseThrow().getX() + 8;
@@ -840,8 +848,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
             // As the pod's own landing counts it, over the shaft that is there.
             int fall = Math.round(HardLanding.freeFallDamage(
                     pod, started(running).shaft().orElseThrow().getY() + 1 - foot(running.overworld())));
-            String brake =
-                    " drops you in, Space brakes: a fall costs " + fall + " of " + Math.round(pod.maxHull()) + " hull.";
+            String brake = "Over the shaft, hold Left Control to drop and Space to brake: a free fall costs " + fall
+                    + " of " + Math.round(pod.maxHull()) + " hull.";
             require(
                     fall > 0
                             && said.stream()
@@ -849,7 +857,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                                             .count()
                                     == 1,
                     "nobody is told to brake as \"" + brake + "\": " + said);
-            String more = said.get(2).getString();
+            String more = said.getLast().getString();
             require(
                     more.contains("restore it") == (stage.layer() > 2 && chassis.equals(Chassis.MOLE))
                             && more.contains("the passage's end") == (stage == Stage.WRECK_FOUND),
@@ -874,7 +882,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return line.startsWith("Hornfels, layer 5's rock")
                 && line.contains(" tier 5 drill")
                 && line.contains(price) == takesIt
-                && line.contains("Only a Hauler") != takesIt;
+                && line.contains("Your crew's Hauler takes a") != takesIt;
     }
 
     /** The first player has the pod that takes the drill, and is no mock: their line as it is made, and its rows. */
@@ -964,7 +972,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             for (BlockPos pos : BlockPos.betweenClosed(under.offset(-2, -DIG_ROWS, -2), under.offset(3, 0, 3))) {
                 BlockState there = level.getBlockState(pos);
                 // The crust and an outpost's own floor are what the pilot has to get past: they stay.
-                if (!there.is(LayerBlocks.BREACH_CRUST) && !isKit(level, pos, there)) {
+                if (!there.is(LayerBlocks.BREACH_CRUST) && !there.is(SlagBrick.BLOCK) && !isKit(level, pos, there)) {
                     level.setBlockAndUpdate(
                             pos, LayerBlocks.groundOf(level, pos.getY()).defaultBlockState());
                 }

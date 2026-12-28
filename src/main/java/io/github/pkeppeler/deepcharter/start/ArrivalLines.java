@@ -29,9 +29,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 
 /**
- * What a player reads as their pod is ready (#2345): three lines of chat, and one on a layer's hard rock,
- * for somebody who skipped the hours that would have told them. Which pod is theirs, what comes next and where, what
- * they have to get or what waits in the comms log, how to drop down the shaft, and to brake on the way.
+ * What a player reads as their pod is ready (#2345): three lines of chat, for somebody who skipped the hours
+ * that would have told them. Which pod is theirs, what comes next and where, and how to drop down the shaft and brake,
+ * with what waits in the comms log. A fourth says what they have to get, or what the layer's hard rock asks.
  */
 final class ArrivalLines {
     private static final String KEY = "deepcharter.start.";
@@ -49,20 +49,19 @@ final class ArrivalLines {
         MinecraftServer server = player.level().getServer();
         MutableComponent first = words(inBay ? "pod.bay" : "pod.door", PodTowing.nameOf(pod));
         spare.ifPresent(mole -> first.append(" ").append(words("pod.spare", PodTowing.nameOf(mole))));
-        Optional<Component> toGet = toGet(started, pod);
-        if (toGet.isPresent()) {
-            // No room is left for the log's count.
-            brake(server, started, pod).ifPresent(brake -> first.append(" ").append(brake));
-        } else {
-            coolant(pod).ifPresent(coolant -> first.append(" ").append(coolant));
-        }
+        coolant(pod).ifPresent(coolant -> first.append(" ").append(coolant));
         player.sendSystemMessage(first);
         player.sendSystemMessage(next(started, lacksProspector(started, pod)));
-        player.sendSystemMessage(toGet.orElseGet(() -> {
-            MutableComponent last = Component.empty();
-            brake(server, started, pod).ifPresent(brake -> last.append(brake).append(" "));
-            return last.append(comms(server, started));
-        }));
+        Optional<Component> toGet = toGet(started, pod);
+        if (toGet.isPresent()) {
+            // The log's count gives way to what they have to get.
+            brake(server, started, pod).ifPresent(player::sendSystemMessage);
+            player.sendSystemMessage(toGet.get());
+        } else {
+            MutableComponent down = Component.empty();
+            brake(server, started, pod).ifPresent(brake -> down.append(brake).append(" "));
+            player.sendSystemMessage(down.append(comms(server, started)));
+        }
         rock(started, pod).ifPresent(player::sendSystemMessage);
     }
 
@@ -103,7 +102,7 @@ final class ArrivalLines {
                         Math.round(pod.hull())));
     }
 
-    /** Its racks are handed out empty. One with a Prospector to find has no room for this: the cockpit shows it. */
+    /** Its racks are handed out empty. */
     private static Optional<Component> coolant(PodEntity pod) {
         return PodComponents.effectiveTier(pod, ComponentTrack.COOLANT) > 0
                 ? Optional.of(words("pod.coolant"))
@@ -136,10 +135,8 @@ final class ArrivalLines {
     /** What a pilot of this stage has to get: the wreck at the end of the passage, or a Prospector of their own. */
     private static Optional<Component> toGet(Started started, PodEntity pod) {
         if (started.stage() == Stage.WRECK_FOUND) {
-            MutableComponent wreck =
-                    Component.translatable("deepcharter.start.wreck", Money.format(Consumable.TOW_CABLE.price()));
-            coolant(pod).ifPresent(coolant -> wreck.append(" ").append(coolant));
-            return Optional.of(wreck);
+            return Optional.of(
+                    Component.translatable("deepcharter.start.wreck", Money.format(Consumable.TOW_CABLE.price())));
         }
         if (!lacksProspector(started, pod)) {
             return Optional.empty();

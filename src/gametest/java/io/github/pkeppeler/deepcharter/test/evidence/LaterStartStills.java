@@ -44,8 +44,8 @@ record LaterStartStills(EvidenceScenario scenario) {
     /** Ticks for which the camera is held still for the pods to be drawn: 5 s. */
     private static final int STILL_LOOKS = 100;
 
-    /** The lines of a player's arrival. */
-    private static final int ARRIVAL_LINES = 3;
+    /** The lines of the arrival of a player who reads one on what they have to get, or on the rock. */
+    private static final int ARRIVAL_LINES = 4;
 
     void record(ClientGameTestContext context, Stage... stages) {
         for (Stage stage : stages) {
@@ -99,6 +99,11 @@ record LaterStartStills(EvidenceScenario scenario) {
                     Colony.placed(running).orElseThrow().center().above()));
             fittedOut(context, server, CREW + 1);
             chatOf(context, server, late, "layer_3-chat-late-joiner");
+        }
+        if (stage == Stage.LAYER_5) {
+            // Theirs is a pod that does not take the drill its rock asks for.
+            chatOf(context, server, mocks.getFirst(), "layer_5-chat-in-a-badger");
+            chatOf(context, server, mocks.getLast(), "layer_5-chat-in-a-prospector");
         }
         if (stage == Stage.LAYER_4) {
             theMouth(context, server);

@@ -27,7 +27,7 @@ public final class StageFile {
     private static final int DIVES = 3;
 
     /** The cash is a whole number of these, in dollars. */
-    public static final int ROUND = 50;
+    private static final int ROUND = 50;
 
     private StageFile() {}
 

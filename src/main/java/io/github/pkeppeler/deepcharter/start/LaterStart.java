@@ -648,7 +648,10 @@ public final class LaterStart {
                             .ifPresent(built -> tell(server, "blocked", built.toShortString()));
                 case StageShaft.Step.Rim rim -> StageShaft.pave(level, rim);
                 case StageShaft.Step.Hall hall -> {
-                    if (!OutpostBuilder.place(level, started.charter().get(), hall.floor())) {
+                    CharterId charter = started.charter().get();
+                    if (OutpostBuilder.place(level, charter, hall.floor())) {
+                        StageShaft.patch(level, charter, hall);
+                    } else {
                         tell(server, "outpost", hall.floor().toShortString());
                     }
                 }
