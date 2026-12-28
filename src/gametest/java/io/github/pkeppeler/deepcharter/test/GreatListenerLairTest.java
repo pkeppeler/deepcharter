@@ -3,9 +3,15 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.boss.BossData;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.Lairs;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LayerItems;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -14,31 +20,54 @@ import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** The Great Listener's lair in the Singing Halls as they generate (#929): the floor laid over the wells. */
@@ -54,7 +83,10 @@ public class GreatListenerLairTest {
     /** Rows of rock past the Halls that are looked at. */
     private static final int ROOF = 20;
 
-    private static final int BUILT_CELL = 90;
+    private static final int BUILT_CELL = 174;
+
+    private static final int SHAFT_CELL = 210;
+    private static final int CHOSEN_CELL = 126;
 
     /** Four feet and the Nervium stand on one piece of ground a person walks, over no well; and no rock is cut. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
@@ -96,6 +128,120 @@ public class GreatListenerLairTest {
         });
     }
 
+    /**
+     * What somebody dug is never shut: neither a shaft down to the clearing through the Halls' roof nor one that goes
+     * down from its floor. The wells that the world has there are no bar, and get their floor.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aClearingWithAShaftIsLeftAlone(GameTestHelper helper) {
+        whenThere(helper, SHAFT_CELL, corner -> {
+            ServerLevel level = helper.getLevel();
+            Map<BlockPos, BlockState> before = read(level, corner);
+            BlockPos middle = Lairs.lay(level, corner)
+                    .orElseThrow(() -> failure(helper, "the clearing at %s makes no lair", corner))
+                    .middle()
+                    .pos();
+            putBack(level, before);
+            // By the edge of the floor, off the feet, the middle and the ground that they stand on.
+            BlockPos low = middle.offset(15, 0, -1);
+            int roof = halls(level).high() + 1;
+            for (int from : new int[] {roof, middle.getY() - 12}) {
+                pillar(level, low, from, from + 11);
+                expect(helper, Lairs.lay(level, corner).isPresent(), "rock at %s from row %s is no bar", low, from);
+                putBack(level, before);
+                pillar(level, low, from, from + 11);
+                dig(level, low, from, from + 11);
+                expect(helper, Lairs.lay(level, corner).isEmpty(), "no lair with a shaft at %s from row %s", low, from);
+                putBack(level, before);
+            }
+            expect(helper, Lairs.lay(level, corner).isPresent(), "without them it makes one");
+            helper.succeed();
+        });
+    }
+
+    private static void putBack(ServerLevel level, Map<BlockPos, BlockState> before) {
+        before.forEach((at, state) -> {
+            if (!level.getBlockState(at).equals(state)) {
+                level.setBlock(at, state, Block.UPDATE_ALL);
+            }
+        });
+    }
+
+    /** The cells of a pod's bore in the row of {@code low}, its low corner. */
+    private static List<BlockPos> bore(BlockPos low) {
+        return BlockPos.betweenClosedStream(low, low.offset(2, 0, 2))
+                .map(BlockPos::immutable)
+                .toList();
+    }
+
+    /** Sets rock where the bore at {@code low} goes from the row {@code from} to the row {@code to}, and round it. */
+    private static void pillar(ServerLevel level, BlockPos low, int from, int to) {
+        BlockPos.betweenClosed(
+                        low.offset(-1, 0, -1).atY(from), low.offset(3, 0, 3).atY(to))
+                .forEach(at -> level.setBlock(at, LayerBlocks.CHALCEDONY.defaultBlockState(), Block.UPDATE_ALL));
+    }
+
+    /** Digs a pod's bore at {@code low} from the row {@code from} to the row {@code to}. */
+    private static void dig(ServerLevel level, BlockPos low, int from, int to) {
+        for (BlockPos at : bore(low)) {
+            for (int y = from; y <= to; y++) {
+                level.setBlock(at.atY(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
+    }
+
+    /**
+     * The choice takes the clearing by a crew, but not while somebody stands in it, a pod is there, or, for a while,
+     * once somebody has been there: where nothing else is in reach it is taken all the same in the end.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void theChoiceIsOfAClearingThatNobodyKnows(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos corner = corner(level, CHOSEN_CELL);
+        BlockPos middle = new BlockPos(corner.getMinBlockX() + 16, middleRow(level), corner.getMinBlockZ() + 16);
+        MockPlayer crew = MockPlayers.join(helper, "LairCrew");
+        List<ServerPlayer> all = List.of(crew.player());
+        Lairs.Choice choice = new Lairs.Choice(level);
+        AtomicReference<Vec3> there = new AtomicReference<>();
+        boolean[] done = new boolean[1];
+        whenAllIsThere(helper, CHOSEN_CELL, any -> {
+            Vec3 hidden = Vec3.atCenterOf(rockOver(helper, level, middle));
+            crew.player().setGameMode(GameType.SURVIVAL);
+            // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
+            crew.teleportTo(level, hidden, 0f, 0f);
+            there.set(hidden);
+        });
+        TestTicks.each(helper, () -> {
+            Vec3 hidden = there.get();
+            // The maps of all who have played on this server come first, one a look.
+            if (hidden == null
+                    || done[0]
+                    || ExploredMaps.readable(level.getServer(), crew.player().getUUID())
+                            .isEmpty()
+                    || !choice.look(all).equals(Optional.of(corner))) {
+                return;
+            }
+            done[0] = true;
+            crew.teleportTo(level, Vec3.atCenterOf(middle), 0f, 0f);
+            expect(helper, choice.look(all).isEmpty(), "not while somebody stands in it");
+            crew.teleportTo(level, hidden, 0f, 0f);
+            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+            pod.setPos(Vec3.atCenterOf(middle.atY(halls(level).low() - 2)));
+            level.addFreshEntity(pod);
+            expect(helper, choice.look(all).isEmpty(), "not over a pod that hangs under the floor");
+            pod.discard();
+            expect(helper, choice.look(all).equals(Optional.of(corner)), "with the pod gone it may be");
+            ExploredProbe.dug(crew.player(), List.of(middle));
+            int looks = 0;
+            while (choice.look(all).isEmpty() && looks < 1000) {
+                looks++;
+            }
+            expect(helper, looks > 50, "somebody has been there: it is left alone for a while, not %s looks", looks);
+            expect(helper, looks < 1000, "with nothing else in reach it is taken in the end");
+            helper.succeed();
+        });
+    }
+
     /** One block that somebody placed, and the clearing is left alone, untouched. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aClearingSomebodyBuiltInIsLeftAlone(GameTestHelper helper) {
@@ -128,23 +274,7 @@ public class GreatListenerLairTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void itComesOnlyWhereNobodySees(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ChunkPos corner = corner(level, SEEN_CELL);
-        List<BlockPos> columns = ChunkPos.rangeClosed(
-                        new ChunkPos(corner.x() - 1, corner.z() - 1), new ChunkPos(corner.x() + 2, corner.z() + 2))
-                .map(chunk -> chunk.getMiddleBlockPosition(0))
-                .toList();
-        boolean[] ticking = new boolean[2];
-        FarChunks.awaitAllEntityTicking(helper, level, columns, () -> ticking[0] = true);
-        TestTicks.each(helper, () -> {
-            // A chunk ticks a moment before what stands in it is read from the disk, and the rule waits for that.
-            if (!ticking[0]
-                    || ticking[1]
-                    || columns.stream()
-                            .anyMatch(at -> !level.areEntitiesLoaded(
-                                    ChunkPos.containing(at).pack()))) {
-                return;
-            }
-            ticking[1] = true;
+        whenAllIsThere(helper, SEEN_CELL, corner -> {
             BlockPos middle = new BlockPos(corner.getMinBlockX() + 16, middleRow(level), corner.getMinBlockZ() + 16);
             expect(
                     helper,
@@ -183,35 +313,179 @@ public class GreatListenerLairTest {
         });
     }
 
-    /** A place that somebody has seen is known by their map, in play and, by its file, once they have left. */
+    /**
+     * What somebody has explored is known by their map while they play, and by their file once they have left: by the
+     * copy before it, too, where that is all there is. A file that is damaged says nothing, and says so in the log.
+     */
     @GameTest(maxTicks = 400)
-    public void whatAnyoneHasExploredIsKnownWhenTheyAreOffline(GameTestHelper helper) {
+    public void whatAnyoneHasExploredIsKnownWhenTheyAreOffline(GameTestHelper helper) throws IOException {
         ServerLevel level = helper.getLevel();
-        BlockPos seen = helper.absolutePos(new BlockPos(2, 2, 2));
-        AABB there = new AABB(seen).inflate(4);
-        // Far from the structure, so that no test's player has been near.
-        AABB elsewhere = there.move(0, 0, -4_000_000);
+        MinecraftServer server = level.getServer();
+        BlockPos been = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos seen = been.east(64);
+        Set<Long> there = ExploredMaps.cubes(new AABB(been).inflate(4));
         MockPlayer explorer = MockPlayers.join(helper, "LairExplorer");
-        CompletableFuture<?>[] asked = new CompletableFuture<?>[2];
+        UUID id = explorer.player().getUUID();
+        UUID copied = UUID.randomUUID();
+        UUID damaged = UUID.randomUUID();
+        Path folder =
+                Files.createDirectories(server.getWorldPath(LevelResource.ROOT).resolve("deepcharter/explored"));
+        Path copy = folder.resolve(copied + ".dat_old");
+        Path broken = folder.resolve(damaged + ".dat");
+        TestCleanups.onFinish(helper, () -> {
+            for (Path file : List.of(copy, broken)) {
+                try {
+                    Files.deleteIfExists(file);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        });
+        Files.writeString(broken, "damaged");
+        LogCapture log = LogCapture.start(damaged.toString());
+        List<CompletableFuture<?>> asked = new ArrayList<>();
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(
-                        ExploredMaps.readable(
-                                        level.getServer(), explorer.player().getUUID())
-                                .isPresent(),
-                        "the map is read"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(ExploredMaps.readable(server, id).isPresent(), "the map is read"))
                 .thenExecute(() -> {
-                    ExploredProbe.dug(explorer.player(), List.of(seen));
-                    expect(helper, ExploredMaps.anyoneKnows(level, there).join(), "known while they play");
+                    ExploredProbe.dug(explorer.player(), List.of(been));
+                    ExploredProbe.shown(explorer.player(), List.of(seen), ExploredProbe.lava());
+                    expect(helper, ExploredMaps.anyoneSees(level, there), "known while they play");
+                    expect(helper, ExploredMaps.anyoneHasBeenIn(level, there), "and that they were there");
                     explorer.leave();
-                    asked[0] = ExploredMaps.anyoneKnows(level, there);
-                    asked[1] = ExploredMaps.anyoneKnows(level, elsewhere);
+                    asked.add(trail(level, id, been));
                 })
-                .thenWaitUntil(() -> helper.assertTrue(asked[0].isDone() && asked[1].isDone(), "the files are read"))
+                .thenWaitUntil(() -> helper.assertTrue(asked.getFirst().isDone(), "their file is read"))
                 .thenExecute(() -> {
-                    expect(helper, asked[0].join().equals(true), "known from the file of one who has left");
-                    expect(helper, asked[1].join().equals(false), "nobody has been elsewhere");
+                    expectTrail(helper, asked.getFirst().join(), been, seen);
+                    try {
+                        Files.copy(folder.resolve(id + ".dat"), copy);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    asked.add(ExploredMaps.everybody(server));
+                    asked.add(trail(level, copied, been));
+                    asked.add(trail(level, damaged, been));
+                })
+                .thenWaitUntil(
+                        () -> helper.assertTrue(asked.stream().allMatch(CompletableFuture::isDone), "all are read"))
+                .thenExecute(() -> {
+                    Object everybody = asked.get(1).join();
+                    expect(
+                            helper,
+                            everybody instanceof Set<?> ids && ids.containsAll(Set.of(id, copied, damaged)),
+                            "all three have a map: %s",
+                            everybody);
+                    expectTrail(helper, asked.get(2).join(), been, seen);
+                    expect(
+                            helper,
+                            asked.get(3).join().equals(new ExploredMaps.Trail(Set.of(), Set.of())),
+                            "a damaged one says nothing: %s",
+                            asked.get(3).join());
+                    expect(helper, log.errors().size() == 1, "and it is logged once: %s", log.errors());
                 })
                 .thenSucceed();
+    }
+
+    private static CompletableFuture<ExploredMaps.Trail> trail(ServerLevel level, UUID id, BlockPos at) {
+        return ExploredMaps.trail(level, id, at.getY(), at.getY());
+    }
+
+    private static void expectTrail(GameTestHelper helper, Object trail, BlockPos been, BlockPos seen) {
+        long was = SectionPos.asLong(been);
+        long saw = SectionPos.asLong(seen);
+        expect(
+                helper,
+                trail instanceof ExploredMaps.Trail(Set<Long> all, Set<Long> own)
+                        && all.containsAll(Set.of(was, saw))
+                        && own.contains(was)
+                        && !own.contains(saw),
+                "they were in the cube of %s and have only seen that of %s: %s",
+                been,
+                seen,
+                trail);
+    }
+
+    /** The lair as a world has it on disk. One this build cannot read is kept, and no second lair is wanted then. */
+    @GameTest
+    public void aSavedLairIsReadAsItWas(GameTestHelper helper) throws CommandSyntaxException {
+        Tag saved = TagParser.parseCompoundFully("""
+                {version: 1,
+                 lair: {middle: {dimension: "minecraft:overworld", pos: [I; 10, -900, 20]},
+                        feet: [[I; 1, -900, 11], [I; 19, -900, 11], [I; 1, -899, 29], [I; 19, -900, 29]],
+                        nervium: [I; 11, -900, 20]}}""");
+        LairData data = LairData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        Tag written = LairData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        expect(helper, written.equals(saved), "it is written as it was read: %s", written);
+        MinecraftServer server = helper.getLevel().getServer();
+        WorldData.with(server, LairData.TYPE, data, () -> {
+            LairData.Lair lair = LairData.lair(server).orElseThrow();
+            GlobalPos middle = GlobalPos.of(Level.OVERWORLD, new BlockPos(10, -900, 20));
+            expect(helper, lair.middle().equals(middle), "its middle is at %s", lair.middle());
+            expect(helper, lair.feet().get(2).equals(new BlockPos(1, -899, 29)), "a foot is at %s", lair.feet());
+            expect(helper, lair.nervium().equals(new BlockPos(11, -900, 20)), "the Nervium at %s", lair.nervium());
+            expect(helper, !LairData.isWanted(server), "a world has one lair");
+        });
+        WorldData.with(
+                server,
+                LairData.TYPE,
+                new LairData(),
+                () -> expect(helper, LairData.isWanted(server), "a new world wants one"));
+        UnreadableChecks.assertSavedDataNoThrow(
+                helper,
+                "the Great Listener's lair",
+                server,
+                LairData.TYPE,
+                Map.of(
+                        "lair", () -> expect(helper, LairData.lair(server).isEmpty(), "none that can be read"),
+                        "wanted", () -> expect(helper, !LairData.isWanted(server), "no second one is laid")));
+        helper.succeed();
+    }
+
+    /** The Nervium is a crew's once their charter has driven off what guards it, one to a person who carries none. */
+    @GameTest
+    public void theNerviumIsTheirsOnceItIsDrivenOff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        BlockPos node = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlock(node, LayerBlocks.NERVIUM_NODE.defaultBlockState(), Block.UPDATE_ALL);
+        ServerPlayer taker = MockPlayers.join(helper, "NerviumTaker").player();
+        taker.setGameMode(GameType.SURVIVAL);
+        expect(helper, taken(level, node, taker) == 0, "one of no charter gets none");
+        TestCharters.found(helper, server, taker);
+        CharterId charter = Charters.readableCharterOf(server, taker.getUUID())
+                .orElseThrow()
+                .id();
+        expect(helper, taken(level, node, taker) == 0, "nor does one whose charter has not driven it off");
+        UnreadableChecks.assertSavedDataNoThrow(
+                helper,
+                "the Great Listener",
+                server,
+                GreatListenerData.TYPE,
+                Map.of("node", () -> expect(helper, taken(level, node, taker) == 0, "none where nobody can tell")));
+        GreatListenerData.update(server, charter, was -> new BossData.Record(1, true));
+        expect(helper, taken(level, node, taker) == 1, "now it is theirs");
+        expect(helper, taken(level, node, taker) == 1, "and one is all they carry");
+        helper.succeed();
+    }
+
+    /** How many {@code taker} carries after a hand on the node. */
+    private static int taken(ServerLevel level, BlockPos node, ServerPlayer taker) {
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(node), Direction.UP, node, false);
+        level.getBlockState(node).useWithoutItem(level, taker, hit);
+        return taker.getInventory().countItem(LayerItems.NERVIUM);
+    }
+
+    /** The world's one node comes back where something took it, and only where the lair is. */
+    @GameTest
+    public void aNodeThatIsGoneIsSetAgain(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos node = helper.absolutePos(new BlockPos(1, 2, 1));
+        Lairs.mend(level, new LairData.Lair(GlobalPos.of(Level.NETHER, node), List.of(), node));
+        expect(helper, level.getBlockState(node).isAir(), "not for a lair of another level");
+        Lairs.mend(level, new LairData.Lair(GlobalPos.of(level.dimension(), node), List.of(), node));
+        expect(helper, level.getBlockState(node).is(LayerBlocks.NERVIUM_NODE), "the node stands again");
+        helper.succeed();
     }
 
     /** A cell in the Geode Fields over {@code middle} with rock on every side. */
@@ -238,6 +512,29 @@ public class GreatListenerLairTest {
                 helper,
                 FarChunks.rect(level, corner.x() - 1, corner.z() - 1, corner.x() + 2, corner.z() + 2),
                 () -> then.at(corner));
+    }
+
+    /** Runs {@code then} once the clearing's chunks tick and what stands in them is there too. */
+    private static void whenAllIsThere(GameTestHelper helper, int cell, There then) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos corner = corner(level, cell);
+        List<BlockPos> columns = ChunkPos.rangeClosed(
+                        new ChunkPos(corner.x() - 1, corner.z() - 1), new ChunkPos(corner.x() + 2, corner.z() + 2))
+                .map(chunk -> chunk.getMiddleBlockPosition(0))
+                .toList();
+        boolean[] ticking = new boolean[2];
+        FarChunks.awaitAllEntityTicking(helper, level, columns, () -> ticking[0] = true);
+        TestTicks.each(helper, () -> {
+            // A chunk ticks a moment before what stands in it is read from the disk, and the rule waits for that.
+            if (ticking[0]
+                    && !ticking[1]
+                    && columns.stream()
+                            .allMatch(at -> level.areEntitiesLoaded(
+                                    ChunkPos.containing(at).pack()))) {
+                ticking[1] = true;
+                then.at(corner);
+            }
+        });
     }
 
     private static Zones.Span halls(ServerLevel level) {

@@ -73,7 +73,8 @@ public final class LairData extends SavedData {
     }
 
     /** Whether the world is still to get one: not when the record cannot be read. */
-    static boolean isWanted(MinecraftServer server) {
+    // test-seam: a test holds that a record nobody can read wants no second lair
+    public static boolean isWanted(MinecraftServer server) {
         return in(server).state.readable().filter(Optional::isEmpty).isPresent();
     }
 

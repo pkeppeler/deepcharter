@@ -1,21 +1,28 @@
 package io.github.pkeppeler.deepcharter.creature.greatlistener;
 
+import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -39,88 +46,232 @@ import org.jspecify.annotations.Nullable;
  * Lattice. It takes the nearest clearing of the Halls to them that makes a lair, that nobody has explored, built in or
  * left a pod in, that nobody can see now, and whose chunks are all there to read. Nothing is generated for it, so it
  * holds for worlds whose Halls exist already, and it loads nothing.
+ *
+ * <p>Where every clearing within reach has been explored, less is asked, a step at a time ({@link Asks}). Only that: a
+ * shaft, a block somebody placed, a pod or a witness bars a clearing at every step.
  */
 public final class Lairs {
     private static final int LAYER = 5;
     private static final int HALLS = 1;
 
     /** What the layer is made of. Anything else was put there by somebody. */
-    private static final TagKey<Block> GROUND =
+    // test-seam: a test holds that nothing an outpost is made of is in it
+    public static final TagKey<Block> GROUND =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "listener_ground"));
 
     /** Chunks a side of a cell that holds one clearing. */
     private static final int CELL = 6;
 
-    /** Why each clearing makes no lair, by its corner chunk: what is asked of the ground does not change by itself. */
-    private static final Map<Long, String> PASSED = new HashMap<>();
+    /** What is asked of a clearing, in the order in which less is. */
+    private enum Asks {
+        /** Nobody has seen anything of it. */
+        UNSEEN,
+        /** Nobody has been near it. */
+        UNTROD,
+        /** Nothing but what always is. */
+        NOTHING
+    }
 
-    /** A lair that waits for the maps of those who are offline to say that nobody has been there. */
-    private record Asked(ServerLevel level, ChunkPos corner, CompletableFuture<Boolean> explored) {}
+    /** Why a clearing is passed over that somebody's map knows. */
+    private static final String EXPLORED = "explored";
 
-    private static @Nullable Asked asked;
+    /** The choice of a level, while its world has no lair. Server thread only. */
+    private static final Map<ServerLevel, Choice> CHOICES =
+            new MapMaker().weakKeys().makeMap();
 
     private Lairs() {}
 
     static void init() {
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            PASSED.clear();
-            asked = null;
-        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> CHOICES.clear());
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
             if (level.getServer().getTickCount()
                             % GreatListenerTuning.DEFAULT.lair().lookTicks()
                     == 0) {
-                choose(level);
+                tend(level);
             }
         });
     }
 
-    private static void choose(ServerLevel level) {
+    private static void tend(ServerLevel level) {
         List<ServerPlayer> crew = level.players().stream()
                 .filter(player -> !player.isSpectator()
+                        && !player.isCreative()
                         && LayerChain.layerAt(level, player.getBlockY())
                                 .filter(band -> band.layer() == LAYER)
                                 .isPresent())
                 .toList();
-        if (crew.isEmpty() || !LayerChain.isCampaign(level) || !LairData.isWanted(level.getServer())) {
+        if (crew.isEmpty() || !LayerChain.isCampaign(level)) {
             return;
         }
-        Asked waiting = asked;
-        if (waiting != null) {
-            if (waiting.explored().isDone()) {
-                asked = null;
-                // A map that cannot be read says nothing, and must not keep a world without its lair.
-                if (waiting.explored().exceptionally(failed -> false).join()) {
-                    PASSED.put(waiting.corner().pack(), "explored");
-                } else if (barred(waiting.level(), waiting.corner()).isEmpty()) {
-                    settle(waiting.level(), waiting.corner());
-                }
-            }
-            return;
+        LairData.lair(level.getServer()).ifPresent(lair -> mend(level, lair));
+        if (LairData.isWanted(level.getServer())) {
+            CHOICES.computeIfAbsent(level, Choice::new).find(crew).ifPresent(found -> settle(level, found.plan()));
         }
-        next(level, crew).ifPresent(corner -> {
-            LairGround.Look look = look(level, corner);
-            switch (look) {
-                case LairGround.Look.No no -> PASSED.put(corner.pack(), no.why());
-                case LairGround.Look.Fits fits ->
-                    asked = new Asked(level, corner, ExploredMaps.anyoneKnows(level, volume(fits.plan())));
-            }
-        });
     }
 
-    /** The nearest clearing to any of {@code crew} that has not been passed over and may be laid now. */
-    private static Optional<ChunkPos> next(ServerLevel level, List<ServerPlayer> crew) {
-        int reach = GreatListenerTuning.DEFAULT.lair().cells() * CELL;
-        return crew.stream()
-                .flatMap(player -> corners(level, player.chunkPosition(), reach)
-                        .map(corner -> Map.entry(
-                                corner,
-                                middle(corner).distSqr(player.blockPosition().atY(0)))))
-                .filter(found -> !PASSED.containsKey(found.getKey().pack()))
-                .sorted(Map.Entry.comparingByValue(Comparator.naturalOrder()))
-                .map(Map.Entry::getKey)
-                .filter(corner -> barred(level, corner).isEmpty())
-                .findFirst();
+    /** Sets the Nervium's node again where a command or a hand in creative has taken it: it is the world's only one. */
+    // test-seam: a test takes the node of a lair that is no world's
+    public static void mend(ServerLevel level, LairData.Lair lair) {
+        if (lair.middle().dimension().equals(level.dimension())
+                && LoadedBlocks.isLoaded(level, lair.nervium())
+                && !level.getBlockState(lair.nervium()).is(LayerBlocks.NERVIUM_NODE)) {
+            level.setBlock(lair.nervium(), LayerBlocks.NERVIUM_NODE.defaultBlockState(), Block.UPDATE_ALL);
+            DeepCharter.LOGGER.warn(
+                    "The Nervium's node at {} was gone and is set again",
+                    lair.nervium().toShortString());
+        }
+    }
+
+    /** A clearing, by its low corner chunk, and the lair it makes. */
+    private record Found(ChunkPos corner, LairGround.Plan plan) {}
+
+    /** One level's search for its lair, a map or a clearing at a time. */
+    public static final class Choice {
+        private final ServerLevel level;
+        /** Why each clearing makes no lair, by its corner chunk. */
+        private final Map<Long, String> passed = new HashMap<>();
+
+        private @Nullable CompletableFuture<Set<UUID>> everybody;
+        /** Whose saved maps are still to be read. */
+        private final Set<UUID> unread = new LinkedHashSet<>();
+
+        private @Nullable CompletableFuture<ExploredMaps.Trail> reading;
+        /** What those who are offline have seen of the Halls, by its cubes, and where they have been. */
+        private final Set<Long> seen = new HashSet<>();
+
+        private final Set<Long> been = new HashSet<>();
+        private Set<UUID> online = Set.of();
+        private Asks asks = Asks.UNSEEN;
+        /** Looks in a row that found every clearing there is to read passed over. */
+        private int idle;
+
+        private boolean gaveUp;
+
+        // test-seam: a test runs one of its own in the level all tests share
+        public Choice(ServerLevel level) {
+            this.level = level;
+        }
+
+        /** One look: the corner chunk of the clearing whose lair would be laid now, had a crew of the world looked. */
+        // test-seam: a test holds what is chosen without a lair being laid
+        public Optional<ChunkPos> look(List<ServerPlayer> crew) {
+            return find(crew).map(Found::corner);
+        }
+
+        /** One look: a clearing whose lair may be laid now, in this tick, when this look finds it. */
+        private Optional<Found> find(List<ServerPlayer> crew) {
+            if (!knowsTheMaps()) {
+                return Optional.empty();
+            }
+            List<ChunkPos> near = nearest(crew);
+            Optional<ChunkPos> next = near.stream()
+                    .filter(corner -> !passed.containsKey(corner.pack())
+                            && barred(level, corner).isEmpty())
+                    .findFirst();
+            if (next.isEmpty()) {
+                askLess(near);
+                return Optional.empty();
+            }
+            idle = 0;
+            ChunkPos corner = next.get();
+            return switch (Lairs.look(level, corner)) {
+                case LairGround.Look.No no -> pass(corner, no.why());
+                case LairGround.Look.Fits fits ->
+                    isKnown(fits.plan()) ? pass(corner, EXPLORED) : Optional.of(new Found(corner, fits.plan()));
+            };
+        }
+
+        private Optional<Found> pass(ChunkPos corner, String why) {
+            passed.put(corner.pack(), why);
+            DeepCharter.LOGGER.info("No lair for the Great Listener in the clearing at chunk {}: {}", corner, why);
+            return Optional.empty();
+        }
+
+        /** Whether the saved maps have been read, one a look, those of whoever has left since too. */
+        private boolean knowsTheMaps() {
+            Set<UUID> now = level.getServer().getPlayerList().getPlayers().stream()
+                    .map(ServerPlayer::getUUID)
+                    .collect(Collectors.toUnmodifiableSet());
+            online.stream().filter(id -> !now.contains(id)).forEach(unread::add);
+            online = now;
+            if (everybody == null) {
+                everybody = ExploredMaps.everybody(level.getServer());
+            }
+            if (!everybody.isDone() || (reading != null && !reading.isDone())) {
+                return false;
+            }
+            unread.addAll(everybody.join());
+            everybody = CompletableFuture.completedFuture(Set.of());
+            if (reading != null) {
+                seen.addAll(reading.join().seen());
+                been.addAll(reading.join().been());
+                reading = null;
+            }
+            // Whoever is in play is asked for what they know now.
+            unread.removeAll(now);
+            if (unread.isEmpty()) {
+                return true;
+            }
+            UUID next = unread.iterator().next();
+            unread.remove(next);
+            Zones.Span halls = halls(level);
+            reading = ExploredMaps.trail(level, next, halls.low() - LairGround.UNDER, halls.high() + LairGround.OVER);
+            return false;
+        }
+
+        private boolean isKnown(LairGround.Plan plan) {
+            AABB volume = volume(plan);
+            return switch (asks) {
+                case UNSEEN -> {
+                    Set<Long> cubes = ExploredMaps.cubes(volume);
+                    yield !Collections.disjoint(seen, cubes) || ExploredMaps.anyoneSees(level, cubes);
+                }
+                case UNTROD -> {
+                    Set<Long> cubes = ExploredMaps.cubes(
+                            volume.inflate(GreatListenerTuning.DEFAULT.lair().awayBlocks()));
+                    yield !Collections.disjoint(been, cubes) || ExploredMaps.anyoneHasBeenIn(level, cubes);
+                }
+                case NOTHING -> false;
+            };
+        }
+
+        /**
+         * Nothing is left to choose now. Once that has held for a while and it is somebody's map that bars a clearing,
+         * less is asked of the maps; when that is no help either, the log says so once.
+         */
+        private void askLess(List<ChunkPos> near) {
+            boolean some = near.stream().anyMatch(corner -> passed.containsKey(corner.pack()));
+            if (!some || ++idle < GreatListenerTuning.DEFAULT.lair().patientLooks()) {
+                return;
+            }
+            idle = 0;
+            if (asks != Asks.NOTHING && passed.containsValue(EXPLORED)) {
+                asks = Asks.values()[asks.ordinal() + 1];
+                passed.values().removeIf(EXPLORED::equals);
+                DeepCharter.LOGGER.info("Every clearing in reach is explored: the lair asks for {} now", asks);
+            } else if (!gaveUp) {
+                gaveUp = true;
+                DeepCharter.LOGGER.warn(
+                        "No clearing that is loaded makes a lair for the Great Listener. The {} looked at: {}",
+                        passed.size(),
+                        passed.values());
+            }
+        }
+
+        /** The clearings round {@code crew}, the nearest first. */
+        private List<ChunkPos> nearest(List<ServerPlayer> crew) {
+            int reach = GreatListenerTuning.DEFAULT.lair().cells() * CELL;
+            return crew.stream()
+                    .flatMap(player -> corners(level, player.chunkPosition(), reach)
+                            .map(corner -> Map.entry(
+                                    corner,
+                                    middle(corner)
+                                            .distSqr(player.blockPosition().atY(0)))))
+                    .sorted(Map.Entry.comparingByValue(Comparator.naturalOrder()))
+                    .map(Map.Entry::getKey)
+                    .distinct()
+                    .toList();
+        }
     }
 
     /** The low corner chunk of each clearing within {@code reach} chunks of {@code from}. */
@@ -151,8 +302,11 @@ public final class Lairs {
             return Optional.of("not loaded: " + missing.get());
         }
         Zones.Span halls = halls(level);
-        AABB whole =
-                new AABB(middle.atY(halls.low())).inflate(radius, 0, radius).expandTowards(0, halls.size(), 0);
+        // To over the roof, and down through the layer: a pod in the wells under it may have come by way of them.
+        AABB whole = new AABB(middle.atY(halls.low()))
+                .inflate(radius, 0, radius)
+                .expandTowards(0, halls.size() + LairGround.OVER, 0)
+                .expandTowards(0, band(level).minY() - halls.low(), 0);
         // entity-query: every chunk of the box has its entities, as asked above
         List<PodEntity> pods = level.getEntitiesOfClass(PodEntity.class, whole);
         if (!pods.isEmpty()) {
@@ -204,65 +358,62 @@ public final class Lairs {
     }
 
     private static boolean isBuilt(BlockState state) {
-        return !state.isAir() && state.getFluidState().isEmpty() && !state.is(GROUND);
+        // The world has its crates in the Halls' caves: nobody has placed one.
+        return !state.isAir()
+                && state.getFluidState().isEmpty()
+                && !state.is(GROUND)
+                && !state.is(LayerBlocks.CAVE_CRATE);
     }
 
     private static Zones.Span halls(ServerLevel level) {
-        Band band = LayerChain.campaignLayers(level).stream()
+        return Zones.span(band(level), HALLS);
+    }
+
+    private static Band band(ServerLevel level) {
+        return LayerChain.campaignLayers(level).stream()
                 .filter(one -> one.layer() == LAYER)
                 .findFirst()
                 .orElseThrow();
-        return Zones.span(band, HALLS);
     }
 
     private static AABB volume(LairGround.Plan plan) {
         GreatListenerTuning.Lair tuning = GreatListenerTuning.DEFAULT.lair();
         return new AABB(plan.middle())
                 .inflate(tuning.radius(), 0, tuning.radius())
-                .expandTowards(0, tuning.height(), 0);
+                .expandTowards(0, tuning.height(), 0)
+                .expandTowards(0, -LairGround.UNDER, 0);
+    }
+
+    /** Lays the lair that the clearing whose low corner chunk is {@code corner} makes; empty when it makes none. */
+    // test-seam: a test lays one where it reads the ground, without a world's one lair being set
+    public static Optional<LairData.Lair> lay(ServerLevel level, ChunkPos corner) {
+        return look(level, corner) instanceof LairGround.Look.Fits fits
+                ? Optional.of(lay(level, fits.plan()))
+                : Optional.empty();
     }
 
     /**
-     * Lays the floor of the clearing whose low corner chunk is {@code corner} and sets the Nervium on it, all in one
-     * tick, so that no stop of the server leaves half of it. Empty when it makes no lair: it is read again here, for a
-     * crew may have dug or built since it was asked about.
+     * Lays the floor and sets the Nervium on it, all in the tick in which the ground was read: no stop of the server
+     * leaves half of it, and no crew has dug or built there since.
      */
-    // test-seam: a test lays one where it reads the ground, without a world's one lair being set
-    public static Optional<LairData.Lair> lay(ServerLevel level, ChunkPos corner) {
-        if (!(look(level, corner) instanceof LairGround.Look.Fits fits)) {
-            return Optional.empty();
-        }
-        LairGround.Plan plan = fits.plan();
+    private static LairData.Lair lay(ServerLevel level, LairGround.Plan plan) {
         for (BlockPos at : plan.floor()) {
             level.setBlock(at, LairGround.skin(at), Block.UPDATE_ALL);
         }
         level.setBlock(plan.nervium(), LayerBlocks.NERVIUM_NODE.defaultBlockState(), Block.UPDATE_ALL);
+        int radius = GreatListenerTuning.DEFAULT.lair().radius();
+        LightSync.holdSendUntilLit(
+                level, plan.middle().offset(-radius, -1, -radius), plan.middle().offset(radius, 0, radius));
+        return new LairData.Lair(GlobalPos.of(level.dimension(), plan.middle()), plan.feet(), plan.nervium());
+    }
+
+    /** Lays the world's one lair. */
+    private static void settle(ServerLevel level, LairGround.Plan plan) {
+        LairData.set(level.getServer(), lay(level, plan));
+        CHOICES.remove(level);
         DeepCharter.LOGGER.info(
-                "A lair's floor is laid at {} in {}, {} cells",
+                "The Great Listener's lair is at {}, on a floor of {} cells",
                 plan.middle().toShortString(),
-                level.dimension().identifier(),
                 plan.floor().size());
-        return Optional.of(
-                new LairData.Lair(GlobalPos.of(level.dimension(), plan.middle()), plan.feet(), plan.nervium()));
-    }
-
-    /** Lays the world's one lair at {@code corner}, or passes it over when it makes none any more. */
-    private static void settle(ServerLevel level, ChunkPos corner) {
-        Optional<LairData.Lair> lair = lay(level, corner);
-        if (lair.isEmpty()) {
-            PASSED.put(corner.pack(), "changed");
-            return;
-        }
-        LairData.set(level.getServer(), lair.get());
-        DeepCharter.LOGGER.info(
-                "The Great Listener's lair is at {}; nearer clearings passed over: {}",
-                lair.get().middle().pos().toShortString(),
-                PASSED.isEmpty() ? "none" : passed());
-    }
-
-    private static String passed() {
-        Map<String, Integer> counts = new TreeMap<>();
-        PASSED.values().forEach(why -> counts.merge(why, 1, Integer::sum));
-        return counts.toString();
     }
 }

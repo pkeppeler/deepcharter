@@ -22,6 +22,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -55,8 +57,9 @@ public final class ExploredMaps {
     private static final int STOP_WAIT_SECONDS = 60;
 
     private static final String FILE_END = ".dat";
-    /** What a player's file is named by. */
-    private static final Pattern UUID_NAME = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+    /** What a player's file is named by, and the one before it that a save keeps until it is done. */
+    private static final Pattern FILE_NAME =
+            Pattern.compile("([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\\.dat(?:_old)?");
 
     /** How often where the crew is is looked at for a player who is shown it. */
     private static final int PLACES_TICKS = 10;
@@ -146,12 +149,87 @@ public final class ExploredMaps {
     }
 
     /**
-     * Whether anybody, online or not, has seen any of {@code volume} of {@code level}, told once the maps of those who
-     * are offline are read. A map that cannot be read says nothing.
+     * What one player has explored of some rows of a level, by its cubes.
+     *
+     * @param seen the cubes they have seen anything of
+     * @param been those of them that they or their pod have been in, or dug in
      */
-    public static CompletableFuture<Boolean> anyoneKnows(ServerLevel level, AABB volume) {
+    public record Trail(Set<Long> seen, Set<Long> been) {
+        /** Of one who has no map, or one that cannot be read, which says nothing. */
+        static final Trail NONE = new Trail(Set.of(), Set.of());
+
+        public Trail {
+            seen = Set.copyOf(seen);
+            been = Set.copyOf(been);
+        }
+    }
+
+    /** Everybody who has a map saved in this world, told once the folder is read. */
+    public static CompletableFuture<Set<UUID>> everybody(MinecraftServer server) {
+        ExploredMaps maps = of(server);
+        return CompletableFuture.supplyAsync(maps::saved, maps.disk);
+    }
+
+    private Set<UUID> saved() {
+        Set<UUID> ids = new HashSet<>();
+        if (Files.isDirectory(folder)) {
+            try (Stream<Path> files = Files.list(folder)) {
+                // One whose last save was cut short has the file before it alone.
+                files.map(file -> FILE_NAME.matcher(file.getFileName().toString()))
+                        .filter(Matcher::matches)
+                        .forEach(name -> ids.add(UUID.fromString(name.group(1))));
+            } catch (IOException e) {
+                DeepCharter.LOGGER.error("The explored maps in {} could not be listed", folder, e);
+            }
+        }
+        return ids;
+    }
+
+    /** The trail of {@code id} in the rows {@code low} to {@code high} of {@code level}, as their file has it. */
+    public static CompletableFuture<Trail> trail(ServerLevel level, UUID id, int low, int high) {
         ExploredMaps maps = of(level.getServer());
-        List<Long> sections = SectionPos.betweenClosedStream(
+        ResourceKey<Level> dimension = level.dimension();
+        return CompletableFuture.supplyAsync(
+                () -> maps.read(id, new ExploredFile(maps.folder.resolve(id + FILE_END)))
+                        .map(map -> trail(map, dimension, low, high))
+                        .orElse(Trail.NONE),
+                maps.disk);
+    }
+
+    private static Trail trail(ExploredMap map, ResourceKey<Level> level, int low, int high) {
+        Set<Long> seen = new HashSet<>();
+        Set<Long> been = new HashSet<>();
+        for (long section : map.cubes(level)) {
+            int y = SectionPos.y(section);
+            if (y >= SectionPos.blockToSectionCoord(low) && y <= SectionPos.blockToSectionCoord(high)) {
+                seen.add(section);
+                if (map.hasBeenIn(level, section)) {
+                    been.add(section);
+                }
+            }
+        }
+        return new Trail(seen, been);
+    }
+
+    /** Whether a player in play has seen any of {@code sections} of {@code level}. */
+    public static boolean anyoneSees(ServerLevel level, Set<Long> sections) {
+        return anyMap(level, map -> sections.stream().anyMatch(at -> map.knows(level.dimension(), at)));
+    }
+
+    /** Whether a player in play has been in any of {@code sections} of {@code level}. */
+    public static boolean anyoneHasBeenIn(ServerLevel level, Set<Long> sections) {
+        return anyMap(level, map -> sections.stream().anyMatch(at -> map.hasBeenIn(level.dimension(), at)));
+    }
+
+    private static boolean anyMap(ServerLevel level, Predicate<ExploredMap> asks) {
+        return of(level.getServer()).held.values().stream()
+                .flatMap(held -> held.ready().stream())
+                .anyMatch(asks);
+    }
+
+    /** The cubes that {@code volume} touches. */
+    public static Set<Long> cubes(AABB volume) {
+        return SectionPos.betweenClosedStream(
                         SectionPos.blockToSectionCoord(volume.minX),
                         SectionPos.blockToSectionCoord(volume.minY),
                         SectionPos.blockToSectionCoord(volume.minZ),
@@ -159,40 +237,7 @@ public final class ExploredMaps {
                         SectionPos.blockToSectionCoord(volume.maxY),
                         SectionPos.blockToSectionCoord(volume.maxZ))
                 .map(SectionPos::asLong)
-                .toList();
-        ResourceKey<Level> dimension = level.dimension();
-        Set<UUID> asked = new HashSet<>();
-        for (Map.Entry<UUID, Held> entry : maps.held.entrySet()) {
-            Optional<ExploredMap> map = entry.getValue().ready();
-            if (map.isPresent()) {
-                if (map.get().knowsAny(dimension, sections)) {
-                    return CompletableFuture.completedFuture(true);
-                }
-                asked.add(entry.getKey());
-            }
-        }
-        return CompletableFuture.supplyAsync(() -> maps.anyFileKnows(dimension, sections, asked), maps.disk);
-    }
-
-    /** On the disk's thread: whether the file of a player not in {@code asked} knows any of {@code sections}. */
-    private boolean anyFileKnows(ResourceKey<Level> dimension, List<Long> sections, Set<UUID> asked) {
-        if (!Files.isDirectory(folder)) {
-            return false;
-        }
-        try (Stream<Path> files = Files.list(folder)) {
-            return files.map(file -> file.getFileName().toString())
-                    .filter(name -> name.endsWith(FILE_END))
-                    .map(name -> name.substring(0, name.length() - FILE_END.length()))
-                    .filter(id -> UUID_NAME.matcher(id).matches())
-                    .map(UUID::fromString)
-                    .filter(id -> !asked.contains(id))
-                    .anyMatch(id -> read(id, new ExploredFile(folder.resolve(id + FILE_END)))
-                            .filter(map -> map.knowsAny(dimension, sections))
-                            .isPresent());
-        } catch (IOException e) {
-            DeepCharter.LOGGER.error("The explored maps in {} could not be listed", folder, e);
-            return false;
-        }
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /** Sends the player's client what it lacks, while its view is open. */

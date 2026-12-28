@@ -322,18 +322,25 @@ def build(look):
 
 
 def main(argv):
-    if len(argv) != 1:
-        print("usage: tools/py tools/great_listener.py <assets dir>", file=sys.stderr)
+    check = argv[:1] == ["--check"]
+    if len(argv) != 1 + check:
+        print("usage: tools/py tools/great_listener.py [--check] <assets dir>", file=sys.stderr)
         return 2
+    stale = []
     for look in LOOKS:
         m, files = build(look)
         lo, hi = pc.rest_bounds(m)
         print(f"{look}: {len(m.cubes())} cubes, {(hi[0] - lo[0]) / 8:.1f} blocks wide")
         for name, data in files.items():
-            path = Path(argv[0]) / name
+            path = Path(argv[-1]) / name
+            if check:
+                stale += [] if path.is_file() and path.read_bytes() == data else [name]
+                continue
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-    return 0
+    for name in stale:
+        print(f"{name} is not what the generator makes", file=sys.stderr)
+    return 1 if stale else 0
 
 
 if __name__ == "__main__":

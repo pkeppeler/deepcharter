@@ -98,10 +98,24 @@ public final class ExploredMap {
         this(new ReadingTable(), MAX_BYTES);
     }
 
-    /** Whether the player has seen anything of the cubes {@code sections} of {@code level}. */
-    boolean knowsAny(ResourceKey<Level> level, List<Long> sections) {
+    /** Whether the player has seen anything of the cube {@code section} of {@code level}. */
+    boolean knows(ResourceKey<Level> level, long section) {
         Long2ObjectOpenHashMap<ExploredSection> known = levels.get(level);
-        return known != null && sections.stream().anyMatch(section -> known.containsKey(section.longValue()));
+        return known != null && known.containsKey(section);
+    }
+
+    /** Whether the player or their pod has been in the cube {@code section} of {@code level}, or dug there. */
+    boolean hasBeenIn(ResourceKey<Level> level, long section) {
+        if (!knows(level, section)) {
+            return false;
+        }
+        BlockPos low = SectionPos.of(section).origin();
+        for (BlockPos at : BlockPos.betweenClosed(low, low.offset(15, 15, 15))) {
+            if (at(level, at).filter(Reading.VISITED::equals).isPresent()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** What the player remembers of the block at {@code pos}, or empty when they never saw it. */
