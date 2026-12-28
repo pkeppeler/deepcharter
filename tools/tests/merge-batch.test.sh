@@ -899,6 +899,23 @@ if gh_fixture_available; then
   run_b 1 2
   if [[ $out == *"past their weights"* ]]; then fail "stale weights: no line without the warning (out: $out)"; else pass "stale weights: no line without the warning"; fi
   if [[ $out == *"near their deadline"* ]]; then fail "near deadline: no line without the warning (out: $out)"; else pass "near deadline: no line without the warning"; fi
+  # #2697: a server shard has no deadline of its own, so neither try of a stalled one is read for the warning; both tries of a client shard are.
+  reset
+  mkpr 1; mkpr 2
+  shard_runs "11:build-shard 14:cancelled" "12:build-shard 14:success" "13:client-gametest-shard 5:failure" "14:client-gametest-shard 5:success"
+  annotation 11 failure "The job has exceeded the maximum execution time of 5m0s"
+  annotation 12 notice "merged-main sha"
+  annotation 13 notice "merged-main sha"
+  annotation 14 warning "$warning_prefix of the 187 seconds the job deadline left them"
+  run_b 1 2
+  exited "second try: the batch lands" 0
+  not_logged "second try: a stalled server shard is not read" "check-runs/11/annotations"
+  not_logged "second try: nor is its second try" "check-runs/12/annotations"
+  if grep -qxF "  client shards near their deadline (warning): shard 5 of batch #100" <<<"$out"; then
+    pass "second try: a client shard's own warning is listed"
+  else
+    fail "second try: list (out: $out)"
+  fi
   # #2686: a tool-test part that ran past its weights is listed the same way, by its own words alone.
   stale_words="Tool tests ran past their weights"
   reset

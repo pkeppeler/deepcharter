@@ -245,7 +245,7 @@ jobs:
       contents: read
       actions: read
     outputs:
-      again: ${{ steps.stalled.outputs.again }}
+      again: ${{ steps.stalled.outputs.client-gametest-shard }}
       stalled: ${{ steps.stalled.outputs.stalled }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -262,7 +262,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           COUNT: ${{ needs.changes.outputs.client-count }}
-        run: tools/py tools/ci_stalled.py "$COUNT"
+        run: tools/py tools/ci_stalled.py client "$COUNT"
 
   # The second and last try of each stalled shard: the same steps, so the same classes and the same compiled output.
   # The name is the first try's too, and the merge gate judges a name by its newest run (tools/lib/ci-gate.sh), so a
@@ -328,7 +328,7 @@ jobs:
               echo "::error::the client shards finished as '$SHARDS' ($COUNT selected; stalled: ${STALLED:-none}, their second try: $AGAIN): read the failed shard's log, and client-gametest-stalls for why it did or did not count as stalled"
               exit 1
             fi
-            echo "::notice title=stalled client shards::GitHub held up the set-up of client shard $STALLED; each ran once more and passed"
+            echo "::notice title=stalled client shards::GitHub held up the set-up of $STALLED; each ran once more and passed"
           fi
       # With no class selected no shard ran, so the changes job's main is the one tested: the gate reads it here.
       - env:
