@@ -37,6 +37,7 @@ import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -45,6 +46,7 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
@@ -65,7 +67,7 @@ public final class MockPlayer {
     private static final Logger LOGGER = LoggerFactory.getLogger(MockPlayer.class);
     private static final int TELEPORT_IDS = 32;
     private final MinecraftServer server;
-    private final ServerPlayer player;
+    private ServerPlayer player;
     private final Connection connection;
     private final EmbeddedChannel channel;
     private final BooleanSupplier ownerDone;
@@ -338,6 +340,24 @@ public final class MockPlayer {
 
     public ServerPlayer player() {
         return player;
+    }
+
+    /**
+     * Presses the death screen's respawn button, as a client does: {@link #player} is the new player from then on, and
+     * is loaded if the old one was.
+     */
+    public void respawn() {
+        ServerGamePacketListenerImpl listener = player.connection;
+        listener.handleClientCommand(
+                new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        if (listener.player == player) {
+            throw new IllegalStateException(
+                    "Mock player " + player.getGameProfile().name() + " did not respawn: is it dead?");
+        }
+        player = listener.player;
+        if (loaded) {
+            markLoaded();
+        }
     }
 
     /** True while the player is on the server's player list. */

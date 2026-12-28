@@ -432,12 +432,69 @@ public class WriteOffTest {
 
             MockPlayer again = MockPlayers.join(helper, "Away Pilot", pilotId);
             again.player().setGameMode(GameType.SURVIVAL);
+            inTheOpen(helper, again);
             ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(back, helper.getLevel());
             expect(
                     helper,
                     back.isRemoved() && again.player().getInventory().countItem(Items.EMERALD) == 5,
                     "the pilot has the pack and the wreck is gone");
         });
+    }
+
+    /**
+     * Two pilots' packs in a wreck whose ground stays loaded, one pilot dead and one away as it is given up: each gets
+     * their own once, the dead one on respawn and the other on return (#2707).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPackWaitsForADeadPilotsRespawnAndAnAwayPilotsReturn(GameTestHelper helper) {
+        scene(helper, "Grave Writer", scene -> {
+            MockPlayer dead = scene.crew("Dead Pilot");
+            MockPlayer away = scene.crew("Gone Pilot");
+            UUID awayId = away.player().getUUID();
+            PodEntity pod = scene.pod(Chassis.PROSPECTOR, true);
+            scene.lose(pod, 500);
+            stash(pod, dead.player().getUUID(), new ItemStack(Items.EMERALD, 5));
+            stash(pod, awayId, new ItemStack(Items.GOLD_INGOT, 4));
+            away.leave();
+            dead.player().kill(helper.getLevel());
+            expect(helper, dead.player().isDeadOrDying(), "the pilot should be dead");
+
+            scene.giveUp(scene.director(), pod.getUUID());
+
+            dead.readSent();
+            expect(helper, !pod.isRemoved(), "it is kept for the packs");
+            expect(
+                    helper,
+                    dead.player().getInventory().countItem(Items.EMERALD) == 0,
+                    "a dead pilot is handed nothing");
+            expect(helper, told(dead, "pack_waits") == 1, "the dead pilot reads that the pack waits, once");
+            expect(helper, told(dead, "pack_returned") == 0, "nobody is told that a pack came home");
+
+            dead.respawn();
+            dead.readSent();
+            expect(
+                    helper,
+                    dead.player().getInventory().countItem(Items.EMERALD) == 5 && told(dead, "pack_returned") == 1,
+                    "the pilot has their pack at the respawn");
+            expect(helper, !pod.isRemoved(), "the other pack still waits");
+
+            MockPlayer again = MockPlayers.join(helper, "Gone Pilot", awayId);
+            expect(
+                    helper,
+                    again.player().getInventory().countItem(Items.GOLD_INGOT) == 4
+                            && again.player().getInventory().countItem(Items.EMERALD) == 0
+                            && dead.player().getInventory().countItem(Items.EMERALD) == 5
+                            && dead.player().getInventory().countItem(Items.GOLD_INGOT) == 0,
+                    "each pilot has their own pack once");
+            expect(helper, pod.isRemoved(), "the wreck is gone");
+        });
+    }
+
+    private static long told(MockPlayer mock, String key) {
+        return mock.chatMessages().stream()
+                .filter(message -> message.getContents() instanceof TranslatableContents line
+                        && line.getKey().equals("deepcharter.hangar." + key))
+                .count();
     }
 
     /** Every member sees the crew's lost pod alike, nobody another's Mole; two who press at once pay once. */
@@ -1062,6 +1119,7 @@ public class WriteOffTest {
                             pilot[0] = MockPlayers.join(
                                     helper, "Far Pilot", pilot[0].player().getUUID());
                             pilot[0].player().setGameMode(GameType.SURVIVAL);
+                            inTheOpen(helper, pilot[0]);
                         }),
                         new Step(
                                 "the pack, the strongbox's line and the end of the wreck",
@@ -1076,6 +1134,55 @@ public class WriteOffTest {
                                         helper,
                                         !isOnTheTrail(helper, far.id),
                                         "the pod given up came back onto the crew's books as it loaded"))));
+    }
+
+    /**
+     * A wreck in a chunk that nobody has loaded, whose pilot is on the death screen as it is given up: the pack is kept,
+     * and the respawn alone asks for the chunk again, so it comes home with nobody joining (#2707). It runs in an
+     * environment of its own: the join of a mock of a test beside it would ask for the chunk too.
+     */
+    @GameTest(maxTicks = 5 * FarChunks.AWAIT_BUDGET_TICKS, environment = "deepcharter-test:write_off_alone")
+    public void aDeadPilotsRespawnBringsThePackFromAChunkNobodyHasLoaded(GameTestHelper helper) {
+        FarWreck far = new FarWreck(helper, 171656, 171016);
+        MockPlayer[] pilot = {null};
+        far.lost(
+                pod -> {
+                    pilot[0] = MockPlayers.join(helper, "Late Pilot");
+                    pilot[0].player().setGameMode(GameType.SURVIVAL);
+                    inTheOpen(helper, pilot[0]);
+                    joinCharter(helper, far.director, pilot[0]);
+                    stash(pod, pilot[0].player().getUUID(), new ItemStack(Items.EMERALD, 5));
+                },
+                () -> {
+                    pilot[0].player().kill(helper.getLevel());
+                    expect(helper, pilot[0].player().isDeadOrDying(), "the pilot should be dead");
+                    Set<UUID> before = new HashSet<>(data(helper).held(far.charter()));
+                    WorldData.with(
+                            server(helper),
+                            TownPower.TYPE,
+                            TownPowers.on(),
+                            () -> giveUp(helper, far.director, far.console, far.id));
+                    data(helper).held(far.charter()).stream()
+                            .filter(id -> !before.contains(id))
+                            .forEach(id -> Hangar.podOf(server(helper), id).ifPresent(PodEntity::discard));
+                },
+                List.of(
+                        new Step("the press to load the chunk", far::isLoaded, () -> {}),
+                        new Step("the chunk to unload with the pack still in it", () -> !far.isLoaded(), () -> {
+                            pilot[0].respawn();
+                            inTheOpen(helper, pilot[0]);
+                        }),
+                        new Step(
+                                "the pack and the end of the wreck",
+                                () -> pilot[0].player().getInventory().countItem(Items.EMERALD) == 5
+                                        && !data(helper).state().condemned().contains(far.id)
+                                        && !far.isLoaded(),
+                                () -> {})));
+    }
+
+    /** On the floor of a test with a console, clear of every block: a mock joins with its head in the console. */
+    private static void inTheOpen(GameTestHelper helper, MockPlayer mock) {
+        mock.teleportTo(helper.getLevel(), helper.absoluteVec(new Vec3(3.5, 2, 3.5)), 0f, 0f);
     }
 
     /** An older world has a crew's wreck on its books and on the map and not as a loss: the start looks for it. */
@@ -1122,6 +1229,8 @@ public class WriteOffTest {
             this.at = new BlockPos(x, LayerTuning.DEFAULT.seaLevel() - FAR_DEPTH, z);
             this.director = member(helper, "Far Crew");
             this.console = console(helper, director);
+            // Over the many ticks of a wait, a mock with its feet in the floor suffocates.
+            inTheOpen(helper, director);
             this.pod = TestEntities.create(
                     PodRegistry.PROSPECTOR, server(helper).overworld(), EntitySpawnReason.TRIGGERED);
             this.id = pod.getUUID();

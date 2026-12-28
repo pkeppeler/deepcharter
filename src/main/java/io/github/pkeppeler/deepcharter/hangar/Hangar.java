@@ -465,6 +465,7 @@ public final class Hangar {
         Optional<UUID> writer = data.writerOf(pod.getUUID());
         HangarTerminal.handBackPack(server, pod, writer);
         if (Wrecks.packHasNoRecipient(server, pod, writer)) {
+            WriteOff.packWaits(server, pod);
             return;
         }
         keepStrongbox(pod);
