@@ -3,10 +3,13 @@ package io.github.pkeppeler.deepcharter.start;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
+import io.github.pkeppeler.deepcharter.pod.HardRock;
+import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -14,6 +17,7 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.start.StartData.Started;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Optional;
@@ -22,11 +26,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
 
 /**
- * What a player reads as their pod is ready (#2345): three lines of chat, for somebody who skipped the hours that
+ * What a player reads as their pod is ready (#2345): three lines of chat, and one on a layer's hard rock, for somebody who skipped the hours that
  * would have told them. Which pod is theirs, what comes next and where, what they have to get or what waits in the
- * comms log, and to brake on the way down.
+ * comms log, how to drop down the shaft, and to brake on the way.
  */
 final class ArrivalLines {
     private static final String KEY = "deepcharter.start.";
@@ -58,6 +63,32 @@ final class ArrivalLines {
             brake(server, started, pod).ifPresent(brake -> last.append(brake).append(" "));
             return last.append(comms(server, started));
         }));
+        rock(started, pod).ifPresent(player::sendSystemMessage);
+    }
+
+    /**
+     * What rock that asks for a better drill does to {@code pod}, where the stage's layer is of it (#2624), and what
+     * mends that: the drill, for a pod that takes it, or a crewmate who has one that does.
+     */
+    private static Optional<Component> rock(Started started, PodEntity pod) {
+        int drill = PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
+        int layer = started.stage().layer();
+        Block ground = LayerBlocks.layerGround(layer);
+        int slows = HardRock.slows(ground.defaultBlockState(), drill);
+        if (slows == 1) {
+            return Optional.empty();
+        }
+        int asked = HardRockTuning.DEFAULT.drillTier();
+        return Optional.of(
+                pod.chassis().tierCap() >= asked
+                        ? words(
+                                "rock.fits",
+                                ground.getName(),
+                                layer,
+                                slows,
+                                asked,
+                                Money.format(UpgradeTuning.DEFAULT.priceOver(ComponentTrack.DRILL, asked, drill)))
+                        : words("rock.never_fits", ground.getName(), layer, slows, asked));
     }
 
     /** What a free fall down the shaft costs {@code pod}, which layer 1 would have taught them; empty if nothing. */
@@ -68,7 +99,12 @@ final class ArrivalLines {
         int cost = Math.round(HardLanding.freeFallDamage(pod, drop));
         return cost < 1
                 ? Optional.empty()
-                : Optional.of(words("brake", Component.keybind("key.jump"), cost, Math.round(pod.hull())));
+                : Optional.of(words(
+                        "brake",
+                        Component.keybind("key.sprint"),
+                        Component.keybind("key.jump"),
+                        cost,
+                        Math.round(pod.hull())));
     }
 
     /** Its racks are handed out empty. One with a Prospector to find has no room for this: the cockpit shows it. */

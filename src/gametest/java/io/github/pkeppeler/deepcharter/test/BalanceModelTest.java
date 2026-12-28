@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
@@ -14,6 +15,8 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.start.Stage;
+import io.github.pkeppeler.deepcharter.start.StageKits;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
@@ -165,6 +168,108 @@ public class BalanceModelTest {
             throw failure(helper, "%s", problem);
         });
         helper.succeed();
+    }
+
+    /** Of {@link #aLaterStartsCashMovesNoMoreThanAPrice}, in dollars. */
+    private static final double PRICE_MOVE = 300;
+
+    /**
+     * A price that moves by a few hundred dollars moves what each pilot has at a later start by no more (#2624). The
+     * wares are those that move a crew's purchases about: early ones and a late one, a part, suits and a chassis, and
+     * the dynamite whose price first showed it.
+     */
+    @GameTest
+    public void aLaterStartsCashMovesNoMoreThanAPrice(GameTestHelper helper) {
+        List<String> wares = List.of(
+                "item/dynamite",
+                "part/radiator_1",
+                "part/hull_2",
+                "part/cargo_bay_3",
+                "suit/air_2",
+                "suit/pressure_3",
+                "restore/prospector");
+        for (int crew : new int[] {1, StageKits.CREW}) {
+            Climb asItIs = ProgressionModel.climb(crew, Pilot.TYPICAL, Shopper.EVERYTHING);
+            for (String ware : wares) {
+                EconomyEntry entry = Economy.entries().stream()
+                        .filter(each -> each.id().getPath().equals(ware))
+                        .findFirst()
+                        .orElseThrow(() -> failure(helper, "nothing with a price is called %s", ware));
+                for (double by : new double[] {-PRICE_MOVE, PRICE_MOVE}) {
+                    Prices prices = Prices.AS_THEY_ARE.with(entry, Math.max(1, entry.dollars() + by));
+                    Climb moved = ProgressionModel.climb(
+                            crew, Pilot.TYPICAL, Shopper.EVERYTHING, WhatIf.AS_IT_IS.withPrices(prices));
+                    for (Stage stage : Stage.values()) {
+                        long was = StageFile.dollars(asItIs, stage, Prices.AS_THEY_ARE);
+                        long is = StageFile.dollars(moved, stage, prices);
+                        expect(
+                                helper,
+                                Math.abs(is - was) <= crew * PRICE_MOVE + StageFile.ROUND,
+                                "%s at $%s in place of $%s moves the cash of %s for %s from $%s to $%s",
+                                ware,
+                                Math.round(prices.of(entry)),
+                                entry.dollars(),
+                                stage,
+                                crew,
+                                was,
+                                is);
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * No start hands out what the model's crew buys below the place it begins at (#2624): each part, suit tier, tool
+     * and chassis of its kit was bought before the first pilot went to the stage's layer. Where a crew begins at the
+     * bottom of a layer, that is before anybody has the pod whose wreck, or what it takes, lies there.
+     */
+    @GameTest
+    public void noStartHoldsWhatTheModelsCrewBuysBelowIt(GameTestHelper helper) {
+        for (int crew : new int[] {1, StageKits.CREW}) {
+            Climb climb = ProgressionModel.climb(crew, Pilot.TYPICAL, Shopper.EVERYTHING);
+            for (Stage stage : Stage.values()) {
+                double begins = switch (stage) {
+                    case LAYER_2, LAYER_3, LAYER_4, LAYER_5 ->
+                        Objects.requireNonNull(climb.wentTo().get(stage.layer()), "nobody went there") / 60;
+                    case WRECK_FOUND -> climb.first("prospector restore").orElseThrow();
+                    case LAYER_4_BOTTOM -> climb.first("hauler restore").orElseThrow();
+                };
+                boolean beforeAPod = stage.bottom();
+                for (StageKits.Rig rig : StageKits.of(stage, crew).pods()) {
+                    for (String id : bought(rig)) {
+                        double at = climb.first(id).orElseThrow(() -> failure(helper, "nobody buys %s", id));
+                        expect(
+                                helper,
+                                beforeAPod ? at < begins : at <= begins,
+                                "%s for %s hands out %s, which is first bought after %s min, and it begins at %s",
+                                stage,
+                                crew,
+                                id,
+                                Math.round(at),
+                                Math.round(begins));
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Everything on {@code rig}, by the names the model has for it. */
+    private static List<String> bought(StageKits.Rig rig) {
+        List<String> ids = new ArrayList<>();
+        rig.parts().forEach((track, tier) -> ids.add(track.id() + " " + tier));
+        for (SuitTrack track : SuitTrack.values()) {
+            if (rig.suit().tier(track) > 0) {
+                ids.add("suit_" + track.id() + " " + rig.suit().tier(track));
+            }
+        }
+        rig.tools().forEach(tool -> ids.add(tool.itemId().getPath()));
+        if (!rig.chassis().equals(Chassis.MOLE)) {
+            ids.add(rig.chassis().id() + " restore");
+        }
+        return ids;
     }
 
     /** Rule 2 of #2294, broken on purpose: one figure that is not the committed one is named with both its values. */

@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
@@ -26,6 +27,7 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -66,6 +68,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -191,6 +194,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 theTownIsAwake(running);
                 theWorldSaysSo(running);
                 theShaftIsDug(running);
+                theUndertowIsAsTheyLeftIt(running);
                 require(LaterStart.begin(running, stage).isPresent(), "a world that was started late is started again");
             });
             if (stage.layer() >= PodSeals.FLOODED_LAYER) {
@@ -209,8 +213,10 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 theShrineHasTheWreck(context, server, stage == Stage.LAYER_3);
             }
             server.runOnServer(running -> theirGoal(running, late, true));
+            if (stage.layer() >= 4 && crew == 1) {
+                aWidePodDrivesOntoTheMouthAndDropsOnSprint(context, server, late);
+            }
             if (stage == Stage.LAYER_4 && crew == 1) {
-                aBadgerDrivesOntoTheMouthAndDropsOnSprint(context, server, late);
                 aWreckOnACableStays(context, server);
             }
             if (stage == Stage.LAYER_3 && crew == StageKits.CREW) {
@@ -593,11 +599,11 @@ abstract class LaterStartCases implements FabricClientGameTest {
     }
 
     /**
-     * The ring round the mouth lies flush in the pad, so a Badger drives over it and onto the mouth. The shaft is just
+     * The ring round the mouth lies flush in the pad, so a Badger or a Hauler drives over it and onto the mouth. The shaft is just
      * as wide as its bore, so its treads span it (#2694): it stays level there, its pilot reads how to go down, and
      * sprint alone drops it.
      */
-    private void aBadgerDrivesOntoTheMouthAndDropsOnSprint(
+    private void aWidePodDrivesOntoTheMouthAndDropsOnSprint(
             ClientGameTestContext context, TestServerContext server, MockPlayer pilot) {
         PodEntity pod = server.computeOnServer(running -> {
             ServerLevel level = running.overworld();
@@ -617,15 +623,18 @@ abstract class LaterStartCases implements FabricClientGameTest {
             require(
                     ring.equals(Map.of(ColonyKit.HAZARD_BAND, 16, ColonyKit.LUME_BAND, 4)),
                     "the edge of the mouth is " + ring);
-            PodEntity badger = podOf(running, started(running).players().getFirst(), Chassis.BADGER);
-            badger.setPos(mouth.getX() - 4.5, mouth.getY() + 1, mouth.getZ() + 1);
-            require(level.noCollision(badger), "there is no room beside the mouth");
+            PodEntity wide = podOf(
+                    running,
+                    started(running).players().getFirst(),
+                    StageKits.rig(stage, crew, 1).chassis());
+            wide.setPos(mouth.getX() - 4.5, mouth.getY() + 1, mouth.getZ() + 1);
+            require(level.noCollision(wide), "there is no room beside the mouth");
             // arrived-ok: they are in town already, over the same chunks
-            pilot.teleportTo(level, badger.position(), -90f, 0f);
-            require(pilot.player().startRiding(badger), "the pilot cannot board the Badger");
-            badger.setYRot(-90f);
+            pilot.teleportTo(level, wide.position(), -90f, 0f);
+            require(pilot.player().startRiding(wide), "the pilot cannot board the pod");
+            wide.setYRot(-90f);
             pilot.setInput(Inputs.FORWARD);
-            return badger;
+            return wide;
         });
         BlockPos mouth =
                 server.computeOnServer(running -> started(running).shaft().orElseThrow());
@@ -634,7 +643,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         // the reverse is shorter than the room a pod has in its bore, so one always finds it in the clear.
         double middle = mouth.getX() + 1.0;
         everyTickUntil(context, server, pod, "drive onto the mouth", () -> {
-            require(pod.getY() == level, "the Badger should stay level on its way: it is at " + pod.position());
+            require(pod.getY() == level, "the pod should stay level on its way: it is at " + pod.position());
             if (pod.getX() <= middle + 0.1) {
                 return false;
             }
@@ -642,7 +651,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             return true;
         });
         everyTickUntil(context, server, pod, "back onto the middle of the mouth", () -> {
-            require(pod.getY() == level, "the Badger should stay level in reverse: it is at " + pod.position());
+            require(pod.getY() == level, "the pod should stay level in reverse: it is at " + pod.position());
             if (Math.abs(pod.getX() - middle) >= 0.05) {
                 return false;
             }
@@ -652,7 +661,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         everyTickUntil(context, server, pod, "be told at rest how to go down", () -> {
             require(
                     pod.getY() == level && Math.abs(pod.getX() - middle) < 0.05,
-                    "the Badger should rest over the hole, level and clear of its rim: it is at " + pod.position());
+                    "the pod should rest over the hole, level and clear of its rim: it is at " + pod.position());
             // An equal line names the same two keys.
             return pilot.actionBarMessages()
                     .contains(Component.translatable(
@@ -676,6 +685,16 @@ abstract class LaterStartCases implements FabricClientGameTest {
         }
         throw new AssertionError("the pod did not " + what + " in " + LEG_TICKS + " ticks: it is at "
                 + server.computeOnServer(running -> pod.position()));
+    }
+
+    /** A crew with a Hauler has driven the Undertow down for the Lymphium in it; no crew before that has met it. */
+    private void theUndertowIsAsTheyLeftIt(MinecraftServer server) {
+        UndertowData.Record record =
+                UndertowData.of(server, started(server).charter().orElseThrow());
+        require(
+                stage == Stage.LAYER_5 ? record.isBeaten() : record.equals(UndertowData.Record.NONE),
+                "the Undertow should " + (stage == Stage.LAYER_5 ? "be driven down" : "not have been met") + ": "
+                        + record);
     }
 
     /** Open air all the way down the shaft, and the {@link #outposts} on it. */
@@ -732,7 +751,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
             for (OutpostData.Outpost hall : OutpostData.get(running).all()) {
                 OutpostHabitability.Status status =
                         OutpostHabitability.of(level, hall, OutpostHabitability.requiredAt(level, hall));
-                // A kit's hall leaves the rock in its floor's and ceiling's middle, and that is what the dig finds there.
+                // A kit's hall leaves the rock in its floor's and ceiling's middle, and that is what the dig finds
+                // there.
                 LOGGER.info("[later-start] {}: the hall in layer {} is {}", stage, hall.layer(), status);
             }
         });
@@ -777,7 +797,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return stage.layer() < 4 ? List.of(1) : stage.layer() < 5 ? List.of(1, 3) : List.of(1, 3, 4);
     }
 
-    /** Three lines for each player, true for their own pod, two rows of chat at most, and no old message plays. */
+    /** Three lines for each player, and at layer 5 one on its rock, true for their own pod, two rows of chat at most, and no old message plays. */
     private void readTheirLines(ClientGameTestContext context, TestServerContext server, MockPlayer mock) {
         List<Component> ours = server.computeOnServer(running -> {
             List<Component> chat = List.copyOf(mock.chatMessages());
@@ -793,7 +813,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
                             && !line.getString().contains("joined the game")
                             && !line.getString().startsWith("Signed on with"))
                     .toList();
-            require(said.size() == 3, "a player should read three lines: " + said);
+            boolean rock = stage == Stage.LAYER_5;
+            require(said.size() == (rock ? 4 : 3), "a player should read " + (rock ? 4 : 3) + " lines: " + said);
+            require(!rock || saysWhatTheRockAsks(said.getLast().getString(), pod), "of the rock they read: " + said);
             boolean inBay = pod.getX()
                     < Colony.anchor(running, ColonyAnchor.HANGAR).orElseThrow().getX() + 8;
             String own = said.getFirst().getString();
@@ -812,8 +834,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
             // As the pod's own landing counts it, over the shaft that is there.
             int fall = Math.round(HardLanding.freeFallDamage(
                     pod, started(running).shaft().orElseThrow().getY() + 1 - foot(running.overworld())));
-            String brake =
-                    " to brake: a free fall costs " + fall + " hull, your pod has " + Math.round(pod.maxHull()) + ".";
+            String brake = " to drop in, Space to brake: a free fall costs " + fall + " of your "
+                    + Math.round(pod.maxHull()) + " hull.";
             require(
                     fall > 0
                             && said.stream()
@@ -821,7 +843,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                                             .count()
                                     == 1,
                     "nobody is told to brake as \"" + brake + "\": " + said);
-            String more = said.getLast().getString();
+            String more = said.get(2).getString();
             require(
                     more.contains("restore it") == (stage.layer() > 2 && chassis.equals(Chassis.MOLE))
                             && more.contains("the passage's end") == (stage == Stage.WRECK_FOUND),
@@ -836,6 +858,17 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 .map(line -> client.font.width(line) + " px: " + line.getString())
                 .toList());
         require(tooLong.isEmpty(), "over two rows of chat: " + tooLong);
+    }
+
+    /** The drill that layer 5's rock takes, with what the terminal asks {@code pod} for it, or whose it is. */
+    private static boolean saysWhatTheRockAsks(String line, PodEntity pod) {
+        int held = PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
+        String price = "$" + Money.format(UpgradeTuning.DEFAULT.priceOver(ComponentTrack.DRILL, 5, held));
+        boolean takesIt = pod.chassis().equals(Chassis.HAULER);
+        return line.startsWith("Hornfels, layer 5's rock")
+                && line.contains(" tier 5 drill")
+                && line.contains(price) == takesIt
+                && line.contains("Only a Hauler") != takesIt;
     }
 
     /** The wreck lies where the line says, and a Mole of the crew can lift it. */

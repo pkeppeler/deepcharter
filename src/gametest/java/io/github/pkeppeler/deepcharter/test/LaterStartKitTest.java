@@ -1,11 +1,15 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.start.LaterStart;
 import io.github.pkeppeler.deepcharter.start.Stage;
 import io.github.pkeppeler.deepcharter.start.StageKits;
@@ -15,6 +19,8 @@ import io.github.pkeppeler.deepcharter.start.TestLaterStart;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
+import io.github.pkeppeler.deepcharter.test.support.balance.Prices;
+import io.github.pkeppeler.deepcharter.test.support.balance.StageFile;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
@@ -26,6 +32,9 @@ import java.util.stream.LongStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
@@ -151,6 +160,80 @@ public class LaterStartKitTest {
         helper.succeed();
     }
 
+    /**
+     * At {@code wreck_found} there is one thing to do, and it costs a cable and the restore: the cash and one dive of
+     * the first pod pay for both, or the start is stuck.
+     */
+    @GameTest
+    public void theWreckThatIsFoundIsPaidForAfterOneDive(GameTestHelper helper) {
+        long asked = Consumable.TOW_CABLE.price() + HangarPrices.restoring(Chassis.PROSPECTOR);
+        for (int crew : new int[] {1, StageKits.CREW}) {
+            StageKits.Kit kit = StageKits.of(Stage.WRECK_FOUND, crew);
+            StageKits.Rig rig = kit.pods().getFirst();
+            double brings = StageFile.firstDives(1, rig.chassis(), rig.parts(), Stage.WRECK_FOUND, Prices.AS_THEY_ARE)
+                    .getFirst()
+                    .net();
+            LOGGER.info(
+                    "[later-start] {} has ${} and a dive brings ${}: the Prospector takes ${}",
+                    crew,
+                    kit.dollars(),
+                    Math.round(brings),
+                    asked);
+            expect(
+                    helper,
+                    kit.dollars() + brings >= asked,
+                    "a crew of %s has $%s and brings home $%.0f, and the Prospector takes $%s",
+                    crew,
+                    kit.dollars(),
+                    brings,
+                    asked);
+        }
+        helper.succeed();
+    }
+
+    /** The stage ids that worlds have been saved with: none is ever taken out of here. */
+    private static final List<String> SAVED_IDS =
+            List.of("layer_2", "wreck_found", "layer_3", "layer_4", "layer_4_bottom", "layer_5");
+
+    /**
+     * A world saved at each stage goes on: its data reads, whoever joins it later gets a kit, and a shaft that was
+     * half dug is as wide as it was (#2624). The text is what version 1 has written since #2345.
+     */
+    @GameTest
+    public void aWorldSavedAtAnyStageGoesOn(GameTestHelper helper) throws CommandSyntaxException {
+        for (String id : SAVED_IDS) {
+            CompoundTag saved = TagParser.parseCompoundFully("""
+                    {version: 1, started: {stage: "%s", crew: 1, charter: [I; 1, 2, 3, 4], players: [[I; 5, 6, 7, 8]],
+                    unfitted: [], shaft: [I; 0, 64, 0], dug: 100, badger: 1b, refused: [], reached: []}}""".formatted(id));
+            StartData data =
+                    StartData.TYPE.codec().parse(NbtOps.INSTANCE, saved).getOrThrow();
+            StartData.Started started = data.started()
+                    .orElseThrow(() -> failure(helper, "a world saved at %s reads as not started late", id));
+            expect(
+                    helper,
+                    data.isReadable()
+                            && started.stage().getSerializedName().equals(id)
+                            && started.dug() == 100
+                            && started.players().size() == 1,
+                    "a world saved at %s reads as %s",
+                    id,
+                    started);
+            // Whoever joins next, and the pods the shaft was begun for.
+            StageKits.rig(started.stage(), started.crew(), 2);
+            int width = StageKits.of(started.stage(), started.crew()).pods().stream()
+                    .mapToInt(rig -> rig.chassis().boreWidth())
+                    .max()
+                    .orElseThrow();
+            int was = switch (started.stage()) {
+                case LAYER_2, WRECK_FOUND -> 2;
+                case LAYER_3 -> 3;
+                case LAYER_4, LAYER_4_BOTTOM, LAYER_5 -> 4;
+            };
+            expect(helper, width == was, "at %s the shaft was %s wide and goes on %s wide", id, was, width);
+        }
+        helper.succeed();
+    }
+
     /** The cheapest part, suit tier or bigger pod its pilot does not have, but for a second Badger. */
     private static OptionalLong next(StageKits.Rig rig) {
         LongStream.Builder prices = LongStream.builder();
@@ -200,7 +283,7 @@ public class LaterStartKitTest {
                 Arrays.stream(Stage.values()).map(Stage::getSerializedName).toList();
         expect(
                 helper,
-                ids.equals(List.of("layer_2", "wreck_found", "layer_3", "layer_4", "layer_4_bottom")),
+                ids.equals(List.of("layer_2", "wreck_found", "layer_3", "layer_4", "layer_4_bottom", "layer_5")),
                 "the stages are %s",
                 ids);
         for (Stage stage : Stage.values()) {
