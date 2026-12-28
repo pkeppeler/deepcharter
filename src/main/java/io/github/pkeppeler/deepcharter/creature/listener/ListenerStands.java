@@ -57,8 +57,8 @@ final class ListenerStands {
     }
 
     /**
-     * Whether every chunk that {@code cell} lies in is loaded, and those as far past it as what is built is looked for:
-     * a block in a chunk that is not loaded reads as air.
+     * Whether every chunk that {@code cell} lies in is there to read, and those as far past it as what is built is
+     * looked for: a block in a chunk that is not loaded reads as air.
      */
     static boolean isLoaded(ServerLevel level, long cell) {
         int side = ListenerTuning.DEFAULT.stands().cellBlocks();
@@ -70,7 +70,7 @@ final class ListenerStands {
         return ChunkPos.rangeClosed(
                         ChunkPos.containing(new BlockPos(x - past, 0, z - past)),
                         ChunkPos.containing(new BlockPos(x + side - 1 + past, 0, z + side - 1 + past)))
-                .allMatch(chunk -> level.getChunkSource().hasChunk(chunk.x(), chunk.z()));
+                .allMatch(chunk -> LoadedBlocks.isLoaded(level, chunk.x(), chunk.z()));
     }
 
     /** The one place in {@code cell} where one stands, or empty when none does. */
