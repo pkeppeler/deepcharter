@@ -632,7 +632,7 @@ final class TestSiteTable {
         claim("PodLightsTest", 0, 5600, 5615, 5600, 5615);
         claim("PodLightsTest", 1, 3498, 3502, 3498, 3502);
 
-        row("CrewBelowTest", 1, 4985, 5005, 48, 13, 49011, 49020);
+        row("CrewBelowTest", 1, 4963, 5040, 96, 18, 49011, 49020);
 
         row("PodLinerTest", 1, 5199, 5210, 48, 26, 3411, 3421);
 

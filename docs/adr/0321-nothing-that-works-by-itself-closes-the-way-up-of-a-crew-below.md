@@ -8,22 +8,30 @@ status: accepted
 
 ## Decision
 
-The liner and the coolant ask one predicate, `PodLining.overACrew`. A crew is a pod with a player aboard. A cell stays open when:
+The liner and the coolant ask one predicate, `PodLining.overACrew`. A crew is a pod with a player aboard, and what that pod has on its cable counts as the crew's box too. A cell stays open when:
 
-- it lies over a crewed pod, at any row up to 12 rows, to the top of the lower pod; or
-- it is in the floor of the pod above, a crewed pod is below (the same 12 rows) and within 12 blocks across, and the cell under it is open and no source of lava. A dug shaft has air or running lava there, so this finds the shaft of a crew that went down and then sideways. A lake of lava has a source there, and is lined as ever.
+- it lies over such a box, at any height: a lid shuts the crew in however far up it is; or
+- it is in the floor of the pod above, such a box is below, within 64 rows from its top and 32 blocks across, and the cell under it is open and no source of lava. A dug shaft has air or running lava there, so this finds the shaft of a crew that went down and then sideways. A lake of lava has a source there, and is lined as ever.
 
-The liner lays no brick in such a cell. The coolant boils its lava off to air in place of rock, so the hull is still spared. While the pod stands still it does that once for a cell: lava that is back there is left, since a source two blocks out can flow back over a roof for ever. Measured on a tier 2 rack of 16 quenches, such a source took 38 quenches a minute.
+The liner lays no brick in such a cell. The coolant boils its lava off to air in place of rock, every time, so the hull holds while the rack lasts.
 
-The lining key stays the pilot's own choice. Whoever flies is told once in 30 seconds when lava is left ("Crew below: lava left open. Lining by hand shuts them in"), so that they do not take the liner for broken and line by hand. While a creature holds them the line goes to chat, past the creature's own line.
+The lining key stays the pilot's own choice. Whoever flies is told what became of the lava, at most once in 30 seconds for both lines together: the liner's "Crew below: lava left open. Lining by hand shuts them in", so that they do not take the liner for broken and line by hand, and the coolant's "Crew below: lava boiled off, not plugged. Move off", since waiting there costs the rack. While a creature holds them the line goes to chat, past the creature's own line.
 
 ## Considered
 
 - **Only the cells below the upper pod's feet.** The first rule. The protection lasted one ring: the pod sank, and the same cells were no longer below it.
+- **A limit of 12 rows over the lower pod.** Two crews in one shaft are often 30 or 60 rows apart.
+- **Boil a cell off once while the pod stands, then leave the lava.** It saved the rack from lava that flows back over a roof (38 quenches a minute from one source, on a tier 2 rack of 16), and wrecked the pod that stood there with 14 quenches left.
 - **A pod with nobody aboard.** Covered as before: nobody is shut in, lava would reach the parked pod, and its owner on foot can break a brick.
 
 ## Consequences
 
-- The price: lava beside the upper hull inside the lower shaft stays open too. A skipped cell is not caught up later, when the crew has left.
-- While the pod stands still over such a cell, lava that comes back burns the hull as lava does.
-- Not covered: a shaft that lies beside the upper pod and leads off sideways below. Its cells in the ring are over no pod and in no floor.
+- The price: lava over a crew's pod stays open however high, beside the upper hull too. A skipped cell is not caught up later, when the crew has left.
+- A source that flows back into such a cell drinks the coolant rack while the pod stands there.
+- Each job asks once for the pods within 32 blocks across, at any depth: one entity query, then arithmetic for each cell. Measured with four pods, 0.7 ms cold; with up to three, 14 to 40 microseconds warm.
+
+Not covered:
+
+- a shaft that lies beside the upper pod and leads off sideways below: its cells in the ring are over no pod and in no floor;
+- a crew that went down and sideways more than 64 rows or 32 blocks from the upper pod's floor;
+- a crewed pod's own coolant, which sets rock in the row over its own roof ([#2754](https://github.com/pkeppeler/deepcharter/issues/2754)).

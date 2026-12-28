@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
@@ -10,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -26,28 +28,34 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
  * Server GameTests for the rule that nothing that works by itself closes the way up of a crew below (#2743): the
- * liner and the coolant beside, under and past a second pod, and the line that tells the upper pilot. In layer 1. Each
- * test has its own X. The upper pod is a Mole at {@code x}, so its columns are {@code x - 1} and {@code x} and it
- * rests on the column at {@code x} where a shaft opens under the other.
+ * liner and the coolant beside, under and past a second pod, and the lines that tell the upper pilot. In layer 1. Each
+ * test has its own X, far enough from the next that no crew of one is within another's reach. The upper pod is a Mole
+ * at {@code x}, so its columns are {@code x - 1} and {@code x} and it rests on the column at {@code x} where a shaft
+ * opens under the other.
  */
 public class CrewBelowTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
 
     private static final int Z = 49016;
-    private static final int FLOOR = TestLayers.worldY(1, 60);
+    private static final int FLOOR = TestLayers.worldY(1, 150);
     private static final int DEPTH = 20;
     private static final int RACK = 200;
     private static final int TICKS = 600;
+    /** How far west of the upper pod a test stages anything. */
+    private static final int FAR = 36;
 
     private static final Component LINE = Component.translatable("deepcharter.pod.lining.crew_below");
+    private static final Component BOILED = Component.translatable("deepcharter.pod.lining.crew_below_boiled");
 
     /** The staged world of one test: the upper pod, who flies it, and the pods below. */
     private static final class Site {
@@ -133,9 +141,13 @@ public class CrewBelowTest {
     }
 
     private static long toldTimes(Site site) {
+        return toldTimes(site, LINE);
+    }
+
+    private static long toldTimes(Site site, Component line) {
         MockPlayer pilot = site.players.getFirst();
         pilot.readSent();
-        return pilot.actionBarMessages().stream().filter(LINE::equals).count();
+        return pilot.actionBarMessages().stream().filter(line::equals).count();
     }
 
     private interface Stage {
@@ -152,11 +164,16 @@ public class CrewBelowTest {
         Site site = new Site(level, x);
         boolean[] built = {false};
         boolean[] done = {false};
-        FarChunks.awaitEntityTicking(helper, level, new BlockPos(x, FLOOR, Z), () -> {
-            site.build();
-            stage.set(site);
-            built[0] = true;
-        });
+        int[] ticking = {0};
+        Runnable ready = () -> {
+            if (++ticking[0] == 2) {
+                site.build();
+                stage.set(site);
+                built[0] = true;
+            }
+        };
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(x, FLOOR, Z), ready);
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(x - FAR, FLOOR, Z), ready);
         TestTicks.each(helper, () -> {
             if (built[0] && !done[0] && check.at(site)) {
                 done[0] = true;
@@ -167,6 +184,7 @@ public class CrewBelowTest {
 
     /** A shaft from the floor down to a pod {@code down} rows below, over columns {@code atX - 1} and {@code atX}. */
     private static PodEntity crewBelow(GameTestHelper helper, Site site, int atX, int down) {
+        RoomCarver.carve(site.level, atX - 1, atX, FLOOR - down - 1, FLOOR - down - 1, Z - 1, Z, Blocks.STONE);
         site.open(atX - 1, atX, FLOOR - down, FLOOR - 1);
         PodEntity below = site.pod(atX, FLOOR - down);
         site.board(helper, below);
@@ -216,7 +234,7 @@ public class CrewBelowTest {
     /** The crew went down, then sideways: it is not under the pod, and the shaft it came down is. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theFloorOverAShaftStaysOpenForACrewThatWentAside(GameTestHelper helper) {
-        int x = 5048;
+        int x = 5096;
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
@@ -242,7 +260,7 @@ public class CrewBelowTest {
     /** Lava with a source beneath it is a lake and no shaft: the floor is lined as ever. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theFloorOverALakeIsLinedWithACrewAside(GameTestHelper helper) {
-        int x = 5096;
+        int x = 5192;
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
@@ -268,7 +286,7 @@ public class CrewBelowTest {
     /** A crew whose pod is under the ring's column alone, one block past the upper pod's. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aCrewOneBlockAsideKeepsItsShaft(GameTestHelper helper) {
-        int x = 5144;
+        int x = 5288;
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
@@ -292,15 +310,46 @@ public class CrewBelowTest {
                 });
     }
 
-    /** The rows are counted from the top of the lower pod, 3 over its feet: the 12th is left open. */
-    private static void limit(GameTestHelper helper, int x, int down, boolean covered) {
+    /** Over the crew's own box no depth is too far: pods never drill up. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aCrewSeventyRowsDownTheSameShaftKeepsIt(GameTestHelper helper) {
+        int x = 5384;
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
                 x,
                 site -> {
                     upper.add(liner(helper, site));
-                    crewBelow(helper, site, x - 1, down);
+                    crewBelow(helper, site, x - 1, 70);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    if (!rungAt(upper.getFirst(), FLOOR)) {
+                        return false;
+                    }
+                    if (site.isBrick(x - 1, FLOOR - 1)) {
+                        throw failure(helper, "the liner bricked the shaft of a crew 70 rows down it");
+                    }
+                    return true;
+                });
+    }
+
+    /**
+     * A short shaft under the upper pod's floor, and a crewed pod {@code down} rows below in a room of its own with
+     * its centre {@code across} blocks west of the lava: only the floor clause can leave the cell open.
+     */
+    private static void aside(GameTestHelper helper, int x, int across, int down, boolean covered) {
+        List<PodEntity> upper = new ArrayList<>();
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    int atX = x - 1 - across;
+                    crewBelow(helper, site, atX, down);
+                    // The upper part of the crew's own carve is rock again, so it is not under its shaft.
+                    RoomCarver.carve(site.level, atX - 1, atX, FLOOR - down + 3, FLOOR - 1, Z - 1, Z, Blocks.STONE);
+                    site.open(x - 2, x - 1, FLOOR - 3, FLOOR - 1);
                     site.lava(x - 1, FLOOR - 1);
                 },
                 site -> {
@@ -309,26 +358,78 @@ public class CrewBelowTest {
                     }
                     if (site.isBrick(x - 1, FLOOR - 1) != covered) {
                         throw failure(
-                                helper, "over a pod %s blocks down the floor should be covered: %s", down, covered);
+                                helper,
+                                "over a crew %s across and %s down the floor should be covered: %s",
+                                across,
+                                down,
+                                covered);
                     }
                     return true;
                 });
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
-    public void theTwelfthRowOverACrewStaysOpen(GameTestHelper helper) {
-        limit(helper, 5192, 15, false);
+    public void aCrewGoneTwentyFiveAcrossKeepsTheFloorOpen(GameTestHelper helper) {
+        aside(helper, 5480, 25, 9, false);
+    }
+
+    /** The rows are counted from the top of the lower pod, 3 over its feet: the 64th is left open. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void theSixtyFourthRowOverAnAsideCrewStaysOpen(GameTestHelper helper) {
+        aside(helper, 5672, 9, 67, false);
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
-    public void theThirteenthRowOverACrewIsCovered(GameTestHelper helper) {
-        limit(helper, 5240, 16, true);
+    public void theSixtyFifthRowOverAnAsideCrewIsCovered(GameTestHelper helper) {
+        aside(helper, 5768, 9, 68, true);
+    }
+
+    /** The lower Mole reaches 0.95 past its centre: it is within 32 of the lava with its centre 32 west, not 33. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void thirtyTwoBlocksAcrossStaysOpen(GameTestHelper helper) {
+        aside(helper, 5864, 32, 9, false);
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void thirtyThreeBlocksAcrossIsCovered(GameTestHelper helper) {
+        aside(helper, 5960, 33, 9, true);
+    }
+
+    /** A tug's own box is under none of the cells; the wreck on its cable, wider, is under the lava. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void theWreckOnACrewsCableCountsAsTheCrew(GameTestHelper helper) {
+        int x = 6056;
+        List<PodEntity> upper = new ArrayList<>();
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    // Rock under the floor, so the floor clause does not apply.
+                    site.open(x - 5, x - 1, FLOOR - 9, FLOOR - 7);
+                    PodEntity tug = TestEntities.create(PodRegistry.TUG, site.level);
+                    tug.setPos(x - 4.5, FLOOR - 9, Z - 0.5);
+                    site.level.addFreshEntity(tug);
+                    site.pods.add(tug);
+                    site.board(helper, tug);
+                    PodTowing.attach(tug, site.pod(x - 1, FLOOR - 9));
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    if (!rungAt(upper.getFirst(), FLOOR)) {
+                        return false;
+                    }
+                    if (site.isBrick(x - 1, FLOOR - 1)) {
+                        throw failure(helper, "the liner bricked over the wreck on a crew's cable");
+                    }
+                    return true;
+                });
     }
 
     /** Cells left open with no lava in them are no news. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void openCellsWithNoLavaInThemAreNotTold(GameTestHelper helper) {
-        int x = 5288;
+        int x = 5576;
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
@@ -391,16 +492,16 @@ public class CrewBelowTest {
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAtTheHullPlugsNoShaftOverACrew(GameTestHelper helper) {
-        atTheHull(helper, 5336, true);
+        atTheHull(helper, 6344, true);
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAtTheHullSetsRockWithNobodyBelow(GameTestHelper helper) {
-        atTheHull(helper, 5384, false);
+        atTheHull(helper, 6440, false);
     }
 
     /** The same for the lava the nozzles reach ahead of the drill, in the shaft beside the bore. */
-    private static void ahead(GameTestHelper helper, int x, boolean crewed) {
+    private static void ahead(GameTestHelper helper, int x, boolean crewed, Input drill) {
         List<PodEntity> upper = new ArrayList<>();
         BlockPos beside = new BlockPos(x - 2, FLOOR - 1, Z - 1);
         staged(
@@ -412,7 +513,10 @@ public class CrewBelowTest {
                         site.board(helper, site.pod(x - 2, FLOOR - 12));
                     }
                     PodEntity pod = cooled(helper, site);
-                    site.players.getLast().setInput(SPRINT);
+                    if (drill == FORWARD) {
+                        pod.setYRot(Direction.WEST.toYRot());
+                    }
+                    site.players.getLast().setInput(drill);
                     upper.add(pod);
                     site.lava(x - 2, FLOOR - 1);
                 },
@@ -431,21 +535,27 @@ public class CrewBelowTest {
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAheadPlugsNoShaftOverACrew(GameTestHelper helper) {
-        ahead(helper, 5432, true);
+        ahead(helper, 6152, true, SPRINT);
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAheadSetsRockWithNobodyBelow(GameTestHelper helper) {
-        ahead(helper, 5480, false);
+        ahead(helper, 6248, false, SPRINT);
+    }
+
+    /** The drill going sideways, west: the lava of the next slab's floor is over the crew's shaft. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void coolantAheadOfASidewaysDrillPlugsNoShaftOverACrew(GameTestHelper helper) {
+        ahead(helper, 6536, true, FORWARD);
     }
 
     /**
      * A crew under a rock roof, half a block over in z, with a source two blocks out: the lava flows back over the roof
-     * again and again. The nozzles boil those cells off once while the pod stands, then leave them and say so.
+     * again and again. The nozzles boil it off each time, so the hull holds while the rack lasts.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
-    public void lavaThatComesBackOverACrewIsNotBoiledOffAgain(GameTestHelper helper) {
-        int x = 5528;
+    public void lavaThatComesBackOverACrewIsBoiledOffEachTime(GameTestHelper helper) {
+        int x = 6632;
         List<PodEntity> upper = new ArrayList<>();
         int[] ticks = {0};
         staged(
@@ -462,18 +572,23 @@ public class CrewBelowTest {
                     }
                 },
                 site -> {
-                    if (++ticks[0] < 300) {
+                    if (++ticks[0] < 200) {
                         return false;
                     }
-                    int spent = PodCoolant.capacityAt(2) - PodCoolant.quenches(upper.getFirst());
-                    var floor = site.level.getBlockState(new BlockPos(x - 1, FLOOR - 1, Z - 1));
-                    if (spent != 2 || !floor.is(Blocks.LAVA) || toldTimes(site) != 1) {
+                    PodEntity pod = upper.getFirst();
+                    int left = PodCoolant.quenches(pod);
+                    float lost = pod.maxHull() - pod.hull();
+                    // Each contact costs the prime's burn, 2.5 hull at tier 2.
+                    if (left == 0
+                            || left >= PodCoolant.capacityAt(2) - 2
+                            || lost > 20f
+                            || toldTimes(site, BOILED) != 1) {
                         throw failure(
                                 helper,
-                                "two cells boiled off once, then the lava left and told: %s quenches, found %s, told %s times",
-                                spent,
-                                floor,
-                                toldTimes(site));
+                                "the lava should be boiled off each time with the hull held and one line: %s quenches left, %s hull lost, told %s times",
+                                left,
+                                lost,
+                                toldTimes(site, BOILED));
                     }
                     return true;
                 });
