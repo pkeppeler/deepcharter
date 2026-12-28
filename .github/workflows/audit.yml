@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # A git transfer under 1000 bytes a second for 20 s is given up (#2746): git itself never gives up one that stands still.
+  # git never gives up a transfer that stands still by itself (#2746): under 1000 bytes a second for 20 s, it does.
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 20
 
