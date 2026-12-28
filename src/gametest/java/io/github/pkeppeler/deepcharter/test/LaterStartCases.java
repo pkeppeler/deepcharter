@@ -81,6 +81,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -116,6 +117,9 @@ import org.slf4j.LoggerFactory;
 abstract class LaterStartCases implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("LaterStart");
     private static final Duration LIMIT = Duration.ofMinutes(4);
+
+    /** Ticks a leg of the Badger's drive onto the mouth may take: several times what each needs. */
+    private static final int LEG_TICKS = 200;
 
     /** The trip is over well before this many ticks, or never. */
     private static final int TRIP_TICKS = 1_200;
@@ -200,7 +204,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             }
             server.runOnServer(running -> theirGoal(running, late, true));
             if (stage == Stage.LAYER_4 && crew == 1) {
-                aBadgerDrivesOverTheEdge(context, server, late);
+                aBadgerDrivesOntoTheMouthAndDropsOnSprint(context, server, late);
                 aWreckOnACableStays(context, server);
             }
             if (stage == Stage.LAYER_3 && crew == StageKits.CREW) {
@@ -582,8 +586,13 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 "player " + number + "'s goal at " + stage + " should be " + (open ? goal : "reached") + ": " + line);
     }
 
-    /** The ring round the mouth lies flush in the pad, and a Badger drives over it and down the shaft. */
-    private void aBadgerDrivesOverTheEdge(ClientGameTestContext context, TestServerContext server, MockPlayer pilot) {
+    /**
+     * The ring round the mouth lies flush in the pad, so a Badger drives over it and onto the mouth. The shaft is just
+     * as wide as its bore, so its treads span it (#2694): it stays level there, its pilot reads how to go down, and
+     * sprint alone drops it.
+     */
+    private void aBadgerDrivesOntoTheMouthAndDropsOnSprint(
+            ClientGameTestContext context, TestServerContext server, MockPlayer pilot) {
         PodEntity pod = server.computeOnServer(running -> {
             ServerLevel level = running.overworld();
             BlockPos mouth = started(running).shaft().orElseThrow();
@@ -612,13 +621,43 @@ abstract class LaterStartCases implements FabricClientGameTest {
             pilot.setInput(Inputs.FORWARD);
             return badger;
         });
-        ClientWait.until(
-                context,
-                "the Badger over the edge and down the mouth",
-                () -> server.computeOnServer(running ->
-                        pod.getY() < started(running).shaft().orElseThrow().getY() - 6),
-                () -> "it is at " + server.computeOnServer(running -> pod.position()));
+        BlockPos mouth =
+                server.computeOnServer(running -> started(running).shaft().orElseThrow());
+        double level = mouth.getY() + 1.0;
+        // The mouth is 4 wide, from one column west of its block.
+        everyTickUntil(context, server, pod, "drive onto the mouth", () -> {
+            require(pod.getY() == level, "the Badger should stay level on its way: it is at " + pod.position());
+            if (pod.getX() < mouth.getX() + 0.8) {
+                return false;
+            }
+            pilot.releaseInput();
+            return true;
+        });
+        everyTickUntil(context, server, pod, "be told at rest how to go down", () -> {
+            require(pod.getY() == level, "the Badger should stay level on the mouth: it is at " + pod.position());
+            // An equal line names the same two keys.
+            return pilot.actionBarMessages()
+                    .contains(Component.translatable(
+                            "deepcharter.pod.over_shaft",
+                            Component.keybind("key.sprint"),
+                            Component.keybind("key.jump")));
+        });
+        server.runOnServer(running -> pilot.setInput(Inputs.SPRINT));
+        everyTickUntil(context, server, pod, "drop down the shaft on sprint", () -> pod.getY() < mouth.getY() - 6);
         server.runOnServer(running -> pilot.releaseInput());
+    }
+
+    /** Asks {@code done} on the server once a tick, and fails with where {@code pod} is after {@link #LEG_TICKS}. */
+    private static void everyTickUntil(
+            ClientGameTestContext context, TestServerContext server, PodEntity pod, String what, BooleanSupplier done) {
+        for (int tick = 0; tick < LEG_TICKS; tick++) {
+            if (server.computeOnServer(running -> done.getAsBoolean())) {
+                return;
+            }
+            context.waitTick();
+        }
+        throw new AssertionError("the pod did not " + what + " in " + LEG_TICKS + " ticks: it is at "
+                + server.computeOnServer(running -> pod.position()));
     }
 
     /** Open air all the way down the shaft, and the {@link #outposts} on it. */
