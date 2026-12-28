@@ -106,9 +106,7 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
             chat.addClientSystemMessage(Component.literal(PRESS)
                     .withStyle(style -> style.withClickEvent(new ClickEvent.SuggestCommand(SUGGESTED))));
         });
-        context.getInput().pressKey(options -> options.keyChat);
-        ClientWait.screen(context, ChatScreen.class);
-        context.waitTicks(3); // tick-wait: the open chat draws its taller page
+        openChat(context);
         List<HudKeepClear.Rect> fills =
                 context.computeOnClient(client -> fills(client, ChatComponent.DisplayMode.FOREGROUND));
         HudKeepClear.Rect row = fills.getFirst();
@@ -185,20 +183,7 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
     /** One case, with the part {@code must} up: the chat closed, then opened with T. */
     static List<String> check(
             ClientGameTestContext context, String must, CameraType camera, int[] window, boolean full) {
-        context.runOnClient(client -> {
-            TransmissionOverlay.reset();
-            client.gui.toastManager().clear();
-            // The line that says how to dismount is up for the first seconds in a seat, and is not what is judged here.
-            client.gui.hud.setOverlayMessage(Component.empty(), false);
-            ChatComponent chat = client.gui.hud.getChat();
-            chat.clearMessages(false);
-            if (full) {
-                for (int line = 0; line < FULL_CHAT; line++) {
-                    chat.addClientSystemMessage(Component.literal("Lattice Hands, shift " + line));
-                }
-            }
-            chat.addClientSystemMessage(Component.translatable(LISTENERS));
-        });
+        context.runOnClient(client -> showHint(client, full));
         context.waitTicks(3); // tick-wait: the GUI takes a new window size, and chat rewraps on the client tick
         String where = camera + ", " + window[0] / 2 + " x " + window[1] / 2 + (full ? ", full chat" : ", one message");
         String shot = "chat-hud-" + must.replace(' ', '-') + "-" + window[0] / 2 + (full ? "-full" : "")
@@ -211,14 +196,39 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
         List<String> found = new ArrayList<>(context.computeOnClient(client -> unlisted(client, where)));
         found.addAll(
                 context.computeOnClient(client -> covered(client, parts, ChatComponent.DisplayMode.BACKGROUND, where)));
-        context.getInput().pressKey(options -> options.keyChat);
-        ClientWait.screen(context, ChatScreen.class);
-        context.waitTicks(3); // tick-wait: the open chat draws its taller page
+        openChat(context);
         ScreenInk.shot(context, shot + "-open");
         found.addAll(context.computeOnClient(
                 client -> covered(client, parts, ChatComponent.DisplayMode.FOREGROUND, where + ", chat open")));
         context.setScreen(() -> null);
         return found;
+    }
+
+    /** Nothing passing over the HUD, and chat holding the Listeners' hint, under a full page where {@code full}. */
+    static void showHint(Minecraft client, boolean full) {
+        TransmissionOverlay.reset();
+        client.gui.toastManager().clear();
+        // The line that says how to dismount is up for the first seconds in a seat, and is not what is judged here.
+        client.gui.hud.setOverlayMessage(Component.empty(), false);
+        ChatComponent chat = client.gui.hud.getChat();
+        chat.clearMessages(false);
+        if (full) {
+            fill(chat);
+        }
+        chat.addClientSystemMessage(Component.translatable(LISTENERS));
+    }
+
+    /** Fills every page of chat, each line's text its own. */
+    static void fill(ChatComponent chat) {
+        for (int line = 0; line < FULL_CHAT; line++) {
+            chat.addClientSystemMessage(Component.literal("shift " + line));
+        }
+    }
+
+    static void openChat(ClientGameTestContext context) {
+        context.getInput().pressKey(options -> options.keyChat);
+        ClientWait.screen(context, ChatScreen.class);
+        context.waitTicks(3); // tick-wait: chat takes its place on the client tick and draws its taller page
     }
 
     /** The registered parts that start on chat's side of the screen, as drawn now with no screen open. */

@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
-import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
@@ -20,7 +19,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
-import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,15 +60,10 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
                 context.getInput().resizeWindow(window[0], window[1]);
                 for (double[] setting : CHAT_SETTINGS) {
                     context.runOnClient(client -> {
-                        TransmissionOverlay.reset();
-                        client.gui.toastManager().clear();
-                        client.gui.hud.setOverlayMessage(Component.empty(), false);
                         client.options.chatScale().set(setting[1]);
                         // Half a pixel over, so that vanilla's floor gives the width asked for.
                         client.options.chatWidth().set((setting[0] + 0.5 - 40) / 280.0);
-                        ChatComponent chat = client.gui.hud.getChat();
-                        chat.clearMessages(false);
-                        chat.addClientSystemMessage(Component.translatable(ChatClearsHudClientTest.LISTENERS));
+                        ChatClearsHudClientTest.showHint(client, false);
                     });
                     context.waitTicks(3); // tick-wait: as in check()
                     String where = "chat " + (int) setting[0] + " wide at scale " + setting[1] + ", " + window[0] / 2
@@ -160,9 +153,7 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 client.options.guiScale().set(1);
                 client.gui.hud.getChat().clearMessages(false);
-                for (int line = 0; line < 40; line++) {
-                    client.gui.hud.getChat().addClientSystemMessage(Component.literal("shift " + line));
-                }
+                ChatClearsHudClientTest.fill(client.gui.hud.getChat());
             });
             ClientWait.until(
                     context, "GUI scale 1", client -> client.getWindow().getGuiScale() == 1);
@@ -170,9 +161,7 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
             int closed = context.computeOnClient(client -> ChatKeepsClear.shift());
             require(closed == 0, "closed chat under the scope's rows moved by " + closed);
             List<HudKeepClear.Rect> parts = context.computeOnClient(ChatClearsHudClientTest::parts);
-            context.getInput().pressKey(options -> options.keyChat);
-            ClientWait.screen(context, ChatScreen.class);
-            context.waitTicks(3); // tick-wait: as above
+            ChatClearsHudClientTest.openChat(context);
             int opened = context.computeOnClient(client -> ChatKeepsClear.shift());
             require(opened > 0, "the opened chat reaches the scope and did not move");
             ScreenInk.shot(context, "chat-opened-moves");

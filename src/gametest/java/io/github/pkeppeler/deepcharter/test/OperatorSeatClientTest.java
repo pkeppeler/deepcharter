@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
-import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear.Rect;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
@@ -38,7 +37,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
-import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -67,7 +65,6 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
     private static final int[][] WINDOWS = {{854, 480}, {640, 480}};
 
     private static final int GUI_SCALE = 2;
-    private static final String LISTENERS = "creature.deepcharter.listener_first";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -148,13 +145,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
     }
 
     private static void onlyTheHint(ClientGameTestContext context) {
-        context.runOnClient(client -> {
-            TransmissionOverlay.reset();
-            client.gui.toastManager().clear();
-            client.gui.hud.setOverlayMessage(Component.empty(), false);
-            client.gui.hud.getChat().clearMessages(false);
-            client.gui.hud.getChat().addClientSystemMessage(Component.translatable(LISTENERS));
-        });
+        context.runOnClient(client -> ChatClearsHudClientTest.showHint(client, false));
         context.waitTicks(3); // tick-wait: the GUI takes a new window size, and chat rewraps on the client tick
     }
 
@@ -198,13 +189,9 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             ChatComponent chat = client.gui.hud.getChat();
             chat.clearMessages(false);
-            for (int line = 0; line < 40; line++) {
-                chat.addClientSystemMessage(Component.literal("shift " + line));
-            }
+            ChatClearsHudClientTest.fill(chat);
         });
-        context.getInput().pressKey(options -> options.keyChat);
-        ClientWait.screen(context, ChatScreen.class);
-        context.waitTicks(3); // tick-wait: the open chat takes its place
+        ChatClearsHudClientTest.openChat(context);
         context.runOnClient(client -> client.gui.hud.getChat().scrollChat(5));
         String inView = context.computeOnClient(OperatorSeatClientTest::lowestInView);
         context.runOnClient(

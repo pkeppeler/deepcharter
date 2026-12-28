@@ -174,7 +174,7 @@ public final class ChatKeepsClear {
         CockpitLook look = CockpitLook.current();
         int moved = panel.getAsInt() + look.chatGap();
         int needed = Math.min(width, (int) Math.round(look.chatReadable() * scale));
-        int end = moved + column(guiHeight, 0, needed, scale, 0).width();
+        int end = moved + across(needed, scale);
         int furthest = Math.max(vanilla.width(), end);
         HudKeepClear.Rect tallest = column(guiHeight, 0, width, scale, tallestPage(options));
         HudKeepClear.Rect reach = new HudKeepClear.Rect("chat", 0, tallest.y(), furthest, tallest.height());
@@ -220,8 +220,12 @@ public final class ChatKeepsClear {
      * so a cap that adds lines never moves the column it was worked out from.
      */
     private static HudKeepClear.Rect column(int guiHeight, int by, int width, double scale, int pageHeight) {
-        int across = (int) Math.ceil(scale * (Math.ceil(width / scale) + BACKDROP));
         int height = (int) Math.ceil(pageHeight * scale);
-        return new HudKeepClear.Rect("chat", by, bottom(guiHeight) - height, across, height);
+        return new HudKeepClear.Rect("chat", by, bottom(guiHeight) - height, across(width, scale), height);
+    }
+
+    /** How wide the backdrop of chat wrapped to {@code width} at {@code scale} is, in GUI pixels. */
+    private static int across(int width, double scale) {
+        return (int) Math.ceil(scale * (Math.ceil(width / scale) + BACKDROP));
     }
 }
