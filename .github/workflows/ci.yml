@@ -383,7 +383,8 @@ jobs:
           GAME_JAVA: ${{ needs.plan.outputs.game-java }}
         # tools/tests/test_build_shards.py runs this script over its inputs.
         run: |
-          # ci-stalls names jobs only when every one that failed was stalled, so a second try that passed settles its kind.
+          # ci-stalls names jobs only when every one that failed was stalled, so a second try that passed settles its
+          # kind.
           for kind in SHARDS CHECKS STYLE HEALTH; do
             again=${kind}_AGAIN
             if [ -n "$STALLED" ] && [ "${!again}" = success ]; then printf -v "$kind" success; fi
@@ -570,9 +571,10 @@ jobs:
           esac
           tools/ci-gradle-resolve.sh help && tools/py tools/tests/gate_checks.py "${checks[@]}"
 
-  # Which jobs GitHub held up before their work began (#2697, ADR 0303), of those that take the compile job's output. It runs only when one
-  # of them did not succeed, so a good run spends no runner on it, and not beside a failed tool-test part, which leaves the run red
-  # whatever a second try does. tools/ci_stalled.py is the whole rule: one real failure, and nothing gets a second try.
+  # Which jobs GitHub held up before their work began (#2697, ADR 0303), of those that take the compile job's output.
+  # It runs only when one of them did not succeed, so a good run spends no runner on it, and not beside a failed
+  # tool-test part, which leaves the run red whatever a second try does. tools/ci_stalled.py is the whole rule: one
+  # real failure, and nothing gets a second try.
   ci-stalls:
     name: ci-stalls
     needs: [setup, plan, compile, build, checks, style, health, tool-gates, tool-part]
@@ -609,8 +611,9 @@ jobs:
           COUNT: ${{ needs.plan.outputs.server-count }}
         run: tools/py tools/ci_stalled.py ci "$COUNT"
 
-  # The second and last try of each stalled job: the same steps under the first try's name. The merge gate judges a name by its newest run
-  # that was not skipped (tools/lib/ci-gate.sh), so a pass here takes the place of the stalled run, and a skip changes nothing.
+  # The second and last try of each stalled job: the same steps under the first try's name. The merge gate judges a
+  # name by its newest run that was not skipped (tools/lib/ci-gate.sh), so a pass here takes the place of the stalled
+  # run, and a skip changes nothing.
   build-again:
     name: build-shard ${{ matrix.shard }}
     needs: [setup, plan, compile, ci-stalls]
