@@ -50,6 +50,7 @@ final class GreatListenerFight {
     private static final int SHOWN_TICKS = 5;
     /** Ticks for which what rang once is gone to, so that one that ends between two strikes is not missed. */
     private static final int REMEMBERED_TICKS = 100;
+
     private static final Identifier FIRST_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_great_listener");
     private static final ResourceKey<DamageType> STRIKES = ResourceKey.create(
@@ -247,9 +248,7 @@ final class GreatListenerFight {
             boolean wasDown = isDown();
             down = quiet < tuning.quietTicks() ? Math.min(tuning.downTicks(), down + 1) : Math.max(0, down - 1);
             if (isDown() && !wasDown) {
-                legs.stream()
-                        .filter(Leg::stands)
-                        .forEach(leg -> GreatListenerSound.stands(level, leg.foot));
+                legs.stream().filter(Leg::stands).forEach(leg -> GreatListenerSound.stands(level, leg.foot));
             }
             strikes(level, crew, noises);
         }

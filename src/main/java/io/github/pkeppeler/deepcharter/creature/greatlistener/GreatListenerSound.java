@@ -18,22 +18,26 @@ final class GreatListenerSound {
 
     /** It moves in the roof, and warns. */
     static void wakes(ServerLevel level, Vec3 at) {
-        level.playSound(null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_WAKE.event(), SoundSource.HOSTILE, LAIR, 0.5f);
+        level.playSound(
+                null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_WAKE.event(), SoundSource.HOSTILE, LAIR, 0.5f);
     }
 
     /** A leg comes to stand. */
     static void stands(ServerLevel level, Vec3 at) {
-        level.playSound(null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_WALK.event(), SoundSource.HOSTILE, LEG, 0.5f);
+        level.playSound(
+                null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_WALK.event(), SoundSource.HOSTILE, LEG, 0.5f);
     }
 
     /** A leg hangs over the place where this rings. */
     static void lifts(ServerLevel level, Vec3 at) {
-        level.playSound(null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_WAKE.event(), SoundSource.HOSTILE, OVER, 1f);
+        level.playSound(
+                null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_WAKE.event(), SoundSource.HOSTILE, OVER, 1f);
     }
 
     /** It comes down there. */
     static void strikes(ServerLevel level, Vec3 at) {
-        level.playSound(null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_CUT.event(), SoundSource.HOSTILE, OVER, 0.6f);
+        level.playSound(
+                null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_CUT.event(), SoundSource.HOSTILE, OVER, 0.6f);
     }
 
     /** A charge is set on a node. */
@@ -48,11 +52,13 @@ final class GreatListenerSound {
 
     /** The leg that it was on folds. */
     static void breaks(ServerLevel level, Vec3 at) {
-        level.playSound(null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_BREAK.event(), SoundSource.HOSTILE, OVER, 0.5f);
+        level.playSound(
+                null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_BREAK.event(), SoundSource.HOSTILE, OVER, 0.5f);
     }
 
     /** It draws up into the roof for good. */
     static void leaves(ServerLevel level, Vec3 at) {
-        level.playSound(null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_WAKE.event(), SoundSource.HOSTILE, LAIR, 0.4f);
+        level.playSound(
+                null, at.x, at.y, at.z, DeepSound.CREATURE_LISTENER_WAKE.event(), SoundSource.HOSTILE, LAIR, 0.4f);
     }
 }

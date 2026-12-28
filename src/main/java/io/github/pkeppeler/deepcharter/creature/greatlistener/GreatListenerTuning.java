@@ -16,7 +16,8 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
      * @param mound        rows over the floor at which a foot may stand, on a mound that was there
      * @param cells        cells of six chunks each way round a crew that are looked at
      * @param lookTicks    ticks between two looks for a lair, each at one clearing
-     * @param shaftCells   open cells side by side that may still be a shaft: two bores of 16, and a little
+     * @param belowRows    rows right under the floor in which nobody may ever have been: a body that falls passes at
+     *                     most 3 of them between two notes of its owner's map, at 3.92 blocks a tick
      * @param awayBlocks   how far off everybody has kept from a clearing that somebody has only seen
      * @param patientLooks looks with nothing left to choose before less is asked
      * @param unseenBlocks how far off somebody may see the floor come: past it the Halls' fog hides it
@@ -30,11 +31,11 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
             int mound,
             int cells,
             int lookTicks,
-            int shaftCells,
+            int belowRows,
             double awayBlocks,
             int patientLooks,
             double unseenBlocks) {
-        static final Lair DEFAULT = new Lair(20, 32, 20, 6, 11, 6, 3, 20, 40, 48, 30, 112);
+        static final Lair DEFAULT = new Lair(20, 32, 20, 6, 11, 6, 3, 20, 8, 48, 30, 112);
 
         public Lair {
             if (height < 1
@@ -45,7 +46,7 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
                     || mound < 0
                     || cells < 1
                     || lookTicks < 1
-                    || shaftCells < 16
+                    || belowRows < 4
                     || !(awayBlocks > 0)
                     || patientLooks < 1
                     || !(unseenBlocks > 0)) {

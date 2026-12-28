@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.creature.greatlistener;
 
-import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -49,7 +48,7 @@ import org.jspecify.annotations.Nullable;
  * holds for worlds whose Halls exist already, and it loads nothing.
  *
  * <p>Where every clearing within reach has been explored, less is asked, a step at a time ({@link Asks}). Only that: a
- * shaft, a block somebody placed, a pod or a witness bars a clearing at every step.
+ * way that somebody has gone under its floor, a block somebody placed, a pod or a witness bars it at every step.
  */
 public final class Lairs {
     private static final int LAYER = 5;
@@ -76,9 +75,21 @@ public final class Lairs {
     /** Why a clearing is passed over that somebody's map knows. */
     private static final String EXPLORED = "explored";
 
+    /** What keeps a clearing's floor from coming just now. */
+    // test-seam: a test tells one from another
+    public enum By {
+        /** Ground that is not there to read. */
+        UNREAD,
+        POD,
+        WITNESS
+    }
+
+    /** That, and where. */
+    // test-seam: as above
+    public record Bar(By by, String where) {}
+
     /** The choice of a level, while its world has no lair. Server thread only. */
-    private static final Map<ServerLevel, Choice> CHOICES =
-            new MapMaker().weakKeys().makeMap();
+    private static final Map<ServerLevel, Choice> CHOICES = new HashMap<>();
 
     private Lairs() {}
 
@@ -118,7 +129,7 @@ public final class Lairs {
     // test-seam: a test takes the node of a lair that is no world's
     public static void mend(ServerLevel level, LairData.Lair lair) {
         if (lair.middle().dimension().equals(level.dimension())
-                && LoadedBlocks.isLoaded(level, lair.nervium())
+                && new LoadedBlocks(level).canChange(lair.nervium())
                 && !level.getBlockState(lair.nervium()).is(LayerBlocks.NERVIUM_NODE)) {
             level.setBlock(lair.nervium(), LayerBlocks.NERVIUM_NODE.defaultBlockState(), Block.UPDATE_ALL);
             DeepCharter.LOGGER.warn(
@@ -145,6 +156,9 @@ public final class Lairs {
         private final Set<Long> seen = new HashSet<>();
 
         private final Set<Long> been = new HashSet<>();
+        /** The very blocks that those who are offline have been in, or dug. */
+        private final Set<Long> visited = new HashSet<>();
+
         private Set<UUID> online = Set.of();
         private Asks asks = Asks.UNSEEN;
         /** Looks in a row that found every clearing there is to read passed over. */
@@ -174,16 +188,35 @@ public final class Lairs {
                             && barred(level, corner).isEmpty())
                     .findFirst();
             if (next.isEmpty()) {
-                askLess(near);
+                askLess(near, crew);
                 return Optional.empty();
             }
             idle = 0;
             ChunkPos corner = next.get();
             return switch (Lairs.look(level, corner)) {
                 case LairGround.Look.No no -> pass(corner, no.why());
-                case LairGround.Look.Fits fits ->
-                    isKnown(fits.plan()) ? pass(corner, EXPLORED) : Optional.of(new Found(corner, fits.plan()));
+                case LairGround.Look.Fits fits -> {
+                    if (isPassed(fits.plan())) {
+                        yield pass(corner, "somebody has been under its floor");
+                    }
+                    yield isKnown(fits.plan()) ? pass(corner, EXPLORED) : Optional.of(new Found(corner, fits.plan()));
+                }
             };
+        }
+
+        /**
+         * Whether anybody has been right under a cell that would be laid, whatever is asked: by a shaft that they dug,
+         * or a well that they fell or flew through. It may be their way home, and a pod climbs through open space
+         * alone. The floor's own row does not count, for whoever walks in the hall marks that.
+         */
+        private boolean isPassed(LairGround.Plan plan) {
+            Set<Long> under = new HashSet<>();
+            for (BlockPos cell : plan.floor()) {
+                for (int down = 1; down <= GreatListenerTuning.DEFAULT.lair().belowRows(); down++) {
+                    under.add(cell.below(down).asLong());
+                }
+            }
+            return !Collections.disjoint(under, visited) || ExploredMaps.anyoneHasBeenAt(level, under);
         }
 
         private Optional<Found> pass(ChunkPos corner, String why) {
@@ -202,7 +235,9 @@ public final class Lairs {
             if (everybody == null) {
                 everybody = ExploredMaps.everybody(level.getServer());
             }
-            if (!everybody.isDone() || (reading != null && !reading.isDone())) {
+            if (!everybody.isDone()
+                    || (reading != null && !reading.isDone())
+                    || ExploredMaps.isReading(level.getServer())) {
                 return false;
             }
             unread.addAll(everybody.join());
@@ -210,6 +245,7 @@ public final class Lairs {
             if (reading != null) {
                 seen.addAll(reading.join().seen());
                 been.addAll(reading.join().been());
+                visited.addAll(reading.join().at());
                 reading = null;
             }
             // Whoever is in play is asked for what they know now.
@@ -220,7 +256,11 @@ public final class Lairs {
             UUID next = unread.iterator().next();
             unread.remove(next);
             Zones.Span halls = halls(level);
-            reading = ExploredMaps.trail(level, next, halls.low() - LairGround.UNDER, halls.high() + LairGround.OVER);
+            reading = ExploredMaps.trail(
+                    level,
+                    next,
+                    lowestLaid(halls) - GreatListenerTuning.DEFAULT.lair().belowRows(),
+                    halls.high() + LairGround.OVER);
             return false;
         }
 
@@ -242,11 +282,17 @@ public final class Lairs {
 
         /**
          * Nothing is left to choose now. Once that has held for a while and it is somebody's map that bars a clearing,
-         * less is asked of the maps; when that is no help either, the log says so once.
+         * less is asked of the maps; when that is no help either, the log says so once. It does not hold while there is
+         * one that is only in sight, or on its way in.
          */
-        private void askLess(List<ChunkPos> near) {
+        private void askLess(List<ChunkPos> near, List<ServerPlayer> crew) {
             boolean some = near.stream().anyMatch(corner -> passed.containsKey(corner.pack()));
-            if (!some || ++idle < GreatListenerTuning.DEFAULT.lair().patientLooks()) {
+            boolean soon = near.stream()
+                    .filter(corner -> !passed.containsKey(corner.pack()))
+                    .anyMatch(corner -> barred(level, corner)
+                            .filter(bar -> bar.by() == By.WITNESS || (bar.by() == By.UNREAD && isInView(corner, crew)))
+                            .isPresent());
+            if (!some || soon || ++idle < GreatListenerTuning.DEFAULT.lair().patientLooks()) {
                 return;
             }
             idle = 0;
@@ -261,6 +307,15 @@ public final class Lairs {
                         passed.size(),
                         passed.values());
             }
+        }
+
+        /** Whether the server sends the clearing to one of {@code crew}, and so loads it. */
+        private boolean isInView(ChunkPos corner, List<ServerPlayer> crew) {
+            int view = level.getServer().getPlayerList().getViewDistance() - 2;
+            return crew.stream()
+                    .anyMatch(player ->
+                            player.chunkPosition().getChessboardDistance(new ChunkPos(corner.x() + 1, corner.z() + 1))
+                                    <= view);
         }
 
         /** The clearings round {@code crew}, the nearest first. */
@@ -294,7 +349,7 @@ public final class Lairs {
 
     /** What bars the clearing's floor from coming now: ground that is not there to read, a pod on it, or a witness. */
     // test-seam: a test asks it of one clearing, with somebody put where they see it or do not
-    public static Optional<String> barred(ServerLevel level, ChunkPos corner) {
+    public static Optional<Bar> barred(ServerLevel level, ChunkPos corner) {
         BlockPos middle = middle(corner);
         int radius = GreatListenerTuning.DEFAULT.lair().radius();
         Optional<ChunkPos> missing = ChunkPos.rangeClosed(
@@ -304,7 +359,7 @@ public final class Lairs {
                         !LoadedBlocks.isLoaded(level, chunk.x(), chunk.z()) || !level.areEntitiesLoaded(chunk.pack()))
                 .findFirst();
         if (missing.isPresent()) {
-            return Optional.of("not loaded: " + missing.get());
+            return Optional.of(new Bar(By.UNREAD, "chunk " + missing.get()));
         }
         Zones.Span halls = halls(level);
         // To over the roof, and down through the layer: a pod in the wells under it may have come by way of them.
@@ -315,10 +370,10 @@ public final class Lairs {
         // entity-query: every chunk of the box has its entities, as asked above
         List<PodEntity> pods = level.getEntitiesOfClass(PodEntity.class, whole);
         if (!pods.isEmpty()) {
-            return Optional.of("a pod at " + pods.getFirst().blockPosition().toShortString());
+            return Optional.of(new Bar(By.POD, pods.getFirst().blockPosition().toShortString()));
         }
         return witness(level, middle, halls)
-                .map(player -> "seen from " + player.blockPosition().toShortString());
+                .map(player -> new Bar(By.WITNESS, player.blockPosition().toShortString()));
     }
 
     /** Whoever could see the floor of the clearing come, at any height it may be laid at. */
@@ -379,6 +434,11 @@ public final class Lairs {
                 .filter(one -> one.layer() == LAYER)
                 .findFirst()
                 .orElseThrow();
+    }
+
+    /** The lowest row that a floor may be laid in. */
+    private static int lowestLaid(Zones.Span halls) {
+        return halls.low() - LairGround.UNDER;
     }
 
     private static AABB volume(LairGround.Plan plan) {

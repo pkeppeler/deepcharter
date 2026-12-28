@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -69,6 +70,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /** The Great Listener's lair in the Singing Halls as they generate (#929): the floor laid over the wells. */
 public class GreatListenerLairTest {
@@ -87,6 +89,7 @@ public class GreatListenerLairTest {
 
     private static final int SHAFT_CELL = 210;
     private static final int CHOSEN_CELL = 126;
+    private static final int BORED_CELL = 234;
 
     /** Four feet and the Nervium stand on one piece of ground a person walks, over no well; and no rock is cut. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
@@ -128,35 +131,186 @@ public class GreatListenerLairTest {
         });
     }
 
-    /**
-     * What somebody dug is never shut: neither a shaft down to the clearing through the Halls' roof nor one that goes
-     * down from its floor. The wells that the world has there are no bar, and get their floor.
-     */
+    /** A pod bores down from the clearing's floor and its pilot leaves the game: their map alone keeps it open. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
-    public void aClearingWithAShaftIsLeftAlone(GameTestHelper helper) {
-        whenThere(helper, SHAFT_CELL, corner -> {
-            ServerLevel level = helper.getLevel();
+    public void aRealBoreIsNeverShut(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos corner = corner(level, BORED_CELL);
+        MockPlayer pilot = MockPlayers.join(helper, "LairPilot");
+        AtomicReference<@Nullable PodEntity> bores = new AtomicReference<>();
+        AtomicReference<Lairs.@Nullable Choice> choice = new AtomicReference<>();
+        AtomicReference<BlockPos> floor = new AtomicReference<>(BlockPos.ZERO);
+        List<ServerPlayer> crew = new ArrayList<>();
+        LogCapture log = LogCapture.start("chunk " + corner + ": somebody has been under its floor");
+        whenAllIsThere(helper, BORED_CELL, any -> {
             Map<BlockPos, BlockState> before = read(level, corner);
             BlockPos middle = Lairs.lay(level, corner)
                     .orElseThrow(() -> failure(helper, "the clearing at %s makes no lair", corner))
                     .middle()
                     .pos();
             putBack(level, before);
-            // By the edge of the floor, off the feet, the middle and the ground that they stand on.
-            BlockPos low = middle.offset(15, 0, -1);
-            int roof = halls(level).high() + 1;
-            for (int from : new int[] {roof, middle.getY() - 12}) {
-                pillar(level, low, from, from + 11);
-                expect(helper, Lairs.lay(level, corner).isPresent(), "rock at %s from row %s is no bar", low, from);
-                putBack(level, before);
-                pillar(level, low, from, from + 11);
-                dig(level, low, from, from + 11);
-                expect(helper, Lairs.lay(level, corner).isEmpty(), "no lair with a shaft at %s from row %s", low, from);
-                putBack(level, before);
-            }
-            expect(helper, Lairs.lay(level, corner).isPresent(), "without them it makes one");
-            helper.succeed();
+            BlockPos over = middle.offset(14, 0, 0);
+            BlockPos.betweenClosed(over.offset(-3, -16, -3), over.offset(3, -2, 3))
+                    .forEach(at -> level.setBlock(at, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL));
+            BlockPos.betweenClosed(over.offset(-3, -1, -3), over.offset(3, 5, 3))
+                    .forEach(at -> level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL));
+            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+            pod.setPos(Vec3.atBottomCenterOf(over.below()));
+            level.addFreshEntity(pod);
+            // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
+            pilot.teleportTo(level, pod.position(), 0f, 0f);
+            pilot.player().setGameMode(GameType.SURVIVAL);
+            expect(helper, pilot.player().startRiding(pod), "the pilot boards");
+            floor.set(over);
+            bores.set(pod);
         });
+        TestTicks.each(helper, () -> {
+            PodEntity pod = bores.get();
+            Lairs.Choice looks = choice.get();
+            if (pod != null && looks == null) {
+                pod.setFuel(100f);
+                if (pod.onGround()) {
+                    pilot.setInput(Inputs.SPRINT);
+                }
+                if (pod.getY() < floor.get().getY() - 12) {
+                    pilot.leave();
+                    pod.discard();
+                    MockPlayer next = MockPlayers.join(helper, "LairNext");
+                    // arrived-ok: as above
+                    next.teleportTo(level, Vec3.atCenterOf(rockOver(helper, level, floor.get())), 0f, 0f);
+                    crew.add(next.player());
+                    choice.set(new Lairs.Choice(level));
+                }
+            } else if (looks != null) {
+                expect(helper, looks.look(crew).isEmpty(), "it lays a floor over the bore at %s", floor.get());
+                if (!log.infos().isEmpty()) {
+                    helper.succeed();
+                }
+            }
+        });
+    }
+
+    /** What one who is offline has done in a clearing, and how often it is passed over for that before it is taken. */
+    private record Past(String what, List<BlockPos> dug, List<BlockPos> been, List<BlockPos> seen, int steps) {
+        /** Of a clearing that is never taken. */
+        static final int NEVER = -1;
+    }
+
+    /**
+     * A way that somebody has gone under its floor is never shut, whatever its shape, though they have long left: it is
+     * in their map's file. One who was only in the hall, or only saw it, keeps it for a while.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aWayUnderItsFloorIsNeverShut(GameTestHelper helper) throws IOException {
+        ServerLevel level = helper.getLevel();
+        ChunkPos corner = corner(level, SHAFT_CELL);
+        MockPlayer crew = MockPlayers.join(helper, "LairShafts");
+        List<ServerPlayer> all = List.of(crew.player());
+        Path folder = Files.createDirectories(
+                level.getServer().getWorldPath(LevelResource.ROOT).resolve("deepcharter/explored"));
+        Path file = folder.resolve(UUID.randomUUID() + ".dat");
+        TestCleanups.onFinish(helper, () -> delete(file));
+        Map<BlockPos, BlockState> before = new HashMap<>();
+        ArrayDeque<Past> pasts = new ArrayDeque<>();
+        AtomicReference<Lairs.@Nullable Choice> choice = new AtomicReference<>();
+        AtomicReference<LogCapture> log = new AtomicReference<>();
+        whenAllIsThere(helper, SHAFT_CELL, any -> {
+            before.putAll(read(level, corner));
+            BlockPos middle = Lairs.lay(level, corner)
+                    .orElseThrow(() -> failure(helper, "the clearing at %s makes no lair", corner))
+                    .middle()
+                    .pos();
+            putBack(level, before);
+            crew.player().setGameMode(GameType.SURVIVAL);
+            // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
+            crew.teleportTo(level, Vec3.atCenterOf(rockOver(helper, level, middle)), 0f, 0f);
+            pasts.addAll(pasts(middle));
+        });
+        TestTicks.each(helper, () -> {
+            if (pasts.isEmpty()) {
+                return;
+            }
+            Past past = pasts.getFirst();
+            Lairs.Choice looks = choice.get();
+            if (looks == null) {
+                past.dug().forEach(at -> level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL));
+                write(level, file, past);
+                looks = new Lairs.Choice(level);
+                choice.set(looks);
+                // By its chunk: another test beside this one looks for a lair too.
+                log.set(LogCapture.start("chunk " + corner + ":"));
+            }
+            Optional<ChunkPos> chosen = looks.look(all);
+            List<String> why = log.get().infos();
+            boolean never = why.stream().anyMatch(line -> line.contains("under its floor"));
+            if (chosen.isEmpty() && !never) {
+                return;
+            }
+            expect(helper, never == (past.steps() == Past.NEVER), "%s: %s", past.what(), why);
+            if (never) {
+                for (int look = 0; look < 200; look++) {
+                    expect(helper, looks.look(all).isEmpty(), "%s: it is taken after all", past.what());
+                }
+            } else {
+                expect(helper, chosen.equals(Optional.of(corner)), "%s: it takes %s", past.what(), chosen);
+                expect(helper, why.size() == past.steps(), "%s: passed over by %s", past.what(), why);
+            }
+            putBack(level, before);
+            delete(file);
+            choice.set(null);
+            pasts.removeFirst();
+            if (pasts.isEmpty()) {
+                helper.succeed();
+            }
+        });
+    }
+
+    /** The shapes that a dug way may have, from the floor's row by the edge of the floor, and two that are none. */
+    private static List<Past> pasts(BlockPos middle) {
+        BlockPos top = middle.offset(14, -1, 0);
+        List<Past> pasts = new ArrayList<>();
+        dug(pasts, "a bore that moves over by a block", List.of(box(top, 1, 6, 1), box(top.offset(1, -5, 0), 1, 8, 1)));
+        dug(pasts, "four down, then sideways", List.of(box(top, 3, 4, 3), box(top.offset(-9, -3, 0), 9, 3, 3)));
+        dug(pasts, "two drifts", List.of(box(top.offset(-4, 0, 0), 8, 3, 3), box(top.offset(0, 0, -6), 3, 3, 6)));
+        dug(pasts, "one that ends seven rows down", List.of(box(top, 3, 7, 3)));
+        dug(pasts, "a trench", List.of(box(top.offset(0, 0, -12), 2, 3, 24)));
+        List<BlockPos> hall = List.of(middle.above(8));
+        pasts.add(new Past("one who has been in the hall", List.of(), hall, List.of(), 2));
+        pasts.add(new Past("one who has only seen it", List.of(), List.of(), hall, 1));
+        pasts.add(new Past("nobody", List.of(), List.of(), List.of(), 0));
+        return pasts;
+    }
+
+    private static void dug(List<Past> pasts, String what, List<List<BlockPos>> boxes) {
+        List<BlockPos> cells = boxes.stream().flatMap(List::stream).toList();
+        pasts.add(new Past(what, cells, cells, List.of(), Past.NEVER));
+    }
+
+    /** The cells of a box {@code wide} by {@code deep} rows by {@code along}, down from {@code top}. */
+    private static List<BlockPos> box(BlockPos top, int wide, int deep, int along) {
+        return BlockPos.betweenClosedStream(top.below(deep - 1), top.offset(wide - 1, 0, along - 1))
+                .map(BlockPos::immutable)
+                .toList();
+    }
+
+    private static void write(ServerLevel level, Path file, Past past) {
+        ExploredProbe map = ExploredProbe.empty(level);
+        past.been().forEach(at -> map.stoodIn(at, 0));
+        past.seen().forEach(at -> map.saw(at, ExploredProbe.lava(), 0));
+        try {
+            map.write(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void delete(Path file) {
+        try {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(file.resolveSibling(file.getFileName() + "_old"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static void putBack(ServerLevel level, Map<BlockPos, BlockState> before) {
@@ -165,29 +319,6 @@ public class GreatListenerLairTest {
                 level.setBlock(at, state, Block.UPDATE_ALL);
             }
         });
-    }
-
-    /** The cells of a pod's bore in the row of {@code low}, its low corner. */
-    private static List<BlockPos> bore(BlockPos low) {
-        return BlockPos.betweenClosedStream(low, low.offset(2, 0, 2))
-                .map(BlockPos::immutable)
-                .toList();
-    }
-
-    /** Sets rock where the bore at {@code low} goes from the row {@code from} to the row {@code to}, and round it. */
-    private static void pillar(ServerLevel level, BlockPos low, int from, int to) {
-        BlockPos.betweenClosed(
-                        low.offset(-1, 0, -1).atY(from), low.offset(3, 0, 3).atY(to))
-                .forEach(at -> level.setBlock(at, LayerBlocks.CHALCEDONY.defaultBlockState(), Block.UPDATE_ALL));
-    }
-
-    /** Digs a pod's bore at {@code low} from the row {@code from} to the row {@code to}. */
-    private static void dig(ServerLevel level, BlockPos low, int from, int to) {
-        for (BlockPos at : bore(low)) {
-            for (int y = from; y <= to; y++) {
-                level.setBlock(at.atY(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-            }
-        }
     }
 
     /**
@@ -222,6 +353,7 @@ public class GreatListenerLairTest {
                 return;
             }
             done[0] = true;
+            Map<BlockPos, BlockState> untouched = read(level, corner);
             crew.teleportTo(level, Vec3.atCenterOf(middle), 0f, 0f);
             expect(helper, choice.look(all).isEmpty(), "not while somebody stands in it");
             crew.teleportTo(level, hidden, 0f, 0f);
@@ -238,6 +370,22 @@ public class GreatListenerLairTest {
             }
             expect(helper, looks > 50, "somebody has been there: it is left alone for a while, not %s looks", looks);
             expect(helper, looks < 1000, "with nothing else in reach it is taken in the end");
+            // Now nothing is asked of the maps any more, but that nobody went under the floor.
+            LairData.Lair lair = Lairs.lay(level, corner).orElseThrow();
+            BlockPos under = BlockPos.betweenClosedStream(
+                            lair.middle().pos().offset(-RADIUS, -1, -RADIUS),
+                            lair.middle().pos().offset(RADIUS, -1, RADIUS))
+                    .map(BlockPos::immutable)
+                    .filter(at -> !Objects.equals(level.getBlockState(at), untouched.get(at)))
+                    .findFirst()
+                    .orElseThrow()
+                    .below(3);
+            putBack(level, untouched);
+            expect(helper, choice.look(all).equals(Optional.of(corner)), "the floor is gone again, and it may be laid");
+            ExploredProbe.dug(crew.player(), List.of(under));
+            for (int look = 0; look < 200; look++) {
+                expect(helper, choice.look(all).isEmpty(), "never over a way that somebody went: %s", under);
+            }
             // Or another test's crew would have a lair laid under this one.
             expect(helper, LairData.isWanted(level.getServer()), "a level of the tests is no world to lay a lair in");
             helper.succeed();
@@ -381,7 +529,7 @@ public class GreatListenerLairTest {
                     expectTrail(helper, asked.get(2).join(), been, seen);
                     expect(
                             helper,
-                            asked.get(3).join().equals(new ExploredMaps.Trail(Set.of(), Set.of())),
+                            asked.get(3).join().equals(new ExploredMaps.Trail(Set.of(), Set.of(), Set.of())),
                             "a damaged one says nothing: %s",
                             asked.get(3).join());
                     expect(helper, log.errors().size() == 1, "and it is logged once: %s", log.errors());
@@ -398,10 +546,12 @@ public class GreatListenerLairTest {
         long saw = SectionPos.asLong(seen);
         expect(
                 helper,
-                trail instanceof ExploredMaps.Trail(Set<Long> all, Set<Long> own)
+                trail instanceof ExploredMaps.Trail(Set<Long> all, Set<Long> own, Set<Long> blocks)
                         && all.containsAll(Set.of(was, saw))
                         && own.contains(was)
-                        && !own.contains(saw),
+                        && !own.contains(saw)
+                        && blocks.contains(been.asLong())
+                        && !blocks.contains(seen.asLong()),
                 "they were in the cube of %s and have only seen that of %s: %s",
                 been,
                 seen,

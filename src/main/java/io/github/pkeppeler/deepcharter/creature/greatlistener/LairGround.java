@@ -5,11 +5,9 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,10 +26,8 @@ final class LairGround {
     private static final int[] TRIED = {50, 60, 40, 70, 30, 80, 90};
     /** Fewer columns of ground than this, and the floor would hang on nothing. */
     private static final int LEAST_GROUND = 100;
-    /** Rows under the Halls that still count as their floor, and that are read of a hole. */
+    /** Rows under the Halls that still count as their floor. */
     static final int UNDER = 8;
-    /** Of the {@link #UNDER} rows of a hole, as many with walls right over those of the next, and it was dug. */
-    private static final int STRAIGHT = 4;
     /** Rows over the Halls to which their roof is looked for. */
     static final int OVER = 20;
 
@@ -102,9 +98,6 @@ final class LairGround {
             }
             Plan plan = ground.plan(row);
             if (plan != null) {
-                if (ground.hasShaft(row, halls)) {
-                    return new Look.No("a shaft in it");
-                }
                 return ground.placed(row, built)
                         .<Look>map(at -> new Look.No(
                                 "somebody placed " + blocks.getBlockState(at) + " at " + at.toShortString()))
@@ -165,78 +158,6 @@ final class LairGround {
 
     private boolean isUnder(int x, int z) {
         return Math.hypot(x - tuning.radius(), z - tuning.radius()) <= tuning.radius() + 0.5;
-    }
-
-    /**
-     * Whether somebody has dug a shaft through the floor at {@code row}, or down to it through the Halls' roof: a pod
-     * climbs through open space alone, so a floor over one would shut its way home. The world has holes in both of its
-     * own, thousands of them, which get their floor: only what is dug has walls that go straight up and down.
-     */
-    private boolean hasShaft(int row, Zones.Span halls) {
-        if (hasStraight(row - 1, Direction.DOWN)) {
-            return true;
-        }
-        // The rock over a hall is thin in places and full of geodes: a shaft is looked for wherever some of it is.
-        for (int from = row + tuning.height(); from <= halls.high() + OVER; from += STRAIGHT) {
-            if (hasStraight(from, Direction.UP)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean hasStraight(int from, Direction on) {
-        Set<BlockPos> seen = new HashSet<>();
-        for (int x = 0; x < side; x++) {
-            for (int z = 0; z < side; z++) {
-                BlockPos at = new BlockPos(lowX + x, from, lowZ + z);
-                if (isUnder(x, z) && !seen.contains(at) && isOpen(blocks, at)) {
-                    Set<BlockPos> hole = hole(at);
-                    seen.addAll(hole);
-                    if (isStraight(hole, on)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    /** The open cells side by side with {@code from} in its row, as many as tell a cave from a shaft. */
-    private Set<BlockPos> hole(BlockPos from) {
-        Set<BlockPos> hole = new HashSet<>(Set.of(from));
-        ArrayDeque<BlockPos> next = new ArrayDeque<>(hole);
-        while (!next.isEmpty() && hole.size() <= tuning.shaftCells()) {
-            BlockPos at = next.remove();
-            for (Direction way : Direction.Plane.HORIZONTAL) {
-                BlockPos to = at.relative(way);
-                if (isOpen(blocks, to) && hole.add(to)) {
-                    next.add(to);
-                }
-            }
-        }
-        return hole;
-    }
-
-    private boolean isStraight(Set<BlockPos> hole, Direction on) {
-        if (hole.size() > tuning.shaftCells()) {
-            return false;
-        }
-        int straight = 0;
-        for (int far = 1; far <= UNDER; far++) {
-            int off = far;
-            boolean open = hole.stream().allMatch(cell -> isOpen(blocks, cell.relative(on, off)));
-            if (!open) {
-                return false;
-            }
-            straight += hole.stream()
-                            .flatMap(cell -> Direction.Plane.HORIZONTAL.stream().map(cell::relative))
-                            .filter(cell -> !hole.contains(cell))
-                            .noneMatch(cell -> isOpen(blocks, cell.relative(on, off)))
-                    ? 1
-                    : 0;
-        }
-        return straight >= STRAIGHT;
     }
 
     /** The lair with its floor's top at {@code row}; null when four feet find no place on one piece of ground. */
