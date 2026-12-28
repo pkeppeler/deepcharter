@@ -16,6 +16,8 @@ import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.start.Stage;
 import io.github.pkeppeler.deepcharter.start.StartData;
@@ -43,6 +45,12 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
@@ -290,6 +298,7 @@ public final class HitchProbe implements ModInitializer {
         private double spurY;
         private double homeX;
         private int blasts;
+        private boolean tunnelled;
         private String afterBlast = "";
         private double homeZ;
         private int leg;
@@ -397,6 +406,12 @@ public final class HitchProbe implements ModInitializer {
                 player.teleportTo(server.overworld(), pod.getX(), pod.getY(), pod.getZ(), Set.of(), 0, 0, true);
                 player.startRiding(pod, true, true);
             }
+            if (player.isPassenger()) {
+                // What a passenger's client sends every tick. The server moves the player's chunk loading along on this packet
+                // alone: without it nothing new loads round a pod, and it stops at the last loaded chunk.
+                player.connection.handleMovePlayer(
+                        new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(), pod.onGround(), false));
+            }
             boolean falling = !pod.onGround() && pod.getDeltaMovement().y < -0.45;
             if (pod.position().distanceToSqr(mark) > 1) {
                 mark = pod.position();
@@ -467,8 +482,12 @@ public final class HitchProbe implements ModInitializer {
                 case "drill_down" -> {
                     if (pod.getY() <= target || pod.getY() < CampaignBands.LAYER_4.minY() + 12) {
                         hold("");
-                        blasts = 0;
-                        turned = 0;
+                        if (!tunnelled) {
+                            // Once a trip: back here from a step aside, the charges already spent still count.
+                            tunnelled = true;
+                            blasts = 0;
+                            turned = 0;
+                        }
                         go("side_drill");
                     } else if (stuck > 60) {
                         blocked("drill_down");
@@ -524,6 +543,9 @@ public final class HitchProbe implements ModInitializer {
                                 + " loose blocks");
                         CaveIns.shake(server.overworld(), feet);
                     }
+                    if (inPhase == 120) {
+                        bolt();
+                    }
                     if (inPhase > 160) {
                         go("climb");
                     }
@@ -549,6 +571,10 @@ public final class HitchProbe implements ModInitializer {
                 }
                 case "far_drive" -> {
                     // Over the surface on the rotor, a minute straight out over ground nobody has built, and back.
+                    if (inPhase == 1) {
+                        // Off the pad straight up: a roof of the town stands over the way out to one side.
+                        put(pod.getX(), 105, pod.getZ());
+                    }
                     boolean out = inPhase < 20 * 60;
                     double left = SIDES[number][0] != 0 ? Math.abs(pod.getX() - dig.getX()) : Math.abs(pod.getZ() - dig.getZ());
                     if (!out && (left < 10 || inPhase > 20 * 150)) {
@@ -591,6 +617,7 @@ public final class HitchProbe implements ModInitializer {
         private void enterShaft(BlockPos dig, StartData.Started stage) {
             blasts = 0;
             turned = 0;
+            tunnelled = false;
             face(number);
             if (stage != null && stage.shaft().isPresent()) {
                 double half = crewWidth / 2.0 - (crewWidth - 1) / 2;
@@ -614,13 +641,22 @@ public final class HitchProbe implements ModInitializer {
         private void toWreck(StartData.Started stage) {
             StructureSite site = LayerStructures.prospector(server.overworld()).orElseThrow();
             BlockPos origin = site.origin();
+            // The middle of the passage, which is as wide as the crew pod: StageShaft.passage.
+            double half = crewWidth / 2.0 - (crewWidth - 1) / 2;
+            double x = origin.getX() + half;
+            double z = origin.getZ() + half;
             double[][] stops = site.alongZ()
-                    ? new double[][] {{shaftX, origin.getZ() + 25.5}, {origin.getX(), origin.getZ() + 25.5}, {origin.getX(), origin.getZ() + 14}}
-                    : new double[][] {{origin.getX() + 25.5, shaftZ}, {origin.getX() + 25.5, origin.getZ()}, {origin.getX() + 14, origin.getZ()}};
+                    ? new double[][] {{shaftX, z + 25}, {x, z + 25}, {x, z + 14}}
+                    : new double[][] {{x + 25, shaftZ}, {x + 25, z}, {x + 14, z}};
             double dx = stops[leg][0] - pod.getX();
             double dz = stops[leg][1] - pod.getZ();
             if (Math.abs(dx) < 1 && Math.abs(dz) < 1 || (stuck > 200)) {
-                System.out.println("[hitch] " + number + " wreck leg " + leg + (stuck > 200 ? " stuck" : " done") + " at " + pod.position());
+                System.out.println("[hitch] " + number + " wreck leg " + leg + (stuck > 200 ? " stuck" : " done") + " at " + pod.position()
+                        + ", ahead " + server.overworld().getBlockState(pod.blockPosition().relative(pod.getDirection(), 2)));
+                // The passage is no wider than the bore: the last part of a block, so the pod turns the corner clear of its walls.
+                if (stuck <= 200) {
+                    put(stops[leg][0], pod.getY(), stops[leg][1]);
+                }
                 stuck = 0;
                 if (++leg == stops.length) {
                     boreX = pod.getX();
@@ -646,6 +682,19 @@ public final class HitchProbe implements ModInitializer {
                 }
             }
             aside();
+        }
+
+        /** A roof bolt over the player's head, set with the driver as a player sets one. */
+        private void bolt() {
+            BlockPos roof = player.blockPosition().above(2);
+            while (roof.getY() < player.getY() + 5 && server.overworld().getBlockState(roof).isAir()) {
+                roof = roof.above();
+            }
+            player.getInventory().add(new ItemStack(RepairRegistry.item(Consumable.BOLT), 4));
+            ItemStack driver = new ItemStack(RepairRegistry.item(Consumable.BOLT_DRIVER));
+            player.setItemInHand(InteractionHand.MAIN_HAND, driver);
+            System.out.println("[hitch] " + number + " bolt: " + driver.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(roof).add(0, -0.5, 0), Direction.DOWN, roof, false))).getClass().getSimpleName());
         }
 
         private void aside() {

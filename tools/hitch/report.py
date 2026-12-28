@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads the runs of tools/hitch/run.sh: how often, how long and why a pilot's client got no move (#1175).
 
-Usage: tools/py tools/hitch/report.py <out dir>... [--causes]
+Usage: tools/py tools/hitch/report.py <out dir>... [--causes N] [--skip RUN:FROM-TO]...
 
 A stretch is the time between two server ticks that both moved a pilot's pod. The pilot's client ticks every 50 ms, so a
 stretch of T ms holds T/50 of its ticks, one of which draws the move: T/50 - 1 are moveless. Where the client's tick falls
@@ -23,8 +23,9 @@ def share_at_least(gap_ms: float, moveless: int) -> float:
 
 
 class Run:
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, skips: list[tuple[float, float]]):
         self.folder = folder
+        self.skips = skips
         self.ticks = [line.split("\t") for line in (folder / "ticks.tsv").read_text().splitlines()]
         self.stacks: dict[int, list[tuple[int, str, str]]] = defaultdict(list)
         for line in (folder / "stacks.tsv").read_text().splitlines():
@@ -35,6 +36,8 @@ class Run:
         """(label, gap ms, pod moved, row before, row after) of each pilot over each pair of ticks in a row."""
         for before, after in zip(self.ticks, self.ticks[1:]):
             gap = (int(after[2]) - int(before[2])) / 1e6
+            if any(start <= int(after[2]) / 1e9 <= end for start, end in self.skips):
+                continue
             for old, new in zip(before[8:], after[8:]):
                 was, now = old.split(","), new.split(",")
                 if now[0] != "join":
@@ -107,8 +110,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runs", nargs="+", type=Path)
     parser.add_argument("--causes", type=int, metavar="N", help="also name what held each stretch of N or more moveless ticks")
+    parser.add_argument("--skip", action="append", default=[], metavar="RUN:FROM-TO",
+                        help="leave out a stretch of a run, in seconds of the machine's uptime, when something else ran beside it")
     args = parser.parse_args()
-    runs = [Run(folder) for folder in args.runs]
+    skips: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    for skip in args.skip:
+        name, _, span = skip.partition(":")
+        start, _, end = span.partition("-")
+        skips[name].append((float(start), float(end)))
+    unknown = set(skips) - {folder.name for folder in args.runs}
+    if unknown:
+        parser.error(f"--skip names no run given: {', '.join(sorted(unknown))}")
+    runs = [Run(folder, skips[folder.name]) for folder in args.runs]
     for run in runs:
         lengths(run)
     print("\nMoveless ticks while the pod moved, pilots' hours:\n")
