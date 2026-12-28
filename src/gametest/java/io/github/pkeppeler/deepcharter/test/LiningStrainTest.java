@@ -59,6 +59,9 @@ public class LiningStrainTest {
     private static final int STEP = 32;
     private static final int LAYER = 5;
     private static final int LIMIT = TUNING.limitTicks(LAYER, 0);
+    /** What runs off in one look away from every wall. */
+    private static final int RUN_OFF = TUNING.lookTicks() * TUNING.runOff();
+
     private static final int WORK = 900;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + WORK;
 
@@ -278,6 +281,12 @@ public class LiningStrainTest {
                         "a crack is still at work");
                 PodLining.State lining = PodLining.of(bore.pod());
                 expect(helper, lining.bricks() == 7 && !lining.working(), "the lining is %s", lining);
+                List<Component> bar = bore.pilot().actionBarMessages();
+                expect(
+                        helper,
+                        said(bar, "deepcharter.pod.lining.mended") && !said(bar, "deepcharter.pod.lining.covered"),
+                        "the pilot was told %s",
+                        bar);
                 int relined =
                         bore.state().place().map(LiningStrain.Place::relined).orElse(0);
                 expect(helper, relined == 1, "the place was re-lined %s times", relined);
@@ -293,23 +302,58 @@ public class LiningStrainTest {
                 helper,
                 4,
                 LAYER,
+                RUN_OFF,
                 bore -> bore.level()
                         .setBlock(bore.brick().east(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void anEmptyPodStrainsNothing(GameTestHelper helper) {
-        quiet(helper, 5, LAYER, bore -> bore.pilot().player().stopRiding());
+        quiet(helper, 5, LAYER, 0, bore -> bore.pilot().player().stopRiding());
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void nothingStrainsInLayerFour(GameTestHelper helper) {
-        quiet(helper, 6, 4, bore -> {});
+        quiet(helper, 6, 4, RUN_OFF, bore -> {});
+    }
+
+    /** Half a minute away takes off a full minute's strain, down to none and no lower. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void strainRunsOffAwayFromTheWall(GameTestHelper helper) {
+        int start = 6 * TUNING.lookTicks();
+        int[] from = {0};
+        stage(
+                helper,
+                28,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    bore.strain(start);
+                    from[0] = bore.pod().tickCount / TUNING.lookTicks();
+                    bore.level().setBlock(bore.brick().east(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                },
+                (bore, tick) -> {
+                    int looks = bore.pod().tickCount / TUNING.lookTicks() - from[0];
+                    int left = Math.max(0, start - looks * RUN_OFF);
+                    expect(helper, bore.gathered() == left, "%s after %s looks", bore.gathered(), looks);
+                    if (looks == 5) {
+                        finish(helper, bore);
+                    }
+                });
+    }
+
+    /** A pod without power neither gathers strain nor loses any. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodWithNoPowerKeepsItsStrain(GameTestHelper helper) {
+        quiet(helper, 29, LAYER, 0, bore -> {
+            bore.level().setBlock(bore.brick().east(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            bore.pod().setFuel(0f);
+        });
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodWithNoPowerStrainsNothing(GameTestHelper helper) {
-        quiet(helper, 26, LAYER, bore -> bore.pod().setFuel(0f));
+        quiet(helper, 26, LAYER, 0, bore -> bore.pod().setFuel(0f));
     }
 
     /**
@@ -345,8 +389,9 @@ public class LiningStrainTest {
         });
     }
 
-    private static void quiet(GameTestHelper helper, int room, int layer, Consumer<Bore> ready) {
+    private static void quiet(GameTestHelper helper, int room, int layer, int lost, Consumer<Bore> ready) {
         int start = LIMIT - TUNING.lookTicks();
+        int[] from = {0};
         stage(
                 helper,
                 room,
@@ -354,11 +399,13 @@ public class LiningStrainTest {
                 brick(0, false),
                 bore -> {
                     bore.strain(start);
+                    from[0] = bore.pod().tickCount / TUNING.lookTicks();
                     ready.accept(bore);
                 },
                 (bore, tick) -> {
                     if (tick == 5 * TUNING.lookTicks()) {
-                        expect(helper, bore.gathered() == start, "the strain is %s", bore.state());
+                        int looks = bore.pod().tickCount / TUNING.lookTicks() - from[0];
+                        expect(helper, bore.gathered() == start - looks * lost, "the strain is %s", bore.state());
                         expect(helper, bore.crack() == 0, "the brick shows crack %s", bore.crack());
                         finish(helper, bore);
                     }
@@ -598,7 +645,7 @@ public class LiningStrainTest {
     /** A brick in reach of the lining key but under the hull, where its spit would meet nothing, does not strain. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aBrickUnderTheHullDoesNotStrain(GameTestHelper helper) {
-        quiet(helper, 13, LAYER, bore -> {
+        quiet(helper, 13, LAYER, RUN_OFF, bore -> {
             BlockPos under = bore.brick().below(2);
             bore.level().setBlock(bore.brick().east(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
             // The pod stands on the west half of its floor.
@@ -746,7 +793,7 @@ public class LiningStrainTest {
     /** A crewed pod that moves up out of the brick's reach has moved off: the crack ends and stays in the brick. */
     @GameTest(maxTicks = MAX_TICKS)
     public void movingOffEndsIt(GameTestHelper helper) {
-        ended(helper, 18, SlagBrickBlock.OPEN, bore -> {
+        ended(helper, 18, SlagBrickBlock.HAIRLINE, bore -> {
             BlockPos up = bore.brick().west().above(4);
             RoomCarver.carve(bore.level(), up.offset(-1, 0, -1), up.offset(0, 4, 0), Blocks.AIR.defaultBlockState());
             for (BlockPos pos : BlockPos.betweenClosed(up.offset(-1, -1, -1), up.offset(0, -1, 0))) {
@@ -759,7 +806,7 @@ public class LiningStrainTest {
     /** A pod that is wrecked beside the brick strains it no more. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aWreckEndsIt(GameTestHelper helper) {
-        ended(helper, 19, SlagBrickBlock.OPEN, bore -> bore.pod().setHull(0));
+        ended(helper, 19, SlagBrickBlock.HAIRLINE, bore -> bore.pod().setHull(0));
     }
 
     /** A brick that is mined out spits no more: there is nothing left to crack. */
@@ -778,7 +825,7 @@ public class LiningStrainTest {
         ended(
                 helper,
                 23,
-                SlagBrickBlock.OPEN,
+                SlagBrickBlock.HAIRLINE,
                 bore -> bore.level()
                         .setBlock(bore.brick().east(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS));
     }

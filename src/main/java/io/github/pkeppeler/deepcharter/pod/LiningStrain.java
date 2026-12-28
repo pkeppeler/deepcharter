@@ -32,7 +32,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
@@ -67,8 +66,8 @@ public final class LiningStrain {
     /**
      * The strain a pod has gathered.
      *
-     * @param share the part of the limit gathered since the last crack, each stretch of it at the limit of its own
-     *              layer and place; 1 cracks a brick
+     * @param share the part of the limit gathered since the last crack and not run off, each stretch of it at the limit
+     *              of its own layer and place; 1 cracks a brick
      * @param place where the crew re-lines: such a place holds longer
      */
     public record State(double share, Optional<Place> place) {
@@ -195,9 +194,25 @@ public final class LiningStrain {
         }
     }
 
-    private static void end(PodEntity pod) {
+    /** The crack is at work no more: its brick, if it is still there, stops glowing. */
+    private static void end(ServerLevel level, PodEntity pod, BlockPos brick) {
         pod.removeAttached(CRACK);
         pod.removeAttached(SIGN);
+        if (new LoadedBlocks(level).canChange(brick)) {
+            SlagBrickBlock.close(level, brick);
+        }
+    }
+
+    /** Whether a pod works on the crack of the brick at {@code pos}. */
+    public static boolean isAtWork(ServerLevel level, BlockPos pos) {
+        // entity-query: asked by a block that ticks, of a pod that has to touch it
+        return !level.getEntitiesOfClass(
+                        PodEntity.class,
+                        new AABB(pos).inflate(1),
+                        pod -> sign(pod)
+                                .filter(sign -> sign.brick().equals(pos))
+                                .isPresent())
+                .isEmpty();
     }
 
     /** Whether a cracked brick spits lava onto {@code pod} now. Server side. */
@@ -228,21 +243,32 @@ public final class LiningStrain {
         }
     }
 
-    /** Adds the time since the last look to the strain, if the pod is beside a lining that holds lava back. */
+    /**
+     * Adds the time since the last look to the strain of a pod beside a lining that holds lava back. Away from every
+     * one the strain runs off. A pod without power neither gathers nor loses any.
+     */
     private static void look(ServerLevel level, PodEntity pod) {
+        if (Versioned.readable(pod, STATE).isEmpty()) {
+            return;
+        }
         LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
         int layer = LayerChain.layerAt(level, pod.getBlockY())
                 .map(LayerChain.Band::layer)
                 .orElse(LayerChain.SURFACE);
-        if (tuning.limitTicks(layer, 0) == 0 || !isAboard(pod) || isOut(pod) || !isStaying(pod)) {
+        boolean strains = tuning.limitTicks(layer, 0) > 0;
+        State state = Versioned.readable(pod, STATE).orElse(State.NONE);
+        boolean gathers = strains && isAboard(pod) && !isOut(pod) && isStaying(pod);
+        if (!PodEvents.isPowered(pod) || (!gathers && state.share() == 0)) {
             return;
         }
-        Optional<State> read = Versioned.readable(pod, STATE);
-        List<BlockPos> holding = read.isEmpty() ? List.of() : holding(level, pod);
-        if (holding.isEmpty()) {
+        List<BlockPos> holding = strains ? holding(level, pod) : List.of();
+        if (holding.isEmpty() && state.share() > 0) {
+            double left = Math.max(0, state.share() - (double) tuning.lookTicks() / tuning.runOffTicks(layer));
+            pod.setAttached(STATE, Versioned.of(new State(left, state.place())));
+        }
+        if (holding.isEmpty() || !gathers) {
             return;
         }
-        State state = read.orElseThrow();
         boolean fused =
                 holding.stream().allMatch(brick -> level.getBlockState(brick).getValue(SlagBrickBlock.FUSED));
         int limit = tuning.limitTicks(layer, state.relined(pod.blockPosition())) * (fused ? tuning.fusedSlower() : 1);
@@ -252,7 +278,7 @@ public final class LiningStrain {
             return;
         }
         BlockPos brick = holding.getFirst();
-        widen(level, brick, SlagBrickBlock.HAIRLINE);
+        SlagBrickBlock.widen(level, brick, SlagBrickBlock.HAIRLINE);
         pod.setAttached(STATE, Versioned.of(new State(0, state.place())));
         set(pod, new Crack(brick, 0, 0, 0));
         SpacedSounds.play(
@@ -270,15 +296,19 @@ public final class LiningStrain {
         LoadedBlocks blocks = new LoadedBlocks(level);
         BlockState brick = blocks.getBlockState(pos);
         if (brick.getBlock() instanceof SlagBrickBlock && !SlagBrickBlock.isCracked(brick)) {
-            end(pod);
+            end(level, pod, pos);
             Versioned.readable(pod, STATE)
                     .ifPresent(state -> pod.setAttached(STATE, Versioned.of(state.relinedAt(pos))));
             return;
         }
         PodFootprint foot = PodFootprint.of(pod);
         if (isOut(pod) || !isBeside(pod, foot, pos) || !holds(blocks, foot, pos)) {
-            end(pod);
+            end(level, pod, pos);
             return;
+        }
+        if (crack.phase() != Phase.HAIRLINE) {
+            // Another pod that left the same brick closed it.
+            SlagBrickBlock.widen(level, pos, SlagBrickBlock.OPEN);
         }
         if (!isAboard(pod)) {
             set(pod, new Crack(pos, crack.ticks(), crack.quiet(), crack.away() + 1));
@@ -290,7 +320,7 @@ public final class LiningStrain {
         Crack now = new Crack(pos, crack.ticks() + 1, quiet, 0);
         set(pod, now);
         if (crack.phase() == Phase.HAIRLINE && now.phase() != Phase.HAIRLINE) {
-            widen(level, pos, SlagBrickBlock.OPEN);
+            SlagBrickBlock.widen(level, pos, SlagBrickBlock.OPEN);
             SpacedSounds.play(
                     level,
                     Vec3.atCenterOf(pos),
@@ -350,13 +380,6 @@ public final class LiningStrain {
     /** As in lava ({@code LavaHazard}): a pod shields its riders, and a wreck does not. */
     private static boolean isShielded(ServerPlayer person) {
         return person.getVehicle() instanceof PodEntity pod && !Wrecks.isWreck(pod);
-    }
-
-    private static void widen(ServerLevel level, BlockPos pos, int crack) {
-        BlockState brick = level.getBlockState(pos);
-        if (brick.getValue(SlagBrickBlock.CRACK) < crack) {
-            level.setBlock(pos, brick.setValue(SlagBrickBlock.CRACK, crack), Block.UPDATE_CLIENTS);
-        }
     }
 
     /** Somebody is aboard a running pod. The running shakes the wall: a pod without power is as an empty one. */

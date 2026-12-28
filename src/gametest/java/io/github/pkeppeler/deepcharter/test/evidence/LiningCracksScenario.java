@@ -138,9 +138,11 @@ public class LiningCracksScenario extends EvidenceScenario {
         }
         context.getInput().pressKey(LiningKeys.LINE);
         for (int i = 0; i < 16; i++) {
+            if (i == 6) {
+                screenshot(context, "lining-cracks-" + view + "-relined");
+            }
             step(context);
         }
-        screenshot(context, "lining-cracks-" + view + "-relined");
         boolean sound = singleplayer.getServer().computeOnServer(server -> {
             PodEntity pod = pod(server.getPlayerList().getPlayers().getFirst());
             return LiningStrain.sign(pod).map(LiningStrain.Sign::phase).isEmpty()

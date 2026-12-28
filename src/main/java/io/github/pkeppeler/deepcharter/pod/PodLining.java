@@ -73,10 +73,12 @@ public final class PodLining {
     public static final int HOPPER_SLOTS = 12;
 
     /**
-     * The part of the slab a lining is laying, which the LINING readout names: the lid over the pod (lava above), the
-     * lava and the open cells beside it (a lining that stops once the lava is covered), or the rest of the ring.
+     * The part of the slab a lining is laying, which the LINING readout names: a cracked brick (#715), the lid over
+     * the pod (lava above), the lava and the open cells beside it (a lining that stops once the lava is covered), or
+     * the rest of the ring.
      */
     public enum Part implements StringRepresentable {
+        CRACK("crack"),
         LID("lid"),
         LAVA("lava"),
         RING("ring");
@@ -625,7 +627,7 @@ public final class PodLining {
     private static void placeNext(PodEntity pod, ServerPlayer pilot, State state) {
         List<Cell> cells = plan(pod, state.whole());
         if (cells.isEmpty()) {
-            stop(pod, pilot, state, state.whole() ? "deepcharter.pod.lining.done" : "deepcharter.pod.lining.covered");
+            stop(pod, pilot, state, endLine(state));
             return;
         }
         boolean fromRack = mayUseStores(pod, pilot) && state.bricks() > 0;
@@ -647,6 +649,14 @@ public final class PodLining {
                 Component.translatable("deepcharter.pod.lining.progress", after.used(), available(pod, pilot, after)));
     }
 
+    /** What a lining that ran to its end says. Cracks come first: one that laid them last laid nothing else. */
+    private static String endLine(State state) {
+        if (state.whole()) {
+            return "deepcharter.pod.lining.done";
+        }
+        return state.part() == Part.CRACK ? "deepcharter.pod.lining.mended" : "deepcharter.pod.lining.covered";
+    }
+
     /** Puts a slag brick in a cell of the plan; the caller has taken the brick from its store. */
     static void setBrick(ServerLevel level, BlockPos cell, boolean fused) {
         level.setBlock(
@@ -656,6 +666,7 @@ public final class PodLining {
     private static void stop(PodEntity pod, ServerPlayer pilot, State state, String messageKey) {
         modify(pod, State::stopped);
         // action-bar: deepcharter.pod.lining.stopped deepcharter.pod.lining.done deepcharter.pod.lining.covered
+        // action-bar: deepcharter.pod.lining.mended
         pilot.sendOverlayMessage(Component.translatable(messageKey, state.used(), available(pod, pilot, state)));
     }
 
@@ -753,8 +764,7 @@ public final class PodLining {
                                             new AABB(pos),
                                             entity -> !entity.isSpectator() && !pod.hasPassenger(entity))
                                     .isEmpty()) {
-                        cells.add(
-                                new Cell(pos, lid ? Part.LID : urgency(blocks, foot, pos) < 2 ? Part.LAVA : Part.RING));
+                        cells.add(new Cell(pos, lid ? Part.LID : partOf(urgency(blocks, foot, pos))));
                     }
                 }
             }
@@ -763,7 +773,7 @@ public final class PodLining {
                         (Cell cell) -> cell.part() == Part.LID ? LID_URGENCY : urgency(blocks, foot, cell.pos()))
                 .thenComparingInt(cell -> cell.pos().getY())
                 .thenComparingLong(cell -> cell.pos().asLong()));
-        return new Plan(cells, lavaInReach || cells.stream().anyMatch(cell -> cell.part() == Part.LAVA));
+        return new Plan(cells, lavaInReach || !covering(cells).isEmpty());
     }
 
     /**
@@ -818,6 +828,10 @@ public final class PodLining {
     /** Whether a cell is open to a flow: the cells a ring takes a brick in, and the cells lava runs through. */
     static boolean open(BlockState state) {
         return needsBrick(state, false);
+    }
+
+    private static Part partOf(int urgency) {
+        return urgency == CRACK_URGENCY ? Part.CRACK : urgency < 2 ? Part.LAVA : Part.RING;
     }
 
     /**

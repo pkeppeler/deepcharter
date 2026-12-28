@@ -1809,6 +1809,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         cases.add(rowsOf(head, List.of(line("lining_cracks_seen"))));
         cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_seen"))));
         cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_dry"))));
+        cases.add(rowsOf(head, List.of(line("lining_crack", 1))));
         cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
         cases.add(rowsOf(head, List.of(line("lining_ring", PodLining.rackSize(0)))));
         // The brick press never works while the pod lines (#2508).

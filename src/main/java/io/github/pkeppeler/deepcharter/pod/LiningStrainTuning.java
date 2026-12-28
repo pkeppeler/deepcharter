@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -9,6 +10,7 @@ import java.util.List;
  *                      0 for a layer where none does. A layer below the last entry has the last one's
  * @param lookTicks     ticks between two looks at the lining round a pod
  * @param fusedSlower   how many times as long a lining of fused brick alone takes
+ * @param runOff        times as fast as strain grows that it runs off, away from every such lining
  * @param fusingTier    the liner tier from which a pod fuses the brick it lays
  * @param stillSpeed    blocks a tick at which a pod off the ground still counts as beside the lining, at most
  * @param placeReach    blocks from the first brick re-lined at a place within which a pod is still there, and from a
@@ -20,12 +22,14 @@ import java.util.List;
  * @param spitTicks     ticks a spit lasts
  * @param returnTicks   ticks from when somebody climbs in beside a cracked brick to the next spit, at least, if nobody
  *                      had been aboard for as long
+ * @param closeTicks    ticks from one look whether a pod still works an open crack to the next
  * @param spitDamage    health a spit takes from a person on foot in it, once
  */
 public record LiningStrainTuning(
         List<Integer> limitSeconds,
         int lookTicks,
         int fusedSlower,
+        int runOff,
         int fusingTier,
         double stillSpeed,
         int placeReach,
@@ -35,6 +39,7 @@ public record LiningStrainTuning(
         int spitEvery,
         int spitTicks,
         int returnTicks,
+        int closeTicks,
         float spitDamage) {
     /**
      * (A) None in layers 1 to 4. A straight bore spends about 41 s beside lava that its lining holds in layer 5 and
@@ -42,7 +47,7 @@ public record LiningStrainTuning(
      * stands 6 s before the first lava.
      */
     public static final LiningStrainTuning DEFAULT =
-            new LiningStrainTuning(List.of(0, 0, 0, 0, 60, 20), 20, 2, 2, 0.2, 8, 4, 120, 240, 60, 30, 60, 4f);
+            new LiningStrainTuning(List.of(0, 0, 0, 0, 60, 20), 20, 2, 2, 2, 0.2, 8, 4, 120, 240, 60, 30, 60, 40, 4f);
 
     /** The least time a warning stands before lava, in ticks. */
     private static final int LEAST_WARNING = 100;
@@ -54,6 +59,7 @@ public record LiningStrainTuning(
         }
         if (lookTicks < 1
                 || fusedSlower < 1
+                || runOff < 1
                 || fusingTier < 1
                 || !(stillSpeed >= 0)
                 || placeReach < 0
@@ -63,9 +69,17 @@ public record LiningStrainTuning(
                 || spitTicks < 1
                 || spitEvery <= spitTicks
                 || returnTicks < 0
+                || closeTicks < 1
                 || !(spitDamage >= 0f)) {
             throw new IllegalArgumentException("lining strain tuning out of range");
         }
+    }
+
+    /** Ticks away from every such lining in which a whole limit's strain runs off, in {@code layer}. */
+    int runOffTicks(int layer) {
+        int limit = limitTicks(layer, 0);
+        // Where nothing strains, as where it takes longest.
+        return (limit > 0 ? limit : Collections.max(limitSeconds) * 20) / runOff;
     }
 
     /** Ticks beside a lining until a brick cracks, at a place re-lined {@code relined} times; 0 where none does. */

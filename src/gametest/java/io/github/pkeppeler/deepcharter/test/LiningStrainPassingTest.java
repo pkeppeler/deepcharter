@@ -197,7 +197,7 @@ public class LiningStrainPassingTest {
     }
 
     /**
-     * The chunk goes while a brick spits at a crewed pod. Loaded again, the brick shows its open crack, and nothing is
+     * The chunk goes while a brick spits at a crewed pod. Loaded again, the brick has stopped glowing, and nothing is
      * at work: no phase, no burning hull and no lava in the bore.
      */
     @GameTest(maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 900)
@@ -233,7 +233,8 @@ public class LiningStrainPassingTest {
                             MockPlayers.backToStructure(helper);
                         },
                         () -> expect(helper, level.getEntity(id[0]) == null, "the pod is still loaded"),
-                        () -> level.getEntity(id[0]) instanceof PodEntity back && back.tickCount > TUNING.lookTicks(),
+                        () -> level.getEntity(id[0]) instanceof PodEntity back
+                                && back.tickCount > 2 * TUNING.closeTicks(),
                         () -> "the pod " + level.getEntity(id[0]),
                         () -> {
                             PodEntity back = TestEntities.require(level, id[0], PodEntity.class);
@@ -247,7 +248,8 @@ public class LiningStrainPassingTest {
                             expect(helper, !back.hullBurning(), "the hull burns");
                             expect(
                                     helper,
-                                    level.getBlockState(brick[0]).getValue(SlagBrickBlock.CRACK) == SlagBrickBlock.OPEN,
+                                    level.getBlockState(brick[0]).getValue(SlagBrickBlock.CRACK)
+                                            == SlagBrickBlock.HAIRLINE,
                                     "the brick is %s",
                                     level.getBlockState(brick[0]));
                             for (BlockPos pos :

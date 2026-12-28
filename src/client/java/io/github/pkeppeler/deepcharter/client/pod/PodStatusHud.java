@@ -490,6 +490,7 @@ public final class PodStatusHud {
             return Optional.empty();
         }
         String key = switch (lining.part()) {
+            case CRACK -> "hud.deepcharter.pod.lining_crack";
             case LID -> "hud.deepcharter.pod.lining_lid";
             case LAVA -> "hud.deepcharter.pod.lining_lava";
             case RING -> "hud.deepcharter.pod.lining_ring";
@@ -689,6 +690,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.tally_cargo", Kind.BASE),
             Map.entry("hud.deepcharter.pod.spoil", Kind.INFO),
             Map.entry("hud.deepcharter.pod.liner", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_crack", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_lid", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
@@ -756,9 +758,10 @@ public final class PodStatusHud {
     public static List<Line> readout(LocalPlayer player, PodEntity pod) {
         HudLook look = HudLook.current();
         List<Line> readout = new ArrayList<>(statusLines(pod));
+        // Over the hull's line, which comes and goes with each spit.
+        crackLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         sprintLine(pod).ifPresent(line -> readout.add(new Line(line, look.podSprintColor())));
         burningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
-        crackLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         refuelLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
