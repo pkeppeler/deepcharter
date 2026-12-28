@@ -32,6 +32,25 @@ public final class RealInput {
         context.waitTicks(1);
     }
 
+    /**
+     * A press of {@code button} at the cursor that is held, then one tick: a move of the cursor drags, until
+     * {@link #release}.
+     */
+    public static void press(ClientGameTestContext context, int button) {
+        button(context, button, InputConstants.PRESS);
+    }
+
+    /** Lets {@code button} go at the cursor after {@link #press}, then one tick. */
+    public static void release(ClientGameTestContext context, int button) {
+        button(context, button, InputConstants.RELEASE);
+    }
+
+    private static void button(ClientGameTestContext context, int button, int action) {
+        context.runOnClient(client ->
+                client.mouseHandler.onButton(client.getWindow().handle(), new MouseButtonInfo(button, 0), action));
+        context.waitTicks(1);
+    }
+
     /** One turn of the wheel at the cursor, up for a positive {@code vertical} and down for a negative one, then one tick. */
     public static void scroll(ClientGameTestContext context, double vertical) {
         context.runOnClient(

@@ -82,8 +82,8 @@ public final class PodMenu extends SlottedMenu {
     /** Part slots in each row. */
     public static final int PART_COLUMNS = 7;
     /**
-     * Rows of parts the screen has room for (#2361): with {@link #PART_COLUMNS}, the most part tracks it takes. Another
-     * row covers the refusal line and the pack's label.
+     * Rows of parts the screen has room for (#2361): another would cover the refusal line and the pack's label. The
+     * screen scrolls the tracks past them, so any number of tracks fits (#928).
      */
     public static final int PART_ROWS = 4;
     /** Where the first part slot sits in the screen's image: just under the title's rule. */
@@ -110,11 +110,14 @@ public final class PodMenu extends SlottedMenu {
     /** The spoil hopper's slots sit right of the parts, in rows of this many. */
     public static final int HOPPER_COLUMNS = 6;
 
-    public static final int HOPPER_X = FRAME + PART_COLUMNS * SLOT_SIZE + 6;
+    /** The room between the parts and the hopper, for the bar of the parts' rows. */
+    private static final int PART_BAR_ROOM = 10;
+
+    public static final int HOPPER_X = FRAME + PART_COLUMNS * SLOT_SIZE + PART_BAR_ROOM;
     public static final int HOPPER_Y = PARTS_Y + SLOT_SIZE;
 
     /** Where the first rack slot sits, under the SLAG RACK readout: the rack grows to the right (#2311). */
-    public static final int RACK_X = HOPPER_X + HOPPER_COLUMNS * SLOT_SIZE + 8;
+    public static final int RACK_X = HOPPER_X + HOPPER_COLUMNS * SLOT_SIZE + 4;
 
     public static final int RACK_Y = PARTS_Y + 2 * SLOT_SIZE;
     /**

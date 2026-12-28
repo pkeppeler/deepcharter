@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarScrapScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
+import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
@@ -716,6 +717,10 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                             new Box(left, top, intField(container, "imageWidth"), intField(container, "imageHeight")))
                     .ifPresent(problem -> problems.add(name + ": " + problem));
             for (Slot slot : container.getMenu().slots) {
+                // The pod screen keeps slots it does not show off the window; PodScreenLayoutClientTest says which.
+                if (screen instanceof PodScreen pod && !pod.shows(slot)) {
+                    continue;
+                }
                 ClientChecks.boxLeavesScreen(screen, "slot " + slot.index, new Box(left + slot.x, top + slot.y, 16, 16))
                         .ifPresent(problem -> problems.add(name + ": " + problem));
             }

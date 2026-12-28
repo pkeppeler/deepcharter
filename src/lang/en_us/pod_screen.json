@@ -41,6 +41,7 @@
   "screen.deepcharter.pod.spoil": "Spoil %s/%s",
   "screen.deepcharter.pod.stock": "Stock %s",
   "screen.deepcharter.pod.view_cargo": "CARGO",
+  "screen.deepcharter.pod.scroll": "PART ROWS %s-%s OF %s",
   "screen.deepcharter.pod.seat_controls": "TAKE CONTROLS",
   "screen.deepcharter.pod.seat_launcher": "TAKE LAUNCHER",
   "screen.deepcharter.pod.seat_navigator": "NAVIGATE",

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.start;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -9,8 +10,11 @@ import io.github.pkeppeler.deepcharter.layer.RoomSeal;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostFloor;
+import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -276,6 +280,22 @@ final class StageShaft {
             LightSync.holdSendUntilLit(level, cut.min(), cut.max());
         }
         return inTheWay;
+    }
+
+    /**
+     * Lays slag brick wherever the shell of {@code charter}'s new hall is short of what its depth asks, as its crew
+     * would have by now: the rock and the crust a kit leaves in the middle of its ceiling and floor. A suit then rests
+     * in it, and a pod drills on through the brick.
+     */
+    static void patch(ServerLevel level, CharterId charter, Step.Hall hall) {
+        int layer = LayerChain.layerAt(level, hall.floor().getY()).orElseThrow().layer();
+        OutpostData.Outpost outpost =
+                OutpostData.get(level.getServer()).of(charter, layer).orElseThrow();
+        OutpostHabitability.requiredAt(level, outpost).ifPresent(asked -> {
+            for (BlockPos pos : OutpostHabitability.shortBlocks(level, outpost, asked)) {
+                level.setBlock(pos, SlagBrick.BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        });
     }
 
     /** The step a dig of {@code dug} slabs is at, and the slab of it; empty once all of {@code steps} are dug. */

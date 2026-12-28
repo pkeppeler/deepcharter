@@ -36,6 +36,7 @@
     "deepcharter:records_board",
     "deepcharter:slag_brick",
     "deepcharter:hornfels",
-    "deepcharter:chalcedony"
+    "deepcharter:chalcedony",
+    "deepcharter:damped_crystal"
   ]
 }
