@@ -54,12 +54,13 @@ public class DrownedDeepOrderTest {
     private static final int WIDE = 6;
     private static final int DEEP = 4;
 
-    /** Blocks that only a feature of layer 5 places: a run without one of them has not tried that feature. */
+    /** Blocks that only a feature of layers 5 and 6 places: a run without one of them has not tried that feature. */
     private static final List<Block> GROWN = List.of(
             LayerBlocks.CHALCEDONY,
             LayerBlocks.LATTICE_CRYSTAL,
             LayerBlocks.CRYSTAL_CLUSTER,
-            LayerBlocks.CRYSTAL_THREAD);
+            LayerBlocks.CRYSTAL_THREAD,
+            LayerBlocks.ARTERY);
 
     /** What the stand-in level asks the real one: nothing that reads or changes a block. */
     private static final Set<String> FORWARDED = Set.of(
@@ -94,7 +95,7 @@ public class DrownedDeepOrderTest {
         }
         LOGGER.info(
                 "[decoration-order] {} blocks compared in {} chunks, {} differ", compared, order.size(), differ.size());
-        expect(helper, seen.containsAll(GROWN), "the chunks hold no trace of a feature of layer 5: %s", GROWN);
+        expect(helper, seen.containsAll(GROWN), "the chunks hold no trace of a feature of layers 5 and 6: %s", GROWN);
         expect(
                 helper,
                 differ.isEmpty(),
@@ -103,7 +104,7 @@ public class DrownedDeepOrderTest {
                 differ.subList(0, Math.min(8, differ.size())));
         ServerLevel full = TestLevels.deepcharter(helper.getLevel().getServer(), FULL);
         ChunkPos inner = new ChunkPos(FIRST.x() + 1, FIRST.z() + 1);
-        for (CampaignBands.Band band : List.of(CampaignBands.LAYER_4, CampaignBands.LAYER_5)) {
+        for (CampaignBands.Band band : List.of(CampaignBands.LAYER_4, CampaignBands.LAYER_5, CampaignBands.LAYER_6)) {
             expectOneAnswer(helper, standIn(full, forward, inner), Objects.requireNonNull(forward.get(inner)), band);
         }
         helper.succeed();

@@ -56,13 +56,12 @@
     [],
     [],
     [],
-    [
-      "deepcharter:crate_caves"
-    ],
+    [],
     [
       "deepcharter:fill_arteries",
       "deepcharter:line_magma",
-      "deepcharter:still_rivers"
+      "deepcharter:still_rivers",
+      "deepcharter:magma_crate_caves"
     ]
   ],
   "has_precipitation": false,

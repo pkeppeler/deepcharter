@@ -56,13 +56,12 @@
     [],
     [],
     [],
-    [
-      "deepcharter:crate_caves"
-    ],
+    [],
     [
       "deepcharter:fill_checkpoint",
       "deepcharter:line_magma",
-      "deepcharter:checkpoint"
+      "deepcharter:checkpoint",
+      "deepcharter:magma_crate_caves"
     ]
   ],
   "has_precipitation": false,

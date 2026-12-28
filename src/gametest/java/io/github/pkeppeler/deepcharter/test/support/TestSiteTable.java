@@ -479,7 +479,13 @@ final class TestSiteTable {
         claim("OldChunkFloorTest", 5, 33427, 33437, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33456, 33487, 33392, 33407);
         row("OldChunkFloorTest", 5, 33523, 33533, 32, 2, 33395, 33405);
+        // The last floor is layer 6's (#2717).
+        claim("OldChunkFloorTest", 6, 33427, 33437, 33395, 33405);
+        claim("OldChunkFloorTest", 6, 33456, 33487, 33392, 33407);
+        row("OldChunkFloorTest", 6, 33523, 33533, 32, 3, 33395, 33405);
         row("OldChunkFloorTest", UNBUILT, 33523, 33533, 32, 3, 33395, 33405);
+        row("DeepLavaTest", 5, 33715, 33725, 32, 2, 33395, 33405);
+        row("DeepLavaTest", 6, 33715, 33725, 32, 4, 33395, 33405);
         // It decorates these chunks by hand and leaves them so: a test that loaded one would get it as they are.
         claim("DrownedDeepOrderTest", 0, 101552, 101679, 100784, 100879);
         claim("DrownedDeepOrderTest", 1, 101552, 101679, 100784, 100879);

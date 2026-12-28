@@ -70,6 +70,10 @@ public class LootTableDropsTest {
             Map.entry("lawrencium_ore", "lawrencium"),
             Map.entry("emerald_ore", "emerald"),
             Map.entry("ruby_ore", "ruby"),
+            Map.entry("rutherfordium_ore", "rutherfordium"),
+            Map.entry("dubnium_ore", "dubnium"),
+            Map.entry("scoria", "scoria"),
+            Map.entry("artery", "artery"),
             Map.entry("great_stalk", "fungal_stalk"),
             Map.entry("great_stalk_cap", "fungal_stalk"),
             Map.entry("ironium_ore", "ironium"),
@@ -655,6 +659,15 @@ public class LootTableDropsTest {
                     "deepcharter:shaped_charge",
                     "deepcharter:hull_nanobots",
                     "deepcharter:thrown_decoy",
+                    "deepcharter:bolt"),
+            6,
+            crateItems(
+                    "deepcharter:scrap_iron",
+                    "deepcharter:scrap_copper",
+                    "deepcharter:air_canister",
+                    "deepcharter:shaped_charge",
+                    "deepcharter:hull_nanobots",
+                    "deepcharter:thrown_decoy",
                     "deepcharter:bolt"));
 
     /** A layer's filler, and what every crate table can add: a survey slip, a part unit and a wax cylinder. */
@@ -674,7 +687,8 @@ public class LootTableDropsTest {
             2, new double[] {0.4, 0.08},
             3, new double[] {0.45, 0.1},
             4, new double[] {0.5, 0.12},
-            5, new double[] {0.55, 0.14});
+            5, new double[] {0.55, 0.14},
+            6, new double[] {0.6, 0.16});
 
     /** The highest tier a part unit comes in (#1653): the ladders of the six unit tracks reach tier 3. */
     private static final int TOP_UNIT_TIER = 3;

@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.ArteryBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -36,7 +37,7 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
  * @param layer    the layer, counted from 1
  * @param depth    blocks of lava in a river, from its surface to its bed
  * @param width    how far from 0 the noise is at a river's bank
- * @param hall     how far from 0 the noise is where a hall has ended
+ * @param hall     how far from 0 the noise is where a hall has ended, and three blocks more
  * @param arteries one chunk in this many tries for an artery in each hall
  * @param rivers   the rivers, top first
  */
@@ -54,15 +55,20 @@ public record StillRiversFeature(int layer, int depth, double width, double hall
                 .apply(instance, River::new));
     }
 
-    /** Rows of plain rock under a river's lava. */
-    private static final int BED = 2;
+    /**
+     * Rows of plain rock under a river's lava, down past the lowest open cell of a hall. A neighbour that has its river
+     * and one that has not yet look different to the lining (its air is lava or rock then), so no block that the lining
+     * may change by that is left in these rows.
+     */
+    private static final int BED = 4;
 
     /** Blocks from an artery's middle to the outside of its wall. */
     private static final double RADIUS = 2.4;
 
     private static final double CORE = 1.2;
 
-    private static final int INSET = 3;
+    /** Columns from an artery's middle to its chunk's side, so that no neighbour's lining reads its wall. */
+    private static final int INSET = 5;
 
     public static final MapCodec<StillRiversFeature> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                     Codec.intRange(1, Integer.MAX_VALUE).fieldOf("layer").forGetter(StillRiversFeature::layer),
@@ -114,7 +120,15 @@ public record StillRiversFeature(int layer, int depth, double width, double hall
                         continue;
                     }
                     for (int y = low; y <= river.surface(); y++) {
-                        writes.set(x, y, z, off < width && y > river.surface() - depth ? lava : rock);
+                        if (off < width && y > river.surface() - depth) {
+                            writes.set(x, y, z, lava);
+                        } else if (!(chunk.getSection(chunk.getSectionIndex(y))
+                                        .getBlockState(x, y & 15, z)
+                                        .getBlock()
+                                instanceof OreBlock)) {
+                            // An ore holds lava back as rock does, and shows in the bank.
+                            writes.set(x, y, z, rock);
+                        }
                     }
                     placed = true;
                 }

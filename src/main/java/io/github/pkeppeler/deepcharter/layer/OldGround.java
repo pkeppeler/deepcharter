@@ -10,9 +10,12 @@ import net.minecraft.world.level.biome.Biome;
 
 /**
  * Tells a crew that comes down into a layer through a chunk made before that layer was built why there is only plain
- * rock there, and where the layer is (#2563, ADR 0285): such a chunk has no zone of the layer for a biome.
+ * rock there, and where the layer is (#2563, #2717, ADR 0285): such a chunk has no zone of the layer for a biome.
  */
 final class OldGround {
+    /** The first layer that chunks of a world still open may have been made without. */
+    private static final int FIRST = CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_5) + 1;
+
     private OldGround() {}
 
     static void init() {
@@ -21,11 +24,11 @@ final class OldGround {
 
     private static void onCrossed(Entity entity, ServerLevel from, ServerLevel to, int fromLayer, int toLayer) {
         if (toLayer > fromLayer
-                && toLayer == CampaignBands.lastLayer()
+                && toLayer >= FIRST
                 && LayerChain.isCampaign(to)
                 && entity instanceof ServerPlayer player
                 && isOld(to, player, toLayer)) {
-            player.sendSystemMessage(Component.translatable("deepcharter.layer.old_ground"));
+            player.sendSystemMessage(Component.translatable("deepcharter.layer.old_ground." + toLayer));
         }
     }
 
