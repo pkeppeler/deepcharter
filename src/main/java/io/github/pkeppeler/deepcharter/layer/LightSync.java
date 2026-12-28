@@ -414,9 +414,11 @@ public final class LightSync {
     /**
      * A packet that carries a chunk's light, with the print of that light taken before the packet was built: the light
      * thread publishes at any moment, and a print newer than the packet would leave the player its old light for good
-     * (#2700). A print older than the packet only costs one more light packet. Code outside {@link LightSync} can make
-     * one only with {@link #printed}, so it cannot record a print read after the packet. Inside this class nothing
-     * stops it: {@link #seamSent} and {@code sendLight} must take the print from here, and the tests guard them.
+     * (#2700). A print older than the packet costs at most one more light packet, save when the light changes back
+     * before the next comparison, which then sends none. Code outside {@link LightSync} can make one only with
+     * {@link #printed}, which reads the print before it runs the supplier, so the supplier must build the packet.
+     * Inside this class nothing stops another way: {@link #seamSent} and {@code sendLight} must take the print from
+     * here, and the tests guard them.
      */
     public static final class Printed<T> {
         private final T packet;

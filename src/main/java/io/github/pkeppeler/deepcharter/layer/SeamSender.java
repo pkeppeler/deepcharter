@@ -69,7 +69,7 @@ public final class SeamSender {
         boolean accepted;
 
         final LongSet sent = new LongOpenHashSet();
-        /** The print of the light ({@link LightSync#lightPrint}) each position in {@code sent} carried when sent. */
+        /** The print of the light ({@link LightSync.Printed}) each position in {@code sent} carried when sent. */
         final Long2IntMap prints = new Long2IntOpenHashMap();
         /** Positions in the area that were sent and have since changed or may have: the crossing sends them again. */
         final LongSet stale = new LongOpenHashSet();
