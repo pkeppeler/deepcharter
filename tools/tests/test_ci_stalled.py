@@ -191,9 +191,12 @@ class JudgeCiJobTest(unittest.TestCase):
 
     def test_a_hang_is_red_and_the_silent_gate_checks_get_longer(self):
         silent = without(r"T23:3(4|5):\d\d\.\d+Z \[")
-        self.judged(False, "wrote nothing for 81 s before the time ran out: a hang", silent)
-        self.judged(True, "ran out of time", silent, kind=ci_stalled.GATES)
-        self.judged(False, "a hang", silent.replace("T23:35:19", "T23:36:19"), kind=ci_stalled.GATES)
+        # 81, 141 and 201 s. A green shard was silent for 55.5 s, and tool-tests-gates 18 for 133.
+        self.judged(True, "ran out of time", silent)
+        longer, longest = (silent.replace("T23:35:19", f"T23:{minute}:19") for minute in (36, 37))
+        self.judged(False, "wrote nothing for 141 s before the time ran out: a hang", longer)
+        self.judged(True, "ran out of time", longer, kind=ci_stalled.GATES)
+        self.judged(False, "a hang", longest, kind=ci_stalled.GATES)
 
     def test_a_job_cancelled_before_its_limit_is_red(self):
         self.judged(False, "cancelled after 253 s, before its time limit", started="23:31:06")
@@ -243,6 +246,21 @@ class JudgeCiJobTest(unittest.TestCase):
                     verdict, reason = ci_stalled.judge(kind, held_up, text, LIMIT)
                     self.assertEqual(want, verdict, reason)
                     self.assertIn(why, reason)
+
+    def test_the_checked_gametest_compile_may_be_silent_for_longer(self):
+        # Its set-up took 162 s, and it wrote its last line 120 s before GitHub cancelled it (#2698).
+        text = """2026-12-28T01:21:00.0000000Z ##[group]Run tools/ci-gradle-resolve.sh gametestClasses -x compileJava -x compileClientJava
+2026-12-28T01:21:32.0000000Z > Task :classes UP-TO-DATE
+2026-12-28T01:23:32.0000000Z ##[error]The operation was canceled.
+2026-12-28T01:23:32.5000000Z Cleaning up orphan processes
+"""
+        held_up = {**server_job("compile-checks-gametest"), "started_at": "2026-12-28T01:18:18Z", "completed_at": "2026-12-28T01:23:33Z"}
+        kinds = ci_stalled.SUITES["ci"].kinds
+        verdict, reason = ci_stalled.judge(kinds["compile-checks-gametest"], held_up, text, LIMIT)
+        self.assertTrue(verdict, reason)
+        verdict, reason = ci_stalled.judge(kinds["build-checks"], held_up, text, LIMIT)
+        self.assertFalse(verdict, reason)
+        self.assertIn("a hang", reason)
 
     def test_the_limit_is_the_jobs_own(self):
         self.assertEqual({str(int(ci_stalled.JOB_LIMIT_SECONDS / 60))}, set(re.findall(r"timeout-minutes: (\d+)", CI)))
@@ -321,6 +339,15 @@ class SecondTryTest(unittest.TestCase):
         status, printed, outputs = self.run_ci(stalled, dict.fromkeys(stalled, SERVER_LOG))
         self.assertEqual((0, {**NOTHING, "build-shard": "[2]", "build-style": "true", "tool-tests-gates": "[17]",
                               "stalled": "build-shard 2, build-style, tool-tests-gates 17"}), (status, outputs), printed)
+
+    def test_a_skipped_compile_check_does_not_cost_a_stalled_shard_its_second_try(self):
+        # A push with no game Java skips the compile job and, with it, compile-checks-gametest, which then has no log to read.
+        names = ["build-shard 1", "build-shard 2", *ci_stalled.SUITES["ci"].single]
+        results = {"build-shard 2": "cancelled", "compile-checks-gametest": "skipped"}
+        jobs = [server_job(name, results.get(name, "success"), number=n) for n, name in enumerate(names)]
+        logs = {names.index("build-shard 2"): SERVER_LOG, names.index("compile-checks-gametest"): ci_await.Transient("HTTP 404")}
+        status, printed, outputs = self.run_tool(jobs, logs, count=2, suite="ci")
+        self.assertEqual((0, {**NOTHING, "build-shard": "[2]", "stalled": "build-shard 2"}), (status, outputs), printed)
 
     def test_one_failed_check_beside_a_stalled_shard_leaves_the_run_red(self):
         logs = {"build-shard 1": SERVER_LOG, "build-checks": with_line("2026-12-27T23:35:03.0Z > Task :checkColourGate FAILED")}

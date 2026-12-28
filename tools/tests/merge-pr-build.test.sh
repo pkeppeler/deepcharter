@@ -79,6 +79,10 @@ logged "second try: its own merged main is read" "$(annotations_of 25)"
 not_logged "second try: the stalled run's merged main is not" "$(annotations_of 20)"
 refusal "second try: it merged an older main" "$stale_hint" \
   "STUB_RUNS=$(again_runs success "build-shard 2" success)" "STUB_MERGED_MAIN_25=$OLD_MAIN" "STUB_DIFF=src/A.java"
+# A matrix job that never started, cancelled with its run, is no failed gate check.
+# shellcheck disable=SC2016 # a literal template, not an expansion
+run_script "STUB_RUNS=$(runs "${bs_specs[@]}" "tool-tests-gates 17:14:success" 'tool-tests-gates ${{ matrix.part }}:15:cancelled')"
+exited "second try: passing gate checks beside a never-started template one merge" 0
 # A red ci-stalls job of the first attempt does not outlive a green re-run of the whole run, which skips it.
 run_script "STUB_RUNS=$(runs "build-shard 1:4:cancelled" ci-stalls:5:failure build:6:failure tool-tests:7:success "build-shard 1:11:success" \
   build-checks:13:success ci-stalls:14:skipped build:15:success tool-tests:16:success)"

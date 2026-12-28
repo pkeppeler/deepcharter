@@ -36,14 +36,15 @@ def passes(script: str, env: dict[str, str]) -> bool:
     return subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **env}, capture_output=True, check=False).returncode == 0
 
 
-# Each job that takes the compile job's output, its second try, the output of ci-stalls that starts it, and its matrix.
+# Each job that takes the compile job's output, its second try, the output of ci-stalls that starts it, its matrix, and the name its
+# results have in its aggregate's script, with that aggregate.
 SECOND_TRIES = (
-    ("build", "build-again", "shards", "shard"),
-    ("checks", "checks-again", "checks", None),
-    ("check-gametest", "check-gametest-again", "gametest", None),
-    ("style", "style-again", "style", None),
-    ("health", "health-again", "health", None),
-    ("tool-gates", "tool-gates-again", "gates", "part"),
+    ("build", "build-again", "shards", "shard", "SHARDS", "build-result"),
+    ("checks", "checks-again", "checks", None, "CHECKS", "build-result"),
+    ("check-gametest", "check-gametest-again", "gametest", None, "CHECK_GAMETEST", "build-result"),
+    ("style", "style-again", "style", None, "STYLE", "build-result"),
+    ("health", "health-again", "health", None, "HEALTH", "build-result"),
+    ("tool-gates", "tool-gates-again", "gates", "part", "GATES", "tool-tests"),
 )
 
 
@@ -162,7 +163,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
 
     def test_a_stalled_jobs_second_try_runs_the_same_steps_under_the_same_name_once(self):
         # #2697, ADR 0303: the merge gate judges a check name by its newest run, so the second try must carry the first one's name.
-        for key, again, output, matrix in SECOND_TRIES:
+        for key, again, output, matrix, kind, aggregate in SECOND_TRIES:
             with self.subTest(key):
                 first, second = job(key), job(again)
                 self.assertEqual(re.search(r"^    name: .*$", first, re.M)[0], re.search(r"^    name: .*$", second, re.M)[0])
@@ -177,6 +178,9 @@ class BuildShardWorkflowTest(unittest.TestCase):
                     self.assertIn(f"        {matrix}: ${{{{ fromJSON(needs.ci-stalls.outputs.{output}) }}}}\n", second)
                 name = re.search(r"^    name: ([\w-]+)", first, re.M)[1]
                 self.assertIn(f"      {output}: ${{{{ steps.stalled.outputs.{name} }}}}\n", job("ci-stalls"))
+                # The aggregate reads each try's own result: with the first one's under both names, a second try never counts.
+                self.assertIn(f"          {kind}: ${{{{ needs.{key}.result }}}}\n", job(aggregate))
+                self.assertIn(f"          {kind}_AGAIN: ${{{{ needs.{again}.result }}}}\n", job(aggregate))
 
     def test_the_stalls_job_starts_only_when_a_covered_job_failed(self):
         stalls = job("ci-stalls")
