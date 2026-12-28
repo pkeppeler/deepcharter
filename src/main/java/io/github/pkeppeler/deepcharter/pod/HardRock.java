@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * Hornfels, the Lattice's rock, asks for a better drill (#2563, ADR 0289): one under {@link HardRockTuning#drillTier}
+ * The rock of layers 5 and 6, hornfels and scoria, asks for a better drill (#2563, #2717, ADR 0289): one under {@link HardRockTuning#drillTier}
  * cuts it {@link HardRockTuning#slower} times as slowly, and never refuses it. No blast goes through it either: a
  * charge of any kind opens one slab of it. The one place both rules are written. The rock alone is hard: ore, crystal
  * and Densestone in it are as they are anywhere, though a slab takes as long as its hardest block.
@@ -48,7 +48,7 @@ public final class HardRock {
     }
 
     public static boolean is(BlockState state) {
-        return state.is(LayerBlocks.HORNFELS);
+        return state.is(LayerBlocks.HORNFELS) || state.is(LayerBlocks.SCORIA);
     }
 
     /** How many times as long a drill of {@code drillTier} takes to cut {@code state} as its hardness says. */
@@ -71,10 +71,10 @@ public final class HardRock {
     }
 
     /**
-     * Tick {@code ticks} of a slab under a drill that is too weak for it: sparks, and the cause and the ways on in
+     * Tick {@code ticks} of a slab under a drill that is too weak for the {@code rock} in it: sparks, and the cause and the ways on in
      * words.
      */
-    static void grind(PodEntity pod, ServerLevel level, Direction direction, int ticks) {
+    static void grind(PodEntity pod, ServerLevel level, Direction direction, int ticks, BlockState rock) {
         if (pod.tickCount % SPARK_TICKS == 0) {
             level.sendParticles(
                     ParticleTypes.ELECTRIC_SPARK,
@@ -93,14 +93,20 @@ public final class HardRock {
         HardRockTuning tuning = HardRockTuning.DEFAULT;
         // The two lines would lie over each other, so a pilot who reads the long one has the short one next slab.
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot && !isToBeTaught(pilot)) {
-            pilot.sendOverlayMessage(
-                    Component.translatable("deepcharter.pod.drill.hard_rock", tuning.drillTier(), tuning.slower()));
+            pilot.sendOverlayMessage(Component.translatable(
+                    "deepcharter.pod.drill.hard_rock",
+                    tuning.drillTier(),
+                    tuning.slower(),
+                    rock.getBlock().getName()));
         }
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer player && isToBeTaught(player)) {
                 ReadMarks.mark(player, FIRST_CUT_MARK);
                 player.sendSystemMessage(Component.translatable(
-                        "deepcharter.pod.drill.hard_rock_first", tuning.drillTier(), tuning.slower()));
+                        "deepcharter.pod.drill.hard_rock_first",
+                        tuning.drillTier(),
+                        tuning.slower(),
+                        rock.getBlock().getName()));
             }
         }
     }

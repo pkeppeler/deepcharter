@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostFloor;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -149,9 +150,7 @@ public final class PodDrill {
         // A sounder that bleeds makes the drill wait before it bores a pocket; the blast then costs the pod at most a
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
-        if (slab.isHardFor(drillTier)) {
-            HardRock.grind(pod, slab.level(), wanted, ticks);
-        }
+        slab.hardFor(drillTier).ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock));
         if (ticks < slab.drillTicks(stats, drillTier) + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
             pod.setDrillProgress(new Progress(wanted, slab.origin(), ticks));
             return;
@@ -321,8 +320,12 @@ public final class PodDrill {
             return true;
         }
 
-        boolean isHardFor(int drillTier) {
-            return cells.stream().anyMatch(pos -> HardRock.slows(state(pos), drillTier) > 1);
+        /** The rock of the slab that is too hard for a drill of {@code drillTier}, if any is. */
+        Optional<BlockState> hardFor(int drillTier) {
+            return cells.stream()
+                    .map(this::state)
+                    .filter(state -> HardRock.slows(state, drillTier) > 1)
+                    .findFirst();
         }
 
         int drillTicks(PodStats stats, int drillTier) {

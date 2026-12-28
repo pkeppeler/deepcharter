@@ -124,13 +124,21 @@ public class HardRockTest {
 
     /** The rule itself: the rock, under the tier. */
     @GameTest
-    public void onlyHornfelsIsHardAndOnlyUnderTheTier(GameTestHelper helper) {
+    public void onlyTheRockOfLayersFiveAndSixIsHardAndOnlyUnderTheTier(GameTestHelper helper) {
         int tier = HardRockTuning.DEFAULT.drillTier();
         int slower = HardRockTuning.DEFAULT.slower();
         expect(helper, tier == 5 && slower == 7, "hornfels asks for tier %s and is %s times as slow", tier, slower);
         for (int drill = 0; drill <= 6; drill++) {
-            int times = HardRock.slows(LayerBlocks.HORNFELS.defaultBlockState(), drill);
-            expect(helper, times == (drill < tier ? slower : 1), "a tier %s drill is slowed %s times", drill, times);
+            for (Block hard : List.of(LayerBlocks.HORNFELS, LayerBlocks.SCORIA)) {
+                int times = HardRock.slows(hard.defaultBlockState(), drill);
+                expect(
+                        helper,
+                        times == (drill < tier ? slower : 1),
+                        "a tier %s drill is slowed %s times by %s",
+                        drill,
+                        times,
+                        hard);
+            }
             for (Block other : List.of(
                     LayerBlocks.SILTSTONE,
                     LayerBlocks.CHALCEDONY,

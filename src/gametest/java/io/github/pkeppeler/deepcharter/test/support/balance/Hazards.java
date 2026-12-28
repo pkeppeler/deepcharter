@@ -150,10 +150,11 @@ final class Hazards {
         int liner = PodLiner.tier(pod);
         return liner > 0
                 ? linerBricks(liner)
-                : lavaHit(fit, pilot.get(Assumption.LAVA_SECONDS))
-                        / PodHeatShieldTuning.DEFAULT
-                                .tier(PodHeatShield.tier(pod))
-                                .hullPerBrick();
+                : lavaHit(fit, heat, pilot.get(Assumption.LAVA_SECONDS))
+                        / (PodHeatShieldTuning.DEFAULT
+                                        .tier(PodHeatShield.tier(pod))
+                                        .hullPerBrick()
+                                * heat);
     }
 
     private double linerBricks(int tier) {
