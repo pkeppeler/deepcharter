@@ -335,13 +335,21 @@ class WalkedTest(unittest.TestCase):
         _, client, _ = affected.scanned(REPO)
         stages = dict(affected._STAGE.findall((REPO / affected._STAGE_FILE).read_text()))
         self.assertEqual(set(stages), set(affected.later_starts(REPO, client)), "a stage with no later-start class a push runs")
+        stage_file = (REPO / affected._STAGE_FILE).read_text()
+        self.assertEqual(set(re.findall(r'^    ([A-Z0-9_]+)\("', stage_file, re.M)), set(stages), "a Stage that _STAGE cannot read")
+        for name in client:
+            source = (REPO / "src/gametest/java" / f"{name.replace('.', '/')}.java").read_text()
+            if re.search(r"\bextends\s+LaterStartCases\b", source):
+                # One it cannot read is dropped from its stage's choice in silence.
+                self.assertRegex(source, affected._STARTS, f"{name}: _STARTS cannot read its super(...)")
         cases = (REPO / "src/gametest/java/io/github/pkeppeler/deepcharter/test/LaterStartCases.java").read_text()
         self.assertIn(f"stage.layer() >= {affected._WIDE_DROP_LAYER} && crew == 1", cases, "the wide pod's drop moved: see _WIDE_DROP_LAYER")
 
     def test_what_a_pod_file_runs_fits_one_wave_of_client_jobs(self):
         wave = int(affected.shards.budgets(REPO)["client-wave-shards"])
-        # Over the wave before #2735: its change reaches every later start by name.
-        over = {"PodMovement": 11}
+        # Over the wave before #2735, at 11: its change reaches every later start by name. The room is for a new stage's classes or a
+        # weight refresh, so that neither fails an unrelated PR.
+        over = {"PodMovement": 13}
         for path in affected._POD_OVER_HOLE:
             with self.subTest(path):
                 self.assertTrue((REPO / path).is_file(), f"{path}: moved or renamed, so name its new place in _POD_OVER_HOLE")
