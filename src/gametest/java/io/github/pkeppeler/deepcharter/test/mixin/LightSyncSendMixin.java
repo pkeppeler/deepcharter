@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LightSyncSendMixin {
     @Inject(method = "sendLight", at = @At("HEAD"))
     private static void deepcharter$recordLightSent(
-            ServerPlayer player, ClientboundLightUpdatePacket light, CallbackInfo ci) {
-        LightSyncSends.record(player, light);
+            ServerPlayer player, LightSync.Printed<ClientboundLightUpdatePacket> sent, CallbackInfo ci) {
+        LightSyncSends.record(player, sent.packet());
     }
 }

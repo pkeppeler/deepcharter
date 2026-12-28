@@ -393,10 +393,10 @@ def checks_job_seconds(budget: dict[str, float], job: str, kloc: float) -> float
 
 
 class GradleChecksJobsFitTest(unittest.TestCase):
-    """build-checks ran out of its five minutes on PR #2019 (#2020): it, build-style and build-health hold the build's checks, and each must fit the
+    """build-checks ran out of its five minutes on PR #2019 (#2020): it and the other JOBS hold the build's checks, and each must fit the
     worst-job seconds as the Java they read grows, so growth fails here before it fails a push."""
 
-    JOBS = ("build-checks", "build-style", "build-health")
+    JOBS = ("build-checks", "build-style", "build-health", "compile-checks-main", "compile-checks-gametest")
 
     def test_each_checks_job_fits_the_worst_job_seconds_for_the_java_in_the_tree(self):
         budget = shards.budgets()

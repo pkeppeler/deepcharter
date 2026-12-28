@@ -29,11 +29,15 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
@@ -76,6 +80,9 @@ public final class WriteOff {
      */
     private static final Map<UUID, Component> LISTED = new HashMap<>();
 
+    /** The wrecks whose waiting pack somebody has read of. Forgotten when the server stops: then it is said again. */
+    private static final Set<UUID> PACK_WAITS_SAID = new HashSet<>();
+
     private WriteOff() {}
 
     static void register() {
@@ -86,12 +93,16 @@ public final class WriteOff {
             }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(WriteOff::started);
-        // A pack waits in a given-up wreck for its pilot.
+        // A pack waits in a given-up wreck for its pilot, who may be back by joining or by respawning.
+        // This asks for the wreck's chunk. A loaded wreck is tried every second anyway (MoleIssue).
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> lookForGivenUp(server));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) ->
+                lookForGivenUp(newPlayer.level().getServer()));
         ARMED.register();
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             DONE.clear();
             LISTED.clear();
+            PACK_WAITS_SAID.clear();
         });
         TerminalNotices.register((server, player, charter, pos) -> {
             Done done = DONE.get(player.getUUID());
@@ -110,16 +121,39 @@ public final class WriteOff {
                 new Done(TerminalNotices.good(line), server.overworld().getGameTime()));
     }
 
+    /**
+     * Tells the crew of the given-up wreck {@code pod}, and the pilots whose stacks it holds, that a pack waits in it:
+     * once, to whoever of them is online.
+     */
+    static void packWaits(MinecraftServer server, PodEntity pod) {
+        if (PACK_WAITS_SAID.contains(pod.getUUID())) {
+            return;
+        }
+        Set<UUID> readers = new LinkedHashSet<>(Wrecks.packPilots(pod));
+        PodComponents.ownerCharter(pod).ifPresent(charter -> readers.addAll(charter.roster()));
+        Component given = name(pod.chassis(), PodComponents.registration(pod).map(PodComponents.Registration::serial));
+        Component line = Component.translatable("deepcharter.hangar.pack_waits", given);
+        readers.stream()
+                .map(server.getPlayerList()::getPlayer)
+                .filter(Objects::nonNull)
+                .forEach(reader -> {
+                    reader.sendSystemMessage(line);
+                    PACK_WAITS_SAID.add(pod.getUUID());
+                });
+    }
+
     /** Notes what the console calls the lost {@code pods} it is about to list. */
     static void listed(List<LostPods.Lost> pods) {
         pods.forEach(pod -> LISTED.put(pod.pod(), name(pod)));
     }
 
     private static Component name(LostPods.Lost pod) {
-        return pod.serial()
-                .<Component>map(Component::literal)
-                .orElseGet(() -> Component.translatable(
-                        "deepcharter.chassis." + pod.chassis().id()));
+        return name(pod.chassis(), pod.serial());
+    }
+
+    private static Component name(Chassis chassis, Optional<String> serial) {
+        return serial.<Component>map(Component::literal)
+                .orElseGet(() -> Component.translatable("deepcharter.chassis." + chassis.id()));
     }
 
     /** Records a loaded wreck of a crew at the depth it lies now. Cheap for every other pod. Never throws. */
