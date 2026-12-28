@@ -2,10 +2,12 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
@@ -24,6 +26,7 @@ import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodSteeringTuning;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * What the rock does to one pod on one dive (#2316). How often it strikes is the survey's ({@link CaveOre.Danger}).
@@ -230,6 +233,7 @@ final class Hazards {
     void row(ZoneOre zone, int depth, double part) {
         heat = lavaTimes(fit, depth);
         gas(part * zone.danger().gasPerRow(), depth, 1, true);
+        hotRock(zone, depth, part * zone.rockShare());
         lava(part * zone.danger().lavaPerRow(), part * zone.danger().blocksPerRow());
         double sink = HardLanding.freeFallSpeed(zone.danger().fallBlocks());
         hit(
@@ -244,6 +248,7 @@ final class Hazards {
         boolean hearsAside =
                 sounder > 0 && PodSounderTuning.DEFAULT.tier(sounder).sideReach() > 0;
         gas(part * zone.danger().gasPerOre(), depth, fit.chassis().sidewaysBlastShare(), hearsAside);
+        hotRock(zone, depth, part * zone.slabsPerOre());
         // Coolant that looks ahead looks past the ore too, at rock the pilot never bores.
         int coolant = PodCoolant.tier(pod);
         int past = coolant == 0
@@ -252,6 +257,15 @@ final class Hazards {
         lava(
                 part * zone.danger().lavaPerOre(),
                 part * zone.danger().blocksPerOre() * (1 + past / Math.max(1, zone.slabsPerOre())));
+    }
+
+    /** {@code slabs} of rock bored {@code depth} metres down. There is some of the layer's own rock in every one. */
+    private void hotRock(ZoneOre zone, int depth, double slabs) {
+        if (!zone.danger().hotRock()) {
+            return;
+        }
+        BlockState rock = LayerBlocks.layerGround(layerAt(depth)).defaultBlockState();
+        hit(slabs, HotRock.hullPerSlab(pod, rock));
     }
 
     private void gas(double pockets, int depth, float share, boolean heard) {
@@ -287,10 +301,13 @@ final class Hazards {
     }
 
     private static double lavaTimes(RealPods.Fit fit, int depth) {
-        int layer = CampaignBands.bandAt(LayerTuning.DEFAULT.seaLevel() - depth)
+        return LayerTuning.DEFAULT.lavaTimes(layerAt(depth), fit.stats().maxHull());
+    }
+
+    private static int layerAt(int depth) {
+        return CampaignBands.bandAt(LayerTuning.DEFAULT.seaLevel() - depth)
                 .map(LayerChain.Band::layer)
                 .orElseThrow(() -> new IllegalStateException("no layer is " + depth + " m down"));
-        return LayerTuning.DEFAULT.lavaTimes(layer, fit.stats().maxHull());
     }
 
     /** @param blocks the lava blocks that coolant would spend on to stop {@code openings} */

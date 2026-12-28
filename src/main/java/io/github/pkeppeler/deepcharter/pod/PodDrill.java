@@ -356,6 +356,8 @@ public final class PodDrill {
         void bore(PodEntity pod, PodStats stats) {
             boolean band = hasBand();
             boolean crust = false;
+            Optional<BlockState> hot =
+                    cells.stream().map(this::state).filter(HotRock::is).findFirst();
             for (BlockPos pos : cells) {
                 BlockState state = state(pos);
                 if (!breakable(state)) {
@@ -424,6 +426,7 @@ public final class PodDrill {
             if (crust) {
                 HullLosses.take(pod, HullCause.CRUST_BORE, stats.crustHullDamage());
             }
+            hot.ifPresent(rock -> HotRock.bored(pod, rock));
         }
 
         /**

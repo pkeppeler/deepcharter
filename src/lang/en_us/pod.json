@@ -24,6 +24,8 @@
   "deepcharter.pod.collision.wrecked": "was wrecked",
   "deepcharter.pod.drill.hard_rock": "%3$s: Hauler tier %1$s drill %2$sx as fast. Charge: 1 slab",
   "deepcharter.pod.drill.hard_rock_first": "%3$s: your drill is too weak. A Hauler's tier %1$s drill cuts it %2$s times as fast. A charge opens one slab.",
+  "deepcharter.pod.drill.hot_rock": "Hot rock: %1$s hull a slab. A better radiator cuts it",
+  "deepcharter.pod.drill.hot_rock_first": "%1$s is hot: each slab you bore costs hull. A better radiator cuts the cost, and flying costs none.",
   "hint.deepcharter.hard_rock": "Hauler tier %1$s drill cuts it %2$sx as fast. A charge opens one slab",
   "deepcharter.pod.drill.last_crust": "The last crust: no drill goes through, nothing is charted below",
   "deepcharter.pod.dump.hint": "Over LOAD: open pod (%s), drop ore (%s)",
