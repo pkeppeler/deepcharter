@@ -72,26 +72,24 @@ def rock_paint(veins):
 
 
 def light_paint(canvas, glow, face, rng):
-    """A node: a lit core sunk behind three steps of darker crystal, with cracks that run out from it."""
+    """A node: a bright core set in three steps of deeper blue crystal, with lit cracks that run out from it."""
     mid_x, mid_y = (face.w - 1) / 2, (face.h - 1) / 2
     cracks = set()
-    for _ in range(5):
-        i, j = mid_x, mid_y
-        dx, dy = rng.uniform(-1, 1), rng.uniform(-1, 1)
-        for _ in range(face.w + face.h):
-            cracks.add((round(i), round(j)))
-            i, j = i + dx + rng.uniform(-0.5, 0.5), j + dy + rng.uniform(-0.5, 0.5)
+    for n in range(5):
+        turn = 2 * math.pi * (n + rng.uniform(-0.3, 0.3)) / 5
+        for out in range(face.w + face.h):
+            cracks.add((round(mid_x + out / 2 * math.sin(turn)), round(mid_y + out / 2 * math.cos(turn))))
     for j in range(face.h):
         for i in range(face.w):
             inset = min(i, j, face.w - 1 - i, face.h - 1 - j) / max(1, min(mid_x, mid_y))
-            step = min(3, int(inset * 4))
-            # Lit from inside, so the upper and left sides of each step are the ones in shade.
-            if step < 3 and (i < mid_x) == (j < mid_y):
-                step = max(0, step - (1 if i < mid_x else 0))
-            heat = (0.3, 0.5, 0.75, 1.0)[step]
-            if (i, j) in cracks and step < 3:
-                heat = min(1.0, heat + 0.35)
-            canvas.set(face.x + i, face.y + j, tuple(round(c * (0.45 + 0.55 * heat)) for c in (214, 240, 250)))
+            step = 3 if inset >= 0.5 else int(inset * 6)
+            # Lit from inside: a step's upper edge is in shade, its lower one catches the light.
+            level = step + (0 if step == 3 else 0.5 if j > mid_y else 0)
+            if step < 3 and (i, j) in cracks:
+                level = 2.8
+            heat = 0.35 + 0.65 * level / 3
+            colour = pc.mix((56, 112, 172), (232, 250, 255), level / 3)
+            canvas.set(face.x + i, face.y + j, tuple(round(c) for c in colour))
             glow.set(face.x + i, face.y + j, tuple(round(c * heat) for c in HOT))
 
 
@@ -190,6 +188,8 @@ def cluster():
 def node(m, x, y, z, size):
     half = size / 2
     m.box(x - half, y - half, z - half, x + half, y + half, z + half, "light")
+    # A second one, turned and smaller, whose corners stand out of the first as facets.
+    half -= 1
     m.box(x - half, y - half, z - half, x + half, y + half, z + half, "light", (45, 0, 45))
 
 
