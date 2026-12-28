@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
@@ -61,7 +62,8 @@ public final class SharedSectionMapTest {
         }
         long spent = threads.getCurrentThreadAllocatedBytes() - before;
         helper.assertTrue(
-                spent < COPY_BYTES, Component.literal("a copy and a column written after it allocated " + spent + " bytes"));
+                spent < COPY_BYTES,
+                Component.literal("a copy and a column written after it allocated " + spent + " bytes"));
         helper.assertTrue(
                 copy.getLayer(SectionPos.asLong(3, 3, 3)) == light,
                 Component.literal("the copy changed with the map it was made from"));
@@ -77,13 +79,14 @@ public final class SharedSectionMapTest {
         List<String> missing = new ArrayList<>();
         for (Method method : Long2ObjectOpenHashMap.class.getMethods()) {
             boolean ofTheMap = method.getDeclaringClass() == Long2ObjectOpenHashMap.class
-                    || method.getName().equals("defaultReturnValue") && method.getParameterCount() == 1;
+                    || (method.getName().equals("defaultReturnValue") && method.getParameterCount() == 1);
             if (!ofTheMap || method.isBridge() || INHERITED.contains(method.getName())) {
                 continue;
             }
-            try {
-                SharedSectionMap.class.getDeclaredMethod(method.getName(), method.getParameterTypes());
-            } catch (NoSuchMethodException e) {
+            boolean declared = Arrays.stream(SharedSectionMap.class.getDeclaredMethods())
+                    .anyMatch(ours -> ours.getName().equals(method.getName())
+                            && Arrays.equals(ours.getParameterTypes(), method.getParameterTypes()));
+            if (!declared) {
                 missing.add(method.toString());
             }
         }
@@ -92,7 +95,7 @@ public final class SharedSectionMapTest {
         map.putAll(new Long2ObjectOpenHashMap<>(new long[] {9}, new String[] {"nine"}));
         map.ensureCapacity(64);
         map.trim();
-        helper.assertValueEqual(map.get(9), "nine", Component.literal("what putAll put"));
+        helper.assertTrue("nine".equals(map.get(9)), Component.literal("putAll did not put"));
         helper.succeed();
     }
 

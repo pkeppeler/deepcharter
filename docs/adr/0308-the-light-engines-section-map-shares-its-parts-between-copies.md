@@ -68,7 +68,7 @@ The players' host is a Mac that runs the server and a client, so a machine with 
 | Server gaps over 300 ms | 24 | 1 |
 | Seven or more moveless ticks, a pilot hour | 42.1 | 4.2 |
 
-So the shared map helps there as much, but does not end the long stops: one pause of 310 ms, a mixed collection, left a pod seven ticks without a move. These are what one run each showed on a 4-core cloud machine, not a bound, and not a measurement of the Mac. In a quiet run of the same start and length none passed 97 ms.
+So the shared map helps there as much, but does not end the long stops: one pause of 310 ms, a mixed collection, held the moves back for 381 ms. These are what one run each showed on a 4-core cloud machine, not a bound, and not a measurement of the Mac. In a quiet run of the same start and length none passed 97 ms.
 
 ## What a read costs
 

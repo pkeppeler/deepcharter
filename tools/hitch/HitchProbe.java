@@ -45,11 +45,6 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
@@ -61,13 +56,17 @@ import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -82,6 +81,7 @@ public final class HitchProbe implements ModInitializer {
     private static final int PILOTS = Integer.getInteger("hitch.pilots", 1);
     /** The first this many pilots take new ground on every trip. The rest go down and out where they already dug. */
     private static final int EXPLORERS = Integer.getInteger("hitch.explorers", PILOTS);
+
     private static final String STAGE = System.getProperty("hitch.stage", "fresh");
     private static final double MINUTES = Double.parseDouble(System.getProperty("hitch.minutes", "20"));
     private static final Path OUT = Path.of(System.getProperty("hitch.out", "hitch"));
@@ -89,6 +89,7 @@ public final class HitchProbe implements ModInitializer {
     private static final long WATCH_NANOS = 100_000_000L;
     /** A gap between two ticks' ends that has its samples written: just over four ticks. */
     private static final long KEEP_NANOS = 220_000_000L;
+
     private static final int SAMPLE_MILLIS = 10;
 
     private final List<Bot> bots = new ArrayList<>();
@@ -111,7 +112,8 @@ public final class HitchProbe implements ModInitializer {
             serverThread = Thread.currentThread();
             try {
                 Files.createDirectories(OUT);
-                String self = Files.readSymbolicLink(Path.of("/proc/thread-self")).toString();
+                String self =
+                        Files.readSymbolicLink(Path.of("/proc/thread-self")).toString();
                 schedstat = new RandomAccessFile("/proc/" + self + "/schedstat", "r");
             } catch (IOException e) {
                 throw new IllegalStateException(e);
@@ -161,9 +163,21 @@ public final class HitchProbe implements ModInitializer {
         long process = ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean())
                 .getProcessCpuTime();
         StringBuilder line = new StringBuilder()
-                .append(server.getTickCount()).append('\t').append(tickStart).append('\t').append(now)
-                .append('\t').append(runtime).append('\t').append(waited).append('\t').append(gcMillis)
-                .append('\t').append(process).append('\t').append(server.overworld().getChunkSource().getLoadedChunksCount());
+                .append(server.getTickCount())
+                .append('\t')
+                .append(tickStart)
+                .append('\t')
+                .append(now)
+                .append('\t')
+                .append(runtime)
+                .append('\t')
+                .append(waited)
+                .append('\t')
+                .append(gcMillis)
+                .append('\t')
+                .append(process)
+                .append('\t')
+                .append(server.overworld().getChunkSource().getLoadedChunksCount());
         for (Bot bot : bots) {
             line.append('\t').append(bot.report());
         }
@@ -176,14 +190,20 @@ public final class HitchProbe implements ModInitializer {
         }
         for (Object[] sample : kept) {
             StringBuilder stack = new StringBuilder()
-                    .append(server.getTickCount()).append('\t').append((long) sample[0]).append('\t').append(sample[1]);
+                    .append(server.getTickCount())
+                    .append('\t')
+                    .append((long) sample[0])
+                    .append('\t')
+                    .append(sample[1]);
             stack.append('\t');
             StackTraceElement[] frames = (StackTraceElement[]) sample[2];
             for (int i = 0; i < frames.length; i++) {
                 String owner = frames[i].getClassName();
-                stack.append(i == 0 ? "" : ";").append(owner.substring(owner.lastIndexOf('.') + 1))
+                stack.append(i == 0 ? "" : ";")
+                        .append(owner.substring(owner.lastIndexOf('.') + 1))
                         .append(owner.startsWith("io.github.pkeppeler") ? "!" : "")
-                        .append('.').append(frames[i].getMethodName());
+                        .append('.')
+                        .append(frames[i].getMethodName());
             }
             stackLines.add(stack.toString());
         }
@@ -250,7 +270,8 @@ public final class HitchProbe implements ModInitializer {
         if (!stageAsked && server.getTickCount() % 100 == 50) {
             stageAsked = true;
             if (!STAGE.equals("fresh")) {
-                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "deepcharter start " + STAGE);
+                server.getCommands()
+                        .performPrefixedCommand(server.createCommandSourceStack(), "deepcharter start " + STAGE);
             } else {
                 for (Bot bot : bots) {
                     bot.signOn(bots.getFirst().player.getUUID());
@@ -271,8 +292,14 @@ public final class HitchProbe implements ModInitializer {
     }
 
     private static Input keys(String held) {
-        return new Input(held.contains("w"), held.contains("s"), held.contains("a"), held.contains("d"),
-                held.contains("^"), false, held.contains("+"));
+        return new Input(
+                held.contains("w"),
+                held.contains("s"),
+                held.contains("a"),
+                held.contains("d"),
+                held.contains("^"),
+                false,
+                held.contains("+"));
     }
 
     /** A pilot: joins, takes a pod, and goes round the same trip as a crew does, each in a direction of its own. */
@@ -311,16 +338,25 @@ public final class HitchProbe implements ModInitializer {
         Bot(MinecraftServer server, int number) {
             this.server = server;
             this.number = number;
-            GameProfile profile = new GameProfile(UUID.nameUUIDFromBytes(("hitch" + number).getBytes()), "Pilot" + number);
+            GameProfile profile =
+                    new GameProfile(UUID.nameUUIDFromBytes(("hitch" + number).getBytes()), "Pilot" + number);
             CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
             connection = new Connection(PacketFlow.SERVERBOUND);
             channel = new EmbeddedChannel(connection);
             ClientInformation plain = cookie.clientInformation();
-            ClientInformation far = new ClientInformation(plain.language(), 12, plain.chatVisibility(), plain.chatColors(),
-                    plain.modelCustomisation(), plain.mainHand(), plain.textFilteringEnabled(), plain.allowsListing(),
+            ClientInformation far = new ClientInformation(
+                    plain.language(),
+                    12,
+                    plain.chatVisibility(),
+                    plain.chatColors(),
+                    plain.modelCustomisation(),
+                    plain.mainHand(),
+                    plain.textFilteringEnabled(),
+                    plain.allowsListing(),
                     plain.particleStatus());
             player = new ServerPlayer(server, server.overworld(), profile, far);
-            BlockPos home = Colony.anchor(server, ColonyAnchor.CONTINUITY_OFFICE).orElseThrow();
+            BlockPos home =
+                    Colony.anchor(server, ColonyAnchor.CONTINUITY_OFFICE).orElseThrow();
             player.setPos(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
             server.getPlayerList().placeNewPlayer(connection, player, cookie);
             player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
@@ -335,7 +371,8 @@ public final class HitchProbe implements ModInitializer {
             Charters.signOn(server, player.getUUID(), charter.id());
             Charters.approve(server, director, player.getUUID());
             BlockPos bay = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
-            player.teleportTo(server.overworld(), bay.getX() + 8.5, bay.getY() + 1, bay.getZ() + 0.5, Set.of(), 0, 0, true);
+            player.teleportTo(
+                    server.overworld(), bay.getX() + 8.5, bay.getY() + 1, bay.getZ() + 0.5, Set.of(), 0, 0, true);
         }
 
         /** Whether the hangar has issued a pod and, in a later start, the kit is on it and the shaft dug. */
@@ -352,9 +389,13 @@ public final class HitchProbe implements ModInitializer {
             crewWidth = pod.chassis().boreWidth();
             if (stage != null) {
                 // The bigger pods stand in the bay or before its door, unowned but by the charter: one each.
-                List<PodEntity> big = server.overworld().getEntitiesOfClass(PodEntity.class,
-                        pod.getBoundingBox().inflate(48), other -> other.chassis().tierCap() > pod.chassis().tierCap()
-                                && other.hull() > 0);
+                List<PodEntity> big = server.overworld()
+                        .getEntitiesOfClass(
+                                PodEntity.class,
+                                pod.getBoundingBox().inflate(48),
+                                other -> other.chassis().tierCap()
+                                                > pod.chassis().tierCap()
+                                        && other.hull() > 0);
                 big.sort(java.util.Comparator.comparing(PodEntity::getUUID));
                 for (PodEntity other : big) {
                     crewWidth = Math.max(crewWidth, other.chassis().boreWidth());
@@ -392,7 +433,8 @@ public final class HitchProbe implements ModInitializer {
             inPhase++;
             if (!player.isAlive() || pod.isRemoved()) {
                 if (inPhase % 200 == 0) {
-                    System.out.println("[hitch] " + number + " lost its pod or its life in " + phase + " at " + player.position());
+                    System.out.println(
+                            "[hitch] " + number + " lost its pod or its life in " + phase + " at " + player.position());
                 }
                 return;
             }
@@ -404,7 +446,10 @@ public final class HitchProbe implements ModInitializer {
             if (inPhase % 100 == 0) {
                 PodFuel.fillTank(pod);
             }
-            if (!phase.equals("on_foot") && !phase.equals("cave_in") && player.getVehicle() != pod && !phase.equals("join")) {
+            if (!phase.equals("on_foot")
+                    && !phase.equals("cave_in")
+                    && player.getVehicle() != pod
+                    && !phase.equals("join")) {
                 player.teleportTo(server.overworld(), pod.getX(), pod.getY(), pod.getZ(), Set.of(), 0, 0, true);
                 player.startRiding(pod, true, true);
             }
@@ -428,7 +473,10 @@ public final class HitchProbe implements ModInitializer {
                     if (inPhase > 40 + number * 60) {
                         install(ComponentTrack.BRACE, 1);
                         go("town_drive");
-                        put(dig.getX() + 0.5 + SIDES[number][0] * 7, dig.getY() + 1.1, dig.getZ() + 0.5 + SIDES[number][1] * 7);
+                        put(
+                                dig.getX() + 0.5 + SIDES[number][0] * 7,
+                                dig.getY() + 1.1,
+                                dig.getZ() + 0.5 + SIDES[number][1] * 7);
                     }
                 }
                 case "town_drive" -> {
@@ -482,7 +530,11 @@ public final class HitchProbe implements ModInitializer {
                 }
                 case "to_wreck" -> toWreck(stage);
                 case "drill_down" -> {
-                    if (pod.getY() <= target || pod.getY() < CampaignBands.layer(CampaignBands.lastLayer()).minY() + 12) {
+                    if (pod.getY() <= target
+                            || pod.getY()
+                                    < CampaignBands.layer(CampaignBands.lastLayer())
+                                                    .minY()
+                                            + 12) {
                         hold("");
                         if (!tunnelled) {
                             // Once a trip: back here from a step aside, the charges already spent still count.
@@ -528,7 +580,8 @@ public final class HitchProbe implements ModInitializer {
                     if (inPhase == 5) {
                         System.out.println("[hitch] " + number + " charge: "
                                 + PodCharge.set(pod, RepairTuning.DEFAULT, PodCharge.Kind.BLASTING)
-                                        .map(Object::toString).orElse("set"));
+                                        .map(Object::toString)
+                                        .orElse("set"));
                     }
                     if (inPhase > 260) {
                         go("cave_in");
@@ -541,8 +594,8 @@ public final class HitchProbe implements ModInitializer {
                     }
                     if (inPhase == 20) {
                         BlockPos feet = player.blockPosition();
-                        System.out.println("[hitch] " + number + " cave-in over " + CaveIns.looseRoof(server.overworld(), feet).size()
-                                + " loose blocks");
+                        System.out.println("[hitch] " + number + " cave-in over "
+                                + CaveIns.looseRoof(server.overworld(), feet).size() + " loose blocks");
                         CaveIns.shake(server.overworld(), feet);
                     }
                     if (inPhase == 120) {
@@ -556,18 +609,23 @@ public final class HitchProbe implements ModInitializer {
                 case "sell" -> {
                     hold("");
                     if (inPhase == 20) {
-                        BlockPos terminal = Colony.anchor(server, ColonyAnchor.ORE_PROCESSOR).orElseThrow();
+                        BlockPos terminal = Colony.anchor(server, ColonyAnchor.ORE_PROCESSOR)
+                                .orElseThrow();
                         put(terminal.getX() + 4.5, terminal.getY() + 0.5, terminal.getZ() + 0.5 + (number - 1.5) * 3);
                     }
                     if (inPhase == 60) {
-                        BlockPos terminal = Colony.anchor(server, ColonyAnchor.ORE_PROCESSOR).orElseThrow();
+                        BlockPos terminal = Colony.anchor(server, ColonyAnchor.ORE_PROCESSOR)
+                                .orElseThrow();
                         System.out.println("[hitch] " + number + " sells: " + Terminals.open(player, terminal) + " "
                                 + Terminals.act(player, terminal, OreProcessor.SELL_CARGO, new CompoundTag())
                                 + " hold " + pod.cargo().occupied());
                     }
                     if (inPhase > 100) {
                         trip++;
-                        put(dig.getX() + 0.5 + SIDES[number][0] * 7, dig.getY() + 1.1, dig.getZ() + 0.5 + SIDES[number][1] * 7);
+                        put(
+                                dig.getX() + 0.5 + SIDES[number][0] * 7,
+                                dig.getY() + 1.1,
+                                dig.getZ() + 0.5 + SIDES[number][1] * 7);
                         go(trip % 2 == 1 && number < EXPLORERS ? "far_drive" : "town_drive");
                     }
                 }
@@ -578,9 +636,12 @@ public final class HitchProbe implements ModInitializer {
                         put(pod.getX(), 105, pod.getZ());
                     }
                     boolean out = inPhase < 20 * 60;
-                    double left = SIDES[number][0] != 0 ? Math.abs(pod.getX() - dig.getX()) : Math.abs(pod.getZ() - dig.getZ());
+                    double left = SIDES[number][0] != 0
+                            ? Math.abs(pod.getX() - dig.getX())
+                            : Math.abs(pod.getZ() - dig.getZ());
                     if (!out && (left < 10 || inPhase > 20 * 150)) {
-                        System.out.println("[hitch] " + number + " far drive over, " + (int) left + " blocks from the yard");
+                        System.out.println(
+                                "[hitch] " + number + " far drive over, " + (int) left + " blocks from the yard");
                         go("town_drive");
                         break;
                     }
@@ -608,12 +669,13 @@ public final class HitchProbe implements ModInitializer {
                 return Integer.MAX_VALUE / 2;
             }
             return switch (stage.stage()) {
-                case LAYER_2, WRECK_FOUND -> CampaignBands.LAYER_1.minY();
-                case LAYER_3 -> CampaignBands.LAYER_2.minY();
-                case LAYER_4 -> CampaignBands.LAYER_3.minY();
-                case LAYER_5 -> CampaignBands.LAYER_4.minY();
-                case LAYER_4_BOTTOM -> CampaignBands.LAYER_4.minY() + 60;
-            } + 4;
+                        case LAYER_2, WRECK_FOUND -> CampaignBands.LAYER_1.minY();
+                        case LAYER_3 -> CampaignBands.LAYER_2.minY();
+                        case LAYER_4 -> CampaignBands.LAYER_3.minY();
+                        case LAYER_5 -> CampaignBands.LAYER_4.minY();
+                        case LAYER_4_BOTTOM -> CampaignBands.LAYER_4.minY() + 60;
+                    }
+                    + 4;
         }
 
         /** How far a trip goes past the first one's end: a pilot who stays in the crew's shafts never goes further. */
@@ -659,8 +721,9 @@ public final class HitchProbe implements ModInitializer {
             double dx = stops[leg][0] - pod.getX();
             double dz = stops[leg][1] - pod.getZ();
             if (Math.abs(dx) < 1 && Math.abs(dz) < 1 || (stuck > 200)) {
-                System.out.println("[hitch] " + number + " wreck leg " + leg + (stuck > 200 ? " stuck" : " done") + " at " + pod.position()
-                        + ", ahead " + server.overworld().getBlockState(pod.blockPosition().relative(pod.getDirection(), 2)));
+                System.out.println("[hitch] " + number + " wreck leg " + leg + (stuck > 200 ? " stuck" : " done")
+                        + " at " + pod.position() + ", ahead "
+                        + server.overworld().getBlockState(pod.blockPosition().relative(pod.getDirection(), 2)));
                 // The passage is no wider than the bore: the last part of a block, so the pod turns the corner clear.
                 if (stuck <= 200) {
                     put(stops[leg][0], pod.getY(), stops[leg][1]);
@@ -681,8 +744,10 @@ public final class HitchProbe implements ModInitializer {
         private void blocked(String then) {
             if (blasts < 4) {
                 blasts++;
-                boolean set = PodCharge.set(pod, RepairTuning.DEFAULT, PodCharge.Kind.BLASTING).isEmpty();
-                System.out.println("[hitch] " + number + " blocked in " + then + " at " + pod.position() + ", charge set: " + set);
+                boolean set = PodCharge.set(pod, RepairTuning.DEFAULT, PodCharge.Kind.BLASTING)
+                        .isEmpty();
+                System.out.println(
+                        "[hitch] " + number + " blocked in " + then + " at " + pod.position() + ", charge set: " + set);
                 if (set) {
                     afterBlast = then;
                     go("blast");
@@ -695,14 +760,21 @@ public final class HitchProbe implements ModInitializer {
         /** A roof bolt over the player's head, set with the driver as a player sets one. */
         private void bolt() {
             BlockPos roof = player.blockPosition().above(2);
-            while (roof.getY() < player.getY() + 5 && server.overworld().getBlockState(roof).isAir()) {
+            while (roof.getY() < player.getY() + 5
+                    && server.overworld().getBlockState(roof).isAir()) {
                 roof = roof.above();
             }
             player.getInventory().add(new ItemStack(RepairRegistry.item(Consumable.BOLT), 4));
             ItemStack driver = new ItemStack(RepairRegistry.item(Consumable.BOLT_DRIVER));
             player.setItemInHand(InteractionHand.MAIN_HAND, driver);
-            System.out.println("[hitch] " + number + " bolt: " + driver.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
-                    new BlockHitResult(Vec3.atCenterOf(roof).add(0, -0.5, 0), Direction.DOWN, roof, false))).getClass().getSimpleName());
+            System.out.println("[hitch] " + number + " bolt: "
+                    + driver.useOn(new UseOnContext(
+                                    player,
+                                    InteractionHand.MAIN_HAND,
+                                    new BlockHitResult(
+                                            Vec3.atCenterOf(roof).add(0, -0.5, 0), Direction.DOWN, roof, false)))
+                            .getClass()
+                            .getSimpleName());
         }
 
         private void aside() {
@@ -758,12 +830,20 @@ public final class HitchProbe implements ModInitializer {
                     player.connection.handleChunkBatchReceived(new ServerboundChunkBatchReceivedPacket(10f));
                 } else if (out instanceof ClientboundKeepAlivePacket alive) {
                     player.connection.handleKeepAlive(new ServerboundKeepAlivePacket(alive.getId()));
-                } else if (out instanceof ClientboundSystemChatPacket said && said.overlay()
-                        && told.add(said.content().getString()) && told.size() < 60) {
-                    System.out.println("[hitch] " + number + " reads in " + phase + ": " + said.content().getString());
+                } else if (out instanceof ClientboundSystemChatPacket said
+                        && said.overlay()
+                        && told.add(said.content().getString())
+                        && told.size() < 60) {
+                    System.out.println("[hitch] " + number + " reads in " + phase + ": "
+                            + said.content().getString());
                 } else if (out instanceof ClientboundPlayerPositionPacket moved) {
                     player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(
-                            moved.id(), player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
+                            moved.id(),
+                            player.getX(),
+                            player.getY(),
+                            player.getZ(),
+                            player.getYRot(),
+                            player.getXRot()));
                 }
             }
         }
@@ -774,7 +854,8 @@ public final class HitchProbe implements ModInitializer {
             moved = pod != null && at.distanceToSqr(last) > 1e-6 && at.distanceToSqr(last) < 25;
             last = at;
             String label = phase.equals("climb") && at.y > 20 ? "climb_top" : phase;
-            return String.format(Locale.ROOT, "%s,%d,%.2f,%.2f,%.2f,%.3f", label, moved ? 1 : 0, at.x, at.y, at.z, speed.length());
+            return String.format(
+                    Locale.ROOT, "%s,%d,%.2f,%.2f,%.2f,%.3f", label, moved ? 1 : 0, at.x, at.y, at.z, speed.length());
         }
     }
 }
