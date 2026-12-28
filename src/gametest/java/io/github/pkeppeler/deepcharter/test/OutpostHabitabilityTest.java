@@ -172,7 +172,10 @@ public class OutpostHabitabilityTest {
         });
     }
 
-    /** Layer 6 asks more of a hall than any layer above it, and a patched kit holds that: a crew can live there (#2717). */
+    /**
+     * Layer 6 asks more of a hall than any layer above it, and a patched kit holds that: a crew can live there
+     * (#2717).
+     */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aPatchedKitHallHoldsInLayerSix(GameTestHelper helper) {
         Hall hall = SuitScenes.stageHall(helper, 6, 6580, "habitable-layer-six");

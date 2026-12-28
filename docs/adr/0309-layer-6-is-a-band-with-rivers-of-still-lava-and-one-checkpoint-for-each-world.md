@@ -24,6 +24,6 @@ status: accepted
 ## Consequences
 
 - `MagmaBeltTest` looks at every lava block of 36 chunks for a face it could flow from, and for waiting fluid ticks. `DrownedDeepOrderTest` holds that a chunk is the same whichever neighbour was decorated first.
-- The bed's rows reach four under the lava, past the hall's floor, because the lining of the next chunk reads whether a cell is open, and a cell that a river fills is open to a chunk that is decorated first.
+- The bed's rows reach four under the lava, past the hall's floor. The lining runs before the rivers and the hall, and reads the chunks beside its own, where they may be drawn already or not. So it does not read those cells: each of the two features says by the rule it draws with what it makes of a cell (`DrawsAfterLining`), and a crate cave cuts no such cell either. Read in place of asked, 12 blocks of 24 chunks hung on the order, hazards that one order turned to rock and the other left.
 - If the saved chunks cannot be read as a world opens, or the record is a later build's, no hall is drawn in that run and the log says so. Two halls are worse than one that comes at the next start.
 - A chunk made in a run without a settled site stays without its part of the hall. The next start sees that it is there and goes further out.

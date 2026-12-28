@@ -192,13 +192,9 @@ public record CrateCaveFeature(List<Cave> caves, List<ResourceKey<Feature>> clea
     /**
      * Carves one cave round {@code origin} and stands its crates on its floor, if the rock there allows it: its half
      * width gains {@code 0} to {@link #WIDTH_JITTER} blocks along each of x and z, drawn in that order first, and its
-     * centre moves in from the chunk's sides to fit.
+     * centre moves in from the chunk's sides to fit. It cuts nothing of {@code drawn}.
      */
-    public static boolean carve(ChunkAccess chunk, RandomSource random, BlockPos origin, Cave cave, Band band) {
-        return carve(chunk, random, origin, cave, band, List.of());
-    }
-
-    private static boolean carve(
+    public static boolean carve(
             ChunkAccess chunk, RandomSource random, BlockPos origin, Cave cave, Band band, List<Drawn> drawn) {
         ChunkPos chunkPos = chunk.getPos();
         int rx = cave.halfWidth() + random.nextInt(WIDTH_JITTER + 1);

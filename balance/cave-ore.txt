@@ -329,21 +329,21 @@ again cinder_crust ore lawrencium 98
 again cinder_crust ore emerald 32
 again cinder_crust ore ruby 22
 again arteries rows 6800
-again arteries bored 5551
+again arteries bored 5581
 again arteries caves 120
-again arteries flown 25449
-again arteries gas bored 913
+again arteries flown 25147
+again arteries gas bored 939
 again arteries gas taking 1
-again arteries lava bored 614
+again arteries lava bored 612
 again arteries lava taking 173
-again arteries lava blocks bored 1628
+again arteries lava blocks bored 1623
 again arteries lava blocks taking 1568
-again arteries slabs taking 8047
+again arteries slabs taking 8014
 again arteries falls 95
-again arteries fallen 931
-again arteries ore fermium 2955
-again arteries ore mendelevium 1638
-again arteries ore nobelium 734
+again arteries fallen 919
+again arteries ore fermium 2947
+again arteries ore mendelevium 1652
+again arteries ore nobelium 725
 again arteries ore lawrencium 399
 again arteries ore emerald 287
 again arteries ore ruby 104
@@ -693,25 +693,25 @@ once cinder_crust ore lawrencium 236
 once cinder_crust ore emerald 146
 once cinder_crust ore ruby 82
 once arteries rows 27200
-once arteries bored 21780
-once arteries caves 561
-once arteries flown 118908
-once arteries gas bored 3513
-once arteries gas taking 106
-once arteries lava bored 2361
-once arteries lava taking 930
-once arteries lava blocks bored 7682
-once arteries lava blocks taking 6133
-once arteries slabs taking 39173
-once arteries falls 502
-once arteries fallen 4641
-once arteries ore fermium 15391
-once arteries ore mendelevium 7882
-once arteries ore nobelium 3756
-once arteries ore lawrencium 2120
-once arteries ore emerald 960
-once arteries ore ruby 625
-once arteries ore rutherfordium 179
+once arteries bored 21860
+once arteries caves 553
+once arteries flown 115155
+once arteries gas bored 3502
+once arteries gas taking 103
+once arteries lava bored 2516
+once arteries lava taking 777
+once arteries lava blocks bored 7913
+once arteries lava blocks taking 4386
+once arteries slabs taking 37950
+once arteries falls 494
+once arteries fallen 4595
+once arteries ore fermium 14855
+once arteries ore mendelevium 7621
+once arteries ore nobelium 3672
+once arteries ore lawrencium 2045
+once arteries ore emerald 930
+once arteries ore ruby 606
+once arteries ore rutherfordium 181
 once checkpoint rows 26560
 once checkpoint bored 26486
 once checkpoint caves 14

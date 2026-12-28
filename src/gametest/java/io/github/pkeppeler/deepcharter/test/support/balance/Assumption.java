@@ -85,7 +85,8 @@ public enum Assumption {
      */
     BAY_WAITS_FROM(5, "lowest tier of the cargo bay that a pilot buys only once the engine is of that tier too"),
     /**
-     * Friends who share an account finish the pod that holds them all up. A pod that is ready for the next layer gets no
+     * Friends who share an account finish the pod that holds them all up. A pod that is ready for the next layer gets
+     * no
      * more while a crewmate is short of something for it, and a crewmate who is short does not wait for the first pilot
      * to land when the account holds enough for both. With 0 the ready ones buy on, and nobody buys what the first
      * pilot has not.

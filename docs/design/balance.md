@@ -18,7 +18,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
 
    | In the middle of | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Layer 5 | Layer 6 |
    |---|---|---|---|---|---|---|
-   | Giving up a wreck (9 to 18) | 11.3 min | 13.3 | 11.8 | 11.8 | 11.8 | 14.6 |
+   | Giving up a wreck (9 to 18) | 11.3 min | 13.3 | 11.8 | 11.8 | 11.8 | 14.8 |
    | Towing one home and restoring it (0.5 to 3) | 1.1 | 1.3 | 1.2 | 1.2 | 1.2 | 1.5 |
    | Its main parts bought again, reported only | 35 | 27 | 26 | 21.5 | 25.5 | 31 |
 

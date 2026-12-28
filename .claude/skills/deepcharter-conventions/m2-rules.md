@@ -28,6 +28,7 @@
 - **Anything that carves a hollow in a layer, including a generated structure, seals its shell (fluids and gas pockets) before carving.** See `RoomSeal` and `StructurePlan.seal`.
 - Anything that predicts world content from the seed checks every path that removes or withholds that content (`ShrineWreck.takeBack`).
 - **Anything that places blocks in a chunk a player may still be sent (a structure drawn on `CHUNK_LOAD`, a pocket carved as a player crosses) calls `LightSync.holdSendUntilLit` after the last block.** Otherwise the client keeps the old light, because vanilla drops the light update of a chunk that is not ticking. Blocks placed in an already-sent, non-ticking chunk still lose their light packet.
+- A feature that turns air into rock, or rock into air, after a lining has run in its step is something the lining computes (`DrawsAfterLining`), never reads, in a neighbour chunk (#2717).
 - A setBlock that must not wake neighbours (water, redstone) passes `UPDATE_KNOWN_SHAPE`; `UPDATE_CLIENTS` alone still runs the neighbours' `updateShape`, and a water source beside air that it reaches flows (#2163, `PodLights`).
 - `canSurvive` false does not mean that vanilla would remove the block: that takes a shape update, a scheduled tick or `neighborChanged` (rails, diodes, redstone wire) (`VisitBreaks`).
 - **A terminal action that spends does everything that can throw or refuse before the spend.**

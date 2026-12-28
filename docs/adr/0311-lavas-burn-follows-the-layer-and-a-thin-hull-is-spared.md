@@ -39,7 +39,7 @@ Lava alone kept nobody in layer 5. In the balance model a pod that was ready for
 | and hot, by the radiator's usual share, 160 a slab | 410 | 17.0 |
 | and hot, by its own table | 410 | 14.6 |
 | the same, hard only for a drill under tier 4 | 410 | 14.6 |
-| **and radiator 5 at $145,000** | **420, 65 after layer 5** | **14.6** |
+| **and radiator 5 at $145,000** | **420, 65 after layer 5** | **14.8** |
 
 So the drill no longer decides when a pod is ready: hull 5 and radiator 5 do. A price moves that a dive at a time: at $130,000 it is still 410. A hotter table did not move it, and made the last cargo bay worth less than the 5% each upgrade has to be.
 

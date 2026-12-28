@@ -17,7 +17,10 @@ import net.minecraft.sounds.SoundSource;
  * at the full rate. It soaks lava, and from tier 3 a share of a gas blast too.
  */
 public final class PodHeatShield {
-    /** What is left of the brick now burning, 0 to 1, for each shielded pod, server side. A pod with no entry is on a fresh brick. */
+    /**
+     * What is left of the brick now burning, 0 to 1, for each shielded pod, server side. A pod with no entry is on a
+     * fresh brick.
+     */
     private static final Map<PodEntity, Float> SOAK = new WeakHashMap<>();
 
     private PodHeatShield() {}

@@ -367,7 +367,8 @@ public final class ProgressionModel {
 
     /**
      * The climb of a charter of {@code crew} pilots, a pod each. (A) A crew fits out one pod first: the others buy only
-     * what the first pilot has already, but for a pod that is short of the next layer ({@link Assumption#READY_SHARES}).
+     * what the first pilot has already, but for a pod that is short of the next layer ({@link
+     * Assumption#READY_SHARES}).
      */
     public static Climb climb(int crew, Pilot pilot, Shopper shopper) {
         return climb(crew, pilot, shopper, WhatIf.AS_IT_IS);

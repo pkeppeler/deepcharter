@@ -52,7 +52,8 @@ import org.slf4j.LoggerFactory;
  * set it: a test that did so passed over geodes that hung on it. Here the test decorates the chunks itself, a block of
  * them that {@code campaign_full} and {@code campaign_sample} have made as far as their rock, first to last in one and
  * last to first in the other, and compares every block of every layer.
- * Run red: a lining that saw a neighbour's geode, 3 blocks here, and one that took a neighbour's spire for rock, 29; and
+ * Run red: a lining that saw a neighbour's geode, 3 blocks here, and one that took a neighbour's spire for rock, 29;
+ * and
  * at {@link #RIVERS} one that saw the bed of a neighbour's river in place of the cave it was (#2717).
  */
 public class DrownedDeepOrderTest {
@@ -291,8 +292,7 @@ public class DrownedDeepOrderTest {
                     if (chunks.containsKey(at)) {
                         continue;
                     }
-                    // sync-load: a chunk as it is before decoration, in the sync-chunk-load batch the test has to
-                    // itself
+                    // sync-load: a chunk as it is before decoration, in a batch that each test has to itself
                     ChunkAccess chunk =
                             Objects.requireNonNull(level.getChunk(at.x(), at.z(), ChunkStatus.TERRAIN, true));
                     chunks.put(at, chunk);

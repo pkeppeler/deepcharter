@@ -37,7 +37,8 @@ import net.minecraft.world.level.levelgen.feature.Feature;
  *
  * <p>Open is air, growth or flood water ({@link #OPEN}), never a block the zone fill or the noise placed, so a chunk
  * decides the same whatever its neighbours have already grown or flooded: a stalk a neighbour grew into a cave still
- * leaves the cave open. What a later feature closes or cuts there it is told ({@code before}). A chunk changes only its own blocks and reads its neighbours' across its sides.
+ * leaves the cave open. What a later feature closes or cuts there it is told ({@code before}). A chunk changes only
+ * its own blocks and reads its neighbours' across its sides.
  *
  * <p>A lining that is the rock itself only seals: layer 4 (#2162) keeps its siltstone plain and uses the lining to turn
  * lava near its flooded caverns to rock, so no lava lights the water.
