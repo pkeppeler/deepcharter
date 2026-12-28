@@ -23,15 +23,16 @@ The first version left them out: no stall had failed one in 14 full runs. Then `
 - **Covered:** every job that takes the compile job's output: the server shards, `build-checks`, `build-style`, `build-health` and the gate checks (`tool-tests-gates`). `ci-stalls` decides for all of them at once, and each has a second-try job with its steps, its name and one YAML anchor. A test fails when a job that downloads the output is not covered.
 - **Not covered:** the `tool-tests-part` jobs. They download no build, none has stalled, and a part is budgeted at 155 s of its 300 (`gradle/ci-budget.txt`), so it takes a longer stall to end one. A part that failed also means no second try for the others: the run is red anyway.
 - **The end of the log is GitHub's.** These jobs have no deadline of their own. A job cancelled at its limit logs only `The operation was canceled.`, as any cancelled job does, so the rule also asks that the job had lasted its five minutes by then. The set-up is the time from the job's start to the step that runs Gradle.
-- **The same line, 90 s.** In 20 full runs the server shards' set-up took p50 24 s and p99 70, and the other jobs' at most 81. A job past the line gets a second try only if it also ran out of time.
-- **The gate checks may be silent for 120 s**, the others for 60: one Gradle run keeps its output to itself, for 74 s in a usual run. A hang there that the first try hides runs into the limit again in the second.
+- **The same line, 90 s.** In the 36 full attempts of 12-27 and 12-28 (`gradle/ci-budget.txt` has the runs), 1018 server shards' set-up took p50 24 s and p99 70, and the 216 other jobs' p50 27 and p99 79. Five green or red jobs took 100 to 146 s and still ended in time; a job past the line gets a second try only if it also ran out of time.
+- **What the line lets through:** a shard that is somewhat too heavy, after a set-up of 90 to about 125 s, gets a second try as well, though a usual shard would have fitted. That hides no failed test: the second try must pass whole. The weights still catch such a shard, as for the client's first wave.
+- **How long a job may be silent** before it counts as hung differs: 60 s for a server shard, 90 for the checks jobs and 180 for the gate checks, whose one Gradle run keeps its output to itself. The longest silences of green jobs were 49 s (`build-style`) and 133 s (`tool-tests-gates 18`). A limit that is too short costs more than one job its second try, because one red job ends it for all. A hang that the first try hides runs into the limit again in the second.
 - **At most `ci-again-jobs`** of them run again, one wave of server shards.
 - **A deadline inside the job was the other way**, as the client action has. It would take seconds from every shard for the message, and the cancelled log already says enough.
 
 ## Consequences
 
 - The merge gate leaves `client-gametest-stalls` and `ci-stalls` themselves out: a red one would outlive a green re-run of the whole run, which skips it. A stall costs about 30 s for the decision and one more job, up to five minutes; the limit of each job bounds it at ten.
-- `build` and `tool-tests` wait for `ci-stalls`, so each reports when the slower of the two suites is done. The run itself ends no later.
+- `build` and `tool-tests` wait for `ci-stalls`, so each reports when the slower of the two suites is done. The run itself ends later only by the seconds of two aggregates that start after the last shard, about 7 s each.
 - GitHub shows the workflow run as failed or cancelled after a stall, even when its aggregate passed. Read `tools/merge-pr.sh --check <n>`, as for every other verdict.
 - A change to a message of the client action or of the test log that the rule reads, or to the step that runs a job's Gradle, fails `tools/tests/test_ci_stalled.py`.
 
