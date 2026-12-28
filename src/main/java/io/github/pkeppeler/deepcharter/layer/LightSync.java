@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -386,7 +387,7 @@ public final class LightSync {
             watch.nextCheck = now + NET_INTERVAL_TICKS;
             watch.keepOpen(now);
         }
-        ClientboundLightUpdatePacket light = null;
+        Printed<ClientboundLightUpdatePacket> light = null;
         for (ServerPlayer player : key.level.players()) {
             if (!player.getChunkTrackingView().contains(key.chunk)) {
                 continue;
@@ -403,11 +404,48 @@ public final class LightSync {
                 // Every section of both layers: which sections the neighbour's light changed is not known here, and a
                 // ticking chunk that vanilla also updates gets a duplicate, which does no harm.
                 if (light == null) {
-                    light = new ClientboundLightUpdatePacket(key.chunk, key.level.getLightEngine(), null, null);
+                    light = lightPacket(key.level, key.chunk);
                 }
                 sendLight(player, light);
             }
         }
+    }
+
+    /**
+     * A packet that carries a chunk's light, with the print of that light taken before the packet was built: the light
+     * thread publishes at any moment, and a print newer than the packet would leave the player its old light for good
+     * (#2700). A print older than the packet costs at most one more light packet, save when the light changes back
+     * before the next comparison, which then sends none. Code outside {@link LightSync} can make one only with
+     * {@link #printed}, which reads the print before it runs the supplier, so the supplier must build the packet.
+     * Inside this class nothing stops another way: {@link #seamSent} and {@code sendLight} must take the print from
+     * here, and the tests guard them.
+     */
+    public static final class Printed<T> {
+        private final T packet;
+        private final int print;
+
+        private Printed(T packet, int print) {
+            this.packet = packet;
+            this.print = print;
+        }
+
+        public T packet() {
+            return packet;
+        }
+
+        int print() {
+            return print;
+        }
+    }
+
+    /** Takes the print of the chunk's light, then builds the packet with {@code build}. */
+    static <T> Printed<T> printed(ServerLevel level, ChunkPos chunk, Supplier<T> build) {
+        int print = lightPrint(level, chunk);
+        return new Printed<>(build.get(), print);
+    }
+
+    private static Printed<ClientboundLightUpdatePacket> lightPacket(ServerLevel level, ChunkPos chunk) {
+        return printed(level, chunk, () -> new ClientboundLightUpdatePacket(chunk, level.getLightEngine(), null, null));
     }
 
     /**
@@ -416,7 +454,7 @@ public final class LightSync {
      */
     // light-stops: the print only picks who is sent a light packet again; nothing the server answers or places
     // turns on it, so no caller depends on the light it reads
-    static int lightPrint(ServerLevel level, ChunkPos chunk) {
+    private static int lightPrint(ServerLevel level, ChunkPos chunk) {
         LevelLightEngine engine = level.getLightEngine();
         int print = 1;
         for (LightLayer layer : LightLayer.values()) {
@@ -445,12 +483,12 @@ public final class LightSync {
 
     /**
      * Called when {@code player} is sent the chunk of {@code level} as a seam chunk, ahead of its swap into {@code
-     * level} (#1229): it holds the light published now, and the watch compares it later like any other.
+     * level} (#1229): it holds the light {@code sent} was printed with, and the watch compares it later like any other.
      */
-    public static void seamSent(ServerPlayer player, ServerLevel level, ChunkPos chunk) {
+    static void seamSent(ServerPlayer player, ServerLevel level, ChunkPos chunk, Printed<?> sent) {
         NetWatch watch = sentWatch(new Key(level, chunk));
         if (watch != null) {
-            watch.held.put(player.getUUID(), lightPrint(level, chunk));
+            watch.held.put(player.getUUID(), sent.print());
             watch.keepOpen(level.getServer().getTickCount());
         }
     }
@@ -474,7 +512,7 @@ public final class LightSync {
         return true;
     }
 
-    /** Called when a chunk packet is about to be built for a player: the player will hold the light published now. */
+    /** Called when a chunk packet is about to be built for a player, so the print is taken before the packet. */
     public static void chunkSent(ServerPlayer player, LevelChunk chunk) {
         Key key = new Key(player.level(), chunk.getPos());
         RingOffer offer = OFFERS.get(key);
@@ -572,15 +610,15 @@ public final class LightSync {
             if (watch.held.isEmpty()) {
                 continue;
             }
-            int print = lightPrint(key.level, key.chunk);
-            ClientboundLightUpdatePacket light = null;
+            int published = lightPrint(key.level, key.chunk);
+            Printed<ClientboundLightUpdatePacket> light = null;
             for (ServerPlayer player : key.level.players()) {
                 Integer sentPrint = watch.held.get(player.getUUID());
                 if (sentPrint != null
-                        && sentPrint != print
+                        && sentPrint != published
                         && !player.connection.chunkSender.isPending(key.chunk.pack())) {
                     if (light == null) {
-                        light = new ClientboundLightUpdatePacket(key.chunk, key.level.getLightEngine(), null, null);
+                        light = lightPacket(key.level, key.chunk);
                     }
                     sendLight(player, light);
                 }
@@ -642,12 +680,13 @@ public final class LightSync {
         return new Settling(own, CompletableFuture.allOf(withOwn), now);
     }
 
-    private static void sendLight(ServerPlayer player, ClientboundLightUpdatePacket light) {
+    private static void sendLight(ServerPlayer player, Printed<ClientboundLightUpdatePacket> sent) {
+        ClientboundLightUpdatePacket light = sent.packet();
         player.connection.send(light);
         ChunkPos chunk = new ChunkPos(light.x(), light.z());
         NetWatch watch = NET.get(new Key(player.level(), chunk));
         if (watch != null) {
-            watch.held.put(player.getUUID(), lightPrint(player.level(), chunk));
+            watch.held.put(player.getUUID(), sent.print());
         }
     }
 }

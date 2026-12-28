@@ -8,6 +8,7 @@ import static io.github.pkeppeler.deepcharter.test.support.SeamSite.hold;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.BreachPayload;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.SeamAcceptPayload;
 import io.github.pkeppeler.deepcharter.layer.SeamChunkPayload;
 import io.github.pkeppeler.deepcharter.layer.SeamDiscardPayload;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.SeamSite.Run;
+import io.github.pkeppeler.deepcharter.test.support.SwapLightOrder;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoSeatPods;
@@ -58,6 +60,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -492,16 +495,27 @@ public class SeamSwapTest {
             Consumer<Run> beforeDrop,
             Predicate<Crossed> verify) {
         podCrossingAt(
-                helper, index, name, clients, beforeDrop, run -> run.site().x(), verify);
+                helper,
+                index,
+                name,
+                clients,
+                beforeDrop,
+                run -> true,
+                run -> run.site().x(),
+                verify);
     }
 
-    /** As above, with the pod dropped across the floor at the X that {@code dropX} gives, not over where it was held. */
+    /**
+     * As above, with the pod held over the floor after {@code beforeDrop} until {@code dropWhen} is true, then dropped
+     * across it at the X that {@code dropX} gives.
+     */
     private static void podCrossingAt(
             GameTestHelper helper,
             int index,
             String name,
             List<Client> clients,
             Consumer<Run> beforeDrop,
+            Predicate<Run> dropWhen,
             ToDoubleFunction<Run> dropX,
             Predicate<Crossed> verify) {
         Run run = Run.of(helper, index);
@@ -560,6 +574,10 @@ public class SeamSwapTest {
                         return;
                     }
                     if (phase[0] == 1) {
+                        if (!dropWhen.test(run)) {
+                            hold(run.site(), pod, HOLD_HEIGHT);
+                            return;
+                        }
                         pod.setPos(
                                 dropX.applyAsDouble(run),
                                 run.site().floorY() - 1,
@@ -1010,15 +1028,75 @@ public class SeamSwapTest {
     }
 
     /**
-     * The carve takes a glowstone out of the pocket. The chunk sent ahead of the swap still has its light, as the light
-     * engine has not run yet, so the rider is sent a light packet once it has.
+     * The carve takes a glowstone out of the pocket, and the light engine publishes that only after the chunk is sent:
+     * the rider's copy has the glowstone's light, so it is sent a light packet that darkens the pocket.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aCarvedSwapSendsThePocketsLightOnceItSettles(GameTestHelper helper) {
-        podCrossingUntil(
+        carvedLamp(helper, FIRST_INDEX + 21, "seam-swap-light", SwapLightOrder.Order.AFTER_THE_SEND, 15, List.of(0));
+    }
+
+    /**
+     * The light engine publishes between the carved chunk's packet and the server's record of it (#2700): the rider
+     * still has the glowstone's light, so the record must not be of the dark light, or no packet ever follows.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void lightPublishedBetweenAChunkPacketAndItsRecordReachesTheRider(GameTestHelper helper) {
+        carvedLamp(
                 helper,
-                FIRST_INDEX + 21,
-                "seam-swap-light",
+                FIRST_INDEX + 22,
+                "seam-swap-light-between",
+                SwapLightOrder.Order.BETWEEN_PACKET_AND_RECORD,
+                15,
+                List.of(0));
+    }
+
+    /**
+     * The light engine publishes between the print and the packet: the rider is dark already, but recorded by the older
+     * print, so it is sent the same light once more, and then nothing.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPacketNewerThanItsPrintIsSentAgainOnce(GameTestHelper helper) {
+        carvedLamp(
+                helper,
+                FIRST_INDEX + 23,
+                "seam-swap-light-newer",
+                SwapLightOrder.Order.BETWEEN_PRINT_AND_PACKET,
+                0,
+                List.of(0));
+    }
+
+    /**
+     * The light changes again between the build of a light packet and the record of it (#2700): the next comparison
+     * sends the rider the new light.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void lightPublishedBetweenALightPacketAndItsRecordReachesTheRider(GameTestHelper helper) {
+        carvedLamp(
+                helper,
+                FIRST_INDEX + 24,
+                "seam-swap-light-again",
+                SwapLightOrder.Order.LAMP_BACK_UNDER_THE_LIGHT_PACKET,
+                15,
+                List.of(0, 15));
+    }
+
+    /**
+     * A swap whose carve takes a glowstone, lit before the drop, out of the pocket, with the light published as {@code
+     * order} says. {@code sentAhead} is the light at the lamp in the chunk sent ahead of the swap, and {@code after} is
+     * the light there in each light packet of that chunk after the swap, once the server has stopped comparing it.
+     */
+    private static void carvedLamp(
+            GameTestHelper helper,
+            int index,
+            String name,
+            SwapLightOrder.Order order,
+            int sentAhead,
+            List<Integer> after) {
+        podCrossingAt(
+                helper,
+                index,
+                name,
                 List.of(Client.ACCEPTS),
                 run -> {
                     fillArrival(run, 3, Blocks.STONE.defaultBlockState());
@@ -1028,45 +1106,68 @@ public class SeamSwapTest {
                             glowstone(run),
                             Blocks.GLOWSTONE.defaultBlockState(),
                             Block.UPDATE_ALL);
+                    SwapLightOrder.set(helper, run.site().two(), glowstone(run), order);
                 },
+                run -> {
+                    ServerLevel two = run.site().two();
+                    // light-wait-ok: polled under run.deadline() below, which every caller waits in
+                    int light = two.getBrightness(LightLayer.BLOCK, glowstone(run));
+                    run.deadline()
+                            .await(helper, two, light == 15, () -> "the glowstone's light is not published: " + light);
+                    return light == 15;
+                },
+                run -> run.site().x(),
                 crossed -> {
                     ServerLevel two = crossed.run().site().two();
                     BlockPos lamp = glowstone(crossed.run());
                     ChunkPos arrival = crossed.run().site().centre();
                     List<Object> sequence = crossed.riders().get(0).sequence();
                     int swapAt = firstAfter(sequence, -1, packet -> packet instanceof SeamSwapPayload);
-                    Integer sentAhead = null;
+                    expect(helper, swapAt >= 0, "the crossing was not a swap, so no chunk was sent ahead");
+                    Integer ahead = null;
                     for (Object packet : sequence.subList(0, swapAt)) {
                         if (packet instanceof SeamChunkPayload chunk
                                 && chunk.chunk().x() == arrival.x()
                                 && chunk.chunk().z() == arrival.z()) {
-                            sentAhead = blockLight(chunk.chunk().lightData(), two, lamp);
+                            ahead = blockLight(chunk.chunk().lightData(), two, lamp);
                         }
                     }
                     expect(
                             helper,
-                            Integer.valueOf(15).equals(sentAhead),
-                            "the chunk sent ahead must still have the glowstone's light, or this proves nothing: %s",
+                            Integer.valueOf(sentAhead).equals(ahead),
+                            "the chunk sent ahead has the light %s at the lamp, not %d",
+                            ahead,
                             sentAhead);
-                    Integer settled = null;
+                    List<Integer> updates = new ArrayList<>();
                     for (Object packet : sequence.subList(swapAt, sequence.size())) {
                         if (packet instanceof ClientboundLightUpdatePacket light
                                 && light.x() == arrival.x()
                                 && light.z() == arrival.z()) {
                             Integer carried = blockLight(light.lightData(), two, lamp);
-                            settled = carried == null ? settled : carried;
+                            if (carried != null) {
+                                updates.add(carried);
+                            }
                         }
                     }
-                    Integer last = settled;
-                    boolean arrived = Integer.valueOf(0).equals(last);
+                    // The server compares for a window after the carve: only after it can a count of packets be final.
+                    boolean done = updates.size() >= after.size() && !LightSync.watching(two, arrival);
                     crossed.run()
                             .deadline()
                             .await(
                                     helper,
                                     two,
-                                    arrived,
-                                    () -> "the rider was sent no light update that darkens the pocket, last: " + last);
-                    return arrived;
+                                    done,
+                                    () -> "the rider was sent the light " + updates + " at the lamp, not " + after);
+                    if (done) {
+                        expect(helper, SwapLightOrder.happened(lamp), "the light was not published as ordered");
+                        expect(
+                                helper,
+                                updates.equals(after),
+                                "the rider was sent the light %s at the lamp, not %s",
+                                updates,
+                                after);
+                    }
+                    return done;
                 });
     }
 
@@ -1130,6 +1231,7 @@ public class SeamSwapTest {
                             edgeX(run, edge), arrivalY(run), run.site().z());
                     run.site().two().setBlock(chest, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
                 },
+                run -> true,
                 run -> edgeX(run, edge),
                 crossed -> {
                     expect(

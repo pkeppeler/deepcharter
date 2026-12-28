@@ -51,6 +51,8 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIn("    steps: &shard-steps\n", first)
         self.assertRegex(again, r"(?m)^    steps: \*shard-steps$")
         self.assertIn("shard: ${{ fromJSON(needs.client-stalls.outputs.again) }}", again)
+        self.assertIn("again: ${{ steps.stalled.outputs.client-gametest-shard }}\n", stalls)
+        self.assertIn('tools/ci_stalled.py client "$COUNT"', stalls)
         self.assertIn("    permissions:\n      contents: read\n      actions: read\n", again)
         self.assertIn("    needs: [changes, client-stalls]\n", again)
         self.assertIn("if: ${{ !cancelled() && needs.client-stalls.outputs.again != '' }}", again)
@@ -114,7 +116,9 @@ class ClientShardWorkflowTest(unittest.TestCase):
         script = self.verdict_script()
         results = ("success", "skipped", "failure", "cancelled")
         # The second try of stalled shards (#2670): nothing stalled and no try, or shard 2 stalled and its try's result.
-        tries = (("", "skipped"), ("2", "success"), ("2", "failure"), ("2", "cancelled"), ("2", "skipped"), ("", "success"))
+        tries = (("", "skipped"), ("client-gametest-shard 2", "success"),
+                 ("client-gametest-shard 2", "failure"), ("client-gametest-shard 2", "cancelled"),
+                 ("client-gametest-shard 2", "skipped"), ("", "success"))
         for count, needs, warm, compile_result, gate, shards, (stalled, again) in itertools.product(
                 ("0", "3"), ("true", "false"), ("true", "false"), results, results, results, tries):
             env = {"COUNT": count, "NEEDS_COMPILE": needs, "WARM": warm, "COMPILE": compile_result, "GATE": gate, "SHARDS": shards,
@@ -123,14 +127,14 @@ class ClientShardWorkflowTest(unittest.TestCase):
             # plan needed (client-compile, or a cold cache) must have run.
             compile_ok = compile_result == "success" or compile_result == "skipped" and needs == "false" and warm == "true"
             gate_ok = gate in ("success", "skipped")
-            shards_ok = shards == "success" or stalled == "2" and again == "success"
+            shards_ok = shards == "success" or stalled != "" and again == "success"
             want_pass = count == "0" or compile_ok and gate_ok and shards_ok
             with self.subTest(**env):
                 done = subprocess.run(["bash", "-c", script], env={**os.environ, **env}, capture_output=True, text=True, check=False)
                 self.assertEqual(want_pass, done.returncode == 0, done.stdout + done.stderr)
                 if want_pass:
                     named = count != "0" and shards != "success"
-                    self.assertEqual(named, "held up the set-up of client shard 2;" in done.stdout, "a pass at the second try names the shard")
+                    self.assertEqual(named, "held up the set-up of client-gametest-shard 2;" in done.stdout, "a pass at the second try names the shard")
                     continue
                 # Each cause has its own message, the earliest job's first: a failed compile also fails the gate and skips the shards.
                 if compile_result == "skipped" and not compile_ok:
