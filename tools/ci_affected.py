@@ -89,7 +89,7 @@ _TEST_MOD = "src/gametest/fabric.mod.template.json"
 # changes only these runs no Gradle job. A tool the build's gates run (a Java gate, a gate check) is read by Gradle after all.
 _DENY = re.compile(r"^(docs/|tools/|\.github/|\.claude/|\.githooks/|prompts/|\.papercuts\.jsonl$|(README|CONTEXT)\.md$)")
 # What a Gradle task or a gate check runs under tools/ (test_ci_affected.py derives the list from what they import and name).
-_GRADLE_TOOL = re.compile(r"^tools/(py$|ci_shards\.py$|record-evidence\.sh$|lib/|[^/]*\.java$|tests/(gate_|[^/]*_gate_check\.py))")
+_GRADLE_TOOL = re.compile(r"^tools/(py$|ci_shards\.py$|record-evidence\.sh$|lib/|(hitch/)?[^/]*\.java$|tests/(gate_|[^/]*_gate_check\.py))")
 _ASSETS = re.compile(r"^src/(main|client)/resources/assets/[^/]+/(.+)$")
 _LANG = re.compile(r"^src/lang/[a-z_]+/[\w-]+\.json$")
 # Java compile inputs of the source sets a client shard compiles: a change here misses the Gradle build cache in each shard that compiles

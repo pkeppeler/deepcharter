@@ -414,6 +414,5 @@ val compileHitchProbe = tasks.register<JavaCompile>("compileHitchProbe") {
 	source("tools/hitch/HitchProbe.java")
 	classpath = sourceSets.main.get().output + sourceSets.main.get().compileClasspath
 	destinationDirectory = layout.buildDirectory.dir("hitch-probe")
-	options.errorprone.enabled = false
 }
 tasks.check { dependsOn(compileHitchProbe) }

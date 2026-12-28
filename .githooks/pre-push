@@ -17,7 +17,7 @@ fi
 # git feeds one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
 # Run the checks unless every ref is a branch delete or targets pr-media. The Gradle-backed steps (compile, checkstyle, gate fixture
 # checks, minutes on a cold daemon) also run unless every checked ref changes nothing Gradle reads. CI runs everything either way.
-gradle_inputs='^(src/|gradle/|config/|gradlew|gradle\.properties$|[^/]*\.lockfile$|([^/]*/)*[^/]*\.gradle\.kts$|tools/[^/]*\.java$|tools/tests/(gate_checks|gate_batch|[a-z_]*_gate_check)\.py$)'
+gradle_inputs='^(src/|gradle/|config/|gradlew|gradle\.properties$|[^/]*\.lockfile$|([^/]*/)*[^/]*\.gradle\.kts$|tools/(hitch/)?[^/]*\.java$|tools/tests/(gate_checks|gate_batch|[a-z_]*_gate_check)\.py$)'
 range_files() { # <local sha> <remote sha>: the paths the pushed range changes; fails when its base is unknown
   local base
   if [[ $2 =~ ^0+$ ]]; then
