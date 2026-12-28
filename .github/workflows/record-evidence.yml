@@ -36,11 +36,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # git never gives up a transfer that stands still by itself (#2746): under 1000 bytes a second for 20 s, it does.
-  GIT_HTTP_LOW_SPEED_LIMIT: 1000
-  GIT_HTTP_LOW_SPEED_TIME: 20
-
 jobs:
   # Compiles once for the capture job (.github/actions/upload-compiled), which would otherwise spend its five minutes compiling.
   compile:
@@ -55,10 +50,14 @@ jobs:
       base: ${{ steps.merge.outputs.base }}
       behind: ${{ steps.merge.outputs.behind }}
     steps:
+      # git never gives up a transfer that stands still by itself; under 1000 bytes a second for 20 s, it does (#2746).
       # The workflow's own commit, which on the `record` label is the PR's merge commit and on a dispatch is the branch
       # dispatched on. Not the merge ref: while a PR conflicts with main that is an old version (#2490), which may predate
       # the script that says so.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: &git-limit
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 20
         with:
           persist-credentials: false
       - name: Pick the merge commit
@@ -68,6 +67,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
         run: tools/record-merge-ref.sh "$PR_NUMBER"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: *git-limit
         with:
           ref: ${{ steps.merge.outputs.sha }}
           persist-credentials: false
@@ -111,6 +111,7 @@ jobs:
       # Build what will merge (the merge ref, as CI does), not the PR head: a stale base would
       # test old code. The commit compile picked, not the ref, which moves.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: *git-limit
         with:
           ref: ${{ needs.compile.outputs.sha }}
           persist-credentials: false
@@ -210,6 +211,7 @@ jobs:
       # The write token is not left in .git/config (#1283): only the pr-media.sh call below gets it,
       # through process-scoped git config, so no other step or action can read it from disk.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: *git-limit
         with:
           ref: ${{ needs.compile.outputs.sha }}
           persist-credentials: false

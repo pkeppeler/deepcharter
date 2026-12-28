@@ -1,7 +1,7 @@
 """A hung checkout is given up and tried again, in every workflow a merge waits for (#2746): those a PR starts, since the merge tools
 wait for every run of a head.
 
-Two things do it. The workflow sets git's low-speed limit, without which git waits on a transfer that stands still until the job dies.
+Two things do it. The checkout step sets git's low-speed limit, without which git waits on a transfer that stands still until the job dies.
 actions/checkout then tries its own fetch again, but not the request `git checkout` makes for the file contents of a `filter: blob:none`
 (or `sparse-checkout`, which implies it) clone, so such a step has a second one that runs when it failed. The last test shows git's part
 against a server that stands still. The standard library only: no YAML parser, so a step starts at `      - ` and aliases are expanded
@@ -31,26 +31,30 @@ def pr_workflows(root: Path) -> list[Path]:
     return [path for path in found if re.search(r"(?m)^  pull_request:", path.read_text())]
 
 
-def workflow_env(text: str) -> dict[str, str]:
-    block = re.search(r"(?m)^env:\n((?:  .*\n|\n)*)", text)
-    return dict(re.findall(r"(?m)^  (\w+):[ \t]*([^\s#]+)", block[1])) if block else {}
+def expand_env(text: str) -> str:
+    """Comments left out, and `env: *name` replaced by the mapping it names."""
+    text = "".join(line for line in text.splitlines(keepends=True) if not line.lstrip().startswith("#"))
+    anchored = dict(re.findall(r"(?m)^        env: &([\w-]+)\n((?:          .*\n)+)", text))
+    text = re.sub(r"(?m)^(        env:) &[\w-]+$", r"\1", text)
+    return re.sub(r"(?m)^        env: \*([\w-]+)\n", lambda found: f"        env:\n{anchored[found[1]]}", text)
 
 
-def env_problems(text: str) -> list[str]:
-    env = workflow_env(text)
-    found = [f"the workflow's env has no {name} above 0" for name in (LIMIT, TIME) if not env.get(name, "0").isdigit() or not int(env.get(name, "0"))]
+def step_env(step: str) -> dict[str, str]:
+    block = re.search(r"(?m)^(?: {8})?env:\n((?: {10}.*\n)*)", step)
+    return dict(re.findall(r"(?m)^ +(\w+):[ \t]*([^\s#]+)", block[1])) if block else {}
+
+
+def env_problems(step: str) -> list[str]:
+    env = step_env(step)
+    found = [f"its env has no {name} above 0" for name in (LIMIT, TIME) if not env.get(name, "0").isdigit() or not int(env.get(name, "0"))]
     if not found and int(env[TIME]) > MOST_SECONDS:
         found.append(f"{TIME} is {env[TIME]}, over {MOST_SECONDS} s")
-    for name in (LIMIT, TIME):
-        if len(re.findall(rf"(?m)^\s*{name}:", text)) > 1:
-            found.append(f"{name} is set more than once: a job or a step may not override it")
     return found
 
 
 def job_steps(text: str) -> dict[str, list[str]]:
-    """Each job's steps, comments left out and `- *name` and `steps: *name` replaced by what they name."""
-    text = "".join(line for line in text.splitlines(keepends=True) if not line.lstrip().startswith("#"))
-    jobs = re.split(r"(?m)^jobs:\n", text)[1]
+    """Each job's steps, comments left out and `- *name`, `steps: *name` and `env: *name` replaced by what they name."""
+    jobs = re.split(r"(?m)^jobs:\n", expand_env(text))[1]
     anchors: dict[str, str] = {}
     lists: dict[str, list[str]] = {}
     found = {}
@@ -113,8 +117,10 @@ def violations(root: Path) -> list[str]:
         text, where = path.read_text(), path.relative_to(root)
         if not CHECKOUT.search(text):
             continue
-        found += [f"{where}: {problem}" for problem in env_problems(text)]
         for job, steps in job_steps(text).items():
+            for number, step in enumerate(steps):
+                if CHECKOUT.search(step):
+                    found += [f"{where} job {job}: the checkout in step {number + 1}: {problem}" for problem in env_problems(step)]
             found += [f"{where} job {job}: {problem}" for problem in step_problems(steps)]
     for path in sorted(root.glob(".github/actions/*/action.y*ml")):
         if CHECKOUT.search(path.read_text()):
@@ -124,9 +130,6 @@ def violations(root: Path) -> list[str]:
 
 GOOD = """on:
   pull_request:
-env:
-  GIT_HTTP_LOW_SPEED_LIMIT: 1000
-  GIT_HTTP_LOW_SPEED_TIME: 20
 jobs:
   a:
     steps: &steps
@@ -134,11 +137,15 @@ jobs:
         id: checkout
         uses: actions/checkout@abc # v7
         continue-on-error: true
+        env: &limit
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 20
         with:
           filter: blob:none
       - &checkout-again
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@abc # v7
+        env: *limit
         with:
           filter: blob:none
       - run: true
@@ -152,6 +159,7 @@ jobs:
   d:
     steps:
       - uses: actions/checkout@abc
+        env: *limit
 """
 
 
@@ -186,9 +194,9 @@ class CheckoutRuleTest(unittest.TestCase):
             ("first may not go on", "        continue-on-error: true\n", "", "needs an `id`", 3),
             ("another condition", "if: steps.checkout.outcome == 'failure'", "if: failure()", "the next step is the same", 3),
             ("other inputs", "        with:\n          filter: blob:none\n      - run: true", "      - run: true", "the next step is the same", 3),
-            ("no limit", "  GIT_HTTP_LOW_SPEED_LIMIT: 1000\n", "", "no GIT_HTTP_LOW_SPEED_LIMIT", 1),
-            ("too long", "TIME: 20", "TIME: 90", "over 30 s", 1),
-            ("overridden", "      - run: true\n", "      - run: true\n        env:\n          GIT_HTTP_LOW_SPEED_TIME: 0\n", "more than once", 1),
+            ("no limit", "          GIT_HTTP_LOW_SPEED_LIMIT: 1000\n", "", "no GIT_HTTP_LOW_SPEED_LIMIT", 7),
+            ("too long", "TIME: 20", "TIME: 90", "over 30 s", 7),
+            ("a checkout with none", "      - uses: actions/checkout@abc\n        env: *limit\n", "      - uses: actions/checkout@abc\n", "job d", 2),
         ):
             with self.subTest(label):
                 self.assertIn(old, GOOD)
@@ -270,7 +278,8 @@ class GitGivesUpTest(unittest.TestCase):
             self.addCleanup(server.shutdown)
             self.addCleanup(server.release.set)
 
-            workflow = workflow_env((REPO / ".github/workflows/ci.yml").read_text())
+            steps = job_steps((REPO / ".github/workflows/ci.yml").read_text())["plan"]
+            workflow = step_env(next(step for step in steps if CHECKOUT.search(step)))
             limits = {LIMIT: workflow[LIMIT], TIME: str(self.SECONDS)}
             url = f"http://127.0.0.1:{server.server_address[1]}/served.git"
             need("clone", "-q", "--filter=blob:none", "--no-checkout", url, "work")

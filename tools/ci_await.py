@@ -23,7 +23,7 @@ REST calls an hour per repository, shared by every run. A poll every POLL_SECOND
 for each further page of PER_PAGE it has to read to reach the job): the gate's jobs listing (about 12
 over its 60 s wait), and a shard's artifacts listing, plus the jobs listing once to learn the job's start and every JOB_CHECK_EVERY
 polls to see whether it failed (about 10 calls over a first-wave shard's wait of up to 40 s, 2 for a shard that starts after the
-upload). That is about 45 calls for a 3-shard PR run and several times that for a full run."""
+upload). That is about 45 calls for a 3-shard PR run and about 185 for a full run of 85 shards."""
 import argparse
 import json
 import os

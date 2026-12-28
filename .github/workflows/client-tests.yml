@@ -27,11 +27,8 @@ permissions:
   contents: read
 
 env:
-  # git never gives up a transfer that stands still by itself (#2746): under 1000 bytes a second for 20 s, it does.
-  GIT_HTTP_LOW_SPEED_LIMIT: 1000
-  GIT_HTTP_LOW_SPEED_TIME: 20
   # The shards of a full run; a PR-tier run takes as many as its classes need (the changes job).
-  CLIENT_SHARDS: 76
+  CLIENT_SHARDS: 85
 
 jobs:
   changes:
@@ -61,12 +58,16 @@ jobs:
         && (steps.plan.outputs.client-compile == 'true' || steps.seeded.outputs.cache-matched-key == '') }}
     steps:
       # The PR head merged with the real main (#979): main-sha..HEAD is exactly the PR's changes.
-      # actions/checkout tries its first fetch again, not the one `git checkout` makes for the file contents (blob:none,
-      # which sparse-checkout implies), so a second step does (#2746). tools/tests/test_ci_checkout.py holds every
-      # checkout to it.
+      # git never gives up a transfer that stands still by itself; under 1000 bytes a second for 20 s, it does (#2746).
+      # actions/checkout then tries its own fetch again, but not the one `git checkout` makes for the file contents
+      # (blob:none, which sparse-checkout implies), so a second step does. The limit is on the checkout steps only: a
+      # `git merge` that gave up its fetch would be reported as a merge conflict. test_ci_checkout.py holds both.
       - &checkout
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: &git-limit
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 20
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -76,6 +77,7 @@ jobs:
       - &checkout-again
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: *git-limit
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
