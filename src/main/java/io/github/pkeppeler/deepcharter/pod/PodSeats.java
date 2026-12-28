@@ -110,6 +110,10 @@ public final class PodSeats {
     private static final Identifier FITTER_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/fitter_seat");
 
+    /** Ticks each player has sat as the fitter by boarding order, untold. Server thread only. */
+    private static final Map<ServerPlayer, Integer> SAT_AS_FITTER =
+            new MapMaker().weakKeys().makeMap();
+
     private PodSeats() {}
 
     public static void init() {
@@ -471,7 +475,9 @@ public final class PodSeats {
             if (rider instanceof ServerPlayer player
                     && PodSeat.isFitter(pod, player)
                     && ReadMarks.isReadable(player)
-                    && !ReadMarks.isRead(player, FITTER_MARK)) {
+                    && !ReadMarks.isRead(player, FITTER_MARK)
+                    // Vanilla's dismount hint takes the bar as they board, and would hide the line.
+                    && SAT_AS_FITTER.merge(player, 1, Integer::sum) >= PodCuesTuning.DEFAULT.noBrakeDelayTicks()) {
                 ReadMarks.mark(player, FITTER_MARK);
                 // action-bar: deepcharter.pod.seat.at_fitter
                 player.sendOverlayMessage(fitterLine());

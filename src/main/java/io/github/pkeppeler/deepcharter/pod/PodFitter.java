@@ -9,6 +9,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -38,9 +39,12 @@ public final class PodFitter {
      * @param laying whether there was lava to cover at the last look: the press is not worked then
      * @param shown  whether the readouts say that lava is covered: while it is, and {@link #SHOWN_TICKS} after
      * @param laidAt the pod's tick count as the last brick was laid
+     * @param above  whether the readouts say that lava over the pod is left open: while it is, and as long after
+     * @param overAt the pod's tick count at the last look that found lava over it
      */
-    public record State(Optional<UUID> by, int used, boolean laying, boolean shown, int laidAt) {
-        public static final State NONE = new State(Optional.empty(), 0, false, false, 0);
+    public record State(
+            Optional<UUID> by, int used, boolean laying, boolean shown, int laidAt, boolean above, int overAt) {
+        public static final State NONE = new State(Optional.empty(), 0, false, false, 0, false, 0);
         public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
                 ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC),
                 State::by,
@@ -52,7 +56,25 @@ public final class PodFitter {
                 State::shown,
                 ByteBufCodecs.VAR_INT,
                 State::laidAt,
+                ByteBufCodecs.BOOL,
+                State::above,
+                ByteBufCodecs.VAR_INT,
+                State::overAt,
                 State::new);
+
+        /** This watch after a look at {@code tick} that found lava over the pod, or none. */
+        private State over(boolean lava, int tick) {
+            boolean said = lava || (above && tick - overAt < SHOWN_TICKS);
+            return new State(by, used, laying, shown, laidAt, said, lava ? tick : overAt);
+        }
+
+        private State covered(int tick) {
+            return new State(by, used, false, shown && tick - laidAt < SHOWN_TICKS, laidAt, above, overAt);
+        }
+
+        private State laid(int tick) {
+            return new State(by, used + 1, true, true, tick, above, overAt);
+        }
     }
 
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
@@ -99,7 +121,7 @@ public final class PodFitter {
         }
         PodSeats.keepFitter(pod, fitter);
         PodLining.modify(pod, PodLining.State::stocked);
-        set(pod, new State(Optional.of(fitter.getUUID()), 0, false, false, 0));
+        set(pod, new State(Optional.of(fitter.getUUID()), 0, false, false, 0, false, 0));
         fitter.sendOverlayMessage(
                 Component.translatable("deepcharter.pod.lining.watch", Component.keybind("key.deepcharter.line_slab")));
     }
@@ -121,20 +143,17 @@ public final class PodFitter {
             return;
         }
         if (pod.tickCount % PodLiningTuning.DEFAULT.ticksPerBrick() == 0) {
-            look(pod, fitter, state);
+            look(pod, fitter, state.over(PodLavaWatch.lavaAbove(pod), pod.tickCount));
         }
     }
 
     /** Lays the next brick over the lava in reach, if there is any. */
     private static void look(PodEntity pod, ServerPlayer fitter, State state) {
-        // Never the lid: lava from above is climbed out of, or lined against at rest by the pilot.
-        List<PodLining.Cell> cells = PodLining.plan(pod, false).stream()
-                .filter(cell -> cell.part() != PodLining.Part.LID)
-                .toList();
+        List<BlockPos> cells = PodLining.watchCells(pod);
         if (cells.isEmpty()) {
-            boolean shown = state.shown() && pod.tickCount - state.laidAt() < SHOWN_TICKS;
-            if (state.laying() || state.shown() != shown) {
-                set(pod, new State(state.by(), state.used(), false, shown, state.laidAt()));
+            State now = state.covered(pod.tickCount);
+            if (!now.equals(of(pod))) {
+                set(pod, now);
             }
             return;
         }
@@ -152,9 +171,9 @@ public final class PodFitter {
         } else {
             PodLining.takeCarried(fitter.getInventory());
         }
-        PodLining.place(pod, cells.getFirst().pos());
+        PodLining.place(pod, cells.getFirst());
         // The panel counts the bricks. A line of its own here would wipe the one that says why a batch just ended.
-        set(pod, new State(state.by(), state.used() + 1, true, true, pod.tickCount));
+        set(pod, state.laid(pod.tickCount));
     }
 
     /** Whether the pod's stores cannot be read, which {@code fitter} is told: they would read as no brick. */

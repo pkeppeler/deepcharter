@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -58,6 +59,8 @@ public class FitterSeatScenario extends EvidenceScenario {
             aloneInTheFourSeats(context, two);
             aCrewmateCoversLava(context, two);
             theBadgersPilotGetsOff(context, two);
+            onServer(two, (real, mate) -> real.stopRiding());
+            lavaOverThePod(context, two);
             frame(context);
         }
     }
@@ -121,7 +124,32 @@ public class FitterSeatScenario extends EvidenceScenario {
         awaitSeat(context, PodSeat.PILOT);
     }
 
+    /** Lava down the shaft on a fitter alone aboard, who reads the panel's line and the readout's. */
+    private void lavaOverThePod(ClientGameTestContext context, TwoPlayerServer two) {
+        onServer(two, (real, mate) -> {
+            PodEntity pod = pod(real, OddPods.CREWED_TYPE);
+            require(real.startRiding(pod, true, false), "boarding the four-seat pod");
+        });
+        awaitSeat(context, PodSeat.PILOT);
+        context.waitTicks(10); // tick-wait: the pod comes to rest, or its pilot may not leave the controls
+        onServer(two, (real, mate) -> {
+            PodEntity pod = podOf(real);
+            PodSeats.swap(pod, real, PodSeat.FITTER);
+            PodLining.toggle(real);
+            BlockPos over = pod.blockPosition().above(6);
+            pod.level().setBlockAndUpdate(over, Blocks.LAVA.defaultBlockState());
+        });
+        awaitSeat(context, PodSeat.FITTER);
+        ClientWait.until(
+                context,
+                "the lava over the pod said",
+                client -> PodFitter.of(podOf(ClientSession.player(client))).above());
+        cleanStill(context, "fitter-panel-lava-above");
+    }
+
     private void aCrewmateCoversLava(ClientGameTestContext context, TwoPlayerServer two) {
+        // The line of the player's own watch, which the stills are not of.
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
         onServer(two, (real, mate) -> {
             PodEntity pod = podOf(real);
             mate.getInventory().add(new ItemStack(SlagBrick.item(), 32));

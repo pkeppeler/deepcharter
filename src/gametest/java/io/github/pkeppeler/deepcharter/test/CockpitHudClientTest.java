@@ -300,6 +300,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "crust_in",
                         "crust_ahead_drop",
                         "crust_in_drop",
+                        "lava_above",
                         "void_below",
                         "void_below_heavy",
                         "brace_waits",
@@ -358,7 +359,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
                             + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
-                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow and fuel to put in: got "
+                            + " landing, lava left open over the pod, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow and fuel to put in: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.spoil", 0, 0), 0);
@@ -1684,6 +1685,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("seepage_beside", "N E S W"),
                 line("seepage_bleeding"),
                 line("lining_dry"),
+                line("lava_above"),
                 line("hard_landing"),
                 line("glaze_holding", 12),
                 line("glaze_spent"),

@@ -506,6 +506,10 @@ public final class PodStatusHud {
         if (watch.by().isEmpty()) {
             return Optional.empty();
         }
+        // Ahead of the rest: the watch lays no lid, so this lava is the pilot's to climb out of.
+        if (watch.above()) {
+            return Optional.of(Component.translatable("hud.deepcharter.pod.lava_above"));
+        }
         return Optional.of(
                 watch.shown()
                         ? Component.translatable("hud.deepcharter.pod.fitter_covers", watch.used())
@@ -624,6 +628,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.undertow_pulls",
             "hud.deepcharter.pod.undertow_drifts",
             "hud.deepcharter.pod.undertow_stirs",
+            "hud.deepcharter.pod.lava_above",
             "hud.deepcharter.pod.void_below",
             "hud.deepcharter.pod.void_below_heavy",
             "hud.deepcharter.pod.crust_in_drop",
@@ -760,7 +765,9 @@ public final class PodStatusHud {
         crust.lines().forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         voidBelowLine(pod, crust).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         liningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
-        fitterLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
+        fitterLine(pod)
+                .ifPresent(line -> readout.add(
+                        new Line(line, PodFitter.of(pod).above() ? look.podLiningDryColor() : look.podLiningColor())));
         pressLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
         outOfBrickLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningDryColor())));
         hardLandingLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));

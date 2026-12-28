@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFitter;
 import io.github.pkeppeler.deepcharter.pod.PodLavaWatch;
+import io.github.pkeppeler.deepcharter.pod.PodLavaWatchTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -43,6 +44,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -300,6 +302,12 @@ public class FitterSeatTest {
                 .getString();
         helper.startSequence()
                 .thenIdle(5)
+                .thenExecute(() -> expect(
+                        helper,
+                        rig.crew().get(3).actionBarMessages().stream()
+                                .noneMatch(text -> text.getString().equals(does)),
+                        "the line would lie under vanilla's dismount hint this soon"))
+                .thenIdle(20)
                 .thenExecute(() -> {
                     rig.said(
                             3,
@@ -311,7 +319,7 @@ public class FitterSeatTest {
                 })
                 .thenIdle(3)
                 .thenExecute(() -> rig.player(3).startRiding(rig.pod(), true, false))
-                .thenIdle(5)
+                .thenIdle(25)
                 .thenExecute(() -> {
                     expect(helper, PodSeat.isFitter(rig.pod(), rig.player(3)), "they are the fitter again");
                     long told = rig.crew().get(3).actionBarMessages().stream()
@@ -733,18 +741,7 @@ public class FitterSeatTest {
     public void theWatchNeverShutsAClimbingPodIn(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         Rig rig = rig(helper, 4, 0, 24);
-        int roof = TOP + 1 + rig.pod().chassis().boreHeight();
-        for (int y = TOP + 1; y <= roof + 4; y++) {
-            for (int across = 1; across <= 6; across++) {
-                for (BlockPos wall : List.of(
-                        new BlockPos(across, y, 1),
-                        new BlockPos(across, y, 6),
-                        new BlockPos(1, y, across),
-                        new BlockPos(6, y, across))) {
-                    setAbove(helper, wall, Blocks.STONE);
-                }
-            }
-        }
+        int roof = shaft(helper, rig);
         double[] from = {0};
         helper.startSequence()
                 .thenIdle(SETTLE)
@@ -760,7 +757,8 @@ public class FitterSeatTest {
                         "the pod should read lava from above"))
                 .thenIdle(3 * LAY)
                 .thenExecute(() -> {
-                    expect(helper, PodFitter.of(rig.pod()).by().isPresent(), "the watch is on");
+                    PodFitter.State watch = PodFitter.of(rig.pod());
+                    expect(helper, watch.by().isPresent() && watch.above(), "it says what it leaves open: %s", watch);
                     from[0] = rig.pod().getY();
                     rig.crew().getFirst().setInput(Inputs.JUMP);
                 })
@@ -770,6 +768,126 @@ public class FitterSeatTest {
                     expect(helper, climbed > 5, "the pod climbed %s blocks", climbed);
                 })
                 .thenSucceed();
+    }
+
+    /** Rock round the pod's bore, four blocks past its roof. Returns the row over the roof. */
+    private static int shaft(GameTestHelper helper, Rig rig) {
+        int roof = TOP + 1 + rig.pod().chassis().boreHeight();
+        for (int y = TOP + 1; y <= roof + 4; y++) {
+            for (int across = 1; across <= 6; across++) {
+                for (BlockPos wall : List.of(
+                        new BlockPos(across, y, 1),
+                        new BlockPos(across, y, 6),
+                        new BlockPos(1, y, across),
+                        new BlockPos(6, y, across))) {
+                    setAbove(helper, wall, Blocks.STONE);
+                }
+            }
+        }
+        return roof;
+    }
+
+    /** Lava over the pod is said for as long as it is there and two seconds more, though nothing is laid for it. */
+    @GameTest(maxTicks = 400, skyAccess = true)
+    public void lavaOverThePodIsSaidToBeLeftOpen(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
+        Rig rig = rig(helper, 4, 0, 24);
+        int roof = shaft(helper, rig);
+        helper.startSequence()
+                .thenIdle(SETTLE)
+                .thenExecute(() -> {
+                    PodLining.toggle(rig.player(3));
+                    setAbove(helper, new BlockPos(3, roof + 3, 3), Blocks.LAVA);
+                })
+                .thenWaitUntil(() -> expect(helper, PodFitter.of(rig.pod()).above(), "%s", PodFitter.of(rig.pod())))
+                .thenIdle(3 * LAY)
+                .thenExecute(() -> {
+                    PodFitter.State watch = PodFitter.of(rig.pod());
+                    expect(helper, watch.above() && !watch.laying() && watch.used() == 0, "nothing is laid: %s", watch);
+                    for (int y = roof; y <= roof + 4; y++) {
+                        for (int x = 2; x <= 5; x++) {
+                            for (int z = 2; z <= 5; z++) {
+                                setAbove(helper, new BlockPos(x, y, z), Blocks.AIR);
+                            }
+                        }
+                    }
+                })
+                .thenIdle(LAY + PodLavaWatchTuning.DEFAULT.scanEveryTicks())
+                .thenExecute(() -> expect(helper, PodFitter.of(rig.pod()).above(), "gone, and still said"))
+                .thenIdle(40 + 2 * LAY)
+                .thenExecute(() -> expect(helper, !PodFitter.of(rig.pod()).above(), "then it is said no more"))
+                .thenSucceed();
+    }
+
+    /** Lava in the floor of a pod over another's shaft: a brick there would shut the lower crew in. */
+    @GameTest(maxTicks = 200, skyAccess = true)
+    public void theWatchClosesNoFloorOverAnotherCrew(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
+        Rig rig = rig(helper, 4, 0, 24);
+        hover(rig, 7);
+        PodEntity lower = helper.spawn(PodRegistry.POD, POD_AT);
+        TestCleanups.onFinish(helper, lower::discard);
+        MockPlayer digger = MockPlayers.join(helper, "Below" + PLAYERS.incrementAndGet());
+        TestCleanups.onFinish(helper, digger::leave);
+        expect(helper, digger.player().startRiding(lower, true, false), "the digger could not board");
+        BlockPos lava = new BlockPos(4, TOP + 1 + 7 - 1, 4);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    PodLining.toggle(rig.player(3));
+                    setAbove(helper, lava, Blocks.LAVA);
+                })
+                .thenIdle(3 * LAY)
+                .thenExecute(() -> {
+                    expect(helper, isLava(helper, lava), "over a crew the floor stays open");
+                    digger.player().stopRiding();
+                })
+                .thenIdle(3 * LAY)
+                .thenExecute(() -> expect(helper, !isLava(helper, lava), "over an empty pod it is covered"))
+                .thenSucceed();
+    }
+
+    /** A pod in the air beside a passage of the bore's size, lava just inside it: the way in stays open. */
+    @GameTest(maxTicks = 200, skyAccess = true)
+    public void aFlyingPodIsNotWalledOffFromAPassage(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
+        Rig rig = rig(helper, 4, 0, 24);
+        hover(rig, 6);
+        BlockPos mouth = new BlockPos(6, TOP + 1 + 6, 3);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    PodLining.toggle(rig.player(3));
+                    setAbove(helper, mouth.east().below(), Blocks.STONE);
+                    setAbove(helper, mouth.below(), Blocks.STONE);
+                    setAbove(helper, mouth.east(), Blocks.LAVA);
+                })
+                .thenIdle(2 * LAY)
+                .thenExecute(() -> {
+                    expect(helper, isOpen(helper, mouth), "the passage's mouth should stay open");
+                    // A pillar through it: too narrow for the pod now, so what stands by the lava is covered.
+                    for (int y = -3; y <= 5; y++) {
+                        setAbove(helper, mouth.south().above(y), Blocks.STONE);
+                    }
+                })
+                .thenIdle(2 * LAY)
+                .thenExecute(() -> expect(helper, !isOpen(helper, mouth), "beside a gap too small for it"))
+                .thenSucceed();
+    }
+
+    /** Holds the pod in the air, {@code up} blocks over the rock. */
+    private static void hover(Rig rig, int up) {
+        rig.pod().setNoGravity(true);
+        rig.pod().setPos(rig.pod().position().add(0, up, 0));
+        rig.pod().setOnGround(false);
+    }
+
+    private static boolean isLava(GameTestHelper helper, BlockPos relative) {
+        return helper.getLevel().getFluidState(helper.absolutePos(relative)).is(FluidTags.LAVA);
+    }
+
+    private static boolean isOpen(GameTestHelper helper, BlockPos relative) {
+        return helper.getLevel().getBlockState(helper.absolutePos(relative)).isAir();
     }
 
     /** The shaft is taller than the test's structure, whose helper writes only inside it. */

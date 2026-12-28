@@ -61,6 +61,8 @@ public final class FitterHud {
     /** What the fitter is at, which the panel's third line says and its fourth line follows from. */
     private enum Work {
         PRESSING,
+        /** Lava over the pod, which the watch leaves open. */
+        ABOVE,
         COVERING,
         WATCHING,
         /** Nothing, and no brick to cover lava with. */
@@ -74,7 +76,7 @@ public final class FitterHud {
         }
         PodFitter.State watch = PodFitter.of(pod);
         if (watch.by().isPresent()) {
-            return watch.shown() ? Work.COVERING : Work.WATCHING;
+            return watch.above() ? Work.ABOVE : watch.shown() ? Work.COVERING : Work.WATCHING;
         }
         return PodLining.of(pod).bricks() + packed == 0 ? Work.DRY : Work.IDLE;
     }
@@ -88,6 +90,7 @@ public final class FitterHud {
                 PodLining.hasHopper(pod) ? spoil(stores.spoil()) : line("no_hopper"),
                 switch (work) {
                     case PRESSING -> pressing(batch.made(), batch.batch());
+                    case ABOVE -> line("above");
                     case COVERING -> line("covering");
                     case WATCHING -> line("watching");
                     case DRY -> line("dry");
@@ -134,8 +137,8 @@ public final class FitterHud {
                 line("stop", LINE),
                 line("cover", LINE),
                 line("press", INVENTORY)));
-        for (String key :
-                List.of("no_hopper", "covering", "watching", "dry", "idle", "dry_press", "dry_carry", "dry_dig")) {
+        for (String key : List.of(
+                "no_hopper", "above", "covering", "watching", "dry", "idle", "dry_press", "dry_carry", "dry_dig")) {
             lines.add(line(key));
         }
         return lines;
@@ -195,7 +198,7 @@ public final class FitterHud {
         int packed = player.getInventory().countItem(SlagBrick.item());
         Work work = work(pod, packed);
         int status = switch (work) {
-            case DRY -> CrtTuning.current().refusalColor();
+            case ABOVE, DRY -> CrtTuning.current().refusalColor();
             case COVERING -> look.chargeColor();
             case PRESSING, WATCHING -> look.titleColor();
             case IDLE -> look.hintColor();

@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -44,6 +45,7 @@ import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -421,6 +423,11 @@ public final class PodLining {
     /** The slab below the pod's feet is the first one a hand lining's ring covers: the one the drill bores next. */
     private static final int HAND_REACH = 1;
 
+    /**
+     * How far under a pod a crewed one is looked for before a lining that nobody asked for closes the floor between.
+     */
+    private static final int CREW_BELOW = 12;
+
     private PodLining() {}
 
     public static void init() {
@@ -720,7 +727,90 @@ public final class PodLining {
 
     /** The cells the liner lines, {@code reach} slabs down: lava and the ring cells it can reach ({@link #planned}). */
     static List<BlockPos> linerCells(PodEntity pod, int reach) {
-        return planned(pod, reach, true).cells().stream().map(Cell::pos).toList();
+        Predicate<BlockPos> overACrew = overACrew(pod);
+        return planned(pod, reach, true).cells().stream()
+                .map(Cell::pos)
+                .filter(overACrew.negate())
+                .toList();
+    }
+
+    /**
+     * The cells the fitter's watch covers (#713): the lava in reach and the open cells beside it. It works by itself
+     * while the pod drives, so it closes no way out: never the lid, nor a floor over another crew, nor, beside a pod in
+     * the air, an open passage that the pod could fly into, since no drill works from the air.
+     */
+    static List<BlockPos> watchCells(PodEntity pod) {
+        LoadedBlocks blocks = new LoadedBlocks(pod.level());
+        PodFootprint foot = PodFootprint.of(pod);
+        Predicate<BlockPos> overACrew = overACrew(pod);
+        return covering(planned(pod, HAND_REACH, false).cells()).stream()
+                .filter(cell -> cell.part() != Part.LID)
+                .map(Cell::pos)
+                .filter(overACrew.negate())
+                .filter(cell -> pod.onGround()
+                        || blocks.getFluidState(cell).is(FluidTags.LAVA)
+                        || !inPassage(blocks, foot, cell))
+                .toList();
+    }
+
+    /** Whether a cell is in the floor under {@code pod} and over a crewed pod that may have to climb past it. */
+    private static Predicate<BlockPos> overACrew(PodEntity pod) {
+        PodFootprint foot = PodFootprint.of(pod);
+        AABB shaft = new AABB(
+                foot.lowX(),
+                foot.feetY() - CREW_BELOW,
+                foot.lowZ(),
+                foot.lowX() + foot.width(),
+                foot.feetY(),
+                foot.lowZ() + foot.width());
+        // entity-query: a pod that is not loaded climbs nowhere
+        List<AABB> crews = pod
+                .level()
+                .getEntitiesOfClass(
+                        PodEntity.class,
+                        shaft,
+                        other -> other != pod && other.getPassengers().stream().anyMatch(Player.class::isInstance))
+                .stream()
+                .map(Entity::getBoundingBox)
+                .toList();
+        return cell -> cell.getY() < foot.feetY()
+                && inside(foot, cell)
+                && crews.stream()
+                        .anyMatch(box -> box.minY < cell.getY()
+                                && box.minX < cell.getX() + 1
+                                && box.maxX > cell.getX()
+                                && box.minZ < cell.getZ() + 1
+                                && box.maxZ > cell.getZ());
+    }
+
+    private static boolean inside(PodFootprint foot, BlockPos cell) {
+        return cell.getX() >= foot.lowX()
+                && cell.getX() < foot.lowX() + foot.width()
+                && cell.getZ() >= foot.lowZ()
+                && cell.getZ() < foot.lowZ() + foot.width();
+    }
+
+    /** Whether {@code cell}, of the ring, is in an opening beside the bore as wide and as tall as the bore itself. */
+    private static boolean inPassage(LoadedBlocks blocks, PodFootprint foot, BlockPos cell) {
+        if (inside(foot, cell)) {
+            return false;
+        }
+        boolean alongX = cell.getZ() >= foot.lowZ() && cell.getZ() < foot.lowZ() + foot.width();
+        int openRows = 0;
+        for (int y = cell.getY() - foot.height() + 1; y < cell.getY() + foot.height(); y++) {
+            boolean open = true;
+            for (int across = 0; across < foot.width() && open; across++) {
+                open = open(blocks.getBlockState(
+                        alongX
+                                ? new BlockPos(cell.getX(), y, foot.lowZ() + across)
+                                : new BlockPos(foot.lowX() + across, y, cell.getZ())));
+            }
+            openRows = open ? openRows + 1 : 0;
+            if (openRows == foot.height()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

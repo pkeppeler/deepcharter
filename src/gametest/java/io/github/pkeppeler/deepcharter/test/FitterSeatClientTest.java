@@ -95,6 +95,18 @@ public class FitterSeatClientTest implements FabricClientGameTest {
         context.runOnClient(FitterSeatClientTest::expectThePanelFits);
         expectPanel(context, "BRICK: 12 OF 48, PACK 0", "SPOIL: 40 OF 64", "LAVA WATCH OFF");
         context.takeScreenshot("fitter-seat-panel-" + width);
+        // Alone aboard the fitter minds the pod too, so both lines about lava over it are theirs.
+        context.runOnClient(client -> {
+            pod(client)
+                    .setAttached(
+                            PodFitter.STATE,
+                            Versioned.of(new PodFitter.State(
+                                    Optional.of(ClientSession.player(client).getUUID()), 0, false, true, 0, true, 0)));
+            require(panel(client).contains("LAVA ABOVE: LEFT OPEN"), "the panel says " + panel(client));
+            require(readout(client).contains("LAVA ABOVE: NOT COVERED"), "the readout says " + readout(client));
+            expectThePanelFits(client);
+            pod(client).setAttached(PodFitter.STATE, Versioned.of(PodFitter.State.NONE));
+        });
         click(context, open(context), CONTROLS);
         awaitSeat(context, PodSeat.PILOT);
         context.runOnClient(client -> require(!FitterHud.shown(client), "the pilot has no fitter's panel"));
@@ -201,7 +213,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
             require(rackKey(client), "a pilot's rack shows the lining key");
             pod.setAttached(
                     PodFitter.STATE,
-                    Versioned.of(new PodFitter.State(Optional.of(UUID.randomUUID()), 0, false, false, 0)));
+                    Versioned.of(new PodFitter.State(Optional.of(UUID.randomUUID()), 0, false, false, 0, false, 0)));
             require(!rackKey(client), "and not while the fitter is on watch");
             pod.setAttached(PodFitter.STATE, Versioned.of(PodFitter.State.NONE));
         });
