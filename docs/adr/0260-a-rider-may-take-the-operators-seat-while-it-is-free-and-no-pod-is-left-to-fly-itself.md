@@ -36,6 +36,8 @@ A chassis with four seats has a fitter's seat past the operator's. No pod in the
 
 **What the fitter does.** They work the brick press while the pod drives, drills, falls or hangs on a tow cable, and they cover lava as the pod meets it (`PodFitter`): the lining key starts and ends the watch, a brick goes over each lava cell in reach and over the open cells beside it, and the pod is not held still. They build no whole ring: that is still the pilot's, with the pod at rest. One person lines at a time. A lone pilot has all they had before.
 
+**What they see.** A panel where the operator's stands (`FitterHud`): the brick in the rack and their pack, the spoil, what they are at, and what to press. Whoever minds the pod reads FITTER COVERS LAVA in the pod's readout while it is so, as nothing else tells them. The pod screen has a button for each station.
+
 **Who sits where.** The operator's and the fitter's seats are the stations. `PodSeats.State.chosen` names who holds one by choice; everyone else fills the seats left, in their order. The cases, each with a test in `FitterSeatTest`:
 
 | Case | What happens |

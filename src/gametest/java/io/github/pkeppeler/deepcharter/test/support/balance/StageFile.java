@@ -67,7 +67,7 @@ public final class StageFile {
     private static Crew lastBefore(Climb climb, Chassis chassis) {
         return climb.before().stream()
                 .takeWhile(crew ->
-                        crew.pods().stream().allMatch(rig -> rig.chassis().tierCap() < chassis.tierCap()))
+                        crew.pods().stream().allMatch(rig -> rig.chassis().rank() < chassis.rank()))
                 .toList()
                 .getLast();
     }
@@ -102,7 +102,7 @@ public final class StageFile {
      */
     private static List<Rig> pods(Crew crew) {
         return oneOfEach(crew.pods().stream()
-                .sorted(Comparator.comparingInt((Rig rig) -> rig.chassis().tierCap())
+                .sorted(Comparator.comparingInt((Rig rig) -> rig.chassis().rank())
                         .reversed())
                 .toList());
     }
@@ -126,10 +126,10 @@ public final class StageFile {
         List<Rig> real = new ArrayList<>();
         for (Rig rig : pods) {
             Chassis due = left.stream()
-                    .filter(chassis -> chassis.tierCap() <= rig.chassis().tierCap())
+                    .filter(chassis -> chassis.rank() <= rig.chassis().rank())
                     .findFirst()
                     .orElse(Chassis.PROSPECTOR);
-            boolean spare = due.tierCap() < rig.chassis().tierCap();
+            boolean spare = due.rank() < rig.chassis().rank();
             left.remove(due);
             real.add(
                     spare
@@ -138,7 +138,7 @@ public final class StageFile {
                                     rig.tiers().entrySet().stream()
                                             .collect(Collectors.toMap(
                                                     part -> part.getKey(),
-                                                    part -> Math.min(part.getValue(), due.tierCap()))),
+                                                    part -> Math.min(part.getValue(), due.cap(part.getKey())))),
                                     rig.owned())
                             : rig);
         }

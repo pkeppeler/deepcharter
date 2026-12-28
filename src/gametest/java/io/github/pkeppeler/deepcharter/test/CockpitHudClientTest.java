@@ -1741,6 +1741,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("undertow_sheltered"),
                 line("liner", 3),
                 line("lining_lava", PodLining.rackSize(0)),
+                line("fitter_covers", 999),
                 line("brace_working"),
                 line(
                         "soot",

@@ -25,6 +25,7 @@ public final class PodClientInit {
         LooseOreTooltip.init();
         SonarHud.init();
         OperatorHud.init();
+        FitterHud.init();
         SonarMarksHud.init();
     }
 }

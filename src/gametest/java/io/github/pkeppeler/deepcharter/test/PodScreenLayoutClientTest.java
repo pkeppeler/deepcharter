@@ -22,6 +22,8 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
+import io.github.pkeppeler.deepcharter.test.support.OddPods;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
@@ -102,6 +104,8 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             for (EntityType<PodEntity> type : FittedPods.TYPES) {
                 problems.addAll(problemsOn(context, singleplayer, type));
             }
+            // No pod of the game has a fitter's seat yet, whose button is one more (#713).
+            problems.addAll(problemsOn(context, singleplayer, OddPods.CREWED_TYPE));
         }
         require(
                 problems.isEmpty(),
@@ -167,6 +171,18 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 pod + ", loose ore",
                 context.computeOnClient(client -> looseLine().getString()),
                 false));
+        // A part taken up scrolls the rows to its slot.
+        context.runOnClient(client -> {
+            ItemStack part = new ItemStack(ComponentItems.item(ComponentTrack.MAP_XRAY));
+            seated.getMenu().setCarried(part);
+        });
+        problems.addAll(layoutProblems(
+                context,
+                seated,
+                pod + ", a part on the cursor",
+                context.computeOnClient(client -> looseLine().getString()),
+                false));
+        context.runOnClient(client -> seated.getMenu().setCarried(ItemStack.EMPTY));
         close(context);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();

@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodPress;
 import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -29,9 +30,11 @@ import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -120,6 +123,11 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     /** Narrow: the seat button's row, between the pack's name and the tabs. */
     private static final int SEAT_Y = TABS_Y - PAGE_BUTTON - 4;
 
+    /** Narrow: the rows of the two seat buttons of a pod with a fitter's seat (#713), which share the same room. */
+    private static final int FIRST_SEAT_Y = PodMenu.INVENTORY_Y + 13;
+
+    private static final int SECOND_SEAT_Y = FIRST_SEAT_Y + PAGE_BUTTON - 1;
+
     /** Between the rack's last slot and the brick press's button. */
     private static final int PRESS_GAP = 1;
     /** Wide: how far the button goes past the hold's edge, to the content's own: its count needs the room. */
@@ -170,16 +178,16 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private @Nullable CrtButton next;
     private @Nullable CrtButton partsTab;
     private @Nullable CrtButton cargoTab;
-    /** To the operator's seat, or from it (#923): shown aboard a pod that has one. */
-    private @Nullable CrtButton seat;
+    /** To each station, or from it (#923, #713): shown aboard a pod that has it. */
+    private final Map<PodSeat, CrtButton> seats = new EnumMap<>(PodSeat.class);
     /** What the server said a click moved, until the next click or view. */
     private @Nullable Component note;
     /** Works the brick press for one batch (#2508): shown beside the rack while the pod has a press that works. */
     private @Nullable CrtButton press;
     /** Whether the press's button has its tooltip now. */
     private boolean pressTipped;
-    /** The offer the seat button's tooltip was made for. */
-    private PodSeats.@Nullable Swap tipped;
+    /** The offer that each seat button's tooltip was made for. */
+    private final Map<PodSeat, PodSeats.Swap> tipped = new EnumMap<>(PodSeat.class);
     /** Whether {@link #note} is of a swapped part, which both layouts say; a move is said in the narrow one. */
     private boolean swapNote;
 
@@ -400,14 +408,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 Component.literal(">"),
                 button -> turn(PodMenu.NEXT_PAGE)));
         // Wide: at the end of the title's line, over the hold. Narrow: in the column by the pack, over the tabs.
-        tipped = null;
-        seat = addRenderableWidget(new CrtButton(
-                narrow ? leftPos + NARROW_SIDE_X : right - SEAT_WIDTH,
-                narrow ? topPos + SEAT_Y : topPos,
-                SEAT_WIDTH,
-                PAGE_BUTTON - 2,
-                Component.empty(),
-                button -> turn(PodMenu.SWAP_SEAT)));
+        tipped.clear();
+        seats.put(PodSeat.OPERATOR, addSeat(right - SEAT_WIDTH, PodMenu.SWAP_SEAT));
+        seats.put(PodSeat.FITTER, addSeat(right - 2 * SEAT_WIDTH - 2, PodMenu.SWAP_FITTER));
         // Right of the rack's slots in either layout, where the bricks go.
         int pressX = (narrow ? PodMenu.FUEL_X : PodMenu.RACK_X) + PodMenu.RACK_ROOM * SLOT + PRESS_GAP;
         press = addRenderableWidget(new CrtButton(
@@ -435,7 +438,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         boolean tips = !state.working() && note == null && menu.refusal().isEmpty();
         if (tips != pressTipped) {
             pressTipped = tips;
-            button.setTooltip(tips ? Tooltip.create(pressTip()) : null);
+            button.setTooltip(tips ? Tooltip.create(pressTip(fitting())) : null);
         }
         button.setMessage(
                 state.working()
@@ -453,39 +456,68 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                         .orElse(0);
     }
 
-    private static Component pressTip() {
+    /** Whether the player works the press from the fitter's seat, where the pod need not stand still (#713). */
+    private boolean fitting() {
+        LocalPlayer player = minecraft.player;
+        return player != null
+                && menu.pod().filter(pod -> PodSeat.isFitter(pod, player)).isPresent();
+    }
+
+    private static Component pressTip(boolean fitting) {
         PodPressTuning tuning = PodPressTuning.DEFAULT;
         return Component.translatable(
-                "screen.deepcharter.pod.press_tip",
+                fitting ? "screen.deepcharter.pod.press_tip_fitter" : "screen.deepcharter.pod.press_tip",
                 tuning.batch(),
                 tuning.batch() * PodLiningTuning.DEFAULT.spoilPerBrick(),
                 String.format(Locale.ROOT, "%.1f", tuning.batchSeconds()));
     }
 
-    /** What the seat button would do: nothing on foot, or in a pod with no operator's seat. */
-    private PodSeats.Swap seatOffer() {
+    private CrtButton addSeat(int wideX, int press) {
+        return addRenderableWidget(new CrtButton(
+                narrow ? leftPos + NARROW_SIDE_X : wideX,
+                narrow ? topPos + SEAT_Y : topPos,
+                SEAT_WIDTH,
+                PAGE_BUTTON - 2,
+                Component.empty(),
+                button -> turn(press)));
+    }
+
+    /** What the button of {@code station} would do: nothing on foot, or in a pod with no such seat. */
+    private PodSeats.Swap seatOffer(PodSeat station) {
         LocalPlayer player = minecraft.player;
         return menu.seated() && player != null
-                ? menu.pod().map(pod -> PodSeats.offer(pod, player)).orElse(PodSeats.Swap.NONE)
+                ? menu.pod().map(pod -> PodSeats.offer(pod, player, station)).orElse(PodSeats.Swap.NONE)
                 : PodSeats.Swap.NONE;
     }
 
-    private void showSeat() {
-        CrtButton button = Objects.requireNonNull(seat, "<built by init()>");
-        PodSeats.Swap offer = seatOffer();
+    private void showSeats() {
+        seats.forEach(this::showSeat);
+        if (narrow) {
+            boolean both = button(PodSeat.FITTER).visible;
+            button(PodSeat.OPERATOR).setY(topPos + (both ? FIRST_SEAT_Y : SEAT_Y));
+            button(PodSeat.FITTER).setY(topPos + SECOND_SEAT_Y);
+        }
+    }
+
+    private CrtButton button(PodSeat station) {
+        return Objects.requireNonNull(seats.get(station), "<built by init()>");
+    }
+
+    private void showSeat(PodSeat station, CrtButton button) {
+        PodSeats.Swap offer = seatOffer(station);
         button.visible = offer != PodSeats.Swap.NONE;
         button.active = offer.moves();
+        boolean launcher = station == PodSeat.OPERATOR;
         button.setMessage(Component.translatable(
                 switch (offer) {
                     case TO_LAUNCHER, TO_FITTER, NOT_AT_REST, TAKEN, FITTER_TAKEN, NONE ->
-                        "screen.deepcharter.pod.seat_launcher";
+                        launcher ? "screen.deepcharter.pod.seat_launcher" : "screen.deepcharter.pod.seat_fitter";
                     case TO_CONTROLS, FULL, FRONT_TAKEN -> "screen.deepcharter.pod.seat_controls";
                     case TO_NAVIGATOR -> "screen.deepcharter.pod.seat_navigator";
                 }));
-        if (offer != tipped) {
-            tipped = offer;
-            button.setTooltip(Tooltip.create(
-                    offer.line().orElseGet(() -> Component.translatable("screen.deepcharter.pod.seat_tip"))));
+        if (tipped.put(station, offer) != offer) {
+            String tip = launcher ? "screen.deepcharter.pod.seat_tip" : "screen.deepcharter.pod.seat_tip_fitter";
+            button.setTooltip(Tooltip.create(offer.line().orElseGet(() -> Component.translatable(tip))));
         }
     }
 
@@ -514,7 +546,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         forward.visible = paged;
         back.active = menu.page() > 0;
         forward.active = menu.page() + 1 < menu.pages();
-        showSeat();
+        showSeats();
         showPress();
     }
 

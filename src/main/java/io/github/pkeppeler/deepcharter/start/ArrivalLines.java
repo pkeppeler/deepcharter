@@ -78,7 +78,7 @@ final class ArrivalLines {
             return Optional.empty();
         }
         int asked = HardRockTuning.DEFAULT.drillTier();
-        if (pod.chassis().tierCap() < asked) {
+        if (pod.chassis().cap(ComponentTrack.DRILL) < asked) {
             return Optional.of(words("rock.never_fits", ground.getName(), layer, slows, asked));
         }
         long price = UpgradePrices.drillUpTo(drill, asked);

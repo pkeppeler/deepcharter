@@ -411,7 +411,7 @@ public final class LaterStart {
             boolean reached = lacksProspector(started, player.getUUID())
                     ? player.getVehicle() instanceof PodEntity pod
                             && pod.getControllingPassenger() == player
-                            && pod.chassis().tierCap() > Chassis.MOLE.tierCap()
+                            && pod.chassis().rank() > Chassis.MOLE.rank()
                     : player.level() == server.overworld() && player.getBlockY() < through;
             if (reached) {
                 data.reach(player.getUUID());
@@ -429,12 +429,10 @@ public final class LaterStart {
     private static void passTo(MinecraftServer server, Started started, CharterId charter) {
         Stage stage = started.stage();
         StageKits.Kit kit = StageKits.of(stage, started.crew());
-        int best = kit.pods().stream()
-                .mapToInt(rig -> rig.chassis().tierCap())
-                .max()
-                .orElseThrow();
+        int best =
+                kit.pods().stream().mapToInt(rig -> rig.chassis().rank()).max().orElseThrow();
         List<Identifier> restored = Chassis.all().stream()
-                .filter(chassis -> chassis.tierCap() <= best)
+                .filter(chassis -> chassis.rank() <= best)
                 .flatMap(chassis -> HangarTuning.DEFAULT.restoreCost(chassis).transmission().stream())
                 .toList();
         TransmissionTriggers.passTo(server, charter, stage.layer(), stage.zone(), stage.bottom(), restored);
