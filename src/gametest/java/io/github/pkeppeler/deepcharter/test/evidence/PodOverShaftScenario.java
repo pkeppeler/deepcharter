@@ -29,9 +29,10 @@ import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "pod-over-shaft" (#2694): seen from the side, its shaft cut open behind glass, a Mole drives forward over a shaft of its own size,
- * backs over it, stops on it, and goes down it when its pilot holds sprint alone. The pod as the client draws it stays
- * level through every crossing. Then the player drives onto the shaft themselves, and reads how to go down.
+ * Evidence scenario "pod-over-shaft" (#2694): seen from the side, its shaft cut open behind glass, a Mole drives
+ * forward over a shaft of its own size, backs over it, stops on it, and goes down it when its pilot holds sprint
+ * alone. The pod as the client draws it stays level through every crossing. Then the player drives onto the shaft
+ * themselves, and reads how to go down.
  */
 public class PodOverShaftScenario extends EvidenceScenario {
     private static final int X = 26000;
@@ -186,7 +187,7 @@ public class PodOverShaftScenario extends EvidenceScenario {
         }
     }
 
-    /** The player drives onto the shaft with the real keys and stops: level on their own client, and told what to do. */
+    /** The player drives onto the shaft with the real keys and stops: level on their client, and told what to do. */
     private void fromTheSeat(ClientGameTestContext context, TestSingleplayerContext singleplayer, int podId) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
