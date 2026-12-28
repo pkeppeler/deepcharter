@@ -4598,7 +4598,7 @@ Only what a crew does rings: a pocket of gas does not, for nobody picks one, and
 | Before | It stands beside a geode or a vein, still | a cluster like the others; on the sonar, ore |
 | Something rings in its reach | It lifts on its legs: 3 s, which nothing shortens | its own tone from its own place, a blue nerve lit through it, and a line that names the cause: drill, ping, charge or hand |
 | It walks, 3 blocks a second | To the ring, by a way it can walk. It drops down a shaft without harm and climbs nothing | a ringing step from where it is; on the sonar, something that moved |
-| It is there | It raises a blade for 1 s, then cuts: 70 hull, or 5 health (2.5 hearts), every 2 s | the raise, then "It cuts the hull. Go quiet, or fly off." |
+| It is there | It raises a blade for 1 s, then cuts: 70 hull, or 5 health (2.5 hearts), every 2 s. A cut shoves nobody | the raise, then "It cuts the hull. Go quiet, or fly off." |
 | Quiet | It stands where it is, in mid step or mid cut | the tone stops |
 | 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the notes it woke with, falling, heard 56 blocks off, and a line: it gives up and goes |
 

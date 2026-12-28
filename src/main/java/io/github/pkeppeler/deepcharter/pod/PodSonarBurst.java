@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Optional;
@@ -102,24 +103,40 @@ public final class PodSonarBurst {
     /** The navigator held the ping key: bursts from the pod they sit in, and says what came of it, or why nothing. */
     static void burstBy(ServerPlayer player) {
         if (!(player.getVehicle() instanceof PodEntity pod) || !PodSeat.isNavigator(pod, player)) {
-            player.sendOverlayMessage(Component.translatable("deepcharter.pod.sonar.not_navigator"));
+            tell(player, Component.translatable("deepcharter.pod.sonar.not_navigator"));
             return;
         }
         Outcome outcome = burst(pod);
         if (outcome.refusal().isEmpty()) {
-            // action-bar: deepcharter.pod.sonar.burst_held deepcharter.pod.sonar.burst_nobody
-            player.sendOverlayMessage(Component.translatable(
-                    outcome.stunned() > 0 ? "deepcharter.pod.sonar.burst_held" : "deepcharter.pod.sonar.burst_nobody",
-                    SonarBurstTuning.DEFAULT.stunBlocks()));
+            tell(
+                    player,
+                    Component.translatable(
+                            outcome.stunned() > 0
+                                    ? "deepcharter.pod.sonar.burst_held"
+                                    : "deepcharter.pod.sonar.burst_nobody",
+                            SonarBurstTuning.DEFAULT.stunBlocks()));
         } else if (outcome.refusal().get() == Refusal.CHARGING) {
             long left = readyAt(pod) - pod.level().getGameTime();
-            player.sendOverlayMessage(Component.translatable(
-                    "deepcharter.pod.sonar.burst_charging", Math.ceilDiv(left, TICKS_PER_SECOND)));
+            tell(
+                    player,
+                    Component.translatable(
+                            "deepcharter.pod.sonar.burst_charging", Math.ceilDiv(left, TICKS_PER_SECOND)));
         } else {
-            // action-bar: deepcharter.pod.sonar.burst_no_part deepcharter.pod.sonar.no_power
-            // action-bar: deepcharter.pod.sonar.burst_low_power
-            player.sendOverlayMessage(Component.translatable(outcome.refusal().get().key));
+            tell(player, Component.translatable(outcome.refusal().get().key));
         }
+    }
+
+    /** On the action bar; in the chat while the Hush holds the pod, whose line there says how to get free. */
+    private static void tell(ServerPlayer player, Component line) {
+        if (Hush.isHeld(player)) {
+            player.sendSystemMessage(line);
+            return;
+        }
+        // action-bar: deepcharter.pod.sonar.burst_held deepcharter.pod.sonar.burst_nobody
+        // action-bar: deepcharter.pod.sonar.burst_charging deepcharter.pod.sonar.burst_no_part
+        // action-bar: deepcharter.pod.sonar.burst_low_power deepcharter.pod.sonar.no_power
+        // action-bar: deepcharter.pod.sonar.not_navigator
+        player.sendOverlayMessage(line);
     }
 
     /**

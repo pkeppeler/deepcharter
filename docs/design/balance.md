@@ -26,7 +26,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
    - The first restore of a wreck that a crew finds is not in the table: it is the price of the next chassis, and for a Hauler the charges of the fight for its Lymphium with it ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)).
 4. **Choice: are different builds about as quick?** A warning when one takes over 1.5 times as long. A pilot who guards the pod first is ready for layer 2 after about 140 minutes, because the parts that guard are priced for layer 2's income, where haul first and reach first take 48 and 50.
 5. **Crew: does the last player wait long?** A warning, on the same measure. In a crew of four the first pod is ready for layer 2 after about 46 minutes and the last after 70. That is luck as much as balance: layer 1's prices moved by a few percent put the last one anywhere from 56 to 86 minutes, for no more than who buys what on which landing.
-6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 460 minutes; the tools a pilot carries and the suit tiers that no built layer asks for take about 10 more.
+6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 450 minutes; the tools a pilot carries and the suit tiers that no built layer asks for take about 10 more.
 
 ## What the figures hang on
 
