@@ -1558,7 +1558,7 @@ def mole_hull(m):
     for x0, x1 in ((-10, -8), (8, 10)):
         body.box(x0, CAB_FLOOR, -2 + dz, x1, MOLE_SILL, 10 + dz, "paint")
     body.box(-10, CAB_FLOOR, 10 + dz, 10, MOLE_SILL, 12 + dz, "paint")
-    body.box(-10.5, 12 - HAIR, -5.5 + dz, 10.5, 13 - HAIR, 12.5 + dz, "trim")
+    body.box(-10.5, 12 + HAIR, -5.5 + dz, 10.5, 13 + HAIR, 12.5 + dz, "trim")
     body.box(-6, 9, 12 + dz, 6, 18, 13 + dz, "grille")
     body.box(-8, 6, -3 + dz, 8, 7, 10 + dz, "iron")
     # The back wall, the seat back and the roof.
@@ -2011,7 +2011,7 @@ def tug_body(m):
     for x0, x1 in ((-7, -6), (6, 7)):
         body.box(x0, CAB_FLOOR, -5, x1, MOLE_SILL, 10, "paint")
     body.box(-7, CAB_FLOOR, 10, 7, MOLE_SILL, 12, "paint")
-    body.box(-7.5, 12 - HAIR, -14.5, 7.5, 13 - HAIR, 14.5, "trim")
+    body.box(-7.5, 12 + HAIR, -14.5, 7.5, 13 + HAIR, 14.5, "trim")
     body.box(-7, 4, -15, 7, 6, -13, "iron")
     body.box(-6, 6, 14, 6, 11, 15, "grille")
     seat_back(body, 0, TUG_SEAT_Z, 8)
