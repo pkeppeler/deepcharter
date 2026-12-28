@@ -1,6 +1,7 @@
-"""client-compile (client-tests.yml) compiles with -PskipErrorProne=true, so Error Prone and NullAway must run on the same tree somewhere the
-merge gate requires (#2681, ADR 0128): in the `compile` job of ci.yml, or in the jobs that compile for themselves when the plan skips it.
-This fails when that stops, or when the flag reaches another compile.
+"""The compile jobs that shards wait for, `compile` (ci.yml) and `client-compile` (client-tests.yml), compile with -PskipErrorProne=true,
+so Error Prone and NullAway must run on the same tree somewhere the merge gate requires (#2681, #2698, ADR 0128): in ci.yml's two
+compile-checks jobs, which `build` needs, or in build-checks when the plan skips the compile job. This fails when that stops, or when the
+flag reaches another compile.
 
 Its limit: it reads the workflows and build.gradle.kts, and does not compile. What the flag does to a compile was checked by hand (the PR)."""
 import re
@@ -19,11 +20,21 @@ CLIENT = (REPO / ".github/workflows/client-tests.yml").read_text()
 BUILD = (REPO / "build.gradle.kts").read_text()
 SCRIPTS = {str(path.relative_to(REPO)): path.read_text() for path in [REPO / "settings.gradle.kts", *sorted((REPO / "gradle").glob("*.kts"))]}
 # The files that may name the flag. Prose under docs/ may too: nothing runs it.
-MAY_NAME = {"build.gradle.kts", ".github/workflows/client-tests.yml", "tools/tests/test_compile_checks.py", "tools/tests/test_client_shards.py"}
-CHECKED_COMPILE = "      - run: tools/ci-gradle-resolve.sh classes clientClasses gametestClasses\n"
+MAY_NAME = {"build.gradle.kts", ".github/workflows/ci.yml", ".github/workflows/client-tests.yml", "tools/tests/test_compile_checks.py", "tools/tests/test_client_shards.py"}
+UNCHECKED_COMPILE = f"      - run: tools/ci-gradle-resolve.sh classes clientClasses gametestClasses -P{FLAG}=true\n"
+# The one Gradle step of each compile-checks job, and the jobs it waits for. Gametest compiles against the compile job's main and client.
+CHECKS = {
+    "check-main": ("      - run: tools/ci-gradle-resolve.sh classes clientClasses\n", "[setup, plan]"),
+    "check-gametest": ("      - run: tools/ci-gradle-resolve.sh gametestClasses ${{ steps.compiled.outputs.skip && '-x compileJava "
+                       "-x compileClientJava' || '' }}\n", "[setup, plan, compile]"),
+}
 FLAG_BLOCK = """	if (skipErrorProne) {
 		options.errorprone.enabled = false
 """
+
+
+NEEDS = ("    needs: [plan, compile, check-main, check-gametest, build, checks, style, health, ci-stalls, build-again, checks-again, "
+         "check-gametest-again, style-again, health-again]\n")
 
 
 def job(workflow: str, key: str) -> str:
@@ -32,22 +43,42 @@ def job(workflow: str, key: str) -> str:
     return match[1]
 
 
+def plain_step(found: list[str], key: str, text: str, call: str) -> None:
+    """Adds why this job does not run `call` as a step that always runs and fails the job."""
+    steps = [step for step in re.split(r"^(?=      - )", text, flags=re.M) if call in step]
+    if len(steps) != 1:
+        found.append(f"the {key} job does not make its Gradle call once, as written")
+    elif re.findall(r"^        ([\w-]+):", steps[0], re.M):
+        found.append(f"the {key} job's Gradle step has a key beside `run`: it might not run, or might not fail")
+    if "continue-on-error" in text:
+        found.append(f"the {key} job has a continue-on-error")
+
+
 def unchecked(ci: str) -> list[str]:
     """Why this ci.yml text does not check every source set with Error Prone in jobs that `build` needs."""
     found = []
     compile_job = job(ci, "compile")
-    steps = [step for step in re.split(r"^(?=      - )", compile_job, flags=re.M) if CHECKED_COMPILE in step]
-    if len(steps) != 1:
-        found.append("the compile job does not compile the three source sets in one plain call")
-    elif re.findall(r"^        ([\w-]+):", steps[0], re.M):
-        found.append("the compile job's Gradle step has a key beside `run`: it might not run, or might not fail")
-    if "continue-on-error" in compile_job:
-        found.append("the compile job has a continue-on-error")
+    plain_step(found, "compile", compile_job, UNCHECKED_COMPILE)
     condition = re.search(r"^    if: (.*)$", compile_job, re.M)
     if not condition or "needs.plan.outputs.game-java == 'true'" not in condition[1]:
         found.append("the compile job does not run for every change to game Java")
-    if FLAG in ci or re.search(r"errorprone", ci, re.I):
-        found.append("ci.yml names Error Prone or the flag that leaves it out")
+    aggregate = job(ci, "build-result")
+    needed = re.search(r"^    needs: \[(.*)\]$", aggregate, re.M)
+    for key, (call, needs) in CHECKS.items():
+        if not re.search(rf"^  {key}:$", ci, re.M):
+            found.append(f"there is no {key} job")
+            continue
+        text = job(ci, key)
+        plain_step(found, key, text, call)
+        if re.search(r"^    needs: (.*)$", text, re.M)[1] != needs:
+            found.append(f"the {key} job does not wait for {needs} alone")
+        own = re.search(r"^    if: (.*)$", text, re.M)
+        if not own or not condition or own[1] != condition[1]:
+            found.append(f"the {key} job does not run exactly when the compile job does")
+        if not needed or key not in needed[1].split(", "):
+            found.append(f"the build aggregate does not need the {key} job")
+    if ci.count(FLAG) != 1 or len(re.findall("errorprone", ci, re.I)) != 1:
+        found.append("ci.yml names Error Prone or the flag beside the one call of the compile job")
     return found
 
 
@@ -72,7 +103,7 @@ def compiles_left_out(words: list[str]) -> list[str]:
 def verdict(**results: str) -> int:
     """The exit code of the `build` aggregate's first step for these job results, on a full run that changes game Java."""
     script = job(CI, "build-result").split("        run: |\n", 1)[1].split("\n      - ", 1)[0]
-    env = {"PLAN": "success", "COMPILE": "success", "SHARDS": "success", "CHECKS": "success", "STYLE": "success", "HEALTH": "success",
+    env = {"PLAN": "success", "COMPILE": "success", "CHECK_MAIN": "success", "CHECK_GAMETEST": "success", "SHARDS": "success", "CHECKS": "success", "STYLE": "success", "HEALTH": "success",
            "COUNT": "3", "NEEDED": "true", "FULL": "false", "WARM": "true", "GAME_JAVA": "true", "PATH": "/usr/bin:/bin", **results}
     body = "\n".join(line[10:] for line in script.splitlines())
     return subprocess.run(["bash", "-c", body], env=env, capture_output=True, text=True, check=False).returncode
@@ -84,20 +115,30 @@ class CompileChecksTest(unittest.TestCase):
                          "drop -PskipErrorProne=true from client-tests.yml")
 
     def test_a_ci_that_stops_checking_fails(self):
-        condition = re.search(r"^    if: .*game-java == 'true'.*$", job(CI, "compile"), re.M)[0]
+        compile_job = job(CI, "compile")
+        condition = re.search(r"^    if: .*game-java == 'true'.*$", compile_job, re.M)[0]
         plants = {
-            "the flag": (CHECKED_COMPILE, CHECKED_COMPILE.replace("\n", f" -P{FLAG}=true\n")),
-            "a source set left out": (CHECKED_COMPILE, CHECKED_COMPILE.replace(" gametestClasses", "")),
-            "a commented-out call": (CHECKED_COMPILE, CHECKED_COMPILE.replace("- run", "# - run")),
-            "a step that never runs": (CHECKED_COMPILE, CHECKED_COMPILE + "        if: false\n"),
-            "a step that may fail": (CHECKED_COMPILE, CHECKED_COMPILE + "        continue-on-error: true\n"),
-            "a job that may fail": ("    name: compile\n", "    name: compile\n    continue-on-error: true\n"),
-            "a job that game Java does not start": (condition, condition.replace("game-java", "server-full")),
             "the property in the environment": ("\njobs:\n", f"\nenv:\n  ORG_GRADLE_PROJECT_{FLAG}: 1\njobs:\n"),
+            "a trigger that game Java does not start": (compile_job, compile_job.replace("game-java == 'true'", "server-full == 'true'")),
+            "a compile job that leaves a source set out": (UNCHECKED_COMPILE, UNCHECKED_COMPILE.replace(" gametestClasses", "")),
         }
+        for key, (call, needs) in CHECKS.items():
+            own = job(CI, key)
+            plants |= {
+                f"{key}: the flag": (call, call.replace("\n", f" -P{FLAG}=true\n")),
+                f"{key}: a commented-out call": (call, call.replace("- run", "# - run")),
+                f"{key}: a step that never runs": (call, call + "        if: false\n"),
+                f"{key}: a step that may fail": (call, call + "        continue-on-error: true\n"),
+                f"{key}: a job that may fail": (own, own.replace("    needs:", "    continue-on-error: true\n    needs:")),
+                f"{key}: a narrower trigger": (own, own.replace(condition, condition.replace("game-java", "server-full"))),
+                f"{key}: no job": (f"  {key}:\n", f"  {key}-gone:\n"),
+                f"{key}: not needed by build": (NEEDS, NEEDS.replace(f" {key},", "")),
+            }
+        plants["check-gametest: gametest skipped"] = (CHECKS["check-gametest"][0],
+                                                      CHECKS["check-gametest"][0].replace("compileClientJava", "compileClientJava -x compileGametestJava"))
         for name, (old, new) in plants.items():
             with self.subTest(name):
-                self.assertIn(old, CI)
+                self.assertEqual(1, CI.count(old), "the plant's text is not in ci.yml once")
                 self.assertNotEqual([], unchecked(CI.replace(old, new)))
 
     def test_every_change_to_java_is_checked_whatever_the_tier(self):
@@ -106,11 +147,17 @@ class CompileChecksTest(unittest.TestCase):
                 planned = plan([f"src/{source_set}/java/io/github/pkeppeler/deepcharter/Planted.java"])
                 self.assertEqual(("true", "true"), (planned["game-java"], planned["build-needed"]))
 
-    def test_a_red_or_missing_compile_job_fails_the_required_build_check(self):
+    def test_a_red_or_missing_compile_or_checks_job_fails_the_required_build_check(self):
         self.assertEqual(0, verdict())
-        for result in ("failure", "cancelled", "skipped"):
-            with self.subTest(result):
-                self.assertNotEqual(0, verdict(COMPILE=result))
+        for name in ("COMPILE", "CHECK_MAIN", "CHECK_GAMETEST"):
+            for result in ("failure", "cancelled", "skipped"):
+                with self.subTest(f"{name} {result}"):
+                    self.assertNotEqual(0, verdict(**{name: result}))
+        # `verdict` sets each result itself: only this line says which job CHECK_MAIN is. test_build_shards.py pins the gametest one.
+        self.assertIn("          CHECK_MAIN: ${{ needs.check-main.result }}\n", job(CI, "build-result"))
+        # A run the plan sends no compile job skips all three, and build-checks compiles with the checks.
+        skipped = dict.fromkeys(("COMPILE", "CHECK_MAIN", "CHECK_GAMETEST"), "skipped")
+        self.assertEqual(0, verdict(GAME_JAVA="false", **skipped))
         gate = (REPO / "tools/lib/ci-gate.sh").read_text()
         self.assertRegex(gate, r"(?m)^REQUIRED_CHECKS=\((?:.* )?build(?: .*)?\)$")
 
@@ -122,16 +169,18 @@ class CompileChecksTest(unittest.TestCase):
         for task in ("compileJava", "compileClientJava", ":compileGametestJava", "gametestClasses"):
             self.assertEqual([task], compiles_left_out([*words, "-x", task]))
 
-    def test_only_client_compile_leaves_the_checks_out(self):
+    def test_only_the_compile_jobs_the_shards_wait_for_leave_the_checks_out(self):
         named = subprocess.run(["git", "grep", "-l", FLAG, "--", ":!docs/"], cwd=REPO, env=git_env.clean_env(REPO),
                                capture_output=True, text=True, check=False)
-        self.assertEqual(set(), set(named.stdout.split()) - MAY_NAME, "only client-compile may compile without Error Prone")
+        self.assertEqual(set(), set(named.stdout.split()) - MAY_NAME, "only the compile jobs may compile without Error Prone")
         self.assertEqual(2, len(re.findall(rf"^        run: .* -P{FLAG}=true$", job(CLIENT, "compile"), re.M)), "both calls of client-compile, or neither")
         self.assertEqual(2, len(re.findall(rf"-P{FLAG}\b", CLIENT)), "no other job of client-tests.yml")
 
     def test_no_other_workflow_takes_the_unchecked_classes(self):
-        takers = [path.name for path in (REPO / ".github/workflows").glob("*.yml") if "compiled-client" in path.read_text()]
-        self.assertEqual(["client-tests.yml"], takers)
+        for artifact, workflow in (("compiled-client", "client-tests.yml"), ("compiled-ci", "ci.yml")):
+            with self.subTest(artifact):
+                takers = [path.name for path in (REPO / ".github/workflows").glob("*.yml") if artifact in path.read_text()]
+                self.assertEqual([workflow], takers)
 
     def test_the_compile_jobs_read_the_seeded_gradle_cache_and_no_other_job_saves_one_on_main(self):
         # setup-gradle prefers an entry of the same job id, however old, to the newest one: the seed's id is `build` (#2686).
@@ -142,6 +191,11 @@ class CompileChecksTest(unittest.TestCase):
             with self.subTest(name):
                 step = next(s for s in re.split(r"^(?=      - )", job(workflow, "compile"), flags=re.M) if "uses: gradle/actions/setup-gradle@" in s)
                 self.assertRegex(step, r"(?m)^          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build$")
+        for key in CHECKS:
+            # Read the compile job's entry and save none: a save under its key would race it, and one of their own would age.
+            with self.subTest(key):
+                self.assertRegex(job(CI, key), r"(?m)^          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build$")
+                self.assertRegex(job(CI, key), r"(?m)^          cache-read-only: true$")
         self.assertIn("workflow_dispatch", evidence)
         self.assertRegex(job(evidence, "compile"), r"(?m)^          cache-read-only: \$\{\{ github\.ref == 'refs/heads/main' \}\}$")
 

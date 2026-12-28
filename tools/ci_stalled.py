@@ -88,6 +88,10 @@ GRADLE = Kind(
 # gate_checks.py is one Gradle run whose output it keeps to itself: 133 s without a line in a green run (tool-tests-gates 18, run
 # 52183937995), and never under 79 in that part.
 GATES = GRADLE._replace(quiet=180)
+# Error Prone on the gametest set, with the scan beside it, writes one line in the middle: the task's header. By the rule's own
+# measure that is 59 s of silence on a mid-speed runner (14 s to "Configure project", run 52204342638), about 84 on one that
+# takes 20. Nothing promises when the header comes: without it, 89 s and about 126, and a third over that is 168 (#2698).
+CHECKED_GAMETEST = GRADLE._replace(quiet=180)
 
 
 class Suite(NamedTuple):
@@ -99,8 +103,9 @@ class Suite(NamedTuple):
 SUITES = {
     "client": Suite({"client-gametest-shard": CLIENT}, (), "client-again-shards"),
     "ci": Suite(
-        {"build-shard": GRADLE, "build-checks": GRADLE, "build-style": GRADLE, "build-health": GRADLE, "tool-tests-gates": GATES},
-        ("build-checks", "build-style", "build-health", "tool-tests-gates 16", "tool-tests-gates 17", "tool-tests-gates 18"),
+        {"build-shard": GRADLE, "build-checks": GRADLE, "compile-checks-gametest": CHECKED_GAMETEST, "build-style": GRADLE,
+         "build-health": GRADLE, "tool-tests-gates": GATES},
+        ("build-checks", "compile-checks-gametest", "build-style", "build-health", "tool-tests-gates 16", "tool-tests-gates 17", "tool-tests-gates 18"),
         "ci-again-jobs",
     ),
 }
@@ -219,7 +224,9 @@ def main(argv: list[str], fetch: ci_await.Fetch = ci_await.github_fetch, log_of:
     stalled, real = [], []
     for name in names:
         job = jobs[name]
-        if job["conclusion"] == "success":
+        # compile-checks-gametest is skipped with `compile` while the other jobs of ci.yml run. A skip is no failure: ci-stalls
+        # does not run when `compile` failed or was cancelled. A skipped numbered shard still counts.
+        if job["conclusion"] == "success" or (job["conclusion"] == "skipped" and name in suite.single):
             continue
         try:
             verdict, why = judge(suite.kinds[split(name)[0]], job, patiently(lambda: log_of(job["id"]), sleep), limit)

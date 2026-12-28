@@ -490,7 +490,7 @@ class OwnCuesTest(unittest.TestCase):
                 "fuel.refuel", "repair.nanobots", "scanner.ping", "ui.confirm", "terminal.teleport", "cave_in.bolt", "cargo.jettison", "cave_in.creak",
                 "cave_in.shatter", "grain.tighten", "grain.squeeze", "grain.soak", "drill.skate", "tool.winch", "tool.bolt_shot", "tool.throw", "tool.decoy",
                 "light.flare", "pod.hull_burning", "pod.lining_place", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low", "creature.alarm_drone",
-                "creature.drifter_burst", "creature.hush_hold", "creature.hush_let_go",
+                "creature.drifter_burst", "creature.hush_hold", "creature.hush_tighten", "creature.hush_let_go",
             )
         },
         "cargo.collect": called("cargo.collect", 1.0),
@@ -650,6 +650,14 @@ class OwnCuesTest(unittest.TestCase):
         hold = self.as_called("creature.hush_hold")
         self.assertLess(hold, self.as_called(self.HULL_ALARM) - 1)
         self.assertGreater(hold, max(self.loudest(loop) for loop in self.DRILLS))
+        crushing = self.as_called("creature.hush_tighten")  # The grip's creak again at each crush.
+        self.assertLess(crushing, hold - 1)
+        self.assertGreater(crushing, max(self.loudest(loop) for loop in self.DRILLS) + 1)
+        between = re.search(r"new Hold\(\d+, (\d+),", (MAIN / "creature/hush/HushTuning.java").read_text())
+        self.assertIsNotNone(between, "HushTuning.DEFAULT no longer reads `new Hold(grace, crush, ...`")
+        [entry] = self.entries("creature.hush_tighten")
+        pitch = self.CALLS["creature.hush_tighten"][1]
+        self.assertLessEqual(ticks_played(self.name(entry)) / pitch, int(between[1]))  # Over before the next crush's.
         self.assertGreater(hold, self.loudest("creature.limpet_knock"))  # What may be on the same hull, and is less urgent.
 
     def test_a_sound_that_repeats_does_not_pile_up_on_itself(self):
