@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
+import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
@@ -38,6 +39,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -104,6 +106,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -148,7 +151,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return switch (stage) {
             case LAYER_2 -> Optional.of("handbook/first_breach/breach_workings");
             case WRECK_FOUND -> Optional.of("handbook/company_property/find_prospector");
-            case LAYER_3, LAYER_4, LAYER_4_BOTTOM -> Optional.empty();
+            case LAYER_3, LAYER_4, LAYER_4_BOTTOM, LAYER_5 -> Optional.empty();
         };
     }
 
@@ -190,6 +193,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 theShaftIsDug(running);
                 require(LaterStart.begin(running, stage).isPresent(), "a world that was started late is started again");
             });
+            if (stage.layer() >= PodSeals.FLOODED_LAYER) {
+                theWaterStaysOut(context, server);
+            }
             mocks.forEach(mock -> readTheirLines(context, server, mock));
             MockPlayer late = server.computeOnServer(running -> arrive(running, crew + 1));
             settle(context, server, crew + 1);
@@ -419,7 +425,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return switch (stage) {
             case LAYER_2 -> List.of(Building.PAY_OFFICE, Building.BRICKWORKS);
             case WRECK_FOUND, LAYER_3 -> List.of(Building.PAY_OFFICE, Building.BRICKWORKS, Building.PERSONNEL_OFFICE);
-            case LAYER_4, LAYER_4_BOTTOM -> List.of(Building.values());
+            case LAYER_4, LAYER_4_BOTTOM, LAYER_5 -> List.of(Building.values());
         };
     }
 
@@ -696,10 +702,64 @@ abstract class LaterStartCases implements FabricClientGameTest {
         }
     }
 
+    /**
+     * Layer 4 is under water, and the shaft and its hall are cut through that (#2624). Worldgen's water lies still until
+     * something wakes it, so all of it near them is woken here, and has time to find a hole.
+     */
+    private void theWaterStaysOut(ClientGameTestContext context, TestServerContext server) {
+        int woken = server.computeOnServer(running -> {
+            ServerLevel level = running.overworld();
+            int count = 0;
+            for (BlockPos pos : nearTheWayDown(running, level, 3)) {
+                FluidState fluid = level.getFluidState(pos);
+                if (!fluid.isEmpty()) {
+                    level.scheduleTick(pos.immutable(), fluid.getType(), 1);
+                    count++;
+                }
+            }
+            return count;
+        });
+        LOGGER.info("[later-start] {}: {} blocks of fluid by the shaft are woken", stage, woken);
+        require(stage != Stage.LAYER_5 || woken > 500, "the Basin is dry round the shaft: " + woken + " wet blocks");
+        context.waitTicks(200); // tick-wait: water that has a way in runs some 40 blocks down it in this time
+        server.runOnServer(running -> {
+            ServerLevel level = running.overworld();
+            for (BlockPos pos : nearTheWayDown(running, level, 0)) {
+                require(
+                        level.getFluidState(pos).isEmpty(),
+                        "the way down is wet at " + pos.toShortString() + ": " + level.getBlockState(pos));
+            }
+            for (OutpostData.Outpost hall : OutpostData.get(running).all()) {
+                OutpostHabitability.Status status =
+                        OutpostHabitability.of(level, hall, OutpostHabitability.requiredAt(level, hall));
+                // A kit's hall leaves the rock in its floor's and ceiling's middle, and that is what the dig finds there.
+                LOGGER.info("[later-start] {}: the hall in layer {} is {}", stage, hall.layer(), status);
+            }
+        });
+    }
+
+    /** The shaft and the insides of its halls, and {@code round} blocks round them. */
+    private List<BlockPos> nearTheWayDown(MinecraftServer server, ServerLevel level, int round) {
+        BlockPos mouth = started(server).shaft().orElseThrow();
+        List<BlockPos> near = new ArrayList<>();
+        // The dig is 4 wide in layer 4 whoever is in the crew, a column more to the south and east.
+        BlockPos.betweenClosed(
+                        mouth.offset(-1 - round, 0, -1 - round).atY(foot(level) - 1),
+                        mouth.offset(2 + round, 0, 2 + round))
+                .forEach(pos -> near.add(pos.immutable()));
+        for (OutpostData.Outpost hall : OutpostData.get(server).all()) {
+            BlockPos floor = hall.centre();
+            BlockPos.betweenClosed(
+                            floor.offset(-4 - round, 1, -4 - round), floor.offset(4 + round, 5 + round, 4 + round))
+                    .forEach(pos -> near.add(pos.immutable()));
+        }
+        return near;
+    }
+
     /** The lowest open row of the shaft. */
     private int foot(ServerLevel level) {
         return switch (stage) {
-            case LAYER_2, LAYER_3, LAYER_4 -> over(stage.layer() - 1);
+            case LAYER_2, LAYER_3, LAYER_4, LAYER_5 -> over(stage.layer() - 1);
             case WRECK_FOUND ->
                 LayerStructures.prospector(level).orElseThrow().origin().getY();
             // The top row of the Basin.
@@ -714,7 +774,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
     }
 
     private List<Integer> outposts() {
-        return stage.layer() < 4 ? List.of(1) : List.of(1, 3);
+        return stage.layer() < 4 ? List.of(1) : stage.layer() < 5 ? List.of(1, 3) : List.of(1, 3, 4);
     }
 
     /** Three lines for each player, true for their own pod, two rows of chat at most, and no old message plays. */

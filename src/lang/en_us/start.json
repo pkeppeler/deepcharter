@@ -3,6 +3,7 @@
   "deepcharter.objective.late_start.layer_3": "Breach layer 3: go down the dig yard shaft",
   "deepcharter.objective.late_start.layer_4": "Breach layer 4: go down the dig yard shaft",
   "deepcharter.objective.late_start.layer_4_bottom": "Mine deep in layer 4: go down the dig yard shaft",
+  "deepcharter.objective.late_start.layer_5": "Breach layer 5: go down the dig yard shaft",
   "deepcharter.start.bay_full": "The hangar has no room for your %s. Fly a parked pod out, and it arrives.",
   "deepcharter.start.bay_full_held_by_tug": "The hangar has no room for your %s: a tug holds a place. It arrives once a crew moves its tug or pod out.",
   "deepcharter.start.begun": "This world is starting at a later stage: %s",
@@ -23,6 +24,7 @@
   "deepcharter.start.next.layer_3": "breach layer 3",
   "deepcharter.start.next.layer_4": "breach layer 4",
   "deepcharter.start.next.layer_4_bottom": "mine deep in layer 4",
+  "deepcharter.start.next.layer_5": "breach layer 5",
   "deepcharter.start.next.wreck_found": "fetch the Prospector",
   "deepcharter.start.no_prospector": "Tow one home ($%1$s cable), restore it ($%2$s, %3$s %4$s).",
   "deepcharter.start.no_prospector.finder": "In layer 2, your WRECK panel (%1$s) finds wrecks within %2$s m.",
@@ -49,7 +51,8 @@
   "deepcharter.start.stage.layer_2": "ready for layer 2",
   "deepcharter.start.stage.layer_3": "layer 3 in a Prospector",
   "deepcharter.start.stage.layer_4": "layer 4 in a Badger",
-  "deepcharter.start.stage.layer_4_bottom": "the bottom of layer 4, with everything bought",
+  "deepcharter.start.stage.layer_4_bottom": "the bottom of layer 4 in a Badger",
+  "deepcharter.start.stage.layer_5": "layer 5 in a Hauler",
   "deepcharter.start.stage.wreck_found": "the first Prospector found",
   "deepcharter.start.wreck": "She lies at the passage's end. Your Mole can tow her with a tow cable ($%s, Company Store)."
 }

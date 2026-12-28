@@ -43,20 +43,25 @@ public final class StageFile {
     /** The crew as it comes to {@code stage}. */
     public static Crew at(Climb climb, Stage stage) {
         return switch (stage) {
-            case LAYER_2, LAYER_3, LAYER_4 ->
+            case LAYER_2, LAYER_3, LAYER_4, LAYER_5 ->
                 climb.before().stream()
                         .filter(crew -> crew.layer() == stage.layer())
                         .findFirst()
                         .orElseThrow();
-            // The model has no search for the wreck, only the day it is paid for: found, and one haul short of that.
-            case WRECK_FOUND ->
-                climb.before().stream()
-                        .takeWhile(crew -> crew.pods().stream()
-                                .allMatch(rig -> rig.chassis().equals(Chassis.MOLE)))
-                        .toList()
-                        .getLast();
-            case LAYER_4_BOTTOM -> climb.end();
+            // The model has no search for a wreck, only the day it is paid for: found, and one haul short of that.
+            case WRECK_FOUND -> lastBefore(climb, Chassis.PROSPECTOR);
+            // The Hauler's takes Lymphium too, which lies in this zone and nowhere else.
+            case LAYER_4_BOTTOM -> lastBefore(climb, Chassis.HAULER);
         };
+    }
+
+    /** The crew at its last dive before anybody has a {@code chassis}. */
+    private static Crew lastBefore(Climb climb, Chassis chassis) {
+        return climb.before().stream()
+                .takeWhile(crew ->
+                        crew.pods().stream().allMatch(rig -> rig.chassis().tierCap() < chassis.tierCap()))
+                .toList()
+                .getLast();
     }
 
     private static String fact(String key, Crew crew) {
