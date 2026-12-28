@@ -80,6 +80,11 @@ public final class Undertow {
         SonarEvents.PINGED.register(Undertow::picture);
     }
 
+    /** Records that {@code charter} has driven it down, for a world started past that (#2624): it is done with it. */
+    public static void alreadyDriven(MinecraftServer server, CharterId charter) {
+        UndertowData.update(server, charter, was -> new BossData.Record(1, true));
+    }
+
     /** Whether {@code y} of {@code level} is in the Basin. */
     static boolean inBasin(Level level, int y) {
         return Zones.of(level, y)

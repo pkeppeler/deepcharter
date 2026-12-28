@@ -1,8 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -10,7 +12,9 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,7 +54,7 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                 narrowStills(context, pod, 320);
                 if (type == PodRegistry.BADGER) {
                     narrowStills(context, pod, 400);
-                    scrolledStills(context, screen, pod);
+                    scrolledStills(context, singleplayer, screen, pod, id);
                 }
                 if (type == PodRegistry.POD) {
                     messageLine(context, singleplayer, screen, id);
@@ -65,7 +69,8 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
     }
 
     /** The rows of parts turned to the last (#928), at the default window and at 320 x 240. */
-    private void scrolledStills(ClientGameTestContext context, PodScreen screen, String pod) {
+    private void scrolledStills(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, String pod, int id) {
         SlotClicks.hover(
                 context,
                 screen,
@@ -78,6 +83,20 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
         resizedStill(context, pod + "-last-parts-320x240");
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(10);
+        // A part of another charter's in the last row, with the first rows shown: the bar's foot is marked for it.
+        SlotClicks.hover(
+                context,
+                screen,
+                context.computeOnClient(client -> screen.getMenu().partSlot(ComponentTrack.MAP_XRAY)));
+        RealInput.scroll(context, 1);
+        context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> PodComponents.installAndDropReplaced(
+                        podOnServer(server, id),
+                        ComponentItems.mint(server, ComponentTrack.MAP_XRAY, 1, new CharterId(UUID.randomUUID()))));
+        context.waitTicks(10);
+        still(context, pod + "-void-part-below");
     }
 
     /** A still in each view at a 240 high GUI {@code width} wide, and back to the default window. */

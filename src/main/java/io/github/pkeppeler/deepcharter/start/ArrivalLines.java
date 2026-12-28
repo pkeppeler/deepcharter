@@ -3,10 +3,13 @@ package io.github.pkeppeler.deepcharter.start;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
+import io.github.pkeppeler.deepcharter.pod.HardRock;
+import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -14,6 +17,7 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.start.StartData.Started;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Optional;
@@ -22,11 +26,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
 
 /**
- * What a player reads as their pod is ready (#2345): three lines of chat, for somebody who skipped the hours that
- * would have told them. Which pod is theirs, what comes next and where, what they have to get or what waits in the
- * comms log, and to brake on the way down.
+ * What a player reads as their pod is ready (#2345): lines of chat, for somebody who skipped the hours that would have
+ * told them. Which pod is theirs, what comes next and where, and how to drop down the shaft and brake, with what waits
+ * in the comms log. Somebody with something to get reads of that on a line of its own, in place of the log's count.
+ * Where the stage's rock is hard, a last line says what it asks.
  */
 final class ArrivalLines {
     private static final String KEY = "deepcharter.start.";
@@ -44,20 +50,40 @@ final class ArrivalLines {
         MinecraftServer server = player.level().getServer();
         MutableComponent first = words(inBay ? "pod.bay" : "pod.door", PodTowing.nameOf(pod));
         spare.ifPresent(mole -> first.append(" ").append(words("pod.spare", PodTowing.nameOf(mole))));
-        Optional<Component> toGet = toGet(started, pod);
-        if (toGet.isPresent()) {
-            // No room is left for the log's count.
-            brake(server, started, pod).ifPresent(brake -> first.append(" ").append(brake));
-        } else {
-            coolant(pod).ifPresent(coolant -> first.append(" ").append(coolant));
-        }
+        coolant(pod).ifPresent(coolant -> first.append(" ").append(coolant));
         player.sendSystemMessage(first);
         player.sendSystemMessage(next(started, lacksProspector(started, pod)));
-        player.sendSystemMessage(toGet.orElseGet(() -> {
-            MutableComponent last = Component.empty();
-            brake(server, started, pod).ifPresent(brake -> last.append(brake).append(" "));
-            return last.append(comms(server, started));
-        }));
+        Optional<Component> toGet = toGet(started, pod);
+        if (toGet.isPresent()) {
+            brake(server, started, pod).ifPresent(player::sendSystemMessage);
+            player.sendSystemMessage(toGet.get());
+        } else {
+            MutableComponent down = Component.empty();
+            brake(server, started, pod).ifPresent(brake -> down.append(brake).append(" "));
+            player.sendSystemMessage(down.append(comms(server, started)));
+        }
+        rock(started, pod).ifPresent(player::sendSystemMessage);
+    }
+
+    /**
+     * What rock that asks for a better drill does to {@code pod}, where the stage's layer is of it (#2624), and what
+     * mends that: the drill, for a pod that takes it, or a crewmate who has one that does.
+     */
+    static Optional<Component> rock(Started started, PodEntity pod) {
+        int drill = PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
+        int layer = started.stage().layer();
+        Block ground = LayerBlocks.layerGround(layer);
+        int slows = HardRock.slows(ground.defaultBlockState(), drill);
+        if (slows == 1) {
+            return Optional.empty();
+        }
+        int asked = HardRockTuning.DEFAULT.drillTier();
+        if (pod.chassis().tierCap() < asked) {
+            return Optional.of(words("rock.never_fits", ground.getName(), layer, slows, asked));
+        }
+        long price = UpgradePrices.drillUpTo(drill, asked);
+        return Optional.of(Component.translatable(
+                "deepcharter.start.rock.fits", ground.getName(), layer, slows, asked, Money.format(price)));
     }
 
     /** What a free fall down the shaft costs {@code pod}, which layer 1 would have taught them; empty if nothing. */
@@ -68,10 +94,15 @@ final class ArrivalLines {
         int cost = Math.round(HardLanding.freeFallDamage(pod, drop));
         return cost < 1
                 ? Optional.empty()
-                : Optional.of(words("brake", Component.keybind("key.jump"), cost, Math.round(pod.hull())));
+                : Optional.of(words(
+                        "brake",
+                        Component.keybind("key.sprint"),
+                        Component.keybind("key.jump"),
+                        cost,
+                        Math.round(pod.hull())));
     }
 
-    /** Its racks are handed out empty. One with a Prospector to find has no room for this: the cockpit shows it. */
+    /** Its racks are handed out empty. */
     private static Optional<Component> coolant(PodEntity pod) {
         return PodComponents.effectiveTier(pod, ComponentTrack.COOLANT) > 0
                 ? Optional.of(words("pod.coolant"))
@@ -104,10 +135,8 @@ final class ArrivalLines {
     /** What a pilot of this stage has to get: the wreck at the end of the passage, or a Prospector of their own. */
     private static Optional<Component> toGet(Started started, PodEntity pod) {
         if (started.stage() == Stage.WRECK_FOUND) {
-            MutableComponent wreck =
-                    Component.translatable("deepcharter.start.wreck", Money.format(Consumable.TOW_CABLE.price()));
-            coolant(pod).ifPresent(coolant -> wreck.append(" ").append(coolant));
-            return Optional.of(wreck);
+            return Optional.of(
+                    Component.translatable("deepcharter.start.wreck", Money.format(Consumable.TOW_CABLE.price())));
         }
         if (!lacksProspector(started, pod)) {
             return Optional.empty();

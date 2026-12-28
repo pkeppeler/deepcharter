@@ -71,9 +71,6 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
 
     private static final int HEIGHT = 240;
     private static final int SLOT = PodMenu.SLOT_SIZE;
-    /** The rows of parts past those the screen has room for. */
-    private static final int HIDDEN_ROWS =
-            Math.max(0, Math.ceilDiv(ComponentTrack.values().length, PodMenu.PART_COLUMNS) - PodMenu.PART_ROWS);
     /** A step that types out the intro in one go. */
     private static final double TYPING_SECONDS = 3600;
 
@@ -222,27 +219,53 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                     }
                     found.addAll(misplaced(screen, where, all));
                     if (view == PodScreen.View.PARTS) {
-                        for (int row = 1; row <= HIDDEN_ROWS; row++) {
+                        int hidden = hiddenRows(screen);
+                        if (screen.scrollBar().isPresent() != hidden > 0) {
+                            found.add(where + ": " + hidden + " rows of parts are hidden, the bar is "
+                                    + screen.scrollBar());
+                        }
+                        for (int row = 1; row <= hidden; row++) {
                             scrollParts(screen, -1);
                             noteShown(screen, shown);
                             found.addAll(misplaced(screen, where + ", scrolled by " + row, drawn(screen)));
                         }
-                        scrollParts(screen, HIDDEN_ROWS);
+                        scrollParts(screen, hidden);
                     }
                     if (narrow(screen)) {
                         found.addAll(wrongForTheView(screen, where, view));
                     }
                 }
                 screen.show(PodScreen.View.PARTS);
+                Set<Integer> refusing = refusingSlots(screen);
                 for (Slot slot : screen.getMenu().slots) {
-                    if (slot.isActive() && !shown.contains(slot.index)) {
-                        found.add(state + " at " + width + ": no view shows slot " + slot.index);
+                    if (slot.isActive() && shown.contains(slot.index) == refusing.contains(slot.index)) {
+                        found.add(state + " at " + width + ": slot " + slot.index + " shows "
+                                + shown.contains(slot.index) + ", and is of a track the pod does not take "
+                                + refusing.contains(slot.index));
                     }
                 }
             }
             screen.resize(WIDTHS[0], HEIGHT);
             return found;
         });
+    }
+
+    /** The empty slots of the tracks that the pod's chassis does not take, which no view should show. */
+    private static Set<Integer> refusingSlots(PodScreen screen) {
+        PodMenu menu = screen.getMenu();
+        PodEntity pod = menu.pod().orElseThrow(() -> new AssertionError("the client should track the pod"));
+        return Arrays.stream(ComponentTrack.values())
+                .filter(track -> !pod.chassis().takes(track))
+                .map(menu::partSlot)
+                .filter(slot -> !slot.hasItem())
+                .map(slot -> slot.index)
+                .collect(Collectors.toSet());
+    }
+
+    /** The rows of parts past those the screen has room for: on a Mole none, on a pod with a navigator's seat one. */
+    private static int hiddenRows(PodScreen screen) {
+        int parts = ComponentTrack.values().length - refusingSlots(screen).size();
+        return Math.max(0, Math.ceilDiv(parts, PodMenu.PART_COLUMNS) - PodMenu.PART_ROWS);
     }
 
     private static void noteShown(PodScreen screen, Set<Integer> shown) {
@@ -496,11 +519,16 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 all.add(slotAt("slot " + slot.index, left + slot.x, top + slot.y));
             }
         }
-        int parts = ComponentTrack.values().length;
-        Slot last = menu.partSlot(ComponentTrack.values()[parts - 1]);
-        for (int i = parts; screen.shows(last) && i % PodMenu.PART_COLUMNS != 0; i++) {
-            all.add(slotAt("the room for part " + (i + 1), left + last.x + (i - parts + 1) * SLOT, top + last.y));
-        }
+        // The rest of the last row of parts, as if tracks were there.
+        Arrays.stream(ComponentTrack.values())
+                .map(menu::partSlot)
+                .filter(screen::shows)
+                .max(Comparator.<Slot>comparingInt(slot -> slot.y).thenComparingInt(slot -> slot.x))
+                .ifPresent(last -> {
+                    for (int x = last.x + SLOT; x < PodMenu.PART_COLUMNS * SLOT; x += SLOT) {
+                        all.add(slotAt("the room for a part at " + x, left + x, top + last.y));
+                    }
+                });
         screen.scrollBar()
                 .ifPresent(bar -> all.add(new Drawn(
                         "the parts' bar",
