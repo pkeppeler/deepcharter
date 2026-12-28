@@ -2,7 +2,9 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.test.support.StageClock;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
+import io.github.pkeppeler.deepcharter.test.support.WholeRock;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -60,6 +62,8 @@ public class CampaignWorldHashTest {
         // every tree.
         Map<BlockState, Long> stateHashes = new HashMap<>();
         int expected = 1;
+        StageClock.reset();
+        WholeRock.factory = helper.getLevel().palettedContainerFactory();
         for (String world : WORLDS) {
             ServerLevel level = TestLevels.deepcharter(helper.getLevel().getServer(), world);
             // level-height: one line per section of the whole level, whatever bands it holds, and one for each
@@ -84,6 +88,7 @@ public class CampaignWorldHashTest {
             }
         }
         Files.writeString(Path.of(OUTPUT), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+        StageClock.report("hash", 0, PATCH_CORNERS.length * PATCH * PATCH, 0, 0);
         if (lines.size() != expected) {
             throw failure(helper, "wrote %s lines", lines.size());
         }

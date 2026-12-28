@@ -33,6 +33,7 @@
     "StageGeneratorMixin",
     "StageLightMixin",
     "StageSaveMixin",
+    "StageSeedMixin",
     "StageStatusMixin",
     "StageTerrainMixin",
     "StageWholeRockMixin",
