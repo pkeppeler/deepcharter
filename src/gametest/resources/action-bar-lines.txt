@@ -475,6 +475,9 @@ message.deepcharter.convoy.drill
 message.deepcharter.convoy.sealed
 message.deepcharter.lymphium.*
 
+# The Nervium (#929)
+message.deepcharter.nervium.*
+
 # The Badger's shrine (#2551)
 message.deepcharter.shrine.built_on
 

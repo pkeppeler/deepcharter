@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,17 +22,24 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.HolderGetter;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -45,6 +53,10 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ExploredMaps {
     private static final int STOP_WAIT_SECONDS = 60;
+
+    private static final String FILE_END = ".dat";
+    /** What a player's file is named by. */
+    private static final Pattern UUID_NAME = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
 
     /** How often where the crew is is looked at for a player who is shown it. */
     private static final int PLACES_TICKS = 10;
@@ -131,6 +143,56 @@ public final class ExploredMaps {
     public static Optional<ExploredMap> readable(MinecraftServer server, UUID id) {
         Held map = of(server).held.get(id);
         return map == null ? Optional.empty() : map.ready();
+    }
+
+    /**
+     * Whether anybody, online or not, has seen any of {@code volume} of {@code level}, told once the maps of those who
+     * are offline are read. A map that cannot be read says nothing.
+     */
+    public static CompletableFuture<Boolean> anyoneKnows(ServerLevel level, AABB volume) {
+        ExploredMaps maps = of(level.getServer());
+        List<Long> sections = SectionPos.betweenClosedStream(
+                        SectionPos.blockToSectionCoord(volume.minX),
+                        SectionPos.blockToSectionCoord(volume.minY),
+                        SectionPos.blockToSectionCoord(volume.minZ),
+                        SectionPos.blockToSectionCoord(volume.maxX),
+                        SectionPos.blockToSectionCoord(volume.maxY),
+                        SectionPos.blockToSectionCoord(volume.maxZ))
+                .map(SectionPos::asLong)
+                .toList();
+        ResourceKey<Level> dimension = level.dimension();
+        Set<UUID> asked = new HashSet<>();
+        for (Map.Entry<UUID, Held> entry : maps.held.entrySet()) {
+            Optional<ExploredMap> map = entry.getValue().ready();
+            if (map.isPresent()) {
+                if (map.get().knowsAny(dimension, sections)) {
+                    return CompletableFuture.completedFuture(true);
+                }
+                asked.add(entry.getKey());
+            }
+        }
+        return CompletableFuture.supplyAsync(() -> maps.anyFileKnows(dimension, sections, asked), maps.disk);
+    }
+
+    /** On the disk's thread: whether the file of a player not in {@code asked} knows any of {@code sections}. */
+    private boolean anyFileKnows(ResourceKey<Level> dimension, List<Long> sections, Set<UUID> asked) {
+        if (!Files.isDirectory(folder)) {
+            return false;
+        }
+        try (Stream<Path> files = Files.list(folder)) {
+            return files.map(file -> file.getFileName().toString())
+                    .filter(name -> name.endsWith(FILE_END))
+                    .map(name -> name.substring(0, name.length() - FILE_END.length()))
+                    .filter(id -> UUID_NAME.matcher(id).matches())
+                    .map(UUID::fromString)
+                    .filter(id -> !asked.contains(id))
+                    .anyMatch(id -> read(id, new ExploredFile(folder.resolve(id + FILE_END)))
+                            .filter(map -> map.knowsAny(dimension, sections))
+                            .isPresent());
+        } catch (IOException e) {
+            DeepCharter.LOGGER.error("The explored maps in {} could not be listed", folder, e);
+            return false;
+        }
     }
 
     /** Sends the player's client what it lacks, while its view is open. */
@@ -229,7 +291,7 @@ public final class ExploredMaps {
     /** The player's map, read now unless it is held already: a crewmate may be shown it while they are offline. */
     private Held hold(UUID id) {
         return held.computeIfAbsent(id, any -> {
-            ExploredFile file = new ExploredFile(folder.resolve(id + ".dat"));
+            ExploredFile file = new ExploredFile(folder.resolve(id + FILE_END));
             return new Held(file, CompletableFuture.supplyAsync(() -> read(id, file), disk), new AtomicBoolean());
         });
     }

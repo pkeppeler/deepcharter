@@ -98,6 +98,12 @@ public final class ExploredMap {
         this(new ReadingTable(), MAX_BYTES);
     }
 
+    /** Whether the player has seen anything of the cubes {@code sections} of {@code level}. */
+    boolean knowsAny(ResourceKey<Level> level, List<Long> sections) {
+        Long2ObjectOpenHashMap<ExploredSection> known = levels.get(level);
+        return known != null && sections.stream().anyMatch(section -> known.containsKey(section.longValue()));
+    }
+
     /** What the player remembers of the block at {@code pos}, or empty when they never saw it. */
     public Optional<Reading> at(ResourceKey<Level> level, BlockPos pos) {
         Long2ObjectOpenHashMap<ExploredSection> sections = levels.get(level);

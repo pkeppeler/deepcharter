@@ -34,6 +34,9 @@ final class LayerReadouts {
             if (state.is(LayerBlocks.LYMPHIUM_NODE)) {
                 return Optional.of(Component.translatable("readout.deepcharter.lymphium_node"));
             }
+            if (state.is(LayerBlocks.NERVIUM_NODE)) {
+                return Optional.of(Component.translatable("readout.deepcharter.nervium_node"));
+            }
             return state.is(LayerBlocks.DROWNED_POD)
                     ? Optional.of(Component.translatable("readout.deepcharter.drowned_pod"))
                     : Optional.empty();
