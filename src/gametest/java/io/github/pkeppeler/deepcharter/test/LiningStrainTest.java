@@ -10,6 +10,8 @@ import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.LiningStrainTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -23,9 +25,11 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -38,6 +42,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -107,6 +112,17 @@ public class LiningStrainTest {
     /** Stages a bore in {@code layer}, then runs {@code ready} once and {@code each} on every tick from the next. */
     private static void stage(
             GameTestHelper helper, int room, int layer, BlockState brick, Consumer<Bore> ready, EachTick each) {
+        stage(helper, PodRegistry.POD, room, layer, brick, ready, each);
+    }
+
+    private static void stage(
+            GameTestHelper helper,
+            EntityType<PodEntity> chassis,
+            int room,
+            int layer,
+            BlockState brick,
+            Consumer<Bore> ready,
+            EachTick each) {
         ServerLevel level = TestLayers.level(helper, layer);
         BlockPos feet = new BlockPos(X + room * STEP, TestLayers.worldY(layer, 60), Z);
         MockPlayer pilot = MockPlayers.join(helper, "strain-" + room);
@@ -125,7 +141,7 @@ public class LiningStrainTest {
                         "nothing came of it: phase %s, crack %s, %s, hull %s, crewed %s at %s",
                         bore[0].phase(),
                         bore[0].crack(),
-                        bore[0].state(),
+                        bore[0].pod().getAttached(LiningStrain.STATE),
                         bore[0].pod().hull(),
                         bore[0].pod().getPassengers(),
                         bore[0].pod().position());
@@ -137,7 +153,7 @@ public class LiningStrainTest {
             BlockPos wall = feet.offset(1, 1, 0);
             level.setBlock(wall, brick, Block.UPDATE_CLIENTS);
             level.setBlock(wall.east(), Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
-            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+            PodEntity pod = TestEntities.create(chassis, level);
             pod.setPos(Vec3.atLowerCornerOf(feet));
             level.addFreshEntity(pod);
             PodLining.modify(pod, state -> LiningStocks.state(0, 8, 0, false, false));
@@ -162,22 +178,27 @@ public class LiningStrainTest {
         return false;
     }
 
-    /** The limits, and what re-lining does to them: five minutes parked by one wall of layer 6 ask for three bricks. */
+    /** The limits, and what re-lining does to them: how many bricks five minutes parked by one wall ask for. */
     @GameTest
     public void aPlaceThatWasRelinedHoldsLonger(GameTestHelper helper) {
         for (int layer = 0; layer <= 4; layer++) {
             expect(helper, TUNING.limitTicks(layer, 0) == 0, "layer %s has a limit", layer);
         }
         expect(helper, LIMIT == 1200, "layer 5's limit is %s ticks", LIMIT);
+        expect(helper, bricksInFiveMinutes(5) == 2, "layer 5 asks for %s bricks", bricksInFiveMinutes(5));
+        expect(helper, bricksInFiveMinutes(6) == 3, "layer 6 asks for %s bricks", bricksInFiveMinutes(6));
+        helper.succeed();
+    }
+
+    /** For a pilot who re-lines as the warning comes. */
+    private static int bricksInFiveMinutes(int layer) {
         int cracks = 0;
-        // A pilot who re-lines as the warning comes.
-        for (int time = TUNING.limitTicks(6, 0);
+        for (int time = TUNING.limitTicks(layer, 0);
                 time <= 5 * 60 * 20;
-                time += TUNING.warnTicks() + TUNING.limitTicks(6, cracks)) {
+                time += TUNING.warnTicks() + TUNING.limitTicks(layer, cracks)) {
             cracks++;
         }
-        expect(helper, cracks == 3, "five minutes ask for %s bricks", cracks);
-        helper.succeed();
+        return cracks;
     }
 
     /** The order of it: hairline, warning, spit, with five seconds and more between the last two. */
@@ -620,7 +641,7 @@ public class LiningStrainTest {
                 return;
             }
             LiningStrain.State kept =
-                    new LiningStrain.State(0.25, Optional.of(new LiningStrain.Place(bore.brick(), 2)));
+                    new LiningStrain.State(0.25, Optional.of(new LiningStrain.Place(bore.brick(), LAYER, 2)));
             bore.pod().setAttached(LiningStrain.STATE, Versioned.of(kept));
             TagValueOutput output = TagValueOutput.createWithContext(
                     ProblemReporter.DISCARDING, bore.level().registryAccess());
@@ -633,6 +654,80 @@ public class LiningStrainTest {
             expect(helper, LiningStrain.sign(loaded).isEmpty(), "a crack was saved with the pod");
             finish(helper, bore);
         });
+    }
+
+    /** A strain of a newer build is left as it is: a crack at work ends when it is mended, and none comes again. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aStrainOfAnotherVersionIsKeptAndNeverThrows(GameTestHelper helper) {
+        int[] at = {0};
+        stage(helper, 31, LAYER, brick(0, false), bore -> bore.strain(LIMIT - TUNING.lookTicks()), (bore, tick) -> {
+            PodEntity pod = bore.pod();
+            if (at[0] == 0) {
+                if (LiningStrain.sign(pod).isPresent()) {
+                    UnreadableChecks.makeUnreadable(pod, LiningStrain.STATE);
+                    bore.level().setBlock(bore.brick(), brick(0, false), Block.UPDATE_CLIENTS);
+                    // One pass for the crack that was mended, and one for the next look.
+                    UnreadableChecks.assertNoThrow(helper, "lining strain", Map.of("the tick", () -> {
+                        pod.tickCount = TUNING.lookTicks();
+                        PodEvents.AFTER_TICK.invoker().afterTick(pod);
+                    }));
+                    at[0] = tick;
+                }
+                return;
+            }
+            if (tick == at[0] + 5 * TUNING.lookTicks()) {
+                expect(helper, bore.crack() == 0, "the brick shows crack %s", bore.crack());
+                expect(helper, LiningStrain.sign(pod).isEmpty(), "a crack is at work");
+                expect(
+                        helper,
+                        pod.getAttached(LiningStrain.STATE) instanceof Versioned.Unreadable<LiningStrain.State>,
+                        "the strain was written over");
+                finish(helper, bore);
+            }
+        });
+    }
+
+    /** The line above the item bar is for a rider whose seat has no gauges, and not for the pilot. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRiderWithNoGaugesIsToldToTellThePilot(GameTestHelper helper) {
+        MockPlayer mate = MockPlayers.join(helper, "strain-rider");
+        mate.player().setPermanentlyInvulnerable(true);
+        String line = "deepcharter.pod.lining.crack_aboard";
+        int[] warnedAt = {0};
+        stage(
+                helper,
+                PodRegistry.PROSPECTOR,
+                32,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    // The Prospector is wider than the bore, which is cut for a Mole.
+                    PodFootprint foot = PodFootprint.of(bore.pod());
+                    BlockPos low = new BlockPos(foot.lowX(), foot.feetY(), foot.lowZ());
+                    RoomCarver.carve(
+                            bore.level(),
+                            low,
+                            low.offset(foot.width() - 1, foot.height(), foot.width() - 1),
+                            Blocks.AIR.defaultBlockState());
+                    BlockPos wall = low.offset(foot.width(), 1, 1);
+                    bore.level().setBlock(wall, brick(0, false), Block.UPDATE_CLIENTS);
+                    bore.level().setBlock(wall.east(), Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                    mate.teleportTo(bore.level(), bore.pod().position(), 0f, 0f);
+                    expect(helper, mate.player().startRiding(bore.pod(), true, false), "the rider could not board");
+                },
+                (bore, tick) -> {
+                    if (warnedAt[0] == 0 && bore.phase().equals(Optional.of(LiningStrain.Phase.WARNING))) {
+                        warnedAt[0] = tick;
+                    }
+                    // What is sent arrives a tick or two later.
+                    if (warnedAt[0] > 0 && tick == warnedAt[0] + 5) {
+                        expect(helper, said(mate.actionBarMessages(), line), "%s", mate.actionBarMessages());
+                        List<Component> pilot = bore.pilot().actionBarMessages();
+                        expect(helper, !said(pilot, line), "the pilot was told %s", pilot);
+                        finish(helper, bore);
+                    }
+                });
     }
 
     /** A brick in reach of the lining key but under the hull, where its spit would meet nothing, does not strain. */
@@ -705,7 +800,7 @@ public class LiningStrainTest {
                 Optional<LiningStrain.Place> place = bore.state().place();
                 expect(
                         helper,
-                        place.equals(Optional.of(new LiningStrain.Place(bore.brick(), 1))),
+                        place.equals(Optional.of(new LiningStrain.Place(bore.brick(), LAYER, 1))),
                         "the place is %s",
                         place);
                 expect(helper, bore.pilot().player().startRiding(bore.pod(), true, false), "no pilot aboard");
@@ -719,22 +814,27 @@ public class LiningStrainTest {
         });
     }
 
-    /** A re-lined place holds longer within 8 blocks of where it began, 8 among them, and no farther. */
+    /**
+     * A re-lined place holds longer within 8 blocks of where it began, 8 among them, and no farther. One of the next
+     * layer does not, however near.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void aPlaceEndsPastItsReach(GameTestHelper helper) {
         int span = 4 * TUNING.lookTicks();
         int[] start = {0};
         stage(helper, 16, LAYER, brick(0, false), bore -> bore.strain(0), (bore, tick) -> {
             BlockPos pod = bore.pod().blockPosition();
-            for (int part = 0; part < 2; part++) {
+            for (int part = 0; part < 3; part++) {
                 int from = 10 + part * (span + 10);
                 if (tick == from) {
-                    BlockPos at = pod.above(TUNING.placeReach() + part);
+                    BlockPos at = pod.above(part == 2 ? 0 : TUNING.placeReach() + part);
                     bore.pod()
                             .setAttached(
                                     LiningStrain.STATE,
-                                    Versioned.of(
-                                            new LiningStrain.State(0, Optional.of(new LiningStrain.Place(at, 1)))));
+                                    Versioned.of(new LiningStrain.State(
+                                            0,
+                                            Optional.of(
+                                                    new LiningStrain.Place(at, part == 2 ? LAYER + 1 : LAYER, 1)))));
                     start[0] = bore.gathered();
                 }
                 if (tick == from + span) {
@@ -742,7 +842,7 @@ public class LiningStrainTest {
                     expect(helper, bore.gathered() - start[0] == due, "part %s: %s", part, bore.gathered());
                 }
             }
-            if (tick == 2 * span + 20) {
+            if (tick == 3 * span + 30) {
                 finish(helper, bore);
             }
         });
@@ -762,7 +862,7 @@ public class LiningStrainTest {
                                 Versioned.of(new LiningStrain.State(
                                         1,
                                         Optional.of(new LiningStrain.Place(
-                                                bore.brick().above(6), 1))))),
+                                                bore.brick().above(6), LAYER, 1))))),
                 (bore, tick) -> {
                     if (LiningStrain.sign(bore.pod()).isPresent()) {
                         bore.level().setBlock(bore.brick(), brick(0, false), Block.UPDATE_CLIENTS);

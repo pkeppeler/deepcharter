@@ -42,7 +42,6 @@
   "deepcharter.pod.hopper.no_slot": "Every hopper slot is taken, so the %s was lost. Empty a slot in the pod screen.",
   "deepcharter.pod.lining.covered": "Lava covered. Bricks laid: %s, left: %s. Press again: ring",
   "deepcharter.pod.lining.crack_aboard": "A lining brick cracks: tell the pilot",
-  "deepcharter.pod.lining.crack_alone": "A lining brick cracks: mend it on foot with slag brick",
   "deepcharter.pod.lining.crack_foot": "Step back from the glow, or use slag brick on the crack",
   "deepcharter.pod.lining.done": "Slab lined: %s slag brick placed, %s left",
   "deepcharter.pod.lining.first_crack": "Lava leans on this wall. A pod that lingers cracks a brick, and then it spits. Move off, or lay it again with slag brick (%s).",

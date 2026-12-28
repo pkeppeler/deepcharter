@@ -5101,7 +5101,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 2. **The liner** lays cracked bricks again with its next ring, so a pod that keeps sinking need not stop. Liner 2 fuses what it lays, and fused brick strains at half the rate for everyone who uses the shaft.
 3. **Mastery.** Coolant puts a spit out for one quench, and the radiator and the heat shield cut it as they cut lava.
 
-**Staying put.** A place that was re-lined holds twice as long each time, so five minutes parked by one wall of layer 6 ask for three bricks and not fifteen.
+**Staying put.** A place that was re-lined holds twice as long each time, so five minutes parked by one wall ask for two bricks in layer 5 and not four, and in layer 6, by its first figure, for three and not eleven.
 
 **Trade-offs.** A crack costs a brick or the place. Pressing brick, waiting on a fuse and boring Densestone beside lava are what the strain asks a crew to think about.
 

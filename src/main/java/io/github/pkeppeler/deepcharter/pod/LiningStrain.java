@@ -50,16 +50,21 @@ import net.minecraft.world.phys.Vec3;
 public final class LiningStrain {
     public static final int VERSION = 1;
 
-    /** Where a pod's crew began to re-line, and how many times they have within reach of there. */
-    public record Place(BlockPos at, int relined) {
+    /**
+     * Where a pod's crew began to re-line, and how many times they have within reach of there.
+     *
+     * @param layer the layer it is in: the next one's first rows can be in its reach, and count afresh
+     */
+    public record Place(BlockPos at, int layer, int relined) {
         static final Codec<Place> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         BlockPos.CODEC.fieldOf("at").forGetter(Place::at),
+                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("layer").forGetter(Place::layer),
                         ExtraCodecs.NON_NEGATIVE_INT.fieldOf("relined").forGetter(Place::relined))
                 .apply(instance, Place::new));
 
-        private boolean holds(BlockPos pos) {
+        private boolean holds(int layer, BlockPos pos) {
             int reach = LiningStrainTuning.DEFAULT.placeReach();
-            return at.distSqr(pos) <= reach * reach;
+            return layer == this.layer && at.distSqr(pos) <= reach * reach;
         }
     }
 
@@ -77,15 +82,18 @@ public final class LiningStrain {
                         Place.CODEC.optionalFieldOf("place").forGetter(State::place))
                 .apply(instance, State::new));
 
-        /** The times the place round {@code pos} has been re-lined. */
-        private int relined(BlockPos pos) {
-            return place.filter(here -> here.holds(pos)).map(Place::relined).orElse(0);
+        /** The times the place round {@code pos} in {@code layer} has been re-lined. */
+        private int relined(int layer, BlockPos pos) {
+            return place.filter(here -> here.holds(layer, pos))
+                    .map(Place::relined)
+                    .orElse(0);
         }
 
         /** With the brick at {@code pos} laid again: once more here, or the first time at a new place. */
-        private State relinedAt(BlockPos pos) {
-            BlockPos at = place.filter(here -> here.holds(pos)).map(Place::at).orElse(pos);
-            return new State(0, Optional.of(new Place(at, relined(pos) + 1)));
+        private State relinedAt(int layer, BlockPos pos) {
+            BlockPos at =
+                    place.filter(here -> here.holds(layer, pos)).map(Place::at).orElse(pos);
+            return new State(0, Optional.of(new Place(at, layer, relined(layer, pos) + 1)));
         }
     }
 
@@ -254,9 +262,7 @@ public final class LiningStrain {
         }
         State state = read.get();
         LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
-        int layer = LayerChain.layerAt(level, pod.getBlockY())
-                .map(LayerChain.Band::layer)
-                .orElse(LayerChain.SURFACE);
+        int layer = layerAt(level, pod.getBlockY());
         boolean strains = tuning.limitTicks(layer, 0) > 0;
         boolean gathers = strains && isAboard(pod) && !isOut(pod) && isStaying(pod);
         if (!PodEvents.isPowered(pod) || (!gathers && state.share() == 0)) {
@@ -275,7 +281,8 @@ public final class LiningStrain {
         }
         boolean fused =
                 holding.stream().allMatch(brick -> level.getBlockState(brick).getValue(SlagBrickBlock.FUSED));
-        int limit = tuning.limitTicks(layer, state.relined(pod.blockPosition())) * (fused ? tuning.fusedSlower() : 1);
+        int limit = tuning.limitTicks(layer, state.relined(layer, pod.blockPosition()))
+                * (fused ? tuning.fusedSlower() : 1);
         double share = state.share() + (double) tuning.lookTicks() / limit;
         if (share < 1 - ROUNDING) {
             pod.setAttached(STATE, Versioned.of(new State(share, state.place())));
@@ -295,6 +302,10 @@ public final class LiningStrain {
                 SpacedSounds.ONCE_A_TICK);
     }
 
+    private static int layerAt(ServerLevel level, int y) {
+        return LayerChain.layerAt(level, y).map(LayerChain.Band::layer).orElse(LayerChain.SURFACE);
+    }
+
     private static void work(ServerLevel level, PodEntity pod, Crack crack) {
         BlockPos pos = crack.brick();
         LoadedBlocks blocks = new LoadedBlocks(level);
@@ -302,7 +313,8 @@ public final class LiningStrain {
         if (brick.getBlock() instanceof SlagBrickBlock && !SlagBrickBlock.isCracked(brick)) {
             end(level, pod, pos);
             Versioned.readable(pod, STATE)
-                    .ifPresent(state -> pod.setAttached(STATE, Versioned.of(state.relinedAt(pos))));
+                    .ifPresent(state ->
+                            pod.setAttached(STATE, Versioned.of(state.relinedAt(layerAt(level, pos.getY()), pos))));
             return;
         }
         PodFootprint foot = PodFootprint.of(pod);
@@ -363,11 +375,7 @@ public final class LiningStrain {
                             "deepcharter.pod.lining.first_crack", Component.keybind("key.deepcharter.line_slab")));
                 }
                 if (!PodSeat.showsPodStatus(pod, person)) {
-                    // The key is the pilot's; with none aboard nobody but a person on foot can lay the brick.
-                    person.sendOverlayMessage(
-                            pod.getControllingPassenger() == null
-                                    ? Component.translatable("deepcharter.pod.lining.crack_alone")
-                                    : Component.translatable("deepcharter.pod.lining.crack_aboard"));
+                    person.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crack_aboard"));
                 }
             } else if (!isShielded(person)
                     && brick.closerToCenterThan(person.position(), LiningStrainTuning.DEFAULT.placeReach())) {
