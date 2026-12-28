@@ -19,6 +19,8 @@ Amended 2026-12-24 (#2374, #2376): two changes a push ran no test for, and the b
 
 Amended 2026-12-25 (#2174): a changed `X.java` of `src/main` or `src/client` (still in the tree, changed beyond comments and layout) also always runs `XTest` and `XClientTest` when they exist: a test may reach its class only through an event and name none of its members.
 
+Amended 2026-12-28 (#2735): a changed class that extends a container screen or its menu also runs `ScreenLayoutClientTest`, and a change to how a pod moves over a hole (`_POD_OVER_HOLE` in `tools/ci_affected.py`) runs the `LaterStart*ClientTest` classes: both walk what changed without naming it.
+
 Issue #1592, part 2 of #1574. [ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md) cut every suite into shards that fit five minutes: 29 client shards, 16 server shards, 8 tool-test parts, a compile job each for CI and the client suite, and the aggregates, about 50 jobs. Run on every PR push, that is more than the account's concurrent-job cap allows more than one PR at a time, and most pushes change one class.
 
 ## Decision

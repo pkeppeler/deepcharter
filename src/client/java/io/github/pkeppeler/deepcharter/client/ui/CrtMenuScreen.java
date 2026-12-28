@@ -32,8 +32,8 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
 
     private final Typewriter.LetterHook hook;
     private Typewriter intro;
-    /** Whether the press of the button now down came through to this class. */
-    private boolean pressSeen;
+    /** The buttons now down whose press came through to this class, a bit each. */
+    private int pressesSeen;
 
     protected CrtMenuScreen(M menu, Inventory inventory, Component title, Component intro, Typewriter.LetterHook hook) {
         super(menu, inventory, title, SlottedMenu.INVENTORY_WIDTH, SlottedMenu.INVENTORY_HEIGHT);
@@ -57,8 +57,6 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
     @Override
     protected void init() {
         super.init();
-        // A press whose release another screen took is over.
-        pressSeen = false;
         leftPos = contentLeft();
         topPos = contentTop();
     }
@@ -82,23 +80,25 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
         return height - (PanelLook.drawn() ? PanelLook.current().content().bottom() : MARGIN);
     }
 
-    /**
-     * Vanilla takes a release whose press it never saw for a click with the stack on the cursor, which puts it down or,
-     * off the content, throws it. So a subclass that takes a press for something of its own, a scroll bar for one,
-     * returns without calling this, and the release then stops here. A widget's release never gets that far: Fabric's
-     * screen API hands it to the widget.
-     */
+    /** Vanilla clicks the cursor's stack down, or throws it, on a release whose press it never saw. */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        pressSeen = true;
+        pressesSeen |= 1 << event.button();
         return super.mouseClicked(event, doubleClick);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        boolean seen = pressSeen;
-        pressSeen = false;
+        boolean seen = (pressesSeen & 1 << event.button()) != 0;
+        pressesSeen &= ~(1 << event.button());
         return !seen || super.mouseReleased(event);
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        // Another screen takes the releases of the buttons still down.
+        pressesSeen = 0;
     }
 
     @Override

@@ -327,6 +327,8 @@ class WalkedTest(unittest.TestCase):
         simple = {c.rsplit(".", 1)[-1] for c in client}
         self.assertIn(affected._CONTAINER_TEST, simple)
         self.assertTrue([n for n in simple if n.startswith("LaterStart")])
+        for name in ("client/java/io/github/pkeppeler/deepcharter/client/pod/PodScreen", "main/java/io/github/pkeppeler/deepcharter/pod/PodMenu"):
+            self.assertRegex((REPO / f"src/{name}.java").read_text(), affected._CONTAINER, f"{name} no longer reads as a container")
 
 
 class ClientCompileTest(unittest.TestCase):
