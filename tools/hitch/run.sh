@@ -18,7 +18,7 @@ echo "$minutes" >"$out/minutes.txt"
 cp "$here/fabric.mod.json" "$out/classes/"
 "$java/jar" cf "$out/hitch-probe.jar" -C "$out/classes" .
 cp -r "$server"/{mods,libraries,versions,.fabric,eula.txt,server.properties} "$server"/fabric-server-*.jar "$out/run/"
-rm -rf "$out/run/world"
+rm -rf "$out/run/world" "$out/run/crash-reports"
 cp -r "$world" "$out/run/world"
 # A bot has no client to make it fall when the floor goes, and the server kicks a player who floats.
 sed -i 's/^allow-flight=.*/allow-flight=true/' "$out/run/server.properties"

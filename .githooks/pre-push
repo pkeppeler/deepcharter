@@ -32,7 +32,7 @@ budget_warm=120
 budget_cold=600
 # The fast part of CI's build: every source set compiles, spotless, generateGametestModJson and the source-scanning gates. Checkstyle,
 # buildHealth, the jars and the slower gates are CI's (`check` runs them all).
-gradle_tasks=(compileJava compileClientJava compileGametestJava spotlessCheck generateGametestModJson
+gradle_tasks=(compileJava compileClientJava compileGametestJava compileHitchProbe spotlessCheck generateGametestModJson
   checkColourGate checkConstantParams checkEntityQueryGate checkEnumSwitchGate checkFixedPosGate checkInputLiteralGate
   checkKeepClearGate checkLang checkNullMarkedGate checkOrphanCommentGate checkRecordHolderGate)
 need_checks=0

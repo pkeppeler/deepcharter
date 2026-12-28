@@ -180,7 +180,7 @@ check "gradle failure blocks, tool unit tests not reached" "1:4" "$(STUB_FAIL=gr
 check "failure message names the failing Gradle task" "yes" "$(grep -q 'pre-push: Gradle task :spotlessJavaCheck failed' "$work/out" && echo yes || echo no)"
 check "a compile failure names its task" "yes" "$(STUB_FAIL=compile run_hook "refs/heads/b $sha refs/heads/b $zero$nl" >/dev/null; grep -q 'pre-push: Gradle task :compileClientJava failed' "$work/out" && echo yes || echo no)"
 check "the time budget is printed before Gradle runs" "yes" "$(awk '/budget about [0-9]+ s warm, up to [0-9]+ s on a cold/ {b=NR} /^> Task :compileJava/ {t=NR} END {print (b && t && b < t) ? "yes" : "no"}' "$work/out")"
-check "one Gradle run covers the compiles, spotless, generateGametestModJson and the source-scanning gates" "gradlew --console=plain compileJava compileClientJava compileGametestJava spotlessCheck generateGametestModJson checkColourGate checkConstantParams checkEntityQueryGate checkEnumSwitchGate checkFixedPosGate checkInputLiteralGate checkKeepClearGate checkLang checkNullMarkedGate checkOrphanCommentGate checkRecordHolderGate" \
+check "one Gradle run covers the compiles, spotless, generateGametestModJson and the source-scanning gates" "gradlew --console=plain compileJava compileClientJava compileGametestJava compileHitchProbe spotlessCheck generateGametestModJson checkColourGate checkConstantParams checkEntityQueryGate checkEnumSwitchGate checkFixedPosGate checkInputLiteralGate checkKeepClearGate checkLang checkNullMarkedGate checkOrphanCommentGate checkRecordHolderGate" \
   "$(STUB_FAIL=none run_hook "refs/heads/b $sha refs/heads/b $zero$nl" >/dev/null; grep '^gradlew' "$work/calls")"
 check "tool unit test failure blocks, shellcheck beside it still reported" "1:6" "$(STUB_FAIL=unittest run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
 check "tool unit test failure message names the reason" "yes" "$(grep -q 'tool unit tests failed' "$work/out" && echo yes || echo no)"
@@ -276,6 +276,7 @@ check "the tool tests are told every path of the pushed range" ".claude/CLAUDE.m
 run_range "$docs" "$sha" >/dev/null
 check "a range that cannot be read tells the tool tests nothing, so all run" "" "$(changed)"
 for path in src/A.java gradle/libs.versions.toml build.gradle.kts gradle/x.gradle.kts settings.gradle.kts tools/TestOnlyGate.java \
+  tools/hitch/HitchProbe.java \
   tools/tests/room_carver_gate_check.py tools/tests/gate_batch.py tools/tests/gate_checks.py gradle.properties gradle.lockfile config/checkstyle/checkstyle.xml; do
   prev=$(git -C "$g" rev-parse HEAD)
   tip=$(commit_with docs/c.md "$path")
