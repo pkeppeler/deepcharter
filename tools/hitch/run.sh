@@ -30,7 +30,7 @@ read -ra flags <<<"${HITCH_JAVA_FLAGS:--Xms2G -Xmx4G}"
   "-Dhitch.minutes=$minutes" "-Dhitch.explorers=$explorers" \
   -jar fabric-server-*.jar nogui </dev/null >"$out/server.log" 2>&1 &
 server_pid=$!
-trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+trap 'kill "$server_pid" 2>/dev/null && wait "$server_pid" || true' EXIT
 : >"$out/rss.txt"
 while kill -0 "$server_pid" 2>/dev/null; do
   awk '/VmRSS/ {print $2}' "/proc/$server_pid/status" >>"$out/rss.txt" 2>/dev/null || true

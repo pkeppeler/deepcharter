@@ -496,6 +496,11 @@ public final class HitchProbe implements ModInitializer {
                     }
                 }
                 case "shaft_down" -> {
+                    // A Hauler can roll a block onto the rim as it is set down: over the shaft again, until it falls.
+                    if (stage != null && pod.getY() > dig.getY() - 2 && inPhase % 40 == 0 && inPhase <= 400) {
+                        put(shaftX, pod.getY() + 0.5, shaftZ);
+                        stuck = 0;
+                    }
                     hold(falling ? "^" : "+");
                     // Down the dug shaft; from its foot each pilot has a bore of its own, a few blocks aside.
                     if (stage != null && pod.getY() < shaftFoot(stage) + 5 && pod.onGround()) {
