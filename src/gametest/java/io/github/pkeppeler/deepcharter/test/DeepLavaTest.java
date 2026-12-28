@@ -82,7 +82,7 @@ public class DeepLavaTest {
             PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), helper.getLevel());
             boolean works = chassis.tierCap() >= HardRockTuning.DEFAULT.scoriaTier();
             if (works) {
-                MockPlayer owner = MockPlayers.join(helper, "deep-lava-hull");
+                MockPlayer owner = MockPlayers.join(helper, "deep-lava-" + chassis.id());
                 ScannerPods.fit(
                         helper.getLevel().getServer(), owner.player(), pod, ComponentTrack.HULL, chassis.tierCap());
             }

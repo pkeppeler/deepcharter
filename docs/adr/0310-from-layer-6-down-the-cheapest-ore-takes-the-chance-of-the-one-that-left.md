@@ -23,7 +23,7 @@ What the model's typical pilot nets a minute on a dive into each zone, in a Haul
 
 | Zone | Net a minute |
 |---|---|
-| the Switchboard | $14,800 |
+| the Switchboard | $14,500 |
 | the Cinder Crust | $17,800 |
 | the Arteries | $23,400 |
 | Checkpoint | $28,200 |

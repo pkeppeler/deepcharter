@@ -483,7 +483,7 @@ final class TestSiteTable {
         claim("OrePlacementTest", 1, 6400, 6495, 6400, 6495);
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
-        row("HardRockTest", 1, 33593, 33607, 32, 10, 33593, 33607);
+        row("HardRockTest", 1, 33593, 33607, 32, 11, 33593, 33607);
         claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);
         claim("HardRockTest", 5, 33600, 33600, 33600, 33600);
         claim("OldChunkFloorTest", 4, 33395, 33405, 33395, 33405);
@@ -498,6 +498,7 @@ final class TestSiteTable {
         row("OldChunkFloorTest", UNBUILT, 33523, 33533, 32, 3, 33395, 33405);
         row("DeepLavaTest", 5, 33715, 33725, 32, 2, 33395, 33405);
         row("DeepLavaTest", 6, 33715, 33725, 32, 4, 33395, 33405);
+        claim("DeepLavaTest", 6, 33837, 33859, 33394, 33406);
         // It decorates these chunks by hand and leaves them so: a test that loaded one would get it as they are.
         claim("DrownedDeepOrderTest", 0, 101552, 101679, 100784, 100879);
         claim("DrownedDeepOrderTest", 1, 101552, 101679, 100784, 100879);
@@ -508,6 +509,7 @@ final class TestSiteTable {
         claim("DrownedDeepOrderTest", UNBUILT, 101552, 101679, 100784, 100879);
         claim("OutpostHabitabilityTest", 1, 6391, 6409, 9491, 9509);
         claim("OutpostHabitabilityTest", 1, 6451, 6469, 9491, 9509);
+        claim("OutpostHabitabilityTest", 6, 6571, 6589, 9491, 9509);
         claim("OutpostHabitabilityTest", UNBUILT, 6515, 6525, 7395, 7405);
 
         claim("OutpostLeakTest", 1, 6631, 6649, 9491, 9509);
@@ -556,6 +558,7 @@ final class TestSiteTable {
         // Each stage is an outpost hall at the floor of layer 1.
         claim("PadCommuteTest", 3, 7690, 7710, 7590, 7610);
         row("PadTest", 1, 11990, 12010, 100, 23, 7590, 7610);
+        claim("PadTest", 6, 13670, 13690, 7590, 7610);
 
         claim("PodAttachmentTest", 1, 1998, 2002, 1998, 2002);
         claim("PodAttachmentTest", 2, 1998, 2002, 1998, 2002);

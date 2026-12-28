@@ -168,6 +168,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             server.overworld().addFreshEntity(next);
             PodComponents.register(next, charter);
             PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.DRILL, 4, charter));
+            PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.RADIATOR, 4, charter));
             return next.getId();
         });
         for (int width : new int[] {WIDTH, NARROW}) {
@@ -193,7 +194,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                             + " wide");
             // #2717: and of what a radiator is for in layer 6.
             context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.RADIATOR));
-            context.clickScreenButton("RADIATOR");
+            context.clickScreenButton("RADIATOR  T4");
             ClientWait.until(
                     context, "the radiator track", client -> UpgradeShown.isChosen(screen, ComponentTrack.RADIATOR));
             context.runOnClient(client -> checkLayout(screen, ComponentTrack.RADIATOR));

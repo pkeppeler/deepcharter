@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
@@ -262,8 +263,11 @@ public class PadTest {
     }
 
     static Optional<Component> out(Stage stage, BlockPos townPump) {
+        int layer = LayerChain.layerAt(stage.level(), stage.floor().getY())
+                .orElseThrow()
+                .layer();
         return PadTravel.send(
-                stage.player(), stage.crew(), townPump, 1, stage.charter().value(), OptionalLong.empty());
+                stage.player(), stage.crew(), townPump, layer, stage.charter().value(), OptionalLong.empty());
     }
 
     /** A fuel pump in the town, on a floor of its own inside the test's structure reach. */
