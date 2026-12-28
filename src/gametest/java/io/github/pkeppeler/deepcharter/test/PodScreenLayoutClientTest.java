@@ -14,6 +14,8 @@ import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
+import io.github.pkeppeler.deepcharter.pod.PodPress;
+import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -336,7 +338,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         });
     }
 
-    /** What the message line says of a swapped part, at its widest. */
+    /** What the message line says of a swapped part and of the brick press, at its widest. */
     private static List<Component> messageLines(Minecraft client) {
         Component part = widest(
                 client,
@@ -362,6 +364,15 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         lines.add(Component.translatable("message.deepcharter.upgrade.fitting.fitted", loose, 6));
         lines.add(Component.translatable("message.deepcharter.upgrade.fitting.swapped", tiered, 6, 5));
         lines.add(Component.translatable("message.deepcharter.upgrade.fitting.swapped_at_feet", tiered, 6, 5));
+        // How a batch of the brick press ends or is refused (#2508).
+        int batch = PodPressTuning.DEFAULT.batch();
+        lines.add(Component.translatable("deepcharter.pod.press.done", batch, 48));
+        lines.add(Component.translatable("deepcharter.pod.press.done_pack", batch, batch, 48));
+        lines.add(Component.translatable("deepcharter.pod.press.done_full", batch, batch));
+        for (PodPress.Halt halt : PodPress.Halt.values()) {
+            lines.add(halt.line());
+            lines.add(Component.translatable("deepcharter.pod.press.halted", batch - 1, batch, halt.line()));
+        }
         return lines;
     }
 

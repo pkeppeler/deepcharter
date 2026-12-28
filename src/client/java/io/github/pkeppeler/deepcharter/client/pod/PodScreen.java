@@ -18,6 +18,8 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
+import io.github.pkeppeler.deepcharter.pod.PodPress;
+import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -109,6 +111,11 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     /** Narrow: the seat button's row, between the pack's name and the tabs. */
     private static final int SEAT_Y = TABS_Y - PAGE_BUTTON - 4;
 
+    /** Between the rack's last slot and the brick press's button. */
+    private static final int PRESS_GAP = 1;
+    /** Wide: how far the button goes past the hold's edge, to the content's own: its count needs the room. */
+    private static final int PRESS_PAST = 1;
+
     private static final int NARROW_PAGES_Y = TABS_Y + PAGE_BUTTON + 6;
     /** Narrow: the hold's left edge, over the pack's, a frame in from the content's. */
     private static final int PACK_X = 1;
@@ -139,6 +146,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private @Nullable CrtButton seat;
     /** What the server said a click moved, until the next click or view. */
     private @Nullable Component note;
+    /** Works the brick press for one batch (#2508): shown beside the rack while the pod has a press that works. */
+    private @Nullable CrtButton press;
+    /** Whether the press's button has its tooltip now. */
+    private boolean pressTipped;
     /** The offer the seat button's tooltip was made for. */
     private PodSeats.@Nullable Swap tipped;
     /** Whether {@link #note} is of a swapped part, which both layouts say; a move is said in the narrow one. */
@@ -261,7 +272,58 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 PAGE_BUTTON - 2,
                 Component.empty(),
                 button -> turn(PodMenu.SWAP_SEAT)));
+        // Right of the rack's slots in either layout, where the bricks go.
+        int pressX = (narrow ? PodMenu.FUEL_X : PodMenu.RACK_X) + PodMenu.RACK_ROOM * SLOT + PRESS_GAP;
+        press = addRenderableWidget(new CrtButton(
+                leftPos + pressX,
+                topPos + (narrow ? NARROW_RACK_Y : PodMenu.RACK_Y) + 1,
+                (narrow ? NARROW_WIDTH : WIDE_WIDTH + PRESS_PAST) - pressX,
+                PAGE_BUTTON,
+                Component.empty(),
+                button -> {
+                    note = null;
+                    turn(PodMenu.PRESS_BRICK);
+                }));
+        pressTipped = false;
         showButtons();
+    }
+
+    /** The press's button says what a press makes, or how far the batch under way is and takes no second one. */
+    private void showPress() {
+        CrtButton button = Objects.requireNonNull(press, "<built by init()>");
+        button.visible =
+                drawn(View.PARTS) && menu.pod().filter(PodPress::fitted).isPresent();
+        PodPress.State state = menu.pod().map(PodPress::of).orElse(PodPress.State.NONE);
+        button.active = !state.working();
+        // The tip would lie on the rack's count and on what the press answers, so it goes while they have news.
+        boolean tips = !state.working() && note == null && menu.refusal().isEmpty();
+        if (tips != pressTipped) {
+            pressTipped = tips;
+            button.setTooltip(tips ? Tooltip.create(pressTip()) : null);
+        }
+        button.setMessage(
+                state.working()
+                        ? Component.translatable("screen.deepcharter.pod.pressing", state.made(), state.batch())
+                        : Component.translatable("screen.deepcharter.pod.press", brickOffer()));
+    }
+
+    /** The bricks a press of the button would make now. */
+    private int brickOffer() {
+        LocalPlayer player = minecraft.player;
+        return player == null
+                ? 0
+                : menu.pod()
+                        .map(pod -> PodPress.makes(pod, player.getInventory()))
+                        .orElse(0);
+    }
+
+    private static Component pressTip() {
+        PodPressTuning tuning = PodPressTuning.DEFAULT;
+        return Component.translatable(
+                "screen.deepcharter.pod.press_tip",
+                tuning.batch(),
+                tuning.batch() * PodLiningTuning.DEFAULT.spoilPerBrick(),
+                String.format(Locale.ROOT, "%.1f", tuning.batchSeconds()));
     }
 
     /** What the seat button would do: nothing on foot, or in a pod with no operator's seat. */
@@ -316,6 +378,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         back.active = menu.page() > 0;
         forward.active = menu.page() + 1 < menu.pages();
         showSeat();
+        showPress();
     }
 
     @Override
