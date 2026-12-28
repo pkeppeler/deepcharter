@@ -42,3 +42,15 @@ GitHub is sometimes slow to hand a job its actions or its checkout. A client sha
 - **Re-running the one job through the API.** It copies the run's other jobs without their annotations (#1094).
 - **A longer limit or more shards.** Every run would pay for it.
 - **A deadline inside each job of `ci.yml`**, as the client action has. It would take seconds from every shard for the message, and the cancelled log already says enough.
+
+## Amendment (2026-12-28, #2755): a third and last try
+
+In run 52399760192 GitHub stalled shard 65 twice, and the merge tool repeated all 78 shards for it.
+
+- **A job whose second try also stalled runs a third time**, in the same run, under the same name. `client-stalls-again` and `ci-stalls-again` run the first stalls job's steps over the second tries, so `judge` is the rule for every try. A second try that failed a test, crashed, hung or was too heavy makes the run red at once.
+- **Which log is the second try's.** It has the first one's name. `tools/ci_stalled.py` takes the listed job of that name that was not skipped and has the highest id, and asks again until there are two.
+- **The jobs of `ci.yml` too**, six of them beside `ci-stalls-again`. A red `build` is never repeated by a merge tool, so a second stall there cost the whole batch.
+- **The cap holds for each try** (`client-again-shards`, `ci-again-jobs`).
+- **There is no fourth try.** A third try that fails leaves the aggregate red, naming what stalled once and twice. The merge tools then do what they did before: they repeat the whole `Client tests` run once for a `[client-only]` failure, and stop on a red `build` or `tool-tests`.
+- A stall that lasts both tries costs about 30 s more for the decision and up to five minutes for the job; each job's own limit bounds a run's chain at fifteen.
+- **Our own downloads that give up** (`##[error]Network failure`, from `merge-main` or `tools/ci-gradle-actions.sh`) count as a job that never began, as the runner's "Failed to download action" does.
