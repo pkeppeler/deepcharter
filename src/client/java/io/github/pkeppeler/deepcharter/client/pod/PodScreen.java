@@ -158,9 +158,6 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             () -> PodMenu.PART_ROWS,
             this::placeSlots);
 
-    /** Whether the rows' bar took the press of the button now down, so its release is not vanilla's. */
-    private boolean barPressed;
-
     /** Every slot's place in the wide layout, by its index, as the menu made them. */
     private final List<Spot> wide;
 
@@ -267,27 +264,17 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (partRows.barClicked(event.x(), event.y())) {
-            barPressed = true;
-            return true;
-        }
-        return super.mouseClicked(event, doubleClick);
+        return partRows.barClicked(event.x(), event.y()) || super.mouseClicked(event, doubleClick);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return partRows.barDragged(event.y()) || barPressed || super.mouseDragged(event, dragX, dragY);
+        return partRows.barDragged(event.y()) || super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         partRows.barReleased();
-        // Vanilla takes a release whose press it never saw for a click with the stack on the cursor: off the content it
-        // would drop it.
-        if (barPressed) {
-            barPressed = false;
-            return true;
-        }
         return super.mouseReleased(event);
     }
 
