@@ -3940,9 +3940,9 @@ A trench as wide as the bore counts by its narrow side, so a pod rolls across it
 
 **Why it rolls over and does not fall.** A fall the pilot did not ask for costs hull and a climb; a crossing that surprises them costs one key. Everything is the server's (`PodSpan`), so the client draws a pod that drives on level ground.
 
-**Knobs.** The hole's limit is the chassis's bore. `PodSpan`: `LINE_TICKS` (40), `SHAFT_ROWS` (2).
+**Knobs.** The hole's limit is the chassis's bore. `PodSpan`: `FIRST_LINE_TICKS` (10), `LINE_TICKS` (40), `LINES` (3), `SHAFT_ROWS` (2).
 
-**The cue.** While a pod rests over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar, every two seconds: "Over a shaft: hold Left Control to go down, Space brakes". The keys are the pilot's own. An overloaded pod reads "Too heavy to brake" in place of the brake. The later starts send a lone pilot to exactly such a shaft with no key named. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, or over a dip one block deep.
+**The cue.** When a pod comes to rest over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar: "Over a shaft: hold Left Control to drop, Space brakes". The keys are the pilot's own. A pod past its brake limit reads "Over a shaft: too heavy to brake. Lighten the pod first". The line comes three times a stop, two seconds apart, and again after the pilot has held a key or the pod has moved. The later starts send a lone pilot to exactly such a shaft with no key named. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, at a ledge or on the lip of a wider hole, or over a dip one block deep.
 
 ## Pod sprint (#1276, #1594, A)
 

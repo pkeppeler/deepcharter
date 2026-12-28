@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A pod's treads span a hole of its own size (#2694). A pod is a hair narrower than its bore, so over its own shaft it
@@ -22,8 +23,14 @@ final class PodSpan {
 
     private static final double HAIR = 1e-5;
 
+    /** Ticks at rest before the cue's first line, so a tap of the keys on the way across shows none. */
+    private static final int FIRST_LINE_TICKS = 10;
+
     /** Ticks between two lines of the cue, as the drill's own refusals have. */
     private static final int LINE_TICKS = 40;
+
+    /** Lines of the cue for one stop: a pilot may park over their shaft for minutes. */
+    private static final int LINES = 3;
 
     /** Rows a hole has to be open for the cue to call it a shaft. */
     private static final int SHAFT_ROWS = 2;
@@ -44,25 +51,33 @@ final class PodSpan {
     }
 
     /**
-     * Tells the pilot of a powered pod at rest over a shaft of its own size, now and then while it stands there, that
-     * sprint takes it down, and that the rotor brakes the fall if it can. The pod may stand in the clear or on the
-     * shaft's lip: sprint takes it down from either. Quiet while the pilot asks the pod for anything, and where the
-     * keys would not take it down.
+     * Tells the pilot of a powered pod at rest over a shaft of its own size that sprint drops it, and that the rotor
+     * brakes the fall if it can. The pod may stand in the clear or on the shaft's lip: sprint takes it down from
+     * either. {@link #LINES} times a stop, and again once the pilot has held a key or the pod has moved; nothing where
+     * the keys would not take it down. {@code pilot} is null for a pod with none or with no power.
      */
-    static void cue(PodEntity pod, ServerPlayer pilot, PodLoad load) {
-        if (pod.tickCount % LINE_TICKS != 0
-                || !pod.onGround()
-                || pod.noPhysics
-                || !PodBrace.idle(pilot.getLastClientInput())
-                || !overShaft(pod)
-                || PodDrill.refusesKeys(pod)) {
+    static void cue(PodEntity pod, @Nullable ServerPlayer pilot, PodLoad load) {
+        PodMovement.OwnMove last = pod.ownMove();
+        boolean still = last != null && last.from().equals(pod.position());
+        if (pilot == null || !still || !pod.onGround() || pod.noPhysics || !PodBrace.idle(pilot.getLastClientInput())) {
+            pod.setRestTicks(0);
             return;
         }
-        Component down = Component.keybind("key.sprint");
+        int rested = pod.restTicks() + 1;
+        if (rested > FIRST_LINE_TICKS + (LINES - 1) * LINE_TICKS) {
+            return;
+        }
+        pod.setRestTicks(rested);
+        if ((rested - FIRST_LINE_TICKS) % LINE_TICKS != 0 || !overShaft(pod) || PodDrill.refusesKeys(pod)) {
+            return;
+        }
         pilot.sendOverlayMessage(
                 load.cannotBrake()
-                        ? Component.translatable("deepcharter.pod.over_shaft_heavy", down)
-                        : Component.translatable("deepcharter.pod.over_shaft", down, Component.keybind("key.jump")));
+                        ? Component.translatable("deepcharter.pod.over_shaft_heavy")
+                        : Component.translatable(
+                                "deepcharter.pod.over_shaft",
+                                Component.keybind("key.sprint"),
+                                Component.keybind("key.jump")));
     }
 
     /** Whether the pod's whole footprint is open for {@link #SHAFT_ROWS} rows down, in a hole of its own size. */
@@ -96,7 +111,13 @@ final class PodSpan {
     /** Whether the hole is no wider than the pod's bore, one way or the other, with ground at both ends. */
     private static boolean spans(PodEntity pod) {
         PodFootprint foot = PodFootprint.of(pod);
-        AABB box = box(pod);
+        // As if the pod stood in the middle of its bore: on a lip its own box reaches over the rim, which would count
+        // as
+        // ground on both sides of the other axis.
+        AABB box = box(pod).move(
+                        foot.lowX() + foot.width() / 2.0 - pod.getX(),
+                        0,
+                        foot.lowZ() + foot.width() / 2.0 - pod.getZ());
         double west = foot.lowX();
         double east = west + foot.width();
         double north = foot.lowZ();

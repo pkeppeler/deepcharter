@@ -214,8 +214,8 @@ public class PodOverShaftScenario extends EvidenceScenario {
             requireLevel(context, podId, "from the seat");
         }
         context.getInput().releaseKey(options -> options.keyUp);
-        // The cue comes every 40 ticks at rest and shows for 60.
-        context.waitTicks(45);
+        // The cue comes after 10 ticks at rest and shows for 60.
+        context.waitTicks(25);
         requireLevel(context, podId, "at rest under the player");
         // What greets a new player would cover the pod.
         context.runOnClient(client -> {

@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_SPRINT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.LEFT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -78,8 +80,8 @@ public class PodOverShaftTest {
     private static final String CUE = "deepcharter.pod.over_shaft";
 
     private static final String CUE_HEAVY = "deepcharter.pod.over_shaft_heavy";
-    /** Long enough at rest for two lines of the cue, wherever in their rhythm it begins. */
-    private static final int CUE_TICKS = 90;
+    /** Long enough at rest for all of a stop's lines, and for a fourth that must not come. */
+    private static final int CUE_TICKS = 150;
 
     private static final double SPEED = PodTuning.DEFAULT.movement().horizontalSpeed();
 
@@ -103,13 +105,19 @@ public class PodOverShaftTest {
         }
     }
 
-    /** The walls of a lane's room beside its hole. */
-    private enum Walls {
+    /** What a lane's room has round its hole. */
+    private enum Ground {
         NONE,
         /** A tunnel as wide as the hole, along z, that goes on past it. */
         TUNNEL,
         /** The same tunnel, ended by the shaft's south wall. */
-        TUNNEL_END
+        TUNNEL_END,
+        /** A trench as wide as the hole, along x, which a drive along z crosses. */
+        TRENCH_ACROSS,
+        /** The same trench along z, from the hole on, which a drive along z enters at its end. */
+        TRENCH_ALONG,
+        /** No ground at all north of the hole's south edge. */
+        LEDGE
     }
 
     /** What a case does each tick once its pod is seated; true when it is done. It throws to fail. */
@@ -117,7 +125,7 @@ public class PodOverShaftTest {
         boolean tick(Stage stage);
     }
 
-    private record Case(String name, Chassis chassis, int hole, int depth, Walls walls, Script script) {}
+    private record Case(String name, Chassis chassis, int hole, int depth, Ground ground, Script script) {}
 
     /** One case under way: its room, its pilot and its pod, which stands at the hole's middle to begin with. */
     private static final class Stage {
@@ -157,28 +165,35 @@ public class PodOverShaftTest {
             RoomCarver.carve(level, x - ROOM, x + ROOM, FLOOR - DEEP - 2, FLOOR - 1, z - ROOM, z + ROOM, Blocks.STONE);
             RoomCarver.carve(level, x - ROOM, x + ROOM, FLOOR, FLOOR + 8, z - ROOM, z + ROOM, Blocks.AIR);
             int wide = test.hole;
-            if (test.walls != Walls.NONE) {
+            if (test.ground == Ground.TUNNEL || test.ground == Ground.TUNNEL_END) {
                 RoomCarver.carve(level, x - 2, x - 1, FLOOR, FLOOR + 8, z - ROOM, z + ROOM, Blocks.STONE);
                 RoomCarver.carve(level, x + wide, x + wide + 1, FLOOR, FLOOR + 8, z - ROOM, z + ROOM, Blocks.STONE);
             }
-            if (test.walls == Walls.TUNNEL_END) {
+            if (test.ground == Ground.TUNNEL_END) {
                 RoomCarver.carve(level, x, x + wide - 1, FLOOR, FLOOR + 8, z + wide, z + ROOM, Blocks.STONE);
             }
             dig(test.depth);
         }
 
         void dig(int depth) {
-            if (depth > 0) {
-                RoomCarver.carve(
-                        level,
-                        corner.getX(),
-                        corner.getX() + test.hole - 1,
-                        FLOOR - depth,
-                        FLOOR - 1,
-                        corner.getZ(),
-                        corner.getZ() + test.hole - 1,
-                        Blocks.AIR);
+            if (depth == 0) {
+                return;
             }
+            int west = corner.getX();
+            int east = west + test.hole - 1;
+            int north = corner.getZ();
+            int south = north + test.hole - 1;
+            if (test.ground == Ground.TRENCH_ACROSS || test.ground == Ground.LEDGE) {
+                west = corner.getX() - ROOM;
+                east = corner.getX() + ROOM;
+            }
+            if (test.ground == Ground.TRENCH_ALONG) {
+                south = corner.getZ() + ROOM;
+            }
+            if (test.ground == Ground.LEDGE) {
+                north = corner.getZ() - ROOM;
+            }
+            RoomCarver.carve(level, west, east, FLOOR - depth, FLOOR - 1, north, south, Blocks.AIR);
         }
 
         void board() {
@@ -369,22 +384,38 @@ public class PodOverShaftTest {
                     chassis,
                     own,
                     DEPTH,
-                    Walls.NONE,
+                    Ground.NONE,
                     new Crossings(false, Drive.CRUISE, Drive.SPRINTING, Drive.SLANTWISE)));
             cases.add(new Case(
                     chassis.id() + " in reverse",
                     chassis,
                     own,
                     DEPTH,
-                    Walls.NONE,
+                    Ground.NONE,
                     new Crossings(false, Drive.REVERSE)));
         }
+        // A trench counts by its narrow side: there is ground on both banks, so the treads span it, on the way across
+        // and all the way along it.
+        cases.add(new Case(
+                "across a trench as wide as the bore",
+                Chassis.MOLE,
+                2,
+                DEPTH,
+                Ground.TRENCH_ACROSS,
+                new Crossings(false, Drive.CRUISE, Drive.REVERSE)));
+        cases.add(new Case(
+                "along a trench as wide as the bore",
+                Chassis.MOLE,
+                2,
+                DEPTH,
+                Ground.TRENCH_ALONG,
+                new Crossings(false, Drive.CRUISE)));
         cases.add(new Case(
                 "a tunnel that goes on past the shaft",
                 Chassis.MOLE,
                 2,
                 DEPTH,
-                Walls.TUNNEL,
+                Ground.TUNNEL,
                 new Crossings(false, Drive.CRUISE, Drive.REVERSE)));
         run(helper, 0, cases);
     }
@@ -398,7 +429,7 @@ public class PodOverShaftTest {
                     chassis,
                     chassis.boreWidth() + 1,
                     DEPTH,
-                    Walls.NONE,
+                    Ground.NONE,
                     new Crossings(true, Drive.CRUISE, Drive.SPRINTING, Drive.REVERSE)));
         }
         cases.add(new Case(
@@ -406,7 +437,7 @@ public class PodOverShaftTest {
                 Chassis.MOLE,
                 2,
                 DEPTH,
-                Walls.TUNNEL_END,
+                Ground.TUNNEL_END,
                 new Crossings(true, Drive.CRUISE, Drive.SPRINTING)));
         run(helper, 20, cases);
     }
@@ -422,7 +453,7 @@ public class PodOverShaftTest {
                         chassis,
                         chassis.boreWidth(),
                         DEPTH,
-                        Walls.NONE,
+                        Ground.NONE,
                         new Resting(shortOf, (stage, ticks) -> {
                             if (ticks <= STAYS_TICKS) {
                                 stage.check(stage.level() && stage.pod().onGround(), "a pod at rest should stay");
@@ -437,7 +468,7 @@ public class PodOverShaftTest {
                         })));
             }
         }
-        run(helper, 30, cases);
+        run(helper, 28, cases);
     }
 
     /** Nobody can ask a pod with no pilot, no fuel or no hull to go down, so it stays, whatever put it there. */
@@ -483,7 +514,7 @@ public class PodOverShaftTest {
             stage.level.addFreshEntity(loaded);
             stage.pod = loaded;
         }));
-        cases.add(new Case("a pod pushed over the hole", Chassis.MOLE, 2, DEPTH, Walls.NONE, stage -> {
+        cases.add(new Case("a pod pushed over the hole", Chassis.MOLE, 2, DEPTH, Ground.NONE, stage -> {
             int ticks = stage.pod().tickCount - 1;
             if (ticks <= 0) {
                 stage.pilot.player().stopRiding();
@@ -494,7 +525,7 @@ public class PodOverShaftTest {
             stage.pod().setPos(stage.pod().position().add(0, 0, 0.03));
             return stage.pod().getZ() > stage.middle.z + 3;
         }));
-        run(helper, 47, cases);
+        run(helper, 48, cases);
     }
 
     private static Case stays(Chassis chassis, String what, Consumer<Stage> happens) {
@@ -503,7 +534,7 @@ public class PodOverShaftTest {
                 chassis,
                 chassis.boreWidth(),
                 DEPTH,
-                Walls.NONE,
+                Ground.NONE,
                 new Resting(0, (stage, ticks) -> {
                     if (ticks == 5) {
                         happens.accept(stage);
@@ -517,7 +548,7 @@ public class PodOverShaftTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodThatDidNotRollOntoTheHoleGoesDownIt(GameTestHelper helper) {
         List<Case> cases = new ArrayList<>();
-        cases.add(new Case("the ground is dug from under it", Chassis.MOLE, 2, 0, Walls.NONE, stage -> {
+        cases.add(new Case("the ground is dug from under it", Chassis.MOLE, 2, 0, Ground.NONE, stage -> {
             int ticks = stage.pod().tickCount;
             if (ticks < 20) {
                 stage.check(stage.level(), "the pod should stand on the ground");
@@ -529,7 +560,7 @@ public class PodOverShaftTest {
             stage.check(ticks < 20 + FALL_TICKS, "the pod should fall when its ground is dug away");
             return stage.pod().getY() < FLOOR - DEPTH + 1e-3;
         }));
-        cases.add(new Case("the first slab is bored and sprint let go", Chassis.MOLE, 2, 0, Walls.NONE, stage -> {
+        cases.add(new Case("the first slab is bored and sprint let go", Chassis.MOLE, 2, 0, Ground.NONE, stage -> {
             if (stage.level.getBlockState(stage.corner.below()).isAir()) {
                 stage.pilot.releaseInput();
             } else {
@@ -539,7 +570,7 @@ public class PodOverShaftTest {
             return stage.pod().getY() < FLOOR - 1 + 1e-3;
         }));
         boolean[] above = {false};
-        cases.add(new Case("it climbs out and lets go over the rim", Chassis.MOLE, 2, DEPTH, Walls.NONE, stage -> {
+        cases.add(new Case("it climbs out and lets go over the rim", Chassis.MOLE, 2, DEPTH, Ground.NONE, stage -> {
             int ticks = stage.pod().tickCount;
             stage.check(ticks < 400, "the pod should climb out of the shaft and fall back in");
             if (ticks <= 20) {
@@ -561,7 +592,7 @@ public class PodOverShaftTest {
                 Chassis.MOLE,
                 2,
                 6,
-                Walls.NONE,
+                Ground.NONE,
                 new Resting(0, (stage, ticks) -> {
                     if (ticks == 5) {
                         PodEntity below = TestEntities.create(PodRegistry.POD, stage.level);
@@ -580,55 +611,56 @@ public class PodOverShaftTest {
         run(helper, 60, cases);
     }
 
-    /** The cue: at rest over a shaft, in the clear or on its lip, the pilot is told the keys until they use them. */
+    /** The cue: at rest over a shaft, in the clear or on its lip, the pilot is told the keys, three times a stop. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aPilotAtRestOverTheirShaftIsToldHowToGoDown(GameTestHelper helper) {
         List<Case> cases = new ArrayList<>();
-        cases.add(told("in the clear", 0, DEPTH, 0f, CUE));
-        cases.add(told("on the lip", 0.3, DEPTH, 0f, CUE));
-        cases.add(told("in a pod too heavy to brake", 0, DEPTH, 95f, CUE_HEAVY));
-        cases.add(told("over a dip one block deep", 0, 1, 0f, null));
-        cases.add(told("on firm ground", 0, 0, 0f, null));
+        cases.add(told("in the clear", 2, DEPTH, Ground.NONE, 0, 0f, CUE));
+        cases.add(told("on the lip", 2, DEPTH, Ground.NONE, 0.3, 0f, CUE));
+        cases.add(told("in a pod too heavy to brake", 2, DEPTH, Ground.NONE, 0, 95f, CUE_HEAVY));
+        cases.add(told("over a dip one block deep", 2, 1, Ground.NONE, 0, 0f, null));
+        cases.add(told("on firm ground", 2, 0, Ground.NONE, 0, 0f, null));
+        // Both with the pod's middle past the edge, so that all of the bore under it is open.
+        cases.add(told("on a ledge", 2, DEPTH, Ground.LEDGE, 0.3, 0f, null));
+        cases.add(told("on the lip of a wider hole", 3, DEPTH, Ground.NONE, 0.8, 0f, null));
         Crossings across = new Crossings(false, Drive.CRUISE, Drive.REVERSE);
-        cases.add(new Case("told nothing on the way across", Chassis.MOLE, 2, DEPTH, Walls.NONE, stage -> {
+        cases.add(new Case("told nothing on the way across", Chassis.MOLE, 2, DEPTH, Ground.NONE, stage -> {
             boolean done = across.tick(stage);
             // The mock hears a tick late; the last crossing ends well past the hole.
             stage.check(heard(stage).isEmpty(), "a pilot who drives across should be told nothing: " + heard(stage));
             return done;
         }));
-        run(helper, 40, cases);
+        run(helper, 39, cases);
     }
 
-    private static Case told(String where, double shortOf, int depth, float mass, @Nullable String key) {
-        int[] before = {0};
+    private static Case told(
+            String where, int hole, int depth, Ground ground, double shortOf, float mass, @Nullable String key) {
+        List<String> stop = key == null ? List.of() : Collections.nCopies(3, key);
+        List<String> twoStops = key == null ? List.of() : Collections.nCopies(6, key);
         return new Case(
-                "a pilot at rest " + where, Chassis.MOLE, 2, depth, Walls.NONE, new Resting(shortOf, (stage, ticks) -> {
+                "a pilot at rest " + where, Chassis.MOLE, hole, depth, ground, new Resting(shortOf, (stage, ticks) -> {
                     if (ticks == 1) {
                         stage.check(heard(stage).isEmpty(), "told while the pod backed up: " + heard(stage));
                         stage.pod().setCargoMass(mass);
                     }
-                    if (ticks < CUE_TICKS) {
-                        return false;
-                    }
                     if (ticks == CUE_TICKS) {
-                        List<String> lines = heard(stage);
-                        stage.check(
-                                key == null
-                                        ? lines.isEmpty()
-                                        : lines.size() >= 2 && lines.stream().allMatch(key::equals),
-                                "the pilot should have been told " + key + " again and again, heard " + lines);
-                        stage.pilot.setInput(SPRINT);
-                        before[0] = lines.size();
-                        return false;
+                        stage.check(heard(stage).equals(stop), "one stop should be told " + stop + ": " + heard(stage));
+                        // A tap that turns the pod on the spot: it is a new stop after it.
+                        stage.pilot.setInput(LEFT);
                     }
-                    // The mock hears a tick late, so a line of the last tick at rest may still come.
                     if (ticks == CUE_TICKS + 2) {
-                        before[0] = heard(stage).size();
+                        stage.pilot.releaseInput();
+                    }
+                    if (ticks == 2 * CUE_TICKS) {
+                        stage.check(
+                                heard(stage).equals(twoStops),
+                                "a second stop should be told as the first was: " + heard(stage));
+                        stage.pilot.setInput(SPRINT);
                     }
                     stage.check(
-                            ticks <= CUE_TICKS + 2 || heard(stage).size() == before[0],
+                            ticks <= 2 * CUE_TICKS || heard(stage).equals(twoStops),
                             "nothing more should be said once sprint is held: " + heard(stage));
-                    return ticks > 2 * CUE_TICKS;
+                    return ticks > 3 * CUE_TICKS;
                 }));
     }
 
