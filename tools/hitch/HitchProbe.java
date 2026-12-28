@@ -71,9 +71,9 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Measures how late the shipped dedicated server's ticks come while bot pilots play (#1175). It is a mod of its own that
- * tools/hitch/run.sh loads beside the shipped jars, so nothing of it is in the game. tools/hitch/report.py reads what it
- * writes: ticks.tsv, a line a server tick, and stacks.tsv, what the server thread was doing in each late one.
+ * Measures how late the shipped dedicated server's ticks come while bot pilots play (#1175). It is a mod of its own
+ * that tools/hitch/run.sh loads beside the shipped jars, so nothing of it is in the game. tools/hitch/report.py reads
+ * what it writes: ticks.tsv, a line a server tick, and stacks.tsv, what the server thread was doing in each late one.
  *
  * <p>A bot is a real ServerPlayer on a channel with no network behind it: the server loads, builds and "sends" it its
  * chunks at the shipped view distance. What a real player costs besides is the encoding, on Netty's threads.
@@ -407,8 +407,8 @@ public final class HitchProbe implements ModInitializer {
                 player.startRiding(pod, true, true);
             }
             if (player.isPassenger()) {
-                // What a passenger's client sends every tick. The server moves the player's chunk loading along on this packet
-                // alone: without it nothing new loads round a pod, and it stops at the last loaded chunk.
+                // What a passenger's client sends every tick. The server moves the player's chunk loading along on
+                // this packet alone: without it nothing new loads round a pod, and it stops at the last loaded chunk.
                 player.connection.handleMovePlayer(
                         new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(), pod.onGround(), false));
             }
@@ -653,7 +653,7 @@ public final class HitchProbe implements ModInitializer {
             if (Math.abs(dx) < 1 && Math.abs(dz) < 1 || (stuck > 200)) {
                 System.out.println("[hitch] " + number + " wreck leg " + leg + (stuck > 200 ? " stuck" : " done") + " at " + pod.position()
                         + ", ahead " + server.overworld().getBlockState(pod.blockPosition().relative(pod.getDirection(), 2)));
-                // The passage is no wider than the bore: the last part of a block, so the pod turns the corner clear of its walls.
+                // The passage is no wider than the bore: the last part of a block, so the pod turns the corner clear.
                 if (stuck <= 200) {
                     put(stops[leg][0], pod.getY(), stops[leg][1]);
                 }
@@ -669,7 +669,7 @@ public final class HitchProbe implements ModInitializer {
             hold("w+");
         }
 
-        /** Stopped by what the drill refuses, Densestone: a charge, as a pilot sets one, and if that does not clear it, round it. */
+        /** Stopped by Densestone, which the drill refuses: a charge, as a pilot sets one, and if that fails, round it. */
         private void blocked(String then) {
             if (blasts < 4) {
                 blasts++;

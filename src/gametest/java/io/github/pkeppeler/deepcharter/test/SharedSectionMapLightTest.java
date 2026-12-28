@@ -34,11 +34,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * {@code SharedSectionMap} gives the same light as vanilla's map, byte for byte (#1175, ADR 0308). Two light engines of the
- * game light the same patch of the whole campaign world, surface to the last layer, one with each map. After every step the
- * published light of every section is compared: each column as it is lit, glowing blocks taken away and put back, a light
- * set in the dark, and a column, then the whole patch, unloaded and loaded again from the
- * light it saved.
+ * {@code SharedSectionMap} gives the same light as vanilla's map, byte for byte (#1175, ADR 0308). Two light engines of
+ * the game light the same patch of the whole campaign world, surface to the last layer, one with each map. After every
+ * step the published light of every section is compared: each column as it is lit, glowing blocks taken away and put
+ * back, a light set in the dark, and a column, then the whole patch, unloaded and loaded again from the light it saved.
  */
 public class SharedSectionMapLightTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(SharedSectionMapLightTest.class);
@@ -179,7 +178,7 @@ public class SharedSectionMapLightTest {
             run();
         }
 
-        /** Sets a block behind the level's back, so no other light engine and no neighbour hears of it, and says what stood there. */
+        /** Sets a block behind the level's back, so nothing else hears of it, and says what stood there. */
         BlockState swap(BlockPos at, BlockState state) {
             LevelChunk chunk = chunk(ChunkPos.containing(at));
             LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(at.getY()));
@@ -191,7 +190,7 @@ public class SharedSectionMapLightTest {
             return was;
         }
 
-        /** As the server drops chunks and later loads them with the light it saved. Says how many sections stayed between. */
+        /** As the server drops chunks and later loads them with their light. Says how many sections stayed between. */
         int reload(List<ChunkPos> away) {
             Map<LevelLightEngine, Map<SectionPos, Map<LightLayer, byte[]>>> saved = new HashMap<>();
             for (LevelLightEngine engine : both()) {

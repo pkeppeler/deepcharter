@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Undoes {@code DataLayerStorageMapMixin} for an engine built in {@link PlainLightMap#with}, so a test can compare the two.
- * Inert otherwise. It applies after the mod's own mixin (a higher priority), so its hand is the last on the field.
+ * Undoes {@code DataLayerStorageMapMixin} for an engine built in {@link PlainLightMap#with}, so a test can compare the
+ * two. Inert otherwise. It applies after the mod's own mixin (a higher priority), so its hand is the last on the field.
  */
 @Mixin(value = DataLayerStorageMap.class, priority = 1500)
 public abstract class PlainLightMapMixin {
