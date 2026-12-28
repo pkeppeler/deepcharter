@@ -50,7 +50,8 @@ public class TransmissionCrossingClientTest extends TransmissionCases implements
     /** The overlay fills {@code [DIRECTOR]} with the name the server sent and leaves no literal field behind. */
     private static void theDirectorFieldIsFilledWithTheDirectorsName() {
         String filled = TransmissionOverlay.fill(
-                "[CHARTER] signs. [DIRECTOR] signs. [DIRECTOR] again.", CREW_NAME, "Test Director");
+                "[CHARTER] signs. [DIRECTOR] signs. [DIRECTOR] again.",
+                new TransmissionPayload(id("t01"), CREW_NAME, "Test Director"));
         require(
                 filled.equals(CREW_NAME + " signs. Test Director signs. Test Director again."),
                 "The charter and Director fields should be filled, the text is: " + filled);

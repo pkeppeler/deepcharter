@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
+import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
@@ -22,6 +23,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -72,7 +74,7 @@ public final class TransmissionHud {
      * what a part that steps aside for it ({@link HudKeepClear#yields}) asks.
      */
     public static Optional<HudKeepClear.Rect> panel(Minecraft client, int guiWidth, int guiHeight) {
-        if (!TransmissionOverlay.active()) {
+        if (!TransmissionOverlay.drawn()) {
             return Optional.empty();
         }
         return Optional.of(placed(client, guiWidth, guiHeight).box());
@@ -444,7 +446,7 @@ public final class TransmissionHud {
     }
 
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-        if (!TransmissionOverlay.active()) {
+        if (!TransmissionOverlay.drawn()) {
             return;
         }
         CrtTuning tuning = CrtTuning.current();
@@ -468,6 +470,7 @@ public final class TransmissionHud {
                 lines.header(),
                 TransmissionOverlay.headerFull(),
                 TransmissionOverlay.headerShown().length(),
+                0,
                 headerColor);
         // The panel is sized for the whole text, and the letters appear in it, so the lines never re-wrap as they type.
         Line last = typedLines(
@@ -476,6 +479,7 @@ public final class TransmissionHud {
                 lines.body(),
                 TransmissionOverlay.bodyFull(),
                 TransmissionOverlay.bodyShown().length(),
+                TransmissionOverlay.italicLength(),
                 look.textColor());
         if (!TransmissionOverlay.typed()) {
             int x = last.x() + font.width(last.text());
@@ -492,12 +496,19 @@ public final class TransmissionHud {
 
     /**
      * Draws the first {@code typed} letters of {@code full} on its wrapped {@code lines}. Each line is found in the
-     * whole text to know how much of it is typed: the wrap drops the line breaks and the spaces it breaks at.
+     * whole text to know how much of it is typed: the wrap drops the line breaks and the spaces it breaks at. A line
+     * that starts in the first {@code italic} letters is slanted, which takes no more room.
      *
      * @return the last line as far as it is drawn, or the first line empty while none is
      */
     private static Line typedLines(
-            GuiGraphicsExtractor graphics, Font font, List<Line> lines, String full, int typed, int colour) {
+            GuiGraphicsExtractor graphics,
+            Font font,
+            List<Line> lines,
+            String full,
+            int typed,
+            int italic,
+            int colour) {
         Line last = new Line("", lines.getFirst().x(), lines.getFirst().y());
         int from = 0;
         for (Line line : lines) {
@@ -507,7 +518,11 @@ public final class TransmissionHud {
             }
             from = start + line.text().length();
             String shown = line.text().substring(0, Math.min(line.text().length(), typed - start));
-            CrtDraw.glowText(graphics, font, shown, line.x(), line.y(), colour);
+            Component styled = CrtText.of(shown);
+            if (start < italic) {
+                styled = styled.copy().withStyle(ChatFormatting.ITALIC);
+            }
+            CrtDraw.glowText(graphics, font, styled, line.x(), line.y(), colour);
             last = new Line(shown, line.x(), line.y());
         }
         return last;

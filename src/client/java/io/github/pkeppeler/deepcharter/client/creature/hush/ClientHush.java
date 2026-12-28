@@ -73,6 +73,12 @@ public final class ClientHush {
 
     private ClientHush() {}
 
+    /** Whether a lobe has come down within {@code reach} blocks of (x, z), measured across the floor. */
+    public static boolean reachesNear(double x, double z, double reach) {
+        return LOBES.values().stream()
+                .anyMatch(lobe -> lobe.now.depth() > 0.5 && Math.hypot(lobe.now.x() - x, lobe.now.z() - z) <= reach);
+    }
+
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(HushStatePayload.TYPE, (payload, context) -> lobe(payload));
         ClientPlayNetworking.registerGlobalReceiver(HushRipplePayload.TYPE, (payload, context) -> ripple(payload));

@@ -8,15 +8,16 @@ package io.github.pkeppeler.deepcharter.transmission;
  *                restoring the Prospector, not a fortune beside the Mole's
  * @param bonusB2 the second tier
  * @param bonusB3 the third tier
+ * @param bonusB4 the fourth tier, paid at layer 5: far over the others, since a dive there brings home tens of thousands
  * @param zonePollTicks server ticks between checks of which zone each charter member stands in
  */
-public record TransmissionTuning(long bonusB1, long bonusB2, long bonusB3, int zonePollTicks) {
-    public static final TransmissionTuning DEFAULT = new TransmissionTuning(100, 250, 500, 20);
+public record TransmissionTuning(long bonusB1, long bonusB2, long bonusB3, long bonusB4, int zonePollTicks) {
+    public static final TransmissionTuning DEFAULT = new TransmissionTuning(100, 250, 500, 10_000, 20);
 
     public TransmissionTuning {
-        if (bonusB1 <= 0 || bonusB2 <= 0 || bonusB3 <= 0) {
+        if (bonusB1 <= 0 || bonusB2 <= 0 || bonusB3 <= 0 || bonusB4 <= 0) {
             throw new IllegalArgumentException(
-                    "bonuses must be positive, got " + bonusB1 + ", " + bonusB2 + ", " + bonusB3);
+                    "bonuses must be positive, got " + bonusB1 + ", " + bonusB2 + ", " + bonusB3 + ", " + bonusB4);
         }
         if (zonePollTicks < 1) {
             throw new IllegalArgumentException("zonePollTicks must be at least 1, got " + zonePollTicks);

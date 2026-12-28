@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -29,7 +30,8 @@ import org.jspecify.annotations.Nullable;
  * in a colour that depends on the framing, then the text, in the look's text colour, closed by the framing's last line. A relay's
  * header counts its loops: one a day of the world, from the count in the data file. The finished transmission stays up for
  * {@link TransmissionLook#holdTicks()}, then the next one starts. Time is counted in client ticks, and only while no screen is open, so a
- * transmission that arrives behind the "Loading terrain" screen of a crossing is not typed out unseen.
+ * transmission that arrives behind the "Loading terrain" screen of a crossing is not typed out unseen. For the same
+ * reason, and so as not to be in the way, it waits, undrawn, while {@link TransmissionWait} holds (#2752).
  *
  * <p>{@link #dismiss} drops the one on screen at once, with its sound (#1949); the server's comms log still holds it.
  *
@@ -42,13 +44,21 @@ public final class TransmissionOverlay {
     private static final double SECONDS_PER_TICK = 1.0 / 20.0;
     private static final String CHARTER_FIELD = "[CHARTER]";
     private static final String DIRECTOR_FIELD = "[DIRECTOR]";
+    private static final String DEATHS_FIELD = "[DEATHS]";
+    private static final String CREW_FIELD = "[CREW]";
     private static final float SOUND_VOLUME = 0.5f;
     private static final float PITCH = 1.0f;
     private static final long TICKS_PER_DAY = 24_000L;
     private static final String PARAGRAPH = "\n\n";
+    private static final String ECHO_KEY = "deepcharter.transmission.echo";
 
     /** Hal's sender key, live or on the radio (#2203): he has a sound of his own. */
     private static final String HAL = "hal";
+
+    /** The Lattice's sender keys (#2752): the second speaks in Hal's voice. */
+    private static final String MANY_SOURCES = "many_sources";
+
+    private static final String MANY_SOURCES_HAL = "many_sources_hal";
 
     /**
      * One transmission or radio line being typed. {@code radio} is set for a line of Hal's on the radio, which has no
@@ -68,6 +78,8 @@ public final class TransmissionOverlay {
 
     private static @Nullable Current current;
     private static int heldTicks;
+    /** Whether what is on screen or queued waits, as of the last tick ({@link TransmissionWait}). */
+    private static boolean waits;
     /** A radio line waiting for the screen, and the client ticks since it arrived. */
     private static final class Waiting {
         private final RadioLine line;
@@ -100,12 +112,28 @@ public final class TransmissionOverlay {
             case LIVE -> look.liveColor();
             case RELAY -> look.relayColor();
             case UNKNOWN -> look.unknownColor();
+            case CONVOY -> look.relayColor();
         };
     }
 
-    /** Replaces {@code [CHARTER]} and {@code [DIRECTOR]} in {@code text}. */
-    public static String fill(String text, String charter, String director) {
-        return text.replace(CHARTER_FIELD, charter).replace(DIRECTOR_FIELD, director);
+    /**
+     * Replaces {@code [CHARTER]}, {@code [DIRECTOR]}, {@code [DEATHS]} and {@code [CREW]} in {@code text} with what
+     * {@code payload} carries. Each {@code [CREW]} takes the next of the members' names, round again when they run out;
+     * with no name known it is the Director's. Other bracketed fields stay as they are: T19 prints its own on purpose.
+     */
+    public static String fill(String text, TransmissionPayload payload) {
+        String filled = text.replace(CHARTER_FIELD, payload.charter())
+                .replace(DIRECTOR_FIELD, payload.director())
+                .replace(DEATHS_FIELD, Integer.toString(payload.deaths()));
+        List<String> crew = payload.crew().isEmpty() ? List.of(payload.director()) : payload.crew();
+        StringBuilder named = new StringBuilder();
+        int from = 0;
+        int next = 0;
+        for (int at = filled.indexOf(CREW_FIELD); at >= 0; at = filled.indexOf(CREW_FIELD, from)) {
+            named.append(filled, from, at).append(crew.get(next++ % crew.size()));
+            from = at + CREW_FIELD.length();
+        }
+        return named.append(filled.substring(from)).toString();
     }
 
     /**
@@ -170,6 +198,7 @@ public final class TransmissionOverlay {
 
     /** Forgets everything on screen and waiting. */
     public static void reset() {
+        waits = false;
         PENDING.clear();
         RADIO.clear();
         drop();
@@ -180,7 +209,8 @@ public final class TransmissionOverlay {
      * tick. Nothing is lost: the comms log reads from the server. Does nothing when nothing is on screen.
      */
     public static void dismiss() {
-        if (current != null) {
+        // One that waits has not been seen: the key is not for it.
+        if (current != null && !waits) {
             drop();
         }
     }
@@ -209,7 +239,8 @@ public final class TransmissionOverlay {
         boolean stale = shownRadio != null
                 && !shownRadio.waitsOut()
                 && ++radioAge > TransmissionLook.current().radioWaitTicks();
-        if (client.gui.screen() != null) {
+        waits = (current != null || !PENDING.isEmpty() || !RADIO.isEmpty()) && TransmissionWait.holds(client);
+        if (client.gui.screen() != null || waits) {
             if (stale) {
                 drop();
             }
@@ -254,7 +285,11 @@ public final class TransmissionOverlay {
         if (transmission == null || transmission.sender().equals(HAL)) {
             return DeepSound.RADIO_HAL;
         }
+        if (transmission.sender().equals(MANY_SOURCES_HAL)) {
+            return DeepSound.RADIO_HAL;
+        }
         return next.framing() == Transmission.Framing.UNKNOWN
+                        || transmission.sender().equals(MANY_SOURCES)
                 ? DeepSound.TRANSMISSION_MENACE
                 : DeepSound.TRANSMISSION_INCOMING;
     }
@@ -267,6 +302,17 @@ public final class TransmissionOverlay {
     /** True while a transmission or a radio line is on screen. */
     public static boolean active() {
         return current != null;
+    }
+
+    /** True while a transmission or a radio line is drawn: one that waits is not. */
+    public static boolean drawn() {
+        return current != null && !waits;
+    }
+
+    /** How many letters of {@link #bodyFull} are set in italics, from its start: all but the closing line of a song. */
+    static int italicLength() {
+        Transmission shown = current == null ? null : current.transmission();
+        return shown != null && shown.italic() ? bodyFull().lastIndexOf(PARAGRAPH) : 0;
     }
 
     /** The arrival sound of the transmission or radio line on screen, whether or not the engine plays it. */
@@ -332,7 +378,12 @@ public final class TransmissionOverlay {
         Component header = transmission.framing() == Transmission.Framing.RELAY
                 ? Component.translatable(key, sender, String.format(Locale.ROOT, "%,d", transmission.loopOn(day)))
                 : Component.translatable(key, sender);
-        return translate(key, header);
+        String line = translate(key, header).stripTrailing();
+        if (!transmission.echoes()) {
+            return line;
+        }
+        String echoed = new StringBuilder(sender).reverse().toString();
+        return line + "\n" + translate(ECHO_KEY, Component.translatable(ECHO_KEY, echoed));
     }
 
     /** The day of the world the client is in, counted from 0; 0 before a world is loaded. */
@@ -349,9 +400,7 @@ public final class TransmissionOverlay {
     /** The text of {@code payload}'s transmission with its fields filled, closed by the framing's last line. */
     static String body(TransmissionPayload payload) {
         Transmission transmission = TransmissionCatalog.require(payload.transmission());
-        return fill(translate(transmission.bodyKey()), payload.charter(), payload.director())
-                + PARAGRAPH
-                + translate(transmission.framing().endKey());
+        return fill(translate(transmission.bodyKey()), payload) + PARAGRAPH + translate(transmission.endKey());
     }
 
     /** A radio line types out as a transmission does, with no typing clicks under it: it is a voice. */

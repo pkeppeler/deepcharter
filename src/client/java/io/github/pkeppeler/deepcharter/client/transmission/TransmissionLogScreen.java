@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
@@ -110,9 +111,16 @@ public final class TransmissionLogScreen extends CrtScreen {
         return font.lineHeight + CrtTuning.current().lineSpacing();
     }
 
-    /** The y the text's first line is drawn at, under the header line and the when line. */
+    /** The header of the chosen transmission, wrapped: an echo (#2752) is a line of its own. */
+    private List<String> headerLines() {
+        return chosen().map(transmission ->
+                        CrtText.wrap(font, TransmissionOverlay.header(transmission), contentWidth(MARGIN)))
+                .orElse(List.of());
+    }
+
+    /** The y the text's first line is drawn at, under the header's lines and the when line. */
     private int textTop() {
-        return listBottom() + GAP + 2 * step();
+        return listBottom() + GAP + (Math.max(1, headerLines().size()) + 1) * step();
     }
 
     /** How many lines of the text fit between its top and the buttons, at least one. */
@@ -209,20 +217,24 @@ public final class TransmissionLogScreen extends CrtScreen {
         } else {
             Transmission transmission = shown.get();
             int y = listBottom() + GAP;
-            CrtDraw.glowText(
-                    graphics,
-                    font,
-                    TransmissionOverlay.header(transmission),
-                    left,
-                    y,
-                    TransmissionOverlay.headerColor(transmission.framing()));
-            CrtDraw.glowText(graphics, font, when(transmission), left, y + step(), tuning.phosphorColor());
+            for (String line : headerLines()) {
+                CrtDraw.glowText(
+                        graphics, font, line, left, y, TransmissionOverlay.headerColor(transmission.framing()));
+                y += step();
+            }
+            CrtDraw.glowText(graphics, font, when(transmission), left, y, tuning.phosphorColor());
             List<String> lines = chosenLines();
             int rows = textRows();
             textLine = Mth.clamp(textLine, 0, Math.max(0, lines.size() - rows));
             int lineY = textTop();
+            // A song is slanted, all but its closing line.
+            int slanted = transmission.italic() ? lines.size() - 1 : 0;
             for (int i = textLine; i < Math.min(lines.size(), textLine + rows); i++) {
-                CrtDraw.glowText(graphics, font, lines.get(i), left, lineY, tuning.phosphorColor());
+                Component line = CrtText.of(lines.get(i));
+                if (i < slanted) {
+                    line = line.copy().withStyle(ChatFormatting.ITALIC);
+                }
+                CrtDraw.glowText(graphics, font, line, left, lineY, tuning.phosphorColor());
                 lineY += step();
             }
             if (lines.size() > rows) {
@@ -238,7 +250,7 @@ public final class TransmissionLogScreen extends CrtScreen {
                         font,
                         more,
                         contentRight(MARGIN) - CrtText.width(font, more),
-                        y + step(),
+                        y,
                         tuning.phosphorColor());
             }
         }

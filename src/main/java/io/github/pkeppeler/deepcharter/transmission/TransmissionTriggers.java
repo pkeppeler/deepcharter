@@ -14,14 +14,20 @@ import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -139,6 +145,65 @@ public final class TransmissionTriggers {
         }
     }
 
+    /**
+     * Where a transmission's place is: the depth of its highest row, so that a crew has passed it once its deepest point
+     * is as deep. Empty for one with no place below the surface.
+     */
+    private static OptionalInt placeDepth(Transmission transmission) {
+        return switch (transmission.trigger()) {
+            case Transmission.Trigger.Event event -> OptionalInt.empty();
+            case Transmission.Trigger.Breach breach ->
+                breach.toLayer() == LayerChain.SURFACE
+                        ? OptionalInt.empty()
+                        : OptionalInt.of(
+                                depthOf(CampaignBands.layer(breach.toLayer()).maxY()));
+            case Transmission.Trigger.Zone zone -> {
+                CampaignBands.Band band = CampaignBands.layer(zone.layer());
+                Zones.Span span = Zones.span(Zones.count(zone.layer()), band.minY(), band.height(), zone.zone());
+                yield OptionalInt.of(depthOf(zone.lowerHalf() ? span.low() + span.size() / 2 - 1 : span.high()));
+            }
+        };
+    }
+
+    private static int depthOf(int y) {
+        return LayerTuning.DEFAULT.seaLevel() - y;
+    }
+
+    /**
+     * One rule for a crew past messages that never fired (#2752), whether its world is older than they are or it flew
+     * past their zones: where they are of more than one place, all are fired at once, and only the deepest plays. Those
+     * of a single place are left to fire as a member stands in it.
+     */
+    public static void catchUp(MinecraftServer server, TransmissionData data, CharterId charter) {
+        catchUp(server, data, charter, Integer.MAX_VALUE);
+    }
+
+    /** {@link #catchUp}, leaving every place from the depth {@code held} down to wait. */
+    private static void catchUp(MinecraftServer server, TransmissionData data, CharterId charter, int held) {
+        if (!data.isReadable()) {
+            return;
+        }
+        Optional<Charter> found = Charters.readableFind(server, charter);
+        if (found.isEmpty()) {
+            return;
+        }
+        int deepest = found.get().deepestPoint();
+        List<Identifier> fired = data.progress(charter).fired();
+        List<Transmission> passed = TransmissionCatalog.all().stream()
+                .filter(transmission -> !fired.contains(transmission.id()))
+                .filter(transmission -> {
+                    OptionalInt place = placeDepth(transmission);
+                    return place.isPresent() && place.getAsInt() <= deepest && place.getAsInt() < held;
+                })
+                // Shallowest first, and the script's order within one place: the sort keeps it.
+                .sorted(Comparator.comparingInt(
+                        transmission -> placeDepth(transmission).orElseThrow()))
+                .toList();
+        if (passed.stream().map(TransmissionTriggers::placeDepth).distinct().count() > 1) {
+            Transmissions.fireFiled(server, data, charter, passed);
+        }
+    }
+
     private static boolean nearTheHangar(MinecraftServer server, ServerPlayer player) {
         double reach = HangarTuning.DEFAULT.deliveryRadius();
         return player.level() == server.overworld()
@@ -213,15 +278,49 @@ public final class TransmissionTriggers {
                                 && !Buildings.isAwake(server, building));
     }
 
-    /** Fires the transmissions of the zone each charter member stands in, and of its lower half when they are in that. */
+    /** The depth from which a charter's messages wait while a member of it may be at a fuse box. */
+    private static Map<CharterId, Integer> heldDepths(MinecraftServer server) {
+        Map<CharterId, Integer> held = new HashMap<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            int y = player.getBlockY();
+            Charters.readableCharterOf(server, player.getUUID())
+                    .ifPresent(charter -> LayerChain.layerAt(player.level(), y)
+                            .ifPresent(band -> Zones.of(band.layer(), band.minY(), band.height(), y)
+                                    .ifPresent(zone -> {
+                                        Zones.Span span = Zones.span(band, zone.index());
+                                        if (holdForFuse(server, zone, span, y)) {
+                                            CampaignBands.Band whole = CampaignBands.layer(zone.layer());
+                                            int top = Zones.span(
+                                                            Zones.count(zone.layer()),
+                                                            whole.minY(),
+                                                            whole.height(),
+                                                            zone.index())
+                                                    .high();
+                                            held.merge(charter.id(), depthOf(top), Math::min);
+                                        }
+                                    })));
+        }
+        return held;
+    }
+
+    /**
+     * Catches up each online member's charter ({@link #catchUp}), then fires the transmissions of the zone each member
+     * stands in, and of its lower half when they are in that.
+     */
     public static void pollZones(MinecraftServer server) {
         if (!Charters.isReadable(server)) {
             return;
         }
+        Map<CharterId, Integer> held = heldDepths(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Charters.readableCharterOf(server, player.getUUID()).ifPresent(charter -> {
                 // The poll is also where a bonus that a full account refused is tried again.
                 Transmissions.payPending(server, TransmissionData.get(server), charter.id());
+                catchUp(
+                        server,
+                        TransmissionData.get(server),
+                        charter.id(),
+                        held.getOrDefault(charter.id(), Integer.MAX_VALUE));
                 int y = player.getBlockY();
                 LayerChain.layerAt(player.level(), y)
                         .ifPresent(band -> Zones.of(band.layer(), band.minY(), band.height(), y)

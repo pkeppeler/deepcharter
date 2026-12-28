@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 
@@ -21,6 +22,9 @@ import net.minecraft.util.StringRepresentable;
  *               beacon repeats it
  * @param loop   for a relay, and only for one, how many times it had looped when the colony was settled again: the header's
  *               loop counter starts there and gains one each day of the world ({@link #loopOn})
+ * @param end    the closing line, a key under {@code deepcharter.transmission.end.}, where the script gives one of its own in
+ *               place of the framing's
+ * @param italic whether the text is drawn in italics, as a song is
  * @param replay true for a repair transmission: a charter founded after it first fired is sent it too
  * @param bonus  the employer bonus credited once to the charter that fires it live, never on a replay
  */
@@ -31,7 +35,15 @@ public record Transmission(
         Trigger trigger,
         Optional<Integer> loop,
         Optional<Bonus> bonus,
+        Optional<String> end,
+        boolean italic,
         boolean replay) {
+    /** The layer whose Company headers come back echoed. */
+    private static final int ECHO_LAYER = 5;
+
+    /** The senders that are a Company header: Personnel, the Company itself, and Template 0. */
+    private static final Set<String> COMPANY_SENDERS = Set.of("personnel", "company", "template_0");
+
     public static final Codec<Transmission> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                     Identifier.CODEC.fieldOf("id").forGetter(Transmission::id),
                     Codec.STRING.fieldOf("sender").forGetter(Transmission::sender),
@@ -39,6 +51,8 @@ public record Transmission(
                     Trigger.CODEC.fieldOf("trigger").forGetter(Transmission::trigger),
                     Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("loop").forGetter(Transmission::loop),
                     Bonus.CODEC.optionalFieldOf("bonus").forGetter(Transmission::bonus),
+                    Codec.STRING.optionalFieldOf("end").forGetter(Transmission::end),
+                    Codec.BOOL.optionalFieldOf("italic", false).forGetter(Transmission::italic),
                     Codec.BOOL.optionalFieldOf("replay", false).forGetter(Transmission::replay))
             .apply(instance, Transmission::new));
 
@@ -49,6 +63,7 @@ public record Transmission(
         Objects.requireNonNull(trigger, "trigger");
         Objects.requireNonNull(loop, "loop");
         Objects.requireNonNull(bonus, "bonus");
+        Objects.requireNonNull(end, "end");
         if (sender.isBlank()) {
             throw new IllegalArgumentException("transmission " + id + " has no sender");
         }
@@ -61,6 +76,16 @@ public record Transmission(
     /** The loop counter of a relay heard on {@code day}, counted from 0, the world's first day: one loop a day. */
     public long loopOn(long day) {
         return loop.orElseThrow(() -> new IllegalStateException(id + " is not a relay")) + day;
+    }
+
+    /** Whether the header has an echo line under it. */
+    public boolean echoes() {
+        return COMPANY_SENDERS.contains(sender) && whenLayer() == ECHO_LAYER;
+    }
+
+    /** The lang key of the line that closes the text. */
+    public String endKey() {
+        return end.map(name -> "deepcharter.transmission.end." + name).orElseGet(framing::endKey);
     }
 
     /** The lang key of the sender's display name. */
@@ -81,8 +106,11 @@ public record Transmission(
     public String whenKey() {
         return switch (trigger) {
             case Trigger.Event event -> "deepcharter.transmission." + id.getPath() + ".when";
+            // Thirds have words of their own; a layer of four zones is told in quarters.
             case Trigger.Zone zone ->
-                "deepcharter.transmission.when.zone." + zone.zone() + (zone.lowerHalf() ? ".lower_half" : "");
+                Zones.count(zone.layer()) == 4
+                        ? "deepcharter.transmission.when.quarter." + zone.zone()
+                        : "deepcharter.transmission.when.zone." + zone.zone() + (zone.lowerHalf() ? ".lower_half" : "");
             case Trigger.Breach breach ->
                 breach.toLayer() == LayerChain.SURFACE
                         ? "deepcharter.transmission.when.surface"
@@ -109,7 +137,12 @@ public record Transmission(
          */
         RELAY("relay"),
         /** A fragment nobody can place: {@code ▌INCOMING — [SOURCE UNKNOWN]} … {@code ▌SIGNAL LOST}. */
-        UNKNOWN("unknown");
+        UNKNOWN("unknown"),
+        /**
+         * The convoy's beacon, many voices at once: {@code ▌AUTOMATIC RELAY — <pods> — LOOP ▒▒,▒▒▒}, its counter
+         * unreadable.
+         */
+        CONVOY("convoy");
 
         public static final Codec<Framing> CODEC = StringRepresentable.fromEnum(Framing::values);
 
@@ -139,7 +172,8 @@ public record Transmission(
     public enum Bonus implements StringRepresentable {
         B1("b1", TransmissionTuning.DEFAULT.bonusB1()),
         B2("b2", TransmissionTuning.DEFAULT.bonusB2()),
-        B3("b3", TransmissionTuning.DEFAULT.bonusB3());
+        B3("b3", TransmissionTuning.DEFAULT.bonusB3()),
+        B4("b4", TransmissionTuning.DEFAULT.bonusB4());
 
         public static final Codec<Bonus> CODEC = StringRepresentable.fromEnum(Bonus::values);
 
