@@ -133,6 +133,18 @@ class CompileChecksTest(unittest.TestCase):
         takers = [path.name for path in (REPO / ".github/workflows").glob("*.yml") if "compiled-client" in path.read_text()]
         self.assertEqual(["client-tests.yml"], takers)
 
+    def test_the_compile_jobs_read_the_seeded_gradle_cache_and_no_other_job_saves_one_on_main(self):
+        # setup-gradle prefers an entry of the same job id, however old, to the newest one: the seed's id is `build` (#2686).
+        seed = (REPO / ".github/workflows/cache-seed.yml").read_text()
+        self.assertIn("setup-gradle@", job(seed, "build"))
+        evidence = (REPO / ".github/workflows/record-evidence.yml").read_text()
+        for name, workflow in (("ci.yml", CI), ("client-tests.yml", CLIENT), ("record-evidence.yml", evidence)):
+            with self.subTest(name):
+                step = next(s for s in re.split(r"^(?=      - )", job(workflow, "compile"), flags=re.M) if "uses: gradle/actions/setup-gradle@" in s)
+                self.assertRegex(step, r"(?m)^          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build$")
+        self.assertIn("workflow_dispatch", evidence)
+        self.assertRegex(job(evidence, "compile"), r"(?m)^          cache-read-only: \$\{\{ github\.ref == 'refs/heads/main' \}\}$")
+
     def test_the_build_leaves_the_checks_out_for_the_flag_alone_and_keys_its_classes_apart(self):
         # Only `true` leaves them out: `=false`, or an empty property from the environment, fails the build.
         self.assertTrue(f"""val {FLAG} = when (val value = providers.gradleProperty("{FLAG}").orNull) {{

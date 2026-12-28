@@ -65,7 +65,7 @@ class ToolTestWeightsTest(unittest.TestCase):
 
     def test_the_shell_parts_print_the_same_line(self):
         script = (REPO / "tools/ci-tool-tests.sh").read_text()
-        printed = re.search(r'^ +echo "(tool-test-seconds: .*)"$', script, re.M)
+        printed = re.search(r'^ +echo "(tool-test-seconds: [^"]*)" \| tee -a "\$log"$', script, re.M)
         self.assertIsNotNone(printed)
         done = run(["bash", "-c", f't=tools/tests/x.test.sh; tenths=123; echo "{printed[1]}"'], capture_output=True, text=True, check=True)
         self.assertEqual([("x.test.sh", "12.3")], tool_test_weights.LINE.findall(done.stdout))
