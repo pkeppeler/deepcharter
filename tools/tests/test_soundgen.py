@@ -797,6 +797,34 @@ class ListenerHeardTest(unittest.TestCase):
                 self.assertNotIn(f"creature/listener_{event}", close)
 
 
+class GreatListenerHeardTest(unittest.TestCase):
+    """#929: a leg over the pod is its crew's only warning beside the dust, so it is heard over their drill, and so is the blow."""
+
+    def heard(self, event, blocks):
+        return OwnCuesTest.heard_at(f"creature.great_listener_{event}", *called(f"creature.great_listener_{event}"), blocks)
+
+    def drill(self):
+        return max(OwnCuesTest.loudest(loop) for loop in OwnCuesTest.DRILLS)
+
+    def test_a_leg_overhead_and_its_blow_are_heard_over_the_drill(self):
+        for event, blocks, over in (("lift", 8, 1), ("strike", 8, 3), ("stand", 20, 0), ("fold", 20, 0)):
+            with self.subTest(event=event):
+                self.assertGreater(self.heard(event, blocks), self.drill() + over)
+
+    def test_none_is_over_the_hull_alarm_or_at_full_scale(self):
+        close = over_full_scale(soundgen.OUT, 0.95)
+        for event in ("wake", "stand", "lift", "strike", "fold", "leave"):
+            with self.subTest(event=event):
+                self.assertLess(self.heard(event, 0), OwnCuesTest.as_called(OwnCuesTest.HULL_ALARM))
+                self.assertNotIn(f"creature/great_listener_{event}", close)
+
+    def test_the_tone_of_a_leg_overhead_climbs_until_it_falls(self):
+        signal = recipes.render("creature/great_listener_lift").left
+        third = len(signal) // 4
+        crossings = [sum(a < 0 <= b for a, b in zip(part, part[1:])) for part in (signal[:third], signal[2 * third : 3 * third])]
+        self.assertGreater(crossings[1], 1.3 * crossings[0])
+
+
 class LoudCallsTest(unittest.TestCase):
     """#2448: SoundRangeTest works out how far a sound is heard from a table of the calls louder than 1. The table has to be what the calls say."""
 

@@ -184,6 +184,9 @@ final class GreatListenerFight {
         count(level, crew);
         teach(level, crew);
         if (phase == Phase.WARNS) {
+            if (since == 0) {
+                GreatListenerSound.wake(level, middle.add(0, tuning.lair().height() / 2.0, 0));
+            }
             if (since % TICKS_PER_SECOND == 0) {
                 Component line = Component.translatable(
                         "creature.deepcharter.great_listener_warns",
@@ -242,7 +245,11 @@ final class GreatListenerFight {
         if (stunned > 0) {
             stunned--;
         } else {
+            boolean wasDown = isDown();
             down = quiet < tuning.quietTicks() ? Math.min(tuning.downTicks(), down + 1) : Math.max(0, down - 1);
+            if (isDown() && !wasDown) {
+                GreatListenerSound.stand(level, middle);
+            }
             strikes(level, crew, noises);
         }
         if (since % SHOWN_TICKS == 0) {
@@ -322,6 +329,7 @@ final class GreatListenerFight {
                     .ifPresent(leg -> {
                         leg.over = at;
                         leg.lifts = tuning.liftTicks();
+                        GreatListenerSound.lift(level, at);
                         crew.stream()
                                 .filter(player -> player.position().closerThan(at, tuning.radius() + 2))
                                 .forEach(player -> tell(player, line("lifts")));
@@ -332,6 +340,7 @@ final class GreatListenerFight {
 
     private void strike(ServerLevel level, List<ServerPlayer> crew, Vec3 at) {
         GreatListenerTuning.Strike tuning = GreatListenerTuning.DEFAULT.strike();
+        GreatListenerSound.strike(level, at);
         level.sendParticles(crystal(), at.x, at.y + 0.5, at.z, 80, tuning.radius() / 2, 0.5, tuning.radius() / 2, 0.2);
         rang.removeIf(noise -> noise.at().closerThan(at, tuning.radius()));
         if (DrawSources.isSounding(level, at) && decoys.merge(at, 1, Integer::sum) >= tuning.decoy()) {
@@ -459,6 +468,7 @@ final class GreatListenerFight {
         Vec3 node = leg.node();
         level.sendParticles(ParticleTypes.EXPLOSION, true, true, node.x, node.y, node.z, 6, 0.6, 0.6, 0.6, 0);
         GreatListenerSound.blast(level, node);
+        GreatListenerSound.fold(level, node);
         leg.folded = GreatListenerTuning.DEFAULT.legs().foldTicks();
         leg.over = null;
         remember(leg.foot, level.getGameTime());
@@ -483,6 +493,7 @@ final class GreatListenerFight {
         begin(Phase.LEAVES);
         // Not only once it is gone: a server that stops meanwhile must not find it awake.
         GreatListenerData.setAwake(level.getServer(), lair.middle(), false);
+        GreatListenerSound.leave(level, middle);
         crew.forEach(player -> player.sendSystemMessage(line("over")));
     }
 

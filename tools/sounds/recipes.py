@@ -1178,6 +1178,81 @@ def listener_break():
     return _world(out, 0.5, 0.2, 0.5)
 
 
+def great_listener_wake():
+    """The Great Listener moves in the roof (#929): rock grinds loose far overhead, and four deep points of crystal answer it."""
+    rng = random.Random(929)
+    out = [0.0] * dsp.seconds(4.0)
+    grind = dsp.seconds(3.2)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, grind), "bp", 130, 1.6), dsp.swell(grind, 1.2)), 1.6)
+    for n, freq in enumerate((196, 233, 277, 330)):
+        at = 0.5 + 0.55 * n
+        _place(out, at, _glass(dsp.seconds(3.8 - at), freq, 0.9), 0.35 + 0.08 * n)
+    return _over_a_drill(out, 2.5, 0.8, 0.35, 0.45)
+
+
+def great_listener_stand():
+    """Its legs come to stand (#929): four heavy points set down on rock, not quite together, and the floor answers."""
+    rng = random.Random(9291)
+    out = [0.0] * dsp.seconds(1.6)
+    for n, at in enumerate((0.0, 0.11, 0.2, 0.34)):
+        _place(out, at, _thump(rng, dsp.seconds(0.4), 95, 0.07), 1.0 - 0.1 * n)
+        _place(out, at, _tick(rng, 0.05, 1300, 0.008), 0.5)
+        _place(out, at, _glass(dsp.seconds(1.1), 311 + 40 * n, 0.25), 0.3)
+    return _over_a_drill(out, 4.5, 0.5, 0.3, 0.5)
+
+
+def great_listener_lift():
+    """A leg hangs over a place (#929): one tone of glass that climbs for as long as it hangs there, over crystal dust that falls."""
+    rng = random.Random(9292)
+    count = dsp.seconds(2.9)
+    out = [0.0] * dsp.seconds(3.0)
+    for ratio, weight in ((1.0, 1.0), (1.5, 0.5), (2.32, 0.25)):
+        tone = [math.sin(p) for p in dsp.phase_of(dsp.ramp(count, 262 * ratio, 659 * ratio))]
+        _place(out, 0.0, dsp.times(tone, dsp.ramp(count, 0.25, 1.0)), 0.5 * weight)
+    for _ in range(22):
+        _place(out, rng.uniform(0.1, 2.6), _glass(dsp.seconds(0.25), rng.uniform(1000, 1700), 0.04), 0.12)
+    # It stops as the leg comes down: the blow is a sound of its own.
+    return _over_a_drill([v * min(1.0, (len(out) - i) / dsp.seconds(0.15)) for i, v in enumerate(out)], 2.5, 0.3, 0.25, 0.42)
+
+
+def great_listener_strike():
+    """The leg comes down (#929): a blow that the floor gives under, and splinters thrown off it."""
+    rng = random.Random(9293)
+    out = [0.0] * dsp.seconds(1.8)
+    for freq, tau, weight in ((62, 0.16, 1.0), (120, 0.07, 0.9)):
+        _place(out, 0.0, _thump(rng, dsp.seconds(0.7), freq, tau), weight)
+    _place(out, 0.0, _tick(rng, 0.07, 1500, 0.014), 1.0)
+    for _ in range(16):
+        _place(out, rng.uniform(0.03, 0.7), _glass(dsp.seconds(0.3), rng.uniform(800, 1500), 0.05), 0.25)
+    return _over_a_drill(out, 3.5, 0.6, 0.3, 0.5)
+
+
+def great_listener_fold():
+    """A charge has broken a node (#929): its light goes out in a crack, and the whole leg falls through its notes as it folds."""
+    rng = random.Random(9294)
+    out = [0.0] * dsp.seconds(2.6)
+    _place(out, 0.0, _tick(rng, 0.06, 1400, 0.012), 1.0)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.4), 130, 0.06), 1.0)
+    for n, freq in enumerate((622, 494, 392, 294, 220)):
+        at = 0.1 + 0.24 * n
+        _place(out, at, _glass(dsp.seconds(2.4 - at), freq, 0.35), 0.55)
+    groan = dsp.seconds(1.5)
+    _place(out, 0.5, dsp.times(dsp.filt(dsp.noise(rng, groan), "bp", 160, 2.0), dsp.decay(groan, 0.5)), 1.1)
+    return _over_a_drill(out, 2.5, 0.6, 0.3, 0.45)
+
+
+def great_listener_leave():
+    """It draws up into the roof for good (#929): the notes it woke with, falling and further off each time, and the rock closes."""
+    rng = random.Random(9295)
+    out = [0.0] * dsp.seconds(5.0)
+    for n, freq in enumerate((330, 277, 233, 196, 165)):
+        at = 0.6 * n
+        _place(out, at, _glass(dsp.seconds(4.8 - at), freq, 0.9), 0.6 - 0.07 * n)
+    close = dsp.seconds(1.8)
+    _place(out, 2.9, dsp.times(dsp.filt(dsp.noise(rng, close), "bp", 110, 1.6), dsp.decay(close, 0.5)), 1.4)
+    return _over_a_drill(out, 2.0, 1.0, 0.4, 0.42)
+
+
 def sonar_burst():
     """The sonar's burst (#928): the ping's tone driven until it tears, a blow in the hull, and the rock ringing after it."""
     rng = random.Random(9285)
@@ -2166,6 +2241,12 @@ RECIPES = {
     "creature/listener_freeze": listener_freeze,
     "creature/listener_leave": listener_leave,
     "creature/listener_break": listener_break,
+    "creature/great_listener_wake": great_listener_wake,
+    "creature/great_listener_stand": great_listener_stand,
+    "creature/great_listener_lift": great_listener_lift,
+    "creature/great_listener_strike": great_listener_strike,
+    "creature/great_listener_fold": great_listener_fold,
+    "creature/great_listener_leave": great_listener_leave,
     "pod/sonar_burst": sonar_burst,
     "pod/arm_reach": arm_reach,
     "suit/limpet_crack": limpet_crack,
@@ -2263,6 +2344,12 @@ MONO = frozenset(
         "creature/listener_freeze",
         "creature/listener_leave",
         "creature/listener_break",
+        "creature/great_listener_wake",
+        "creature/great_listener_stand",
+        "creature/great_listener_lift",
+        "creature/great_listener_strike",
+        "creature/great_listener_fold",
+        "creature/great_listener_leave",
         "pod/sonar_burst",
         "pod/arm_reach",
         "suit/limpet_crack",
