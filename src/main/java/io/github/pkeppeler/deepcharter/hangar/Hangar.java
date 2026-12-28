@@ -451,27 +451,28 @@ public final class Hangar {
 
     /**
      * Ends a loaded condemned wreck: hands back the packs it can, and destroys it unless a pack's owner is away or it
-     * holds data this build cannot read. Never throws.
+     * holds data this build cannot read. Returns whether it is kept for a pack's owner. Never throws.
      */
-    private static void finishCondemned(MinecraftServer server, HangarData data, PodEntity pod) {
+    private static boolean finishCondemned(MinecraftServer server, HangarData data, PodEntity pod) {
         // Before it may be kept: a wreck given up is on no cable.
         PodTowing.letGo(server, pod.getUUID());
         if (Wrecks.holdsUnreadable(pod)) {
             DeepCharter.LOGGER.warn(
                     "The condemned wreck {} is kept: its hold, strongbox or pack is of a version this build cannot read",
                     pod.getUUID());
-            return;
+            return false;
         }
         Optional<UUID> writer = data.writerOf(pod.getUUID());
         HangarTerminal.handBackPack(server, pod, writer);
         if (Wrecks.packHasNoRecipient(server, pod, writer)) {
-            return;
+            return true;
         }
         keepStrongbox(pod);
         // A write-off destroys what the wreck holds, the player's own choice on the second press, so nothing is taken.
         Pods.remove(pod, PodReason.GIVEN_UP);
         data.forgetCondemned(pod.getUUID());
         LostPods.readable(server).ifPresent(lost -> lost.finished(pod.getUUID()));
+        return false;
     }
 
     /**
@@ -482,8 +483,7 @@ public final class Hangar {
         HangarData.readable(server)
                 .ifPresent(data -> List.copyOf(data.state().condemned())
                         .forEach(id -> podOf(server, id).ifPresent(pod -> {
-                            finishCondemned(server, data, pod);
-                            if (!pod.isRemoved() && !Wrecks.holdsUnreadable(pod)) {
+                            if (finishCondemned(server, data, pod)) {
                                 WriteOff.packWaits(server, pod);
                             }
                         })));
