@@ -60,6 +60,7 @@ test_gametest_slots.py 2
 test_gate_batch_unread.py 1
 test_gate_checks_python_guard.py 1
 test_git_env_scrub.py 1
+test_great_listener.py 1
 test_handbook_length.py 1
 test_helper_bounds_shape.py 1
 test_hud_top_gate.py 1
