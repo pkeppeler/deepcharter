@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UnloadedChunk;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
@@ -481,6 +482,81 @@ public class ScabCrustTest {
             expect(helper, bored[0] == 0, "%s rows of layer 5 count as theirs", bored[0]);
             helper.succeed();
         });
+    }
+
+    /**
+     * A chunk saved and read back, as by a restart: a row that was half shut with an item in it stays as it was, from
+     * the tick its blocks are there and before the item is, and the crust still cools and crumbles.
+     */
+    @GameTest(
+            environment = CampaignEnvironments.D,
+            dimension = SAMPLE,
+            maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 5000)
+    public void crustAndWhatLiesInItOutliveAReload(GameTestHelper helper) {
+        ScabTuning.Crust tuning = ScabTuning.DEFAULT.crust();
+        ServerLevel level = helper.getLevel();
+        BlockPos shaft = new BlockPos(X + STEP * 13 - 2, FLOOR, Z - 2);
+        ChunkPos chunk = ChunkPos.containing(shaft);
+        BlockPos shut = shaft.above(ROW);
+        BlockPos open = shaft.offset(3, ROW + 1, 3);
+        // When the item was there again, and when the crust was seen cold.
+        long[] at = {0, 0};
+        UnloadedChunk.cycle(
+                helper,
+                level,
+                shaft,
+                new UnloadedChunk.Stages(
+                        () -> {
+                            RoomCarver.carve(
+                                    level,
+                                    shaft.offset(-3, -3, -3),
+                                    shaft.offset(6, DEEP, 6),
+                                    LayerBlocks.SCORIA.defaultBlockState());
+                            RoomCarver.carve(
+                                    level, shaft, shaft.offset(3, DEEP - 1, 3), Blocks.AIR.defaultBlockState());
+                            close(level, row(level, shaft, ROW));
+                            Row half = row(level, shaft, ROW + 1);
+                            for (int n = 0; n < 8; n++) {
+                                expect(helper, ScabCrust.layNext(level, half).isPresent(), "cell %s was not laid", n);
+                            }
+                            Vec3 in = Vec3.atBottomCenterOf(open);
+                            ItemEntity item = new ItemEntity(level, in.x, in.y, in.z, new ItemStack(Items.STICK));
+                            item.setDeltaMovement(Vec3.ZERO);
+                            level.addFreshEntity(item);
+                            expectRefused(helper, level, half, Refusal.OCCUPIED, "before the save");
+                        },
+                        () -> {},
+                        () -> {
+                            if (!level.getChunkSource().hasChunk(chunk.x(), chunk.z())) {
+                                return false;
+                            }
+                            long now = level.getGameTime();
+                            boolean crust = level.getBlockState(shut).is(ScabCrust.BLOCK);
+                            if (at[0] == 0) {
+                                Optional<Refusal> why = ScabCrust.refusal(level, row(level, shaft, ROW + 1));
+                                expect(helper, why.isPresent(), "a row with an item in it may close after a load");
+                                if (why.get() == Refusal.OCCUPIED) {
+                                    at[0] = now;
+                                    expect(helper, level.getBlockState(open).isAir(), "crust lies on the item");
+                                    expect(helper, crust, "the crust was lost");
+                                }
+                                return false;
+                            }
+                            if (crust && !level.getBlockState(shut).getValue(ScabCrustBlock.FRESH) && at[1] == 0) {
+                                at[1] = now;
+                            }
+                            return !crust;
+                        },
+                        () -> "item seen %s, cold %s, now %s".formatted(at[0], at[1], level.getBlockState(shut)),
+                        () -> {
+                            expect(helper, at[1] > 0, "it was gone without having been cold");
+                            long took = level.getGameTime() - at[1];
+                            expect(
+                                    helper,
+                                    Math.abs(took - tuning.crumbleTicks()) <= 3,
+                                    "it was gone %s ticks after it was cold",
+                                    took);
+                        }));
     }
 
     /** Fresh, then cold, then gone, with nobody there to see to it. */

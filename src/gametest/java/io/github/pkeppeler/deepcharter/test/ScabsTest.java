@@ -28,6 +28,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -46,6 +47,8 @@ public class ScabsTest {
     private static final String SPAWNS = "deepcharter-test:scabs_spawn";
     /** A second one: a level has room for three pairs, and a fourth test in a batch would wait for one. */
     private static final String WALKS = "deepcharter-test:scabs_walk";
+
+    private static final String LEAKS = "deepcharter-test:scabs_leak";
 
     private static final int X = 36194;
     private static final int Z = 36270;
@@ -313,6 +316,37 @@ public class ScabsTest {
             }
             expect(helper, ticks - came[0] < 400, "%s stayed", stage.scabs().size());
             return stage.scabs().isEmpty();
+        });
+    }
+
+    /** Lava that runs into the shaft they stop first, in the wall beside it, and then they close the shaft. */
+    @GameTest(environment = LEAKS, maxTicks = MAX_TICKS)
+    public void runningLavaIsStoppedFirst(GameTestHelper helper) {
+        boolean[] seen = {false, false};
+        drill(helper, 9, true, (stage, ticks) -> {
+            BlockPos source = stage.shaft().offset(-1, -2, 1);
+            if (ticks == 200) {
+                // By now the pod has bored past it.
+                stage.level().setBlockAndUpdate(source, Blocks.LAVA.defaultBlockState());
+            }
+            if (ticks <= 200) {
+                return false;
+            }
+            stage.pilot().player().clearFire();
+            stage.pod().setHull(stage.pod().maxHull());
+            BlockPos inside = source.east();
+            boolean runs = stage.level().getFluidState(inside).is(FluidTags.LAVA);
+            seen[0] |= runs;
+            if (!seen[1] && stage.level().getBlockState(source).is(ScabCrust.BLOCK)) {
+                seen[1] = true;
+                expect(helper, stage.crust() == 0, "%s cells were laid before the leak was stopped", stage.crust());
+            }
+            expect(helper, ticks < 2400, "leak stopped %s, lava runs %s: %s", seen[1], runs, stage.state());
+            if (stage.crust() < 16) {
+                return false;
+            }
+            expect(helper, seen[0] && seen[1] && !runs, "ran %s, stopped %s, runs still %s", seen[0], seen[1], runs);
+            return true;
         });
     }
 

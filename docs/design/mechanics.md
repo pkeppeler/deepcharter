@@ -3773,7 +3773,9 @@ Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, wit
 | the first row is shut | after 26 s |
 | the fifth | after 42 s |
 
-**On real ground** (`ScabDrawTest`, measured: a blind bot bores the 29 rows of an average dive down from a cave of the Arteries, with gas and Company rock taken out of its way): 10 of 18 dives drew one pair and none drew two; each of those shut 3 to 5 rows, 4.2 on average. What kept the others open was mostly lava that had run down the bore, where no crust goes. Pushing out through 4.2 rows takes 6 to 9 s empty and 12 to 17 s with all the load a pod climbs with: 2 to 6% of the model's average dive of 271 s (modelled from the measured push), so 1 to 3% over all dives. Letting go for 5 s is 1.8%.
+**Running lava they stop first.** Where a bore has opened still lava and it runs into the five rows by the mouth, they lay crust in the wall where it comes in, not in the bore, so a pod on its way home does not break it open over itself. The shaft drains, and then they close it. That crust crumbles like any other, and then the lava runs again.
+
+**On real ground** (`ScabDrawTest`, measured: a blind bot bores the 29 rows of an average dive down from a cave of the Arteries, with gas and Company rock taken out of its way): 30 of 35 dives drew one pair and none drew two. They shut 3.1 rows a dive on average, over the dives with none too; four of the pairs had shut no row by the end. With a radiator of tier 4 it was 29 of 35 and 2.8 rows, so a radiator is hardly an answer as it stands. Pushing out through those takes 5 to 6 s empty and 9 to 12 s with all the load a pod climbs with: 2 to 4% of the model's average dive of 271 s (worked out from the measured push, not flown), and 3% of the hull for each row that is still fresh. Letting go for 5 s is 1.8%.
 
 **Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`, `Draw`. **Tests:** `ScabsTest`, `ScabDrawTest`, `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab_looks.py`.
 

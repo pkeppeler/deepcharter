@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.gamerules.GameRules;
 
 /**
@@ -38,7 +39,7 @@ public final class Scabs {
     /**
      * The pair that a pod has drawn.
      *
-     * @param cells every cell of the rows it closes, which grow as the bore goes on
+     * @param cells every cell of the rows it closes, which grow as the bore goes on, and the leaks it stopped
      * @param scabs its bodies
      */
     private record Pair(ServerLevel level, FreshBores.Row mouth, Set<BlockPos> cells, List<Scab> scabs) {}
@@ -141,8 +142,10 @@ public final class Scabs {
             return;
         }
         FreshBores.Row mouth = found.get().mouth();
-        // They come for a row that they can close, so not yet while the pod is still under the mouth.
-        if (inward(bored, mouth, pod).stream().noneMatch(row -> ScabCrust.canClose(level, row))) {
+        // They come for a row that they can close or a leak, so not yet while the pod is still under the mouth.
+        if (inward(bored, mouth, pod).stream()
+                .noneMatch(row -> ScabCrust.canClose(level, row)
+                        || ScabCrust.leak(level, row).isPresent())) {
             return;
         }
         List<Scab> scabs = new ArrayList<>();
@@ -190,10 +193,20 @@ public final class Scabs {
         if (working == 0 || now % Math.max(1, ScabTuning.DEFAULT.draw().layTicks() / working) != 0) {
             return true;
         }
-        // The deepest first, so that it closes toward the mouth where they stand.
         List<FreshBores.Row> rows = inward(FreshBores.of(pair.level(), pod.getUUID()), pair.mouth(), pod);
         rows.forEach(row -> pair.cells().addAll(row.cells()));
-        boolean waits = rows.size() < ScabTuning.DEFAULT.draw().rows();
+        // Lava that runs in they stop first, and a row has to drain before it can close.
+        Optional<BlockPos> leak = rows.stream()
+                .flatMap(row -> ScabCrust.leak(pair.level(), row).stream())
+                .findFirst();
+        if (leak.isPresent()) {
+            pair.level().setBlock(leak.get(), ScabCrust.BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+            pair.cells().add(leak.get());
+            return true;
+        }
+        boolean waits = rows.size() < ScabTuning.DEFAULT.draw().rows()
+                || rows.stream().anyMatch(row -> ScabCrust.runs(pair.level(), row));
+        // The deepest first, so that it closes toward the mouth where they stand.
         for (FreshBores.Row row : rows.reversed()) {
             if (ScabCrust.layNext(pair.level(), row).isPresent()) {
                 return true;

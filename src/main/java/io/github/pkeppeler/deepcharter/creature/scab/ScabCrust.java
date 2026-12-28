@@ -22,14 +22,17 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
 
@@ -136,6 +139,21 @@ public final class ScabCrust {
         if (opensAside(level, blocks, row)) {
             return Optional.of(Refusal.OPEN_SIDE);
         }
+        Optional<Refusal> held = held(level, blocks, row);
+        if (held.isPresent()) {
+            return held;
+        }
+        AABB box =
+                AABB.encapsulatingFullBlocks(row.cells().getFirst(), row.cells().getLast());
+        // entity-query: the row's own chunks are loaded, and are asked for above
+        if (!level.getEntities((Entity) null, box, one -> !one.isSpectator()).isEmpty()) {
+            return Optional.of(Refusal.OCCUPIED);
+        }
+        return pods(level, row, box);
+    }
+
+    /** What is somebody's near {@code row}: lining, a pad or an outpost. */
+    private static Optional<Refusal> held(ServerLevel level, LoadedBlocks blocks, FreshBores.Row row) {
         BlockPos low = row.cells().getFirst();
         BlockPos high = row.cells().getLast();
         int reach = ScabTuning.DEFAULT.place().holdReach();
@@ -156,12 +174,46 @@ public final class ScabCrust {
                                 outposts.containing(level.dimension(), cell).isPresent())) {
             return Optional.of(Refusal.OUTPOST);
         }
-        AABB box = AABB.encapsulatingFullBlocks(low, high);
-        // entity-query: the row's own chunks are loaded, and are asked for above
-        if (!level.getEntities((Entity) null, box, one -> !one.isSpectator()).isEmpty()) {
-            return Optional.of(Refusal.OCCUPIED);
+        return Optional.empty();
+    }
+
+    /**
+     * Where lava runs into {@code row}: still lava in the wall beside it, with some of it in the row already. Crust
+     * goes there and not in the bore, so a pod that climbs home does not break it open over itself.
+     */
+    static Optional<BlockPos> leak(ServerLevel level, FreshBores.Row row) {
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        if (!FreshBores.isFresh(level, row)
+                || row.cells().stream().noneMatch(cell -> runs(blocks, cell))
+                || held(level, blocks, row).isPresent()) {
+            return Optional.empty();
         }
-        return pods(level, row, box);
+        for (BlockPos cell : row.cells()) {
+            for (Direction side : Direction.values()) {
+                BlockPos beside = cell.relative(side);
+                // Lava runs in from beside and from above, never up.
+                if (side != Direction.DOWN
+                        && side.getAxis() != row.axis()
+                        && !row.cells().contains(beside)
+                        && blocks.canChange(beside)
+                        && blocks.getBlockState(beside).is(Blocks.LAVA)
+                        && blocks.getFluidState(beside).isSource()) {
+                    return Optional.of(beside);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Whether lava runs through {@code row} that will drain once nothing feeds it. */
+    static boolean runs(ServerLevel level, FreshBores.Row row) {
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        return row.cells().stream().anyMatch(cell -> runs(blocks, cell));
+    }
+
+    private static boolean runs(LoadedBlocks blocks, BlockPos cell) {
+        FluidState fluid = blocks.getFluidState(cell);
+        return fluid.is(FluidTags.LAVA) && !fluid.isSource();
     }
 
     private static boolean opensAside(ServerLevel level, LoadedBlocks blocks, FreshBores.Row row) {
