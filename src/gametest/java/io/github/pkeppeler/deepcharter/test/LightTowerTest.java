@@ -21,6 +21,8 @@ import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpetTuning;
 import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -35,6 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -858,6 +861,88 @@ public class LightTowerTest {
                         pilot[0].leave();
                         pod[0].discard();
                         helper.succeed();
+                    }
+                });
+    }
+
+    /**
+     * A limpet on the suit is a hold too. A tower fed while its line waits for the person to be free has nothing left
+     * to say (#2736).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aTowerFedWhileItsLineWaitedSaysNothing(GameTestHelper helper) {
+        @Nullable LightTowerBlockEntity[] tower = {null};
+        TowerRoom.start(
+                helper,
+                roomX(14),
+                room -> {
+                    SuitLimpet.settle(room.person().player());
+                    tower[0] = TowerRoom.stand(room.level(), room.cell(0, 0, 0));
+                    TowerRoom.reload(
+                            room.level(), Objects.requireNonNull(tower[0]), saved -> saved.putFloat("litres", 0.1f));
+                },
+                room -> {
+                    expect(
+                            helper,
+                            warnings(room.person()).isEmpty(),
+                            "nothing to tell, the person was told %s",
+                            warnings(room.person()));
+                    if (room.ticks() == 30) {
+                        TowerRoom.reload(room.level(), Objects.requireNonNull(tower[0]), saved -> {
+                            saved.putFloat("litres", TUNING.tankLitres());
+                            saved.putBoolean("warned", false);
+                        });
+                        for (int pull = 0; pull < SuitLimpetTuning.DEFAULT.pulls(); pull++) {
+                            SuitLimpet.pull(
+                                    room.person().player(), room.person().player());
+                        }
+                        expect(helper, !SuitLimpet.on(room.person().player()), "the limpet should be off");
+                    }
+                    // Past the next look at a held person, which is a second after the last.
+                    if (room.ticks() == 70) {
+                        helper.succeed();
+                    }
+                });
+    }
+
+    /** Leaving ends the quiet: a person back within its 10 seconds is told of the next tower at once (#2736). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPersonWhoLeftHasNoQuietWhenTheyReturn(GameTestHelper helper) {
+        MockPlayer[] back = {null};
+        UUID[] id = new UUID[1];
+        int[] leftAt = {-1};
+        TowerRoom.start(
+                helper,
+                roomX(15),
+                room -> {
+                    back[0] = MockPlayers.join(helper, "tower-leaver");
+                    back[0].teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, 5)), 0f, 0f);
+                    id[0] = back[0].player().getUUID();
+                    LightTowerBlockEntity first = TowerRoom.stand(room.level(), room.cell(0, 0, 0));
+                    TowerRoom.reload(
+                            room.level(), Objects.requireNonNull(first), saved -> saved.putFloat("litres", 0.1f));
+                },
+                room -> {
+                    if (leftAt[0] < 0) {
+                        if (!warnings(back[0]).isEmpty()) {
+                            back[0].leave();
+                            back[0] = MockPlayers.join(helper, "tower-leaver", id[0]);
+                            back[0].teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, 5)), 0f, 0f);
+                            LightTowerBlockEntity next = TowerRoom.stand(room.level(), room.cell(4, 0, 0));
+                            TowerRoom.reload(
+                                    room.level(),
+                                    Objects.requireNonNull(next),
+                                    saved -> saved.putFloat("litres", 0.1f));
+                            leftAt[0] = room.ticks();
+                        }
+                    } else if (!warnings(back[0]).isEmpty()) {
+                        back[0].leave();
+                        helper.succeed();
+                    } else {
+                        expect(
+                                helper,
+                                room.ticks() - leftAt[0] < 40,
+                                "a person back again was not told of a tower for 2 seconds");
                     }
                 });
     }

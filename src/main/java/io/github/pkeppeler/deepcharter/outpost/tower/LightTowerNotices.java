@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.outpost.tower;
 
-import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
-import io.github.pkeppeler.deepcharter.creature.hush.Hush;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayList;
@@ -54,6 +53,9 @@ public final class LightTowerNotices {
 
     /** How long after a notice a person gets no other. */
     private static final int QUIET_TICKS = 200;
+
+    /** How often a held person is looked at again, so their line comes soon after they are free. */
+    private static final int HELD_LOOK_TICKS = 20;
 
     private static final float OUT_VOLUME = 0.8f;
     /**
@@ -116,8 +118,8 @@ public final class LightTowerNotices {
                 QUIET.remove(player.getUUID());
                 continue;
             }
-            if (Hush.isHeld(player) || LamplessFigure.holds(player.level(), player)) {
-                QUIET.put(player.getUUID(), new Quiet(now + QUIET_TICKS, true));
+            if (PlayerHolds.any(player)) {
+                QUIET.put(player.getUUID(), new Quiet(now + HELD_LOOK_TICKS, true));
                 continue;
             }
             // The first notice says what warned now; one after a quiet, every tower near that is dark or low by then.

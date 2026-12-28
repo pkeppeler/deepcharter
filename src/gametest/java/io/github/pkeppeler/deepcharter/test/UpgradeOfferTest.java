@@ -100,7 +100,7 @@ public class UpgradeOfferTest {
                 .nextLine()
                 .orElseThrow()
                 .getString();
-        if (!tank.matches("TIER 2  TANK \\d+ -> \\d+ L")) {
+        if (!tank.matches("TIER 2  TANK \\d+ -> \\d+\u00a0L")) {
             throw failure(helper, "the tank's gain should read in litres, got '%s'", tank);
         }
         // The scanner reads in metres of depth, as the scan does (ScannerTuning.area), not in the tuning's multiplier.
@@ -142,9 +142,9 @@ public class UpgradeOfferTest {
             case DRILL_TIME -> "DRILL SPEED +" + Math.round((from / to - 1f) * 100f) + "%";
             case ENGINE_POWER -> "LIFT " + lifts(pod, before) + " -> " + lifts(pod, after);
             case HORIZONTAL_SPEED -> "SPEED +" + Math.round((to / from - 1f) * 100f) + "%";
-            case MAX_HULL -> "HULL " + Math.round(from) + " -> " + Math.round(to) + " HP";
-            case TANK_LITRES -> "TANK " + Math.round(from) + " -> " + Math.round(to) + " L";
-            case CARGO_SLOTS -> "CARGO " + Math.round(from) + " -> " + Math.round(to) + " SLOTS";
+            case MAX_HULL -> "HULL " + Math.round(from) + " -> " + Math.round(to) + "\u00a0HP";
+            case TANK_LITRES -> "TANK " + Math.round(from) + " -> " + Math.round(to) + "\u00a0L";
+            case CARGO_SLOTS -> "CARGO " + Math.round(from) + " -> " + Math.round(to) + "\u00a0SLOTS";
         };
     }
 

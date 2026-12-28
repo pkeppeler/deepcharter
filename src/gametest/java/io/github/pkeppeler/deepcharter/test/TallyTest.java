@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.CreatureTuning;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.creature.Tallies;
 import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.creature.TallyTuning;
@@ -489,6 +490,9 @@ public class TallyTest {
                             arena.dear(),
                             arena.finds(),
                             ORES - 1);
+                }
+                if (!PlayerHolds.any(arena.holder.player())) {
+                    throw failure(helper, "a Tally on the pack is a hold on the person (#2736)");
                 }
                 if (arena.holder.player().getHealth() != arena.holder.player().getMaxHealth()) {
                     throw failure(helper, "the person was hurt");
