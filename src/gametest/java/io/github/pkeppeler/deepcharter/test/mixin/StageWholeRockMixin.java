@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Study of #233, throwaway: writes sections of the default block whole ({@link WholeRock}), and no block of them after. */
+/** Study of #233, throwaway: writes sections of the default block whole ({@link WholeRock}). */
 @Mixin(value = NoiseBasedChunkGenerator.class, remap = false, priority = 900)
 @SuppressWarnings("UnusedMethod")
 public abstract class StageWholeRockMixin {

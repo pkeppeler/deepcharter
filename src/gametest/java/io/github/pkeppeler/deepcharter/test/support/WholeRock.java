@@ -18,15 +18,32 @@ import org.jspecify.annotations.Nullable;
 /**
  * Study of #233, throwaway: which sections the noise fill makes of its default block whole. DEEPCHARTER_WHOLE_ROCK is
  * {@code rows}, the unbuilt depth of the campaign, or {@code solid}, every section whose densities are all solid and in
- * whose rows no strata are laid.
+ * whose rows no strata are laid. {@code mix} gives each chunk one of {@link #ARMS} by its place, so that one run times
+ * them side by side; DEEPCHARTER_WHOLE_TURN shifts which chunk gets which.
  */
 public final class WholeRock {
     private static final @Nullable String FORM = System.getenv("DEEPCHARTER_WHOLE_ROCK");
     public static final boolean ON = FORM != null;
+    /** The two that change nothing show what the sorting by place alone does. */
+    private static final String[] ARMS = {"off", "rows", "solid", "off_again"};
+
+    private static final int TURN = Integer.parseInt(System.getenv().getOrDefault("DEEPCHARTER_WHOLE_TURN", "0"));
     /** The measured world's, for whole sections of rock. */
     public static volatile @Nullable PalettedContainerFactory factory;
 
     private WholeRock() {}
+
+    private static @Nullable String form(ChunkAccess chunk) {
+        if (!Objects.equals(FORM, "mix")) {
+            return FORM;
+        }
+        return ARMS[Math.floorMod(chunk.getPos().x() + 2 * chunk.getPos().z() + TURN, ARMS.length)];
+    }
+
+    /** The stage's name, with the chunk's form in a run that mixes them. */
+    public static String stage(String name, ChunkAccess chunk) {
+        return Objects.equals(FORM, "mix") ? name + "@" + form(chunk) : name;
+    }
 
     public static boolean @Nullable [] write(
             Holder<NoiseGeneratorSettings> settings,
@@ -34,9 +51,11 @@ public final class WholeRock {
             DensityVolume volume,
             ScopedDensityBuffer density) {
         PalettedContainerFactory containers = factory;
-        if (containers == null) {
+        String form = form(chunk);
+        if (containers == null || form == null || form.startsWith("off")) {
             return null;
         }
+        boolean rows = form.equals("rows");
         BlockState rock = settings.value().defaultBlock();
         LevelChunkSection[] sections = chunk.getSections();
         boolean[] whole = new boolean[sections.length];
@@ -44,21 +63,26 @@ public final class WholeRock {
         int made = 0;
         for (int i = 0; i < sections.length; i++) {
             int bottom = chunk.getSectionYFromSectionIndex(i) * 16;
-            whole[i] = Objects.equals(FORM, "rows")
+            whole[i] = rows
                     ? strata != null && bottom >= CampaignBands.UNBUILT.minY() && bottom <= CampaignBands.UNBUILT.maxY()
                     : !hasStrata(strata, bottom) && isSolid(volume, density, bottom - volume.minBlockY());
             if (whole[i]) {
                 sections[i] = new LevelChunkSection(
                         new PalettedContainer<>(rock, containers.blockStatesStrategy()), sections[i].getBiomes());
                 made++;
-                raise(chunk, bottom + 15, rock);
+                if (!rows) {
+                    raise(chunk, bottom + 15, rock);
+                }
             }
         }
         StageClock.count("rock.whole", made);
         return whole;
     }
 
-    /** The heightmaps the fill keeps by each block: a section's top row may be its column's top, where the surface pass starts. */
+    /**
+     * The heightmaps the fill keeps by each block: a section's top row may be its column's top, where the surface pass
+     * starts. The unbuilt depth's never is.
+     */
     private static void raise(ChunkAccess chunk, int y, BlockState rock) {
         Heightmap floor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
         Heightmap surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);

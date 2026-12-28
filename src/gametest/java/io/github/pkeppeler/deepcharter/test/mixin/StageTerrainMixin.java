@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.pkeppeler.deepcharter.test.support.StageClock;
+import io.github.pkeppeler.deepcharter.test.support.WholeRock;
 import java.util.Set;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.WorldGenRegion;
@@ -29,7 +30,7 @@ public abstract class StageTerrainMixin {
     @WrapMethod(method = "doFill")
     private void deepcharter$fill(NoiseChunk noise, ChunkAccess chunk, Operation<Void> original) {
         StageClock.burn();
-        StageClock.time("terrain.fill", original, noise, chunk);
+        StageClock.time(WholeRock.stage("terrain.fill", chunk), original, noise, chunk);
     }
 
     @WrapOperation(
@@ -56,7 +57,8 @@ public abstract class StageTerrainMixin {
             Set<Holder<Biome>> possible,
             MaterialRule rule,
             Operation<Void> original) {
-        StageClock.time("terrain.surface", original, chunk, noise, random, biomes, possible, rule);
+        StageClock.time(
+                WholeRock.stage("terrain.surface", chunk), original, chunk, noise, random, biomes, possible, rule);
     }
 
     @WrapMethod(method = "generateCarvers")
