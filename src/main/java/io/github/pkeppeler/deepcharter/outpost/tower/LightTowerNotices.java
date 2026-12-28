@@ -34,7 +34,10 @@ public final class LightTowerNotices {
     }
 
     private static final float OUT_VOLUME = 0.8f;
-    /** Over 1 it plays no louder: it is sent to 16 blocks times this and fades to nothing there, past the light's edge. */
+    /**
+     * Over 1 it plays no louder: it is sent to 16 blocks times this and fades to nothing there, past the light's
+     * edge.
+     */
     private static final float LOW_VOLUME = 3f;
 
     private static final List<Notice> PENDING = new ArrayList<>();
