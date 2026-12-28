@@ -5019,7 +5019,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Problem.** The user's idea (#232): deep down, a lined shaft should need a second look. Until now a brick held lava back for good. [ADR 0316](../adr/0316-strain-on-a-lining-counts-on-the-crewed-pod-beside-it.md) has the decision, what was measured for it and what was rejected.
 
-**What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks. Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. The brick is never deleted.
+**What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks. Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. With nobody aboard it waits. The brick is never deleted.
 
 **The ladder.**
 1. **By hand.** The lining key takes the cracked brick first: one brick, 0.4 s. On foot, use a slag brick on it. Drilling on is an answer too.

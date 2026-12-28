@@ -20,12 +20,13 @@ With a timer on each brick, a crew that comes back after an hour finds all of th
 
 ## Decision
 
-- **The strain is one number on the pod** (`LiningStrain`): the time a crewed pod spends with a brick that holds lava back in the walls its lining key reaches. A pod on a cable, or one that falls or climbs past, adds nothing. Layers 1 to 4 have no limit, layer 5 has 60 s and layer 6 has 20 s.
-- **At the limit one brick cracks,** the one with the widest crack first. A hairline, 6 s later an open crack with the warning, 6 s later a spit of lava for 1.5 s in every 3. A pod that leaves ends it.
+- **The strain is one number on the pod** (`LiningStrain`): the time a crewed pod spends with a brick that holds lava back in the wall beside its hull. Such a brick is one whose spit would meet the pod where it stands: one test says which bricks strain, which one still cracks and whether a spit hits. A pod on a cable, or one that falls or climbs past, adds nothing. Layers 1 to 4 have no limit, layer 5 has 60 s and layer 6 has 20 s. It is kept as a share of the limit, so what a pod gathered in layer 5 counts in layer 6 for as much of the way to a crack, and not for as many seconds.
+- **At the limit one brick cracks,** the one with the widest crack first. A hairline, 6 s later an open crack with the warning, 6 s later a spit of lava for 1.5 s in every 3. A pod that moves off ends it, and its strain starts again from nothing.
 - **The crack is a state of the block** (`SlagBrickBlock.CRACK`), so whoever passes later sees which brick it was. It does nothing by itself. An old crack goes first the next time, after the whole limit and with the whole warning.
+- **With nobody aboard a crack stands still.** It is still at work, so getting out for a moment is no cure, and a player alone can get out and lay the brick by hand. Whoever climbs in again has 3 s before the next spit.
 - **The crack at work is not saved.** A pod or a shaft that is loaded again is quiet.
-- **A spit is harm and no block of lava.** `LavaHazard` asks whether one is on the pod, so the radiator, the heat shield and the hull alarm treat it as lava, and one quench of coolant puts it out. A person on foot in it is burned once a spit, for 4 health at most, and not set alight.
-- **A brick laid over a cracked one is a new brick.** The lining key takes cracked bricks first, then the lid; the liner lays them with its next ring; a person on foot uses a brick on them. Each time a place is re-lined its limit doubles, to 16 times the first at most, until the crew re-lines one more than 8 blocks away.
+- **A spit is harm and no block of lava.** `LavaHazard` asks whether one is on the pod, so the radiator, the heat shield and the hull alarm treat it as lava, and one quench of coolant puts it out, with the next one in its own time. A person in it, on foot or in a wreck, is burned once a spit, for 4 health at most, and not set alight.
+- **A brick laid over a cracked one is a new brick.** The lining key takes the cracked bricks that hold lava back first, then the lid; an old crack with no lava behind it any more is laid with the rest of the ring; the liner lays them with its next ring; a person on foot uses a brick on them. Each time a place is re-lined its limit doubles, to 16 times the first at most. The place is 8 blocks round the first brick re-lined there and does not move with the later ones.
 - **Fused is a state of the brick too** (`FUSED`). A pod with liner 2 fuses all it lays, by liner or by hand. Where every brick that holds lava back is fused, strain counts at half the rate.
 - **A brick is what was laid last.** A fused brick that a pod without liner 2, or a person on foot, lays again is a plain one, and a plain one that a pod with liner 2 lays again is fused.
 
@@ -37,5 +38,5 @@ With a timer on each brick, a crew that comes back after an hour finds all of th
 
 ## Consequences
 
-- No block entity, no random tick, and no work for a shaft with nobody in it. A look costs about 17 microseconds at the dearest (96 bricks), once a second for each crewed pod in layers 5 and below.
+- No block entity, no random tick, and no work for a shaft with nobody in it. A pod is looked at once a second, in layers 5 and below, with a crew aboard. The dearest look cost 17 microseconds: a timed loop of 20,000, five times over, in a GameTest in a cloud container (2026-12-28), that read 96 blocks round a Hauler and the six sides of each. The look as built reads 64 and stops at the first lava.
 - Bricks from before this are sound and not fused, and nothing happens to them until a crew stays beside them.
