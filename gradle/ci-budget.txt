@@ -114,9 +114,9 @@ build-checks-measured-kloc 493
 build-checks-tasks-seconds 50
 build-style-tasks-seconds 52
 build-health-tasks-seconds 55
-# The two compile-checks jobs (#2698), from "Configure project" to "BUILD" in run 52204342638, a full compile at 542 thousand
-# lines: main and client 66 s on a runner 16 s to that line, gametest 92 s on one 14 s to it. At 493 thousand that is 60 and
-# 84 s; one run, so both are rounded up.
+# The two compile-checks jobs (#2698), from "Configure project" to "BUILD" in run 52204342638, a full compile at 542
+# thousand lines: main and client 66 s on a runner 16 s to that line, gametest 92 s on one 14 s to it. At 493 thousand
+# that is 60 and 84 s; one run, so both are rounded up.
 compile-checks-main-tasks-seconds 75
 compile-checks-gametest-tasks-seconds 100
 # Seconds of evidence scenarios (tools/evidence-weekly-weights.txt) one job of the weekly run holds (#2394). What it cuts off runs again
