@@ -163,18 +163,26 @@ public final class SuitTicker {
                 .withStyle(ChatFormatting.RED);
     }
 
-    /** Whether the amber or the red line, said once as the reserve runs down, is still on the action bar. */
-    public static boolean isWarningUp(ServerPlayer player) {
-        SuitTuning tuning = SuitTuning.DEFAULT;
+    /** The seconds of reserve {@code player}'s suit has left at its drain, endless while it does not run down. */
+    public static float secondsLeft(ServerPlayer player) {
         return ticked(player)
                 .filter(state -> state.mode().drains() && state.rate() > 0f)
                 .map(state -> state.reserve() / state.rate())
-                .filter(left -> isJustPast(left, tuning.warnSeconds()) || isJustPast(left, tuning.urgentSeconds()))
-                .isPresent();
+                .orElse(Float.POSITIVE_INFINITY);
     }
 
-    private static boolean isJustPast(float secondsLeft, float mark) {
-        return secondsLeft <= mark && secondsLeft > mark - LINE_UP_SECONDS;
+    /**
+     * Whether the amber or the red line, said once as the reserve runs down, is still on the action bar, and went up
+     * since the suit had {@code earlier} seconds left.
+     */
+    public static boolean isWarningUp(ServerPlayer player, float earlier) {
+        SuitTuning tuning = SuitTuning.DEFAULT;
+        float left = secondsLeft(player);
+        return isJustPast(left, earlier, tuning.warnSeconds()) || isJustPast(left, earlier, tuning.urgentSeconds());
+    }
+
+    private static boolean isJustPast(float left, float earlier, float mark) {
+        return earlier > mark && left <= mark && left > mark - LINE_UP_SECONDS;
     }
 
     /** The state of a suit that the ticker runs: none while the state or the tracks cannot be read. */
