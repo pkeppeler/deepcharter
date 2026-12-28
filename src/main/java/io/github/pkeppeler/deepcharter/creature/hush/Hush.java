@@ -279,12 +279,15 @@ public final class Hush {
                 HushSound.STRAND.ticksAt(pitch));
         flecks(level, person, badger);
         if (parts) {
-            Component line = standing > 0
-                    ? Component.translatable("creature.deepcharter.hush_strand", standing)
-                    : Component.translatable("creature.deepcharter.hush_free");
             for (ServerPlayer player : HushFight.crowd(level, badger)) {
-                // action-bar: creature.deepcharter.hush_strand creature.deepcharter.hush_free
-                player.sendOverlayMessage(line);
+                if (standing > 0 && !isHeld(player)) {
+                    // Not to the held, whose line says how to get free; the next strand tells them the count.
+                    // action-bar: creature.deepcharter.hush_strand
+                    player.sendOverlayMessage(Component.translatable("creature.deepcharter.hush_strand", standing));
+                } else if (standing == 0) {
+                    // The next step, said once, by a cut that brings the Hush down: a grip's line would cover it.
+                    player.sendSystemMessage(Component.translatable("creature.deepcharter.hush_free"));
+                }
             }
         }
         if (wakes) {

@@ -58,9 +58,15 @@ public final class SpacedSounds {
         }
     }
 
-    /** The crust crumbles a block with the sound of its squeeze, on the same pulse: the two are copies. */
+    /**
+     * Events over one file are copies: the crust crumbles a block with the sound of its squeeze, on the same pulse, and
+     * the Hush tightens with the creak it closed with.
+     */
     private static DeepSound heardAs(DeepSound sound) {
-        return sound == DeepSound.GRAIN_CRUMBLE ? DeepSound.GRAIN_SQUEEZE : sound;
+        if (sound == DeepSound.GRAIN_CRUMBLE) {
+            return DeepSound.GRAIN_SQUEEZE;
+        }
+        return sound == DeepSound.CREATURE_HUSH_TIGHTEN ? DeepSound.CREATURE_HUSH_HOLD : sound;
     }
 
     private static boolean due(ServerLevel level, Vec3 at, DeepSound played, float volume, int gap) {
