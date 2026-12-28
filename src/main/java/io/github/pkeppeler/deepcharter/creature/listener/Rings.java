@@ -208,7 +208,7 @@ public final class Rings {
      * What one that stands at {@code from} would go to, by distance alone: the nearest decoy whose pull reaches it
      * ({@link DrawSources#noiseTarget}), else the nearest ring, heard {@code times} as far as it says.
      */
-    static Optional<Ring> heard(ServerLevel level, Vec3 from, double times) {
+    public static Optional<Ring> heard(ServerLevel level, Vec3 from, double times) {
         long now = level.getGameTime();
         Vec3 decoy = DrawSources.noiseTarget(level, from, from);
         if (decoy != from) {

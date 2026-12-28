@@ -5,7 +5,9 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.boss.BossData;
+import java.util.List;
 import java.util.function.UnaryOperator;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -41,5 +43,14 @@ public final class GreatListenerData extends BossData {
     // test-seam: a test of the end of a fight begins near it
     public static void update(MinecraftServer server, CharterId charter, UnaryOperator<Record> change) {
         in(server).change(charter, change);
+    }
+
+    /** The lairs in which it is awake. */
+    static List<GlobalPos> awake(MinecraftServer server) {
+        return in(server).lairs();
+    }
+
+    static void setAwake(MinecraftServer server, GlobalPos lair, boolean awake) {
+        in(server).markAwake(lair, awake);
     }
 }

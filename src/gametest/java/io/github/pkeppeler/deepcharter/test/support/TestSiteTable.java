@@ -235,6 +235,8 @@ final class TestSiteTable {
         claim("GreatListenerLairTest", 5, 1616, 1743, 1616, 1743);
         claim("GreatListenerLairTest", 5, 3344, 3471, 3344, 3471);
         claim("GreatListenerLairTest", 5, 2000, 2127, 2000, 2127);
+        // A hall each, with the chunks round it that it waits for.
+        row("GreatListenerFightTest", 5, 26416, 26511, 160, 6, 31232, 31327);
         // One room each, with the chunks round it that it waits for: far enough apart that none counts for the next.
         row("ListenerTest", 5, 26416, 26463, 128, 18, 30416, 30463);
         // The gallery that is as long as a ring under the alarm is heard, and the pocket over the last room.

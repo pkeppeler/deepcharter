@@ -1,8 +1,9 @@
 package io.github.pkeppeler.deepcharter.creature.greatlistener;
 
 /** Tunables of the Great Listener (#929), read as {@code GreatListenerTuning.DEFAULT.thing()}. */
-public record GreatListenerTuning(Lair lair) {
-    public static final GreatListenerTuning DEFAULT = new GreatListenerTuning(Lair.DEFAULT);
+public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will) {
+    public static final GreatListenerTuning DEFAULT =
+            new GreatListenerTuning(Lair.DEFAULT, Legs.DEFAULT, Strike.DEFAULT, Will.DEFAULT);
 
     /**
      * Its lair: a clearing of the Singing Halls, with a floor that it has grown over the wells under it.
@@ -50,6 +51,99 @@ public record GreatListenerTuning(Lair lair) {
                     || !(unseenBlocks > 0)) {
                 throw new IllegalArgumentException("the feet stand on the lair's floor, out of its middle");
             }
+        }
+    }
+
+    /**
+     * How noise brings its legs down, and what they do. Times are ticks.
+     *
+     * @param arenaBlocks how far from its middle a noise, a pod or a person is part of the fight: it never follows
+     * @param wakeBlocks  how far off a drill in crystal or a charge wakes it, once for each charter
+     * @param warnTicks   from waking to the first leg: the warning, in which it does nothing
+     * @param downTicks   from the first noise until all four stand
+     * @param quietTicks  of quiet after which they lift again
+     * @param foldTicks   for which a leg whose node was blown stays folded
+     * @param nodeUp      from a foot to the middle of its node
+     * @param nodeSize    blocks across a node
+     * @param fuseTicks   that a charge burns on a node
+     * @param shutTicks   for which a node stays shut
+     * @param shutBlocks  how near a working pod or something thrown shuts one
+     * @param engineSpeed blocks a tick from which a pod on the ground is under way, and rings
+     */
+    public record Legs(
+            double arenaBlocks,
+            double wakeBlocks,
+            int warnTicks,
+            int downTicks,
+            int quietTicks,
+            int foldTicks,
+            double nodeUp,
+            double nodeSize,
+            int fuseTicks,
+            int shutTicks,
+            double shutBlocks,
+            double engineSpeed) {
+        static final Legs DEFAULT = new Legs(24, 48, 200, 60, 200, 1500, 2.5, 2, 60, 80, 12, 0.03);
+    }
+
+    /**
+     * A leg that strikes the place that rang.
+     *
+     * @param liftTicks  for which it hangs over the place first
+     * @param restTicks  until the next
+     * @param radius     blocks round the place that it reaches
+     * @param hullShare  of a pod's whole hull that it takes
+     * @param damage     that a person takes, two to a heart
+     * @param shove      blocks a tick that it throws a person or a pod aside
+     * @param shoveTicks for which it carries a pod
+     * @param rimBlocks  from the edge of the floor inside which it throws nobody outward: beyond it are the wells
+     * @param most       legs that strike at once
+     * @param decoy      strikes that a decoy lasts
+     */
+    public record Strike(
+            int liftTicks,
+            int restTicks,
+            double radius,
+            float hullShare,
+            float damage,
+            double shove,
+            int shoveTicks,
+            double rimBlocks,
+            int most,
+            int decoy) {
+        static final Strike DEFAULT = new Strike(60, 80, 4, 0.1f, 8, 0.5, 8, 7, 3, 3);
+    }
+
+    /**
+     * What it takes to drive it off.
+     *
+     * @param blows      for one pod and one person on foot
+     * @param morePod    for each pod past the first
+     * @param morePerson for each person on foot past the first
+     * @param mostPeople who count at the most
+     * @param mostBlows  however many there are
+     * @param countTicks for which a pod or a person counts after they were last there
+     * @param sleepTicks with nobody there after which it sleeps
+     * @param stunTicks  that a sonar burst holds it
+     * @param leaveTicks that it takes to draw up into the roof for good
+     */
+    public record Will(
+            int blows,
+            int morePod,
+            int morePerson,
+            int mostPeople,
+            int mostBlows,
+            int countTicks,
+            int sleepTicks,
+            int stunTicks,
+            int leaveTicks) {
+        static final Will DEFAULT = new Will(4, 2, 1, 8, 12, 1200, 1200, 100, 100);
+
+        /** The blows that {@code pods} pods and {@code people} on foot need. */
+        public int whole(int pods, int people) {
+            int more = morePod * Math.max(0, Math.min(mostPeople, pods) - 1)
+                    + morePerson * Math.max(0, Math.min(mostPeople, people) - 1);
+            return Math.min(mostBlows, blows + more);
         }
     }
 }

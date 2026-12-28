@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.Locale;
 import java.util.Optional;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -34,6 +36,48 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  */
 public final class LooseCharges {
+    /** What was thrown, fired or dropped has come down at {@code at}. Server thread. */
+    public static final Event<Landed> LANDED =
+            EventFactory.createArrayBacked(Landed.class, listeners -> (level, at) -> {
+                for (Landed listener : listeners) {
+                    listener.onLanded(level, at);
+                }
+            });
+
+    /**
+     * A person on foot uses an explosive: asked before it is set on a block. The first that does anything with it
+     * decides.
+     */
+    public static final Event<InHand> IN_HAND = EventFactory.createArrayBacked(InHand.class, listeners -> player -> {
+        for (InHand listener : listeners) {
+            InHand.Does does = listener.onUse(player);
+            if (does != InHand.Does.NOTHING) {
+                return does;
+            }
+        }
+        return InHand.Does.NOTHING;
+    });
+
+    @FunctionalInterface
+    public interface Landed {
+        void onLanded(ServerLevel level, Vec3 at);
+    }
+
+    /** What else a charge in the hand can be set on than a block. */
+    @FunctionalInterface
+    public interface InHand {
+        /** What came of it. */
+        enum Does {
+            NOTHING,
+            /** It is set, and used up. */
+            TAKES,
+            /** It stays in the hand, and the person has been told why. */
+            REFUSES
+        }
+
+        Does onUse(ServerPlayer player);
+    }
+
     private LooseCharges() {}
 
     /** Whether {@code item} is an explosive that drops from a flying pod and is set by hand on foot. */

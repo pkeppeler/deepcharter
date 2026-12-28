@@ -360,6 +360,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
 
     private void land(ServerLevel level, BlockHitResult hit) {
         stick(hit);
+        LooseCharges.LANDED.invoker().onLanded(level, position());
         switch (kind) {
             case THROWN_FLARE -> lightFlare(level);
             case THROWN_DECOY ->

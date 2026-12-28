@@ -238,6 +238,8 @@ public class GreatListenerLairTest {
             }
             expect(helper, looks > 50, "somebody has been there: it is left alone for a while, not %s looks", looks);
             expect(helper, looks < 1000, "with nothing else in reach it is taken in the end");
+            // Or another test's crew would have a lair laid under this one.
+            expect(helper, LairData.isWanted(level.getServer()), "a level of the tests is no world to lay a lair in");
             helper.succeed();
         });
     }

@@ -1,11 +1,34 @@
 package io.github.pkeppeler.deepcharter.creature.greatlistener;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.creature.boss.BossCrew;
+import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.boss.BossRefusals;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodDrill;
+import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
+import io.github.pkeppeler.deepcharter.pod.SonarEvents;
+import io.github.pkeppeler.deepcharter.pod.SonarKind;
+import io.github.pkeppeler.deepcharter.repair.LooseCharges;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The Great Listener (#929, CREATURES.md section 6): a Listener the size of a cathedral, hung from the roof of the
@@ -14,23 +37,200 @@ import net.minecraft.server.level.ServerPlayer;
 public final class GreatListener {
     private static final BossRefusals REFUSALS = new BossRefusals();
 
+    /** Where it is awake: a world has one lair, but a test has its own. Server thread only. */
+    private static final Map<ResourceKey<Level>, List<GreatListenerFight>> AWAKE = new HashMap<>();
+
     private GreatListener() {}
 
     public static void init() {
         Lairs.init();
+        ServerLifecycleEvents.SERVER_STARTED.register(GreatListener::wakeAgain);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> AWAKE.clear());
+        ServerTickEvents.END_LEVEL_TICK.register(level -> {
+            for (GreatListenerFight fight : List.copyOf(awake(level))) {
+                if (!fight.tick(level)) {
+                    end(level, fight);
+                }
+            }
+        });
+        PodDrill.CUTTING.register((pod, level, crystal) -> {
+            if (crystal) {
+                hears(level, pod.position());
+            }
+        });
+        PodCharge.BLASTED.register((level, volume, gas) -> {
+            if (!gas) {
+                Vec3 at = volume.getCenter();
+                awake(level).forEach(fight -> fight.blasted(level, at));
+                hears(level, at);
+            }
+        });
+        DrawSources.BANG.register((level, at) -> near(level, at).ifPresent(GreatListenerFight::report));
+        LooseCharges.LANDED.register((level, at) -> awake(level).forEach(fight -> fight.landed(at)));
+        LooseCharges.IN_HAND.register(GreatListener::plant);
+        PodSonarBurst.BURST.register(burst -> near(burst.level(), burst.origin())
+                .filter(GreatListenerFight::stun)
+                .map(fight -> 1)
+                .orElse(0));
+        SonarEvents.COLLECT.register((ping, sink) -> awake(ping.level()).stream()
+                .flatMap(fight -> fight.nodes().stream())
+                .filter(node -> node.closerThan(ping.origin(), ping.rangeBlocks()))
+                .forEach(node -> sink.add(SonarKind.MOVED, BlockPos.containing(node))));
     }
 
-    /** Whether the Nervium is not yet {@code taker}'s to take, which this tells them: it is not driven off for them. */
+    private static List<GreatListenerFight> awake(ServerLevel level) {
+        return AWAKE.getOrDefault(level.dimension(), List.of());
+    }
+
+    private static Optional<GreatListenerFight> near(ServerLevel level, Vec3 at) {
+        return awake(level).stream().filter(fight -> fight.covers(at)).findFirst();
+    }
+
+    /** Whether {@code at} is in a lair where it is awake: no small one wakes there meanwhile. */
+    public static boolean isAwakeRound(ServerLevel level, Vec3 at) {
+        return near(level, at).isPresent();
+    }
+
+    private static void wakeAgain(MinecraftServer server) {
+        LairData.lair(server)
+                .filter(lair -> GreatListenerData.awake(server).contains(lair.middle()))
+                .ifPresent(lair -> {
+                    ServerLevel level = server.getLevel(lair.middle().dimension());
+                    if (level != null) {
+                        rouse(level, lair);
+                    }
+                });
+    }
+
+    /** Wakes it in {@code lair}, unless it is awake there. */
+    // test-seam: a test wakes it in a lair of its own, which is no world's
+    public static void wake(ServerLevel level, LairData.Lair lair) {
+        if (rouse(level, lair)) {
+            GreatListenerData.setAwake(level.getServer(), lair.middle(), true);
+            DeepCharter.LOGGER.info(
+                    "The Great Listener wakes at {}", lair.middle().pos().toShortString());
+        }
+    }
+
+    /** As a server that starts finds it: awake, with nothing yet done. */
+    // test-seam: a server starts only once in a run
+    public static boolean rouse(ServerLevel level, LairData.Lair lair) {
+        List<GreatListenerFight> fights = AWAKE.computeIfAbsent(level.dimension(), key -> new ArrayList<>());
+        if (fights.stream().anyMatch(fight -> fight.lair().equals(lair))) {
+            return false;
+        }
+        fights.add(new GreatListenerFight(lair));
+        return true;
+    }
+
+    /** Forgets it in {@code lair} as a server that stops does: it stays saved as awake. */
+    // test-seam: a server stops only once in a run
+    public static void forget(ServerLevel level, LairData.Lair lair) {
+        AWAKE.getOrDefault(level.dimension(), new ArrayList<>())
+                .removeIf(fight -> fight.lair().equals(lair));
+    }
+
+    private static void end(ServerLevel level, GreatListenerFight fight) {
+        forget(level, fight.lair());
+        GreatListenerData.setAwake(level.getServer(), fight.lair().middle(), false);
+    }
+
+    /** The nodes of {@code lair} that would take a charge now. */
+    // test-seam: the tests play by what a crew sees, the lit nodes
+    public static List<Vec3> openNodes(ServerLevel level, LairData.Lair lair) {
+        return of(level, lair).map(GreatListenerFight::openNodes).orElse(List.of());
+    }
+
+    /** The places in {@code lair} over which a leg hangs. */
+    // test-seam: as the nodes: a crew sees the dust fall there
+    public static List<Vec3> struckNext(ServerLevel level, LairData.Lair lair) {
+        return of(level, lair).map(GreatListenerFight::struckNext).orElse(List.of());
+    }
+
+    private static Optional<GreatListenerFight> of(ServerLevel level, LairData.Lair lair) {
+        return awake(level).stream().filter(fight -> fight.lair().equals(lair)).findFirst();
+    }
+
+    /** A drill in crystal or a charge at {@code at} is loud enough to wake it, once for each charter. */
+    private static void hears(ServerLevel level, Vec3 at) {
+        MinecraftServer server = level.getServer();
+        LairData.lair(server)
+                .filter(lair -> lair.middle().dimension().equals(level.dimension())
+                        && Vec3.atCenterOf(lair.middle().pos())
+                                .closerThan(
+                                        at, GreatListenerTuning.DEFAULT.legs().wakeBlocks()))
+                .ifPresent(lair -> hears(level, lair, at));
+    }
+
+    /** As {@link #hears(ServerLevel, Vec3)}, in {@code lair}: the charters of those round the noise have made it. */
+    // test-seam: a test has a lair of its own, which is no world's
+    public static void hears(ServerLevel level, LairData.Lair lair, Vec3 at) {
+        MinecraftServer server = level.getServer();
+        for (ServerPlayer player : level.players()) {
+            if (!BossCrew.fights(player)
+                    || !player.position()
+                            .closerThan(at, GreatListenerTuning.DEFAULT.legs().arenaBlocks())) {
+                continue;
+            }
+            Charters.readableCharterOf(server, player.getUUID())
+                    .map(Charter::id)
+                    .ifPresent(charter -> {
+                        BossData.Record record = GreatListenerData.of(server, charter);
+                        if (!record.heard() && !record.isBeaten()) {
+                            GreatListenerData.update(server, charter, was -> new BossData.Record(was.driven(), true));
+                            wake(level, lair);
+                        }
+                    });
+        }
+    }
+
+    /** A charge in the hand of {@code player}, who may be before a node. */
+    private static LooseCharges.InHand.Does plant(ServerPlayer player) {
+        for (GreatListenerFight fight : awake(player.level())) {
+            GreatListenerFight.Planted planted = fight.plant(player);
+            if (planted != GreatListenerFight.Planted.NONE) {
+                return planted == GreatListenerFight.Planted.SET
+                        ? LooseCharges.InHand.Does.TAKES
+                        : LooseCharges.InHand.Does.REFUSES;
+            }
+        }
+        return LooseCharges.InHand.Does.NOTHING;
+    }
+
+    /**
+     * Whether the Nervium is not yet {@code taker}'s to take: their charter has not driven it off. Asking wakes it, and
+     * tells them why. Nobody without a charter can take it, and it does not wake for them.
+     */
     public static boolean guards(ServerPlayer taker) {
-        MinecraftServer server = taker.level().getServer();
+        ServerLevel level = taker.level();
+        MinecraftServer server = level.getServer();
+        Optional<CharterId> charter =
+                Charters.readableCharterOf(server, taker.getUUID()).map(Charter::id);
         if (taker.isCreative()
-                || Charters.readableCharterOf(server, taker.getUUID())
-                        .map(Charter::id)
-                        .filter(charter -> GreatListenerData.of(server, charter).isBeaten())
+                || charter.filter(id -> GreatListenerData.of(server, id).isBeaten())
                         .isPresent()) {
             return false;
         }
-        REFUSALS.tell(taker, Component.translatable("creature.deepcharter.great_listener_guards"));
+        if (charter.isEmpty()) {
+            REFUSALS.tell(taker, Component.translatable("creature.deepcharter.great_listener_no_charter"));
+            return true;
+        }
+        LairData.lair(server)
+                .filter(lair -> lair.middle().dimension().equals(level.dimension())
+                        && Vec3.atCenterOf(lair.middle().pos())
+                                .closerThan(
+                                        taker.position(),
+                                        GreatListenerTuning.DEFAULT.legs().arenaBlocks()))
+                .ifPresent(lair -> wake(level, lair));
+        boolean leaves = near(level, taker.position())
+                .filter(GreatListenerFight::isLeaving)
+                .isPresent();
+        REFUSALS.tell(
+                taker,
+                Component.translatable(
+                        leaves
+                                ? "creature.deepcharter.great_listener_leaving"
+                                : "creature.deepcharter.great_listener_guards"));
         return true;
     }
 }

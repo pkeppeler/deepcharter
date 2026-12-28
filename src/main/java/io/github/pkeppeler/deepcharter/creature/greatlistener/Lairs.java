@@ -35,6 +35,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -93,6 +94,10 @@ public final class Lairs {
     }
 
     private static void tend(ServerLevel level) {
+        // The world itself: a campaign is its overworld, and any other level of that type is a test's.
+        if (level.dimension() != Level.OVERWORLD || !LayerChain.isCampaign(level)) {
+            return;
+        }
         List<ServerPlayer> crew = level.players().stream()
                 .filter(player -> !player.isSpectator()
                         && !player.isCreative()
@@ -100,7 +105,7 @@ public final class Lairs {
                                 .filter(band -> band.layer() == LAYER)
                                 .isPresent())
                 .toList();
-        if (crew.isEmpty() || !LayerChain.isCampaign(level)) {
+        if (crew.isEmpty()) {
             return;
         }
         LairData.lair(level.getServer()).ifPresent(lair -> mend(level, lair));

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.creature.listener;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -278,7 +279,7 @@ public final class Listeners {
         cells.wakings.removeIf(waking -> now - waking.when() >= tuning.wakeEvery());
         List<Woken> near = new ArrayList<>();
         for (Listener listener : cells.standing.values()) {
-            if (listener.sleeps() && !listener.isRemoved()) {
+            if (listener.sleeps() && !listener.isRemoved() && !GreatListener.isAwakeRound(level, listener.position())) {
                 Rings.heard(level, listener.position(), hearing(level, listener.getBlockY()))
                         .ifPresent(ring -> near.add(new Woken(listener, ring)));
             }
