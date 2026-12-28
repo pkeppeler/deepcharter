@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -57,6 +58,11 @@ public class HushCutFreeScenario extends EvidenceScenario {
                 },
                 wreck -> !PodGrowth.holds(wreck));
         stage.hold(context, 10);
+        if (!game.getServer()
+                .computeOnServer(server ->
+                        Hush.isHeld(server.getPlayerList().getPlayers().getFirst()))) {
+            throw new AssertionError("the player should still be in its grip as the wreck comes free");
+        }
         screenshot(context, "hush-cut-free-6-cut-free-in-its-grip");
         game.getServer()
                 .runOnServer(

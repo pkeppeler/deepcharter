@@ -34,7 +34,7 @@ company-inventory-screens 32
 company-rations 30
 company-rock 53
 company-rock-blast 45
-company-rock-rungs 66
+company-rock-rungs 78
 company-smoker-blast 43
 company-workstations 50
 crashed-lander 116
@@ -68,7 +68,7 @@ grained-floor 41
 great-stalk 28
 hal-radio 96
 hand-depth 43
-hand-drill-ui 36
+hand-drill-ui 44
 handbook-cockpit-sheet 20
 handbook-page-flow 33
 handbook-task-cue 25
