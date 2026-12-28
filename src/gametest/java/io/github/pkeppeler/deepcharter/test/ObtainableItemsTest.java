@@ -1227,6 +1227,7 @@ public class ObtainableItemsTest {
                             ColonyKit.RIVETED_PLATE_RED,
                             ColonyKit.WALL_LAMP,
                             ColonyKit.WINDOW_GLASS,
+                            ColonyKit.ENAMEL_SIGN,
                             ColonyKit.FLOODLIGHT)),
             // Convoy Nine (#2550), once on layer 4's Drowned Road, and the node under its head in the Basin.
             Map.entry(

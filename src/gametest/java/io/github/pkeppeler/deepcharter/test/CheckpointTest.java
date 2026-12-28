@@ -49,13 +49,15 @@ public class CheckpointTest {
                 .map(chunk -> new FarChunks.At(level, chunk.x(), chunk.z()))
                 .toList();
         FarChunks.whenBlocksLoaded(helper, hall, () -> {
-            int sign = 0;
+            int board = 0;
+            int tiles = 0;
             for (BlockPos pos : BlockPos.betweenClosed(
                     middle.offset(-Checkpoint.HALF_LENGTH, 0, -Checkpoint.HALF_WIDTH),
                     middle.offset(Checkpoint.HALF_LENGTH, Checkpoint.HEIGHT, Checkpoint.HALF_WIDTH))) {
-                sign += level.getBlockState(pos).is(ColonyKit.RIVETED_PLATE_RED) ? 1 : 0;
+                board += level.getBlockState(pos).is(ColonyKit.RIVETED_PLATE_RED) ? 1 : 0;
+                tiles += level.getBlockState(pos).is(ColonyKit.ENAMEL_SIGN) ? 1 : 0;
             }
-            expect(helper, sign > 0, "the hall at %s has no sign", middle);
+            expect(helper, board > 0 && tiles == 11, "the hall at %s has %s tiles of its sign", middle, tiles);
             expect(helper, level.getBlockState(middle).isAir(), "the hall at %s is not open", middle);
             helper.succeed();
         });

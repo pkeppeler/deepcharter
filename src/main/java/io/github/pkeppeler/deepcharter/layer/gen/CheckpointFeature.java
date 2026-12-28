@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -36,6 +37,13 @@ public record CheckpointFeature() implements Feature {
     private static final int GATE_HALF = 4;
     private static final int GATE_HEIGHT = 8;
     private static final int WALL_HEIGHT = 14;
+
+    /** The first tile of each row of the sign, HAVE YOU BEEN and AUTHORISED?, as tools/colony/signs.py cuts them. */
+    private static final int SIGN_TOP = 81;
+
+    private static final int SIGN_TOP_TILES = 6;
+    private static final int SIGN_BOTTOM = 87;
+    private static final int SIGN_BOTTOM_TILES = 5;
 
     public static void register() {
         Registry.register(
@@ -119,7 +127,13 @@ public record CheckpointFeature() implements Feature {
             }
             return wall ? ColonyKit.WINDOW_GLASS.defaultBlockState() : air;
         }
-        // The sign over the gate, on the side a crew comes from.
+        // The sign over the gate, on the side a crew comes from: two rows of letters on a red board.
+        if (u == GATE - 2 && h == GATE_HEIGHT + 4 && v >= -3 && v < SIGN_TOP_TILES - 3) {
+            return ColonyKit.sign(SIGN_TOP + v + 3, Direction.WEST);
+        }
+        if (u == GATE - 2 && h == GATE_HEIGHT + 3 && v >= -2 && v < SIGN_BOTTOM_TILES - 2) {
+            return ColonyKit.sign(SIGN_BOTTOM + v + 2, Direction.WEST);
+        }
         if (u == GATE - 1 && side <= 7 && h >= GATE_HEIGHT + 2 && h <= GATE_HEIGHT + 4) {
             return ColonyKit.RIVETED_PLATE_RED.defaultBlockState();
         }

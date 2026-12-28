@@ -1,8 +1,11 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -95,6 +98,14 @@ public final class ColonyKit {
             "colony_sculpture",
             SoundType.METAL,
             properties -> new KitSculptureBlock(properties.noOcclusion().noCollision()));
+
+    /** One tile of a Company sign, its face to {@code facing}. */
+    public static BlockState sign(int tile, Direction facing) {
+        return ENAMEL_SIGN
+                .defaultBlockState()
+                .setValue(HorizontalDirectionalBlock.FACING, facing)
+                .setValue(KitSignBlock.TILE, tile);
+    }
 
     private ColonyKit() {}
 
