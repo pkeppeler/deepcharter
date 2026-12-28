@@ -48,10 +48,10 @@ import org.jspecify.annotations.Nullable;
  * next seat after the listed ones, so nobody is without a role for a tick. The pilot's seat counts only when its rider is a player, as the
  * server's {@code getControllingPassenger} does; the list carries that flag for the riders the client has not loaded.
  *
- * <p>A rider may take a work seat (the operator's seat, or the fitter's) of a chassis that has one while it is free, and
- * give it up again ({@link #swap}, ADR 0260): the others then hold the seats left in their order, so a pilot who goes
- * to the launcher hands the controls to the navigator, or, alone in a pod at rest, leaves them free. Free controls last
- * only while the pod rests: once it falls with nobody at them, the first in order is back at them on that tick.
+ * <p>A rider may take a work seat (the operator's seat, or the fitter's) of a chassis that has one while it is free,
+ * and give it up again ({@link #swap}, ADR 0260): the others then hold the seats left in their order, so a pilot who
+ * goes to the launcher hands the controls to the navigator, or, alone in a pod at rest, leaves them free. Free controls
+ * last only while the pod rests: once it falls with nobody at them, the first in order is back at them on that tick.
  *
  * <p>Not saved: it is derived from the passengers, which the pod's own save restores, and rewritten on the first tick. Unreadable (a newer build's
  * version on the wire) reads as no listed seats, so every visible rider falls back to its place in the passenger list and nothing throws.
@@ -251,7 +251,9 @@ public final class PodSeats {
         FITTER_TAKEN,
         /** The rider is at a work seat and every other seat is held. */
         FULL,
-        /** The rider is at a work seat and the pilot's and the navigator's seats are held, but not the other work seat. */
+        /**
+         * The rider is at a work seat and the pilot's and the navigator's seats are held, but not the other work seat.
+         */
         FRONT_TAKEN,
         /** The chassis has no such work seat, or the player rides elsewhere. */
         NONE;
@@ -274,14 +276,16 @@ public final class PodSeats {
         }
     }
 
-    /** {@link #offer(PodEntity, Entity, PodSeat)} of the operator's seat, which most pods with a work seat have alone. */
+    /**
+     * {@link #offer(PodEntity, Entity, PodSeat)} of the operator's seat, which most pods with a work seat have alone.
+     */
     public static Swap offer(PodEntity pod, Entity rider) {
         return offer(pod, rider, PodSeat.OPERATOR);
     }
 
     /**
-     * What {@code rider} would do by a press for {@code workSeat} in {@code pod} now: go to it, or, sitting there, leave
-     * it. The same on both sides.
+     * What {@code rider} would do by a press for {@code workSeat} in {@code pod} now: go to it, or, sitting there,
+     * leave it. The same on both sides.
      */
     public static Swap offer(PodEntity pod, Entity rider, PodSeat workSeat) {
         Optional<PodSeat> held = PodSeat.find(pod, rider);
@@ -327,7 +331,8 @@ public final class PodSeats {
 
     /**
      * Server only: moves {@code rider} as {@link #offer} says, and returns it: a refusal moves nobody. Who holds a
-     * work seat keeps it, by choice from now on: a swap moves the rider, and whoever takes the controls from them, alone.
+     * work seat keeps it, by choice from now on: a swap moves the rider, and whoever takes the controls from them,
+     * alone.
      */
     public static Swap swap(PodEntity pod, ServerPlayer rider, PodSeat workSeat) {
         // Unreadable (never on a server's own unsaved value): nothing is written over it, and nobody moves.
@@ -455,7 +460,9 @@ public final class PodSeats {
         }
     }
 
-    /** Tells the fitter by boarding order what the seat does, once in a world: one who chose it was told at the press. */
+    /**
+     * Tells the fitter by boarding order what the seat does, once in a world: one who chose it was told at the press.
+     */
     private static void tellNewFitter(PodEntity pod) {
         if (synced(pod).chosen().containsKey(PodSeat.FITTER)) {
             return;

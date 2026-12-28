@@ -28,9 +28,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The fitter's panel (#713), at the left of the screen and drawn only for the player in the fitter's seat: the brick in
- * the rack and their pack, the hopper's spoil, whether they cover lava, press brick or have none, and the seat's two keys.
- * It stands where the operator's panel does, a seat the same rider cannot hold at once, and wears the same look. It is
- * as wide as the widest line it can show, so it never changes size.
+ * the rack and their pack, the hopper's spoil, whether they cover lava, press brick or have none, and the seat's two
+ * keys. It stands where the operator's panel does, a seat the same rider cannot hold at once, and wears the same look.
+ * It is as wide as the widest line it can show, so it never changes size.
  */
 public final class FitterHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fitter");
@@ -134,8 +134,8 @@ public final class FitterHud {
                 line("stop", LINE),
                 line("cover", LINE),
                 line("press", INVENTORY)));
-        for (String key : List.of(
-                "no_hopper", "covering", "watching", "dry", "idle", "dry_press", "dry_carry", "dry_dig")) {
+        for (String key :
+                List.of("no_hopper", "covering", "watching", "dry", "idle", "dry_press", "dry_carry", "dry_dig")) {
             lines.add(line(key));
         }
         return lines;

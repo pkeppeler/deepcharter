@@ -187,7 +187,8 @@ public class FitterSeatClientTest implements FabricClientGameTest {
                         && ClientSession.player(client).getInventory().countItem(Items.STICK) == 5);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            player.getInventory().clearOrCountMatchingItems(stack -> stack.is(Items.STICK), -1, player.inventoryMenu.getCraftSlots());
+            int slot = player.getInventory().findSlotMatchingItem(new ItemStack(Items.STICK));
+            player.getInventory().setItem(slot, ItemStack.EMPTY);
         });
         click(context, open(context), CONTROLS);
         awaitSeat(context, PodSeat.PILOT);

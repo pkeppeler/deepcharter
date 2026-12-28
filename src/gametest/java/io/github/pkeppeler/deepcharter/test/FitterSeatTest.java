@@ -46,6 +46,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -300,10 +301,12 @@ public class FitterSeatTest {
         helper.startSequence()
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    rig.said(3, line(
-                            "seat.at_fitter",
-                            Component.keybind("key.deepcharter.line_slab"),
-                            Component.keybind("key.inventory")));
+                    rig.said(
+                            3,
+                            line(
+                                    "seat.at_fitter",
+                                    Component.keybind("key.deepcharter.line_slab"),
+                                    Component.keybind("key.inventory")));
                     rig.player(3).stopRiding();
                 })
                 .thenIdle(3)
@@ -738,7 +741,7 @@ public class FitterSeatTest {
                         new BlockPos(across, y, 6),
                         new BlockPos(1, y, across),
                         new BlockPos(6, y, across))) {
-                    helper.setBlock(wall, Blocks.STONE);
+                    setAbove(helper, wall, Blocks.STONE);
                 }
             }
         }
@@ -747,7 +750,7 @@ public class FitterSeatTest {
                 .thenIdle(SETTLE)
                 .thenExecute(() -> {
                     PodLining.toggle(rig.player(3));
-                    helper.setBlock(new BlockPos(3, roof + 3, 3), Blocks.LAVA);
+                    setAbove(helper, new BlockPos(3, roof + 3, 3), Blocks.LAVA);
                 })
                 .thenWaitUntil(() -> expect(
                         helper,
@@ -767,6 +770,11 @@ public class FitterSeatTest {
                     expect(helper, climbed > 5, "the pod climbed %s blocks", climbed);
                 })
                 .thenSucceed();
+    }
+
+    /** The shaft is taller than the test's structure, whose helper writes only inside it. */
+    private static void setAbove(GameTestHelper helper, BlockPos relative, Block block) {
+        helper.getLevel().setBlockAndUpdate(helper.absolutePos(relative), block.defaultBlockState());
     }
 
     /** With an empty rack each brick is out of the fitter's own pack. */
@@ -826,13 +834,13 @@ public class FitterSeatTest {
                 })
                 .thenIdle(EACH + 2)
                 .thenExecute(() -> lavaUnder(helper, 1))
-                .thenWaitUntil(() -> expect(
-                        helper, !PodPress.of(rig.pod()).working(), "the lava should end the batch"))
+                .thenWaitUntil(() -> expect(helper, !PodPress.of(rig.pod()).working(), "the lava should end the batch"))
                 .thenIdle(2 * LAY)
                 .thenExecute(() -> {
                     PodFitter.State watch = PodFitter.of(rig.pod());
                     expect(helper, !watch.laying() && watch.shown(), "covered, and still said: %s", watch);
-                    String last = rig.crew().get(3).actionBarMessages().getLast().getString();
+                    String last =
+                            rig.crew().get(3).actionBarMessages().getLast().getString();
                     expect(
                             helper,
                             last.endsWith(PodPress.Halt.LINING.line().getString()),

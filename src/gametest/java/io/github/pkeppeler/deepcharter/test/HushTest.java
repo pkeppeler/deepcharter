@@ -551,7 +551,10 @@ public class HushTest {
             GameTestHelper helper, HushArena arena, MockPlayer gunner, PodEntity pod, Consumable round) {
         ServerPlayer operator = gunner.player();
         if (arena.ticks() == 10) {
-            expect(helper, PodSeats.swap(pod, operator, PodSeat.OPERATOR) == PodSeats.Swap.TO_LAUNCHER, "it takes the launcher");
+            expect(
+                    helper,
+                    PodSeats.swap(pod, operator, PodSeat.OPERATOR) == PodSeats.Swap.TO_LAUNCHER,
+                    "it takes the launcher");
         } else if (arena.ticks() == 12) {
             operator.lookAt(EntityAnchorArgument.Anchor.EYES, arena.at(ROUND_DX, LANE_DZ));
             ChargeLauncher.Aim aim = ChargeLauncher.aim(pod, operator, round);

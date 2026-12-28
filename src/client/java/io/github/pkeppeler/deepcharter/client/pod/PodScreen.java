@@ -504,7 +504,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     }
 
     private CrtButton button(PodSeat workSeat) {
-        return Objects.requireNonNull(seats.get(work seat), "<built by init()>");
+        return Objects.requireNonNull(seats.get(workSeat), "<built by init()>");
     }
 
     private void showSeat(PodSeat workSeat, CrtButton button) {

@@ -215,7 +215,8 @@ public class SmallLinesScenario extends EvidenceScenario {
             PodEntity pod = LauncherScene.badger(world.overworld(), player);
             pod.setOnGround(true);
             ClientChecks.require(
-                    PodSeats.swap(pod, player, PodSeat.OPERATOR) == PodSeats.Swap.TO_LAUNCHER, "the player should take the launcher");
+                    PodSeats.swap(pod, player, PodSeat.OPERATOR) == PodSeats.Swap.TO_LAUNCHER,
+                    "the player should take the launcher");
             player.getInventory().setItem(0, new ItemStack(RepairRegistry.item(Consumable.THROWN_DECOY)));
             LauncherScene.sinkPit(world.overworld());
         });
