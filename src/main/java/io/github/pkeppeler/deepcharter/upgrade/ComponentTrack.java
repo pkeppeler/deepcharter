@@ -29,6 +29,8 @@ public enum ComponentTrack implements StringRepresentable {
     SPOIL_HOPPER("spoil_hopper", 1),
     /** The slag brick rack (#2311): every pod has the stock one, and a tier holds more ({@code PodLining.rackSize}). */
     BRICK_RACK("brick_rack", 1),
+    /** The brick press (#2508), worked by hand aboard: it presses the hopper's spoil ({@code PodPress}). */
+    BRICK_PRESS("brick_press", 1),
     LINER("liner", 2),
     SOUNDER("sounder", 2),
     BRACE("brace", 1),
@@ -123,6 +125,7 @@ public enum ComponentTrack implements StringRepresentable {
                     LIGHTS,
                     SPOIL_HOPPER,
                     BRICK_RACK,
+                    BRICK_PRESS,
                     LINER,
                     SOUNDER,
                     BRACE,
@@ -144,12 +147,13 @@ public enum ComponentTrack implements StringRepresentable {
 
     /**
      * True when the track has a unit item, fitted by use ({@link PartUnits}): a deep crate's, a find set's, or one a
-     * player holds from before tier 1 was sold (#2195). The brick rack, the passive listener, the return gauge, the
-     * map parts and layer 5's two never had one.
+     * player holds from before tier 1 was sold (#2195). The brick rack and press, the passive listener, the return
+     * gauge, the map parts and layer 5's two never had one.
      */
     public boolean hasUnit() {
         return switch (this) {
             case BRICK_RACK,
+                    BRICK_PRESS,
                     LISTENER,
                     RETURN_GAUGE,
                     MAP_MEMORY,
@@ -186,6 +190,7 @@ public enum ComponentTrack implements StringRepresentable {
             case MAP_ABOVE -> Optional.of(MAP_MEMORY);
             case MAP_OUTLINES, MAP_XRAY -> Optional.of(MAP_ABOVE);
             case MAP_CREW -> Optional.of(MAP_OUTLINES);
+            case BRICK_PRESS -> Optional.of(SPOIL_HOPPER);
             case DRILL,
                     HULL,
                     ENGINE,

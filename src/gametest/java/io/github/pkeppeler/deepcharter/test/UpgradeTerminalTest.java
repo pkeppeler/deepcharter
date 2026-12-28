@@ -802,6 +802,43 @@ public class UpgradeTerminalTest {
     }
 
     /**
+     * #2508: the brick press is sold to a pod with a spoil hopper. One without is refused by name and charged nothing,
+     * and a rescue tug takes none.
+     */
+    @GameTest
+    public void theBrickPressIsSoldOverASpoilHopper(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            try {
+                ComponentTrack track = ComponentTrack.BRICK_PRESS;
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(helper.getLevel().getServer(), scene.player(), scene.terminal(), track, 1),
+                        Optional.of(Component.translatable(
+                                "deepcharter.upgrade.refusal.needs_part",
+                                Component.translatable("deepcharter.upgrade.track.spoil_hopper"))),
+                        "the reason for a press with no hopper");
+                expectEqual(helper, "nothing was charged", 10_000, balance(helper, scene));
+                expectDone(helper, buy(scene, ComponentTrack.SPOIL_HOPPER, 1), "buying the hopper");
+                long before = balance(helper, scene);
+                expectDone(helper, buy(scene, track, 1), "buying the press");
+                expectEqual(
+                        helper,
+                        "the press at its price",
+                        before - UpgradeTuning.DEFAULT.price(track, 1),
+                        balance(helper, scene));
+                expectEqual(helper, "the press works", 1, PodComponents.effectiveTier(scene.pod(), track));
+                for (Chassis chassis : Chassis.all()) {
+                    expectSame(helper, chassis.takes(track), !chassis.isTug(), chassis.id() + " takes a press");
+                }
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /**
      * #1275: the return gauge is a shop part from tier 1, as the passive listener is. Tier 1 is bought outright, tier 2
      * is bought over it at its price less the trade-in, and the pod works the tier bought.
      */

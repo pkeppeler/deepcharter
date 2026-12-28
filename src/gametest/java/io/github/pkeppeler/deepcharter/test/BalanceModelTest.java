@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.StageFile;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -606,6 +607,24 @@ public class BalanceModelTest {
                     "with a rack of tier %s a hull lasts through %.1f%% more harm than on a pod as heavy with the tier"
                             + " below: 5%% at least",
                     tier,
+                    survive * 100);
+        }
+        helper.succeed();
+    }
+
+    /** #2508: the press is worth its price to a pilot who carries bricks too, which a larger rack is not. */
+    @GameTest
+    public void aBrickPressPaysForAPilotWhoCarriesBricks(GameTestHelper helper) {
+        Questions questions = new Questions(WhatIf.AS_IT_IS);
+        for (int packed : new int[] {0, 24, 64}) {
+            Map<String, String> effects = new LinkedHashMap<>();
+            double survive = questions.survivesWithPress(packed, effects);
+            LOGGER.info("[balance] a brick press beside {} bricks in the pack: {}", packed, effects);
+            expect(
+                    helper,
+                    !Questions.isMiss(survive, 0.05),
+                    "with %s bricks in the pack a press lets a hull last through %.1f%% more harm: 5%% at least",
+                    packed,
                     survive * 100);
         }
         helper.succeed();

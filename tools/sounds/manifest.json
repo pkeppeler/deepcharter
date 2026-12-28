@@ -339,6 +339,10 @@
     "ogg_sha256": "b02d0bfe5589b47a363e0279c21a4c3fd48fecf5c29cbaf4c49a348c5c8bed8a",
     "pcm_sha256": "2a853b7a3da071ea66a4fbdbc55d16d8cb0ec7fa525ae2c8f08af2721075cf2b"
   },
+  "pod/brick_press": {
+    "ogg_sha256": "4b3fd4b54983f778621e8a1bda7c05178cec9d873d1565a36b7abc448ee73682",
+    "pcm_sha256": "16993c9fce51aaf500afdc4bf53b0906c01a6779cf56c0cd2853033ac099f4b0"
+  },
   "pod/cab_leak": {
     "ogg_sha256": "a917f04ef6b3a7c507652d419eb36d9042045c00ce4456e577aeb829b9ae3625",
     "pcm_sha256": "9c568948624ead3dbe01912d783a26bde2fd1ce67fc356d01951c4b0f384f6bb"

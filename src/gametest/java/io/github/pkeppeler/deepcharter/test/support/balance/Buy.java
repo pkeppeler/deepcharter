@@ -168,6 +168,7 @@ sealed interface Buy {
             Map.entry(ComponentTrack.RADIATOR, 2),
             Map.entry(ComponentTrack.LINER, 2),
             Map.entry(ComponentTrack.BRICK_RACK, 2),
+            Map.entry(ComponentTrack.BRICK_PRESS, 2),
             Map.entry(ComponentTrack.SOUNDER, 2),
             Map.entry(ComponentTrack.COOLANT, 2),
             Map.entry(ComponentTrack.HEAT_SHIELD, 2),
@@ -184,6 +185,9 @@ sealed interface Buy {
 
     /** The parts that do nothing without slag brick, which only a pod with a spoil hopper has. */
     List<ComponentTrack> USE_BRICK = List.of(ComponentTrack.LINER, ComponentTrack.HEAT_SHIELD);
+
+    /** The parts that are for the pod's own bricks: of no use to one with no hopper, or with nothing to burn them. */
+    List<ComponentTrack> KEEP_BRICK = List.of(ComponentTrack.BRICK_RACK, ComponentTrack.BRICK_PRESS);
 
     /** (A) Of two parts at one price, the pilot buys the one that is earlier here: what digs and hauls comes first. */
     List<ComponentTrack> FIRST = List.of(

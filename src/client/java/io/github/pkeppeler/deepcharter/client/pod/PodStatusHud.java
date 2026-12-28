@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodLooseOre;
+import io.github.pkeppeler.deepcharter.pod.PodPress;
 import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSounder;
@@ -495,6 +496,14 @@ public final class PodStatusHud {
         return Optional.of(Component.translatable(key, lining.used()));
     }
 
+    /** The line shown, in the lining's colour, while somebody aboard works the brick press (#2508): how far it is. */
+    public static Optional<Component> pressLine(PodEntity pod) {
+        PodPress.State press = PodPress.of(pod);
+        return press.working()
+                ? Optional.of(Component.translatable("hud.deepcharter.pod.pressing", press.made(), press.batch()))
+                : Optional.empty();
+    }
+
     /** The line shown, in its own colour, for a pod with a liner: the slabs it can sink before the next ring. The rack count is in the stock line. */
     public static Optional<Component> linerLine(PodEntity pod) {
         return PodLiner.slabsToNextRing(pod).map(slabs -> Component.translatable("hud.deepcharter.pod.liner", slabs));
@@ -644,6 +653,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.lining_lid", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.pressing", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot", Kind.INFO),
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),
             Map.entry("hud.deepcharter.pod.water_drag", Kind.INFO),
@@ -732,6 +742,7 @@ public final class PodStatusHud {
         crust.lines().forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         voidBelowLine(pod, crust).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         liningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
+        pressLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
         outOfBrickLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningDryColor())));
         hardLandingLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         return readout;

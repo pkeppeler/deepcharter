@@ -193,6 +193,7 @@ public final class UpgradeTerminal {
                     LIGHTS,
                     SPOIL_HOPPER,
                     BRICK_RACK,
+                    BRICK_PRESS,
                     LINER,
                     SOUNDER,
                     BRACE,
