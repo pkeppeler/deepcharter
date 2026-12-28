@@ -100,6 +100,7 @@ test_replaced_screens_gate.py 1
 test_repo_lints.py 1
 test_roadmap.py 1
 test_salvage_looks.py 1
+test_scab_looks.py 1
 test_scanner_marks.py 1
 test_screen_layout_gate.py 1
 test_semantic_diff.py 1
