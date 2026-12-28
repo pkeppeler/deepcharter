@@ -9,9 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pod_concepts as pc  # noqa: E402
 import pod_sight as ps  # noqa: E402
 
-# The most of the middle of its pilot's picture that a pod may cover while it drives, with any cutter. The Badger, the Hauler and the
-# Prospector covered 60% to 82% of it before #2726, and their pilots saw one wall and a strip of floor. At half, a pilot sees the end of the
-# bore over the drill, as a Mole's always has. The limit leaves the worst of today's pods, at 53%, room for a hair and no more.
+# The most of the middle of its pilot's picture that a pod may cover while it drives, with any cutter at any angle (ADR 0319). Past it a
+# pilot no longer sees the end of the bore over the drill.
 MOST_COVERED = 0.55
 # The least of the same picture that each part of the bore has to fill, for a pilot to see where the pod goes.
 LEAST_SEEN = 0.01
@@ -73,7 +72,7 @@ class Flickers(unittest.TestCase):
         model = pc.mole()
         rest = [bone.rotation for bone in model.bones]
         ps.flickers(model)
-        ps.covers(model, mount=90)
+        ps.covers(model)
         self.assertEqual(rest, [bone.rotation for bone in model.bones])
 
 
@@ -86,15 +85,28 @@ class Sight(unittest.TestCase):
 
     def test_a_hauler_pilot_sees_the_ground_ahead_and_both_walls(self):
         for cutter in pc.CUTTERS:
-            seen = ps.bore(pod("hauler"), cutter)
+            seen = ps.sights(pod("hauler"), cutter)
             for part in ("floor", "left", "right"):
                 with self.subTest(cutter=cutter, part=part):
-                    self.assertGreaterEqual(seen[part], LEAST_SEEN)
+                    self.assertGreaterEqual(min(sight[part] for sight in seen), LEAST_SEEN)
 
-    def test_the_view_is_shared_out_between_the_pod_and_the_bore(self):
-        for name in pc.PODS:
-            seen = ps.bore(pod(name), pod(name).cutters()[0] if pod(name).cutters() else None)
-            self.assertAlmostEqual(1, sum(seen.values()))
+    def test_the_cover_is_the_most_at_any_angle_of_the_cutter(self):
+        model = self.seat()
+        # A block over the top of the picture that comes into it from the side as the cutter turns.
+        model.bone("drill_mount", "body")
+        model.bone("drill_head_block", "drill_mount", (0, ps.EYE, -10)).centred(0, ps.EYE + 5, -10, 1, 1, 1, "drill")
+        self.assertEqual(0, ps.bore(model, "block")["pod"])
+        self.assertGreater(ps.cover(model, "block"), 0)
+        self.assertEqual(max(ps.bore(model, "block", spin)["pod"] for spin in ps.SPINS), ps.cover(model, "block"))
+
+    def test_what_a_pilot_sees_of_a_bore_is_shared_out_by_where_each_ray_ends(self):
+        # The eye is as far from each wall as from the floor, so the floor is the triangle under it, and a lid hides the upper half.
+        model = self.seat((-60, ps.EYE + 0.1, -60, 60, ps.EYE + 4.1, 0, "paint"))
+        model.bore = ps.EYE
+        floor = 1 / (4 * ps.SHAPE)
+        for part, share in {"pod": 0.5, "roof": 0, "floor": floor, "left": (0.5 - floor) / 2, "right": (0.5 - floor) / 2}.items():
+            with self.subTest(part=part):
+                self.assertAlmostEqual(share, ps.bore(model)[part], delta=0.01)
 
     def seat(self, *boxes):
         model = plain()
@@ -109,13 +121,10 @@ class Sight(unittest.TestCase):
         self.assertEqual(0, ps.cover(self.seat((*wall, "pane"))))
         self.assertEqual(0, ps.cover(self.seat((-40, 0, 10, 40, 60, 11, "paint"))), "behind the pilot")
 
-    def test_the_pods_left_is_on_the_left_of_the_picture_and_a_look_down_shows_the_floor(self):
-        model = self.seat((1, 0, -11, 40, 60, -10, "paint"))
-        row = ps.picture(model)[0]
+    def test_the_pods_left_is_on_the_left_of_the_picture(self):
+        row = ps.picture(self.seat((1, 0, -11, 40, 60, -10, "paint")))[0]
         self.assertIsNotNone(row[0])
         self.assertIsNone(row[-1])
-        floor = self.seat((-40, 0, -60, 40, 1, 40, "iron"))
-        self.assertLess(ps.cover(floor), ps.cover(floor, down=30))
 
 
 if __name__ == "__main__":

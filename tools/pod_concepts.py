@@ -1257,10 +1257,11 @@ class Rig:
         self.arm_x = yoke_x if arm_x is None else arm_x
         self.collar = collar
 
-    def scaled(self, kr, kz):
-        """The same hinge and axis, with this scale."""
+    def scaled(self, kr, kz, up=0):
+        """The same hinge, with this scale and the cutter's axis up pixels higher."""
         rig = copy.copy(self)
         rig.kr, rig.kz = kr, kz
+        rig.axis_y += up
         return rig
 
     def side(self, pixels):
@@ -1760,7 +1761,8 @@ BADGER_SILL = 17
 BADGER_DECK = 33
 BADGER_SEATS = ((16, 14), (-16, 14), (0, 14))
 BADGER_RIG = Rig(-48, axis_y=19, back_z=-10, yoke_x=18, arm_x=10, collar=12.5)
-BADGER_SCALES = {"tricone": (1.4, 1.6), "stacked": (1.4, 1.6), "fluted": (1.3, 1.4), "cluster": (1.4, 1.5)}
+# (width, length) of each cone, and how much higher than the rig's axis it hangs: the short cones round the cluster would turn into the floor.
+BADGER_SCALES = {"tricone": (1.4, 1.6), "stacked": (1.4, 1.6), "fluted": (1.3, 1.4), "cluster": (1.4, 1.5, 0.3)}
 
 
 def wide_tub(body, half, front, back, sill):
@@ -1897,7 +1899,7 @@ HAULER_SILL = 17
 HAULER_DECK = 33
 HAULER_SEATS = ((16, 8), (-16, 8), (0, 8))
 HAULER_RIG = Rig(-48, axis_y=18, back_z=-15, yoke_x=17, arm_x=10, collar=12.5)
-HAULER_SCALES = {"tricone": (1.35, 1.35), "stacked": (1.35, 1.45), "fluted": (1.15, 1.15), "cluster": (1.35, 1.35)}
+HAULER_SCALES = {"tricone": (1.35, 1.35), "stacked": (1.35, 1.45), "fluted": (1.15, 1.15), "cluster": (1.35, 1.35, 0.8)}
 
 
 def hauler_cab(m):

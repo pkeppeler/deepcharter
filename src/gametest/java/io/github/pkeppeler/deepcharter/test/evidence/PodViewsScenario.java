@@ -18,7 +18,9 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
@@ -37,7 +39,8 @@ import net.minecraft.world.phys.Vec3;
  * open, the chase camera follows it as it drives, and the one before it shows it bore down ({@code -chase-driving},
  * {@code -front-drilling}, and {@code -seat-boring-down} from the seat), then it stands in front of the camera, whole
  * and, but for the tug, as a wreck ({@code -front}, {@code -side}, {@code -wreck}), and all of them stand in a row
- * ({@code row}, {@code row-wrecks}). A new chassis is in it by itself.
+ * ({@code row}, {@code row-wrecks}). The wide pods are also shown with their other cutters ({@code
+ * <id>-<cutter>-seat-driving}, {@code -side}). A new chassis is in it by itself.
  */
 public class PodViewsScenario extends EvidenceScenario {
     private static final int X = 4200;
@@ -58,6 +61,9 @@ public class PodViewsScenario extends EvidenceScenario {
     /** The drill whose cutter stands widest, the stacked rings, which hides the most of a view. */
     private static final int DRILL_TIER = 1;
 
+    /** The other cutters, by the drill tier that shows each: the wide pods are shown with every one. */
+    private static final Map<Integer, String> OTHER_CUTTERS = Map.of(0, "tricone", 2, "fluted", 3, "cluster");
+
     private static final float CHASE_PITCH = 15f;
     /**
      * Where on the pad, south of its start, the pods stand for their portraits, and the camera's distance from them.
@@ -73,6 +79,9 @@ public class PodViewsScenario extends EvidenceScenario {
     private static final float THREE_QUARTER = FACING_CAMERA + 35f;
     private static final float SIDE = FACING_CAMERA + 90f;
     private static final double EYE = 1.62;
+
+    /** The drill that the next pod gets. */
+    private int drillTier = DRILL_TIER;
 
     @Override
     protected String name() {
@@ -157,6 +166,28 @@ public class PodViewsScenario extends EvidenceScenario {
         }
         context.getInput().releaseKey(options -> options.keyUp);
         remove(context, singleplayer, id);
+        withOtherCutters(chassis, cutter -> {
+            int other = board(context, singleplayer, chassis, start);
+            view(context, CameraType.FIRST_PERSON, 0f);
+            context.getInput().holdKey(options -> options.keyUp);
+            context.waitTicks(PodLegs.ticks(LEG / 2)); // tick-wait: the pod is on its way
+            frame(context);
+            screenshot(context, chassis.id() + "-" + cutter + "-seat-driving");
+            context.getInput().releaseKey(options -> options.keyUp);
+            remove(context, singleplayer, other);
+        });
+    }
+
+    /** Runs {@code shoot} with each cutter but the widest on the pods whose pilot sits beside the drill. */
+    private void withOtherCutters(Chassis chassis, Consumer<String> shoot) {
+        if (!chassis.hasNavigatorSeat()) {
+            return;
+        }
+        OTHER_CUTTERS.forEach((tier, cutter) -> {
+            drillTier = tier;
+            shoot.accept(cutter);
+        });
+        drillTier = DRILL_TIER;
     }
 
     /** The chase camera behind {@code chassis} as it drives over open ground, then as it bores down. */
@@ -213,6 +244,11 @@ public class PodViewsScenario extends EvidenceScenario {
                 still(context, singleplayer, chassis.id() + "-wreck");
             }
             remove(context, singleplayer, id);
+            withOtherCutters(chassis, cutter -> {
+                int other = spawn(context, singleplayer, chassis, stage, SIDE);
+                still(context, singleplayer, chassis.id() + "-" + cutter + "-side");
+                remove(context, singleplayer, other);
+            });
         }
         double across = Chassis.drawn().stream().mapToDouble(Chassis::width).sum()
                 + ROW_GAP * (Chassis.drawn().size() - 1);
@@ -261,7 +297,7 @@ public class PodViewsScenario extends EvidenceScenario {
         ClientWait.arrived(context, singleplayer.getServer());
     }
 
-    private static int spawn(
+    private int spawn(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, Chassis chassis, Vec3 at, float yaw) {
         int id = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = player(server.getPlayerList().getPlayers());
@@ -270,7 +306,9 @@ public class PodViewsScenario extends EvidenceScenario {
             pod.setYRot(yaw);
             player.level().addFreshEntity(pod);
             if (!chassis.isTug()) {
-                ScannerPods.fit(server, player, pod, ComponentTrack.DRILL, DRILL_TIER);
+                if (drillTier > 0) {
+                    ScannerPods.fit(server, player, pod, ComponentTrack.DRILL, drillTier);
+                }
                 ScannerPods.fit(server, player, pod, ComponentTrack.LIGHTS, 2);
             }
             pod.setFuel(100f);
@@ -280,8 +318,7 @@ public class PodViewsScenario extends EvidenceScenario {
         return id;
     }
 
-    private static int board(
-            ClientGameTestContext context, TestSingleplayerContext singleplayer, Chassis chassis, Vec3 at) {
+    private int board(ClientGameTestContext context, TestSingleplayerContext singleplayer, Chassis chassis, Vec3 at) {
         int id = spawn(context, singleplayer, chassis, at, 0f);
         singleplayer
                 .getServer()

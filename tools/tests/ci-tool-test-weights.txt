@@ -94,7 +94,7 @@ test_playtest.py 1
 test_pngio.py 1
 test_pod_concepts.py 19
 test_pod_pick.py 15
-test_pod_sight.py 15
+test_pod_sight.py 21
 test_registry_lookup.py 1
 test_renovate_no_automerge.py 1
 test_replaced_screens_gate.py 1

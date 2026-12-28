@@ -5,7 +5,7 @@ Usage: tools/py tools/pod_sight.py [pod...]     print both for every pod of tool
 
 `flickers` lists each two faces that lie in one plane, overlap and can both be seen there: they look the same way, or one is a clear
 pane's and the other shows through it. The game cannot tell which is in front, so they shimmer in stripes as the camera moves. `cover` casts rays from the pilot's eye through the middle of the
-picture and counts those that end on the pod. Both read the model of the generator, whatever pod it is; tools/tests/test_pod_sight.py
+picture and counts those that end on the pod, at the angle of the cutter that hides the most. Both read the model of the generator, whatever pod it is; tools/tests/test_pod_sight.py
 holds every pod of pod_concepts.PODS to them.
 """
 import argparse
@@ -36,7 +36,9 @@ FIELD = 70
 SHAPE = 16 / 9
 # The middle of the picture is this share of its width and of its height.
 MIDDLE = 0.5
-RAYS = (96, 54)
+RAYS = (64, 36)
+# The angles a cutter is looked at in, in degrees: it stops at any.
+SPINS = range(0, 91, 15)
 
 
 def faces(corners):
@@ -207,74 +209,74 @@ def _span(at, half, count):
     return range(max(0, math.floor(first)), min(count, math.ceil(last) + 1))
 
 
-def picture(model, variant=None, mount=0, down=0.0, share=MIDDLE, rays=RAYS):
-    """What the pilot sees of its own pod in the middle share of the picture, looking down degrees under level: rows from the top, each a
-    list of the solid that each ray ends on, or None where it leaves the pod."""
+def picture(model, variant=None, spin=0):
+    """What the pilot sees of its own pod in the middle of the picture, looking level, with the cutter turned by spin degrees: rows from the
+    top, each a list of the solid that each ray ends on, or None where it leaves the pod."""
     start = eye(model)
-    tall = math.tan(math.radians(FIELD / 2)) * share
+    tall = math.tan(math.radians(FIELD / 2)) * MIDDLE
     wide = tall * SHAPE
-    sin, cos = math.sin(math.radians(down)), math.cos(math.radians(down))
-    nearest = [[(math.inf, None)] * rays[0] for _ in range(rays[1])]
-    for solid in posed(model, variant, mount):
+    nearest = [[(math.inf, None)] * RAYS[0] for _ in range(RAYS[1])]
+    for solid in posed(model, variant, spin=spin):
         # A pane is clear but for its glints and its rim. The game does not draw the rider's own body.
         if solid.cube.material == "pane":
             continue
         # The corners as the picture has them: how far ahead, to the right (the pilot faces -z, the pod's left is +x) and down.
         ahead = []
         for x, y, z in ([p - s for p, s in zip(corner, start)] for corner in solid.corners):
-            ahead.append((-z * cos - y * sin, -x, z * sin - y * cos))
+            ahead.append((-z, -x, -y))
         if max(depth for depth, _, _ in ahead) <= 0:
             continue
-        columns, lines = range(rays[0]), range(rays[1])
+        columns, lines = range(RAYS[0]), range(RAYS[1])
         if min(depth for depth, _, _ in ahead) > 0.01:
-            columns = _span([x / depth for depth, x, _ in ahead], wide, rays[0])
-            lines = _span([y / depth for depth, _, y in ahead], tall, rays[1])
+            columns = _span([x / depth for depth, x, _ in ahead], wide, RAYS[0])
+            lines = _span([y / depth for depth, _, y in ahead], tall, RAYS[1])
         for j in lines:
-            low = tall * (2 * (j + 0.5) / rays[1] - 1)
+            low = tall * (2 * (j + 0.5) / RAYS[1] - 1)
             for i in columns:
-                right = wide * (2 * (i + 0.5) / rays[0] - 1)
-                at = _hit(solid, start, (-right, -low * cos - sin, low * sin - cos))
+                right = wide * (2 * (i + 0.5) / RAYS[0] - 1)
+                at = _hit(solid, start, (-right, -low, -1))
                 if at is not None and at < nearest[j][i][0]:
                     nearest[j][i] = (at, solid)
     return [[solid for _, solid in row] for row in nearest]
 
 
-def bore(model, variant=None, **view):
+def bore(model, variant=None, spin=0):
     """What fills the middle of the pilot's picture in a bore of the pod's own size, as shares: the pod, and past it the bore's left wall,
     right wall, floor and roof."""
     x, y, _ = eye(model)
     # A bore is whole blocks high.
     height = math.ceil(model.height / 16) * 16
-    rows = picture(model, variant, **view)
-    down = math.radians(view.get("down", 0.0))
-    tall = math.tan(math.radians(FIELD / 2)) * view.get("share", MIDDLE)
+    tall = math.tan(math.radians(FIELD / 2)) * MIDDLE
     count = dict.fromkeys(("pod", "left", "right", "floor", "roof"), 0)
-    for j, row in enumerate(rows):
-        low = tall * (2 * (j + 0.5) / len(rows) - 1)
-        rise = -low * math.cos(down) - math.sin(down)
+    for j, row in enumerate(picture(model, variant, spin)):
+        rise = tall * (1 - 2 * (j + 0.5) / RAYS[1])
         for i, solid in enumerate(row):
-            across = tall * SHAPE * (1 - 2 * (i + 0.5) / len(row))
+            across = tall * SHAPE * (1 - 2 * (i + 0.5) / RAYS[0])
             reach = {"left" if across > 0 else "right": (math.copysign(model.bore, across) - x) / across,
                      "roof" if rise > 0 else "floor": ((height if rise > 0 else 0) - y) / rise}
             count["pod" if solid else min(reach, key=reach.get)] += 1
-    return {part: n / (len(rows) * len(rows[0])) for part, n in count.items()}
+    return {part: n / (RAYS[0] * RAYS[1]) for part, n in count.items()}
 
 
-def cover(model, variant=None, **view):
-    """The share of the middle of the pilot's picture that the pod covers."""
-    seen = [solid for row in picture(model, variant, **view) for solid in row]
-    return sum(1 for solid in seen if solid is not None) / len(seen)
+def sights(model, variant=None):
+    """bore at each angle of the cutter; a pod with no drill has one."""
+    return [bore(model, variant, spin) for spin in (SPINS if variant else (0,))]
 
 
-def covers(model, **view):
+def cover(model, variant=None):
+    """The share of the middle of the pilot's picture that the pod covers, at the angle of the cutter that hides the most."""
+    return max(sight["pod"] for sight in sights(model, variant))
+
+
+def covers(model):
     """The cover with each cutter of the model, by the cutter's name; a pod with no drill has one, under None."""
-    return {variant: cover(model, variant, **view) for variant in model.cutters() or [None]}
+    return {variant: cover(model, variant) for variant in model.cutters() or [None]}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("pods", nargs="*", metavar="pod", help=f"one of {', '.join(pc.PODS)}; every one if none is named")
-    parser.add_argument("--parts", action="store_true", help="also print which parts cover the view, most first")
+    parser.add_argument("--parts", action="store_true", help="also print what the pilot sees of the bore, and which parts of the pod cover it, most first")
     parser.add_argument("--faces", action="store_true", help="also print each two faces that flicker")
     args = parser.parse_args(argv)
     for name in args.pods or pc.PODS:
@@ -287,6 +289,9 @@ def main(argv=None):
                 print(f"  {one} and {other}: {kind}, {pose}")
         if args.parts:
             for variant in model.cutters() or [None]:
+                seen = sights(model, variant)
+                print(f"  {variant}: at the least " + ", ".join(
+                    f"{min(sight[part] for sight in seen):.1%} {part}" for part in ("left", "right", "floor", "roof")))
                 count = {}
                 for solid in itertools.chain.from_iterable(picture(model, variant)):
                     if solid is not None:
