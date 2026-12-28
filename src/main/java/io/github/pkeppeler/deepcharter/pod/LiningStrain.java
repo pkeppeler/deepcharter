@@ -285,11 +285,14 @@ public final class LiningStrain {
         SlagBrickBlock.widen(level, brick, SlagBrickBlock.HAIRLINE);
         pod.setAttached(STATE, Versioned.of(new State(0, state.place())));
         set(pod, new Crack(brick, 0, 0, 0));
-        play(level, brick, DeepSound.POD_LINING_TICK);
-    }
-
-    private static void play(ServerLevel level, BlockPos brick, DeepSound sound) {
-        SpacedSounds.play(level, Vec3.atCenterOf(brick), sound, SoundSource.NEUTRAL, 1f, 1f, SpacedSounds.ONCE_A_TICK);
+        SpacedSounds.play(
+                level,
+                Vec3.atCenterOf(brick),
+                DeepSound.POD_LINING_TICK,
+                SoundSource.NEUTRAL,
+                1f,
+                1f,
+                SpacedSounds.ONCE_A_TICK);
     }
 
     private static void work(ServerLevel level, PodEntity pod, Crack crack) {
@@ -322,11 +325,25 @@ public final class LiningStrain {
         set(pod, now);
         if (crack.phase() == Phase.HAIRLINE && now.phase() != Phase.HAIRLINE) {
             SlagBrickBlock.widen(level, pos, SlagBrickBlock.OPEN);
-            play(level, pos, DeepSound.POD_LINING_CREAK);
+            SpacedSounds.play(
+                    level,
+                    Vec3.atCenterOf(pos),
+                    DeepSound.POD_LINING_CREAK,
+                    SoundSource.NEUTRAL,
+                    1f,
+                    1f,
+                    SpacedSounds.ONCE_A_TICK);
             warn(level, pod, pos);
         }
         if (now.spitTick() == 0) {
-            play(level, pos, DeepSound.POD_LINING_SPIT);
+            SpacedSounds.play(
+                    level,
+                    Vec3.atCenterOf(pos),
+                    DeepSound.POD_LINING_SPIT,
+                    SoundSource.NEUTRAL,
+                    1f,
+                    1f,
+                    SpacedSounds.ONCE_A_TICK);
             burnPeople(level, jet(foot, pos));
         }
     }
