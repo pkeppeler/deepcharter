@@ -69,6 +69,7 @@ public class SoundEventsTest {
             "creature.limpet_knock",
             "creature.limpet_pry",
             "pod.arm_reach",
+            "pod.brick_press",
             "suit.limpet_crack",
             "creature.tally_click",
             "creature.tally_clamp",
@@ -295,6 +296,7 @@ public class SoundEventsTest {
                 || path.startsWith("creature.undertow_")
                 || path.startsWith("creature.limpet_")
                 || path.equals("pod.arm_reach")
+                || path.equals("pod.brick_press")
                 || path.equals("creature.retained_dread")
                 || path.startsWith("creature.hush_")
                 || path.equals("fuel.return_chime")

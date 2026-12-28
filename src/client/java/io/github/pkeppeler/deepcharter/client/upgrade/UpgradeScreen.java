@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
+import io.github.pkeppeler.deepcharter.pod.PodPressTuning;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -856,10 +857,14 @@ public final class UpgradeScreen extends TerminalViewScreen {
                 .orElse(List.of());
     }
 
-    /** What else the part needs before it works; empty for a track that needs nothing or a pod that cannot take it. */
+    /**
+     * What else the part needs before it works; empty for a track that needs nothing, a pod that cannot take it and one
+     * that has the part it works over.
+     */
     private List<String> needLines(TrackOffer offer, int tierWidth) {
         String key = "screen.deepcharter.upgrade.need." + offer.track().id();
-        return offer.takes() && Language.getInstance().has(key)
+        boolean met = offer.track().needs().isPresent() && offer.hasNeeded();
+        return offer.takes() && !met && Language.getInstance().has(key)
                 ? wrap(Component.translatable(key), tierWidth)
                 : List.of();
     }
@@ -886,13 +891,20 @@ public final class UpgradeScreen extends TerminalViewScreen {
         if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();
         }
-        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666) what a
+        // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666), what a
         // full larger slag rack holds and weighs (#2311), the drill hard rock asks for and how much faster it is
-        // (#2563), or how hot the last layer's lava burns (#2717); the other notes take no argument.
+        // (#2563), the key of the pod's screen, the spoil a brick takes and the seconds of a batch (#2508), or how
+        // hot the last layer's lava burns (#2717); the other notes take no argument.
         String viewKey =
                 ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
         int bricks = PodLining.rackSize(ComponentTrack.BRICK_RACK.maxTier());
         String weight = OreEncumbrance.shown(OreEncumbrance.tenths(bricks * PodLiningTuning.DEFAULT.brickMass()));
+        String podKey = Minecraft.getInstance()
+                .options
+                .keyInventory
+                .getTranslatedKeyMessage()
+                .getString()
+                .toUpperCase(Locale.ROOT);
         return List.of(Component.translatable(
                         key,
                         viewKey,
@@ -901,6 +913,9 @@ public final class UpgradeScreen extends TerminalViewScreen {
                         weight,
                         HardRockTuning.DEFAULT.drillTier(),
                         HardRockTuning.DEFAULT.slower(),
+                        podKey,
+                        PodLiningTuning.DEFAULT.spoilPerBrick(),
+                        String.format(Locale.ROOT, "%.1f", PodPressTuning.DEFAULT.batchSeconds()),
                         Math.round(LayerTuning.DEFAULT.lavaTimes(CampaignBands.lastLayer(), Float.MAX_VALUE)))
                 .getString()
                 .split("\n"));
