@@ -21,6 +21,7 @@ src/main/resources/data/deepcharter/dimension/layer_1.json	unplaced
 src/main/resources/data/deepcharter/dimension/layer_2.json	unplaced
 src/main/resources/data/deepcharter/dimension_type/layer_1.json	unplaced
 src/main/resources/data/deepcharter/dimension_type/layer_2.json	unplaced
+src/main/resources/data/deepcharter/tags/block/blastable.json	every
 src/main/resources/data/deepcharter/tags/block/burst_breaks.json	every
 src/main/resources/data/deepcharter/tags/block/deep_rock.json	every
 src/main/resources/data/deepcharter/tags/block/finds.json	every
