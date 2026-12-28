@@ -395,7 +395,7 @@ dependencyAnalysis {
 			// Libraries that com.mojang:minecraft's metadata supplies and its release pins, and Loom's merged Minecraft artifact
 			// (its name carries a hash). Declaring them would add a second source of truth for versions that move with Minecraft.
 			onUsedTransitiveDependencies {
-				exclude("com.mojang:brigadier", "com.mojang:datafixerupper", "io.netty:netty-buffer", "org.slf4j:slf4j-api")
+				exclude("com.mojang:brigadier", "com.mojang:datafixerupper", "io.netty:netty-buffer", "it.unimi.dsi:fastutil", "org.slf4j:slf4j-api")
 				excludeRegex("net\\.minecraft:minecraft-common-.*")
 				// Fabric Loader supplies Mixin and pins its version; the layer's @Invoker (ADR 0062) made the analysis ask for a direct
 				// declaration, which would be a second version to drift from the Loader's.
