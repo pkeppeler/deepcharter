@@ -357,8 +357,8 @@ public final class ProgressionModel {
     /**
      * The climb of a charter of {@code crew} pilots, a pod each. (A) A crew fits out one pod first: the others buy only
      * what the first pilot has already. Two things come before that (#2717). A pod that is ready for the next layer
-     * gets no more while a crewmate is short of something for it. And a crewmate who is short does not wait for the first
-     * pilot to land when the account holds enough for both.
+     * gets no more while a crewmate is short of something for it. And a crewmate who is short does not wait for the
+     * first pilot to land when the account holds enough for both.
      */
     public static Climb climb(int crew, Pilot pilot, Shopper shopper) {
         return climb(crew, pilot, shopper, WhatIf.AS_IT_IS);
