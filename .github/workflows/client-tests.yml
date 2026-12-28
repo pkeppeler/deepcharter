@@ -83,9 +83,10 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      # tools/ci-merge-main.sh as the pinned commit of main has it (ADR 0298), so a head cannot swap the script. It is read out of the
-      # checkout's own history: an action of this repository would make the runner download all of it (#2755). The blob is fetched
-      # lazily, so it has the checkouts' limit and tries of its own. test_ci_action_pin.py says when the pin moves.
+      # tools/ci-merge-main.sh as the pinned commit of main has it (ADR 0298), so a head cannot swap the script. It is
+      # read out of the checkout's own history: an action of this repository would make the runner download all of it
+      # (#2755). The blob is fetched lazily, so it has the checkouts' limit and tries of its own.
+      # test_ci_action_pin.py says when the pin moves.
       - &merge-main
         id: merge
         env:
