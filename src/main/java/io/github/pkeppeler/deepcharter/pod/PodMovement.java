@@ -15,9 +15,10 @@ public final class PodMovement {
 
     /**
      * A pod's move under its own drive and weight: the velocity it set out with, before blocks cut it short, and where
-     * the move ran from and to, on the level's game tick {@code gameTime}. A placement ({@code setPos}) is not one.
+     * the move ran from and to, on the level's game tick {@code gameTime}; {@code spanning} when its treads held it
+     * over a hole of its own size ({@link PodSpan}). A placement ({@code setPos}) is not one.
      */
-    record OwnMove(Vec3 velocity, Vec3 from, Vec3 to, long gameTime) {}
+    record OwnMove(Vec3 velocity, Vec3 from, Vec3 to, long gameTime, boolean spanning) {}
 
     public static void init() {}
 
@@ -66,16 +67,26 @@ public final class PodMovement {
         // No gravity drops only the gravity term: thrust, drag and the climb cap still apply.
         vy = Math.min(tuning.fall(vy, pod.gravityPull(tuning.gravity())), stats.maxClimbSpeed());
 
+        // noPhysics makes Entity.move skip block collision; only this hook sets it on a pod.
+        pod.noPhysics = PodEvents.ignoresBlockCollision(pod);
+        boolean spanning = vy < 0 && PodSpan.holds(pod, input);
+        if (spanning) {
+            vy = 0;
+        }
+
         pod.setFlying(thrusting);
         // A held rotor that cannot climb still labours, with or without lift left, so the pilot sees it try (#1963).
         pod.setStraining(input.jump() && load.cannotClimb());
         pod.setDeltaMovement(vx, vy, vz);
-        // noPhysics makes Entity.move skip block collision; only this hook sets it on a pod.
-        pod.noPhysics = PodEvents.ignoresBlockCollision(pod);
         Vec3 velocity = pod.getDeltaMovement();
         Vec3 from = pod.position();
         pod.move(MoverType.SELF, velocity);
-        pod.setOwnMove(new OwnMove(velocity, from, pod.position(), pod.level().getGameTime()));
+        pod.setOwnMove(new OwnMove(velocity, from, pod.position(), pod.level().getGameTime(), spanning));
+        if (spanning) {
+            // A move with no fall in it meets no ground, so Entity.move took the pod for one in the air.
+            pod.setOnGround(true);
+        }
+        PodSpan.cue(pod, pilot, load, from);
         // Entity.move leaves the speed it ran into. Clear it only if it still points into the surface, so a
         // bounce survives.
         double after = pod.getDeltaMovement().y;
