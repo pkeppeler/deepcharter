@@ -167,7 +167,7 @@
   "hud.deepcharter.pod.drifter_alarm": "ALARM: THE HOLLOWS ARE AWAKE %s S",
   "hud.deepcharter.pod.drowning": "DROWNING: LEAVE THE WATER",
   "hud.deepcharter.pod.fuel": "Fuel %s%%",
-  "hud.deepcharter.pod.glaze_holding": "GLAZE HOLDING  %s BRICKS LEFT",
+  "hud.deepcharter.pod.glaze_holding": "GLAZE HOLDING  BRICKS LEFT: %s",
   "hud.deepcharter.pod.glaze_spent": "GLAZE SPENT",
   "hud.deepcharter.pod.hard_landing": "HARD LANDING",
   "hud.deepcharter.pod.hull": "Hull %s/%s",
