@@ -852,8 +852,8 @@ public class HushTest {
     /**
      * Over one long hold of a person and one of a pod, each crush says again how to get free, with its creak, and from
      * a grip to its release the action bar is never empty (#2701). For a person in a breached suit it is one line with
-     * the breach. It waits for the suit's last warning and the decoy's line. A strand's line is read by who is not held.
-     * These share a hall with one turn left.
+     * the breach. It waits for the suit's last warning and the decoy's line. A strand's line is read by who is not
+     * held. These share a hall with one turn left.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void everyCrushBringsTheLineBack(GameTestHelper helper) {
@@ -1055,8 +1055,8 @@ public class HushTest {
         }
 
         /**
-         * A new grip, with a strand that parts in the tick before it, in its tick or after it, or with the red line said
-         * just before it: for its first 40 ticks the held read the way out.
+         * A new grip, with a strand that parts in the tick before it, in its tick or after it, or with the red line
+         * said just before it: for its first 40 ticks the held read the way out.
          */
         private void saidAroundGrip(HushArena arena, MockPlayer person, int since) {
             person.readSent();
