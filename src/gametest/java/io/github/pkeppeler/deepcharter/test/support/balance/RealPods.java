@@ -35,6 +35,7 @@ public final class RealPods implements ModInitializer {
      * what it made of each layer it was asked about.
      *
      * @param deadWeight mass aboard that is of no use, for a question of what a part does besides what it weighs
+     * @param packed     slag bricks the pilot's pack has room for besides the rack: none, but where a question asks
      */
     record Fit(
             Chassis chassis,
@@ -42,6 +43,7 @@ public final class RealPods implements ModInitializer {
             PodEntity pod,
             PodStats stats,
             float deadWeight,
+            int packed,
             Map<Digging.Ground, Digging.Work> works) {
         /** There is one for each chassis and set of parts, so it is only ever itself. */
         @Override
@@ -64,7 +66,12 @@ public final class RealPods implements ModInitializer {
 
         /** This pod with {@code mass} aboard that is of no use. */
         Fit laden(float mass) {
-            return new Fit(chassis, tiers, pod, stats, mass, new HashMap<>());
+            return new Fit(chassis, tiers, pod, stats, mass, packed, new HashMap<>());
+        }
+
+        /** This pod with a pilot who carries {@code bricks} slag bricks, and fills up on them in town. */
+        Fit carrying(int bricks) {
+            return new Fit(chassis, tiers, pod, stats, deadWeight, bricks, new HashMap<>());
         }
     }
 
@@ -105,7 +112,7 @@ public final class RealPods implements ModInitializer {
                         new PodComponents.State(Optional.of(new PodComponents.Registration(charter, "MODEL")), parts)));
         PodStats stats = PodStats.of(pod);
         pod.discard();
-        return new Fit(fitted.chassis(), Map.copyOf(fitted.tiers()), pod, stats, 0f, new HashMap<>());
+        return new Fit(fitted.chassis(), Map.copyOf(fitted.tiers()), pod, stats, 0f, 0, new HashMap<>());
     }
 
     private static MinecraftServer server() {

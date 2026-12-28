@@ -1810,6 +1810,20 @@ def lining_place():
     return _cue(out, 0.15, 0.12, level=0.5)
 
 
+def brick_press():
+    """The brick press closing on a brick (#2508), one every 0.4 s: the ram lets its air go, comes down on the mould with a dull iron
+    knock, and the spoil crunches under it. Lower and heavier than `lining_place`, whose brick is set by hand."""
+    rng = random.Random(2508)
+    out = [0.0] * dsp.seconds(0.4)
+    air = dsp.seconds(0.1)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, air), "bp", dsp.ramp(air, 1300, 800), 0.9), dsp.swell(air, 1.0)), 0.5)
+    _place(out, 0.09, _thump(rng, dsp.seconds(0.2), 95, 0.045), 0.9)
+    _place(out, 0.09, _brass(dsp.seconds(0.2), 310, ((1.0, 1.0, 0.03), (2.6, 0.4, 0.02))), 0.35)
+    for n in range(6):
+        _place(out, 0.1 + 0.02 * n, _stone(rng, rng.uniform(300, 520), 0.012), 0.4 - 0.05 * n)
+    return _cue(out, 0.15, 0.12, level=0.5)
+
+
 def glaze_burn():
     """The heat shield spending a brick (#2448), in lava one every 0.4 s at tier 1 and every 0.8 s at tier 3: slag glaze crazing in a run of
     glassy cracks. Bright and brief over `hull_burning`'s boil, so a pilot hears what still stands between."""
@@ -2087,6 +2101,7 @@ RECIPES = {
     "surface/stalk_cough": stalk_cough,
     "pod/hull_burning": hull_burning,
     "pod/lining_place": lining_place,
+    "pod/brick_press": brick_press,
     "pod/glaze_burn": glaze_burn,
     "pod/seep_hiss": seep_hiss,
     "pod/signal_crackle": signal_crackle,
@@ -2179,6 +2194,7 @@ MONO = frozenset(
         "surface/stalk_cough",
         "pod/hull_burning",
         "pod/lining_place",
+        "pod/brick_press",
         "pod/glaze_burn",
         "pod/seep_hiss",
         "creature/drifter_hiss",

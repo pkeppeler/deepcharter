@@ -117,9 +117,11 @@ public final class PodMenu extends SlottedMenu {
     public static final int RACK_X = HOPPER_X + HOPPER_COLUMNS * SLOT_SIZE + 8;
 
     public static final int RACK_Y = PARTS_Y + 2 * SLOT_SIZE;
-    /** How many rack slots fit between {@link #RACK_X} and the hold's right edge. */
-    // test-seam: the layout test holds the rack to it, so a larger rack that does not fit fails there
-    public static final int RACK_ROOM = (HOLD_X + HOLD_COLUMNS * SLOT_SIZE - RACK_X) / SLOT_SIZE;
+    /**
+     * How many rack slots fit right of {@link #RACK_X}: the brick press's button takes the rest of the row (#2508). The
+     * layout test holds the rack to it, so a larger rack that does not fit fails there.
+     */
+    public static final int RACK_ROOM = 2;
 
     /** The offhand slot, between the inventory and the hold on the hotbar's row, as the vanilla inventory has it. */
     public static final int OFFHAND_X = 165;
@@ -134,6 +136,9 @@ public final class PodMenu extends SlottedMenu {
     public static final int NEXT_PAGE = 1;
     /** Button id: the rider changes seats, to the operator's or from it ({@link PodSeats#swap}, #923). */
     public static final int SWAP_SEAT = 2;
+
+    /** Button id: somebody aboard works the brick press for one batch ({@link PodPress}, #2508). */
+    public static final int PRESS_BRICK = 3;
 
     /** The data slot of the hold's size, as the server sends it. */
     public static final int CAPACITY = 0;
@@ -1058,6 +1063,17 @@ public final class PodMenu extends SlottedMenu {
         return Optional.ofNullable(key).map(Component::translatable);
     }
 
+    /** Says on the screen how a batch of the brick press ended, as a refusal if it was {@code halted}. Server only. */
+    void sayPress(Component line, boolean halted) {
+        server.ifPresent(own -> {
+            if (halted) {
+                tell(own.player(), line);
+            } else {
+                sendMoved(own.player(), PodMovedPayload.ANY_SLOT, line);
+            }
+        });
+    }
+
     private void sendMoved(ServerPlayer player, int to, Component line) {
         if (ServerPlayNetworking.canSend(player, PodMovedPayload.TYPE)) {
             ServerPlayNetworking.send(player, new PodMovedPayload(containerId, to, line));
@@ -1091,6 +1107,12 @@ public final class PodMenu extends SlottedMenu {
         if (id == SWAP_SEAT) {
             // The client only says it was pressed: its own seat changes when the server's assignment arrives.
             server.ifPresent(own -> swapSeat(own.pod(), own.player()));
+            return true;
+        }
+        if (id == PRESS_BRICK) {
+            forgetRefusal();
+            server.flatMap(own -> PodPress.start(own.pod(), own.player()))
+                    .ifPresent(halt -> tell(clicker, halt.line()));
             return true;
         }
         int next = switch (id) {

@@ -95,6 +95,11 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
         refusal = Optional.of(reason);
     }
 
+    /** Takes the last refusal off the screen, as a click does: for a button that answers for itself. */
+    protected final void forgetRefusal() {
+        refusal = Optional.empty();
+    }
+
     /**
      * Shows {@code line} where a refusal shows, for a click that did something the player did not ask for. Called on
      * the server's menu, which sends it to the client's.

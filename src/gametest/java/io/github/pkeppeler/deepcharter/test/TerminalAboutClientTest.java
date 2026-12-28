@@ -194,12 +194,30 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             ClientChecks.requireNone(
                     "the brickworks line of " + track.id() + at,
                     context.computeOnClient(client -> needsPowerProblem(screen)));
-            if (track == ComponentTrack.BRICK_RACK) {
-                ClientChecks.requireNone(
-                        "the spoil hopper line of " + track.id() + at,
-                        context.computeOnClient(client -> hopperNeedProblem(screen)));
-            }
         }
+        for (ComponentTrack track : List.of(ComponentTrack.BRICK_RACK, ComponentTrack.BRICK_PRESS)) {
+            chooseTrack(context, screen, track, 0);
+            ClientChecks.requireNone(
+                    "the spoil hopper line of " + track.id() + at,
+                    context.computeOnClient(client -> hopperNeedProblem(screen)));
+        }
+        // #2508: a pod that has the hopper is not told to get one.
+        UpgradeScreen met = openUpgrade(
+                context,
+                size,
+                Stream.of(ComponentTrack.values())
+                        .map(track -> new UpgradeView.Slot(
+                                track,
+                                track == ComponentTrack.SPOIL_HOPPER ? 1 : 0,
+                                track == ComponentTrack.SPOIL_HOPPER ? 1 : 0))
+                        .toList());
+        chooseTrack(context, met, ComponentTrack.BRICK_PRESS, 0);
+        ClientChecks.requireNone(
+                "the brick press's page with a hopper fitted" + at,
+                context.computeOnClient(client -> DrawnText.of(met).stream()
+                        .map(DrawnText.Drawn::text)
+                        .filter(text -> text.contains("NEEDS A SPOIL HOPPER"))
+                        .findFirst()));
     }
 
     private static Optional<String> needsPowerProblem(UpgradeScreen screen) {
@@ -241,12 +259,12 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         return Optional.empty();
     }
 
-    /** The slag rack's need of a spoil hopper stands over the tier rows too, as it did not under them (#2630). */
+    /** The line that a part needs a spoil hopper stands over the tier rows too (#2630). */
     private static Optional<String> hopperNeedProblem(UpgradeScreen screen) {
         DrawnText.Drawn line = DrawnText.of(screen).stream()
-                .filter(text -> text.text().startsWith("BRICK NEEDS"))
+                .filter(text -> text.text().contains("NEEDS A SPOIL HOPPER"))
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("no line says brick needs a spoil hopper"));
+                .orElseThrow(() -> new AssertionError("no line says that it needs a spoil hopper"));
         return tierRows(screen).stream()
                 .filter(row -> line.box().y() + line.box().height() > row.getY())
                 .findFirst()
