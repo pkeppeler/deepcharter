@@ -35,8 +35,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for the thread a leaving player is cleared up on (#2741). A real client of a dedicated server
- * leaves by each way out: it quits, is kicked, times out and stays aboard as the server stops. A mock player cannot show
- * this, since it disconnects and is removed in one call on the server thread. Every probed handler of the mod runs on
+ * leaves by each way out: it quits, is kicked, times out and stays aboard as the server stops. A mock player cannot
+ * show this, since it disconnects and is removed in one call on the server thread. Every probed handler of the mod runs on
  * the server thread, each way out writes one {@code session} line of the play log, and a stop leaves no state for the
  * next world of the same game.
  */
