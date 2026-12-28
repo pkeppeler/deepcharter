@@ -396,7 +396,6 @@ class GradleChecksJobsFitTest(unittest.TestCase):
     """build-checks ran out of its five minutes on PR #2019 (#2020): it and the other JOBS hold the build's checks, and each must fit the
     worst-job seconds as the Java they read grows, so growth fails here before it fails a push."""
 
-    # The two compile-checks jobs hold the checked compile apart from the compile job (#2698) and fit by the same arithmetic.
     JOBS = ("build-checks", "build-style", "build-health", "compile-checks-main", "compile-checks-gametest")
 
     def test_each_checks_job_fits_the_worst_job_seconds_for_the_java_in_the_tree(self):

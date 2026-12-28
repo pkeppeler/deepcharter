@@ -161,6 +161,10 @@ def with_line(line):
     return SERVER_LOG.replace("2026-12-27T23:35:19.2800053Z ##[error]", f"{line}\n2026-12-27T23:35:19.2800053Z ##[error]")
 
 
+# How GitHub ends the log of a job that it cancels.
+CANCELLED = "2026-12-28T01:23:32.0000000Z ##[error]The operation was canceled.\n2026-12-28T01:23:32.5000000Z Cleaning up orphan processes\n"
+
+
 class JudgeCiJobTest(unittest.TestCase):
     """The jobs of ci.yml, which GitHub cancels at their limit: the real log, and what one change of it makes of the verdict."""
 
@@ -231,16 +235,15 @@ class JudgeCiJobTest(unittest.TestCase):
 
     def test_a_checks_job_and_a_gate_check_are_judged_by_what_their_own_logs_say(self):
         kinds = ci_stalled.SUITES["ci"].kinds
-        end = "2026-12-28T01:23:32.0000000Z ##[error]The operation was canceled.\n2026-12-28T01:23:32.5000000Z Cleaning up orphan processes\n"
         for name, lines in HELD_UP.items():
             kind = kinds[ci_stalled.split(name)[0]]
             failed = {"build-style": "2026-12-28T01:23:30.0Z > Task :checkstyleGametest FAILED\n",
                       "tool-tests-gates 17": "2026-12-28T01:23:30.0Z FAIL: test_cases (client_filter_gate_check.ClientFilterTest.test_cases)\n"}[name]
             for text, started, want, why in (
-                    (lines + end, "01:18:18", True, "ran out of time with no test failed"),
-                    (lines + failed + end, "01:18:18", False, "a test failed"),
-                    (lines + end.replace("01:23:3", "01:26:3"), "01:21:20", False, "after a usual set-up"),
-                    (lines + end.replace("01:23:3", "01:25:3"), "01:18:18", False, "a hang")):
+                    (lines + CANCELLED, "01:18:18", True, "ran out of time with no test failed"),
+                    (lines + failed + CANCELLED, "01:18:18", False, "a test failed"),
+                    (lines + CANCELLED.replace("01:23:3", "01:26:3"), "01:21:20", False, "after a usual set-up"),
+                    (lines + CANCELLED.replace("01:23:3", "01:25:3"), "01:18:18", False, "a hang")):
                 with self.subTest(name, why=why):
                     held_up = {**server_job(name), "started_at": f"2026-12-28T{started}Z", "completed_at": "2026-12-28T01:26:33Z"}
                     verdict, reason = ci_stalled.judge(kind, held_up, text, LIMIT)
@@ -248,12 +251,10 @@ class JudgeCiJobTest(unittest.TestCase):
                     self.assertIn(why, reason)
 
     def test_the_checked_gametest_compile_may_be_silent_for_longer(self):
-        # Its set-up took 162 s, and it wrote its last line 120 s before GitHub cancelled it (#2698).
+        # 120 s of silence before the cancellation: over the usual limit, under this job's.
         text = """2026-12-28T01:21:00.0000000Z ##[group]Run tools/ci-gradle-resolve.sh gametestClasses -x compileJava -x compileClientJava
 2026-12-28T01:21:32.0000000Z > Task :classes UP-TO-DATE
-2026-12-28T01:23:32.0000000Z ##[error]The operation was canceled.
-2026-12-28T01:23:32.5000000Z Cleaning up orphan processes
-"""
+""" + CANCELLED
         held_up = {**server_job("compile-checks-gametest"), "started_at": "2026-12-28T01:18:18Z", "completed_at": "2026-12-28T01:23:33Z"}
         kinds = ci_stalled.SUITES["ci"].kinds
         verdict, reason = ci_stalled.judge(kinds["compile-checks-gametest"], held_up, text, LIMIT)

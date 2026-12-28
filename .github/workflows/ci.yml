@@ -166,11 +166,10 @@ jobs:
         with:
           name: compiled-ci
 
-  # Error Prone and NullAway, apart from the compile job that the shards wait for: they are about four fifths of a
-  # compile (#2698, ADR 0128). The compile job leaves them out, so these two jobs are where a game-Java change is
-  # checked. They run exactly when it does (a run without it compiles with the checks in build-checks). This one checks
-  # main and client; the gametest set has a job of its own below, because the two together did not leave a slow runner
-  # room in five minutes.
+  # Error Prone and NullAway, which the compile job leaves out so that the shards do not wait for them (#2698, ADR
+  # 0128). The two jobs run exactly when it does (a run without it compiles with the checks in build-checks). This one
+  # checks main and client; gametest has a job of its own below, because one job for all three does not fit a slow
+  # runner's five minutes.
   check-main:
     name: compile-checks-main
     needs: [setup, plan]
@@ -197,7 +196,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      # Reads main's seed, whose classes were compiled with the checks, and saves nothing.
+      # Reads the entry the compile job reads, and saves nothing (ADR 0128).
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         env:
           GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
