@@ -73,10 +73,13 @@ public final class ClientHush {
 
     private ClientHush() {}
 
-    /** Whether a lobe has come down within {@code reach} blocks of (x, z), measured across the floor. */
-    public static boolean reachesNear(double x, double z, double reach) {
+    /** Blocks across the floor within which a lobe that has come down is on whoever stands there. */
+    private static final double REACH = 6;
+
+    /** Whether a lobe has come down over (x, z) or close by it. */
+    public static boolean reachesNear(double x, double z) {
         return LOBES.values().stream()
-                .anyMatch(lobe -> lobe.now.depth() > 0.5 && Math.hypot(lobe.now.x() - x, lobe.now.z() - z) <= reach);
+                .anyMatch(lobe -> lobe.now.depth() > 0.5 && Math.hypot(lobe.now.x() - x, lobe.now.z() - z) <= REACH);
     }
 
     static void init() {

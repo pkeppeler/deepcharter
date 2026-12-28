@@ -24,8 +24,6 @@ final class TransmissionWait {
     /** Blocks round the player or pod in which a clamped Tally, or a lobe of the Hush, is on them. */
     private static final double ON_THEM = 1.5;
 
-    private static final double HUSH_REACH = 6;
-
     private TransmissionWait() {}
 
     static boolean holds(Minecraft client) {
@@ -58,6 +56,6 @@ final class TransmissionWait {
         return clamped
                 || SuitLimpet.on(player)
                 || LamplessFigure.holds(level, player)
-                || ClientHush.reachesNear(body.getX(), body.getZ(), HUSH_REACH);
+                || ClientHush.reachesNear(body.getX(), body.getZ());
     }
 }

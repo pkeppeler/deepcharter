@@ -54,7 +54,7 @@ public record TransmissionPayload(
 
     // test-seam: the same, with nothing filed ahead of it
     public TransmissionPayload(Identifier transmission, String charter, String director) {
-        this(transmission, charter, director, 0);
+        this(transmission, charter, director, 0, 0, List.of());
     }
 
     /** Registers the payload type. */
