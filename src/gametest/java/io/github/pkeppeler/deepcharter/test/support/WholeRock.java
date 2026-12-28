@@ -9,6 +9,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 import net.minecraft.world.level.levelgen.densityfunction.ScopedDensityBuffer;
@@ -50,10 +51,23 @@ public final class WholeRock {
                 sections[i] = new LevelChunkSection(
                         new PalettedContainer<>(rock, containers.blockStatesStrategy()), sections[i].getBiomes());
                 made++;
+                raise(chunk, bottom + 15, rock);
             }
         }
         StageClock.count("rock.whole", made);
         return whole;
+    }
+
+    /** The heightmaps the fill keeps by each block: a section's top row may be its column's top, where the surface pass starts. */
+    private static void raise(ChunkAccess chunk, int y, BlockState rock) {
+        Heightmap floor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
+        Heightmap surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                floor.update(x, y, z, rock);
+                surface.update(x, y, z, rock);
+            }
+        }
     }
 
     private static boolean hasStrata(@Nullable StrataPrefill strata, int bottom) {
