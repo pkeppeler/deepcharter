@@ -8,9 +8,9 @@ status: accepted
 
 ## Decision
 
-- **`/deepcharter start <stage>`,** for operators, in a new world: `layer_2`, `wreck_found`, `layer_3`, `layer_4`, `layer_4_bottom`. Without it a world is as it was.
-- **The kit is the model's answer.** `tools/balance.sh` writes `data/deepcharter/start_stages.json`: what the crew that buys everything owns as its first pilot is about to dive into the stage's layer: the pods, parts, suits and lasting tools. It goes down as soon as a pod is ready ([ADR 0230](0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md)), not once it has bought all there is. `BalanceModelTest` fails when file and model differ; the model stays test code. `wreck_found` is the last moment before anybody pays for a Prospector, `layer_4_bottom` the model's end. A later pilot of the crew can still be in the pod of the layer above.
-- **Two and three players are the first pods of the crew of four,** with its money and minutes. Who joins later is that crew's next pod, and past the fourth has the fourth's.
+- **`/deepcharter start <stage>`,** for operators, in a new world: `layer_2`, `wreck_found`, `layer_3`, `layer_4`, `layer_4_bottom`, `layer_5`. Without it a world is as it was.
+- **The kit is the model's answer.** `tools/balance.sh` writes `data/deepcharter/start_stages.json`: what the crew that buys everything owns as its first pilot is about to dive into the stage's layer: the pods, parts, suits and lasting tools. It goes down as soon as a pod is ready ([ADR 0230](0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md)), not once it has bought all there is. `BalanceModelTest` fails when file and model differ; the model stays test code. `wreck_found` is the last moment before anybody pays for a Prospector, `layer_4_bottom` the last before anybody pays for a Hauler ([amended](#amended-2026-12-28-layer-5-and-the-cash-2624)). A later pilot of the crew can still be in the pod of the layer above.
+- **Two and three players are the first pods of the crew of four,** with its money and minutes. The cash is not what the climb had left but a rule of its own ([amended](#amended-2026-12-28-layer-5-and-the-cash-2624)). Who joins later is that crew's next pod, and past the fourth has the fourth's.
 - **One Badger,** as a charter finds one ([ADR 0279](0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)), though the model sells one to each pilot. The file lists the biggest pod first, so the first player has it, and the others a Prospector at its best tiers, and it counts as the one that charter finds: the wreck is taken off its shrine, unless it is on somebody's cable or another charter in the world is due one (#2551). Prospector wrecks stay: a world has many.
 - **The money is an operator's,** as `/deepcharter charter account` is: no income, price or refund, since nobody earned it or bought anything. `LaterStartMoney` puts it in under an entry of its own outside the registry ([ADR 0229](0229-every-price-is-a-registered-entry-and-the-balance-model-has-to-place-it.md)), and takes a stage, whose amount it looks up in the generated file, so that no feature can pay with it.
 - **The hangar issues each player's Mole** as it always does. A bigger pod stands beside it, since the objective line, the tug and the write-off read the Mole; it takes a place in the bay only while that leaves one for the next Mole, else one before the door. With neither free its pilot is told. A pod is full once, as a new Mole is; nothing else fills a tank.
@@ -18,7 +18,7 @@ status: accepted
 - **It is refused,** with the reason and no way round, once anybody has driven, sold, bought or dived, has a Mole, or has played for over 20 minutes, which stands for whatever else they did by hand; or when the town has power, or there is a second charter or one with nobody on it.
 - **The world is marked.** `/deepcharter rampup` times nobody in it, and the play log ([ADR 0231](0231-the-server-keeps-a-play-log-that-names-no-one.md)) has a `start` line.
 - **One shaft is dug after the start,** a few slabs a tick, as wide as the crew's widest pod, its mouth edged flush with hazard paint and lit at the corners, with what would flow in walled off. Chunks load off the server thread, on a ticket that lapses. It runs through the outposts on its way, a Badger's through the hazard band too ([ADR 0234](0234-a-pod-wider-than-an-outposts-pit-drills-its-hazard-band-too.md)).
-- **Each player reads three lines as their pod is ready:** which pod has their parts, what comes next and by which shaft, and what they have to get or what waits in the comms log. They say to brake, with what a free fall down that shaft costs and the hull of that pod. The hangar's own line on the Mole is left out. Past layer 2, where no handbook step is open, the objective line has the stage's goal until that player has breached on (at the bottom, dug into that layer's rock), or drives a Prospector.
+- **Each player reads three lines as their pod is ready, and at `layer_5` a fourth on its rock:** which pod has their parts, what comes next and by which shaft, and what they have to get or what waits in the comms log. They say which key drops a pod into the shaft and to brake, with what a free fall down that shaft costs and the hull of that pod. The hangar's own line on the Mole is left out. Past layer 2, where no handbook step is open, the objective line has the stage's goal until that player has breached on (at the bottom, dug into that layer's rock), or drives a Prospector.
 - **What goes wrong later is told to the operators online,** once. A pod and a chunk are tried again; a sign-on is not, since each try takes the player back to town; a built block in a shaft's way stays, and an outpost that cannot stand is skipped.
 
 ## What a stage writes
@@ -37,6 +37,7 @@ Every saved record and attachment. A new one belongs in this table.
 | `HandbookProgressData` | every step before the next (at `wreck_found`, to find her), and the pages of what has been met |
 | `OutpostData` | the floors of layers 1 and 3, once the crew has been there |
 | `SalvageLotsData`, `HaulRoadData` | each player's share as had |
+| `UndertowData` | driven down by the charter, below layer 4: its Hauler took the Lymphium. Above that no charter has met it |
 | `RampUpData`, `PlayLogData` | nobody measured; the `start` line |
 | `pod_components`, `suit`, `suit_tracks` | the kit, and a full reserve |
 | `objective_memory`, `radio` | can walk, fly and drill; Hal's first lines said |
@@ -50,7 +51,6 @@ Every saved record and attachment. A new one belongs in this table.
 | `SharedWaypoints` | a crew shares its own, once it has any |
 | `TowCables` | notes a tow by itself |
 | `NotesData`, `PencilPathsData`, `KnownRecipesData`, `PersonalHandbookData` | found by looking |
-| `UndertowData` | no charter has met the Undertow |
 | the explored maps ([ADR 0219](0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md)) | what a player has seen, and nobody has seen the shafts: the full view is dark below the town until they drive down |
 | `HushData` | no charter has met the Hush; a Badger handed out by a stage wakes nothing, and the shrine's wreck is gone while nobody else is due one |
 | `OutpostVisits`, `Overgrowth`, `PodLightLedger` | begin with a first look |
@@ -67,3 +67,15 @@ Every saved record and attachment. A new one belongs in this table.
 
 - A change of price or ore changes the stages in the same commit as the snapshot.
 - A stage cannot show whether somebody who has played three hours wants a fourth.
+
+## Amended, 2026-12-28: layer 5 and the cash (#2624)
+
+Layer 5 (#2563) moved the end of the model's climb, so `layer_4_bottom` handed out every tier 5 part and up to $391,869, and no stage began right before layer 5.
+
+- **`layer_5`** is the crew as its first pilot is about to breach into layer 5. The model calls a tier 4 Hauler with a tier 5 tank ready, so the crew comes without the tier 5 drill that hornfels asks for ([ADR 0289](0289-hornfels-asks-for-a-tier-5-drill-and-a-blast-opens-one-slab-of-it.md)) and reads what it costs, or that only a Hauler takes it.
+- **`layer_4_bottom`** keeps its id and is the last moment before anybody pays for a Hauler, as `wreck_found` is for the Prospector. The model's pilot leaves layer 4 before its bottom zone, so there is no crew at work there to copy. The Lymphium that a Hauler takes lies in that zone and nowhere else, so whoever comes there has none yet. It is the start for the Undertow and Convoy Nine.
+- **No stage is the end of the climb.** It has nothing left to buy.
+- **The cash:** each pilot has what the first three dives of the crew's first pod cost where the stage begins, by the model's figures (fuel, hull repair, charges, coolant, and wrecks in their share), rounded to $50 for the crew. It pays for no real wreck, whose share in these pods is about none.
+- **The first pod's cost for everybody, not each pod's own:** with each pod's own, $100 on a radiator moved `wreck_found` by $663 for four, because a price shuffles what the later pilots have bought. With the first pod's, 166 runs that moved each lasting price by $300 moved no stage by more than $478 for four (`layer_4_bottom`, from $2,019), where the money the climb had left there ran from $7,200 to $50,033.
+- **The bound that `BalanceModelTest` holds is the price's own move for each pilot:** $300 on a price moves nobody's cash by more than $300, and $50 for the rounding. The rule by itself promises less: the cash follows the parts on the first pod, and one tier less of the sounder alone would make three dives at the bottom of layer 4 cost $658 more.
+- **Worlds saved with the old ids load.** What they were handed stays, and who joins such a `layer_4_bottom` later has the kit of today.

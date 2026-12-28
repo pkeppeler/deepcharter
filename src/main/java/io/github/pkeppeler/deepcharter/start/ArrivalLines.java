@@ -70,7 +70,7 @@ final class ArrivalLines {
      * What rock that asks for a better drill does to {@code pod}, where the stage's layer is of it (#2624), and what
      * mends that: the drill, for a pod that takes it, or a crewmate who has one that does.
      */
-    private static Optional<Component> rock(Started started, PodEntity pod) {
+    static Optional<Component> rock(Started started, PodEntity pod) {
         int drill = PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
         int layer = started.stage().layer();
         Block ground = LayerBlocks.layerGround(layer);

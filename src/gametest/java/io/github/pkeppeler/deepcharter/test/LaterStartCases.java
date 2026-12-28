@@ -53,6 +53,7 @@ import io.github.pkeppeler.deepcharter.start.Stage;
 import io.github.pkeppeler.deepcharter.start.StageKits;
 import io.github.pkeppeler.deepcharter.start.StartData;
 import io.github.pkeppeler.deepcharter.start.StartData.Started;
+import io.github.pkeppeler.deepcharter.start.TestArrivalLines;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -201,6 +202,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 theWaterStaysOut(context, server);
             }
             mocks.forEach(mock -> readTheirLines(context, server, mock));
+            if (stage == Stage.LAYER_5) {
+                theFirstPlayerIsToldOfTheDrill(context, server);
+            }
             MockPlayer late = server.computeOnServer(running -> arrive(running, crew + 1));
             settle(context, server, crew + 1);
             server.runOnServer(this::everybodyHasTheirShare);
@@ -869,6 +873,25 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 && line.contains(" tier 5 drill")
                 && line.contains(price) == takesIt
                 && line.contains("Only a Hauler") != takesIt;
+    }
+
+    /** The first player has the pod that takes the drill, and is no mock: their line as it is made, and its rows. */
+    private void theFirstPlayerIsToldOfTheDrill(ClientGameTestContext context, TestServerContext server) {
+        Component line = server.computeOnServer(running -> {
+            PodEntity pod = podOf(
+                    running,
+                    started(running).players().getFirst(),
+                    StageKits.rig(stage, crew, 1).chassis());
+            Component said =
+                    TestArrivalLines.rock(started(running), pod).orElseThrow(() -> new AssertionError("no line"));
+            require(pod.chassis().equals(Chassis.HAULER), "the first player has no Hauler");
+            require(saysWhatTheRockAsks(said.getString(), pod), "of the rock they read: " + said.getString());
+            return said;
+        });
+        int rows = context.computeOnClient(
+                client -> client.font.split(line, CHAT_WIDTH).size());
+        require(rows <= 2, "over two rows of chat: " + line.getString());
+        LOGGER.info("[later-start] the first player reads: {}", line.getString());
     }
 
     /** The wreck lies where the line says, and a Mole of the crew can lift it. */
