@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
+import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -446,12 +447,13 @@ public class HangarClientTest implements FabricClientGameTest {
         ClientChecks.require(
                 context.computeOnClient(client -> button(screen, "CONFIRM: $").isPresent()),
                 "the pod is still there to give up after the refusal");
-        server.runOnServer(world -> {
+        String gone = server.computeOnServer(world -> {
             PodEntity pod = Hangar.podOf(world, lost).orElseThrow();
             Wrecks.restore(pod, pod.maxHull());
+            return RefusalScene.goneBeforeWriteOff(pod);
         });
         press(context, screen, "CONFIRM: $");
-        awaitSaid(context, screen, "written off or brought home already");
+        awaitSaid(context, screen, gone);
         awaitSaid(context, screen, "NO WRECK OF YOURS");
     }
 

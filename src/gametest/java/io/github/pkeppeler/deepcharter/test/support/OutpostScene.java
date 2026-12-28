@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,6 +35,14 @@ public final class OutpostScene {
     private static final int SHAFT_HEIGHT = 24;
     /** Dollars the charter starts with: a full tank at the outpost's $2 a litre is $20. */
     public static final long START_BALANCE = 60;
+    /** The lamps of the hall as the kit builds them, as offsets from the floor. */
+    public static final List<BlockPos> LAMPS = List.of(
+            new BlockPos(-2, 3, -4),
+            new BlockPos(2, 3, -4),
+            new BlockPos(0, 5, -4),
+            new BlockPos(0, 5, 4),
+            new BlockPos(-4, 5, 0),
+            new BlockPos(4, 5, 0));
 
     /** The layer whose floor the shaft ends on, the clicked floor block of the shaft, and the charter. */
     public record Scene(int layer, BlockPos floor, CharterId charter) {

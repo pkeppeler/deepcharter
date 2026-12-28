@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.test.support.OutpostScene.Scene;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -51,14 +50,6 @@ public class AwaySettlingScenario extends EvidenceScenario {
     private static final float FACE_NORTH = 180f;
     private static final int UNATTENDED_WINDOWS = 200;
     private static final int BARREL_STACKS = 27;
-    /** The lamps of the hall as the kit builds them, as offsets from the floor. */
-    private static final List<BlockPos> LAMPS = List.of(
-            new BlockPos(-2, 3, -4),
-            new BlockPos(2, 3, -4),
-            new BlockPos(0, 4, -4),
-            new BlockPos(0, 4, 4),
-            new BlockPos(-4, 4, 0),
-            new BlockPos(4, 4, 0));
 
     /** Where the pilot stood before the hall was staged. */
     private record Home(ServerLevel level, Vec3 at, float yaw) {}
@@ -136,7 +127,7 @@ public class AwaySettlingScenario extends EvidenceScenario {
                         scene.floor().above(2),
                         scene.floor().above(ShellTuning.DEFAULT.openSpan() + 8),
                         Blocks.AIR.defaultBlockState());
-                for (BlockPos lamp : LAMPS) {
+                for (BlockPos lamp : OutpostScene.LAMPS) {
                     RoomCarver.carve(
                             one,
                             scene.floor().offset(lamp),
