@@ -70,8 +70,8 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * More server GameTests for limpets (#921), in {@link LimpetTest}'s rooms and through its helpers: a hand on foot and on a
- * suit, a blast and a hit, Peaceful, and what a parked, wrecked, reloaded or unreadable pod does.
+ * More server GameTests for limpets (#921), in {@link LimpetTest}'s rooms and through its helpers: a hand on foot and
+ * on a suit, a blast and a hit, Peaceful, and what a parked, wrecked, reloaded or unreadable pod does.
  */
 public class LimpetSuitTest {
     /** A person on foot has one off the hull with one blow; one in a seat cannot reach it. */

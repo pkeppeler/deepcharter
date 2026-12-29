@@ -124,8 +124,8 @@ public final class TestSites {
     }
 
     /**
-     * Names a test class that was split off {@code whole} and stages in its sites, as part of it: a carve from either is
-     * judged by the claims of {@code whole}, whose helpers both stage through.
+     * Names a test class that was split off {@code whole} and stages in its sites, as part of it: a carve from either
+     * is judged by the claims of {@code whole}, whose helpers both stage through.
      */
     static void partOf(String owner, String whole) {
         PARTS.put(owner, whole);

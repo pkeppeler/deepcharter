@@ -32,8 +32,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Undertow's hunt (#927), in {@link UndertowTest}'s halls and through its helpers: which pod it turns to when it has
- * hunted one in vain, and what it does with every pod out of its reach.
+ * The Undertow's hunt (#927), in {@link UndertowTest}'s halls and through its helpers: which pod it turns to when it
+ * has hunted one in vain, and what it does with every pod out of its reach.
  */
 public class UndertowHuntTest {
     /**
