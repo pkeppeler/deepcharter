@@ -36,7 +36,7 @@ final class GreatListenerRig {
     private static final int BLINK_TICKS = 6;
 
     private static final int LAST_TICKS = 24;
-    private static final float SHIVER = 2.5f * Mth.DEG_TO_RAD;
+    private static final float SHIVER = 8 * Mth.DEG_TO_RAD;
 
     private GreatListenerRig() {}
 
@@ -52,15 +52,17 @@ final class GreatListenerRig {
         }
         bones.ifPresent("crown", bone -> bone.setTranslateY(state.roof * PIXELS));
         // Under a sonar burst all of it shakes where it stands.
-        float shiverX = state.held ? SHIVER * Mth.sin(state.ageInTicks * 2.7f) : 0;
-        float shiverZ = state.held ? SHIVER * Mth.cos(state.ageInTicks * 3.1f) : 0;
+        float shiverX = state.held * SHIVER * Mth.sin(state.ageInTicks * 2.7f);
+        float shiverZ = state.held * SHIVER * Mth.cos(state.ageInTicks * 3.1f);
         bones.ifPresent("body", bone -> {
             bone.setTranslateY(state.up * PIXELS);
             bone.setRotation(shiverX, 0, shiverZ);
         });
         for (int ring = 0; ring < 4; ring++) {
             // One ring after another it breathes, as if it listened with them.
-            float breath = 0.03f * state.open * Mth.sin(state.ageInTicks * 0.06f - ring * 0.9f);
+            float breath = state.warns
+                    ? 0.2f * state.open * warning(state)
+                    : 0.03f * state.open * Mth.sin(state.ageInTicks * 0.06f - ring * 0.9f);
             spread(bones, "ring_" + ring, Mth.lerp(state.open, CLOSED, 1) + breath);
         }
         spread(bones, "crest", Mth.lerp(state.open, CLOSED, 1));
@@ -69,6 +71,12 @@ final class GreatListenerRig {
             leg(leg, "_" + i, new Vec3(0, hub + state.up, 0), bones);
             bones.ifPresent("foot_" + i, bone -> bone.setRotation(shiverZ, leg.facing(), shiverX));
         }
+    }
+
+    /** The beat of its warning, once a second: up fast, and down slowly. */
+    static float warning(GreatListenerRenderState state) {
+        float beat = Mth.frac(state.ageInTicks / 20f);
+        return beat < 0.15f ? beat / 0.15f : 1 - (beat - 0.15f) / 0.85f;
     }
 
     private static void spread(BoneSnapshots bones, String name, float wide) {

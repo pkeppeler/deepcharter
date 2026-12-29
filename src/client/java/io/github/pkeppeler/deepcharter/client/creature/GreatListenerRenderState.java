@@ -39,8 +39,10 @@ public class GreatListenerRenderState extends EntityRenderState {
     public float open;
     /** How bright its nerve is, from 0 to 1. */
     public float light;
-    /** Whether a sonar burst holds it. */
-    public boolean held;
+    /** How far a sonar burst has hold of it, from 0 to 1. */
+    public float held;
+    /** Whether it has woken and only warns. */
+    public boolean warns;
 
     public List<Leg> legs = List.of();
 }

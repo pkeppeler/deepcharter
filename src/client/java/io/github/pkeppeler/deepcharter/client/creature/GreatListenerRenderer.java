@@ -24,6 +24,8 @@ public final class GreatListenerRenderer
         extends GeoReplacedEntityRenderer<GreatListenerAnimatable, GreatListenerBody, GreatListenerRenderState> {
     /** As the small one's: it is of the crystal that lights the layer. */
     private static final int OWN_LIGHT = 13;
+    /** What is left of that while a sonar burst holds it, whatever the hall gives: nothing but its nodes shines. */
+    private static final int HELD_LIGHT = 4;
     /** Blocks from the middle that a claw or a knee gets at the most: a strike on the edge of what it hears. */
     private static final double REACH = 30;
     /** Blocks that it gets under the floor. */
@@ -33,14 +35,19 @@ public final class GreatListenerRenderer
 
     public GreatListenerRenderer(EntityRendererProvider.Context context) {
         super(context, checkedModel(context), new GreatListenerAnimatable());
-        withRenderLayer(new GreatListenerGlowLayer(
-                this,
-                GreatListenerAssets.nerve(),
-                state -> state.light * (0.8 + 0.2 * Mth.sin(state.ageInTicks * PULSE_TICKS))));
+        withRenderLayer(new GreatListenerGlowLayer(this, GreatListenerAssets.nerve(), GreatListenerRenderer::nerve));
         withRenderLayer(new GreatListenerGlowLayer(
                 this,
                 GreatListenerAssets.nodes(),
                 state -> state.legs.stream().anyMatch(leg -> leg.lid() > 0) ? 1 : 0));
+    }
+
+    /** How bright its nerve is: it beats slowly, and hard once a second while it warns. */
+    private static double nerve(GreatListenerRenderState state) {
+        return state.light
+                * (state.warns
+                        ? 0.15 + 0.85 * GreatListenerRig.warning(state)
+                        : 0.8 + 0.2 * Mth.sin(state.ageInTicks * PULSE_TICKS));
     }
 
     private static GreatListenerModel checkedModel(EntityRendererProvider.Context context) {
@@ -78,7 +85,8 @@ public final class GreatListenerRenderer
         state.up = (float) motion.up(partialTick);
         state.open = motion.open(partialTick);
         state.light = motion.light(partialTick);
-        state.held = pose.isHeld(now);
+        state.held = motion.held(partialTick);
+        state.warns = pose.phase() == GreatListenerPose.Phase.WARNS;
         List<GreatListenerRenderState.Leg> legs = new ArrayList<>();
         for (int i = 0; i < pose.legs().size(); i++) {
             GreatListenerPose.Leg leg = pose.legs().get(i);
@@ -113,7 +121,8 @@ public final class GreatListenerRenderer
 
     @Override
     protected int getBlockLightLevel(GreatListenerBody body, BlockPos pos) {
-        return Math.max(OWN_LIGHT, super.getBlockLightLevel(body, pos));
+        int light = Math.max(OWN_LIGHT, super.getBlockLightLevel(body, pos));
+        return Math.round(Mth.lerp(body.motion().held(1f), light, HELD_LIGHT));
     }
 
     /** All of its hall, from under the floor to where its cluster is once it has drawn up into the roof. */
