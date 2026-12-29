@@ -42,3 +42,29 @@ GitHub is sometimes slow to hand a job its actions or its checkout. A client sha
 - **Re-running the one job through the API.** It copies the run's other jobs without their annotations (#1094).
 - **A longer limit or more shards.** Every run would pay for it.
 - **A deadline inside each job of `ci.yml`**, as the client action has. It would take seconds from every shard for the message, and the cancelled log already says enough.
+
+## Amendment (2026-12-28, #2755): a third and last try
+
+In run 52399760192 GitHub stalled shard 65 twice, and the merge tool repeated all 78 shards for it.
+
+- **A job whose second try also stalled runs a third time**, in the same run, under the same name. `client-stalls-again` and `ci-stalls-again` run the first stalls job's steps over the second tries, so `judge` is the rule for every try. A second try that failed a test, crashed, hung or was too heavy makes the run red at once.
+- **Which log is the second try's.** It has the first one's name. `tools/ci_stalled.py` takes the listed job of that name that was not skipped and has the highest id, and asks again until there are two.
+- **The jobs of `ci.yml` too**, six of them beside `ci-stalls-again`. A red `build` is never repeated by a merge tool, so a second stall there cost the whole batch.
+- **The cap holds for each try** (`client-again-shards`, `ci-again-jobs`).
+- **There is no fourth try.** A third try that fails leaves the aggregate red, naming what stalled once and twice. The merge tools then do what they did before: they repeat the whole `Client tests` run once for a `[client-only]` failure, and stop on a red `build` or `tool-tests`.
+- A stall that lasts both tries costs about 30 s more for the decision and up to five minutes for the job; each job's own limit bounds a run's chain at fifteen.
+- **Our own downloads that give up** (`##[error]Network failure`, from `merge-main` or `tools/ci-gradle-actions.sh`) count as a job that never began, as the runner's "Failed to download action" does.
+
+## Amendment (2026-12-29, #2755): a checkout that is slow, not dead
+
+The first limit on a checkout, under 1000 bytes a second for 20 s (#2746), let the real case through. In run 52410973460 the lazy fetch of `client-gametest-shard 25`'s checkout took 236 s, was never slow enough to be given up, and ended green, so no second try ran. That fetch is 14.4 MB: a healthy one takes a few seconds, and that one averaged about 61,000 bytes a second (worked out from the size; the log has no rate).
+
+- **The speed limit is 200,000 bytes a second over 15 s**, for every transfer we set one on. In a clone from a cloud container the server began to send after 0.4 s and was done in 2 s.
+- **The first checkout also has `timeout-minutes: 1`.** Of 941 checkout steps in 11 recent runs all but 7 took 15 s or less, and those 7 took 62 to 297 s. The runner reports a step ended by the limit as failed, so the second checkout runs. `actions/checkout` removes a leftover `index.lock` itself.
+- **A step between them runs `pkill -KILL '^git'`.** The runner signals only the action's process, so its `git` can live on beside the second checkout.
+- **Our own fetches have a time limit for each try too** (`merge-main`, `tools/ci-gradle-actions.sh`).
+- **The second checkout has `timeout-minutes: 2`**, so it cannot eat the whole job.
+- **A job whose second checkout failed is stalled**, however fast it failed: two quick give-ups end at about 50 s, under `stalled-setup-seconds`. `tools/ci_stalled.py` knows the step by GitHub's default name for it, so a checkout step has no `name:`.
+- **The job's end is the last cancellation in the log.** A checkout ended by its limit writes one too.
+- **The `git ls-remote` of `ci.yml`'s `setup` and the fetch of `tools/record-merge-ref.sh`** have a time limit as well.
+- **The later tries are shown by a drill that stays** (`merging.md`): a real stall cannot be called up, and a commit that plants one would be red. Under the label `stall-drill`, the first two tries of shard 1 of each suite get a git proxy on a closed port in their checkouts.

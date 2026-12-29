@@ -122,7 +122,7 @@ check_ci_gate() {
   done
 
   # CI merges the PR head with origin/main fetched at run time and records that main sha in a `merged-main` notice
-  # annotation on its check run (.github/actions/merge-main; REST reads it, a job summary it cannot). The gate refuses
+  # annotation on its check run (tools/ci-merge-main.sh; REST reads it, a job summary it cannot). The gate refuses
   # unless every deciding run of a required job (and of each passing build-shard, build-checks, build-style, build-health and client-gametest-shard) merged exactly
   # the current origin/main: a time test cannot see that GitHub served a stale refs/pull/N/merge (#979). A run with
   # no record (one from before this check) is refused as stale. The merge is invisible to a path no job reads, so a

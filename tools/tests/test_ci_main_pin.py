@@ -5,6 +5,8 @@ import re
 import unittest
 from pathlib import Path
 
+from test_ci_checkout import job_steps
+
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github/workflows"
 
 # (workflow, job, the job that picks main)
@@ -32,7 +34,8 @@ def problems(text: str, job: str, picker: str) -> list[str]:
     if block is None:
         return [f"{job}: job not found"]
     found = []
-    if not re.search(rf"^\s+main-sha: \$\{{\{{ needs\.{picker}\.outputs\.main-sha \}}\}}\s*$", block, re.M):
+    steps = "".join(job_steps(text)[job])  # the merge step is written once per workflow and aliased
+    if not re.search(rf"^\s+MAIN_SHA: \$\{{\{{ needs\.{picker}\.outputs\.main-sha \}}\}}\s*$", steps, re.M):
         found.append(f"{job}: does not pass main-sha from needs.{picker}.outputs.main-sha")
     if not re.search(rf"^    needs:.*\b{picker}\b", block, re.M):
         found.append(f"{job}: does not need {picker}")
@@ -54,7 +57,7 @@ class MainPinTest(unittest.TestCase):
 
     def test_the_check_flags_removed_wiring(self):
         text = (WORKFLOWS / "ci.yml").read_text()
-        no_input = re.sub(r"^\s+main-sha: \$\{\{ needs\.setup.*\n", "", text, flags=re.M)
+        no_input = re.sub(r"^\s+MAIN_SHA: \$\{\{ needs\.setup.*\n", "", text, flags=re.M)
         no_needs = text.replace("    needs: [setup, plan, compile]\n", "    needs: [plan, compile]\n")
         self.assertEqual(
             ["build: does not pass main-sha from needs.setup.outputs.main-sha"], problems(no_input, "build", "setup")[:1]
