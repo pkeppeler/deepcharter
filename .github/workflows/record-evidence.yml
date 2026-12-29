@@ -50,14 +50,15 @@ jobs:
       base: ${{ steps.merge.outputs.base }}
       behind: ${{ steps.merge.outputs.behind }}
     steps:
-      # git never gives up a transfer that stands still by itself; under 1000 bytes a second for 20 s, it does (#2746).
+      # git never gives up a dead or slow transfer by itself; under 200,000 bytes a second for 15 s it does
+      # (#2746, #2755).
       # The workflow's own commit, which on the `record` label is the PR's merge commit and on a dispatch is the branch
       # dispatched on. Not the merge ref: while a PR conflicts with main that is an old version (#2490), which may predate
       # the script that says so.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env: &git-limit
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 20
+          GIT_HTTP_LOW_SPEED_LIMIT: 200000
+          GIT_HTTP_LOW_SPEED_TIME: 15
         with:
           persist-credentials: false
       - name: Pick the merge commit
@@ -75,7 +76,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # A dispatch takes the PR's merge ref, which can be older than the tool.
+      - run: |
+          [[ -f tools/ci-gradle-actions.sh ]] || { echo "::error::This merge ref has no tools/ci-gradle-actions.sh: merge main into the branch and record again"; exit 1; }
+          tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         # Reads the seed's entry, as ci.yml's compile job does (#2686).
         env:
           GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build

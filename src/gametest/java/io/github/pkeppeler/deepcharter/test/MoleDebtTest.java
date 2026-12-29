@@ -1073,7 +1073,6 @@ public class MoleDebtTest {
                             .copy();
                     saved.putInt("version", 4);
                     saved.remove("issued");
-                    saved.remove("writers");
 
                     HangarData old =
                             HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
