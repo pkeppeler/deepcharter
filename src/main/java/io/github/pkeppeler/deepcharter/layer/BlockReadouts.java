@@ -91,8 +91,8 @@ public final class BlockReadouts {
     }
 
     /**
-     * The readout for what a crosshair hit: what stands before it, if anything does; empty for a miss or an entity, and otherwise the readout of the one block hit. The hit's
-     * position is the only one read.
+     * The readout for what a crosshair hit: what stands before it, if anything does; empty for a miss or an entity, and
+     * otherwise the readout of the one block hit. The hit's position is the only one read.
      */
     public Optional<Readout> resolve(Level level, HitResult hit, Player viewer) {
         for (Before provider : before) {

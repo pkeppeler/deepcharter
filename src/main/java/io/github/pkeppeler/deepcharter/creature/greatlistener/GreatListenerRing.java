@@ -82,7 +82,9 @@ public final class GreatListenerRing {
         return new Vec3(at.x + off * Math.sin(turn), y, at.z + off * Math.cos(turn));
     }
 
-    /** The height of the ground at ({@code x}, {@code z}) nearest to that of {@code at}, NaN with none {@code within}. */
+    /**
+     * The height of the ground at ({@code x}, {@code z}) nearest to that of {@code at}, NaN with none {@code within}.
+     */
     private static double ground(BlockGetter level, Vec3 at, double x, double z, double within) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         double found = Double.NaN;

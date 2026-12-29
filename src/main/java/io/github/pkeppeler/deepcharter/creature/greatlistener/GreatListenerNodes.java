@@ -12,7 +12,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Which of the Great Listener's nodes (#929) somebody looks at: for a charge in the hand, and for the readout's name. */
+/**
+ * Which of the Great Listener's nodes (#929) somebody looks at: for a charge in the hand, and for the readout's name.
+ */
 final class GreatListenerNodes {
     private static final Component NAME = Component.translatable("readout.deepcharter.listener_node");
     /** Blocks from a foot within which its body is looked for. */
@@ -25,7 +27,9 @@ final class GreatListenerNodes {
                 (level, viewer) -> isBefore(level, viewer) ? Optional.of(NAME) : Optional.empty());
     }
 
-    /** The place in {@code nodes} of the one {@code player} looks at within reach, with no block before it; -1 for none. */
+    /**
+     * The place in {@code nodes} of the one {@code player} looks at within reach, with no block before it; -1 for none.
+     */
     static int aimed(Player player, List<Vec3> nodes) {
         double half = GreatListenerTuning.DEFAULT.legs().nodeSize() / 2;
         Vec3 eye = player.getEyePosition();
@@ -49,7 +53,9 @@ final class GreatListenerNodes {
         return found;
     }
 
-    /** Whether a charge in the hand of {@code player} would go to a node now: one whose foot stands there, open or shut. */
+    /**
+     * Whether a charge in the hand of {@code player} would go to a node now: one whose foot stands there, open or shut.
+     */
     private static boolean isBefore(Level level, Player player) {
         if (!BossCrew.fights(player)) {
             return false;

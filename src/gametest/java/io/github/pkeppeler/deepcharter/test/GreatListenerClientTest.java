@@ -165,38 +165,44 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                 () -> server.computeOnServer(running -> "open: " + nodes(running, lair)));
     }
 
-    /** What is drawn on the ground before a strike: a ring as wide as it hits, and one in it, with no particles at all. */
+    /**
+     * What is drawn on the ground before a strike: a ring as wide as it hits, and one in it, with no particles at all.
+     */
     private static void aRingIsDrawnWhereItStrikes(ClientGameTestContext context) {
         ParticleStatus was = context.computeOnClient(client -> {
             ParticleStatus set = client.options.particles().get();
             client.options.particles().set(ParticleStatus.MINIMAL);
             return set;
         });
+        double radius = GreatListenerRing.radius();
         ClientWait.until(
-                context, "two rings on the ground", client -> rings(client).size() == 2);
+                context,
+                "a ring on the ground as wide as it hits, and one in it that closes",
+                client -> {
+                    double[] wide = wide(client);
+                    return wide.length == 2 && Math.abs(wide[0] - radius) < 0.001 && wide[1] < radius - 0.5;
+                },
+                client -> Arrays.toString(wide(client)));
         context.runOnClient(client -> {
-            Vec3 at = body(client).motion().pose().legs().stream()
-                    .flatMap(leg -> leg.strike().stream())
-                    .max(Comparator.comparingLong(GreatListenerPose.Strike::falls))
-                    .orElseThrow()
-                    .at();
-            double[] wide = rings(client).stream()
-                    .mapToDouble(ring -> ring.pieces().stream()
-                            .mapToDouble(piece -> piece.b().subtract(at).horizontalDistance())
-                            .max()
-                            .orElseThrow())
-                    .toArray();
-            double radius = GreatListenerRing.radius();
-            ClientChecks.require(
-                    Math.abs(wide[0] - radius) < 0.001 && wide[1] < radius,
-                    "a ring of " + radius + " and one in it, not " + Arrays.toString(wide));
             client.options.particles().set(was);
         });
     }
 
-    private static List<GreatListenerRings.Laid> rings(Minecraft client) {
+    /** How far each of the rings on the ground reaches from the place it lies round. */
+    private static double[] wide(Minecraft client) {
         ClientLevel level = Objects.requireNonNull(client.level, "in a world");
-        return GreatListenerRings.rings(level, body(client), (double) level.getGameTime());
+        GreatListenerBody body = body(client);
+        Vec3 at = body.motion().pose().legs().stream()
+                .flatMap(leg -> leg.strike().stream())
+                .max(Comparator.comparingLong(GreatListenerPose.Strike::falls))
+                .map(GreatListenerPose.Strike::at)
+                .orElse(Vec3.ZERO);
+        return GreatListenerRings.rings(level, body, (double) level.getGameTime()).stream()
+                .mapToDouble(ring -> ring.pieces().stream()
+                        .mapToDouble(piece -> piece.b().subtract(at).horizontalDistance())
+                        .max()
+                        .orElseThrow())
+                .toArray();
     }
 
     /** With the mouse, as a player does it: the charge goes on the node, and leaves the hand. */
