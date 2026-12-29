@@ -47,7 +47,7 @@ jobs:
     needs: compile
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # A job that fails (a download) does not fail the run: what it did not settle runs again, and `report` judges the run.
+    # A failed job (a download) does not fail the run: what it did not settle runs again, and `report` judges it.
     continue-on-error: true
     strategy:
       fail-fast: false
