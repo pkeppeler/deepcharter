@@ -58,7 +58,7 @@ public final class PodEvents {
                 }
             });
 
-    /** A beat of layer 7 has met the pod's drill in bone (#2813): it jarred the hull, or the pilot let go. Server only. */
+    /** A beat of layer 7 met the pod's drill in bone (#2813): it jarred the hull, or the pilot let go. Server only. */
     public static final Event<BeatMet> BEAT_MET =
             EventFactory.createArrayBacked(BeatMet.class, listeners -> (pod, jarred) -> {
                 for (BeatMet listener : listeners) {
