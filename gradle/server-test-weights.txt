@@ -38,7 +38,7 @@ BlockReadoutsTest 1
 BoltDriverPacingTest 17
 BoltDriverTest 48
 BoreBotTest 1
-BossRecordsTest 1 # measured in batches #2803
+BossRecordsTest 1 # measured in batches #2803 #2806
 BreachCrossingTest 12
 BreachCrustMoversTest 24
 BreachWaterTest 68
@@ -136,11 +136,11 @@ GateBreakerTest 1
 GiantFungusTest 2
 GrainedCrustDecoyTest 11
 GrainedCrustTest 39
-GreatListenerBodyTest 12 # measured in batches #2803
-GreatListenerCallTest 1 # measured in batches #2803
-GreatListenerCrewTest 30 # measured in batches #2803
-GreatListenerFightTest 81 # measured in batches #2803
-GreatListenerLairTest 59 # measured in batches #2803
+GreatListenerBodyTest 11 # measured in batches #2803 #2806
+GreatListenerCallTest 1 # measured in batches #2803 #2806
+GreatListenerCrewTest 55 # measured in batches #2803 #2806
+GreatListenerFightTest 71 # measured in batches #2803 #2806
+GreatListenerLairTest 54 # measured in batches #2803 #2806
 HandBreakTest 30
 HandChargeTest 27
 HandDepthTest 14
@@ -148,7 +148,7 @@ HandbookChaptersOneToFiveTest 2
 HandbookChaptersSixToNineTest 2
 HandbookCoreTest 1
 HandbookFirstStepsTest 1
-HandbookPartsTest 1 # measured in batches #2803
+HandbookPartsTest 1 # measured in batches #2803 #2806
 HandbookRevisionTest 1
 HangarForeignWreckTest 1
 HangarHatchTest 2
@@ -188,7 +188,7 @@ LayerTerrainTest 24
 LeftoverGuardTest 2
 LightSyncRingHoldTest 20
 LightSyncSafetyNetTest 38
-LightTowerCrewTest 75 # measured in batches #2803
+LightTowerCrewTest 89 # measured in batches #2803 #2806
 LightTowerTest 104
 LightWatchReportTest 8
 LimpetTest 96
@@ -395,7 +395,7 @@ TowChainTest 3
 TowJobTest 35
 TowOutOfSightTest 10
 TowRescueHintTest 15
-TowTightBoreTest 93 # measured in batches #2803
+TowTightBoreTest 83 # measured in batches #2803 #2806
 TowingTest 40
 TownBayGuardTest 7
 TownPowerTest 4
