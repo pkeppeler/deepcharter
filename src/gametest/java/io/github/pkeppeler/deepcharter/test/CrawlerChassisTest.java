@@ -189,7 +189,7 @@ public class CrawlerChassisTest {
                 .thenSucceed();
     }
 
-    /** A Crawler that a crew finds restores for $200,000, from the account and never on debt. */
+    /** A Crawler that a crew finds restores for $200,000, from the account and never on debt, and a second one never. */
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
     public void restoringACrawlerTakesTheMoney(GameTestHelper helper) {
         FoundingMoleHangarTest.inTheHangar(
@@ -222,6 +222,14 @@ public class CrawlerChassisTest {
                             "it is whole and all the money is gone: balance %s",
                             FoundingMoleHangarTest.balance(helper, owner));
                     wreck.discard();
+                    PodEntity another = helper.spawn(PodRegistry.CRAWLER, new Vec3(6, 2, 6));
+                    another.damageHull(another.maxHull());
+                    FoundingMoleHangarTest.deposit(helper, owner, PRICE);
+                    expectRefused(
+                            helper,
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "restoring a second Crawler");
+                    another.discard();
                     FoundingMoleHangarTest.clearFloor(helper);
                     helper.succeed();
                 }));

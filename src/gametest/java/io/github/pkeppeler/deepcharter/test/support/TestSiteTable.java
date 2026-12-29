@@ -50,6 +50,7 @@ final class TestSiteTable {
         // Convoy Nine and the node under its head: a line of layer 4 up to about 200 blocks long from a head up
         // to 192 out.
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
+        claim("CrawlerWreckTest", 6, -208, 207, -208, 207);
         exempt("HaulerChassisTest", "only in the test structure");
         exempt("CrawlerChassisTest", "only in the test structure");
         // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.

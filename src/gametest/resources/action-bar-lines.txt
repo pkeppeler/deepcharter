@@ -371,6 +371,7 @@ deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
 deepcharter.hangar.refusal.catalyst_with_crewmate  WWWWWWWWWWWWWWWW | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.badger_had
+deepcharter.hangar.refusal.crawler_had
 deepcharter.hangar.refusal.hauler_had
 deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermium
 deepcharter.hangar.refusal.missing_catalyst.badger_shrine  1 | @item.deepcharter.fermium
@@ -504,6 +505,9 @@ message.deepcharter.lymphium.*
 
 # The Badger's shrine (#2551)
 message.deepcharter.shrine.built_on
+
+# Roz's Crawler at Checkpoint (#713)
+message.deepcharter.checkpoint.built_on
 
 # Pads (#2208)
 message.deepcharter.pad.*

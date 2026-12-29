@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
@@ -150,7 +151,7 @@ sealed interface Buy {
     }
 
     /** The layer Roz's Crawler lies in, at Checkpoint (#713). */
-    int CRAWLER_LAYER = 6;
+    int CRAWLER_LAYER = Checkpoint.LAYER;
 
     record Restore(Chassis chassis) implements Buy {
         @Override
@@ -165,7 +166,7 @@ sealed interface Buy {
 
         /**
          * Where its wreck lies (SPEC section 7): in the last layer the chassis before it is built for, and the
-         * Crawler's in layer 6, whether that is built yet or not (#713).
+         * Crawler's at Checkpoint (#713).
          */
         @Override
         public int fromLayer() {

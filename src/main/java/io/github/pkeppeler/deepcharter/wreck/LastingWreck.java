@@ -34,8 +34,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The one place in a world where a chassis is found, which always has a wreck for a charter that has not had its own
- * (ADR 0279): the Hauler at the head of Convoy Nine ({@link ConvoyWreck}) and the Badger on its shrine ({@link
- * ShrineWreck}). When someone of such a charter comes near and no wreck that belongs to the place lies anywhere, one is
+ * (ADR 0279): the Hauler at the head of Convoy Nine ({@link ConvoyWreck}), the Badger on its shrine ({@link
+ * ShrineWreck}) and the Crawler at Checkpoint ({@link CrawlerWreck}). When someone of such a charter comes near and no wreck that belongs to the place lies anywhere, one is
  * set there, an unowned wreck that any charter may tow home and restore (ADR 0027). So the crew that comes second is
  * never locked out, and neither is one whose find fell into the void or was lost in a crash before it was restored. A
  * charter has had its own once one is registered to it; from then on a loss is priced by its depth (ADR 0250).
@@ -337,6 +337,7 @@ abstract class LastingWreck {
             return;
         }
         // action-bar: message.deepcharter.convoy.built_on message.deepcharter.shrine.built_on
+        // action-bar: message.deepcharter.checkpoint.built_on
         there.forEach(player -> player.sendOverlayMessage(Component.translatable(builtOn)));
     }
 

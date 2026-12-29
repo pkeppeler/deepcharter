@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.waypoint.SharedWaypoints;
 import io.github.pkeppeler.deepcharter.wreck.ConvoyData;
+import io.github.pkeppeler.deepcharter.wreck.CrawlerData;
 import io.github.pkeppeler.deepcharter.wreck.ProspectorTrailData;
 import io.github.pkeppeler.deepcharter.wreck.ShrineData;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
@@ -96,6 +97,7 @@ public final class WorldDataGuard implements ModInitializer {
             WreckSightings.TYPE,
             ConvoyData.TYPE,
             ShrineData.TYPE,
+            CrawlerData.TYPE,
             ProspectorTrailData.TYPE,
             FindSetData.TYPE,
             SalvageLotsData.TYPE,

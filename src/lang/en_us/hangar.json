@@ -57,6 +57,7 @@
   "deepcharter.hangar.refusal.job_taken": "Your charter has the job: the wreck is down the railed shaft",
   "deepcharter.hangar.refusal.catalyst_with_crewmate": "%s carries the %s: they must press",
   "deepcharter.hangar.refusal.badger_had": "You've had your Badger: get a lost one back by WRITE OFF",
+  "deepcharter.hangar.refusal.crawler_had": "You've had your Crawler: get a lost one back by WRITE OFF",
   "deepcharter.hangar.refusal.hauler_had": "You've had your Hauler: get a lost one back by WRITE OFF",
   "deepcharter.hangar.refusal.missing_catalyst.badger_shrine": "Need %s %s from her shrine or the repair station",
   "deepcharter.hangar.refusal.missing_catalyst.badger": "Need %s %s from layer 3's rock or the repair station",
