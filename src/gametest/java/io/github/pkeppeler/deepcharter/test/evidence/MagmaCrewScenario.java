@@ -18,8 +18,7 @@ import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Set;
@@ -85,9 +84,9 @@ public class MagmaCrewScenario extends EvidenceScenario {
             for (ComponentTrack track : List.of(ComponentTrack.DRILL, ComponentTrack.RADIATOR, ComponentTrack.HULL)) {
                 ScannerPods.fit(world, player, hauler, track, 4);
             }
-            // Each layer's transmission would cover the stills.
-            TransmissionCatalog.all()
-                    .forEach(sent -> TransmissionData.get(world).fire(RefusalScene.charter(world), sent));
+            // The messages of the layers above are past for a crew this deep, and would cover the stills.
+            TransmissionTriggers.passTo(
+                    world, RefusalScene.charter(world), LAYER, Zones.count(LAYER) - 1, true, List.of());
             return at;
         });
         // tick-wait: the notes of the steps done just now leave the screen

@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -35,7 +36,6 @@ import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import java.util.ArrayList;
@@ -100,21 +100,17 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
      * fails the test.
      */
     private static final Set<Allowed> NO_ROOM_FOR = Stream.of(
-                    allowed(ON_FOOT, 320, "t01", "status rows"),
-                    allowed(ON_FOOT, 320, "t01_lit", "status rows"),
                     allowed(ON_FOOT, 320, "t01_road", "status rows"),
                     allowed(ON_FOOT, 320, "t01_road_lit", "status rows"),
-                    allowed(ON_FOOT, 320, "t08", "status rows"),
                     allowed(ON_FOOT, 320, "t09", "status rows"),
                     allowed(ON_FOOT, 320, "t11", "status rows"),
-                    allowed(ON_FOOT, 320, "t15", "status rows"),
-                    allowed(ON_FOOT, 320, "t17", "status rows", "hotbar"),
-                    allowed(ON_FOOT, 320, "t18", "status rows"),
-                    allowed(IN_POD, 320, "t09", "hotbar"),
-                    allowed(IN_POD, 320, "t11", "hotbar"),
-                    allowed(IN_POD, 320, "t17", "hotbar", "cockpit scanner window", "cockpit scanner bezel"),
-                    allowed(IN_POD, 320, "t18", "hotbar"),
-                    allowed(ON_FOOT, 427, "t17", "status rows"))
+                    allowed(ON_FOOT, 320, "t17", "status rows"),
+                    // Joy's last recording is the longest text of the script.
+                    allowed(ON_FOOT, 320, "t33", "status rows", "hotbar"),
+                    allowed(IN_POD, 320, "t17", "hotbar"),
+                    allowed(IN_POD, 320, "t33", "hotbar"),
+                    allowed(ON_FOOT, 427, "t17", "status rows"),
+                    allowed(ON_FOOT, 427, "t33", "status rows"))
             .flatMap(each -> each)
             .collect(Collectors.toUnmodifiableSet());
 
@@ -220,7 +216,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                     .filter(allowance -> !used.contains(allowance))
                     .forEach(allowance -> bodyProblems.add("nothing needs any more: " + allowance));
             require(bodyProblems.isEmpty(), "The transmission panel covers the HUD: " + bodyProblems);
-            context.runOnClient(client -> TransmissionOverlay.enqueue(new TransmissionPayload(
+            context.runOnClient(client -> TransmissionOverlay.enqueue(Payloads.transmission(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director")));
             ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
             awaitFrame(context);
@@ -468,7 +464,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                                 .map(transmission -> new Body(
                                         transmission.id().getPath(),
                                         () -> TransmissionOverlay.enqueue(
-                                                new TransmissionPayload(transmission.id(), charter, director, FILED)))),
+                                                Payloads.transmission(transmission.id(), charter, director, FILED)))),
                         Arrays.stream(RadioLine.values())
                                 .map(line -> new Body(
                                         "radio " + line.getSerializedName(), () -> TransmissionOverlay.radio(line))))

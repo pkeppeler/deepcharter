@@ -294,6 +294,50 @@ public class FuseBoxTest {
         helper.succeed();
     }
 
+    /** A crew caught up (#2752) while a member is at a fuse box: what lies above is filed, the box's zone waits. */
+    @GameTest
+    public void theCatchUpWaitsBehindAHeldDepth(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int top = TestLayers.zoneSpan(CampaignBands.ofLayer(1), 2).high();
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer mock = MockPlayers.join(helper, "fuse-caught");
+        mock.teleportTo(level, new Vec3(10040, top, Z), 0, 0);
+        WorldData.swap(server)
+                .with(CharterData.TYPE, new CharterData())
+                .with(TransmissionData.TYPE, new TransmissionData())
+                .with(BuildingPower.TYPE, new BuildingPower())
+                .with(FuseFinds.TYPE, new FuseFinds())
+                .run(() -> {
+                    expect(
+                            helper,
+                            Charters.found(server, mock.player().getUUID(), "Caught")
+                                    .isEmpty(),
+                            "founding");
+                    CharterId charter = Charters.charterOfOrThrow(
+                                    server, mock.player().getUUID())
+                            .orElseThrow()
+                            .id();
+                    Charters.recordDeepestPoint(server, charter, 2000);
+                    TransmissionTriggers.pollZones(server);
+                    List<Identifier> fired =
+                            TransmissionData.get(server).progress(charter).fired();
+                    expect(
+                            helper,
+                            fired.contains(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t09")),
+                            "what lies above the box's zone is caught up: %s",
+                            fired);
+                    for (String waiting : new String[] {"t10", "t11", "t33"}) {
+                        expect(
+                                helper,
+                                !fired.contains(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, waiting)),
+                                "%s waits behind the held depth: %s",
+                                waiting,
+                                fired);
+                    }
+                });
+        helper.succeed();
+    }
+
     /** A box in the slab a down bore cuts costs no tick and no second pass: the fuse is taken and every cell is air. */
     @GameTest(maxTicks = MAX_TICKS, environment = "deepcharter-test:fuse_box_down")
     public void aBoxInADownSlabIsBoredInOnePassLikeRock(GameTestHelper helper) {

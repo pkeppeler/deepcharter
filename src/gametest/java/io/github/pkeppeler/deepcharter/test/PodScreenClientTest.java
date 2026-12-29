@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
@@ -131,7 +132,9 @@ public class PodScreenClientTest implements FabricClientGameTest {
                     "the pilot out of the pod",
                     client -> ClientSession.player(client).getVehicle() == null);
             int badger = FittedPods.stage(context, singleplayer, PodRegistry.BADGER);
-            scrollsToEveryPart(context, singleplayer, FittedPods.openScreen(context, singleplayer, badger), badger);
+            PodScreen badgerScreen = FittedPods.openScreen(context, singleplayer, badger);
+            scrollsToEveryPart(context, singleplayer, badgerScreen, badger);
+            theFramedArrowSaysWhy(context, singleplayer, badgerScreen, badger);
             PodScreenLayoutClientTest.close(context);
         }
     }
@@ -317,6 +320,96 @@ public class PodScreenClientTest implements FabricClientGameTest {
                 context,
                 "the part out of the pack",
                 client -> ClientSession.player(client).getInventory().countItem(part) == 0);
+    }
+
+    /**
+     * #2770: the pointer on a framed arrow of the bar names each part out of view on that side that does not work, a
+     * line or more each in the order of their places, with the fault as its own slot says it; the narrator says the
+     * same. An arrow with no frame says nothing. A Badger hides one row, at the foot or at the top.
+     */
+    private static void theFramedArrowSaysWhy(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, int id) {
+        ComponentTrack last = ComponentTrack.MAP_XRAY;
+        List<ComponentTrack> faulty = List.of(ComponentTrack.DRILL, ComponentTrack.HULL, last);
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = PodScreenLayoutClientTest.pod(
+                    server.getPlayerList().getPlayers().getFirst(), id);
+            // Another charter's parts, which work for no one else.
+            for (ComponentTrack track : faulty) {
+                PodComponents.install(pod, ComponentItems.mint(server, track, 1, CharterId.random()));
+            }
+        });
+        ClientWait.until(
+                context,
+                "the parts of another charter, void on the screen",
+                client -> faulty.stream()
+                        .allMatch(track -> screen.getMenu()
+                                .condition(track)
+                                .filter(PodMenu.Condition.VOID::equals)
+                                .isPresent()));
+        upTheBar(context, screen);
+        String fault = context.computeOnClient(client ->
+                spaceless(screen.getMenu().conditionLines(last).getFirst().getString()));
+        List<String> names = context.computeOnClient(client -> faulty.stream()
+                .map(track -> spaceless(screen.getMenu()
+                        .partSlot(track)
+                        .getItem()
+                        .getHoverName()
+                        .getString()))
+                .toList());
+        String drill = names.get(0);
+        String hull = names.get(1);
+        String xray = names.get(2);
+
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        hoverArrow(context, screen, false);
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        String below = hoverArrow(context, screen, false);
+        require(
+                below.contains(xray + fault) && !below.contains(drill),
+                "the framed arrow down names the x-ray and '" + fault + "' alone, drew " + below);
+        String unframed = hoverArrow(context, screen, true);
+        require(!unframed.contains(xray), "the arrow up has no frame and says nothing, drew " + unframed);
+        String narrated = context.computeOnClient(
+                client -> spaceless(screen.getNarrationMessage().getString()));
+        require(
+                narrated.contains(xray) && narrated.contains(fault),
+                "the narrator says which part out of view is faulty and why, says " + narrated);
+
+        hoverArrow(context, screen, false);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+        ClientWait.until(
+                context,
+                "the first row out of view",
+                client -> !screen.shows(screen.getMenu().partSlot(ComponentTrack.DRILL)));
+        String above = hoverArrow(context, screen, true);
+        int drillAt = above.indexOf(drill + fault);
+        require(
+                drillAt >= 0 && above.indexOf(hull + fault) > drillAt,
+                "the framed arrow up names the drill, then the hull, each with '" + fault + "', drew " + above);
+        upTheBar(context, screen);
+    }
+
+    private static String spaceless(String text) {
+        return text.replace(" ", "");
+    }
+
+    /** What is drawn with the pointer on the bar's arrow toward the rows above or below. */
+    private static String hoverArrow(ClientGameTestContext context, PodScreen screen, boolean above) {
+        int[] arrow = context.computeOnClient(client -> screen.scrollBar()
+                .map(bar -> new int[] {
+                    (bar.left() + bar.right()) / 2,
+                    above ? (bar.top() + bar.trackTop()) / 2 : (bar.trackBottom() + bar.bottom()) / 2
+                })
+                .orElseThrow(() -> new AssertionError("the rows of parts should have a bar")));
+        ClientCursor.moveTo(context, arrow[0], arrow[1]);
+        context.waitTicks(2);
+        context.takeScreenshot("pod-screen-arrow-" + (above ? "up-" : "down-")
+                + context.computeOnClient(client -> client.getWindow().getGuiScaledWidth()));
+        return context.computeOnClient(client -> spaceless(
+                DrawnText.atCursor(screen).stream().map(DrawnText.Drawn::text).collect(Collectors.joining(" "))));
     }
 
     /**

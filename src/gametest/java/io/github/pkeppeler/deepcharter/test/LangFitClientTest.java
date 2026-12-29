@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
@@ -20,6 +21,8 @@ import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,6 +31,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -97,6 +101,9 @@ public class LangFitClientTest implements FabricClientGameTest {
     /** A panel: how a line is measured in it, and what to do when one does not fit. */
     private record Panel(Measure measure, String fix) {}
 
+    /** What makes a key the text of a later revision of a line: it is drawn where its base key is. */
+    private static final Pattern REVISION_SUFFIX = Pattern.compile("\\.rev\\d+$");
+
     /** How much of a line a failure quotes. */
     private static final int QUOTED = 100;
 
@@ -117,6 +124,9 @@ public class LangFitClientTest implements FabricClientGameTest {
         panels.put(
                 "margin_note",
                 new Panel((room, key) -> room.handbook().marginFit(Component.translatable(key)), SHORTEN));
+        panels.put(
+                "revision_notice",
+                new Panel((room, key) -> room.handbook().revisionNoticeFit(Component.translatable(key)), SHORTEN));
         panels.put(
                 "quest_step",
                 new Panel(
@@ -143,6 +153,7 @@ public class LangFitClientTest implements FabricClientGameTest {
                         SHORTEN));
         panels.put("catalogue_name", new Panel(LangFitClientTest::catalogueName, SHORTEN));
         panels.put("upgrade_track", new Panel(LangFitClientTest::upgradeTrack, SHORTEN));
+        panels.put("log_row", new Panel(LangFitClientTest::logRow, SHORTEN));
         return panels;
     }
 
@@ -289,7 +300,8 @@ public class LangFitClientTest implements FabricClientGameTest {
         for (String glob : family.globs()) {
             Pattern pattern = globPattern(glob);
             List<String> matched = lang.keySet().stream()
-                    .filter(key -> pattern.matcher(key).matches())
+                    .filter(key -> pattern.matcher(REVISION_SUFFIX.matcher(key).replaceFirst(""))
+                            .matches())
                     .sorted()
                     .toList();
             if (matched.isEmpty()) {
@@ -315,6 +327,18 @@ public class LangFitClientTest implements FabricClientGameTest {
             }
         }
         return Pattern.compile(regex.toString());
+    }
+
+    /** The widest row of the comms log whose sender's short name {@code key} is: the place comes first in it. */
+    private static TextFit logRow(Room room, String key) {
+        TransmissionLogScreen screen =
+                new TransmissionLogScreen(new TransmissionLogPayload(List.of(), "", "", 0, List.of()));
+        screen.init(room.size().width(), room.size().height());
+        return TransmissionCatalog.all().stream()
+                .filter(transmission -> transmission.shortSenderKey().equals(key))
+                .map(screen::rowFit)
+                .max(Comparator.comparingInt(TextFit::over))
+                .orElseThrow(() -> new Unmeasurable("the short name of no sender the catalog has"));
     }
 
     /** The Notes row of the Note whose title {@code key} is, with that Note's own label. */

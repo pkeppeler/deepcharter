@@ -6,12 +6,15 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
+import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
@@ -33,6 +36,8 @@ public final class TransmissionLogScreen extends CrtScreen {
     private static final int BUTTON_HEIGHT = 16;
     /** At most this many rows of the list are shown, so the chosen text keeps most of the screen. */
     private static final int MAX_ROWS = 5;
+    /** The lines of the chosen text that stay in view under a header of two lines, on any screen. */
+    private static final int MIN_TEXT_ROWS = 5;
 
     private final TransmissionLogPayload log;
     private final List<Transmission> entries;
@@ -82,8 +87,30 @@ public final class TransmissionLogScreen extends CrtScreen {
     }
 
     private List<String> linesOf(Transmission transmission) {
+        List<String> lines = new ArrayList<>(textLines(transmission));
+        TransmissionOverlay.bonusLine(transmission, 0)
+                .ifPresent(bonus -> lines.addAll(CrtText.wrap(font, bonus, contentWidth(MARGIN))));
+        return lines;
+    }
+
+    private List<String> textLines(Transmission transmission) {
         String text = TransmissionOverlay.body(log.entry(transmission.id()));
         return CrtText.wrap(font, text, contentWidth(MARGIN));
+    }
+
+    /** What the row of {@code transmission} says: its number, when it came, and from whom. */
+    private static String rowLabel(int number, Transmission transmission) {
+        return String.format(Locale.ROOT, "%02d  %s · ", number, when(transmission))
+                + Component.translatable(transmission.shortSenderKey()).getString();
+    }
+
+    /** How the row of {@code transmission} fits its button on this screen, once laid out, with a scroll bar beside. */
+    // test-seam: the lang-fit test measures each row the way this screen lays it out
+    // lang-fit: log_row
+    public TextFit rowFit(Transmission transmission) {
+        int width = contentWidth(MARGIN) - CrtTuning.current().scrollBarWidth() - ROW_GAP;
+        String label = rowLabel(0, transmission);
+        return new TextFit(CrtText.width(font, label) - (width - 2 * ROW_GAP), "a row " + width + " px wide");
     }
 
     private int rowCount() {
@@ -91,7 +118,10 @@ public final class TransmissionLogScreen extends CrtScreen {
     }
 
     private int visibleRows() {
-        return Mth.clamp(entries.size(), 1, MAX_ROWS);
+        // What the text's rows, the two header lines, the when line and the buttons leave: fewer on a low screen.
+        int lowestListBottom = buttonY() - GAP - font.lineHeight - (MIN_TEXT_ROWS - 1) * step() - 3 * step() - GAP;
+        int room = Math.floorDiv(lowestListBottom - listTop(), ROW_HEIGHT + ROW_GAP);
+        return Mth.clamp(Math.min(entries.size(), room), 1, MAX_ROWS);
     }
 
     private int listTop() {
@@ -110,13 +140,21 @@ public final class TransmissionLogScreen extends CrtScreen {
         return font.lineHeight + CrtTuning.current().lineSpacing();
     }
 
-    /** The y the text's first line is drawn at, under the header line and the when line. */
+    /** The header of the chosen transmission, wrapped: an echo (#2752) is a line of its own. */
+    private List<String> headerLines() {
+        return chosen().map(transmission ->
+                        CrtText.wrap(font, TransmissionOverlay.header(transmission), contentWidth(MARGIN)))
+                .orElse(List.of());
+    }
+
+    /** The y the text's first line is drawn at, under the header's lines and the when line. */
     private int textTop() {
-        return listBottom() + GAP + 2 * step();
+        return listBottom() + GAP + (Math.max(1, headerLines().size()) + 1) * step();
     }
 
     /** How many lines of the text fit between its top and the buttons, at least one. */
-    private int textRows() {
+    // test-seam: the client test checks that the low screen keeps its rows of text, which a picture alone would show
+    public int textRows() {
         // The last line needs only the font's height, not a whole step.
         return Math.max(1, (buttonY() - GAP - textTop() - font.lineHeight) / step() + 1);
     }
@@ -151,7 +189,7 @@ public final class TransmissionLogScreen extends CrtScreen {
         for (int i = first; i < first + shownRows; i++) {
             int index = i;
             Transmission transmission = entries.get(i);
-            String label = String.format(Locale.ROOT, "%02d  %s", i + 1, when(transmission));
+            String label = rowLabel(i + 1, transmission);
             CrtButton row = new CrtButton(
                             contentLeft(MARGIN),
                             listTop() + (i - first) * (ROW_HEIGHT + ROW_GAP),
@@ -209,20 +247,24 @@ public final class TransmissionLogScreen extends CrtScreen {
         } else {
             Transmission transmission = shown.get();
             int y = listBottom() + GAP;
-            CrtDraw.glowText(
-                    graphics,
-                    font,
-                    TransmissionOverlay.header(transmission),
-                    left,
-                    y,
-                    TransmissionOverlay.headerColor(transmission.framing()));
-            CrtDraw.glowText(graphics, font, when(transmission), left, y + step(), tuning.phosphorColor());
+            for (String line : headerLines()) {
+                CrtDraw.glowText(
+                        graphics, font, line, left, y, TransmissionOverlay.headerColor(transmission.framing()));
+                y += step();
+            }
+            CrtDraw.glowText(graphics, font, when(transmission), left, y, tuning.phosphorColor());
             List<String> lines = chosenLines();
             int rows = textRows();
             textLine = Mth.clamp(textLine, 0, Math.max(0, lines.size() - rows));
             int lineY = textTop();
+            // A song is slanted, all but its closing line.
+            int slanted = transmission.italic() ? textLines(transmission).size() - 1 : 0;
             for (int i = textLine; i < Math.min(lines.size(), textLine + rows); i++) {
-                CrtDraw.glowText(graphics, font, lines.get(i), left, lineY, tuning.phosphorColor());
+                Component line = CrtText.of(lines.get(i));
+                if (i < slanted) {
+                    line = line.copy().withStyle(ChatFormatting.ITALIC);
+                }
+                CrtDraw.glowText(graphics, font, line, left, lineY, tuning.phosphorColor());
                 lineY += step();
             }
             if (lines.size() > rows) {
@@ -238,7 +280,7 @@ public final class TransmissionLogScreen extends CrtScreen {
                         font,
                         more,
                         contentRight(MARGIN) - CrtText.width(font, more),
-                        y + step(),
+                        y,
                         tuning.phosphorColor());
             }
         }
