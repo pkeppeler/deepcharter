@@ -54,6 +54,9 @@ final class DrillRefusals {
         if (any(blocks, slab, state -> state.is(LayerBlocks.LYMPHIUM_NODE))) {
             return Optional.of(Component.translatable("message.deepcharter.lymphium.drill"));
         }
+        if (any(blocks, slab, state -> state.is(LayerBlocks.NERVIUM_NODE))) {
+            return Optional.of(Component.translatable("message.deepcharter.nervium.drill"));
+        }
         if (slab.stream()
                 .anyMatch(pos -> !blocks.getBlockState(pos).isAir()
                         && PodDrill.isLastFloor(level, pos, blocks.getBlockState(pos)))) {
