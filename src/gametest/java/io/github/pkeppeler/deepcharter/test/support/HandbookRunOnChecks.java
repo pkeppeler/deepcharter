@@ -34,9 +34,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The checks of #2767, that the parts of a page run on, which {@code HandbookPageFlowClientTest} runs in its world. How many sheets the book takes, where the margin notes and the
- * NEW of a part stand, which parts a sheet marks read, that the book opens again at the part it was left at, and what
- * the contents list. That test walks the text itself.
+ * The checks of #2767, that the parts of a page run on, which {@code HandbookPageFlowClientTest} runs in its world. How
+ * many sheets the book takes, where the margin notes and the NEW of a part stand, which parts a sheet marks read, that
+ * the book opens again at the part it was left at, and what the contents list. That test walks the text itself.
  */
 public final class HandbookRunOnChecks {
     private static final Logger LOGGER = LoggerFactory.getLogger(HandbookRunOnChecks.class);
