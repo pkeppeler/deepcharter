@@ -195,7 +195,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
             player(server).stopRiding();
             pod.discard();
         });
-        look(context, world, place.add(-29, 6, 3), place.add(-15, 1, 0));
+        look(context, world, place.add(-30, 7, 9), place.add(-19, 1, 0));
         settled(context);
         MockPlayer[] pilot = {null};
         world.getServer().runOnServer(server -> {
@@ -218,7 +218,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
             pilot[0].setInput(Inputs.FORWARD);
         });
         ClientChecks.withHudHidden(context, () -> {
-            for (int i = 0; i < 60; i++) {
+            for (int i = 0; i < 26; i++) {
                 context.waitTicks(2); // tick-wait: the recording's pace
                 frame(context);
             }
