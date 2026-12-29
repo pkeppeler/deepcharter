@@ -298,10 +298,7 @@ public class MockPlayersTest {
         });
     }
 
-    /**
-     * A mock lets go of a chunk packet once it has read it (#2808): kept, those of a mock that is sent a few hundred
-     * chunks of the tall campaign world hold some 95 MB.
-     */
+    /** A mock lets go of a vanilla chunk packet once it has read it (#2808). */
     @GameTest(maxTicks = 200)
     public void aMockKeepsNoChunkPacket(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "retention-chunk");
@@ -326,7 +323,7 @@ public class MockPlayersTest {
     private static WeakReference<Packet<?>> sendChunk(MockPlayer mock, ServerLevel level, ChunkPos chunk) {
         LevelChunk loaded = Objects.requireNonNull(
                 level.getChunkSource().getChunkNow(chunk.x(), chunk.z()), "the test's own chunk is loaded");
-        // light-wait-ok: the packet carries whatever light there is, and no check looks at it
+        // light-wait-ok: no check looks at the light the packet carries
         Packet<?> packet = new ClientboundLevelChunkWithLightPacket(loaded, level.getLightEngine(), null, null);
         mock.player().connection.send(packet);
         return new WeakReference<>(packet);

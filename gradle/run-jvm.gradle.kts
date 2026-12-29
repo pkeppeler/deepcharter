@@ -21,9 +21,9 @@ addVmArgToRuns(exitOnOom)
 // Measured 2026-11-24 (1650 tests, 4 vCPU): 1781 MB at 20 tests a batch, 1759 at 30 and 1907 at 40 (#823).
 // Measured 2026-12-29 (4210 tests, 4 vCPU, 73 min, green): 2948 MB, so 28% of 4G is free. Before #2808 the same
 // suite died at 4082 MB.
-// What grows with the suite is vanilla's PoiManager: it keeps an entry for every section of every chunk column a
-// level ever loaded, and had 805 MB for 189,339 columns of the 147-section campaign world at the end of the run that
-// died. Its table doubles in one step.
+// What grows with the suite is vanilla's PoiManager (#2821): it keeps an entry for every section of every chunk
+// column a level ever loaded, and had 805 MB for 189,339 columns of the 147-section campaign world at the end of the
+// run that died. Its table doubles in one step.
 val gameTestHeap = "-Xmx4096m"
 addVmArgToRun("gameTest", gameTestHeap)
 

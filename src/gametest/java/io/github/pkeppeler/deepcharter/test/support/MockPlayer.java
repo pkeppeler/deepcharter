@@ -86,7 +86,7 @@ public final class MockPlayer {
     private final Map<ParticleType<?>, Long> particles = new HashMap<>();
     private final List<Identifier> soundsInTheWorld = new ArrayList<>();
     private final List<CustomPacketPayload> payloads = new ArrayList<>();
-    /** What {@link #sequence} answers, never a chunk packet itself: see {@link ChunkSent}. */
+    /** What {@link #sequence} answers. */
     private final List<Object> sequence = new ArrayList<>();
 
     private final Map<ChunkPos, Integer> chunksSent = new HashMap<>();
@@ -280,9 +280,8 @@ public final class MockPlayer {
     }
 
     /**
-     * Stands for a chunk packet in {@link #sequence}. The packet itself carries the chunk's blocks and light, some 300
-     * KB in the tall campaign world: kept for every chunk, they came to 95 MB a mock and ran the whole suite out of
-     * its heap (#2808). The light is in {@link #clientLight}, the latest of each chunk only.
+     * A vanilla chunk packet in {@link #sequence}. Coordinates only: the packets ran the suite out of heap (#2808). A
+     * seam payload is kept whole, because {@code SeamSwapTest} reads its light.
      */
     public record ChunkSent(int x, int z) {}
 
