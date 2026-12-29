@@ -31,11 +31,18 @@ public final class ShippedHandbook {
     }
 
     /**
-     * The pages with every shipped directive done, so that every chapter is full and binds all of its text pages. No
+     * The pages with every shipped directive done, so that every chapter is full and binds all of its texts. No
      * pencil sheet is bound: those come from the Notes a charter has found, not from the chapters.
      */
     public static List<HandbookPage> everyChapterFull(Minecraft client) {
         return HandbookPages.of(chapters(client), everything(client));
+    }
+
+    /** The book of a player who has just signed on, with nothing else done or met. */
+    public static List<HandbookPage> signedOn(Minecraft client) {
+        return HandbookPages.of(
+                chapters(client),
+                Set.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/welcome/join_charter")));
     }
 
     /** The whole book of a crew that has done, met and found everything: the pencil sheets of every Note too. */
@@ -68,6 +75,20 @@ public final class ShippedHandbook {
         done.add(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/seeing_below/install_scanner"));
         done.add(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/met/hazard"));
         return HandbookPages.of(chapters, done);
+    }
+
+    /** The index in {@code pages} of the first page of {@code kind}. */
+    public static int pageOf(List<HandbookPage> pages, Class<? extends HandbookPage> kind) {
+        return pages.indexOf(pages.stream().filter(kind::isInstance).findFirst().orElseThrow());
+    }
+
+    public static HandbookPage.Chapter chapter(List<HandbookPage> pages, int number) {
+        return pages.stream()
+                .filter(HandbookPage.Chapter.class::isInstance)
+                .map(HandbookPage.Chapter.class::cast)
+                .filter(chapter -> chapter.number() == number)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the book has no chapter " + number));
     }
 
     /** The chapters the game ships, by id, in handbook order, as the client has them synced. */
