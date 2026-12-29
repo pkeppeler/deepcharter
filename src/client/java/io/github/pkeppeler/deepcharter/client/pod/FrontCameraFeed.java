@@ -153,7 +153,7 @@ public final class FrontCameraFeed {
             haze(
                     graphics,
                     camera,
-                    CockpitHud.heat(),
+                    CockpitHud.burning(),
                     width,
                     height,
                     pod.tickCount + deltaTracker.getGameTimeDeltaPartialTick(false));
@@ -255,7 +255,7 @@ public final class FrontCameraFeed {
         Component text = badgeText(live);
         int color = !live
                 ? look.lowColor()
-                : state().staticLevel() > camera.badgeStatic() || CockpitHud.heat() > look.heatWarning()
+                : state().staticLevel() > camera.badgeStatic() || CockpitHud.burning() > look.heatWarning()
                         ? look.fuelColor()
                         : camera.liveColor();
         HudKeepClear.Rect plate = badgeBox(font, camera, text, width, height);

@@ -74,9 +74,19 @@ public class SoundEventsTest {
             "creature.listener_freeze",
             "creature.listener_leave",
             "creature.listener_break",
+            "creature.great_listener_wake",
+            "creature.great_listener_stand",
+            "creature.great_listener_lift",
+            "creature.great_listener_strike",
+            "creature.great_listener_fold",
+            "creature.great_listener_rise",
+            "creature.great_listener_draw",
+            "creature.great_listener_leave",
+            "creature.great_listener_call",
             "pod.sonar_burst",
             "pod.arm_reach",
             "pod.brick_press",
+            "pod.hot_rock",
             "pod.lining_tick",
             "pod.lining_creak",
             "pod.lining_spit",
@@ -316,11 +326,13 @@ public class SoundEventsTest {
                 || path.startsWith("creature.recovery_")
                 || path.startsWith("creature.warden_")
                 || path.startsWith("creature.undertow_")
+                || path.startsWith("creature.great_listener_")
                 || path.startsWith("creature.limpet_")
                 || path.startsWith("creature.listener_")
                 || path.equals("pod.sonar_burst")
                 || path.equals("pod.arm_reach")
                 || path.equals("pod.brick_press")
+                || path.equals("pod.hot_rock")
                 || path.equals("pod.lining_tick")
                 || path.equals("pod.lining_creak")
                 || path.equals("pod.lining_spit")

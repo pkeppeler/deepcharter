@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -17,6 +19,10 @@ import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.suit.HeatBelow;
+import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitTrack;
+import io.github.pkeppeler.deepcharter.suit.SuitTracks;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
@@ -30,7 +36,10 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,6 +47,7 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -274,6 +284,117 @@ public class DeepLavaTest {
                             expect(helper, told(person) == 2, "told %s lines over the breach, not two", told(person)))
                     .thenSucceed();
         });
+    }
+
+    /**
+     * The lines over the breach name what this pod and this suit lack for the ground below, and nothing they have: a
+     * radiator, a drill, both, neither, and a pod whose chassis takes no radiator that good.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    public void theLinesOverTheBreachNameWhatThePodAndTheSuitLack(GameTestHelper helper) {
+        record Case(EntityType<PodEntity> type, int radiator, int drill, int suit, String pod, List<Object> with) {}
+        int best = ComponentTrack.RADIATOR.maxTier();
+        int sharp = HardRockTuning.DEFAULT.scoriaTier();
+        Component hauler = TierRefusal.chassisName(Chassis.HAULER);
+        List<Case> cases = List.of(
+                new Case(PodRegistry.HAULER, best, sharp, 3, "fitted", List.of()),
+                new Case(PodRegistry.HAULER, best - 1, sharp, 0, "needs", List.of(best, part("radiator"))),
+                new Case(PodRegistry.HAULER, best, sharp - 1, 2, "needs", List.of(sharp, part("drill"))),
+                new Case(PodRegistry.HAULER, 0, 0, 1, "needs_both", List.of(best, sharp)),
+                new Case(PodRegistry.BADGER, 4, sharp, 0, "too_small", List.of(best, hauler)),
+                new Case(PodRegistry.BADGER, 4, sharp - 1, 0, "too_small_drill", List.of(best, hauler, sharp)),
+                new Case(PodRegistry.PROSPECTOR, 3, 3, 0, "too_small_drill", List.of(best, hauler, sharp)),
+                new Case(PodRegistry.POD, 0, 0, 0, "too_small_drill", List.of(best, hauler, sharp)));
+        ServerLevel level = helper.getLevel();
+        Zones.Span zone = Zones.span(TestLayers.band(level, DEEP - 1), Zones.count(DEEP - 1) - 1);
+        BlockPos over = new BlockPos(X + 128, zone.low() + 40, Z);
+        List<MockPlayer> crew = new ArrayList<>();
+        List<PodEntity> pods = new ArrayList<>();
+        MockPlayer walker = MockPlayers.join(helper, "heat-line-walker");
+        walker.player().setPermanentlyInvulnerable(true);
+        FarChunks.awaitEntityTicking(helper, level, over, () -> {
+            walker.teleportTo(level, Vec3.atBottomCenterOf(over), 0f, 0f);
+            for (Case each : cases) {
+                MockPlayer pilot = MockPlayers.join(helper, "heat-line-" + cases.indexOf(each));
+                pilot.player().setPermanentlyInvulnerable(true);
+                pilot.player()
+                        .setAttached(
+                                SuitRegistry.TRACKS, Versioned.of(SuitTracks.STOCK.with(SuitTrack.HEAT, each.suit())));
+                pilot.teleportTo(level, Vec3.atBottomCenterOf(over), 0f, 0f);
+                PodEntity pod = TestEntities.create(each.type(), level);
+                pod.setPos(Vec3.atBottomCenterOf(over));
+                pod.setNoGravity(true);
+                level.addFreshEntity(pod);
+                fit(level, pilot, pod, ComponentTrack.RADIATOR, each.radiator());
+                fit(level, pilot, pod, ComponentTrack.DRILL, each.drill());
+                expect(helper, pilot.player().startRiding(pod, true, false), "the pilot could not board");
+                // The teleport may have told them before they sat down.
+                ReadMarks.unmark(pilot.player(), HeatBelow.TOLD_MARK);
+                pilot.chatMessages();
+                crew.add(pilot);
+                pods.add(pod);
+            }
+            helper.startSequence()
+                    .thenIdle(65)
+                    .thenExecute(() -> {
+                        for (int i = 0; i < cases.size(); i++) {
+                            Case each = cases.get(i);
+                            TranslatableContents pod = line(helper, crew.get(i), "pod");
+                            TranslatableContents need =
+                                    (TranslatableContents) ((Component) pod.getArgs()[1]).getContents();
+                            expect(
+                                    helper,
+                                    need.getKey().equals(TOLD + each.pod())
+                                            && List.of(need.getArgs()).equals(each.with()),
+                                    "case %s reads %s with %s",
+                                    each,
+                                    need.getKey(),
+                                    List.of(need.getArgs()));
+                            TranslatableContents suit =
+                                    line(helper, crew.get(i), each.suit() == 3 ? "suit_fitted" : "suit");
+                            expect(
+                                    helper,
+                                    suit.getArgs()[0].equals(3)
+                                            && (each.suit() == 3
+                                                    || (suit.getArgs()[1].equals(each.suit())
+                                                            && suit.getArgs()[3].equals(SuitTrack.HEAT.maxTier()))),
+                                    "a suit with heat %s reads %s",
+                                    each.suit(),
+                                    List.of(suit.getArgs()));
+                            pods.get(i).discard();
+                        }
+                        TranslatableContents onFoot = line(helper, walker, "pod");
+                        expect(
+                                helper,
+                                ((Component) onFoot.getArgs()[1]).getContents() instanceof TranslatableContents said
+                                        && said.getKey().equals(TOLD + "no_pod"),
+                                "somebody on foot reads %s",
+                                List.of(onFoot.getArgs()));
+                    })
+                    .thenSucceed();
+        });
+    }
+
+    private static Component part(String name) {
+        return Component.translatable(TOLD + name);
+    }
+
+    private static void fit(ServerLevel level, MockPlayer pilot, PodEntity pod, ComponentTrack track, int tier) {
+        if (tier > 0) {
+            ScannerPods.fit(level.getServer(), pilot.player(), pod, track, tier);
+        }
+    }
+
+    /** The last line over the breach that {@code person} read under {@code name}. */
+    private static TranslatableContents line(GameTestHelper helper, MockPlayer person, String name) {
+        List<TranslatableContents> lines = person.chatMessages().stream()
+                .map(Component::getContents)
+                .filter(TranslatableContents.class::isInstance)
+                .map(TranslatableContents.class::cast)
+                .filter(contents -> contents.getKey().equals(TOLD + name))
+                .toList();
+        expect(helper, !lines.isEmpty(), "nobody read %s: %s", name, person.chatMessages());
+        return lines.getLast();
     }
 
     private static long told(MockPlayer person) {

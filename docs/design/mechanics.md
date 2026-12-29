@@ -1659,7 +1659,11 @@ The runs are `EarlyRunModel`'s: a Mole with tier 2 parts nets $452 a layer 2 run
 
 **The cable** (#508) is a chain of links the client draws from the attachment ([ADR 0049](../adr/0049-the-tow-line-is-a-chain-the-client-draws-from-the-attachment.md)): straight when taut, and a hanging curve (depth `sqrt(3 x chord x spare / 8)`, the depth of a rope of that length hung over that chord) when the pod is nearer, so a slack line sags and a taut one does not. It runs from hitch to hitch, a half width from each pod's middle toward the other, the same measure the server's line uses, so a taut pod shows a taut line at any `lineLength`. The server sends nothing for it; a client with both pods loaded builds at most 96 links a frame into reused buffers.
 
-**In a shaft.** The line never drags the towed pod into rock, by one rule: the towed pod is only where open space is. Its own fall and swing stop at walls like a pod's. Then, if the pod's box or the straight line from the tower to it is not in open space (the line would cut a corner), the pod is carried along the path the tower took instead, the point `lineLength` plus the hulls back along it (`PodTowing.Line.pathPoints`), which is open space because the tower has been there. Up a straight shaft the line is straight and the pod hangs below the tower; round a bend it follows the tower round it; out of the shaft's top it hangs below the tower in the shaft. If no point of the path is open (a pod wider than the tower's shaft, towed by the tower's path alone), a pod farther than the line from its tower is put at the open place farthest from the tower on the line toward where it was, at most the line away (`nearestOpenOnLine`), so it is never left behind as the tower leaves; and `leaveRock` still moves it into open space when it is freed. A pod too wide for the tower's shaft stays where it fits and cannot follow into it. The other rule considered was shortening the line to fit the shaft. It was not built: on paper it pulls the pod to the tower's side at every bend, where following the path moves it only as the tower moves.
+**In a shaft.** The line never drags the towed pod into rock, by one rule: the towed pod is only where open space is. Its own fall and swing stop at walls like a pod's. Then, if the pod's box or the straight line from the tower to it is not in open space (the line would cut a corner), the pod is carried along the path the tower took instead, the point `lineLength` plus the hulls back along it (`PodTowing.Line.pathPoints`), which is open space because the tower has been there. Up a straight shaft the line is straight and the pod hangs below the tower; round a bend it follows the tower round it; out of the shaft's top it hangs below the tower in the shaft. If no point of the path is open (a pod wider than the tower's shaft, towed by the tower's path alone), a pod farther than the line from its tower is put at the open place farthest from the tower on the line toward where it was, at most the line away (`nearestOpenOnLine`), so it is never left behind as the tower leaves; and `leaveRock` still moves it into open space when it is freed. A pod too wide for the tower's shaft stays where it fits and cannot follow into it. The other rule considered was shortening the line to fit the shaft. It was not built: on paper it pulls the pod to the tower's side at every bend, where following the path moves it only as the tower moves. `TowingTest` and `TowTightBoreTest` hold all of this.
+
+**Beside the wall (#2774, A).** A tower in a bore of the towed pod's own width rarely flies down the middle of it, and a wider pod fits at none of the places the tower's middle was. So where no point of the path is open, three more are tried in turn. The open place beside the point of the path (`PodTowing.beside`): the room is measured from the tower's own hull at that point outwards, so the pod's hull always covers the place the tower was in, and it ends in no other bore. Then the slide (`alongTheWall`): the pull of the line, swept along the wall. Then the line search above. Last, a pod that is out of its line is dragged along the wall as far as it goes, half a block a tick at most, which takes it round a corner it was hooked across. None but a point of the path itself takes the pod across a block of rock or more. Every tower brings every wreck through a bore just wide enough for the two, up a shaft, along a tunnel, and round the bend and over the lip, from the middle to the walls (`TowTightBoreTest`, over every size of pod registered).
+
+**A tow that is stuck says so.** When a tow is out of its line and comes no nearer, whether it lies still or is dragged along a wall while its tower flies off, the tower's crew reads "Tow stuck: needs a way 4 blocks wide, 4 tall. Go back for one", with the bore of the pod they tow and a chime the first time. It comes after `stuckTicks` (10), so that a snag in passing says nothing, or at once when the cable is about to run out, for a tug at full climb is out of reach in 6; and again every `stuckRepeatTicks` (100) while the cable still reaches. After a second of following, the next time is a new case. Past its reach the objective line takes over with where the tow is.
 
 **Chunks.** A towed pod moves only on its own tick, and a 7-block line leaves it in the next chunk when its tower is at a chunk's edge. Each 5 ticks the tower asks the chunk of the pod it tows, when that is not its own, to tick entities, with the ender pearl's ticket (`TicketType.ENDER_PEARL`, radius 2). It expires on its own 40 ticks after the tower stops asking (a tow cut, or a tower gone), so nothing is released. `TowingTest.aTowedPodInANeighbouringChunkKeepsTicking` pins it. A pod whose chunk is not loaded at all stays as it was until it is.
 
@@ -1667,7 +1671,7 @@ The runs are `EarlyRunModel`'s: a Mole with tier 2 parts nets $452 a layer 2 run
 
 **Tests.** `TowingTest` pins the distance on the ground, the hang below and behind in the air, the swing dying away, a tow up a 2-wide shaft and out of its top and one round a bend with the hull never in a wall, a pod with no path behind its tower after a reload following, a tower dropping 20 blocks fast costing the towed pod no hull, the chunk of the pod ticking, and the reach covering the longest line.
 
-**Knobs.** `TowTuning`: `lineLength` (5), `reachSpare` (0.5), `gravity` (0.08), `drag` (0.97), `groundFriction` (0.6). The chain's own look is `theme/tow.json` (`linkLength` 0.28, `linkWidth` 0.2, `linkOverlap` 1.35, `tint`, `minBlockLight` 7, and `pickOutline` and `pickOutlineWidth`, the line box round the pod a person has picked).
+**Knobs.** `TowTuning`: `lineLength` (5), `reachSpare` (0.5), `gravity` (0.08), `drag` (0.97), `groundFriction` (0.6), `stuckTicks` (10), `stuckRepeatTicks` (100). The chain's own look is `theme/tow.json` (`linkLength` 0.28, `linkWidth` 0.2, `linkOverlap` 1.35, `tint`, `minBlockLight` 7, and `pickOutline` and `pickOutlineWidth`, the line box round the pod a person has picked).
 
 **Hooked on foot (#1605, A).** The cable used to be fitted from the seat, and in the friends playtest it never hooked: a seated player's crosshair meets their own hull, so the click only ever picked the pod they sat in ("a pod cannot tow itself"). The user's call: the player gets out and connects the two pods on foot ([ADR 0119](../adr/0119-the-tow-cable-is-hooked-on-foot-by-right-clicking-one-pod-then-the-other.md)). With the cable in hand, a right-click picks the **tower** (a chain is drawn from it to the person, and the action bar says what to click next) and a second right-click on another pod hooks it as the towed pod, a wreck too; a wreck cannot be picked first. A click on empty ground, the cable leaving the hands, boarding a pod or 30 seconds (`TowTuning.pickTicks`) ends the pick, and a refused second click says why and keeps it. Right-clicking a towed pod frees it, as before. The cable does nothing from a seat, and says so. Pins: `TowCableOnFootTest`, `TowCableOnFootClientTest` (real right-clicks on the crosshair, a crewmate seated in the tow).
 
@@ -3746,9 +3750,9 @@ Layer 6, Y -1536 to -1281. Its lava is the light, the way and the danger. [ADR 0
 |---|---|---|---|---|---|---|
 | Hull a slab | 110 | 106 | 102 | 96 | 80 | 20 |
 
-It costs no more than a tenth of a whole hull before a radiator, and it can take the last of one: from four slabs left the bar says how much hull there is. Flying, standing and parking cost nothing. So a crew does not walk out of layer 5 the day it arrives: layer 6 is ready for one player after about 420 minutes, 65 after layer 5, once their Hauler has hull 5 and radiator 5 ($145,000). An earlier pod can go down, look round by the open halls and tubes, and pay for each slab. **Knobs:** `HotRockTuning`, `HardRockTuning`.
+It costs no more than a tenth of a whole hull before a radiator, and it can take the last of one: from four slabs left the bar says how much hull there is. Flying, standing and parking cost nothing. So a crew does not walk out of layer 5 the day it arrives: layer 6 is ready for one player after about 420 minutes, 65 after layer 5, once their Hauler has hull 5 and radiator 5 ($165,000). An earlier pod can go down, look round by the open halls and tubes, and pay for each slab. **Knobs:** `HotRockTuning`, `HardRockTuning`.
 
-**How a crew knows.** Over the last crust, in the Switchboard, each player reads two lines once: that the rock below is hot to bore and lava burns so much faster, with the radiator as the fix, and what the ground asks of a suit. The first hot slab says why the hull drops, and the bar names the cost every ten seconds while a pilot bores, or once a dive for a pod whose chassis takes no better radiator. A hull that will not outlast the slab is warned while the drill is still in it. The radiator's page at the upgrade terminal says it too. Lava lies in the open and lights the hall round it, or in the rock, where the thermal line of a tier 2 scanner marks it.
+**How a crew knows.** Over the last crust, in the Switchboard, each player reads two lines once. The first says that the rock below is hot to bore and lava burns so much faster, and which part their own pod lacks for it (radiator tier 5, drill tier 4), or that it lacks none, or which pod takes the radiator. The second says what heat the ground asks of a suit and what theirs has. Every hot slab sears: a sizzle at the pod, under every alarm, and the heat gauge jumps and falls back (`heatHotSlab` in the cockpit's theme). The first one also says in chat why the hull drops, and from then on the bar names the cost every ten seconds while a pilot bores, or once a dive for a pod whose chassis takes no better radiator. A hull that will not outlast the slab is warned while the drill is still in it. The radiator's page at the upgrade terminal says what a slab costs this pod now and at the next tier. Lava lies in the open and lights the hall round it, or in the rock, where the thermal line of a tier 2 scanner marks it.
 
 **Ratings.** Heat 3, pressure 4, flooding 2, quake 3. Heat is the axis that steps up. Slag brick and the Company's kit go up to heat 3 with it, so an outpost can stand here. A suit with heat tier 2 lasts 60 s on foot in a dry pocket; a stock suit lasts less, and the line over the breach says which part to buy.
 
@@ -4940,6 +4944,69 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 - No entity and no blocks ([ADR 0262](../adr/0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md)): the cost does not grow with the cavern.
 - The geophone hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
 - It pays nothing but the Badger.
+
+## The Great Listener (#929, A)
+
+**Problem.** Layer 5 teaches that noise draws a Listener and silence freezes it. Its boss has to be the same rule at the size of a cathedral, and ask for the one thing no fight has yet: that somebody leaves the pod while the pod is in danger. Why it is built as it is: [ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md) for its lair, [ADR 0313](../adr/0313-the-great-listener-strikes-what-rang-and-a-blow-shuts-it-until-it-has-struck.md) for the fight.
+
+**The rule.** Noise brings its four legs down in 3 s; 10 s of quiet lift them, with a sound and a line that says why. One leg at a time hangs 3 s over the place that rang and comes down there, on 4 blocks round it: a tenth of a pod's hull, or four hearts. It strikes places, never people, and cannot hear feet. With more pods there up to three legs strike at once.
+
+**What rings.** A pod that flies, drives or drills; a drill in crystal, a charge, a shot, a ping; a decoy, which it hears alone while it sounds and breaks in four strikes. A pod that idles on the ground is silent.
+
+**What the sonar shows.** A ping marks each lit or shut node of a standing leg as NODE, a kind of its own in its own colour. A lair has more ore round it than the 32 echoes that a ping returns, so nodes come before all else.
+
+**What hurts it.** A charge set by hand on a lit node, 2.5 blocks up a standing leg. It burns 3 s, counts for whoever set it wherever they are by then, and folds the leg for 75 s. One burns at a time. A blow shuts every node until it has struck some rounds more: 12 shared over the fight. A shot, something thrown or a working pod within 12 blocks shuts a node for 4 s.
+
+**What it takes.** 4 blows, 2 more for each pod past the first and 1 for each person on foot past the first, 12 at most, saved for each charter as a share. A crew that makes no mistake takes 102 s alone and 149 s as four, with 4 to 7 charges and 4 to 6 decoys.
+
+**What its body shows.** A cluster of crystal grown down out of the roof, on four legs. Each leg says what the fight does with it:
+
+| Leg | What is seen |
+|---|---|
+| Quiet | Drawn up under the cluster, node behind its lids |
+| Noise | Comes down in 3 s and stands |
+| Before a strike | It swings over the place in 0.8 s. Six claws stand on the ground round it, on the very edge of what the strike reaches, and the foot hangs in the middle, over a pod too. At 3 s it falls, and 1.2 s later its foot is home |
+| Node open | Lids off, lit, from the moment that the foot is home. The block readout names it "Listener Node" |
+| Node shut | Lids clapped shut, dark; the same name |
+| Charge set | The charge round the node, which blinks hot, twice as fast in the last 1.2 s |
+| Broken | Thrown up, claws limp, for 75 s; the last 3 s on its way down. Driven off, it goes with its legs as broken as they are |
+| Held by a burst | All of it shakes and goes dark, its nerve too, while the nodes stay lit |
+
+**The ring.** From the lift to the fall an amber ring lies on the ground on the edge of what the strike hits, and a second one in it closes from there to the middle, where it is on the tick of the blow. Then the whole place flashes once. Both go up and down steps, and lie flat in the air round what flies. Under a burst the second one stands still. It is no particle, so it is there at every setting, and it belongs to the fight, not to the look (`GreatListenerRing`; colours and widths in `theme/great_listener.json`).
+
+For the 10 s that it warns, all of it beats, bright and dark, once a second. Asleep it hangs 3 blocks further up, closed and dark. Driven off, it draws up into the roof in 5 s, and is not there any more for that charter. It never has a hit box.
+
+**How a crew finds it.**
+- A ping in the Geode Fields or the Halls within 192 blocks of its lair is answered by a deep hum from that side, and a line gives the metres and the way. The first time it stands in the chat and says that what hums is far larger than a Listener.
+- Within 64 blocks it is heard with no sonar every 20 s, louder the nearer, so a lone pilot is led too.
+- A drill in crystal or a charge within 48 blocks wakes it, once for each charter, and it says where it woke.
+- Once somebody has stood in the lair it is marked on the explored map of everybody in their charter.
+
+*Measured*, in blocks, from a pod that comes into layer 5 down a shaft of its own to the lair's middle: the first crew there, by three ways in for each world.
+
+| World | View distance | Across | Straight, from where it comes in | Straight, from the first floor it meets | Clearings a ping reaches |
+|---|---|---|---|---|---|
+| 1 | 10 | 34 to 44 | 166 to 167 | 125 to 129, one with none | 11 to 14 |
+| 2 | 10 | 11 to 52 | 162 to 173 | 118 to 153 | 11 to 13 |
+| 3 | 10 | 41 to 57 | 165 to 174 | 41 to 151, one with none | 10 to 14 |
+| 4 | 10 | 20 to 41 | 164 to 169 | 106 to 139, one with none | 11 to 16 |
+| 5 | 10 | 6 to 52 | 163 to 175 | 6 to 54 | 14 to 16 |
+| 1 and 3, one way in each | 32, the most a host can set | 41 and 57, the same clearings | 167 and 174 | 151, one with none | 14 and 10 |
+
+The pod goes straight down, so it is as far across from the floor as from where it came in. One with none went through both zones by wells and its own shaft.
+
+A clearing within 144 blocks across goes first, the 192 of a ping's answer less 48 for where the crew lands: one that nobody has explored, then one that somebody has only seen. Only then comes a farther one, which takes a layer that others have explored ([ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md)).
+
+**What it leaves.** For a charter that has driven it off the Halls' chime stops for good, and no Listener in the Halls wakes to their pods, people, blasts or outposts. The Geode Fields and the wells are as they were. Where another charter's crew is as near a blast or a decoy, one wakes as ever. Everybody in the charter is told once, at the end or at their next login.
+
+**Trade-offs.**
+- *Air.* A stock suit holds 60 s there, less than the fight, so one alone goes back to a pod between two blows. A pod parked in the lair is never struck while nobody is aboard. The suit's warning is read and heard over the fight: its lines go to the chat, and its sounds drop to half for that player.
+- *The burst* holds it for 5 s with its nodes open, and rings. While a blow has it shut the burst does nothing to it: the navigator is told so, and none goes out unless another creature is near enough to be held.
+- *The floor.* While it is awake no charge is set on it but on a node, and no blast opens it, a gas pocket's neither, awake or asleep: under it are wells. A drill does. Near its edge a strike throws towards the middle.
+
+**Solo.** A decoy on the far side, a charge on the nearest open node, back from the leg, air, again: 4 decoys and 4 charges.
+
+**Knobs.** `theme/great_listener.json`; `GreatListenerTuning` (`Lair`, `Legs`, `Strike`, `Will`, `Call`); `AirDuck.SHARE`; the sounds in `tools/sounds/recipes.py` (`great_listener_*`).
 
 ## Passive listening (#1028, A)
 

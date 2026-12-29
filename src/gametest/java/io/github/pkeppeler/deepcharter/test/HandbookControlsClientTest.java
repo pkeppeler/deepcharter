@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
+import io.github.pkeppeler.deepcharter.handbook.ControlSheet;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -88,18 +90,14 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
                 lastMap = index;
             }
         }
-        for (int part = 1; part <= HandbookControls.sheets(); part++) {
-            require(
-                    pages.get(lastMap + part) instanceof HandbookPage.Controls controls
-                            && controls.part() == part
-                            && controls.parts() == HandbookControls.sheets(),
-                    "controls page " + part + " follows the chapters, got " + pages.get(lastMap + part));
-        }
+        require(
+                pages.get(lastMap + 1).equals(new HandbookPage.Controls(List.of(ControlSheet.values()))),
+                "one controls page with every topic follows the chapters, got " + pages.get(lastMap + 1));
     }
 
     /**
      * The book gains pages a little at a time: doing each step, or meeting each thing, adds exactly the chapter pages
-     * its chapter files bind to it, at most two, and a controls page only with the step it covers.
+     * its chapter files bind to it, at most two, and a controls topic only with the step it covers.
      */
     private static void eachStepBindsItsOwnPagesAndNoMoreThanTwo(Minecraft client) {
         Map<Identifier, HandbookChapter> chapters = ShippedHandbook.chapters(client);
@@ -126,7 +124,10 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
     }
 
     private static long chapterPages(List<HandbookPage> pages) {
-        return pages.stream().filter(HandbookPage.ChapterText.class::isInstance).count();
+        return pages.stream()
+                .filter(HandbookPage.ChapterText.class::isInstance)
+                .mapToLong(page -> ((HandbookPage.ChapterText) page).parts().size())
+                .sum();
     }
 
     /**
@@ -290,20 +291,23 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The text drawn on the sheets of controls named {@code sheet}, joined in order: each sheet of paper of it draws
-     * its title.
+     * The text drawn on the sheets of paper from the one with the title of the controls named {@code sheet} to the one
+     * with the next title, joined in order.
      */
     private static String sheetText(List<HandbookPage> pages, String sheet) {
         String title = Component.translatable(CONTROLS + sheet + ".title").getString();
-        List<String> texts = new ArrayList<>();
-        for (Stop stop : walk(pages, WIDTH, HEIGHT)) {
-            List<String> drawn = stop.drawn().stream().map(Drawn::text).toList();
-            if (stop.page() instanceof HandbookPage.Controls && drawn.contains(title)) {
-                texts.addAll(drawn);
-            }
-        }
-        require(!texts.isEmpty(), "the book draws the " + sheet + " sheet, titled '" + title + "'");
-        return normal(String.join(" ", texts));
+        String all = controlsText(pages);
+        int from = all.indexOf(title);
+        require(from >= 0, "the book draws the " + sheet + " sheet, titled '" + title + "'");
+        // Another topic's title: this one's stands again over its own continuation.
+        int to = Stream.of(ControlSheet.values())
+                .map(topic -> Component.translatable(topic.titleKey()).getString())
+                .filter(other -> !other.equals(title))
+                .map(other -> all.indexOf(other, from + title.length()))
+                .filter(index -> index > 0)
+                .min(Integer::compare)
+                .orElse(all.length());
+        return all.substring(from, to);
     }
 
     /**
@@ -318,14 +322,15 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         return Pattern.compile(String.join("(?:\\[[^\\]]+\\]|[^\\s\\[]+)", parts));
     }
 
-    /** The text of every controls page, joined in order, less each sheet's page counter. */
+    /** The text of every sheet of the controls, joined in order, less its heading and page counter. */
     private static String controlsText(List<HandbookPage> pages) {
+        String label = Component.translatable(CONTROLS + "label").getString();
         List<String> texts = new ArrayList<>();
         for (Stop stop : walk(pages, WIDTH, HEIGHT)) {
             if (stop.page() instanceof HandbookPage.Controls) {
                 stop.drawn().stream()
                         .map(Drawn::text)
-                        .filter(text -> !COUNTER.matcher(text).matches())
+                        .filter(text -> !COUNTER.matcher(text).matches() && !text.equals(label))
                         .forEach(texts::add);
             }
         }

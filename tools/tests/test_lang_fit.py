@@ -51,6 +51,8 @@ MARKER = re.compile(r"//\s*lang-fit:\s*([a-z_]+)\s*$")
 ENUM_ID = re.compile(r"^\s*[A-Z_]+\(\"([a-z_]+)\"", re.MULTILINE)
 SHIPPED = re.compile(r"\bSHIPPED = (\d+);")
 NAMED_MARGIN = re.compile(r'margin\(graphics, "([a-z0-9_.]+\.margin)"\)')
+# The rows of the contents under the chapters.
+CONTENTS_ROWS = {"deepcharter.handbook.controls.label", "deepcharter.handbook.contents.appendix"}
 MAP_NOTE = re.compile(r"deepcharter\.handbook\.chapter\.[a-z0-9_]+\.[a-z0-9_]+\.margin")
 STOCK_REASONS = {"on purpose", "by design", "intentional", "it is cut", "too long", "cut on purpose"}
 
@@ -93,7 +95,7 @@ def margin_pages(root: Path, keys: set[str]) -> set[str]:
 def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
     """The keys `panel` draws, from the data its screen reads; None for a panel this test does not know."""
     if panel == "contents_row":
-        return chapter_keys(root, "title")
+        return chapter_keys(root, "title") | (CONTENTS_ROWS & keys)
     if panel in ("quest_step", "index_card", "step_popup"):
         return chapter_keys(root, "directives")
     if panel == "objective_line":

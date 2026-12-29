@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryPrices;
@@ -32,6 +33,7 @@ public final class CreatureInit {
         RecoveryUnits.init();
         Wardens.init();
         MachineReadout.init();
+        GreatListener.init();
         HeldFlag.init();
     }
 }

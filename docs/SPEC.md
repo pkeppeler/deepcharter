@@ -491,5 +491,5 @@ Surface, powering the colony, the Mole, the onboarding handbook (implied by the 
 - Public release: name and branding, licence, original soundtrack sourcing.
 - Competition between charters (a later update).
 - A trimming tool for chunks nobody visits, if world size becomes a problem.
-- Exact "couple of component tiers" cadence for catalysts, and which layer supplies which catalyst. Names proposed in [LORE.md](LORE.md#6-motifs).
+- Exact "couple of component tiers" cadence for catalysts, and which layer supplies which catalyst from layer 6 down. Built: Lymphium in layer 4 brings back a Hauler, Nervium in layer 5 a Crawler (#713). Proposed: Haemium in layer 6 for the Behemoth, and the names in [LORE.md](LORE.md#6-motifs).
 - Exact component tier caps per chassis.

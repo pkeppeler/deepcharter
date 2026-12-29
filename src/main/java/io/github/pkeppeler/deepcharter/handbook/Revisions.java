@@ -74,9 +74,9 @@ public final class Revisions {
         return base;
     }
 
-    /** The read mark of the changed passage whose text is at {@code revisedKey}. */
-    public static Identifier passage(String revisedKey) {
-        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, PASSAGE + revisedKey);
+    /** The read mark of the passage whose text is at {@code key}: a changed one, or a part of the book as issued. */
+    public static Identifier passage(String key) {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, PASSAGE + key);
     }
 
     /** Whether {@code entry} is the mark of a passage that a book at {@code revision} prints. */
@@ -86,11 +86,16 @@ public final class Revisions {
         }
         String key = entry.getPath().substring(PASSAGE.length());
         Matcher revised = REVISED.matcher(key);
-        return Printed.KEYS.contains(key) && revised.matches() && Integer.parseInt(revised.group(1)) <= revision;
+        return isPrinted(key) && revised.matches() && Integer.parseInt(revised.group(1)) <= revision;
+    }
+
+    /** Whether the mod's own language file has the handbook text {@code key}. */
+    static boolean isPrinted(String key) {
+        return Printed.KEYS.contains(key);
     }
 
     /**
-     * The revised keys of the mod's own language file, read once from the jar: a dedicated server has no language of
+     * The handbook's keys in the mod's own language file, read once from the jar: a dedicated server has no language of
      * ours to ask.
      */
     private static final class Printed {
@@ -104,7 +109,7 @@ public final class Revisions {
                         .getAsJsonObject()
                         .keySet()
                         .stream()
-                        .filter(key -> REVISED.matcher(key).matches())
+                        .filter(key -> key.startsWith("deepcharter.handbook."))
                         .collect(Collectors.toUnmodifiableSet());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);

@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientReadMarks;
-import io.github.pkeppeler.deepcharter.client.handbook.HandbookControls;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookKeys;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
@@ -18,6 +17,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookSyncPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.ArrayList;
 import java.util.List;
@@ -106,15 +106,20 @@ public class QuestMapScenario extends EvidenceScenario {
             screenshot(context, "quest-map-chapter-4");
 
             // the controls pages name each key as it is bound now: the handbook key is H, then J once rebound (#1260)
-            for (int part = 1; part <= HandbookControls.sheets(); part++) {
-                int sheet = part;
-                openAt(context, page -> page instanceof HandbookPage.Controls controls && controls.part() == sheet);
+            openAt(context, HandbookPage.Controls.class::isInstance);
+            HandbookScreen controls =
+                    context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
+            int first = context.computeOnClient(client -> controls.page());
+            for (int sheet = 1; context.computeOnClient(client -> controls.page()) == first; sheet++) {
                 hold(context);
-                screenshot(context, "controls-" + part);
+                screenshot(context, "controls-" + sheet);
+                if (!context.computeOnClient(client -> HandbookSheets.next(controls))) {
+                    break;
+                }
             }
             context.runOnClient(client -> rebind(HandbookKeys.OPEN, InputConstants.KEY_J));
             try {
-                openAt(context, page -> page instanceof HandbookPage.Controls controls && controls.part() == 1);
+                openAt(context, HandbookPage.Controls.class::isInstance);
                 hold(context);
                 screenshot(context, "controls-1-rebound");
             } finally {
