@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -1064,6 +1065,99 @@ public class CrewBelowTest {
                     }
                     if (!Integer.valueOf(1).equals(lines.getFirst().getArgs()[0])) {
                         throw failure(helper, "a crew at the same level should read as 1 m: told %s", lines);
+                    }
+                    return true;
+                });
+    }
+
+    /** The floor clause is for the floor: over the upper pod's own roof a crew aside keeps nothing open (#2754). */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aCrewAsideKeepsNothingOpenOverTheUpperPodsRoof(GameTestHelper helper) {
+        int x = 8072;
+        List<PodEntity> upper = new ArrayList<>();
+        BlockPos roof = new BlockPos(x - 1, FLOOR + 3, Z - 1);
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(cooled(helper, site));
+                    crewAside(helper, site, x - 10, 9);
+                    site.lava(x - 1, FLOOR + 3);
+                    // In rock under the pod's other column, to set the nozzles off.
+                    site.lava(x, FLOOR - 1);
+                },
+                site -> {
+                    if (PodCoolant.quenches(upper.getFirst()) == PodCoolant.capacityAt(2)) {
+                        return false;
+                    }
+                    var found = site.level.getBlockState(roof);
+                    if (!found.is(PodCoolant.rockAt(upper.getFirst()))) {
+                        throw failure(helper, "the roof is no floor: the quenched lava left %s", found);
+                    }
+                    return true;
+                });
+    }
+
+    /**
+     * A shaft beside the upper pod that leads off sideways is not covered (ADR 0321): its cells are over no crew and
+     * in no floor, so the ring is laid.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void theRingBesideTheFloorIsLaidOverACrewThatIsAside(GameTestHelper helper) {
+        int x = 8168;
+        List<PodEntity> upper = new ArrayList<>();
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    crewAside(helper, site, x - 10, 9);
+                    site.open(x - 2, x - 1, FLOOR - 3, FLOOR - 1);
+                    site.lava(x - 2, FLOOR - 1);
+                },
+                site -> {
+                    if (!rungAt(upper.getFirst(), FLOOR)) {
+                        return false;
+                    }
+                    if (!site.isBrick(x - 2, FLOOR - 1)) {
+                        throw failure(helper, "the floor clause reached a cell of the ring");
+                    }
+                    return true;
+                });
+    }
+
+    /** While something holds the pilot, the line goes to chat and leaves the action bar to the way out. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aHeldPilotReadsTheLineInChat(GameTestHelper helper) {
+        int x = 8264;
+        List<PodEntity> upper = new ArrayList<>();
+        int[] ticks = {0};
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    SuitLimpet.settle(site.players.getFirst().player());
+                    crewBelow(helper, site, x - 1, 12);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    // The chat is read on the mock's tick, so it lags the send.
+                    if (!rungAt(upper.getFirst(), FLOOR) || ++ticks[0] < 5) {
+                        return false;
+                    }
+                    MockPlayer pilot = site.players.getFirst();
+                    long chat = pilot.chatMessages().stream()
+                            .map(Component::getContents)
+                            .filter(line -> line instanceof TranslatableContents said
+                                    && said.getKey().equals(LINE))
+                            .count();
+                    if (chat != 1 || toldTimes(site) != 0) {
+                        throw failure(
+                                helper,
+                                "a held pilot reads it in chat: %s in chat, %s on the action bar",
+                                chat,
+                                toldTimes(site));
                     }
                     return true;
                 });

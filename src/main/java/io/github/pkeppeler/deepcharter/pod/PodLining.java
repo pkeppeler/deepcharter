@@ -7,8 +7,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
-import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
-import io.github.pkeppeler.deepcharter.creature.hush.Hush;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
@@ -852,7 +851,7 @@ public final class PodLining {
         Component line = Component.translatable(
                 boiled ? "deepcharter.pod.lining.crew_below_boiled" : "deepcharter.pod.lining.crew_below",
                 Math.max(1, PodFootprint.of(pod).feetY() - crewFeet));
-        if (Hush.isHeld(pilot) || LamplessFigure.holds(pilot.level(), pilot)) {
+        if (PlayerHolds.any(pilot)) {
             pilot.sendSystemMessage(line);
             return;
         }
