@@ -294,7 +294,11 @@ public final class Limpet extends PathfinderMob {
         boolean goes = target instanceof ServerPlayer person
                 ? person.level() == level() && Limpets.takes(person) && distanceTo(person) <= tuning.maxBlocks()
                 : drawn(target);
-        if (target == null || !goes || since >= tuning.swimTicks() || !isInWater()) {
+        if (target == null
+                || !goes
+                || Limpets.keptOff(level).test(target.blockPosition())
+                || since >= tuning.swimTicks()
+                || !isInWater()) {
             shut(level);
             return;
         }

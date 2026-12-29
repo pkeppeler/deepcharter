@@ -205,8 +205,8 @@ public final class PodStatusHud {
         String left = String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod));
         int holds = PodCoolant.capacity(pod) / PodCoolantTuning.DEFAULT.quenchesPerCanister();
         boolean low = PodCoolant.quenches(pod) < PodCoolantTuning.DEFAULT.quenchesPerCanister();
-        return Optional.of(Component.translatable(
-                low ? "hud.deepcharter.pod.coolant_low" : "hud.deepcharter.pod.coolant", left, holds));
+        String key = low ? "hud.deepcharter.pod.coolant_low" : "hud.deepcharter.pod.coolant";
+        return Optional.of(Component.translatable(holds == 1 ? key + "_one" : key, left, holds));
     }
 
     /**
@@ -807,6 +807,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.brace_dear",
             "hud.deepcharter.pod.brace_waits",
             "hud.deepcharter.pod.coolant_low",
+            "hud.deepcharter.pod.coolant_low_one",
             "hud.deepcharter.pod.lining_dry");
 
     /**
@@ -829,6 +830,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.brace_dear",
             "hud.deepcharter.pod.brace_waits",
             "hud.deepcharter.pod.coolant_low",
+            "hud.deepcharter.pod.coolant_low_one",
             "hud.deepcharter.pod.lining_dry");
 
     /**
@@ -856,6 +858,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.water_drag", Kind.INFO),
             Map.entry("hud.deepcharter.pod.brace_working", Kind.INFO),
             Map.entry("hud.deepcharter.pod.coolant", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.coolant_one", Kind.INFO),
             Map.entry("hud.deepcharter.pod.limpets_still", Kind.INFO),
             Map.entry("hud.deepcharter.pod.undertow_sheltered", Kind.INFO),
             Map.entry("hud.deepcharter.pod.more", Kind.INFO)));

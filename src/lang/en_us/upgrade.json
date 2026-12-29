@@ -215,6 +215,7 @@
   "screen.deepcharter.upgrade.trade_in_short": "  T%s -$%s",
   "screen.deepcharter.upgrade.tug_tank_only": "A RESCUE TUG TAKES A FUEL TANK ONLY",
   "screen.deepcharter.upgrade.unit.canisters": "%s\u00a0CANS",
+  "screen.deepcharter.upgrade.unit.canisters_one": "%s\u00a0CAN",
   "screen.deepcharter.upgrade.unit.seconds": "%s\u00a0S",
   "screen.deepcharter.upgrade.unit.hp": "%s\u00a0HP",
   "screen.deepcharter.upgrade.unit.litres": "%s\u00a0L",

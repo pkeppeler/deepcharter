@@ -924,14 +924,19 @@ public final class PodLining {
             return;
         }
         (boiled ? BOILED_TOLD : LEFT_TOLD).put(pod, pod.tickCount);
-        Component line = Component.translatable(
-                boiled ? "deepcharter.pod.lining.crew_below_boiled" : "deepcharter.pod.lining.crew_below",
-                Math.max(1, PodFootprint.of(pod).feetY() - crewFeet));
+        int down = PodFootprint.of(pod).feetY() - crewFeet;
+        // A crew level with the pod, or a row or two over its feet, is beside it and no number of metres under it.
+        Component line = down > 0
+                ? Component.translatable(
+                        boiled ? "deepcharter.pod.lining.crew_below_boiled" : "deepcharter.pod.lining.crew_below", down)
+                : Component.translatable(
+                        boiled ? "deepcharter.pod.lining.crew_beside_boiled" : "deepcharter.pod.lining.crew_beside");
         if (PlayerHolds.any(pilot)) {
             pilot.sendSystemMessage(line);
             return;
         }
         // action-bar: deepcharter.pod.lining.crew_below deepcharter.pod.lining.crew_below_boiled
+        // action-bar: deepcharter.pod.lining.crew_beside deepcharter.pod.lining.crew_beside_boiled
         pilot.sendOverlayMessage(line);
     }
 
