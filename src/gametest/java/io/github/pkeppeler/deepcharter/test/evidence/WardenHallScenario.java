@@ -1,17 +1,19 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.warden.Warden;
+import io.github.pkeppeler.deepcharter.creature.warden.Warden.Gesture;
 import io.github.pkeppeler.deepcharter.creature.warden.WardenTuning;
 import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
+import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
-import io.github.pkeppeler.deepcharter.creature.warden.Warden.Gesture;
-import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -54,15 +56,11 @@ public class WardenHallScenario extends EvidenceScenario {
                 BlockPos at = CheckpointSites.middle(TestLayers.level(minecraftServer, LAYER))
                         .orElseThrow();
                 Charters.found(minecraftServer, player.getUUID(), "Repossessed");
-                TransmissionTriggers.passTo(
-                        minecraftServer,
-                        Charters.readableCharterOf(minecraftServer, player.getUUID())
-                                .orElseThrow()
-                                .id(),
-                        LAYER,
-                        Zones.count(LAYER),
-                        true,
-                        List.of());
+                CharterId charter = Charters.readableCharterOf(minecraftServer, player.getUUID())
+                        .orElseThrow()
+                        .id();
+                TransmissionTriggers.passTo(minecraftServer, charter, LAYER, Zones.count(LAYER), true, List.of());
+                TransmissionTriggers.file(minecraftServer, charter, player.getUUID());
                 stand(minecraftServer, at, FAR);
                 return at;
             });
@@ -100,17 +98,22 @@ public class WardenHallScenario extends EvidenceScenario {
                         context,
                         "the recording off the screen and the wardens waving",
                         client -> !TransmissionOverlay.active()
-                                && ClientSession.player(client).level().getEntitiesOfClass(
-                                        Warden.class, AABB.ofSize(Vec3.atCenterOf(middle), 48, 24, 32)).stream()
+                                && ClientSession.player(client)
+                                        .level()
+                                        .getEntitiesOfClass(
+                                                Warden.class, AABB.ofSize(Vec3.atCenterOf(middle), 48, 24, 32))
+                                        .stream()
                                         .allMatch(warden -> warden.gesture() == Gesture.WAVES));
                 framesWithinTicks(context, 30, 1);
                 screenshot(context, "warden-4-waves-through");
                 framesWithinTicks(context, WardenTuning.DEFAULT.waveTicks(), 1);
                 screenshot(context, "warden-5-rests-again");
-                // Gone for them and back: they refuse again, and the recording has been heard.
-                server.runOnServer(minecraftServer -> player(minecraftServer).setGameMode(GameType.SPECTATOR));
-                context.waitTicks(40); // tick-wait: they see that nobody is near
-                server.runOnServer(minecraftServer -> player(minecraftServer).setGameMode(GameType.CREATIVE));
+                // Wardens that the game puts there anew refuse anew, and the recording has been heard.
+                server.runOnServer(minecraftServer -> player(minecraftServer)
+                        .level()
+                        .getEntities(CreatureRegistry.WARDEN, Warden::isAlive)
+                        .forEach(Warden::discard));
+                context.waitTicks(30); // tick-wait: the hall is manned again within a second
                 framesWithinTicks(context, 30, 1);
                 screenshot(context, "warden-6-refuses-again");
             } finally {

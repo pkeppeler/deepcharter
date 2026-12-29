@@ -8,6 +8,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 - **Event triggers:**
   - The power is world-wide, so a charter founded after the gate fuse went in receives its transmission (T02) when it is founded, queued in order, with no bonus.
   - Finale events are per charter.
+  - Checkpoint 6 speaks (T38) as its wardens first refuse a member of the charter, not by the zone.
 - **Delivery:** every transmission goes to the whole charter. When several fire at once, they queue in ID order.
 - **Template fields** are filled from the charter: `[CHARTER]`, `[DIRECTOR]` (finale only), `[CREW]` (a member's name; the Lattice cycles through all of them), `[DEATHS]` (the charter's Continuity Events).
 - **Bonuses** are tiers B1–B4, priced in the numbers pass. Only Personnel pays bonuses, and a misfiring template still pays. The Chairman's receipts are flavour text, not money.
